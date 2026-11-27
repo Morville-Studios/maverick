@@ -1,0 +1,3 @@
+# Architecture decisions
+
+Add accepted cross cutting decisions here as `NNNN-short-title.md`. Each record should include status, date, context, decision, alternatives, consequences, and migration or compatibility impact. Proposed choices remain in `docs/ROADMAP.md` until decided. Do not rewrite accepted ADRs silently; supersede them with a new record.

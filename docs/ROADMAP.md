@@ -1,0 +1,54 @@
+# Game Reactor modernization roadmap
+
+Status: **proposal**, prepared from the `0.3.12` source audit on 2026-11-27. This is an ordered backlog, not a claim that capabilities exist or a commitment to dates. Each milestone should finish with a playable browser sample and a package consumer check.
+
+## Product target
+
+Build a TypeScript first **2D browser engine** that supports the complete path from a new project to a published web game: compose scenes, import assets, write behaviors, play and debug, test, and export. The current SDK is a useful seed for that goal, but Unity and Godot also provide integrated world building, animation, physics, audio, tooling, profiling, and publishing workflows. The target should be measured against those 2D workflows rather than a raw count of APIs. References: [Godot 2D overview](https://docs.godotengine.org/en/stable/tutorials/2d/index.html), [Unity 2D workflow](https://docs.unity3d.com/6000.1/Documentation/Manual/2d-game-creation-wokflow.html).
+
+## Prioritized work
+
+| Order | Work package | Why it comes now | Acceptance gate |
+| --- | --- | --- | --- |
+| P0.1 | Establish reproducible baseline | Package, declaration, and Storybook behavior are unverified | Clean `npm ci`, typecheck, build, and packed package import in a small browser consumer; document supported browser and Node versions; CI runs the same checks |
+| P0.2 | Add a focused test harness and local sample | Current test command always fails and the story relies on remote assets | Unit tests for loop math, element registry, collisions, asset states; browser smoke test for mount, input, drawing, audio failure; one local asset sample runs offline from remote hosts |
+| P0.3 | Fix lifecycle and API correctness | Timer, listener, duplicate element, collision, audio, and React prop issues can corrupt larger games | Repeated mount/unmount and `start/terminate` leave no timers or listeners; replacement game prop works; duplicate names and missing assets have defined errors; overlap tests include edge crossing |
+| P1.1 | Define engine core boundary | React currently owns image loading and canvas references | Document and implement a framework independent runtime and thin React adapter; decide compatibility and migration policy in an ADR |
+| P1.2 | Deterministic scheduler and input | Variable timing and CSS coordinates make gameplay inconsistent; [MDN recommends animation frames for canvas updates](https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API/Tutorial/Optimizing_canvas) | `requestAnimationFrame` render loop, fixed simulation tick with bounded catch up, pause/resume policy, interpolation decision, clock injection for tests; unified pointer/keyboard/touch/gamepad actions mapped to logical canvas coordinates |
+| P1.3 | Asset pipeline and 2D renderer | Sprite metadata is never drawn and loading is implicit | Explicit preload/ready/error/unload states; atlas crop and animation frames; layering, camera, transforms, DPR and resize policies; measured draw performance on representative scenes |
+| P1.4 | Scene and behavior model | A flat name registry cannot support reusable levels | Scene serialization schema, entity identifiers, hierarchy or composition choice, lifecycle ordering, prefab reuse, scene switching, clear add/remove semantics, versioned migrations |
+| P2.1 | Collision and movement | Current box query is incomplete and there is no physics | Correct AABB overlap, collision layers/masks and enter/stay/exit events, spatial indexing; choose a 2D physics integration only after scope and benchmarks are defined |
+| P2.2 | Audio, UI, and platform services | Games need coherent browser policies | Sound/music buses, volume, mute, unlock and failure behavior; retained game UI or DOM overlay policy, save data, focus/visibility, accessibility and localization extension points |
+| P2.3 | Authoring tools | Engine parity depends on workflow, not just runtime | Browser based scene editor with hierarchy, inspector, asset browser, tilemap painting, animation timeline, play mode, undo/redo, and versioned project format; round trip a sample project without hand editing scene JSON |
+| P3 | Advanced 2D and ecosystem | Add after core workflows are reliable | Particles, lights, navigation, tilemap variants, profiler/debugger, plugin API, templates, documentation site, versioned releases and migration guides |
+
+## Suggested delivery slices
+
+1. **Reliability release:** P0.1 to P0.3. Publish an honest package and a stable minimal sample. Keep API changes small and document incompatibilities.
+2. **Runtime foundation:** P1.1 to P1.4. Deliver a playable platformer or top down sample using scenes, local assets, animation, input, and a camera. This is the first engine foundation milestone.
+3. **Game systems:** P2.1 and P2.2. Deliver a small complete game with collision, audio, menus, save state, and input accessibility.
+4. **Authoring:** P2.3. Deliver editor round trip on the same sample. Do not claim editor parity until a creator can build and export without editing engine internals.
+5. **Expansion:** P3 based on sample game needs and measured performance.
+
+## Architecture decisions needed before P1 implementation
+
+Record each accepted decision as an ADR in `docs/adr/`, then align the public API and tests:
+
+- Runtime composition: keep subclassed `Game`/`GameElement` with an adapter, or move to entities/components and scene data? Define migration from `0.3.x`.
+- React relationship: **Settled by [ADR-0001](adr/0001-remove-react-and-storybook.md)** — remove React and Storybook completely; replace `GameComponent` with a pure TypeScript + Canvas OOP mounting API (`game.mount(...)`).
+- Rendering: extend Canvas 2D first, or add a WebGL/WebGPU backend behind a renderer interface? Establish scene benchmarks before choosing.
+- Physics: simple collision and character motion in core, with a separate physics module, or full built in simulation?
+- Authoring: code first CLI plus schema, browser editor, or both? Define the source of truth for scene files.
+- Compatibility: preserve `game-reactor/dist` for a transition period, define root exports, semver, deprecations, and migration guide.
+
+## Quality and parity gates
+
+- **Correctness:** deterministic loop tests, lifecycle leak tests, collision cases, asset load failures, browser input scaling, and package import checks.
+- **Developer experience:** typed public API, minimal starter, local assets, API docs generated from exports, migration notes, and errors that identify the failing resource.
+- **Runtime performance:** benchmark at least one tilemap scene and one entity heavy scene on agreed desktop and mobile browser classes. Track frame time, memory, load time, and bundle size against explicit budgets established from those samples.
+- **Creator workflow:** a person can create, play, debug, and export a small 2D game using documented steps. Measure time to first playable game and round trip editor success.
+- **Release discipline:** CI green, changelog, package smoke test, sample game and docs updated, no "working" feature entry without evidence.
+
+## Immediate next work item
+
+Execute P0.1 first: install dependencies from the lockfile, run typecheck and build, pack the package, and import it into a tiny consumer. Record exact failures and fix the packaging contract before changing the engine architecture.
