@@ -50,6 +50,8 @@ export interface ViewPortConfig {
   showCollisions?: boolean;
   /** When true, `Game.step` draws an FPS/frame counter overlay. */
   showPerfStats?: boolean;
+  /** When true (default), `Game.step` draws a subtle focus/unfocused indicator on the canvas. */
+  showFocusIndicator?: boolean;
   /** Target simulation/render rate in frames per second (default `60`). */
   fps?: number;
   /** Logical canvas width in pixels (default `360`). */

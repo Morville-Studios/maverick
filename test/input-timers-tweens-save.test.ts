@@ -41,6 +41,26 @@ test('Game.Input tracks action pressed/justPressed/justReleased per fixed step',
   }
 });
 
+test('Game.Input supports gamepad button bindings and Game tracks IsFocused', () => {
+  const game = new StepManagersGame({ name: 'GamepadFocus', viewport: { fps: 60 } });
+  game.Input.bindAction('confirm', [{ gamepadButton: 0 }]);
+  game.start();
+  try {
+    assert.equal(game.IsFocused, false);
+    game.Input.setGamepadButtonState(0, true, 0);
+    game.step(1 / 60);
+    assert.equal(game.Input.isActionPressed('confirm'), true);
+    assert.equal(game.Input.isActionJustPressed('confirm'), true);
+
+    game.Input.setGamepadButtonState(0, false, 0);
+    game.step(1 / 60);
+    assert.equal(game.Input.isActionPressed('confirm'), false);
+    assert.equal(game.Input.isActionJustReleased('confirm'), true);
+  } finally {
+    game.terminate();
+  }
+});
+
 test('Game.Timers, Game.Tweens, and Signal<T> work deterministically and respect pause', () => {
   const game = new StepManagersGame({ name: 'TimersTweens', viewport: { fps: 10 } });
   let afterCount = 0;

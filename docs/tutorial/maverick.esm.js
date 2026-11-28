@@ -1878,13 +1878,14 @@ var GameLog = /** @class */ (function () {
 
 /**
  * Action-mapped input state tracker supporting `isActionPressed`, `isActionJustPressed`,
- * and `isActionJustReleased` per fixed simulation step.
+ * and `isActionJustReleased` per fixed simulation step across keyboard, mouse, and gamepad.
  */
 var InputManager = /** @class */ (function () {
     function InputManager() {
         this._bindings = new Map();
         this._keysDown = new Set();
         this._mouseDown = new Set();
+        this._gamepadDown = new Map();
         this._prevActions = new Set();
         this._currActions = new Set();
     }
@@ -1918,14 +1919,62 @@ var InputManager = /** @class */ (function () {
             this._mouseDown.delete(button);
         }
     };
-    /** Clears all held keys and mouse buttons (e.g. on canvas blur or unmount). */
+    /** Updates raw gamepad button state (called automatically by `pollGamepads()` or tests). */
+    InputManager.prototype.setGamepadButtonState = function (button, pressed, gamepadIndex) {
+        if (gamepadIndex === void 0) { gamepadIndex = 0; }
+        var buttons = this._gamepadDown.get(gamepadIndex);
+        if (!buttons) {
+            buttons = new Set();
+            this._gamepadDown.set(gamepadIndex, buttons);
+        }
+        if (pressed) {
+            buttons.add(button);
+        }
+        else {
+            buttons.delete(button);
+        }
+    };
+    /** Polls connected browser gamepads via `navigator.getGamepads()` when available. */
+    InputManager.prototype.pollGamepads = function () {
+        var _a, _b;
+        if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
+            return;
+        }
+        var pads = navigator.getGamepads();
+        if (!pads)
+            return;
+        for (var i = 0; i < pads.length; i += 1) {
+            var pad = pads[i];
+            if (!pad)
+                continue;
+            for (var b = 0; b < pad.buttons.length; b += 1) {
+                this.setGamepadButtonState(b, Boolean((_a = pad.buttons[b]) === null || _a === void 0 ? void 0 : _a.pressed), (_b = pad.index) !== null && _b !== void 0 ? _b : i);
+            }
+        }
+    };
+    /** Reads an analog stick axis in `[-1, 1]` with deadzone filtering (returns `0` if unavailable). */
+    InputManager.prototype.getGamepadAxis = function (axisIndex, gamepadIndex, deadzone) {
+        var _a, _b;
+        if (gamepadIndex === void 0) { gamepadIndex = 0; }
+        if (deadzone === void 0) { deadzone = 0.15; }
+        if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
+            return 0;
+        }
+        var pads = navigator.getGamepads();
+        var pad = pads === null || pads === void 0 ? void 0 : pads[gamepadIndex];
+        var value = (_b = (_a = pad === null || pad === void 0 ? void 0 : pad.axes) === null || _a === void 0 ? void 0 : _a[axisIndex]) !== null && _b !== void 0 ? _b : 0;
+        return Math.abs(value) < deadzone ? 0 : value;
+    };
+    /** Clears all held keys, mouse buttons, and gamepad buttons (e.g. on canvas blur or unmount). */
     InputManager.prototype.clearAll = function () {
         this._keysDown.clear();
         this._mouseDown.clear();
+        this._gamepadDown.clear();
         this._prevActions.clear();
         this._currActions.clear();
     };
     InputManager.prototype.evaluateAction = function (action) {
+        var _a, _b;
         var bindings = this._bindings.get(action);
         if (!bindings)
             return false;
@@ -1935,8 +1984,14 @@ var InputManager = /** @class */ (function () {
                 if (this._keysDown.has(b))
                     return true;
             }
-            else if (this._mouseDown.has(b.mouseButton)) {
-                return true;
+            else if ('mouseButton' in b) {
+                if (this._mouseDown.has(b.mouseButton))
+                    return true;
+            }
+            else {
+                var padIndex = (_a = b.gamepadIndex) !== null && _a !== void 0 ? _a : 0;
+                if ((_b = this._gamepadDown.get(padIndex)) === null || _b === void 0 ? void 0 : _b.has(b.gamepadButton))
+                    return true;
             }
         }
         return false;
@@ -2639,6 +2694,7 @@ var Game = /** @class */ (function () {
         if (config === void 0) { config = DEFAULT_CONFIG$1; }
         if (state === void 0) { state = {}; }
         var _a;
+        this._isFocused = false;
         this._config = __assign(__assign({}, DEFAULT_CONFIG$1), config);
         this.instanceID = Math.round(Math.random() * 1000);
         this._logger = new GameLog(this.instanceID.toString(), (_a = this._config.logLevel) !== null && _a !== void 0 ? _a : GameLogLevels.info);
@@ -2787,6 +2843,7 @@ var Game = /** @class */ (function () {
         this._accumulator += clampedDelta;
         var steps = 0;
         while (this._accumulator >= fixedStep && steps < MAX_SUBSTEPS_PER_FRAME) {
+            this._input.pollGamepads();
             this._input.update();
             this._timers.update(fixedStep);
             this._tweens.update(fixedStep);
@@ -2813,8 +2870,19 @@ var Game = /** @class */ (function () {
         if (this._viewport.Config.showPerfStats && this._viewport.Canvas) {
             this._viewport.drawText("FPS: ".concat(perf.fps, " (").concat(perf.frameCurrent, "/").concat(perf.frameMax, ")"), { x: 8, y: 8 }, { family: 'monospace', size: '12px', color: '#0f0' });
         }
+        if (this._viewport.Config.showFocusIndicator !== false && this._viewport.Canvas) {
+            this.drawFocusIndicator();
+        }
         return steps;
     };
+    Object.defineProperty(Game.prototype, "IsFocused", {
+        /** Whether the mounted `<canvas>` currently has keyboard focus. */
+        get: function () {
+            return this._isFocused;
+        },
+        enumerable: false,
+        configurable: true
+    });
     Object.defineProperty(Game.prototype, "Config", {
         /** Resolved game configuration. */
         get: function () { return this._config; },
@@ -2982,7 +3050,13 @@ var Game = /** @class */ (function () {
         var onDoubleClick = function (e) {
             e.preventDefault();
         };
+        var onFocus = function () {
+            _this._isFocused = true;
+            _this._state.isPlaying = true;
+            _this._logger.debug('Canvas gained focus');
+        };
         var onBlur = function () {
+            _this._isFocused = false;
             _this._logger.debug('Canvas lost focus');
             _this._pressedKeys.clear();
             _this._input.clearAll();
@@ -2995,6 +3069,10 @@ var Game = /** @class */ (function () {
         };
         var onMouseDown = function (e) {
             e.preventDefault();
+            if (typeof canvas.focus === 'function') {
+                canvas.focus();
+            }
+            _this._isFocused = true;
             void _this._sounds.unlock();
             var ev = _this.generateCanvasMouseEvent(e);
             if (_this._ui.handlePointerDown(ev.x, ev.y)) {
@@ -3036,9 +3114,11 @@ var Game = /** @class */ (function () {
                 _this.onKeyUp(_this.generateKeyEvent(e));
             }
         };
+        this._isFocused = typeof document !== 'undefined' && document.activeElement === canvas;
         canvas.addEventListener('click', onClick);
         canvas.addEventListener('contextmenu', onContextMenu);
         canvas.addEventListener('dblclick', onDoubleClick);
+        canvas.addEventListener('focus', onFocus);
         canvas.addEventListener('blur', onBlur);
         canvas.addEventListener('mousemove', onMouseMove);
         canvas.addEventListener('mousedown', onMouseDown);
@@ -3046,9 +3126,11 @@ var Game = /** @class */ (function () {
         canvas.addEventListener('keydown', onKeyDown);
         canvas.addEventListener('keyup', onKeyUp);
         this._cleanupListeners.push(function () {
+            _this._isFocused = false;
             canvas.removeEventListener('click', onClick);
             canvas.removeEventListener('contextmenu', onContextMenu);
             canvas.removeEventListener('dblclick', onDoubleClick);
+            canvas.removeEventListener('focus', onFocus);
             canvas.removeEventListener('blur', onBlur);
             canvas.removeEventListener('mousemove', onMouseMove);
             canvas.removeEventListener('mousedown', onMouseDown);
@@ -3056,6 +3138,37 @@ var Game = /** @class */ (function () {
             canvas.removeEventListener('keydown', onKeyDown);
             canvas.removeEventListener('keyup', onKeyUp);
         });
+    };
+    Game.prototype.drawFocusIndicator = function () {
+        var _a, _b;
+        var canvas = this._viewport.Canvas;
+        if (!canvas)
+            return;
+        var ctx = canvas.getContext('2d');
+        if (!ctx || typeof ctx.save !== 'function')
+            return;
+        var width = (_a = this._viewport.Config.width) !== null && _a !== void 0 ? _a : 360;
+        var height = (_b = this._viewport.Config.height) !== null && _b !== void 0 ? _b : 270;
+        var label = this._isFocused ? '● FOCUSED' : '○ CLICK CANVAS TO FOCUS';
+        var badgeW = this._isFocused ? 84 : 176;
+        var badgeH = 20;
+        var badgeX = width - badgeW - 8;
+        var badgeY = 8;
+        ctx.save();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = this._isFocused ? 'rgba(52, 211, 153, 0.55)' : 'rgba(251, 191, 36, 0.75)';
+        ctx.strokeRect(1, 1, width - 2, height - 2);
+        ctx.fillStyle = this._isFocused ? 'rgba(6, 78, 59, 0.8)' : 'rgba(120, 53, 15, 0.85)';
+        ctx.fillRect(badgeX, badgeY, badgeW, badgeH);
+        ctx.strokeStyle = this._isFocused ? '#34d399' : '#fbbf24';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(badgeX, badgeY, badgeW, badgeH);
+        ctx.fillStyle = this._isFocused ? '#6ee7b7' : '#fde68a';
+        ctx.font = 'bold 10px monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(label, badgeX + badgeW / 2, badgeY + badgeH / 2 + 0.5);
+        ctx.restore();
     };
     Game.prototype.stopLoop = function () {
         if (this._rafId !== null && typeof cancelAnimationFrame === 'function') {

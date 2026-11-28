@@ -3,22 +3,58 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Input Actions &amp; Collisions &mdash; Maverick Game Engine</title>
+  <title>5. Input Actions & Collisions — Maverick Game Engine™ | Morville Studios</title>
+  <meta name="description" content="Map keyboard and mouse actions with InputManager, detect hitbox collisions with bitmask layers, and fire laser raycasts in Maverick Game Engine™." />
+  <meta name="keywords" content="Maverick Game Engine, Morville Studios, TypeScript 2D game engine, 2.5D isometric engine, HTML5 Canvas game engine" />
+  <meta name="author" content="Morville Studios" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://maverick.morvillestudios.com/05-input-collisions-and-physics.html" />
+  <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="Maverick Game Engine™" />
+  <meta property="og:title" content="5. Input Actions & Collisions — Maverick Game Engine™ | Morville Studios" />
+  <meta property="og:description" content="Map keyboard and mouse actions with InputManager, detect hitbox collisions with bitmask layers, and fire laser raycasts in Maverick Game Engine™." />
+  <meta property="og:url" content="https://maverick.morvillestudios.com/05-input-collisions-and-physics.html" />
+  <meta property="og:image" content="https://maverick.morvillestudios.com/logo.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="5. Input Actions & Collisions — Maverick Game Engine™ | Morville Studios" />
+  <meta name="twitter:description" content="Map keyboard and mouse actions with InputManager, detect hitbox collisions with bitmask layers, and fire laser raycasts in Maverick Game Engine™." />
+  <meta name="twitter:image" content="https://maverick.morvillestudios.com/logo.png" />
   <link rel="stylesheet" href="./styles.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "5. Input Actions & Collisions — Maverick Game Engine™ | Morville Studios",
+    "description": "Map keyboard and mouse actions with InputManager, detect hitbox collisions with bitmask layers, and fire laser raycasts in Maverick Game Engine™.",
+    "url": "https://maverick.morvillestudios.com/05-input-collisions-and-physics.html",
+    "author": {
+      "@type": "Organization",
+      "name": "Morville Studios",
+      "url": "https://morvillestudios.com"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "name": "Morville Studios",
+      "url": "https://morvillestudios.com"
+    }
+  }
+  </script>
 </head>
 <body>
   <header class="site-header">
     <div class="header-inner">
-      <a class="brand-link" href="./index.html">
-        <span class="brand-mark">M</span>
-        <span>Maverick Game Engine</span>
+      <a class="brand-link" href="./index.html" aria-label="Maverick Game Engine™ Home">
+        <img class="brand-logo" src="./logo.png" alt="Maverick Game Engine™" />
       </a>
       <nav class="header-nav" aria-label="Primary">
         <a href="./index.html">Home</a>
         <a href="./index.html#features">Features</a>
         <a class="active" href="./01-quick-start.html">Tutorials</a>
+        <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a>
         <a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub</a>
-        <a class="header-cta" href="./01-quick-start.html">Start Building &rarr;</a>
+        <a class="header-cta" href="./01-quick-start.html">Start Building →</a>
       </nav>
     </div>
   </header>
@@ -75,28 +111,67 @@
         </div>
       </div>
 
-      <h2>1. Action-Mapped Input (<code>game.Input</code>)</h2>
+      <h2>1. Keyboard Input &amp; Canvas Focus</h2>
       <p>
-        Think of actions like a car's steering wheel and pedals: your gameplay code only asks <em>"is the player pressing <code>'attack'</code>?"</em>,
-        not which physical button they used. <code>isActionPressed</code> is true while held (walking), while
-        <code>isActionJustPressed</code> is true only on the first tick pressed (swinging a sword once per tap).
+        On a web page, a <code>&lt;canvas&gt;</code> shares space with links, text boxes, and scrollbars—so browsers only send
+        keyboard presses to the canvas when it is <strong>focused</strong>. Without a visual cue, players often mash WASD
+        and think your game is broken!
+      </p>
+      <p>
+        Maverick solves this automatically: clicking the canvas focuses it, and by default Maverick draws a built-in
+        <strong>Focus Indicator</strong> (<code>● FOCUSED</code> in green vs. <code>○ CLICK CANVAS TO FOCUS</code> in amber;
+        disable with <code>viewport: { showFocusIndicator: false }</code> or check <code>this.IsFocused</code>).
+        Use <code>this.Input.bindAction()</code> to map multiple keys to one logical action:
       </p>
 
-      <pre><code>import { GameMouseButtons } from 'maverick';
-
-// In onReady():
+      <pre><code>// In onReady():
+this.Input.bindAction('move_left',  ['ArrowLeft', 'a', 'A']);
 this.Input.bindAction('move_right', ['ArrowRight', 'd', 'D']);
-this.Input.bindAction('attack', [' ', { mouseButton: GameMouseButtons.left }]);
+this.Input.bindAction('jump',       [' ', 'ArrowUp', 'w', 'W']);
 
 // In onUpdate(dt):
 if (this.Input.isActionPressed('move_right')) {
-  player.Config.pos!.x += 180 * dt;
+  player.Config.pos!.x += 180 * dt; // true while held
 }
-if (this.Input.isActionJustPressed('attack')) {
-  player.triggerAttack();
+if (this.Input.isActionJustPressed('jump')) {
+  player.jump(); // true only on the first tick pressed
 }</code></pre>
 
-      <h2>2. Collision Layers, Events &amp; Spatial Queries</h2>
+      <h2>2. Mouse Input (Buttons &amp; Logical Coordinates)</h2>
+      <p>
+        You can bind mouse clicks right alongside keyboard keys using <code>{ mouseButton: GameMouseButtons.left }</code>,
+        or override <code>onMouseDown(e)</code> / <code>onClick(e)</code> to get exact <code>e.x</code> and <code>e.y</code>
+        coordinates automatically converted from CSS pixels to your game's logical canvas size.
+      </p>
+
+      <pre><code>import { GameMouseButtons, type GameMouseEvent } from 'maverick';
+
+// Option A: Bind mouse button as a reusable action
+this.Input.bindAction('fire', [' ', { mouseButton: GameMouseButtons.left }]);
+
+// Option B: Read exact click coordinates in your Game subclass
+onMouseDown(e: GameMouseEvent): void {
+  if (e.button === GameMouseButtons.right) {
+    this.player.moveTo(e.x, e.y);
+  }
+}</code></pre>
+
+      <h2>3. Gamepad / Controller Input</h2>
+      <p>
+        Maverick automatically polls connected controllers (Xbox, PlayStation, Switch Pro) every fixed step.
+        Bind any standard gamepad button index (for example <code>0</code> = A/Cross, <code>12–15</code> = D-pad)
+        into the exact same <code>bindAction()</code> call, and read analog thumbsticks with built-in deadzone filtering:
+      </p>
+
+      <pre><code>// Mix keyboard, mouse, and gamepad in one action:
+this.Input.bindAction('move_right', ['ArrowRight', 'd', { gamepadButton: 15 }]);
+this.Input.bindAction('fire',       [' ', { mouseButton: GameMouseButtons.left }, { gamepadButton: 0 }]);
+
+// Analog left stick X axis (-1 to +1, 0.15 deadzone by default):
+const stickX = this.Input.getGamepadAxis(0);
+player.Config.pos!.x += stickX * 180 * dt;</code></pre>
+
+      <h2>4. Collision Layers, Events &amp; Spatial Queries</h2>
       <p>
         A <strong>CollisionBox</strong> is an invisible hitbox around your character. <strong>Layers &amp; masks</strong> act
         like team jerseys—your player can pass through friendly coins while bumping into enemies.
@@ -125,17 +200,14 @@ const nearby = collisions.queryRect(this.Elements.All, { x: 80, y: 80, width: 64
 
       <div class="demo-box">
         <div class="demo-header">
-          <div class="demo-title"><span class="demo-dot"></span> Live Proof of Concept — <code>InputManager</code>, <code>CollisionSystem</code> &amp; <code>raycast()</code></div>
+          <div class="demo-title"><span class="demo-dot"></span> Live Proof of Concept — Keyboard, Mouse, Gamepad, Focus &amp; <code>CollisionSystem</code></div>
           <div class="demo-controls">
-            <button type="button" class="demo-btn" id="btn-left">← Left</button>
-            <button type="button" class="demo-btn" id="btn-right">Right →</button>
-            <button type="button" class="demo-btn" id="btn-up">↑ Up</button>
-            <button type="button" class="demo-btn" id="btn-down">↓ Down</button>
-            <button type="button" class="demo-btn primary" id="btn-ray">Fire Raycast (Space)</button>
+            <button type="button" class="demo-btn primary" id="btn-focus">Focus Canvas</button>
+            <button type="button" class="demo-btn" id="btn-blur">Blur Canvas (Test Unfocused)</button>
           </div>
         </div>
         <div class="demo-canvas-wrap" id="game-root"></div>
-        <div class="demo-status" id="demo-log">Use WASD / Arrow Keys (or buttons above) to move the blue player box. Space fires a raycast right.</div>
+        <div class="demo-status" id="demo-log">Click the canvas to focus it: move with WASD / Arrow Keys (or Gamepad D-pad/Stick), Left-Click or Space to fire a raycast, Right-Click to move to cursor.</div>
       </div>
 
       <div class="pager">
@@ -148,8 +220,8 @@ const nearby = collisions.queryRect(this.Elements.All, { x: 80, y: 80, width: 64
   <footer class="site-footer">
     <div class="footer-inner">
       <div class="footer-col">
-        <h4>Maverick Game Engine</h4>
-        <p>TypeScript 2D &amp; isometric 2.5D browser canvas game engine. Built for human developers and AI-assisted production.</p>
+        <h4>Maverick Game Engine™</h4>
+        <p>TypeScript 2D &amp; isometric 2.5D browser canvas game engine by <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a>.</p>
       </div>
       <div class="footer-col">
         <h4>Tutorial Wiki</h4>
@@ -165,25 +237,25 @@ const nearby = collisions.queryRect(this.Elements.All, { x: 80, y: 80, width: 64
       <div class="footer-col">
         <h4>Resources</h4>
         <ul>
+          <li><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">Official Site</a></li>
+          <li><a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a></li>
           <li><a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub Repository</a></li>
           <li><a href="https://github.com/Morville-Studios/maverick/issues" target="_blank" rel="noopener">Issue Tracker</a></li>
         </ul>
       </div>
     </div>
     <div class="footer-bottom">
-      <span>Maverick Game Engine v0.4.0 • MIT License</span>
-      <span>Hosted on Cloudflare Pages</span>
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.4.0 • MIT License</span>
+      <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
     </div>
   </footer>
 
   <script type="module">
-    import { CollisionBox, CollisionSets, CollisionSystem, Game, GameElement } from './maverick.esm.js';
+    import { CollisionBox, CollisionSets, CollisionSystem, Game, GameElement, GameMouseButtons } from './maverick.esm.js';
 
     const statusEl = document.getElementById('demo-log');
     const LAYER_PLAYER = 0b001;
     const LAYER_ENEMY = 0b010;
-
-    const heldButtons = { left: false, right: false, up: false, down: false };
 
     class BoxActor extends GameElement {
       onUpdate() {}
@@ -203,14 +275,16 @@ const nearby = collisions.queryRect(this.Elements.All, { x: 80, y: 80, width: 64
 
     class CollisionDemoGame extends Game {
       onReady() {
-        this.Input.bindAction('left', ['ArrowLeft', 'a', 'A']);
-        this.Input.bindAction('right', ['ArrowRight', 'd', 'D']);
-        this.Input.bindAction('up', ['ArrowUp', 'w', 'W']);
-        this.Input.bindAction('down', ['ArrowDown', 's', 'S']);
-        this.Input.bindAction('ray', [' ']);
+        // Bind Keyboard + Gamepad D-pad + Mouse buttons uniformly
+        this.Input.bindAction('left', ['ArrowLeft', 'a', 'A', { gamepadButton: 14 }]);
+        this.Input.bindAction('right', ['ArrowRight', 'd', 'D', { gamepadButton: 15 }]);
+        this.Input.bindAction('up', ['ArrowUp', 'w', 'W', { gamepadButton: 12 }]);
+        this.Input.bindAction('down', ['ArrowDown', 's', 'S', { gamepadButton: 13 }]);
+        this.Input.bindAction('ray', [' ', { mouseButton: GameMouseButtons.left }, { gamepadButton: 0 }]);
 
         this.collisions = new CollisionSystem(64);
         this.lastRay = null;
+        this.moveTarget = null;
 
         this.player = new BoxActor(this.Logger, { name: 'HERO', pos: { x: 60, y: 105 }, zIndex: 2 }, { w: 32, h: 32, color: '#38bdf8', hit: false });
         const pCol = new CollisionSets(LAYER_PLAYER, LAYER_ENEMY);
@@ -242,6 +316,13 @@ const nearby = collisions.queryRect(this.Elements.All, { x: 80, y: 80, width: 64
         });
       }
 
+      onMouseDown(e) {
+        if (e.button === GameMouseButtons.right) {
+          this.moveTarget = { x: e.x - 16, y: e.y - 16 };
+          statusEl.textContent = `Right-click move target: (${Math.round(e.x)}, ${Math.round(e.y)})`;
+        }
+      }
+
       fireRaycast() {
         if (!this.player || !this.collisions) return;
         const ox = this.player.Config.pos.x + 32;
@@ -257,10 +338,33 @@ const nearby = collisions.queryRect(this.Elements.All, { x: 80, y: 80, width: 64
       onUpdate(dt) {
         if (!this.player) return;
         const speed = 170;
-        if (this.Input.isActionPressed('left') || heldButtons.left) this.player.Config.pos.x -= speed * dt;
-        if (this.Input.isActionPressed('right') || heldButtons.right) this.player.Config.pos.x += speed * dt;
-        if (this.Input.isActionPressed('up') || heldButtons.up) this.player.Config.pos.y -= speed * dt;
-        if (this.Input.isActionPressed('down') || heldButtons.down) this.player.Config.pos.y += speed * dt;
+        const stickX = this.Input.getGamepadAxis(0);
+        const stickY = this.Input.getGamepadAxis(1);
+        let vx = stickX;
+        let vy = stickY;
+
+        if (this.Input.isActionPressed('left')) vx -= 1;
+        if (this.Input.isActionPressed('right')) vx += 1;
+        if (this.Input.isActionPressed('up')) vy -= 1;
+        if (this.Input.isActionPressed('down')) vy += 1;
+
+        if (vx !== 0 || vy !== 0) {
+          this.moveTarget = null;
+          this.player.Config.pos.x += vx * speed * dt;
+          this.player.Config.pos.y += vy * speed * dt;
+        } else if (this.moveTarget) {
+          const dx = this.moveTarget.x - this.player.Config.pos.x;
+          const dy = this.moveTarget.y - this.player.Config.pos.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist <= speed * dt) {
+            this.player.Config.pos.x = this.moveTarget.x;
+            this.player.Config.pos.y = this.moveTarget.y;
+            this.moveTarget = null;
+          } else {
+            this.player.Config.pos.x += (dx / dist) * speed * dt;
+            this.player.Config.pos.y += (dy / dist) * speed * dt;
+          }
+        }
 
         this.player.Config.pos.x = Math.max(8, Math.min(520, this.player.Config.pos.x));
         this.player.Config.pos.y = Math.max(8, Math.min(200, this.player.Config.pos.y));
@@ -304,25 +408,19 @@ const nearby = collisions.queryRect(this.Elements.All, { x: 80, y: 80, width: 64
 
     const game = new CollisionDemoGame({
       name: 'CollisionDemo',
-      viewport: { width: 560, height: 240, fps: 60, bgColor: '#0f172a', showCollisions: true, showPerfStats: true },
+      viewport: { width: 560, height: 240, fps: 60, bgColor: '#0f172a', showCollisions: true, showPerfStats: true, showFocusIndicator: true },
     });
-    game.mount(document.getElementById('game-root'));
+    const root = document.getElementById('game-root');
+    game.mount(root);
 
-    function bindHold(id, key) {
-      const btn = document.getElementById(id);
-      const on = () => { heldButtons[key] = true; };
-      const off = () => { heldButtons[key] = false; };
-      btn.addEventListener('mousedown', on);
-      btn.addEventListener('mouseup', off);
-      btn.addEventListener('mouseleave', off);
-      btn.addEventListener('touchstart', (e) => { e.preventDefault(); on(); });
-      btn.addEventListener('touchend', off);
-    }
-    bindHold('btn-left', 'left');
-    bindHold('btn-right', 'right');
-    bindHold('btn-up', 'up');
-    bindHold('btn-down', 'down');
-    document.getElementById('btn-ray').addEventListener('click', () => game.fireRaycast());
+    document.getElementById('btn-focus').addEventListener('click', () => {
+      game.Viewport.Canvas?.focus();
+      statusEl.textContent = 'Canvas focused! Try WASD / Arrow keys and Spacebar.';
+    });
+    document.getElementById('btn-blur').addEventListener('click', () => {
+      game.Viewport.Canvas?.blur();
+      statusEl.textContent = 'Canvas blurred (out of focus) — notice the amber "CLICK CANVAS TO FOCUS" indicator.';
+    });
   </script>
 </body>
 </html>

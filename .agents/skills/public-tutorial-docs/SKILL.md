@@ -28,8 +28,10 @@ Whenever a public API, engine feature, or workflow is added, modified, or remove
    - Match exact exported symbol names, parameter signatures, units (seconds vs. pixels), and import paths (`'maverick'`).
 5. **Keep navigation, UTF-8 encoding, and Cloudflare Pages compatibility intact**:
    - `docs/tutorial/index.html` is the primary Welcome & Features landing page (hosted on Cloudflare Pages with build output `docs/tutorial`); `01-quick-start.html` through `06-...` form the wiki guide.
-   - Always save `docs/tutorial/*.html` as clean **UTF-8** (never double-encode Windows-1252 bytes / mojibake) and use relative links (`./styles.css`, `./maverick.esm.js`, `./01-quick-start.html`).
+   - Always save `docs/tutorial/*.html` as clean **UTF-8** (never double-encode Windows-1252 bytes / mojibake) and use relative links (`./styles.css`, `./maverick.esm.js`, `./logo.png`, `./favicon.png`, `./01-quick-start.html`).
+   - All pages must promote **Maverick Game Engine™** with proper trademark, use `./favicon.png` in `<link rel="icon">`, `./logo.png` (from `public/images/logo.png`) in `<header class="site-header">`, and link to **Morville Studios** (`https://morvillestudios.com`) and the official site (`https://maverick.morvillestudios.com`) in header/footer.
+   - Include full SEO metadata on every page (`<meta name="description">`, `<link rel="canonical">`, Open Graph, Twitter Card, JSON-LD structured data) and keep `docs/tutorial/sitemap.xml` and `docs/tutorial/robots.txt` up to date.
    - All pages must share the same `<header class="site-header">`, `<footer class="site-footer">`, and `./styles.css`.
-   - Update the wiki sidebar and landing page curriculum strip across all tutorial pages if a new chapter file is added.
+   - Update the wiki sidebar, landing page curriculum strip, and `sitemap.xml` if a new chapter file is added.
 6. **Cross-link**:
    - Ensure `docs/tutorial/index.html` lists all chapters and `README.md` links to `docs/tutorial/index.html`.

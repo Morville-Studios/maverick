@@ -1,6 +1,8 @@
-# Maverick Game Engine
+# Maverick Game Engine™
 
-Maverick Game Engine (`maverick`, formerly `game-reactor`) is a TypeScript 2D and isometric 2.5D game runtime for the browser. It renders to an HTML `<canvas>` using an object-oriented `Game` and `GameElement` model without any UI framework dependency. The [feature inventory](docs/FEATURES.md) separates working behavior from partial APIs and planned capabilities.
+**Maverick Game Engine™** (`maverick`, formerly `game-reactor`) by [Morville Studios](https://morvillestudios.com) is a TypeScript 2D and isometric 2.5D game runtime for the browser. Official site & interactive tutorials: **[maverick.morvillestudios.com](https://maverick.morvillestudios.com)**.
+
+It renders to an HTML `<canvas>` using an object-oriented `Game` and `GameElement` model without any UI framework dependency. The [feature inventory](docs/FEATURES.md) separates working behavior from partial APIs and planned capabilities.
 
 ## Current capabilities
 

@@ -3,22 +3,58 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>UI, Web Audio, Timers &amp; Save &mdash; Maverick Game Engine</title>
+  <title>6. Canvas UI, Web Audio, Timers & Save — Maverick Game Engine™ | Morville Studios</title>
+  <meta name="description" content="Build retained Canvas UI menus, mix Web Audio buses, animate with pause-safe tweens, emit particle sparks, and save slots in Maverick Game Engine™." />
+  <meta name="keywords" content="Maverick Game Engine, Morville Studios, TypeScript 2D game engine, 2.5D isometric engine, HTML5 Canvas game engine" />
+  <meta name="author" content="Morville Studios" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://maverick.morvillestudios.com/06-ui-text-audio-and-polish.html" />
+  <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="Maverick Game Engine™" />
+  <meta property="og:title" content="6. Canvas UI, Web Audio, Timers & Save — Maverick Game Engine™ | Morville Studios" />
+  <meta property="og:description" content="Build retained Canvas UI menus, mix Web Audio buses, animate with pause-safe tweens, emit particle sparks, and save slots in Maverick Game Engine™." />
+  <meta property="og:url" content="https://maverick.morvillestudios.com/06-ui-text-audio-and-polish.html" />
+  <meta property="og:image" content="https://maverick.morvillestudios.com/logo.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="6. Canvas UI, Web Audio, Timers & Save — Maverick Game Engine™ | Morville Studios" />
+  <meta name="twitter:description" content="Build retained Canvas UI menus, mix Web Audio buses, animate with pause-safe tweens, emit particle sparks, and save slots in Maverick Game Engine™." />
+  <meta name="twitter:image" content="https://maverick.morvillestudios.com/logo.png" />
   <link rel="stylesheet" href="./styles.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "6. Canvas UI, Web Audio, Timers & Save — Maverick Game Engine™ | Morville Studios",
+    "description": "Build retained Canvas UI menus, mix Web Audio buses, animate with pause-safe tweens, emit particle sparks, and save slots in Maverick Game Engine™.",
+    "url": "https://maverick.morvillestudios.com/06-ui-text-audio-and-polish.html",
+    "author": {
+      "@type": "Organization",
+      "name": "Morville Studios",
+      "url": "https://morvillestudios.com"
+    },
+    "publisher": {
+      "@type": "Organization",
+      "name": "Morville Studios",
+      "url": "https://morvillestudios.com"
+    }
+  }
+  </script>
 </head>
 <body>
   <header class="site-header">
     <div class="header-inner">
-      <a class="brand-link" href="./index.html">
-        <span class="brand-mark">M</span>
-        <span>Maverick Game Engine</span>
+      <a class="brand-link" href="./index.html" aria-label="Maverick Game Engine™ Home">
+        <img class="brand-logo" src="./logo.png" alt="Maverick Game Engine™" />
       </a>
       <nav class="header-nav" aria-label="Primary">
         <a href="./index.html">Home</a>
         <a href="./index.html#features">Features</a>
         <a class="active" href="./01-quick-start.html">Tutorials</a>
+        <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a>
         <a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub</a>
-        <a class="header-cta" href="./01-quick-start.html">Start Building &rarr;</a>
+        <a class="header-cta" href="./01-quick-start.html">Start Building →</a>
       </nav>
     </div>
   </header>
@@ -149,7 +185,8 @@ await AssetManifestLoader.load(
 
 const saves = new SaveManager('my_rpg', 1);
 saves.save('slot1', { level: 3, gold: 250 });
-const loaded = saves.load&lt;{ level: number; gold: number }&gt;('slot1');</code></pre>
+const loaded = saves.load&lt;{ level: number; gold: number }&gt;('slot1');
+// loaded.data =&gt; { level: 3, gold: 250 }</code></pre>
 
       <div class="demo-box">
         <div class="demo-header">
@@ -174,8 +211,8 @@ const loaded = saves.load&lt;{ level: number; gold: number }&gt;('slot1');</code
   <footer class="site-footer">
     <div class="footer-inner">
       <div class="footer-col">
-        <h4>Maverick Game Engine</h4>
-        <p>TypeScript 2D &amp; isometric 2.5D browser canvas game engine. Built for human developers and AI-assisted production.</p>
+        <h4>Maverick Game Engine™</h4>
+        <p>TypeScript 2D &amp; isometric 2.5D browser canvas game engine by <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a>.</p>
       </div>
       <div class="footer-col">
         <h4>Tutorial Wiki</h4>
@@ -191,14 +228,16 @@ const loaded = saves.load&lt;{ level: number; gold: number }&gt;('slot1');</code
       <div class="footer-col">
         <h4>Resources</h4>
         <ul>
+          <li><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">Official Site</a></li>
+          <li><a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a></li>
           <li><a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub Repository</a></li>
           <li><a href="https://github.com/Morville-Studios/maverick/issues" target="_blank" rel="noopener">Issue Tracker</a></li>
         </ul>
       </div>
     </div>
     <div class="footer-bottom">
-      <span>Maverick Game Engine v0.4.0 • MIT License</span>
-      <span>Hosted on Cloudflare Pages</span>
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.4.0 • MIT License</span>
+      <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
     </div>
   </footer>
 
@@ -243,13 +282,17 @@ const loaded = saves.load&lt;{ level: number; gold: number }&gt;('slot1');</code
     const saves = new SaveManager('maverick_tutorial_rpg', 1);
 
     class UiPolishDemoGame extends Game {
+      constructor(cfg) {
+        super(cfg);
+        this.gold = 150;
+        this.potions = 0;
+      }
+
       async onReady() {
         this.Sounds.addSource('coin', createCoinWavDataUrl());
         await this.Sounds.preload();
         this.Sounds.setBusVolume('sfx', 0.7);
 
-        this.gold = 150;
-        this.potions = 0;
         this.badgePos = { x: 390, y: 125 };
         this.sparks = new ParticleEmitter({ maxParticles: 80, lifetime: 0.55, gravityY: 220, speedMin: 40, speedMax: 160 });
 
@@ -356,14 +399,14 @@ const loaded = saves.load&lt;{ level: number; gold: number }&gt;('slot1');</code
 
     document.getElementById('btn-load').addEventListener('click', () => {
       const loaded = saves.load('slot1');
-      if (!loaded) {
+      if (!loaded || !loaded.data) {
         statusEl.textContent = 'No save found in slot1 yet. Click "Save Slot" first.';
         return;
       }
-      game.gold = loaded.gold;
-      game.potions = loaded.potions;
+      game.gold = typeof loaded.data.gold === 'number' ? loaded.data.gold : 150;
+      game.potions = typeof loaded.data.potions === 'number' ? loaded.data.potions : 0;
       game.onGoldChanged.emit(game.gold);
-      statusEl.textContent = `SaveManager.load('slot1') -> { gold: ${loaded.gold}, potions: ${loaded.potions} }`;
+      statusEl.textContent = `SaveManager.load('slot1') -> v${loaded.version} { gold: ${game.gold}, potions: ${game.potions} }`;
     });
 
     document.getElementById('btn-reset').addEventListener('click', () => {

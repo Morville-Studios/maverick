@@ -119,6 +119,7 @@ export abstract class Game {
   private _fpsElapsed: number;
   private _measuredFps: number;
   private _isRunning: boolean;
+  private _isFocused = false;
   /** Random numeric identifier assigned to this game instance for log/DOM scoping. */
   instanceID: number;
 
@@ -283,6 +284,7 @@ export abstract class Game {
     this._accumulator += clampedDelta;
     let steps = 0;
     while (this._accumulator >= fixedStep && steps < MAX_SUBSTEPS_PER_FRAME) {
+      this._input.pollGamepads();
       this._input.update();
       this._timers.update(fixedStep);
       this._tweens.update(fixedStep);
@@ -318,7 +320,16 @@ export abstract class Game {
       );
     }
 
+    if (this._viewport.Config.showFocusIndicator !== false && this._viewport.Canvas) {
+      this.drawFocusIndicator();
+    }
+
     return steps;
+  }
+
+  /** Whether the mounted `<canvas>` currently has keyboard focus. */
+  get IsFocused(): boolean {
+    return this._isFocused;
   }
 
   /** Resolved game configuration. */
@@ -451,7 +462,14 @@ export abstract class Game {
       e.preventDefault();
     };
 
+    const onFocus = () => {
+      this._isFocused = true;
+      this._state.isPlaying = true;
+      this._logger.debug('Canvas gained focus');
+    };
+
     const onBlur = () => {
+      this._isFocused = false;
       this._logger.debug('Canvas lost focus');
       this._pressedKeys.clear();
       this._input.clearAll();
@@ -466,6 +484,10 @@ export abstract class Game {
 
     const onMouseDown = (e: MouseEvent) => {
       e.preventDefault();
+      if (typeof canvas.focus === 'function') {
+        canvas.focus();
+      }
+      this._isFocused = true;
       void this._sounds.unlock();
       const ev = this.generateCanvasMouseEvent(e);
       if (this._ui.handlePointerDown(ev.x, ev.y)) {
@@ -511,9 +533,12 @@ export abstract class Game {
       }
     };
 
+    this._isFocused = typeof document !== 'undefined' && document.activeElement === canvas;
+
     canvas.addEventListener('click', onClick);
     canvas.addEventListener('contextmenu', onContextMenu);
     canvas.addEventListener('dblclick', onDoubleClick);
+    canvas.addEventListener('focus', onFocus);
     canvas.addEventListener('blur', onBlur);
     canvas.addEventListener('mousemove', onMouseMove);
     canvas.addEventListener('mousedown', onMouseDown);
@@ -522,9 +547,11 @@ export abstract class Game {
     canvas.addEventListener('keyup', onKeyUp);
 
     this._cleanupListeners.push(() => {
+      this._isFocused = false;
       canvas.removeEventListener('click', onClick);
       canvas.removeEventListener('contextmenu', onContextMenu);
       canvas.removeEventListener('dblclick', onDoubleClick);
+      canvas.removeEventListener('focus', onFocus);
       canvas.removeEventListener('blur', onBlur);
       canvas.removeEventListener('mousemove', onMouseMove);
       canvas.removeEventListener('mousedown', onMouseDown);
@@ -532,6 +559,38 @@ export abstract class Game {
       canvas.removeEventListener('keydown', onKeyDown);
       canvas.removeEventListener('keyup', onKeyUp);
     });
+  }
+
+  private drawFocusIndicator() {
+    const canvas = this._viewport.Canvas;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx || typeof ctx.save !== 'function') return;
+    const width = this._viewport.Config.width ?? 360;
+    const height = this._viewport.Config.height ?? 270;
+    const label = this._isFocused ? '● FOCUSED' : '○ CLICK CANVAS TO FOCUS';
+    const badgeW = this._isFocused ? 84 : 176;
+    const badgeH = 20;
+    const badgeX = width - badgeW - 8;
+    const badgeY = 8;
+
+    ctx.save();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = this._isFocused ? 'rgba(52, 211, 153, 0.55)' : 'rgba(251, 191, 36, 0.75)';
+    ctx.strokeRect(1, 1, width - 2, height - 2);
+
+    ctx.fillStyle = this._isFocused ? 'rgba(6, 78, 59, 0.8)' : 'rgba(120, 53, 15, 0.85)';
+    ctx.fillRect(badgeX, badgeY, badgeW, badgeH);
+    ctx.strokeStyle = this._isFocused ? '#34d399' : '#fbbf24';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(badgeX, badgeY, badgeW, badgeH);
+
+    ctx.fillStyle = this._isFocused ? '#6ee7b7' : '#fde68a';
+    ctx.font = 'bold 10px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(label, badgeX + badgeW / 2, badgeY + badgeH / 2 + 0.5);
+    ctx.restore();
   }
 
   private stopLoop() {

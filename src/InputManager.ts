@@ -1,16 +1,20 @@
 import { GameMouseButtons } from './Game';
 
-/** Input binding target: a keyboard `key` string or a `GameMouseButtons` value. */
-export type InputBinding = string | { mouseButton: GameMouseButtons };
+/** Input binding target: a keyboard `key` string, a `GameMouseButtons` descriptor, or a Gamepad button descriptor. */
+export type InputBinding =
+  | string
+  | { mouseButton: GameMouseButtons }
+  | { gamepadButton: number; gamepadIndex?: number };
 
 /**
  * Action-mapped input state tracker supporting `isActionPressed`, `isActionJustPressed`,
- * and `isActionJustReleased` per fixed simulation step.
+ * and `isActionJustReleased` per fixed simulation step across keyboard, mouse, and gamepad.
  */
 export class InputManager {
   private _bindings: Map<string, InputBinding[]> = new Map();
   private _keysDown: Set<string> = new Set();
   private _mouseDown: Set<GameMouseButtons> = new Set();
+  private _gamepadDown: Map<number, Set<number>> = new Map();
   private _prevActions: Set<string> = new Set();
   private _currActions: Set<string> = new Set();
 
@@ -46,10 +50,52 @@ export class InputManager {
     }
   }
 
-  /** Clears all held keys and mouse buttons (e.g. on canvas blur or unmount). */
+  /** Updates raw gamepad button state (called automatically by `pollGamepads()` or tests). */
+  setGamepadButtonState(button: number, pressed: boolean, gamepadIndex = 0) {
+    let buttons = this._gamepadDown.get(gamepadIndex);
+    if (!buttons) {
+      buttons = new Set();
+      this._gamepadDown.set(gamepadIndex, buttons);
+    }
+    if (pressed) {
+      buttons.add(button);
+    } else {
+      buttons.delete(button);
+    }
+  }
+
+  /** Polls connected browser gamepads via `navigator.getGamepads()` when available. */
+  pollGamepads() {
+    if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
+      return;
+    }
+    const pads = navigator.getGamepads();
+    if (!pads) return;
+    for (let i = 0; i < pads.length; i += 1) {
+      const pad = pads[i];
+      if (!pad) continue;
+      for (let b = 0; b < pad.buttons.length; b += 1) {
+        this.setGamepadButtonState(b, Boolean(pad.buttons[b]?.pressed), pad.index ?? i);
+      }
+    }
+  }
+
+  /** Reads an analog stick axis in `[-1, 1]` with deadzone filtering (returns `0` if unavailable). */
+  getGamepadAxis(axisIndex: number, gamepadIndex = 0, deadzone = 0.15): number {
+    if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
+      return 0;
+    }
+    const pads = navigator.getGamepads();
+    const pad = pads?.[gamepadIndex];
+    const value = pad?.axes?.[axisIndex] ?? 0;
+    return Math.abs(value) < deadzone ? 0 : value;
+  }
+
+  /** Clears all held keys, mouse buttons, and gamepad buttons (e.g. on canvas blur or unmount). */
   clearAll() {
     this._keysDown.clear();
     this._mouseDown.clear();
+    this._gamepadDown.clear();
     this._prevActions.clear();
     this._currActions.clear();
   }
@@ -61,8 +107,11 @@ export class InputManager {
       const b = bindings[i];
       if (typeof b === 'string') {
         if (this._keysDown.has(b)) return true;
-      } else if (this._mouseDown.has(b.mouseButton)) {
-        return true;
+      } else if ('mouseButton' in b) {
+        if (this._mouseDown.has(b.mouseButton)) return true;
+      } else {
+        const padIndex = b.gamepadIndex ?? 0;
+        if (this._gamepadDown.get(padIndex)?.has(b.gamepadButton)) return true;
       }
     }
     return false;
