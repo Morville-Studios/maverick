@@ -1,0 +1,16 @@
+---
+name: canvas-rendering
+description: Implement Canvas 2D rendering, viewport, camera, drawing, scaling and browser visual behavior.
+---
+
+# Canvas Rendering
+
+## Procedure
+
+Inspect src/GameViewport.ts and callers. Identify logical coordinates, CSS size, backing buffer and DPR. Avoid leaking canvas transform, alpha or clipping state across elements. Test rendering order, resize and input alignment. Use browser smoke with a local example; measure any claimed improvement.
+
+## Definition of done
+
+Reproducible visual scenario, no unexpected state leakage, typecheck and tests.
+
+Follow root AGENTS.md and docs/engineering/WORKFLOW.md. If required tooling is unavailable, report the blocker rather than claiming validation.
