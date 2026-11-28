@@ -29,3 +29,24 @@ jobs:
           npm install "/tmp/$TARBALL"
           node -e "const p = require('maverick'); if (typeof p.Game !== 'function') process.exit(1)"
           node --input-type=module -e "import { Game, Camera2D, UIButton, CollisionSystem } from 'maverick'; if (!Game || !Camera2D || !UIButton || !CollisionSystem) process.exit(1)"
+      - name: Browser E2E smoke (Playwright)
+        run: |
+          npx --yes http-server docs/tutorial -p 4173 -a 127.0.0.1 -c-1 --silent &
+          SERVER_PID=$!
+          npx --yes playwright@latest install chromium
+          node -e "
+            const { chromium } = require('playwright');
+            (async () => {
+              const browser = await chromium.launch();
+              const page = await browser.newPage();
+              const errors = [];
+              page.on('pageerror', e => errors.push(e.message));
+              page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+              for (const p of ['index.html', '01-quick-start.html', '06-isometric-and-pathfinding.html', '07-input-controls.html', '08-collisions-and-physics.html', '09-ui-and-dialog.html', '10-audio-lighting-and-saves.html', '11-visual-editor.html']) {
+                await page.goto('http://127.0.0.1:4173/' + p, { waitUntil: 'networkidle' });
+              }
+              await browser.close();
+              if (errors.length) { console.error(errors); process.exit(1); }
+            })();
+          "
+          kill $SERVER_PID || true

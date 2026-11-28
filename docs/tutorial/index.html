@@ -60,13 +60,13 @@
   <main class="landing-main">
     <section class="hero">
       <div>
-        <span class="hero-eyebrow">v0.6.0 • By Morville Studios • Pure TypeScript + HTML5 Canvas</span>
+        <span class="hero-eyebrow">v0.7.0 • By Morville Studios • Pure TypeScript + HTML5 Canvas</span>
         <h1>Build 2D &amp; 2.5D Browser Games With Maverick Game Engine™.</h1>
         <p class="hero-lead">
           Maverick Game Engine™ by <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> is a zero-dependency,
           strongly-typed game engine crafted for both human developers and AI-assisted workflows.
-          Skip React rerenders and DOM overhead—ship responsive canvas games with deterministic simulation,
-          scenes, isometric tilemaps, Web Audio buses, and retained Canvas UI.
+          Ship responsive canvas games with deterministic simulation,
+          scenes, isometric tilemaps, Web Audio buses, and retained Canvas UI—with zero external runtime dependencies.
         </p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="./01-quick-start.html">Open Tutorial Wiki →</a>
@@ -174,32 +174,48 @@ new AdventureGame({ name: 'Quest' }).mount(document.body);</code></pre>
       </div>
       <div class="curriculum-strip">
         <a class="curriculum-item" href="./01-quick-start.html">
-          <strong>1. Quick Start</strong>
+          <strong>1. Overview &amp; Quick Start</strong>
           <span>Install, Game lifecycle, mounting, and core managers.</span>
         </a>
         <a class="curriculum-item" href="./02-elements-and-sprites.html">
-          <strong>2. Elements &amp; Animation</strong>
+          <strong>2. Elements &amp; Sprites</strong>
           <span>GameElement, spritesheets, AnimationPlayer, and transforms.</span>
         </a>
-        <a class="curriculum-item" href="./03-scenes-and-serialization.html">
-          <strong>3. Scenes &amp; Prefabs</strong>
-          <span>SceneManager switching, PrefabRegistry, and JSON migrations.</span>
+        <a class="curriculum-item" href="./03-scenes.html">
+          <strong>3. Scenes &amp; SceneManager</strong>
+          <span>Dedicated Scene lifecycle and SceneManager transitions.</span>
         </a>
-        <a class="curriculum-item" href="./04-camera-tilemaps-and-25d.html">
-          <strong>4. Camera &amp; 2.5D Worlds</strong>
-          <span>Camera2D, chunked TileMaps, isometric projection, and A*.</span>
+        <a class="curriculum-item" href="./04-prefabs-and-json.html">
+          <strong>4. Prefabs &amp; Level JSON</strong>
+          <span>PrefabRegistry entity stamping and SceneSerializer JSON saves.</span>
         </a>
-        <a class="curriculum-item" href="./05-input-collisions-and-physics.html">
-          <strong>5. Input &amp; Collisions</strong>
-          <span>Action bindings, bitmask layers, events, and raycasts.</span>
+        <a class="curriculum-item" href="./05-camera-and-tilemaps.html">
+          <strong>5. Camera2D &amp; TileMaps</strong>
+          <span>Camera2D follow/zoom/shake and orthogonal TileMap layers.</span>
         </a>
-        <a class="curriculum-item" href="./06-ui-text-audio-and-polish.html">
-          <strong>6. UI, Audio &amp; Persistence</strong>
-          <span>Canvas UI widgets, Web Audio buses, particles, and saves.</span>
+        <a class="curriculum-item" href="./06-isometric-and-pathfinding.html">
+          <strong>6. 2.5D Isometric &amp; A*</strong>
+          <span>Centered 2.5D isometric projection and A* GridPathfinder.</span>
         </a>
-        <a class="curriculum-item" href="./07-webgl2-lighting-and-dialog.html">
-          <strong>7. WebGL2, Lighting &amp; Dialog</strong>
-          <span>WebGL2 batching, 2D point lights, i18n, and RPG dialog.</span>
+        <a class="curriculum-item" href="./07-input-controls.html">
+          <strong>7. Keyboard, Mouse, Gamepad &amp; Touch</strong>
+          <span>Separate PoCs for Keyboard, Mouse, Gamepad calibration & Touch.</span>
+        </a>
+        <a class="curriculum-item" href="./08-collisions-and-physics.html">
+          <strong>8. Collisions &amp; Platformer Physics</strong>
+          <span>Bitmask layers, raycasts, slopes, and one-way platforms.</span>
+        </a>
+        <a class="curriculum-item" href="./09-ui-and-dialog.html">
+          <strong>9. Canvas UI, Dialog &amp; i18n</strong>
+          <span>Retained Canvas UI widgets, RPG DialogRunner, and i18n.</span>
+        </a>
+        <a class="curriculum-item" href="./10-audio-lighting-and-saves.html">
+          <strong>10. Audio, Lighting &amp; Saves</strong>
+          <span>Web Audio buses, 2D point lighting, particles, and SaveManager.</span>
+        </a>
+        <a class="curriculum-item" href="./11-visual-editor.html">
+          <strong>11. Visual Scene Editor</strong>
+          <span>Visual Scene Editor with entity inspector, Tiled import, and export.</span>
         </a>
       </div>
     </section>
@@ -214,13 +230,17 @@ new AdventureGame({ name: 'Quest' }).mount(document.body);</code></pre>
       <div class="footer-col">
         <h4>Tutorial Wiki</h4>
         <ul>
-          <li><a href="./01-quick-start.html">1. Quick Start</a></li>
-          <li><a href="./02-elements-and-sprites.html">2. Elements &amp; Sprites</a></li>
-          <li><a href="./03-scenes-and-serialization.html">3. Scenes &amp; Serialization</a></li>
-          <li><a href="./04-camera-tilemaps-and-25d.html">4. Camera, TileMaps &amp; 2.5D</a></li>
-          <li><a href="./05-input-collisions-and-physics.html">5. Input &amp; Collisions</a></li>
-          <li><a href="./06-ui-text-audio-and-polish.html">6. UI, Audio &amp; Save</a></li>
-          <li><a href="./07-webgl2-lighting-and-dialog.html">7. WebGL2, Lighting &amp; Dialog</a></li>
+          <li><a href="./01-quick-start.html">1. Overview & Quick Start</a></li>
+          <li><a href="./02-elements-and-sprites.html">2. Elements & Sprites</a></li>
+          <li><a href="./03-scenes.html">3. Scenes & SceneManager</a></li>
+          <li><a href="./04-prefabs-and-json.html">4. Prefabs & Level JSON</a></li>
+          <li><a href="./05-camera-and-tilemaps.html">5. Camera2D & TileMaps</a></li>
+          <li><a href="./06-isometric-and-pathfinding.html">6. 2.5D Isometric & A*</a></li>
+          <li><a href="./07-input-controls.html">7. Keyboard, Mouse, Gamepad & Touch</a></li>
+          <li><a href="./08-collisions-and-physics.html">8. Collisions & Platformer Physics</a></li>
+          <li><a href="./09-ui-and-dialog.html">9. Canvas UI, Dialog & i18n</a></li>
+          <li><a href="./10-audio-lighting-and-saves.html">10. Audio, Lighting & Saves</a></li>
+          <li><a href="./11-visual-editor.html">11. Visual Scene Editor</a></li>
         </ul>
       </div>
       <div class="footer-col">
@@ -234,7 +254,7 @@ new AdventureGame({ name: 'Quest' }).mount(document.body);</code></pre>
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.6.0 • MIT License</span>
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.7.0 • MIT License</span>
       <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
     </div>
   </footer>

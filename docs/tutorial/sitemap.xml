@@ -16,27 +16,47 @@
     <priority>0.85</priority>
   </url>
   <url>
-    <loc>https://maverick.morvillestudios.com/03-scenes-and-serialization.html</loc>
+    <loc>https://maverick.morvillestudios.com/03-scenes.html</loc>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
-    <loc>https://maverick.morvillestudios.com/04-camera-tilemaps-and-25d.html</loc>
+    <loc>https://maverick.morvillestudios.com/04-prefabs-and-json.html</loc>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
-    <loc>https://maverick.morvillestudios.com/05-input-collisions-and-physics.html</loc>
+    <loc>https://maverick.morvillestudios.com/05-camera-and-tilemaps.html</loc>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
-    <loc>https://maverick.morvillestudios.com/06-ui-text-audio-and-polish.html</loc>
+    <loc>https://maverick.morvillestudios.com/06-isometric-and-pathfinding.html</loc>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
-    <loc>https://maverick.morvillestudios.com/07-webgl2-lighting-and-dialog.html</loc>
+    <loc>https://maverick.morvillestudios.com/07-input-controls.html</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://maverick.morvillestudios.com/08-collisions-and-physics.html</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://maverick.morvillestudios.com/09-ui-and-dialog.html</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://maverick.morvillestudios.com/10-audio-lighting-and-saves.html</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://maverick.morvillestudios.com/11-visual-editor.html</loc>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>

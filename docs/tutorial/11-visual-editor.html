@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>11. Visual Scene & TileMap Editor — Maverick Game Engine™ | Morville Studios</title>
+  <meta name="description" content="Compose levels visually with Maverick Game Engine™ standalone Scene & TileMap Editor, test live in Play mode, and export SceneSerializer JSON." />
+  <meta name="keywords" content="Maverick Game Engine, Morville Studios, TypeScript 2D game engine, 2.5D isometric engine, HTML5 Canvas game engine" />
+  <meta name="author" content="Morville Studios" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://maverick.morvillestudios.com/11-visual-editor.html" />
+  <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="Maverick Game Engine™" />
+  <meta property="og:title" content="11. Visual Scene & TileMap Editor — Maverick Game Engine™" />
+  <meta property="og:description" content="Compose levels visually with Maverick Game Engine™ standalone Scene & TileMap Editor, test live in Play mode, and export SceneSerializer JSON." />
+  <meta property="og:url" content="https://maverick.morvillestudios.com/11-visual-editor.html" />
+  <meta property="og:image" content="https://maverick.morvillestudios.com/logo.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="11. Visual Scene & TileMap Editor — Maverick Game Engine™" />
+  <meta name="twitter:description" content="Compose levels visually with Maverick Game Engine™ standalone Scene & TileMap Editor, test live in Play mode, and export SceneSerializer JSON." />
+  <meta name="twitter:image" content="https://maverick.morvillestudios.com/logo.png" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "11. Visual Scene & TileMap Editor — Maverick Game Engine™",
+    "description": "Compose levels visually with Maverick Game Engine™ standalone Scene & TileMap Editor, test live in Play mode, and export SceneSerializer JSON.",
+    "url": "https://maverick.morvillestudios.com/11-visual-editor.html",
+    "author": { "@type": "Organization", "name": "Morville Studios", "url": "https://morvillestudios.com" },
+    "publisher": { "@type": "Organization", "name": "Morville Studios", "url": "https://morvillestudios.com" }
+  }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-link" href="./index.html" aria-label="Maverick Game Engine™ Home">
+        <img class="brand-logo" src="./logo.png" alt="Maverick Game Engine™" />
+      </a>
+      <nav class="header-nav" aria-label="Primary">
+        <a href="./index.html">Home</a>
+        <a href="./index.html#features">Features</a>
+        <a class="active" href="./01-quick-start.html">Tutorials</a>
+        <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a>
+        <a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub</a>
+        <a class="header-cta" href="./01-quick-start.html">Start Building →</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <span class="version-pill">v0.7.0 Wiki</span>
+      <div class="nav-group">
+        <div class="nav-label">Beginner</div>
+        <ul class="nav-list">
+          <li><a href="./01-quick-start.html">1. Overview & Quick Start</a></li>
+          <li><a href="./02-elements-and-sprites.html">2. Elements & Sprites</a></li>
+          <li><a href="./03-scenes.html">3. Scenes & SceneManager</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Intermediate</div>
+        <ul class="nav-list">
+          <li><a href="./04-prefabs-and-json.html">4. Prefabs & Level JSON</a></li>
+          <li><a href="./05-camera-and-tilemaps.html">5. Camera2D & TileMaps</a></li>
+          <li><a href="./06-isometric-and-pathfinding.html">6. 2.5D Isometric & A*</a></li>
+          <li><a href="./07-input-controls.html">7. Keyboard, Mouse, Gamepad & Touch</a></li>
+          <li><a href="./08-collisions-and-physics.html">8. Collisions & Platformer Physics</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Advanced</div>
+        <ul class="nav-list">
+          <li><a href="./09-ui-and-dialog.html">9. Canvas UI, Dialog & i18n</a></li>
+          <li><a href="./10-audio-lighting-and-saves.html">10. Audio, Lighting & Saves</a></li>
+          <li><a class="active" href="./11-visual-editor.html">11. Visual Scene Editor</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="content">
+      <span class="badge advanced">Advanced • Lesson 11</span>
+      <h1>Visual Scene &amp; TileMap Editor</h1>
+      <p class="lead">Instead of guessing pixel coordinates in code, Maverick 0.7.0 includes a standalone, zero-dependency browser Scene &amp; TileMap Editor in <code>tools/editor/</code>.</p>
+
+      <h2>What You Can Do in the Visual Editor</h2>
+      <ul>
+        <li><strong>Drag-and-Drop Elements:</strong> Select, move, add, or delete prefabs (<code>hero</code>, <code>npc</code>, <code>platform</code>) directly on the canvas.</li>
+        <li><strong>Element Inspector:</strong> Edit exact <code>x</code>, <code>y</code>, <code>width</code>, <code>height</code>, <code>zIndex</code>, <code>alpha</code>, and color with Undo/Redo.</li>
+        <li><strong>TileMap Painter:</strong> Switch to Paint Tiles mode to stamp Grass/Stone grid tiles.</li>
+        <li><strong>Live Play / Stop Mode:</strong> Click <strong>▶ Play Scene</strong> to test your level immediately inside a real Maverick <code>Game</code> loop, then export <code>SceneSerializer</code> v1 JSON.</li>
+      </ul>
+      <div class="callout">
+        <strong>Launch locally:</strong> Serve the repository root (or open <code>tools/editor/index.html</code> over HTTP) to use the Visual Scene Editor alongside your project.
+      </div>
+      <div class="pager">
+        <a href="./10-audio-lighting-and-saves.html">← Previous: Audio, Lighting & Saves</a>
+        <a href="./index.html">Next: Back to Welcome →</a>
+      </div>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-col">
+        <h4>Maverick Game Engine™</h4>
+        <p>TypeScript 2D &amp; isometric 2.5D browser canvas game engine by <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a>.</p>
+      </div>
+      <div class="footer-col">
+        <h4>Tutorial Wiki</h4>
+        <ul>
+          <li><a href="./01-quick-start.html">1. Overview & Quick Start</a></li>
+          <li><a href="./02-elements-and-sprites.html">2. Elements & Sprites</a></li>
+          <li><a href="./03-scenes.html">3. Scenes & SceneManager</a></li>
+          <li><a href="./04-prefabs-and-json.html">4. Prefabs & Level JSON</a></li>
+          <li><a href="./05-camera-and-tilemaps.html">5. Camera2D & TileMaps</a></li>
+          <li><a href="./06-isometric-and-pathfinding.html">6. 2.5D Isometric & A*</a></li>
+          <li><a href="./07-input-controls.html">7. Keyboard, Mouse, Gamepad & Touch</a></li>
+          <li><a href="./08-collisions-and-physics.html">8. Collisions & Platformer Physics</a></li>
+          <li><a href="./09-ui-and-dialog.html">9. Canvas UI, Dialog & i18n</a></li>
+          <li><a href="./10-audio-lighting-and-saves.html">10. Audio, Lighting & Saves</a></li>
+          <li><a href="./11-visual-editor.html">11. Visual Scene Editor</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Resources</h4>
+        <ul>
+          <li><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">Official Site</a></li>
+          <li><a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a></li>
+          <li><a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub Repository</a></li>
+          <li><a href="https://github.com/Morville-Studios/maverick/issues" target="_blank" rel="noopener">Issue Tracker</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.7.0 • MIT License</span>
+      <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
+    </div>
+  </footer>
+
+</body>
+</html>

@@ -1,6 +1,6 @@
-# Feature inventory: `0.6.0` source
+# Feature inventory: `0.7.0` source
 
-This is a code verified description of the repository at `0.6.0`. "Working" means an implementation exists and has passing unit tests. The public surface is reexported by `src/index.ts`, while `package.json` exposes both `maverick` (`.`) and `maverick/dist`.
+This is a code verified description of the repository at `0.7.0`. "Working" means an implementation exists and has passing unit tests. The public surface is reexported by `src/index.ts`, while `package.json` exposes both `maverick` (`.`) and `maverick/dist`.
 
 | Area | Status | Current behavior and limits |
 | --- | --- | --- |
@@ -23,7 +23,8 @@ This is a code verified description of the repository at `0.6.0`. "Working" mean
 | Debug displays | Working with limits | `showCollisions` draws active `CollisionBox` outlines in `GameViewport.drawElement`; `showPerfStats` renders an FPS/frame overlay in `Game.step`. |
 | Scenes and prefabs | Working with limits | `Scene`, `SceneManager` (`game.Scenes`), `PrefabRegistry`, and `SceneSerializer` provide isolated scene element registries, `onEnter`/`onExit` scene switching, `depthSort` mode, `type`/`parent` metadata, and versioned JSON serialize/deserialize with `v0 -> v1` migration. |
 | Local sample | Present | `examples/basic/index.html` runs offline using local `examples/basic/sprite.svg` and `dist/esm/index.js`. |
-| Package and quality | Verified baseline | Rollup, declarations, `.` and `./dist` exports, `typecheck`, `npm test` (`node --test` unit suite), and GitHub Actions CI (`.github/workflows/ci.yml`, including packed consumer check) pass. Live browser E2E automation is not yet configured in CI. |
+| Visual Scene Editor | Present | `tools/editor/index.html` provides a standalone zero-dependency Scene & TileMap Editor with hierarchy, inspector, undo/redo, live Play/Stop preview, and `SceneSerializer` JSON import/export. |
+| Package and quality | Verified baseline | Rollup, declarations, `.` and `./dist` exports, `typecheck`, `npm test` (`node --test` unit suite), and GitHub Actions CI (`.github/workflows/ci.yml`, including packed consumer check and Playwright browser E2E smoke) pass. |
 
 ## Public API map
 

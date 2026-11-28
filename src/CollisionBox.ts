@@ -12,6 +12,12 @@ export interface CollisionBoxConfig {
   height: number;
   /** Stroke color used when `showCollisions` debug overlay is enabled. */
   color: string;
+  /** When true, only collides from above (jump-through one-way platform). */
+  oneWay?: boolean;
+  /** Optional ramp/slope direction (`'right'` rises left-to-right, `'left'` rises right-to-left). */
+  slope?: 'left' | 'right';
+  /** Optional circle collider radius centered inside `(xOffset, yOffset, width, height)`. */
+  radius?: number;
 }
 
 const DEFAULT_CONFIG: CollisionBoxConfig = {
@@ -82,5 +88,20 @@ export class CollisionBox {
   /** Bottom edge Y coordinate in world/canvas space. */
   get Y2Pos() {
     return this.element.getWorldPosition().y + this.config.yOffset + this.config.height;
+  }
+
+  /** Whether this box acts as a top-only one-way platform. */
+  get OneWay(): boolean {
+    return Boolean(this.config.oneWay);
+  }
+
+  /** Optional slope direction (`'left' | 'right'`). */
+  get Slope(): 'left' | 'right' | undefined {
+    return this.config.slope;
+  }
+
+  /** Optional circle collider radius in logical pixels. */
+  get Radius(): number | undefined {
+    return this.config.radius;
   }
 }

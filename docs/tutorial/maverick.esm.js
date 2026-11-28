@@ -322,14 +322,63 @@ var CollisionBox = /** @class */ (function () {
         enumerable: false,
         configurable: true
     });
+    Object.defineProperty(CollisionBox.prototype, "OneWay", {
+        /** Whether this box acts as a top-only one-way platform. */
+        get: function () {
+            return Boolean(this.config.oneWay);
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(CollisionBox.prototype, "Slope", {
+        /** Optional slope direction (`'left' | 'right'`). */
+        get: function () {
+            return this.config.slope;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(CollisionBox.prototype, "Radius", {
+        /** Optional circle collider radius in logical pixels. */
+        get: function () {
+            return this.config.radius;
+        },
+        enumerable: false,
+        configurable: true
+    });
     return CollisionBox;
 }());
 
 function boxesOverlap(a, b) {
+    var ra = a.Radius;
+    var rb = b.Radius;
+    if (ra !== undefined && rb !== undefined) {
+        var ax = a.XPos + a.Width / 2;
+        var ay = a.YPos + a.Height / 2;
+        var bx = b.XPos + b.Width / 2;
+        var by = b.YPos + b.Height / 2;
+        var dx = ax - bx;
+        var dy = ay - by;
+        var rSum = ra + rb;
+        return dx * dx + dy * dy <= rSum * rSum;
+    }
+    if (ra !== undefined) {
+        return circleIntersectsAABB(a.XPos + a.Width / 2, a.YPos + a.Height / 2, ra, b);
+    }
+    if (rb !== undefined) {
+        return circleIntersectsAABB(b.XPos + b.Width / 2, b.YPos + b.Height / 2, rb, a);
+    }
     return (a.XPos <= b.X2Pos &&
         a.X2Pos >= b.XPos &&
         a.YPos <= b.Y2Pos &&
         a.Y2Pos >= b.YPos);
+}
+function circleIntersectsAABB(cx, cy, r, box) {
+    var closestX = Math.max(box.XPos, Math.min(cx, box.X2Pos));
+    var closestY = Math.max(box.YPos, Math.min(cy, box.Y2Pos));
+    var dx = cx - closestX;
+    var dy = cy - closestY;
+    return dx * dx + dy * dy <= r * r;
 }
 /** Collection of `CollisionBox` instances attached to a `GameElement` with bitmask layer/mask filtering. */
 var CollisionSets = /** @class */ (function () {
@@ -696,6 +745,9 @@ var CollisionSystem = /** @class */ (function () {
         for (var sIdx = 0; sIdx < substeps; sIdx += 1) {
             if (stepX !== 0) {
                 pos.x += stepX;
+                var slopeSnap = this.resolveSlopes(actorCol.Boxes, activeSolids, pos, recordCollider);
+                if (slopeSnap)
+                    result.onFloor = true;
                 var hit = this.resolveAxis(actorCol.Boxes, activeSolids, pos, 'x', stepX, recordCollider);
                 if (hit) {
                     if (stepX > 0)
@@ -708,14 +760,22 @@ var CollisionSystem = /** @class */ (function () {
             }
             if (stepY !== 0) {
                 pos.y += stepY;
-                var hit = this.resolveAxis(actorCol.Boxes, activeSolids, pos, 'y', stepY, recordCollider);
-                if (hit) {
-                    if (stepY > 0)
-                        result.onFloor = true;
-                    else
-                        result.onCeiling = true;
-                    vy = bounce > 0 ? -vy * bounce : 0;
-                    stepY = bounce > 0 ? -stepY * bounce : 0;
+                var slopeSnap = stepY > 0 && this.resolveSlopes(actorCol.Boxes, activeSolids, pos, recordCollider);
+                if (slopeSnap) {
+                    result.onFloor = true;
+                    vy = 0;
+                    stepY = 0;
+                }
+                else {
+                    var hit = this.resolveAxis(actorCol.Boxes, activeSolids, pos, 'y', stepY, recordCollider);
+                    if (hit) {
+                        if (stepY > 0)
+                            result.onFloor = true;
+                        else
+                            result.onCeiling = true;
+                        vy = bounce > 0 ? -vy * bounce : 0;
+                        stepY = bounce > 0 ? -stepY * bounce : 0;
+                    }
                 }
             }
         }
@@ -738,6 +798,15 @@ var CollisionSystem = /** @class */ (function () {
                 var ab = actorBoxes[aIdx];
                 for (var sIdx = 0; sIdx < solidBoxes.length; sIdx += 1) {
                     var sb = solidBoxes[sIdx];
+                    if (sb.Slope)
+                        continue;
+                    if (sb.OneWay) {
+                        if (axis !== 'y' || delta <= 0)
+                            continue;
+                        var prevBottom = ab.Y2Pos - delta;
+                        if (prevBottom > sb.YPos + 0.5)
+                            continue;
+                    }
                     if (ab.XPos < sb.X2Pos &&
                         ab.X2Pos > sb.XPos &&
                         ab.YPos < sb.Y2Pos &&
@@ -755,6 +824,34 @@ var CollisionSystem = /** @class */ (function () {
             }
         }
         return collided;
+    };
+    CollisionSystem.prototype.resolveSlopes = function (actorBoxes, solids, pos, onHit) {
+        var snapped = false;
+        for (var i = 0; i < solids.length; i += 1) {
+            var solid = solids[i];
+            var solidBoxes = solid.Config.collisions.Boxes;
+            for (var aIdx = 0; aIdx < actorBoxes.length; aIdx += 1) {
+                var ab = actorBoxes[aIdx];
+                for (var sIdx = 0; sIdx < solidBoxes.length; sIdx += 1) {
+                    var sb = solidBoxes[sIdx];
+                    if (!sb.Slope || sb.Width <= 0)
+                        continue;
+                    if (ab.X2Pos <= sb.XPos || ab.XPos >= sb.X2Pos || ab.Y2Pos <= sb.YPos || ab.YPos >= sb.Y2Pos) {
+                        continue;
+                    }
+                    var footX = sb.Slope === 'right' ? ab.X2Pos : ab.XPos;
+                    var rawT = (footX - sb.XPos) / sb.Width;
+                    var t = Math.min(1, Math.max(0, sb.Slope === 'right' ? rawT : 1 - rawT));
+                    var surfaceY = sb.Y2Pos - t * sb.Height;
+                    if (ab.Y2Pos > surfaceY) {
+                        pos.y += surfaceY - ab.Y2Pos;
+                        snapped = true;
+                        onHit(solid);
+                    }
+                }
+            }
+        }
+        return snapped;
     };
     return CollisionSystem;
 }());
@@ -841,6 +938,7 @@ var WebGL2Renderer = /** @class */ (function () {
         this._currentUseTex = false;
         this._currentBlend = 'normal';
         this._textures = new Map();
+        this._postProcess = { vignette: 0, glow: 0, tint: '#ffffff' };
         this._gl = gl;
         this._maxQuads = maxQuads;
         this._width = logicalWidth;
@@ -1058,6 +1156,23 @@ var WebGL2Renderer = /** @class */ (function () {
         gl.drawArrays(gl.TRIANGLES, 0, count);
         this._quadCount = 0;
     };
+    /** Configures post-processing parameters (`vignette`, `glow`, `tint`) clamped to valid ranges. */
+    WebGL2Renderer.prototype.setPostProcess = function (config) {
+        var _a, _b, _c;
+        this._postProcess = {
+            vignette: Math.min(1, Math.max(0, (_a = config.vignette) !== null && _a !== void 0 ? _a : 0)),
+            glow: Math.min(1, Math.max(0, (_b = config.glow) !== null && _b !== void 0 ? _b : 0)),
+            tint: (_c = config.tint) !== null && _c !== void 0 ? _c : '#ffffff',
+        };
+    };
+    Object.defineProperty(WebGL2Renderer.prototype, "PostProcess", {
+        /** Current resolved post-processing configuration. */
+        get: function () {
+            return __assign({}, this._postProcess);
+        },
+        enumerable: false,
+        configurable: true
+    });
     WebGL2Renderer.prototype.dispose = function () {
         var gl = this._gl;
         var textures = Array.from(this._textures.values());
@@ -1112,6 +1227,7 @@ var GameViewport = /** @class */ (function () {
         this._overlayCanvas = null;
         this._glRenderer = null;
         this._activeRenderer = 'canvas2d';
+        this._postProcess = { vignette: 0, glow: 0, tint: '#ffffff' };
         this._id = Math.round(Math.random() * 1000);
         this._config = __assign(__assign({}, DEFAULT_CONFIG$4), config);
         this._canvas = null;
@@ -1313,10 +1429,41 @@ var GameViewport = /** @class */ (function () {
         ctx.lineWidth = lineWidth;
         ctx.stroke();
     };
-    /** Flushes batched WebGL2 draw calls and composites the 2D UI/text overlay when in `'webgl2'` mode. */
+    /** Configures screen-space post-processing (`vignette`, `glow`, `tint`). */
+    GameViewport.prototype.setPostProcess = function (config) {
+        var _a, _b, _c, _d;
+        this._postProcess = {
+            vignette: Math.min(1, Math.max(0, (_a = config.vignette) !== null && _a !== void 0 ? _a : 0)),
+            glow: Math.min(1, Math.max(0, (_b = config.glow) !== null && _b !== void 0 ? _b : 0)),
+            tint: (_c = config.tint) !== null && _c !== void 0 ? _c : '#ffffff',
+        };
+        (_d = this._glRenderer) === null || _d === void 0 ? void 0 : _d.setPostProcess(this._postProcess);
+    };
+    Object.defineProperty(GameViewport.prototype, "PostProcess", {
+        /** Active post-processing settings. */
+        get: function () {
+            return __assign({}, this._postProcess);
+        },
+        enumerable: false,
+        configurable: true
+    });
+    /** Flushes batched WebGL2 draw calls and applies post-processing / 2D UI overlay. */
     GameViewport.prototype.flush = function () {
-        if (!this._glRenderer)
+        if (!this._glRenderer) {
+            if (this._postProcess.vignette > 0 && this._canvas2DCtx && typeof this._canvas2DCtx.createRadialGradient === 'function') {
+                var w = this._config.width || 360;
+                var h = this._config.height || 270;
+                var ctx = this._canvas2DCtx;
+                ctx.save();
+                var grad = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.25, w / 2, h / 2, Math.max(w, h) * 0.72);
+                grad.addColorStop(0, 'rgba(0,0,0,0)');
+                grad.addColorStop(1, "rgba(0,0,0,".concat(this._postProcess.vignette * 0.85, ")"));
+                ctx.fillStyle = grad;
+                ctx.fillRect(0, 0, w, h);
+                ctx.restore();
+            }
             return;
+        }
         this._glRenderer.flush();
         if (this._overlayCanvas) {
             var w = this._config.width || 360;

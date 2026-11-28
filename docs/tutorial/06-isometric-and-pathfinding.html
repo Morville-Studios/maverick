@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>6. 2.5D Isometric & A* Pathfinding — Maverick Game Engine™ | Morville Studios</title>
+  <meta name="description" content="Project 2.5D diamond grids, pick tiles with worldToTile, and steer characters cleanly through tile centers using GridPathfinder." />
+  <meta name="keywords" content="Maverick Game Engine, Morville Studios, TypeScript 2D game engine, 2.5D isometric engine, HTML5 Canvas game engine" />
+  <meta name="author" content="Morville Studios" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://maverick.morvillestudios.com/06-isometric-and-pathfinding.html" />
+  <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="Maverick Game Engine™" />
+  <meta property="og:title" content="6. 2.5D Isometric & A* Pathfinding — Maverick Game Engine™" />
+  <meta property="og:description" content="Project 2.5D diamond grids, pick tiles with worldToTile, and steer characters cleanly through tile centers using GridPathfinder." />
+  <meta property="og:url" content="https://maverick.morvillestudios.com/06-isometric-and-pathfinding.html" />
+  <meta property="og:image" content="https://maverick.morvillestudios.com/logo.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="6. 2.5D Isometric & A* Pathfinding — Maverick Game Engine™" />
+  <meta name="twitter:description" content="Project 2.5D diamond grids, pick tiles with worldToTile, and steer characters cleanly through tile centers using GridPathfinder." />
+  <meta name="twitter:image" content="https://maverick.morvillestudios.com/logo.png" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "6. 2.5D Isometric & A* Pathfinding — Maverick Game Engine™",
+    "description": "Project 2.5D diamond grids, pick tiles with worldToTile, and steer characters cleanly through tile centers using GridPathfinder.",
+    "url": "https://maverick.morvillestudios.com/06-isometric-and-pathfinding.html",
+    "author": { "@type": "Organization", "name": "Morville Studios", "url": "https://morvillestudios.com" },
+    "publisher": { "@type": "Organization", "name": "Morville Studios", "url": "https://morvillestudios.com" }
+  }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-link" href="./index.html" aria-label="Maverick Game Engine™ Home">
+        <img class="brand-logo" src="./logo.png" alt="Maverick Game Engine™" />
+      </a>
+      <nav class="header-nav" aria-label="Primary">
+        <a href="./index.html">Home</a>
+        <a href="./index.html#features">Features</a>
+        <a class="active" href="./01-quick-start.html">Tutorials</a>
+        <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a>
+        <a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub</a>
+        <a class="header-cta" href="./01-quick-start.html">Start Building →</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <span class="version-pill">v0.7.0 Wiki</span>
+      <div class="nav-group">
+        <div class="nav-label">Beginner</div>
+        <ul class="nav-list">
+          <li><a href="./01-quick-start.html">1. Overview & Quick Start</a></li>
+          <li><a href="./02-elements-and-sprites.html">2. Elements & Sprites</a></li>
+          <li><a href="./03-scenes.html">3. Scenes & SceneManager</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Intermediate</div>
+        <ul class="nav-list">
+          <li><a href="./04-prefabs-and-json.html">4. Prefabs & Level JSON</a></li>
+          <li><a href="./05-camera-and-tilemaps.html">5. Camera2D & TileMaps</a></li>
+          <li><a class="active" href="./06-isometric-and-pathfinding.html">6. 2.5D Isometric & A*</a></li>
+          <li><a href="./07-input-controls.html">7. Keyboard, Mouse, Gamepad & Touch</a></li>
+          <li><a href="./08-collisions-and-physics.html">8. Collisions & Platformer Physics</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Advanced</div>
+        <ul class="nav-list">
+          <li><a href="./09-ui-and-dialog.html">9. Canvas UI, Dialog & i18n</a></li>
+          <li><a href="./10-audio-lighting-and-saves.html">10. Audio, Lighting & Saves</a></li>
+          <li><a href="./11-visual-editor.html">11. Visual Scene Editor</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="content">
+      <span class="badge intermediate">Intermediate • Lesson 6</span>
+      <h1>2.5D Isometric &amp; A* Pathfinding</h1>
+      <p class="lead">Isometric ("2.5D") games tilt a flat grid into diamonds to look 3D. Maverick handles the projection math and A* ("A-star") obstacle routing for you.</p>
+
+      <h2>1. Isometric Diamond Centers &amp; A* Routing</h2>
+      <p>Every isometric tile in Maverick is anchored by its top vertex at <code>worldToIso(col, row)</code>, so its <strong>exact visual center</strong> is <code>(pos.x, pos.y + tileHeight / 2)</code>. Clicking anywhere on the grid converts back to <code>(col, row)</code> with <code>map.worldToTile()</code>, and <code>GridPathfinder.findPath()</code> routes around stone blocks.</p>
+      <pre><code>const cell = map.worldToTile(worldX, worldY);
+const path = GridPathfinder.findPath(startCell, cell, {
+  columns: 8, rows: 8, allowDiagonal: false,
+  isWalkable: (x, y) =&gt; map.isWalkable('ground', x, y, [2]),
+});</code></pre>
+
+      <div class="demo-box">
+        <div class="demo-header">
+          <div class="demo-title"><span class="demo-dot"></span> PoC — Click Any Green Diamond to Walk Center-to-Center</div>
+          <div class="demo-controls">
+            <button type="button" class="demo-btn primary" id="btn-iso-reset">Reset to (0, 0)</button>
+          </div>
+        </div>
+        <div class="demo-canvas-wrap" id="poc-iso" style="cursor: crosshair;"></div>
+        <div class="demo-status" id="log-iso">Click any green diamond tile—the hero walks cleanly through the center of each tile!</div>
+      </div>
+      <div class="pager">
+        <a href="./05-camera-and-tilemaps.html">← Previous: Camera2D & TileMaps</a>
+        <a href="./07-input-controls.html">Next: Keyboard, Mouse, Gamepad & Touch →</a>
+      </div>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-col">
+        <h4>Maverick Game Engine™</h4>
+        <p>TypeScript 2D &amp; isometric 2.5D browser canvas game engine by <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a>.</p>
+      </div>
+      <div class="footer-col">
+        <h4>Tutorial Wiki</h4>
+        <ul>
+          <li><a href="./01-quick-start.html">1. Overview & Quick Start</a></li>
+          <li><a href="./02-elements-and-sprites.html">2. Elements & Sprites</a></li>
+          <li><a href="./03-scenes.html">3. Scenes & SceneManager</a></li>
+          <li><a href="./04-prefabs-and-json.html">4. Prefabs & Level JSON</a></li>
+          <li><a href="./05-camera-and-tilemaps.html">5. Camera2D & TileMaps</a></li>
+          <li><a href="./06-isometric-and-pathfinding.html">6. 2.5D Isometric & A*</a></li>
+          <li><a href="./07-input-controls.html">7. Keyboard, Mouse, Gamepad & Touch</a></li>
+          <li><a href="./08-collisions-and-physics.html">8. Collisions & Platformer Physics</a></li>
+          <li><a href="./09-ui-and-dialog.html">9. Canvas UI, Dialog & i18n</a></li>
+          <li><a href="./10-audio-lighting-and-saves.html">10. Audio, Lighting & Saves</a></li>
+          <li><a href="./11-visual-editor.html">11. Visual Scene Editor</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Resources</h4>
+        <ul>
+          <li><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">Official Site</a></li>
+          <li><a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a></li>
+          <li><a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub Repository</a></li>
+          <li><a href="https://github.com/Morville-Studios/maverick/issues" target="_blank" rel="noopener">Issue Tracker</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.7.0 • MIT License</span>
+      <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
+    </div>
+  </footer>
+  <script type="module">
+    import { Camera2D, Game, GameElement, GridPathfinder, TileMap, worldToIso } from './maverick.esm.js';
+
+    function createIsoSheet() {
+      const c = document.createElement('canvas'); c.width = 128; c.height = 32;
+      const g = c.getContext('2d');
+      g.fillStyle = '#14532d'; g.beginPath(); g.moveTo(32,0); g.lineTo(64,16); g.lineTo(32,32); g.lineTo(0,16); g.closePath(); g.fill();
+      g.strokeStyle = '#22c55e'; g.stroke();
+      g.fillStyle = '#475569'; g.beginPath(); g.moveTo(96,0); g.lineTo(128,16); g.lineTo(96,32); g.lineTo(64,16); g.closePath(); g.fill();
+      g.strokeStyle = '#94a3b8'; g.stroke();
+      return c.toDataURL();
+    }
+
+    const TILE = { tileWidth: 64, tileHeight: 32 };
+    const COLS = 8, ROWS = 8;
+    const logEl = document.getElementById('log-iso');
+
+    function tileCenter(col, row) {
+      const p = worldToIso(col, row, 0, TILE);
+      return { x: p.x, y: p.y + TILE.tileHeight / 2 };
+    }
+
+    class IsoHero extends GameElement {
+      onUpdate(_g, dt) {
+        const path = this.State.path;
+        if (!path || path.length === 0) return;
+        const next = path[0];
+        const target = tileCenter(next.x, next.y);
+        const dx = target.x - this.Config.pos.x;
+        const dy = target.y - this.Config.pos.y;
+        const dist = Math.hypot(dx, dy);
+        const step = 125 * dt;
+        if (dist <= step) {
+          this.Config.pos.x = target.x;
+          this.Config.pos.y = target.y;
+          this.State.grid = { x: next.x, y: next.y };
+          path.shift();
+        } else {
+          this.Config.pos.x += (dx / dist) * step;
+          this.Config.pos.y += (dy / dist) * step;
+        }
+      }
+      onDraw(g) {
+        const ctx = g.Viewport.Canvas2DContext;
+        const { x, y } = this.Config.pos;
+        // Shadow sits dead-center on the tile diamond
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.beginPath(); ctx.ellipse(x, y, 10, 5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#00d4ff';
+        ctx.beginPath(); ctx.arc(x, y - 10, 9, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    class IsoGame extends Game {
+      async onReady() {
+        this.Sprites.addSource('iso', createIsoSheet());
+        await this.Sprites.preload('iso');
+        this.Sprites.addSprite('grass', 'iso', { source: 'iso', spriteCoordinates: { x: 0, y: 0, width: 64, height: 32 }, renderOffset: { x: 0, y: 0 } });
+        this.Sprites.addSprite('stone', 'iso', { source: 'iso', spriteCoordinates: { x: 64, y: 0, width: 64, height: 32 }, renderOffset: { x: 0, y: 0 } });
+
+        this.map = new TileMap({ columns: COLS, rows: ROWS, tileWidth: 64, tileHeight: 32, orientation: 'isometric', tilePalette: { '1': 'grass', '2': 'stone' } });
+        this.map.addLayer({ name: 'ground', data: new Array(COLS * ROWS).fill(1) });
+        [[2,2],[2,3],[2,4],[4,1],[4,2],[5,4],[5,5]].forEach(([c,r]) => this.map.setTile('ground', c, r, 2));
+
+        const start = tileCenter(0, 0);
+        this.hero = new IsoHero(this.Logger, { name: 'hero', pos: { ...start }, zIndex: 10 }, { grid: { x: 0, y: 0 }, path: [] });
+        this.Elements.add(this.hero);
+        this.cam = new Camera2D({ viewportWidth: 560, viewportHeight: 280, x: 0, y: 128, zoom: 1, followLerp: 0.1 });
+      }
+      onDisengaged() {}
+      onUpdate(dt) { this.Elements.update(this, dt); this.cam?.update(dt); }
+      onDraw(dt) {
+        this.Viewport.clear();
+        if (!this.map || !this.cam) return;
+        this.Viewport.beginCamera(this.cam);
+        this.map.draw(this.Viewport, this.Sprites, this.cam);
+
+        const path = this.hero.State.path;
+        if (path && path.length > 0) {
+          const ctx = this.Viewport.Canvas2DContext;
+          ctx.strokeStyle = '#ff8c1a';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath();
+          ctx.moveTo(this.hero.Config.pos.x, this.hero.Config.pos.y);
+          path.forEach((p) => {
+            const c = tileCenter(p.x, p.y);
+            ctx.lineTo(c.x, c.y);
+          });
+          ctx.stroke();
+        }
+        this.Elements.redrawSorted(this, dt);
+        this.Viewport.endCamera();
+      }
+    }
+
+    const root = document.getElementById('poc-iso');
+    const game = new IsoGame({ name: 'IsoCenterPoC', viewport: { width: 560, height: 280, fps: 60, bgColor: '#070b12', showPerfStats: true } });
+    game.mount(root);
+
+    root.addEventListener('click', (ev) => {
+      const canvas = root.querySelector('canvas');
+      if (!canvas || !game.cam || !game.map) return;
+      const rect = canvas.getBoundingClientRect();
+      const sx = ((ev.clientX - rect.left) / rect.width) * 560;
+      const sy = ((ev.clientY - rect.top) / rect.height) * 280;
+      const world = game.cam.screenToWorld({ x: sx, y: sy });
+      const cell = game.map.worldToTile(world.x, world.y);
+      if (cell.x < 0 || cell.y < 0 || cell.x >= COLS || cell.y >= ROWS) return;
+      if (!game.map.isWalkable('ground', cell.x, cell.y, [2])) {
+        logEl.textContent = 'Tile (' + cell.x + ', ' + cell.y + ') is stone! Pick a green tile.';
+        return;
+      }
+      const path = GridPathfinder.findPath(game.hero.State.grid, cell, {
+        columns: COLS, rows: ROWS, allowDiagonal: false,
+        isWalkable: (x, y) => game.map.isWalkable('ground', x, y, [2]),
+      });
+      if (path) {
+        game.hero.State.path = path;
+        logEl.textContent = 'Walking center-to-center to (' + cell.x + ', ' + cell.y + ') | ' + path.length + ' steps';
+      }
+    });
+
+    document.getElementById('btn-iso-reset').addEventListener('click', () => {
+      const c = tileCenter(0, 0);
+      game.hero.Config.pos = { ...c };
+      game.hero.State.grid = { x: 0, y: 0 };
+      game.hero.State.path = [];
+    });
+  </script>
+</body>
+</html>

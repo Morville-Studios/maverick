@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>5. Camera2D, TileMaps & Tiled Import — Maverick Game Engine™ | Morville Studios</title>
+  <meta name="description" content="Scroll across large worlds with Camera2D, paint grid maps with TileMap, and import Tiled (.tmj) or LDtk maps in Maverick Game Engine™." />
+  <meta name="keywords" content="Maverick Game Engine, Morville Studios, TypeScript 2D game engine, 2.5D isometric engine, HTML5 Canvas game engine" />
+  <meta name="author" content="Morville Studios" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://maverick.morvillestudios.com/05-camera-and-tilemaps.html" />
+  <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="Maverick Game Engine™" />
+  <meta property="og:title" content="5. Camera2D, TileMaps & Tiled Import — Maverick Game Engine™" />
+  <meta property="og:description" content="Scroll across large worlds with Camera2D, paint grid maps with TileMap, and import Tiled (.tmj) or LDtk maps in Maverick Game Engine™." />
+  <meta property="og:url" content="https://maverick.morvillestudios.com/05-camera-and-tilemaps.html" />
+  <meta property="og:image" content="https://maverick.morvillestudios.com/logo.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="5. Camera2D, TileMaps & Tiled Import — Maverick Game Engine™" />
+  <meta name="twitter:description" content="Scroll across large worlds with Camera2D, paint grid maps with TileMap, and import Tiled (.tmj) or LDtk maps in Maverick Game Engine™." />
+  <meta name="twitter:image" content="https://maverick.morvillestudios.com/logo.png" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "5. Camera2D, TileMaps & Tiled Import — Maverick Game Engine™",
+    "description": "Scroll across large worlds with Camera2D, paint grid maps with TileMap, and import Tiled (.tmj) or LDtk maps in Maverick Game Engine™.",
+    "url": "https://maverick.morvillestudios.com/05-camera-and-tilemaps.html",
+    "author": { "@type": "Organization", "name": "Morville Studios", "url": "https://morvillestudios.com" },
+    "publisher": { "@type": "Organization", "name": "Morville Studios", "url": "https://morvillestudios.com" }
+  }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-link" href="./index.html" aria-label="Maverick Game Engine™ Home">
+        <img class="brand-logo" src="./logo.png" alt="Maverick Game Engine™" />
+      </a>
+      <nav class="header-nav" aria-label="Primary">
+        <a href="./index.html">Home</a>
+        <a href="./index.html#features">Features</a>
+        <a class="active" href="./01-quick-start.html">Tutorials</a>
+        <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a>
+        <a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub</a>
+        <a class="header-cta" href="./01-quick-start.html">Start Building →</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <span class="version-pill">v0.7.0 Wiki</span>
+      <div class="nav-group">
+        <div class="nav-label">Beginner</div>
+        <ul class="nav-list">
+          <li><a href="./01-quick-start.html">1. Overview & Quick Start</a></li>
+          <li><a href="./02-elements-and-sprites.html">2. Elements & Sprites</a></li>
+          <li><a href="./03-scenes.html">3. Scenes & SceneManager</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Intermediate</div>
+        <ul class="nav-list">
+          <li><a href="./04-prefabs-and-json.html">4. Prefabs & Level JSON</a></li>
+          <li><a class="active" href="./05-camera-and-tilemaps.html">5. Camera2D & TileMaps</a></li>
+          <li><a href="./06-isometric-and-pathfinding.html">6. 2.5D Isometric & A*</a></li>
+          <li><a href="./07-input-controls.html">7. Keyboard, Mouse, Gamepad & Touch</a></li>
+          <li><a href="./08-collisions-and-physics.html">8. Collisions & Platformer Physics</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Advanced</div>
+        <ul class="nav-list">
+          <li><a href="./09-ui-and-dialog.html">9. Canvas UI, Dialog & i18n</a></li>
+          <li><a href="./10-audio-lighting-and-saves.html">10. Audio, Lighting & Saves</a></li>
+          <li><a href="./11-visual-editor.html">11. Visual Scene Editor</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="content">
+      <span class="badge intermediate">Intermediate • Lesson 5</span>
+      <h1>Camera2D, TileMaps &amp; Tiled Import</h1>
+      <p class="lead">Most games are bigger than one screen. Learn how to move a movie camera across a large world and build levels out of reusable grid tiles—or import them from Tiled &amp; LDtk.</p>
+
+      <h2>1. World Camera (<code>Camera2D</code>)</h2>
+      <p>Think of <code>beginCamera(cam)</code> and <code>endCamera()</code> like filming with a drone: everything drawn between them scrolls and zooms with the camera, while HUD text drawn after <code>endCamera()</code> stays glued to the screen.</p>
+      <pre><code>const cam = new Camera2D({ viewportWidth: 560, viewportHeight: 220, zoom: 1.2, followLerp: 0.12 });
+cam.followTarget = player;</code></pre>
+
+      <div class="demo-box">
+        <div class="demo-header">
+          <div class="demo-title"><span class="demo-dot"></span> PoC 1 — <code>Camera2D</code> Smooth Follow &amp; Zoom</div>
+          <div class="demo-controls">
+            <button type="button" class="demo-btn primary" id="btn-z-in">Zoom +</button>
+            <button type="button" class="demo-btn" id="btn-z-out">Zoom -</button>
+          </div>
+        </div>
+        <div class="demo-canvas-wrap" id="poc-cam"></div>
+        <div class="demo-status" id="log-cam">Camera2D smoothly tracks the orbiting hero while the HUD stays fixed in place.</div>
+      </div>
+
+      <h2>2. Orthogonal <code>TileMap</code> &amp; Tiled (<code>.tmj</code>) Import</h2>
+      <p>Instead of typing hundreds of tile IDs by hand, paint your map in <strong>Tiled</strong> or <strong>LDtk</strong> and import it with <code>TileMap.fromTiled()</code> or <code>TileMap.fromLDtk()</code>.</p>
+      <pre><code>const map = TileMap.fromTiled(tiledJson, { '1': 'grassTile', '2': 'stoneTile' });</code></pre>
+
+      <div class="demo-box">
+        <div class="demo-header">
+          <div class="demo-title"><span class="demo-dot"></span> PoC 2 — Importing Tiled JSON into <code>TileMap</code></div>
+          <div class="demo-controls">
+            <button type="button" class="demo-btn primary" id="btn-tiled1">Load Meadow Map</button>
+            <button type="button" class="demo-btn" id="btn-tiled2">Load Maze Map</button>
+          </div>
+        </div>
+        <div class="demo-canvas-wrap" id="poc-tile"></div>
+        <div class="demo-status" id="log-tile">Switch between two Tiled JSON layouts imported live via TileMap.fromTiled().</div>
+      </div>
+      <div class="pager">
+        <a href="./04-prefabs-and-json.html">← Previous: Prefabs & Level JSON</a>
+        <a href="./06-isometric-and-pathfinding.html">Next: 2.5D Isometric & A* →</a>
+      </div>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-col">
+        <h4>Maverick Game Engine™</h4>
+        <p>TypeScript 2D &amp; isometric 2.5D browser canvas game engine by <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a>.</p>
+      </div>
+      <div class="footer-col">
+        <h4>Tutorial Wiki</h4>
+        <ul>
+          <li><a href="./01-quick-start.html">1. Overview & Quick Start</a></li>
+          <li><a href="./02-elements-and-sprites.html">2. Elements & Sprites</a></li>
+          <li><a href="./03-scenes.html">3. Scenes & SceneManager</a></li>
+          <li><a href="./04-prefabs-and-json.html">4. Prefabs & Level JSON</a></li>
+          <li><a href="./05-camera-and-tilemaps.html">5. Camera2D & TileMaps</a></li>
+          <li><a href="./06-isometric-and-pathfinding.html">6. 2.5D Isometric & A*</a></li>
+          <li><a href="./07-input-controls.html">7. Keyboard, Mouse, Gamepad & Touch</a></li>
+          <li><a href="./08-collisions-and-physics.html">8. Collisions & Platformer Physics</a></li>
+          <li><a href="./09-ui-and-dialog.html">9. Canvas UI, Dialog & i18n</a></li>
+          <li><a href="./10-audio-lighting-and-saves.html">10. Audio, Lighting & Saves</a></li>
+          <li><a href="./11-visual-editor.html">11. Visual Scene Editor</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Resources</h4>
+        <ul>
+          <li><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">Official Site</a></li>
+          <li><a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a></li>
+          <li><a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub Repository</a></li>
+          <li><a href="https://github.com/Morville-Studios/maverick/issues" target="_blank" rel="noopener">Issue Tracker</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.7.0 • MIT License</span>
+      <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
+    </div>
+  </footer>
+  <script type="module">
+    import { Camera2D, Game, GameElement, TileMap } from './maverick.esm.js';
+
+    // PoC 1: Camera2D
+    class OrbitHero extends GameElement {
+      onUpdate(_g, dt) {
+        this.State.t = (this.State.t ?? 0) + dt;
+        this.Config.pos.x = 400 + Math.cos(this.State.t * 1.4) * 180;
+        this.Config.pos.y = 240 + Math.sin(this.State.t * 1.1) * 90;
+      }
+      onDraw(g) { g.Viewport.drawCircle(this.Config.pos.x, this.Config.pos.y, 14, '#00d4ff', '#f8fafc', 2); }
+    }
+    class CamGame extends Game {
+      onReady() {
+        this.hero = new OrbitHero(this.Logger, { name: 'hero', pos: { x: 400, y: 240 } }, {});
+        this.Elements.add(this.hero);
+        this.cam = new Camera2D({ viewportWidth: 560, viewportHeight: 210, x: 400, y: 240, zoom: 1, followLerp: 0.08 });
+        this.cam.followTarget = this.hero;
+      }
+      onDisengaged() {}
+      onUpdate(dt) { this.Elements.update(this, dt); this.cam?.update(dt); }
+      onDraw(dt) {
+        this.Viewport.clear();
+        if (!this.cam) return;
+        this.Viewport.beginCamera(this.cam);
+        const ctx = this.Viewport.Canvas2DContext;
+        ctx.strokeStyle = 'rgba(0, 212, 255, 0.14)';
+        for (let x = 0; x <= 800; x += 40) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 480); ctx.stroke(); }
+        for (let y = 0; y <= 480; y += 40) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(800, y); ctx.stroke(); }
+        this.Elements.redraw(this, dt);
+        this.Viewport.endCamera();
+        this.Viewport.drawText('HUD (Fixed to Screen) | Zoom: ' + this.cam.zoom.toFixed(2) + 'x', { x: 12, y: 26 }, { family: 'monospace', size: '12px', color: '#ff8c1a' });
+      }
+    }
+    const camGame = new CamGame({ name: 'CamPoC', viewport: { width: 560, height: 210, fps: 60, bgColor: '#070b12', showPerfStats: true } });
+    camGame.mount(document.getElementById('poc-cam'));
+    document.getElementById('btn-z-in').addEventListener('click', () => { camGame.cam.zoom = Math.min(2, +(camGame.cam.zoom + 0.25).toFixed(2)); });
+    document.getElementById('btn-z-out').addEventListener('click', () => { camGame.cam.zoom = Math.max(0.5, +(camGame.cam.zoom - 0.25).toFixed(2)); });
+
+    // PoC 2: Orthogonal TileMap + fromTiled
+    function makeOrthoSheet() {
+      const c = document.createElement('canvas'); c.width = 64; c.height = 32;
+      const g = c.getContext('2d');
+      g.fillStyle = '#14532d'; g.fillRect(0, 0, 32, 32); g.strokeStyle = '#22c55e'; g.strokeRect(0.5, 0.5, 31, 31);
+      g.fillStyle = '#475569'; g.fillRect(32, 0, 32, 32); g.strokeStyle = '#94a3b8'; g.strokeRect(32.5, 0.5, 31, 31);
+      return c.toDataURL();
+    }
+    const meadow = { width: 10, height: 5, tilewidth: 32, tileheight: 32, orientation: 'orthogonal', layers: [{ name: 'ground', type: 'tilelayer', data: [1,1,1,1,1,1,1,1,1,1, 1,1,2,1,1,1,2,1,1,1, 1,1,1,1,2,2,1,1,1,1, 1,2,1,1,1,1,1,2,1,1, 1,1,1,1,1,1,1,1,1,1] }] };
+    const maze   = { width: 10, height: 5, tilewidth: 32, tileheight: 32, orientation: 'orthogonal', layers: [{ name: 'ground', type: 'tilelayer', data: [2,2,2,2,2,2,2,2,2,2, 2,1,1,1,2,1,1,1,1,2, 2,1,2,1,1,1,2,2,1,2, 2,1,2,2,2,1,1,1,1,2, 2,2,2,2,2,2,2,2,2,2] }] };
+
+    class TileGame extends Game {
+      async onReady() {
+        this.Sprites.addSource('tiles', makeOrthoSheet());
+        await this.Sprites.preload('tiles');
+        this.Sprites.addSprite('g', 'tiles', { source: 'tiles', spriteCoordinates: { x: 0, y: 0, width: 32, height: 32 }, renderOffset: { x: 0, y: 0 } });
+        this.Sprites.addSprite('s', 'tiles', { source: 'tiles', spriteCoordinates: { x: 32, y: 0, width: 32, height: 32 }, renderOffset: { x: 0, y: 0 } });
+        this.map = TileMap.fromTiled(meadow, { '1': 'g', '2': 's' });
+      }
+      onDisengaged() {}
+      onDraw() {
+        this.Viewport.clear();
+        if (!this.map) return;
+        const ctx = this.Viewport.Canvas2DContext;
+        ctx.save();
+        ctx.translate(120, 20);
+        this.map.draw(this.Viewport, this.Sprites);
+        ctx.restore();
+      }
+    }
+    const tileGame = new TileGame({ name: 'TilePoC', viewport: { width: 560, height: 200, fps: 60, bgColor: '#070b12', showPerfStats: true } });
+    tileGame.mount(document.getElementById('poc-tile'));
+    document.getElementById('btn-tiled1').addEventListener('click', () => { tileGame.map = TileMap.fromTiled(meadow, { '1': 'g', '2': 's' }); document.getElementById('log-tile').textContent = 'Loaded Meadow Tiled JSON (10x5).'; });
+    document.getElementById('btn-tiled2').addEventListener('click', () => { tileGame.map = TileMap.fromTiled(maze, { '1': 'g', '2': 's' }); document.getElementById('log-tile').textContent = 'Loaded Maze Tiled JSON (10x5).'; });
+  </script>
+</body>
+</html>

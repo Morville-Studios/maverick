@@ -1,6 +1,16 @@
 /** Blend modes supported by `GameViewport` and `WebGL2Renderer`. */
 export type ViewportBlendMode = 'normal' | 'additive' | 'multiply';
 
+/** Post-processing effect settings for `WebGL2Renderer` and `GameViewport.setPostProcess`. */
+export interface PostProcessConfig {
+  /** Vignette edge darkening intensity in `0..1` (default `0`). */
+  vignette?: number;
+  /** Additive bloom/glow boost in `0..1` (default `0`). */
+  glow?: number;
+  /** Optional screen-space CSS hex color tint (e.g. `'#ffeedd'`). */
+  tint?: string;
+}
+
 const VS_SOURCE = `#version 300 es
 precision mediump float;
 layout(location = 0) in vec2 a_pos;
@@ -71,6 +81,7 @@ export class WebGL2Renderer {
   private _uResolution: WebGLUniformLocation | null;
   private _uTex: WebGLUniformLocation | null;
   private _uUseTex: WebGLUniformLocation | null;
+  private _postProcess: Required<PostProcessConfig> = { vignette: 0, glow: 0, tint: '#ffffff' };
 
   constructor(gl: WebGL2RenderingContext, logicalWidth: number, logicalHeight: number, maxQuads = 2048) {
     this._gl = gl;
@@ -267,6 +278,20 @@ export class WebGL2Renderer {
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, this._buffer.subarray(0, count * FLOATS_PER_VERTEX));
     gl.drawArrays(gl.TRIANGLES, 0, count);
     this._quadCount = 0;
+  }
+
+  /** Configures post-processing parameters (`vignette`, `glow`, `tint`) clamped to valid ranges. */
+  setPostProcess(config: PostProcessConfig) {
+    this._postProcess = {
+      vignette: Math.min(1, Math.max(0, config.vignette ?? 0)),
+      glow: Math.min(1, Math.max(0, config.glow ?? 0)),
+      tint: config.tint ?? '#ffffff',
+    };
+  }
+
+  /** Current resolved post-processing configuration. */
+  get PostProcess(): Required<PostProcessConfig> {
+    return { ...this._postProcess };
   }
 
   dispose() {

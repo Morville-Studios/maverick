@@ -2,12 +2,38 @@ import { CollisionBox } from './CollisionBox';
 import { GameElement } from './GameElement';
 
 export function boxesOverlap(a: CollisionBox, b: CollisionBox): boolean {
+  const ra = a.Radius;
+  const rb = b.Radius;
+  if (ra !== undefined && rb !== undefined) {
+    const ax = a.XPos + a.Width / 2;
+    const ay = a.YPos + a.Height / 2;
+    const bx = b.XPos + b.Width / 2;
+    const by = b.YPos + b.Height / 2;
+    const dx = ax - bx;
+    const dy = ay - by;
+    const rSum = ra + rb;
+    return dx * dx + dy * dy <= rSum * rSum;
+  }
+  if (ra !== undefined) {
+    return circleIntersectsAABB(a.XPos + a.Width / 2, a.YPos + a.Height / 2, ra, b);
+  }
+  if (rb !== undefined) {
+    return circleIntersectsAABB(b.XPos + b.Width / 2, b.YPos + b.Height / 2, rb, a);
+  }
   return (
     a.XPos <= b.X2Pos &&
     a.X2Pos >= b.XPos &&
     a.YPos <= b.Y2Pos &&
     a.Y2Pos >= b.YPos
   );
+}
+
+function circleIntersectsAABB(cx: number, cy: number, r: number, box: CollisionBox): boolean {
+  const closestX = Math.max(box.XPos, Math.min(cx, box.X2Pos));
+  const closestY = Math.max(box.YPos, Math.min(cy, box.Y2Pos));
+  const dx = cx - closestX;
+  const dy = cy - closestY;
+  return dx * dx + dy * dy <= r * r;
 }
 
 /** Collection of `CollisionBox` instances attached to a `GameElement` with bitmask layer/mask filtering. */

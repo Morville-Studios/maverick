@@ -3,7 +3,7 @@ import { GameElement } from './GameElement';
 import { GameFontConfig } from './GameFontManager';
 import { GameLog } from './GameLog';
 import { SpriteManager } from './SpriteManager';
-import { ViewportBlendMode, WebGL2Renderer } from './WebGL2Renderer';
+import { PostProcessConfig, ViewportBlendMode, WebGL2Renderer } from './WebGL2Renderer';
 
 /** Rendering backend mode for `GameViewport`. */
 export type ViewportRendererMode = 'canvas2d' | 'webgl2';
@@ -113,6 +113,7 @@ export class GameViewport {
   private _overlayCanvas: HTMLCanvasElement | null = null;
   private _glRenderer: WebGL2Renderer | null = null;
   private _activeRenderer: ViewportRendererMode = 'canvas2d';
+  private _postProcess: Required<PostProcessConfig> = { vignette: 0, glow: 0, tint: '#ffffff' };
   private _logger: GameLog;
   private _id: number;
   private _sprites: SpriteManager;
@@ -312,9 +313,38 @@ export class GameViewport {
     ctx.stroke();
   }
 
-  /** Flushes batched WebGL2 draw calls and composites the 2D UI/text overlay when in `'webgl2'` mode. */
+  /** Configures screen-space post-processing (`vignette`, `glow`, `tint`). */
+  setPostProcess(config: PostProcessConfig) {
+    this._postProcess = {
+      vignette: Math.min(1, Math.max(0, config.vignette ?? 0)),
+      glow: Math.min(1, Math.max(0, config.glow ?? 0)),
+      tint: config.tint ?? '#ffffff',
+    };
+    this._glRenderer?.setPostProcess(this._postProcess);
+  }
+
+  /** Active post-processing settings. */
+  get PostProcess(): Required<PostProcessConfig> {
+    return { ...this._postProcess };
+  }
+
+  /** Flushes batched WebGL2 draw calls and applies post-processing / 2D UI overlay. */
   flush() {
-    if (!this._glRenderer) return;
+    if (!this._glRenderer) {
+      if (this._postProcess.vignette > 0 && this._canvas2DCtx && typeof this._canvas2DCtx.createRadialGradient === 'function') {
+        const w = this._config.width || 360;
+        const h = this._config.height || 270;
+        const ctx = this._canvas2DCtx;
+        ctx.save();
+        const grad = ctx.createRadialGradient(w / 2, h / 2, Math.min(w, h) * 0.25, w / 2, h / 2, Math.max(w, h) * 0.72);
+        grad.addColorStop(0, 'rgba(0,0,0,0)');
+        grad.addColorStop(1, `rgba(0,0,0,${this._postProcess.vignette * 0.85})`);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+        ctx.restore();
+      }
+      return;
+    }
     this._glRenderer.flush();
     if (this._overlayCanvas) {
       const w = this._config.width || 360;

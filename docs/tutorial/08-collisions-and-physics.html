@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>8. Collisions & Platformer Physics — Maverick Game Engine™ | Morville Studios</title>
+  <meta name="description" content="Detect hitboxes, bitmask layers, and laser raycasts with CollisionSystem, and build platformers with KinematicBody, slopes, and one-way ledges." />
+  <meta name="keywords" content="Maverick Game Engine, Morville Studios, TypeScript 2D game engine, 2.5D isometric engine, HTML5 Canvas game engine" />
+  <meta name="author" content="Morville Studios" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://maverick.morvillestudios.com/08-collisions-and-physics.html" />
+  <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="Maverick Game Engine™" />
+  <meta property="og:title" content="8. Collisions & Platformer Physics — Maverick Game Engine™" />
+  <meta property="og:description" content="Detect hitboxes, bitmask layers, and laser raycasts with CollisionSystem, and build platformers with KinematicBody, slopes, and one-way ledges." />
+  <meta property="og:url" content="https://maverick.morvillestudios.com/08-collisions-and-physics.html" />
+  <meta property="og:image" content="https://maverick.morvillestudios.com/logo.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="8. Collisions & Platformer Physics — Maverick Game Engine™" />
+  <meta name="twitter:description" content="Detect hitboxes, bitmask layers, and laser raycasts with CollisionSystem, and build platformers with KinematicBody, slopes, and one-way ledges." />
+  <meta name="twitter:image" content="https://maverick.morvillestudios.com/logo.png" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "8. Collisions & Platformer Physics — Maverick Game Engine™",
+    "description": "Detect hitboxes, bitmask layers, and laser raycasts with CollisionSystem, and build platformers with KinematicBody, slopes, and one-way ledges.",
+    "url": "https://maverick.morvillestudios.com/08-collisions-and-physics.html",
+    "author": { "@type": "Organization", "name": "Morville Studios", "url": "https://morvillestudios.com" },
+    "publisher": { "@type": "Organization", "name": "Morville Studios", "url": "https://morvillestudios.com" }
+  }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-link" href="./index.html" aria-label="Maverick Game Engine™ Home">
+        <img class="brand-logo" src="./logo.png" alt="Maverick Game Engine™" />
+      </a>
+      <nav class="header-nav" aria-label="Primary">
+        <a href="./index.html">Home</a>
+        <a href="./index.html#features">Features</a>
+        <a class="active" href="./01-quick-start.html">Tutorials</a>
+        <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a>
+        <a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub</a>
+        <a class="header-cta" href="./01-quick-start.html">Start Building →</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <span class="version-pill">v0.7.0 Wiki</span>
+      <div class="nav-group">
+        <div class="nav-label">Beginner</div>
+        <ul class="nav-list">
+          <li><a href="./01-quick-start.html">1. Overview & Quick Start</a></li>
+          <li><a href="./02-elements-and-sprites.html">2. Elements & Sprites</a></li>
+          <li><a href="./03-scenes.html">3. Scenes & SceneManager</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Intermediate</div>
+        <ul class="nav-list">
+          <li><a href="./04-prefabs-and-json.html">4. Prefabs & Level JSON</a></li>
+          <li><a href="./05-camera-and-tilemaps.html">5. Camera2D & TileMaps</a></li>
+          <li><a href="./06-isometric-and-pathfinding.html">6. 2.5D Isometric & A*</a></li>
+          <li><a href="./07-input-controls.html">7. Keyboard, Mouse, Gamepad & Touch</a></li>
+          <li><a class="active" href="./08-collisions-and-physics.html">8. Collisions & Platformer Physics</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Advanced</div>
+        <ul class="nav-list">
+          <li><a href="./09-ui-and-dialog.html">9. Canvas UI, Dialog & i18n</a></li>
+          <li><a href="./10-audio-lighting-and-saves.html">10. Audio, Lighting & Saves</a></li>
+          <li><a href="./11-visual-editor.html">11. Visual Scene Editor</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="content">
+      <span class="badge intermediate">Intermediate • Lesson 8</span>
+      <h1>Collisions &amp; Platformer Physics</h1>
+      <p class="lead">Collision detection tells you when two hitboxes touch (like picking up a coin or firing a laser). Physics resolution (<code>KinematicBody</code>) stops your hero at solid walls, glides up slopes, and lands on one-way ledges.</p>
+
+      <h2>1. Hitboxes, Layers &amp; Raycasts (<code>CollisionSystem</code>)</h2>
+      <p><strong>Layers &amp; masks</strong> act like team jerseys—friendly items don't block you, while enemies trigger <code>onCollisionEnter</code>. A <code>raycast()</code> shoots an invisible laser line to find the closest target.</p>
+      <pre><code>const hit = collisions.raycast(this.Elements.All, ox, oy, 1, 0, 400, LAYER_ENEMY);</code></pre>
+
+      <div class="demo-box">
+        <div class="demo-header">
+          <div class="demo-title"><span class="demo-dot"></span> PoC 1 — Hitboxes, <code>queryRect()</code> Radar &amp; <code>raycast()</code> Laser</div>
+          <div class="demo-controls">
+            <button type="button" class="demo-btn primary" id="col-ray">Fire Raycast</button>
+          </div>
+        </div>
+        <div class="demo-canvas-wrap" id="poc-col"></div>
+        <div class="demo-status" id="log-col">Drag or move HERO (WASD/Arrows when focused) into ORC boxes to trigger Enter/Exit, or click "Fire Raycast".</div>
+      </div>
+
+      <h2>2. Platformer Physics: Slopes &amp; One-Way Ledges (<code>KinematicBody</code>)</h2>
+      <p>Use <code>KinematicBody</code> with <code>slope: 'right'</code> ramps and <code>oneWay: true</code> jump-through ledges for smooth platforming.</p>
+      <pre><code>const body = new KinematicBody({ gravityY: 760, frictionX: 900 });
+const move = body.step(hero, solidWalls, dt, collisions);</code></pre>
+
+      <div class="demo-box">
+        <div class="demo-header">
+          <div class="demo-title"><span class="demo-dot"></span> PoC 2 — Platformer with Slopes &amp; One-Way Ledges</div>
+          <div class="demo-controls">
+            <button type="button" class="demo-btn primary" id="plat-jump">Jump (Space)</button>
+          </div>
+        </div>
+        <div class="demo-canvas-wrap" id="poc-plat"></div>
+        <div class="demo-status" id="log-plat">Click canvas &amp; use A/D or Arrow Keys to walk up the orange ramp and Space to jump onto the cyan one-way ledge!</div>
+      </div>
+      <div class="pager">
+        <a href="./07-input-controls.html">← Previous: Keyboard, Mouse, Gamepad & Touch</a>
+        <a href="./09-ui-and-dialog.html">Next: Canvas UI, Dialog & i18n →</a>
+      </div>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-col">
+        <h4>Maverick Game Engine™</h4>
+        <p>TypeScript 2D &amp; isometric 2.5D browser canvas game engine by <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a>.</p>
+      </div>
+      <div class="footer-col">
+        <h4>Tutorial Wiki</h4>
+        <ul>
+          <li><a href="./01-quick-start.html">1. Overview & Quick Start</a></li>
+          <li><a href="./02-elements-and-sprites.html">2. Elements & Sprites</a></li>
+          <li><a href="./03-scenes.html">3. Scenes & SceneManager</a></li>
+          <li><a href="./04-prefabs-and-json.html">4. Prefabs & Level JSON</a></li>
+          <li><a href="./05-camera-and-tilemaps.html">5. Camera2D & TileMaps</a></li>
+          <li><a href="./06-isometric-and-pathfinding.html">6. 2.5D Isometric & A*</a></li>
+          <li><a href="./07-input-controls.html">7. Keyboard, Mouse, Gamepad & Touch</a></li>
+          <li><a href="./08-collisions-and-physics.html">8. Collisions & Platformer Physics</a></li>
+          <li><a href="./09-ui-and-dialog.html">9. Canvas UI, Dialog & i18n</a></li>
+          <li><a href="./10-audio-lighting-and-saves.html">10. Audio, Lighting & Saves</a></li>
+          <li><a href="./11-visual-editor.html">11. Visual Scene Editor</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Resources</h4>
+        <ul>
+          <li><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">Official Site</a></li>
+          <li><a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a></li>
+          <li><a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub Repository</a></li>
+          <li><a href="https://github.com/Morville-Studios/maverick/issues" target="_blank" rel="noopener">Issue Tracker</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.7.0 • MIT License</span>
+      <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
+    </div>
+  </footer>
+  <script type="module">
+    import { CollisionBox, CollisionSets, CollisionSystem, Game, GameElement, KinematicBody } from './maverick.esm.js';
+
+    // PoC 1: Collisions & Raycast
+    const logCol = document.getElementById('log-col');
+    class Actor extends GameElement {
+      onUpdate() {}
+      onDraw(g) {
+        g.Viewport.drawRect(this.Config.pos.x, this.Config.pos.y, this.State.w, this.State.h, this.State.hit ? '#fbbf24' : this.State.color);
+        g.Viewport.drawElement(this);
+      }
+    }
+    class ColGame extends Game {
+      onReady() {
+        this.Input.bindAction('left', ['ArrowLeft', 'a']); this.Input.bindAction('right', ['ArrowRight', 'd']);
+        this.Input.bindAction('up', ['ArrowUp', 'w']); this.Input.bindAction('down', ['ArrowDown', 's']);
+        this.cs = new CollisionSystem(64);
+        this.hero = new Actor(this.Logger, { name: 'HERO', pos: { x: 50, y: 80 } }, { w: 30, h: 30, color: '#00d4ff', hit: false });
+        const hc = new CollisionSets(1, 2); hc.Active = true;
+        hc.addBox(new CollisionBox(this.hero, { xOffset: 0, yOffset: 0, width: 30, height: 30, color: '#00d4ff' }));
+        hc.onCollisionEnter = (o) => { this.hero.State.hit = true; logCol.textContent = 'onCollisionEnter -> ' + o.Config.name; };
+        hc.onCollisionExit = (o) => { this.hero.State.hit = false; logCol.textContent = 'onCollisionExit -> ' + o.Config.name; };
+        this.hero.Config.collisions = hc;
+        this.Elements.add(this.hero);
+        [['ORC_1', 260, 60], ['BOSS', 450, 80]].forEach(([n, x, y]) => {
+          const e = new Actor(this.Logger, { name: n, pos: { x, y } }, { w: 34, h: 34, color: '#f87171' });
+          const c = new CollisionSets(2, 1); c.Active = true;
+          c.addBox(new CollisionBox(e, { xOffset: 0, yOffset: 0, width: 34, height: 34, color: '#f87171' }));
+          e.Config.collisions = c;
+          this.Elements.add(e);
+        });
+      }
+      fire() {
+        const ox = this.hero.Config.pos.x + 30, oy = this.hero.Config.pos.y + 15;
+        const hit = this.cs.raycast(this.Elements.All, ox, oy, 1, 0, 460, 2);
+        this.ray = { ox, oy, ex: hit ? ox + hit.distance : ox + 460, ttl: 0.35 };
+        logCol.textContent = hit ? ('raycast() HIT ' + hit.element.Config.name + ' at ' + Math.round(hit.distance) + 'px') : 'raycast() missed';
+      }
+      onDisengaged() {}
+      onUpdate(dt) {
+        if (this.Input.isActionPressed('left')) this.hero.Config.pos.x -= 160 * dt;
+        if (this.Input.isActionPressed('right')) this.hero.Config.pos.x += 160 * dt;
+        if (this.Input.isActionPressed('up')) this.hero.Config.pos.y -= 160 * dt;
+        if (this.Input.isActionPressed('down')) this.hero.Config.pos.y += 160 * dt;
+        if (this.ray) { this.ray.ttl -= dt; if (this.ray.ttl <= 0) this.ray = null; }
+        this.cs.step(this.Elements.All);
+      }
+      onDraw(dt) {
+        this.Viewport.clear();
+        this.Elements.redraw(this, dt);
+        if (this.ray) this.Viewport.drawLine(this.ray.ox, this.ray.oy, this.ray.ex, this.ray.oy, '#fde047', 3);
+      }
+    }
+    const cGame = new ColGame({ name: 'ColPoC', viewport: { width: 560, height: 190, fps: 60, bgColor: '#070b12', showCollisions: true, showPerfStats: true } });
+    cGame.mount(document.getElementById('poc-col'));
+    document.getElementById('col-ray').addEventListener('click', () => cGame.fire());
+
+    // PoC 2: Platformer with Slopes & One-Way Ledge
+    class Block extends GameElement {
+      onUpdate() {}
+      onDraw(g) {
+        const ctx = g.Viewport.Canvas2DContext;
+        const { x, y } = this.Config.pos;
+        const { w, h, slope, oneWay, color } = this.State;
+        if (slope === 'right') {
+          ctx.fillStyle = color; ctx.beginPath(); ctx.moveTo(x, y + h); ctx.lineTo(x + w, y); ctx.lineTo(x + w, y + h); ctx.closePath(); ctx.fill();
+        } else {
+          g.Viewport.drawRect(x, y, w, h, color, oneWay ? '#f8fafc' : undefined, 1);
+        }
+      }
+    }
+    class PlatGame extends Game {
+      onReady() {
+        this.Input.bindAction('left', ['ArrowLeft', 'a']); this.Input.bindAction('right', ['ArrowRight', 'd']); this.Input.bindAction('jump', [' ', 'ArrowUp', 'w']);
+        this.cs = new CollisionSystem(64);
+        this.body = new KinematicBody({ gravityY: 760, frictionX: 900 });
+        this.hero = new Block(this.Logger, { name: 'hero', pos: { x: 40, y: 150 }, zIndex: 5 }, { w: 22, h: 28, color: '#00d4ff' });
+        const hc = new CollisionSets(1, 1); hc.Active = true; hc.addBox(new CollisionBox(this.hero, { xOffset: 0, yOffset: 0, width: 22, height: 28, color: '#00d4ff' }));
+        this.hero.Config.collisions = hc;
+        const floor = new Block(this.Logger, { name: 'floor', pos: { x: 0, y: 196 } }, { w: 560, h: 24, color: '#334155' });
+        const fc = new CollisionSets(1, 1); fc.Active = true; fc.addBox(new CollisionBox(floor, { xOffset: 0, yOffset: 0, width: 560, height: 24, color: '#334155' })); floor.Config.collisions = fc;
+        const ramp = new Block(this.Logger, { name: 'ramp', pos: { x: 160, y: 136 } }, { w: 120, h: 60, color: '#ff8c1a', slope: 'right' });
+        const rc = new CollisionSets(1, 1); rc.Active = true; rc.addBox(new CollisionBox(ramp, { xOffset: 0, yOffset: 0, width: 120, height: 60, color: '#ff8c1a', slope: 'right' })); ramp.Config.collisions = rc;
+        const bridge = new Block(this.Logger, { name: 'bridge', pos: { x: 310, y: 100 } }, { w: 150, h: 10, color: '#22d3ee', oneWay: true });
+        const bc = new CollisionSets(1, 1); bc.Active = true; bc.addBox(new CollisionBox(bridge, { xOffset: 0, yOffset: 0, width: 150, height: 10, color: '#22d3ee', oneWay: true })); bridge.Config.collisions = bc;
+        [floor, ramp, bridge, this.hero].forEach((e) => this.Elements.add(e));
+        this.solids = [floor, ramp, bridge];
+      }
+      onDisengaged() {}
+      onUpdate(dt) {
+        if (this.Input.isActionPressed('left')) this.body.vx = -170;
+        if (this.Input.isActionPressed('right')) this.body.vx = 170;
+        if (this.onFloor && this.Input.isActionJustPressed('jump')) this.body.vy = -370;
+        const move = this.body.step(this.hero, this.solids, dt, this.cs);
+        this.onFloor = move.onFloor;
+        this.hero.Config.pos.x = Math.max(8, Math.min(530, this.hero.Config.pos.x));
+      }
+      onDraw(dt) { this.Viewport.clear(); this.Elements.redrawSorted(this, dt); }
+    }
+    const pGame = new PlatGame({ name: 'PlatPoC', viewport: { width: 560, height: 220, fps: 60, bgColor: '#070b12', showPerfStats: true } });
+    pGame.mount(document.getElementById('poc-plat'));
+    document.getElementById('plat-jump').addEventListener('click', () => { if (pGame.onFloor) pGame.body.vy = -370; pGame.Viewport.Canvas?.focus(); });
+  </script>
+</body>
+</html>

@@ -407,6 +407,8 @@ export class CollisionSystem {
     for (let sIdx = 0; sIdx < substeps; sIdx += 1) {
       if (stepX !== 0) {
         pos.x += stepX;
+        const slopeSnap = this.resolveSlopes(actorCol.Boxes, activeSolids, pos, recordCollider);
+        if (slopeSnap) result.onFloor = true;
         const hit = this.resolveAxis(actorCol.Boxes, activeSolids, pos, 'x', stepX, recordCollider);
         if (hit) {
           if (stepX > 0) result.onWallRight = true;
@@ -417,12 +419,19 @@ export class CollisionSystem {
       }
       if (stepY !== 0) {
         pos.y += stepY;
-        const hit = this.resolveAxis(actorCol.Boxes, activeSolids, pos, 'y', stepY, recordCollider);
-        if (hit) {
-          if (stepY > 0) result.onFloor = true;
-          else result.onCeiling = true;
-          vy = bounce > 0 ? -vy * bounce : 0;
-          stepY = bounce > 0 ? -stepY * bounce : 0;
+        const slopeSnap = stepY > 0 && this.resolveSlopes(actorCol.Boxes, activeSolids, pos, recordCollider);
+        if (slopeSnap) {
+          result.onFloor = true;
+          vy = 0;
+          stepY = 0;
+        } else {
+          const hit = this.resolveAxis(actorCol.Boxes, activeSolids, pos, 'y', stepY, recordCollider);
+          if (hit) {
+            if (stepY > 0) result.onFloor = true;
+            else result.onCeiling = true;
+            vy = bounce > 0 ? -vy * bounce : 0;
+            stepY = bounce > 0 ? -stepY * bounce : 0;
+          }
         }
       }
     }
@@ -454,6 +463,12 @@ export class CollisionSystem {
         const ab = actorBoxes[aIdx];
         for (let sIdx = 0; sIdx < solidBoxes.length; sIdx += 1) {
           const sb = solidBoxes[sIdx];
+          if (sb.Slope) continue;
+          if (sb.OneWay) {
+            if (axis !== 'y' || delta <= 0) continue;
+            const prevBottom = ab.Y2Pos - delta;
+            if (prevBottom > sb.YPos + 0.5) continue;
+          }
           if (
             ab.XPos < sb.X2Pos &&
             ab.X2Pos > sb.XPos &&
@@ -472,6 +487,39 @@ export class CollisionSystem {
       }
     }
     return collided;
+  }
+
+  private resolveSlopes(
+    actorBoxes: readonly CollisionBox[],
+    solids: readonly GameElement[],
+    pos: { x: number; y: number },
+    onHit: (el: GameElement) => void
+  ): boolean {
+    let snapped = false;
+    for (let i = 0; i < solids.length; i += 1) {
+      const solid = solids[i];
+      const solidBoxes = solid.Config.collisions!.Boxes;
+      for (let aIdx = 0; aIdx < actorBoxes.length; aIdx += 1) {
+        const ab = actorBoxes[aIdx];
+        for (let sIdx = 0; sIdx < solidBoxes.length; sIdx += 1) {
+          const sb = solidBoxes[sIdx];
+          if (!sb.Slope || sb.Width <= 0) continue;
+          if (ab.X2Pos <= sb.XPos || ab.XPos >= sb.X2Pos || ab.Y2Pos <= sb.YPos || ab.YPos >= sb.Y2Pos) {
+            continue;
+          }
+          const footX = sb.Slope === 'right' ? ab.X2Pos : ab.XPos;
+          const rawT = (footX - sb.XPos) / sb.Width;
+          const t = Math.min(1, Math.max(0, sb.Slope === 'right' ? rawT : 1 - rawT));
+          const surfaceY = sb.Y2Pos - t * sb.Height;
+          if (ab.Y2Pos > surfaceY) {
+            pos.y += surfaceY - ab.Y2Pos;
+            snapped = true;
+            onHit(solid);
+          }
+        }
+      }
+    }
+    return snapped;
   }
 }
 

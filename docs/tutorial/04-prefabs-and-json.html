@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>4. Prefabs & Level JSON (SceneSerializer) — Maverick Game Engine™ | Morville Studios</title>
+  <meta name="description" content="Stamp out reusable game objects with PrefabRegistry cookie cutters and save/load entire levels as JSON with SceneSerializer." />
+  <meta name="keywords" content="Maverick Game Engine, Morville Studios, TypeScript 2D game engine, 2.5D isometric engine, HTML5 Canvas game engine" />
+  <meta name="author" content="Morville Studios" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://maverick.morvillestudios.com/04-prefabs-and-json.html" />
+  <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="Maverick Game Engine™" />
+  <meta property="og:title" content="4. Prefabs & Level JSON (SceneSerializer) — Maverick Game Engine™" />
+  <meta property="og:description" content="Stamp out reusable game objects with PrefabRegistry cookie cutters and save/load entire levels as JSON with SceneSerializer." />
+  <meta property="og:url" content="https://maverick.morvillestudios.com/04-prefabs-and-json.html" />
+  <meta property="og:image" content="https://maverick.morvillestudios.com/logo.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="4. Prefabs & Level JSON (SceneSerializer) — Maverick Game Engine™" />
+  <meta name="twitter:description" content="Stamp out reusable game objects with PrefabRegistry cookie cutters and save/load entire levels as JSON with SceneSerializer." />
+  <meta name="twitter:image" content="https://maverick.morvillestudios.com/logo.png" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "4. Prefabs & Level JSON (SceneSerializer) — Maverick Game Engine™",
+    "description": "Stamp out reusable game objects with PrefabRegistry cookie cutters and save/load entire levels as JSON with SceneSerializer.",
+    "url": "https://maverick.morvillestudios.com/04-prefabs-and-json.html",
+    "author": { "@type": "Organization", "name": "Morville Studios", "url": "https://morvillestudios.com" },
+    "publisher": { "@type": "Organization", "name": "Morville Studios", "url": "https://morvillestudios.com" }
+  }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-link" href="./index.html" aria-label="Maverick Game Engine™ Home">
+        <img class="brand-logo" src="./logo.png" alt="Maverick Game Engine™" />
+      </a>
+      <nav class="header-nav" aria-label="Primary">
+        <a href="./index.html">Home</a>
+        <a href="./index.html#features">Features</a>
+        <a class="active" href="./01-quick-start.html">Tutorials</a>
+        <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a>
+        <a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub</a>
+        <a class="header-cta" href="./01-quick-start.html">Start Building →</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <span class="version-pill">v0.7.0 Wiki</span>
+      <div class="nav-group">
+        <div class="nav-label">Beginner</div>
+        <ul class="nav-list">
+          <li><a href="./01-quick-start.html">1. Overview & Quick Start</a></li>
+          <li><a href="./02-elements-and-sprites.html">2. Elements & Sprites</a></li>
+          <li><a href="./03-scenes.html">3. Scenes & SceneManager</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Intermediate</div>
+        <ul class="nav-list">
+          <li><a class="active" href="./04-prefabs-and-json.html">4. Prefabs & Level JSON</a></li>
+          <li><a href="./05-camera-and-tilemaps.html">5. Camera2D & TileMaps</a></li>
+          <li><a href="./06-isometric-and-pathfinding.html">6. 2.5D Isometric & A*</a></li>
+          <li><a href="./07-input-controls.html">7. Keyboard, Mouse, Gamepad & Touch</a></li>
+          <li><a href="./08-collisions-and-physics.html">8. Collisions & Platformer Physics</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Advanced</div>
+        <ul class="nav-list">
+          <li><a href="./09-ui-and-dialog.html">9. Canvas UI, Dialog & i18n</a></li>
+          <li><a href="./10-audio-lighting-and-saves.html">10. Audio, Lighting & Saves</a></li>
+          <li><a href="./11-visual-editor.html">11. Visual Scene Editor</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="content">
+      <span class="badge intermediate">Intermediate • Lesson 4</span>
+      <h1>Prefabs &amp; Level JSON (<code>SceneSerializer</code>)</h1>
+      <p class="lead">Once you have a Scene, you need a fast way to stamp out copies of enemies ("prefabs") and freeze an entire level into plain JSON text so it can be saved and rebuilt later.</p>
+
+      <h2>1. Reusable Prefabs (<code>PrefabRegistry</code>)</h2>
+      <p>A <strong>prefab</strong> is a cookie cutter: you write the recipe for a guard or coin once, register it under a name like <code>'npc'</code>, and stamp out as many copies as you want.</p>
+      <pre><code>import { PrefabRegistry } from 'maverick';
+
+const prefabs = new PrefabRegistry();
+prefabs.register('npc', (logger, config, state) =&gt; new NpcElement(logger, config, state));
+
+const guard = prefabs.create('npc', this.Logger, { name: 'guard_1', pos: { x: 100, y: 80 } }, { color: '#00d4ff' });</code></pre>
+
+      <div class="demo-box">
+        <div class="demo-header">
+          <div class="demo-title"><span class="demo-dot"></span> PoC 1 — Stamping Out Copies with <code>PrefabRegistry</code></div>
+          <div class="demo-controls">
+            <button type="button" class="demo-btn primary" id="btn-spawn">Stamp New NPC Prefab</button>
+          </div>
+        </div>
+        <div class="demo-canvas-wrap" id="poc-prefabs"></div>
+        <div class="demo-status" id="log-prefabs">Click "Stamp New NPC Prefab" to spawn copies from one registered recipe.</div>
+      </div>
+
+      <h2>2. Saving &amp; Rebuilding Levels (<code>SceneSerializer</code>)</h2>
+      <p><strong>Serialization</strong> turns live game objects into plain JSON text so you can save levels or edit them visually. <code>SceneSerializer.deserialize()</code> reads that JSON and uses your <code>PrefabRegistry</code> to rebuild every object in its exact spot.</p>
+      <pre><code>import { SceneSerializer } from 'maverick';
+
+const json = SceneSerializer.serialize(townScene);
+const restored = SceneSerializer.deserialize(json, this.Logger, prefabs);</code></pre>
+
+      <div class="demo-box">
+        <div class="demo-header">
+          <div class="demo-title"><span class="demo-dot"></span> PoC 2 — Freeze Scene to JSON &amp; Rebuild Live</div>
+          <div class="demo-controls">
+            <button type="button" class="demo-btn primary" id="btn-ser">Serialize → Clear → Rebuild</button>
+          </div>
+        </div>
+        <div class="demo-canvas-wrap" id="poc-json"></div>
+        <div class="demo-status" id="log-json">Click "Serialize → Clear → Rebuild" to watch SceneSerializer snapshot and reconstruct the canvas.</div>
+      </div>
+      <div class="pager">
+        <a href="./03-scenes.html">← Previous: Scenes & SceneManager</a>
+        <a href="./05-camera-and-tilemaps.html">Next: Camera2D & TileMaps →</a>
+      </div>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-col">
+        <h4>Maverick Game Engine™</h4>
+        <p>TypeScript 2D &amp; isometric 2.5D browser canvas game engine by <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a>.</p>
+      </div>
+      <div class="footer-col">
+        <h4>Tutorial Wiki</h4>
+        <ul>
+          <li><a href="./01-quick-start.html">1. Overview & Quick Start</a></li>
+          <li><a href="./02-elements-and-sprites.html">2. Elements & Sprites</a></li>
+          <li><a href="./03-scenes.html">3. Scenes & SceneManager</a></li>
+          <li><a href="./04-prefabs-and-json.html">4. Prefabs & Level JSON</a></li>
+          <li><a href="./05-camera-and-tilemaps.html">5. Camera2D & TileMaps</a></li>
+          <li><a href="./06-isometric-and-pathfinding.html">6. 2.5D Isometric & A*</a></li>
+          <li><a href="./07-input-controls.html">7. Keyboard, Mouse, Gamepad & Touch</a></li>
+          <li><a href="./08-collisions-and-physics.html">8. Collisions & Platformer Physics</a></li>
+          <li><a href="./09-ui-and-dialog.html">9. Canvas UI, Dialog & i18n</a></li>
+          <li><a href="./10-audio-lighting-and-saves.html">10. Audio, Lighting & Saves</a></li>
+          <li><a href="./11-visual-editor.html">11. Visual Scene Editor</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Resources</h4>
+        <ul>
+          <li><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">Official Site</a></li>
+          <li><a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a></li>
+          <li><a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub Repository</a></li>
+          <li><a href="https://github.com/Morville-Studios/maverick/issues" target="_blank" rel="noopener">Issue Tracker</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.7.0 • MIT License</span>
+      <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
+    </div>
+  </footer>
+  <script type="module">
+    import { Game, GameElement, PrefabRegistry, Scene, SceneSerializer } from './maverick.esm.js';
+
+    class Npc extends GameElement {
+      onUpdate(_g, dt) {
+        this.Config.pos.x += (this.State.vx ?? 50) * dt;
+        if (this.Config.pos.x > 520 || this.Config.pos.x < 40) this.State.vx *= -1;
+      }
+      onDraw(g) {
+        g.Viewport.drawCircle(this.Config.pos.x, this.Config.pos.y, 13, this.State.color ?? '#00d4ff', '#f8fafc', 1.5);
+      }
+    }
+
+    const prefabs = new PrefabRegistry();
+    prefabs.register('npc', (l, c, s) => new Npc(l, c, s));
+
+    // PoC 1: Prefabs
+    const log1 = document.getElementById('log-prefabs');
+    class PrefabGame extends Game {
+      onReady() {
+        const s = new Scene(this.Logger, { id: 'prefabStage' });
+        s.Elements.add(prefabs.create('npc', this.Logger, { name: 'npc_0', type: 'npc', pos: { x: 100, y: 100 } }, { vx: 60, color: '#00d4ff' }));
+        this.Scenes.add(s);
+        this.Scenes.switchTo('prefabStage', this);
+      }
+      onDisengaged() {}
+      onDraw(dt, perf) { this.Viewport.clear(); super.onDraw(dt, perf); }
+    }
+    const g1 = new PrefabGame({ name: 'PrefabPoC', viewport: { width: 560, height: 190, fps: 60, bgColor: '#070b12', showPerfStats: true } });
+    g1.mount(document.getElementById('poc-prefabs'));
+    let n = 1;
+    document.getElementById('btn-spawn').addEventListener('click', () => {
+      const colors = ['#ff8c1a', '#34d399', '#a78bfa', '#f472b6'];
+      const npc = prefabs.create('npc', g1.Logger, { name: 'npc_' + n, type: 'npc', pos: { x: 80 + (n * 53) % 380, y: 55 + (n * 37) % 100 } }, { vx: (n % 2 ? 1 : -1) * 65, color: colors[n % colors.length] });
+      n++;
+      g1.Scenes.Current.Elements.add(npc);
+      log1.textContent = 'Stamped ' + npc.Config.name + ' | Total elements: ' + g1.Scenes.Current.Elements.All.length;
+    });
+
+    // PoC 2: Serialization
+    const log2 = document.getElementById('log-json');
+    class JsonGame extends Game {
+      onReady() {
+        const s = new Scene(this.Logger, { id: 'level1' });
+        s.Elements.add(prefabs.create('npc', this.Logger, { name: 'guard', type: 'npc', pos: { x: 140, y: 95 }, rotation: 0.2 }, { vx: 45, color: '#34d399' }));
+        s.Elements.add(prefabs.create('npc', this.Logger, { name: 'scout', type: 'npc', pos: { x: 380, y: 135 } }, { vx: -70, color: '#ff8c1a' }));
+        this.Scenes.add(s);
+        this.Scenes.switchTo('level1', this);
+      }
+      onDisengaged() {}
+      onDraw(dt, perf) { this.Viewport.clear(); super.onDraw(dt, perf); }
+    }
+    const g2 = new JsonGame({ name: 'JsonPoC', viewport: { width: 560, height: 190, fps: 60, bgColor: '#070b12', showPerfStats: true } });
+    g2.mount(document.getElementById('poc-json'));
+    document.getElementById('btn-ser').addEventListener('click', () => {
+      const json = SceneSerializer.serialize(g2.Scenes.Current);
+      g2.Scenes.remove('level1');
+      const rebuilt = SceneSerializer.deserialize(json, g2.Logger, prefabs);
+      g2.Scenes.add(rebuilt);
+      g2.Scenes.switchTo('level1', g2);
+      log2.textContent = 'Rebuilt from JSON v' + json.version + ' (' + rebuilt.Elements.All.length + ' elements):\n' + JSON.stringify(json).slice(0, 220) + '...';
+    });
+  </script>
+</body>
+</html>

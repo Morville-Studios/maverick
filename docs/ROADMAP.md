@@ -30,6 +30,17 @@ Target: unlock high-throughput WebGL2 rendering, 2D lighting, RPG dialog/localiz
 | [MAV-013](engineering/tasks/MAV-013.md) | Localization (i18n) & Typewriter Dialog | `LocalizationManager` (JSON locale tables + variable interpolation) and `UIDialogBox` / `DialogRunner` (typewriter + branching choices) | `0.5.0` baseline |
 | [MAV-014](engineering/tasks/MAV-014.md) | `create-maverick` Starter + Playwright E2E CI | Zero-friction Vite + TS starter template and automated headless Chromium E2E checks in `.github/workflows/ci.yml` | MAV-011..MAV-013 |
 
+## 0.7.0 Release Plan (Proposed — [ADR-0008](adr/0008-visual-editor-and-070-platform.md))
+
+Target: deliver Maverick's standalone Visual Scene & TileMap Editor (`P2.3`), advanced platformer colliders, WebGL2 post-processing, and automated Playwright E2E CI.
+
+| Task ID | Work package | Scope & deliverables | Dependencies |
+| --- | --- | --- | --- |
+| [MAV-015](engineering/tasks/MAV-015.md) | Visual Scene & TileMap Editor (`tools/editor/`) | Standalone browser-based hierarchy, element inspector, tilemap painter, live Play/Stop preview, undo/redo, and `SceneSerializer` JSON import/export | `0.6.0` baseline, ADR-0008 |
+| [MAV-016](engineering/tasks/MAV-016.md) | One-Way Platforms, Slopes & Circle Colliders | Top-only `oneWay` platforms, slope/ramp separation in `KinematicBody` / `moveAndSlide`, and `CircleCollider` support | `0.6.0` baseline |
+| [MAV-017](engineering/tasks/MAV-017.md) | WebGL2 Post-Processing Effects | Offscreen framebuffer pass on `WebGL2Renderer` supporting vignette, bloom/glow, and screen-space color tint | MAV-011 (`0.6.0`) |
+| [MAV-018](engineering/tasks/MAV-018.md) | Playwright E2E CI & `0.7.0` Tutorial | Headless Chromium Playwright E2E suite in `.github/workflows/ci.yml` + `0.7.0` tutorial & editor documentation | MAV-015..MAV-017 |
+
 ## Product target
 
 Build a TypeScript first **2D browser engine** that supports the complete path from a new project to a published web game: compose scenes, import assets, write behaviors, play and debug, test, and export. The current SDK is a useful seed for that goal, but Unity and Godot also provide integrated world building, animation, physics, audio, tooling, profiling, and publishing workflows. The target should be measured against those 2D workflows rather than a raw count of APIs. References: [Godot 2D overview](https://docs.godotengine.org/en/stable/tutorials/2d/index.html), [Unity 2D workflow](https://docs.unity3d.com/6000.1/Documentation/Manual/2d-game-creation-wokflow.html).

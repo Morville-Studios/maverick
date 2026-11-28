@@ -10,24 +10,27 @@ description: >-
 
 Whenever a public API, engine feature, or workflow is added, modified, or removed in `maverick`:
 
-1. **Update `/docs/tutorial/` in the same change**:
+1. **Update `/docs/tutorial/` in the same change (One Topic Per Chapter)**:
    - Every public feature in `src/index.ts` and `docs/FEATURES.md` must have a clear explanation, a runnable TypeScript snippet, and a live interactive `<canvas>` proof-of-concept in `/docs/tutorial/`.
-   - Place new capabilities into the matching difficulty tier (`Beginner` → `Intermediate` → `Advanced`) or add a new numbered chapter if the scope warrants it.
-2. **Write for complete beginners (no assumed jargon)**:
+   - **Never compact unrelated topics into one chapter** (e.g., do not bundle Scenes + Prefabs + JSON or Input + Collisions into one crowded page). Keep each chapter focused on one coherent topic, and add a new numbered chapter in the matching tier (`Beginner` → `Intermediate` → `Advanced`) when a new system warrants its own guide.
+2. **Write for complete beginners (no assumed jargon & clean game-engine positioning)**:
    - Never assume the reader already knows game-dev terminology (`fixed-step`, `DPR scaling`, `spritesheet`, `prefab`, `serialization`, `isometric 2.5D`, `A*`, `raycast`, `bitmask`, `retained UI`, `audio bus`, `tween`, `signal`). Define every term in plain English on first use.
    - Anchor each concept with a **real-world analogy** (e.g., flipbook movie, sticker sheet, cookie cutter, theater stage set, drone camera, laser pointer, DJ mixing board).
    - Include a **"Without It vs. Why Maverick Built It"** comparison explaining what breaks or turns into spaghetti code without the feature, and why Maverick's API exists to solve that exact pain.
-3. **Include a live, self-contained `<canvas>` proof-of-concept on every tutorial page**:
-   - Every chapter (`01-...` through `06-...`) must include a `.demo-box` (`#game-root`, `.demo-controls`, `.demo-status`) running a real `Game` instance via `<script type="module">` importing `./maverick.esm.js`.
+   - **Never boast about not using React or UI frameworks** (e.g., never write `"without needing React"` or `"skip React rerenders"`). React is not a game development framework; frame Maverick purely as a dedicated 2D and 2.5D browser game engine.
+3. **Include a dedicated, self-contained `<canvas>` Proof of Concept for each feature taught**:
+   - Do **not** limit a page to one combined PoC when multiple features are taught. Add a separate `.demo-box` (with unique container/log IDs, `.demo-controls`, `.demo-status`) right below **each** feature section (for example, separate PoCs for Keyboard, Mouse, Gamepad with calibration wizard, and Touch).
+   - Keep every PoC strictly focused on the feature being demonstrated—never leave remnant or unrelated mechanics in a demo (e.g., do not shoot lasers on Spacebar in a keyboard-movement demo).
+   - Every chapter (`01-...` through `11-...`) that teaches runtime features must run real `Game` instances via `<script type="module">` importing `./maverick.esm.js`.
    - Whenever public engine code in `src/` changes, refresh `docs/tutorial/maverick.esm.js` from `dist/esm/index.js` after `npm run build`.
    - Keep demos 100% self-contained (procedural offscreen `<canvas>` spritesheets, synthesized WAV data-URIs)—never depend on external network URLs.
-   - Respect exact Maverick runtime contracts in inline demos: use `Viewport.Canvas.getContext('2d')` (not `Viewport.Context`), `Scene.Elements` / `Scene.Id` (capitalized getters), `cam.screenToWorld({ x, y })`, `Math.floor()` on `isoToWorld()` results for tile indices, `ctx.save()`/`ctx.restore()` around custom `textAlign`, and register clickable `UIButton` instances directly with `this.UI.add(...)`.
+   - Respect exact Maverick runtime contracts in inline demos: use `Viewport.Canvas.getContext('2d')` (not `Viewport.Context`), `Scene.Elements` / `Scene.Id` (capitalized getters), `cam.screenToWorld({ x, y })`, `Math.floor()` on `isoToWorld()` results for tile indices (and `(pos.x, pos.y + tileHeight / 2)` for isometric tile visual centers), `ctx.save()`/`ctx.restore()` around custom `textAlign`, and register clickable `UIButton` instances directly with `this.UI.add(...)`.
    - Verify tutorial pages in a real browser (0 console/page errors, canvas rendering cleanly, interactive controls working).
 4. **Keep examples accurate and type-safe**:
    - Only document implemented, verified APIs (never roadmap proposals).
    - Match exact exported symbol names, parameter signatures, units (seconds vs. pixels), and import paths (`'maverick'`).
 5. **Keep navigation, UTF-8 encoding, and Cloudflare Pages compatibility intact**:
-   - `docs/tutorial/index.html` is the primary Welcome & Features landing page (hosted on Cloudflare Pages with build output `docs/tutorial`); `01-quick-start.html` through `06-...` form the wiki guide.
+   - `docs/tutorial/index.html` is the primary Welcome & Features landing page (hosted on Cloudflare Pages with build output `docs/tutorial`); `01-quick-start.html` through `11-...` form the wiki guide.
    - Always save `docs/tutorial/*.html` as clean **UTF-8** (never double-encode Windows-1252 bytes / mojibake) and use relative links (`./styles.css`, `./maverick.esm.js`, `./logo.png`, `./favicon.png`, `./01-quick-start.html`).
    - All pages must promote **Maverick Game Engine™** with proper trademark, use `./favicon.png` in `<link rel="icon">`, `./logo.png` (from `public/images/logo.png`) in `<header class="site-header">`, and link to **Morville Studios** (`https://morvillestudios.com`) and the official site (`https://maverick.morvillestudios.com`) in header/footer.
    - Include full SEO metadata on every page (`<meta name="description">`, `<link rel="canonical">`, Open Graph, Twitter Card, JSON-LD structured data) and keep `docs/tutorial/sitemap.xml` and `docs/tutorial/robots.txt` up to date.

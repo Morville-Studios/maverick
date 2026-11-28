@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>9. Canvas UI, Dialog & Localization (i18n) — Maverick Game Engine™ | Morville Studios</title>
+  <meta name="description" content="Build retained in-canvas buttons, sliders, checkboxes, typewriter RPG dialog boxes, and multi-language string tables in Maverick Game Engine™." />
+  <meta name="keywords" content="Maverick Game Engine, Morville Studios, TypeScript 2D game engine, 2.5D isometric engine, HTML5 Canvas game engine" />
+  <meta name="author" content="Morville Studios" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://maverick.morvillestudios.com/09-ui-and-dialog.html" />
+  <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="Maverick Game Engine™" />
+  <meta property="og:title" content="9. Canvas UI, Dialog & Localization (i18n) — Maverick Game Engine™" />
+  <meta property="og:description" content="Build retained in-canvas buttons, sliders, checkboxes, typewriter RPG dialog boxes, and multi-language string tables in Maverick Game Engine™." />
+  <meta property="og:url" content="https://maverick.morvillestudios.com/09-ui-and-dialog.html" />
+  <meta property="og:image" content="https://maverick.morvillestudios.com/logo.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="9. Canvas UI, Dialog & Localization (i18n) — Maverick Game Engine™" />
+  <meta name="twitter:description" content="Build retained in-canvas buttons, sliders, checkboxes, typewriter RPG dialog boxes, and multi-language string tables in Maverick Game Engine™." />
+  <meta name="twitter:image" content="https://maverick.morvillestudios.com/logo.png" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "9. Canvas UI, Dialog & Localization (i18n) — Maverick Game Engine™",
+    "description": "Build retained in-canvas buttons, sliders, checkboxes, typewriter RPG dialog boxes, and multi-language string tables in Maverick Game Engine™.",
+    "url": "https://maverick.morvillestudios.com/09-ui-and-dialog.html",
+    "author": { "@type": "Organization", "name": "Morville Studios", "url": "https://morvillestudios.com" },
+    "publisher": { "@type": "Organization", "name": "Morville Studios", "url": "https://morvillestudios.com" }
+  }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-link" href="./index.html" aria-label="Maverick Game Engine™ Home">
+        <img class="brand-logo" src="./logo.png" alt="Maverick Game Engine™" />
+      </a>
+      <nav class="header-nav" aria-label="Primary">
+        <a href="./index.html">Home</a>
+        <a href="./index.html#features">Features</a>
+        <a class="active" href="./01-quick-start.html">Tutorials</a>
+        <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a>
+        <a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub</a>
+        <a class="header-cta" href="./01-quick-start.html">Start Building →</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <span class="version-pill">v0.7.0 Wiki</span>
+      <div class="nav-group">
+        <div class="nav-label">Beginner</div>
+        <ul class="nav-list">
+          <li><a href="./01-quick-start.html">1. Overview & Quick Start</a></li>
+          <li><a href="./02-elements-and-sprites.html">2. Elements & Sprites</a></li>
+          <li><a href="./03-scenes.html">3. Scenes & SceneManager</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Intermediate</div>
+        <ul class="nav-list">
+          <li><a href="./04-prefabs-and-json.html">4. Prefabs & Level JSON</a></li>
+          <li><a href="./05-camera-and-tilemaps.html">5. Camera2D & TileMaps</a></li>
+          <li><a href="./06-isometric-and-pathfinding.html">6. 2.5D Isometric & A*</a></li>
+          <li><a href="./07-input-controls.html">7. Keyboard, Mouse, Gamepad & Touch</a></li>
+          <li><a href="./08-collisions-and-physics.html">8. Collisions & Platformer Physics</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Advanced</div>
+        <ul class="nav-list">
+          <li><a class="active" href="./09-ui-and-dialog.html">9. Canvas UI, Dialog & i18n</a></li>
+          <li><a href="./10-audio-lighting-and-saves.html">10. Audio, Lighting & Saves</a></li>
+          <li><a href="./11-visual-editor.html">11. Visual Scene Editor</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="content">
+      <span class="badge advanced">Advanced • Lesson 9</span>
+      <h1>Canvas UI, RPG Dialog &amp; Localization (i18n)</h1>
+      <p class="lead">Menus, settings sliders, and RPG dialog boxes live right inside your canvas—so UI clicks never leak into gameplay and your game can switch languages in one line.</p>
+
+      <h2>1. Retained UI Widgets (<code>UIPanel</code>, <code>UIButton</code>, <code>UISlider</code>, <code>UICheckbox</code>)</h2>
+      <p>Unlike HTML overlays, <code>game.UI</code> catches pointer clicks before gameplay sees them.</p>
+      <div class="demo-box">
+        <div class="demo-header">
+          <div class="demo-title"><span class="demo-dot"></span> PoC 1 — In-Canvas Button, Progress Bar, Slider &amp; Checkbox</div>
+        </div>
+        <div class="demo-canvas-wrap" id="poc-ui"></div>
+        <div class="demo-status" id="log-ui">Click "Buy Potion", drag the Slider, or toggle "Mute SFX" directly inside the canvas!</div>
+      </div>
+
+      <h2>2. Typewriter RPG Dialog &amp; Localization (<code>UIDialogBox</code> + <code>LocalizationManager</code>)</h2>
+      <p><code>LocalizationManager</code> looks up translated strings by key, while <code>UIDialogBox</code> + <code>DialogRunner</code> reveal text character-by-character with branching choices.</p>
+      <div class="demo-box">
+        <div class="demo-header">
+          <div class="demo-title"><span class="demo-dot"></span> PoC 2 — Typewriter Dialog &amp; Live Language Switch (EN ↔ ES)</div>
+          <div class="demo-controls">
+            <button type="button" class="demo-btn primary" id="btn-lang">Language: EN → ES</button>
+          </div>
+        </div>
+        <div class="demo-canvas-wrap" id="poc-dlg"></div>
+        <div class="demo-status" id="log-dlg">Click inside the dialog box to skip/advance, or toggle EN ↔ ES!</div>
+      </div>
+      <div class="pager">
+        <a href="./08-collisions-and-physics.html">← Previous: Collisions & Platformer Physics</a>
+        <a href="./10-audio-lighting-and-saves.html">Next: Audio, Lighting & Saves →</a>
+      </div>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-col">
+        <h4>Maverick Game Engine™</h4>
+        <p>TypeScript 2D &amp; isometric 2.5D browser canvas game engine by <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a>.</p>
+      </div>
+      <div class="footer-col">
+        <h4>Tutorial Wiki</h4>
+        <ul>
+          <li><a href="./01-quick-start.html">1. Overview & Quick Start</a></li>
+          <li><a href="./02-elements-and-sprites.html">2. Elements & Sprites</a></li>
+          <li><a href="./03-scenes.html">3. Scenes & SceneManager</a></li>
+          <li><a href="./04-prefabs-and-json.html">4. Prefabs & Level JSON</a></li>
+          <li><a href="./05-camera-and-tilemaps.html">5. Camera2D & TileMaps</a></li>
+          <li><a href="./06-isometric-and-pathfinding.html">6. 2.5D Isometric & A*</a></li>
+          <li><a href="./07-input-controls.html">7. Keyboard, Mouse, Gamepad & Touch</a></li>
+          <li><a href="./08-collisions-and-physics.html">8. Collisions & Platformer Physics</a></li>
+          <li><a href="./09-ui-and-dialog.html">9. Canvas UI, Dialog & i18n</a></li>
+          <li><a href="./10-audio-lighting-and-saves.html">10. Audio, Lighting & Saves</a></li>
+          <li><a href="./11-visual-editor.html">11. Visual Scene Editor</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Resources</h4>
+        <ul>
+          <li><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">Official Site</a></li>
+          <li><a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a></li>
+          <li><a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub Repository</a></li>
+          <li><a href="https://github.com/Morville-Studios/maverick/issues" target="_blank" rel="noopener">Issue Tracker</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.7.0 • MIT License</span>
+      <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
+    </div>
+  </footer>
+  <script type="module">
+    import { DialogRunner, Game, LocalizationManager, UIButton, UICheckbox, UIDialogBox, UILabel, UIPanel, UIProgressBar, UISlider } from './maverick.esm.js';
+
+    // PoC 1: UI Widgets
+    const logUi = document.getElementById('log-ui');
+    class UiGame extends Game {
+      onReady() {
+        this.gold = 150;
+        this.UI.add(new UIPanel({ id: 'bg', bounds: { x: 20, y: 20, width: 230, height: 150 }, backgroundColor: 'rgba(15,23,42,0.95)', borderColor: '#00d4ff', zIndex: 0 }));
+        this.lbl = new UILabel({ id: 'g', bounds: { x: 36, y: 34, width: 198, height: 22 }, text: 'Gold: 150g', zIndex: 1 });
+        this.bar = new UIProgressBar({ id: 'b', bounds: { x: 36, y: 66, width: 198, height: 14 }, value: 0.75, zIndex: 1 });
+        this.btn = new UIButton({
+          id: 'buy', bounds: { x: 36, y: 100, width: 198, height: 38 }, label: 'Buy Potion (25g)', zIndex: 2,
+          onClick: () => {
+            if (this.gold >= 25) { this.gold -= 25; this.lbl.text = 'Gold: ' + this.gold + 'g'; this.bar.value = this.gold / 200; logUi.textContent = 'Bought potion! Gold: ' + this.gold + 'g'; }
+          },
+        });
+        this.slider = new UISlider({ id: 's', bounds: { x: 290, y: 50, width: 230, height: 24 }, min: 0, max: 100, step: 10, value: 70, zIndex: 2, onChange: (v) => { logUi.textContent = 'Slider value: ' + v + '%'; } });
+        this.chk = new UICheckbox({ id: 'c', bounds: { x: 290, y: 95, width: 160, height: 24 }, label: 'Mute SFX', zIndex: 2, onChange: (m) => { logUi.textContent = 'Checkbox Mute: ' + m; } });
+        [this.lbl, this.bar, this.btn, new UILabel({ id: 'sl', bounds: { x: 290, y: 26, width: 200, height: 20 }, text: 'Volume (UISlider)', zIndex: 1 }), this.slider, this.chk].forEach((n) => this.UI.add(n));
+      }
+      onDisengaged() {}
+      onDraw() { this.Viewport.clear(); this.UI.draw(this.Viewport); }
+    }
+    new UiGame({ name: 'UiPoC', viewport: { width: 560, height: 190, fps: 60, bgColor: '#070b12', showFocusIndicator: false } }).mount(document.getElementById('poc-ui'));
+
+    // PoC 2: Dialog + i18n
+    const i18n = new LocalizationManager('en');
+    i18n.loadLocale('en', { spk: 'Keeper', t1: 'Welcome to Maverick, {name}! Click to continue.', t2: 'Choose your path:', c1: 'Explore' });
+    i18n.loadLocale('es', { spk: 'Guardián', t1: '¡Bienvenido a Maverick, {name}! Haz clic.', t2: 'Elige tu camino:', c1: 'Explorar' });
+
+    class DlgGame extends Game {
+      onReady() {
+        this.box = new UIDialogBox({ id: 'd', bounds: { x: 20, y: 36, width: 520, height: 110 }, charsPerSecond: 38 });
+        this.UI.add(this.box);
+        this.restart();
+      }
+      restart() {
+        this.runner = new DialogRunner(this.box, [
+          { id: '1', speaker: i18n.t('spk'), text: i18n.t('t1', { name: 'Hero' }), nextId: '2' },
+          { id: '2', speaker: i18n.t('spk'), text: i18n.t('t2'), choices: [{ label: i18n.t('c1'), onSelect: () => this.restart() }] },
+        ]);
+        this.runner.start('1');
+      }
+      onDisengaged() {}
+      onUpdate(dt) { this.box?.update(dt); }
+      onDraw() { this.Viewport.clear(); this.UI.draw(this.Viewport); }
+    }
+    const dGame = new DlgGame({ name: 'DlgPoC', viewport: { width: 560, height: 170, fps: 60, bgColor: '#070b12', showFocusIndicator: false } });
+    dGame.mount(document.getElementById('poc-dlg'));
+    const langBtn = document.getElementById('btn-lang');
+    langBtn.addEventListener('click', () => {
+      const next = i18n.Locale === 'en' ? 'es' : 'en';
+      i18n.setLocale(next);
+      langBtn.textContent = next === 'en' ? 'Language: EN → ES' : 'Language: ES → EN';
+      dGame.restart();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3. Scenes & SceneManager — Maverick Game Engine™ | Morville Studios</title>
+  <meta name="description" content="Organize menus, towns, and dungeons into isolated Scene rooms and switch between them cleanly with SceneManager in Maverick Game Engine™." />
+  <meta name="keywords" content="Maverick Game Engine, Morville Studios, TypeScript 2D game engine, 2.5D isometric engine, HTML5 Canvas game engine" />
+  <meta name="author" content="Morville Studios" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://maverick.morvillestudios.com/03-scenes.html" />
+  <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="Maverick Game Engine™" />
+  <meta property="og:title" content="3. Scenes & SceneManager — Maverick Game Engine™" />
+  <meta property="og:description" content="Organize menus, towns, and dungeons into isolated Scene rooms and switch between them cleanly with SceneManager in Maverick Game Engine™." />
+  <meta property="og:url" content="https://maverick.morvillestudios.com/03-scenes.html" />
+  <meta property="og:image" content="https://maverick.morvillestudios.com/logo.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="3. Scenes & SceneManager — Maverick Game Engine™" />
+  <meta name="twitter:description" content="Organize menus, towns, and dungeons into isolated Scene rooms and switch between them cleanly with SceneManager in Maverick Game Engine™." />
+  <meta name="twitter:image" content="https://maverick.morvillestudios.com/logo.png" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "3. Scenes & SceneManager — Maverick Game Engine™",
+    "description": "Organize menus, towns, and dungeons into isolated Scene rooms and switch between them cleanly with SceneManager in Maverick Game Engine™.",
+    "url": "https://maverick.morvillestudios.com/03-scenes.html",
+    "author": { "@type": "Organization", "name": "Morville Studios", "url": "https://morvillestudios.com" },
+    "publisher": { "@type": "Organization", "name": "Morville Studios", "url": "https://morvillestudios.com" }
+  }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-link" href="./index.html" aria-label="Maverick Game Engine™ Home">
+        <img class="brand-logo" src="./logo.png" alt="Maverick Game Engine™" />
+      </a>
+      <nav class="header-nav" aria-label="Primary">
+        <a href="./index.html">Home</a>
+        <a href="./index.html#features">Features</a>
+        <a class="active" href="./01-quick-start.html">Tutorials</a>
+        <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a>
+        <a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub</a>
+        <a class="header-cta" href="./01-quick-start.html">Start Building →</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <span class="version-pill">v0.7.0 Wiki</span>
+      <div class="nav-group">
+        <div class="nav-label">Beginner</div>
+        <ul class="nav-list">
+          <li><a href="./01-quick-start.html">1. Overview & Quick Start</a></li>
+          <li><a href="./02-elements-and-sprites.html">2. Elements & Sprites</a></li>
+          <li><a class="active" href="./03-scenes.html">3. Scenes & SceneManager</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Intermediate</div>
+        <ul class="nav-list">
+          <li><a href="./04-prefabs-and-json.html">4. Prefabs & Level JSON</a></li>
+          <li><a href="./05-camera-and-tilemaps.html">5. Camera2D & TileMaps</a></li>
+          <li><a href="./06-isometric-and-pathfinding.html">6. 2.5D Isometric & A*</a></li>
+          <li><a href="./07-input-controls.html">7. Keyboard, Mouse, Gamepad & Touch</a></li>
+          <li><a href="./08-collisions-and-physics.html">8. Collisions & Platformer Physics</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Advanced</div>
+        <ul class="nav-list">
+          <li><a href="./09-ui-and-dialog.html">9. Canvas UI, Dialog & i18n</a></li>
+          <li><a href="./10-audio-lighting-and-saves.html">10. Audio, Lighting & Saves</a></li>
+          <li><a href="./11-visual-editor.html">11. Visual Scene Editor</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="content">
+      <span class="badge beginner">Beginner • Lesson 3</span>
+      <h1>Scenes &amp; SceneManager</h1>
+      <p class="lead">A real game is not one giant messy screen—it has a Title Menu, a Town, Dungeons, and a Game Over screen. Scenes keep each screen cleanly separated like rooms in a house.</p>
+
+      <div class="card-grid">
+        <div class="card">
+          <h3>Without Scenes</h3>
+          <p>Putting menu buttons, town NPCs, and dungeon monsters into one giant array means every screen change requires manually deleting dozens of objects and hoping nothing leaks into the next level.</p>
+        </div>
+        <div class="card">
+          <h3>Why Maverick Built <code>SceneManager</code></h3>
+          <p>Each <code>Scene</code> owns its own <code>Elements</code> list. Switching scenes automatically calls <code>onExit()</code> on the old room and <code>onEnter()</code> on the new room.</p>
+        </div>
+      </div>
+
+      <h2>1. Creating &amp; Switching Scenes</h2>
+      <p>Subclass <code>Scene</code> to run setup/cleanup logic when the player enters or leaves a room, then register them on <code>this.Scenes</code>.</p>
+      <pre><code>import { Game, Scene } from 'maverick';
+
+class TitleScene extends Scene {
+  onEnter(game: Game): void { game.Logger.info('Entered Title'); }
+  onExit(game: Game): void { game.Logger.info('Left Title'); }
+}
+
+class MyGame extends Game {
+  onReady(): void {
+    this.Scenes.add(new TitleScene(this.Logger, { id: 'title' }));
+    this.Scenes.add(new Scene(this.Logger, { id: 'town', depthSort: true }));
+    this.Scenes.switchTo('title', this);
+  }
+  onDisengaged(): void {}
+}</code></pre>
+
+      <div class="demo-box">
+        <div class="demo-header">
+          <div class="demo-title"><span class="demo-dot"></span> PoC — Switching Isolated Scenes (<code>title</code> ↔ <code>town</code>)</div>
+          <div class="demo-controls">
+            <button type="button" class="demo-btn primary" id="btn-switch">Switch Scene (title ↔ town)</button>
+          </div>
+        </div>
+        <div class="demo-canvas-wrap" id="poc-scenes"></div>
+        <div class="demo-status" id="log-scenes">Active scene: title</div>
+      </div>
+      <div class="pager">
+        <a href="./02-elements-and-sprites.html">← Previous: Elements & Sprites</a>
+        <a href="./04-prefabs-and-json.html">Next: Prefabs & Level JSON →</a>
+      </div>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-col">
+        <h4>Maverick Game Engine™</h4>
+        <p>TypeScript 2D &amp; isometric 2.5D browser canvas game engine by <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a>.</p>
+      </div>
+      <div class="footer-col">
+        <h4>Tutorial Wiki</h4>
+        <ul>
+          <li><a href="./01-quick-start.html">1. Overview & Quick Start</a></li>
+          <li><a href="./02-elements-and-sprites.html">2. Elements & Sprites</a></li>
+          <li><a href="./03-scenes.html">3. Scenes & SceneManager</a></li>
+          <li><a href="./04-prefabs-and-json.html">4. Prefabs & Level JSON</a></li>
+          <li><a href="./05-camera-and-tilemaps.html">5. Camera2D & TileMaps</a></li>
+          <li><a href="./06-isometric-and-pathfinding.html">6. 2.5D Isometric & A*</a></li>
+          <li><a href="./07-input-controls.html">7. Keyboard, Mouse, Gamepad & Touch</a></li>
+          <li><a href="./08-collisions-and-physics.html">8. Collisions & Platformer Physics</a></li>
+          <li><a href="./09-ui-and-dialog.html">9. Canvas UI, Dialog & i18n</a></li>
+          <li><a href="./10-audio-lighting-and-saves.html">10. Audio, Lighting & Saves</a></li>
+          <li><a href="./11-visual-editor.html">11. Visual Scene Editor</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Resources</h4>
+        <ul>
+          <li><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">Official Site</a></li>
+          <li><a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a></li>
+          <li><a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub Repository</a></li>
+          <li><a href="https://github.com/Morville-Studios/maverick/issues" target="_blank" rel="noopener">Issue Tracker</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.7.0 • MIT License</span>
+      <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
+    </div>
+  </footer>
+  <script type="module">
+    import { Game, GameElement, Scene } from './maverick.esm.js';
+    const logEl = document.getElementById('log-scenes');
+
+    class FloatingBanner extends GameElement {
+      onUpdate(_g, dt) { this.State.t = (this.State.t ?? 0) + dt; }
+      onDraw(g) {
+        const ctx = g.Viewport.Canvas2DContext;
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.fillStyle = '#00d4ff';
+        ctx.font = 'bold 24px system-ui, sans-serif';
+        ctx.fillText(this.State.title, 280, 105 + Math.sin((this.State.t ?? 0) * 2.5) * 6);
+        ctx.fillStyle = '#94a3b8';
+        ctx.font = '13px system-ui, sans-serif';
+        ctx.fillText(this.State.sub, 280, 134);
+        ctx.restore();
+      }
+    }
+
+    class TownWalker extends GameElement {
+      onUpdate(_g, dt) {
+        this.Config.pos.x += this.State.vx * dt;
+        if (this.Config.pos.x > 520 || this.Config.pos.x < 40) this.State.vx *= -1;
+      }
+      onDraw(g) {
+        g.Viewport.drawCircle(this.Config.pos.x, this.Config.pos.y, 14, this.State.color, '#f8fafc', 1.5);
+      }
+    }
+
+    class RoomGame extends Game {
+      onReady() {
+        const title = new Scene(this.Logger, { id: 'title' });
+        title.onEnter = () => { logEl.textContent = 'onEnter(title): Showing Title Menu.'; };
+        title.onExit = () => { logEl.textContent = 'onExit(title): Leaving Title Menu...'; };
+        title.Elements.add(new FloatingBanner(this.Logger, { name: 'b1' }, { title: 'TITLE ROOM', sub: 'Click "Switch Scene" to enter Town' }));
+
+        const town = new Scene(this.Logger, { id: 'town', depthSort: true });
+        town.onEnter = () => { logEl.textContent = 'onEnter(town): Town NPCs are now active!'; };
+        town.Elements.add(new TownWalker(this.Logger, { name: 'npc1', pos: { x: 120, y: 120 } }, { vx: 70, color: '#34d399' }));
+        town.Elements.add(new TownWalker(this.Logger, { name: 'npc2', pos: { x: 400, y: 170 } }, { vx: -55, color: '#ff8c1a' }));
+
+        this.Scenes.add(title);
+        this.Scenes.add(town);
+        this.Scenes.switchTo('title', this);
+      }
+      onDisengaged() {}
+      onDraw(dt, perf) {
+        this.Viewport.clear();
+        super.onDraw(dt, perf);
+      }
+    }
+
+    const game = new RoomGame({ name: 'SceneDemo', viewport: { width: 560, height: 220, fps: 60, bgColor: '#070b12', showPerfStats: true } });
+    game.mount(document.getElementById('poc-scenes'));
+    document.getElementById('btn-switch').addEventListener('click', () => {
+      game.Scenes.switchTo(game.Scenes.Current?.Id === 'title' ? 'town' : 'title', game);
+    });
+  </script>
+</body>
+</html>

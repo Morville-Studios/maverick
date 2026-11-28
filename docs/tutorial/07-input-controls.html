@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>7. Input Controls (Keyboard, Mouse, Gamepad & Touch) — Maverick Game Engine™ | Morville Studios</title>
+  <meta name="description" content="Learn Keyboard bindings with canvas focus, Mouse aiming, Gamepad calibration, and Touch virtual joysticks—each with its own live Maverick canvas demo." />
+  <meta name="keywords" content="Maverick Game Engine, Morville Studios, TypeScript 2D game engine, 2.5D isometric engine, HTML5 Canvas game engine" />
+  <meta name="author" content="Morville Studios" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://maverick.morvillestudios.com/07-input-controls.html" />
+  <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="Maverick Game Engine™" />
+  <meta property="og:title" content="7. Input Controls (Keyboard, Mouse, Gamepad & Touch) — Maverick Game Engine™" />
+  <meta property="og:description" content="Learn Keyboard bindings with canvas focus, Mouse aiming, Gamepad calibration, and Touch virtual joysticks—each with its own live Maverick canvas demo." />
+  <meta property="og:url" content="https://maverick.morvillestudios.com/07-input-controls.html" />
+  <meta property="og:image" content="https://maverick.morvillestudios.com/logo.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="7. Input Controls (Keyboard, Mouse, Gamepad & Touch) — Maverick Game Engine™" />
+  <meta name="twitter:description" content="Learn Keyboard bindings with canvas focus, Mouse aiming, Gamepad calibration, and Touch virtual joysticks—each with its own live Maverick canvas demo." />
+  <meta name="twitter:image" content="https://maverick.morvillestudios.com/logo.png" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "7. Input Controls (Keyboard, Mouse, Gamepad & Touch) — Maverick Game Engine™",
+    "description": "Learn Keyboard bindings with canvas focus, Mouse aiming, Gamepad calibration, and Touch virtual joysticks—each with its own live Maverick canvas demo.",
+    "url": "https://maverick.morvillestudios.com/07-input-controls.html",
+    "author": { "@type": "Organization", "name": "Morville Studios", "url": "https://morvillestudios.com" },
+    "publisher": { "@type": "Organization", "name": "Morville Studios", "url": "https://morvillestudios.com" }
+  }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-link" href="./index.html" aria-label="Maverick Game Engine™ Home">
+        <img class="brand-logo" src="./logo.png" alt="Maverick Game Engine™" />
+      </a>
+      <nav class="header-nav" aria-label="Primary">
+        <a href="./index.html">Home</a>
+        <a href="./index.html#features">Features</a>
+        <a class="active" href="./01-quick-start.html">Tutorials</a>
+        <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a>
+        <a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub</a>
+        <a class="header-cta" href="./01-quick-start.html">Start Building →</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <span class="version-pill">v0.7.0 Wiki</span>
+      <div class="nav-group">
+        <div class="nav-label">Beginner</div>
+        <ul class="nav-list">
+          <li><a href="./01-quick-start.html">1. Overview & Quick Start</a></li>
+          <li><a href="./02-elements-and-sprites.html">2. Elements & Sprites</a></li>
+          <li><a href="./03-scenes.html">3. Scenes & SceneManager</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Intermediate</div>
+        <ul class="nav-list">
+          <li><a href="./04-prefabs-and-json.html">4. Prefabs & Level JSON</a></li>
+          <li><a href="./05-camera-and-tilemaps.html">5. Camera2D & TileMaps</a></li>
+          <li><a href="./06-isometric-and-pathfinding.html">6. 2.5D Isometric & A*</a></li>
+          <li><a class="active" href="./07-input-controls.html">7. Keyboard, Mouse, Gamepad & Touch</a></li>
+          <li><a href="./08-collisions-and-physics.html">8. Collisions & Platformer Physics</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Advanced</div>
+        <ul class="nav-list">
+          <li><a href="./09-ui-and-dialog.html">9. Canvas UI, Dialog & i18n</a></li>
+          <li><a href="./10-audio-lighting-and-saves.html">10. Audio, Lighting & Saves</a></li>
+          <li><a href="./11-visual-editor.html">11. Visual Scene Editor</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="content">
+      <span class="badge intermediate">Intermediate • Lesson 7</span>
+      <h1>Input Controls: Keyboard, Mouse, Gamepad &amp; Touch</h1>
+      <p class="lead">Every input device feels different. Instead of cramming everything together, this guide gives Keyboard, Mouse, Gamepad (with interactive calibration!), and Touch their own dedicated explanation and live canvas.</p>
+
+      <h2>1. Keyboard Input &amp; Canvas Focus</h2>
+      <p>On a web page, a <code>&lt;canvas&gt;</code> shares space with links and text boxes—so browsers only send keyboard presses when the canvas is <strong>focused</strong>. Maverick draws a built-in Focus Indicator (<code>● FOCUSED</code> vs <code>○ CLICK CANVAS TO FOCUS</code>) and maps keys via <code>this.Input.bindAction()</code>.</p>
+      <pre><code>this.Input.bindAction('left',  ['ArrowLeft', 'a', 'A']);
+this.Input.bindAction('right', ['ArrowRight', 'd', 'D']);
+this.Input.bindAction('up',    ['ArrowUp', 'w', 'W']);
+this.Input.bindAction('down',  ['ArrowDown', 's', 'S']);</code></pre>
+
+      <div class="demo-box">
+        <div class="demo-header">
+          <div class="demo-title"><span class="demo-dot"></span> PoC 1 — Keyboard Movement &amp; Focus Indicator</div>
+          <div class="demo-controls">
+            <button type="button" class="demo-btn primary" id="kb-focus">Focus Canvas</button>
+            <button type="button" class="demo-btn" id="kb-blur">Blur Canvas (Test Unfocused)</button>
+          </div>
+        </div>
+        <div class="demo-canvas-wrap" id="poc-keyboard"></div>
+        <div class="demo-status" id="log-keyboard">Click the canvas to focus it, then move the cyan square with WASD or Arrow Keys.</div>
+      </div>
+
+      <h2>2. Mouse Input (Clicks &amp; Aiming Reticle)</h2>
+      <p>Bind mouse buttons inside <code>bindAction()</code> or override <code>onMouseDown(e)</code> to receive exact logical coordinates automatically scaled for CSS size and DPR.</p>
+      <pre><code>this.Input.bindAction('shoot', [{ mouseButton: GameMouseButtons.left }]);
+onMouseDown(e: GameMouseEvent): void {
+  if (e.button === GameMouseButtons.right) this.moveTarget = { x: e.x, y: e.y };
+}</code></pre>
+
+      <div class="demo-box">
+        <div class="demo-header">
+          <div class="demo-title"><span class="demo-dot"></span> PoC 2 — Mouse Aiming, Left-Click Marker &amp; Right-Click Move</div>
+        </div>
+        <div class="demo-canvas-wrap" id="poc-mouse" style="cursor: crosshair;"></div>
+        <div class="demo-status" id="log-mouse">Move mouse to aim, Left-Click to drop an amber marker, Right-Click to move the hero!</div>
+      </div>
+
+      <h2>3. Gamepad / Controller + Interactive Calibration</h2>
+      <p>Plug in any Xbox, PlayStation, or Switch Pro controller (USB or Bluetooth). Different controllers number their buttons differently, so let players calibrate <strong>Up, Down, Left, Right, and Jump</strong> and bind those button indices directly with <code>{ gamepadButton }</code>:</p>
+      <pre><code>this.Input.bindAction('up',    [{ gamepadButton: 12 }]);
+this.Input.bindAction('down',  [{ gamepadButton: 13 }]);
+this.Input.bindAction('left',  [{ gamepadButton: 14 }]);
+this.Input.bindAction('right', [{ gamepadButton: 15 }]);
+this.Input.bindAction('jump',  [{ gamepadButton: 0 }]);</code></pre>
+
+      <div class="demo-box">
+        <div class="demo-header">
+          <div class="demo-title"><span class="demo-dot"></span> PoC 3 — Attach a Gamepad, Calibrate Buttons &amp; Play Platformer</div>
+          <div class="demo-controls">
+            <button type="button" class="demo-btn primary" id="gp-calibrate">Start Gamepad Calibration</button>
+          </div>
+        </div>
+        <div class="demo-canvas-wrap" id="poc-gamepad"></div>
+        <div class="demo-status" id="log-gamepad">Attach a gamepad and press any button to wake it up, or click "Start Gamepad Calibration" to map Up, Down, Left, Right, and Jump!</div>
+      </div>
+
+      <h2>4. Mobile Touch &amp; Virtual Joystick</h2>
+      <p>For phones and tablets, bind touch zones with <code>{ touchRect }</code> or read a smooth <code>-1..1</code> virtual thumbstick with <code>this.Input.getVirtualStick(cx, cy, radius)</code>.</p>
+      <pre><code>const stick = this.Input.getVirtualStick(80, 140, 45);
+if (stick.active) player.Config.pos!.x += stick.x * 180 * dt;</code></pre>
+
+      <div class="demo-box">
+        <div class="demo-header">
+          <div class="demo-title"><span class="demo-dot"></span> PoC 4 — Touch / Drag Virtual Thumbstick &amp; Jump Zone</div>
+        </div>
+        <div class="demo-canvas-wrap" id="poc-touch"></div>
+        <div class="demo-status" id="log-touch">Touch or drag inside the left circle (virtual thumbstick) to steer, and tap the right button to pulse!</div>
+      </div>
+      <div class="pager">
+        <a href="./06-isometric-and-pathfinding.html">← Previous: 2.5D Isometric & A*</a>
+        <a href="./08-collisions-and-physics.html">Next: Collisions & Platformer Physics →</a>
+      </div>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-col">
+        <h4>Maverick Game Engine™</h4>
+        <p>TypeScript 2D &amp; isometric 2.5D browser canvas game engine by <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a>.</p>
+      </div>
+      <div class="footer-col">
+        <h4>Tutorial Wiki</h4>
+        <ul>
+          <li><a href="./01-quick-start.html">1. Overview & Quick Start</a></li>
+          <li><a href="./02-elements-and-sprites.html">2. Elements & Sprites</a></li>
+          <li><a href="./03-scenes.html">3. Scenes & SceneManager</a></li>
+          <li><a href="./04-prefabs-and-json.html">4. Prefabs & Level JSON</a></li>
+          <li><a href="./05-camera-and-tilemaps.html">5. Camera2D & TileMaps</a></li>
+          <li><a href="./06-isometric-and-pathfinding.html">6. 2.5D Isometric & A*</a></li>
+          <li><a href="./07-input-controls.html">7. Keyboard, Mouse, Gamepad & Touch</a></li>
+          <li><a href="./08-collisions-and-physics.html">8. Collisions & Platformer Physics</a></li>
+          <li><a href="./09-ui-and-dialog.html">9. Canvas UI, Dialog & i18n</a></li>
+          <li><a href="./10-audio-lighting-and-saves.html">10. Audio, Lighting & Saves</a></li>
+          <li><a href="./11-visual-editor.html">11. Visual Scene Editor</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Resources</h4>
+        <ul>
+          <li><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">Official Site</a></li>
+          <li><a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a></li>
+          <li><a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub Repository</a></li>
+          <li><a href="https://github.com/Morville-Studios/maverick/issues" target="_blank" rel="noopener">Issue Tracker</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.7.0 • MIT License</span>
+      <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
+    </div>
+  </footer>
+  <script type="module">
+    import { CollisionBox, CollisionSets, CollisionSystem, Game, GameElement, GameMouseButtons, KinematicBody } from './maverick.esm.js';
+
+    // --- PoC 1: Keyboard + Focus ---
+    const logKb = document.getElementById('log-keyboard');
+    class KbGame extends Game {
+      onReady() {
+        this.Input.bindAction('left', ['ArrowLeft', 'a', 'A']);
+        this.Input.bindAction('right', ['ArrowRight', 'd', 'D']);
+        this.Input.bindAction('up', ['ArrowUp', 'w', 'W']);
+        this.Input.bindAction('down', ['ArrowDown', 's', 'S']);
+        this.pos = { x: 264, y: 84 };
+      }
+      onDisengaged() {}
+      onUpdate(dt) {
+        const s = 180;
+        if (this.Input.isActionPressed('left')) this.pos.x -= s * dt;
+        if (this.Input.isActionPressed('right')) this.pos.x += s * dt;
+        if (this.Input.isActionPressed('up')) this.pos.y -= s * dt;
+        if (this.Input.isActionPressed('down')) this.pos.y += s * dt;
+        this.pos.x = Math.max(10, Math.min(518, this.pos.x));
+        this.pos.y = Math.max(10, Math.min(158, this.pos.y));
+      }
+      onDraw() {
+        this.Viewport.clear();
+        this.Viewport.drawRect(this.pos.x, this.pos.y, 32, 32, '#00d4ff', '#f8fafc', 2);
+      }
+    }
+    const kbGame = new KbGame({ name: 'KbPoC', viewport: { width: 560, height: 200, fps: 60, bgColor: '#070b12', showPerfStats: true, showFocusIndicator: true } });
+    kbGame.mount(document.getElementById('poc-keyboard'));
+    document.getElementById('kb-focus').addEventListener('click', () => { kbGame.Viewport.Canvas?.focus(); logKb.textContent = 'Canvas focused! Try WASD or Arrow Keys.'; });
+    document.getElementById('kb-blur').addEventListener('click', () => { kbGame.Viewport.Canvas?.blur(); logKb.textContent = 'Canvas blurred — notice the amber "CLICK CANVAS TO FOCUS" indicator.'; });
+
+    // --- PoC 2: Mouse Controls ---
+    const logMouse = document.getElementById('log-mouse');
+    class MouseGame extends Game {
+      onReady() {
+        this.hero = { x: 140, y: 100 };
+        this.target = null;
+        this.marker = null;
+        this.cursor = { x: 280, y: 100 };
+      }
+      onDisengaged() {}
+      onMouseDown(e) {
+        if (e.button === GameMouseButtons.left) {
+          this.marker = { x: e.x, y: e.y };
+          logMouse.textContent = 'Left-Click marker at (' + Math.round(e.x) + ', ' + Math.round(e.y) + ')';
+        } else if (e.button === GameMouseButtons.right) {
+          this.target = { x: e.x, y: e.y };
+          logMouse.textContent = 'Right-Click move target (' + Math.round(e.x) + ', ' + Math.round(e.y) + ')';
+        }
+      }
+      onUpdate(dt) {
+        if (!this.target) return;
+        const dx = this.target.x - this.hero.x;
+        const dy = this.target.y - this.hero.y;
+        const dist = Math.hypot(dx, dy);
+        if (dist <= 180 * dt) { this.hero = { ...this.target }; this.target = null; }
+        else { this.hero.x += (dx / dist) * 180 * dt; this.hero.y += (dy / dist) * 180 * dt; }
+      }
+      onDraw() {
+        this.Viewport.clear();
+        if (this.marker) this.Viewport.drawCircle(this.marker.x, this.marker.y, 10, '#ff8c1a', '#f8fafc', 1.5);
+        this.Viewport.drawLine(this.hero.x, this.hero.y, this.cursor.x, this.cursor.y, 'rgba(0,212,255,0.35)', 1.5);
+        this.Viewport.drawCircle(this.hero.x, this.hero.y, 14, '#00d4ff', '#f8fafc', 2);
+      }
+    }
+    const mRoot = document.getElementById('poc-mouse');
+    const mGame = new MouseGame({ name: 'MousePoC', viewport: { width: 560, height: 200, fps: 60, bgColor: '#070b12', showFocusIndicator: false } });
+    mGame.mount(mRoot);
+    mRoot.addEventListener('mousemove', (ev) => {
+      const c = mRoot.querySelector('canvas');
+      if (!c) return;
+      const r = c.getBoundingClientRect();
+      mGame.cursor = { x: ((ev.clientX - r.left) / r.width) * 560, y: ((ev.clientY - r.top) / r.height) * 200 };
+    });
+
+    // --- PoC 3: Gamepad + Interactive Calibration + Platformer ---
+    const logGp = document.getElementById('log-gamepad');
+    const calBtn = document.getElementById('gp-calibrate');
+    const calSteps = ['up', 'down', 'left', 'right', 'jump'];
+    let calIndex = -1;
+    let prevButtons = [];
+    const gpMap = { up: 12, down: 13, left: 14, right: 15, jump: 0 };
+
+    class PlatBlock extends GameElement {
+      onUpdate() {}
+      onDraw(g) { g.Viewport.drawRect(this.Config.pos.x, this.Config.pos.y, this.State.w, this.State.h, this.State.color); }
+    }
+
+    class GamepadPlatformer extends Game {
+      onReady() {
+        this.applyBindings();
+        this.cs = new CollisionSystem(64);
+        this.body = new KinematicBody({ gravityY: 750, frictionX: 900 });
+        this.hero = new PlatBlock(this.Logger, { name: 'hero', pos: { x: 80, y: 140 } }, { w: 24, h: 28, color: '#00d4ff' });
+        const hCol = new CollisionSets(1, 1); hCol.Active = true;
+        hCol.addBox(new CollisionBox(this.hero, { xOffset: 0, yOffset: 0, width: 24, height: 28, color: '#00d4ff' }));
+        this.hero.Config.collisions = hCol;
+
+        const floor = new PlatBlock(this.Logger, { name: 'floor', pos: { x: 0, y: 196 } }, { w: 560, h: 24, color: '#334155' });
+        const fCol = new CollisionSets(1, 1); fCol.Active = true;
+        fCol.addBox(new CollisionBox(floor, { xOffset: 0, yOffset: 0, width: 560, height: 24, color: '#334155' }));
+        floor.Config.collisions = fCol;
+
+        const ledge = new PlatBlock(this.Logger, { name: 'ledge', pos: { x: 240, y: 132 } }, { w: 140, h: 12, color: '#ff8c1a' });
+        const lCol = new CollisionSets(1, 1); lCol.Active = true;
+        lCol.addBox(new CollisionBox(ledge, { xOffset: 0, yOffset: 0, width: 140, height: 12, color: '#ff8c1a', oneWay: true }));
+        ledge.Config.collisions = lCol;
+
+        [floor, ledge, this.hero].forEach((e) => this.Elements.add(e));
+        this.solids = [floor, ledge];
+      }
+      applyBindings() {
+        this.Input.bindAction('up', [{ gamepadButton: gpMap.up }, 'ArrowUp', 'w']);
+        this.Input.bindAction('down', [{ gamepadButton: gpMap.down }, 'ArrowDown', 's']);
+        this.Input.bindAction('left', [{ gamepadButton: gpMap.left }, 'ArrowLeft', 'a']);
+        this.Input.bindAction('right', [{ gamepadButton: gpMap.right }, 'ArrowRight', 'd']);
+        this.Input.bindAction('jump', [{ gamepadButton: gpMap.jump }, ' ']);
+      }
+      onDisengaged() {}
+      onUpdate(dt) {
+        // Handle calibration polling
+        const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+        const pad = pads && Array.from(pads).find(Boolean);
+        if (calIndex >= 0 && pad) {
+          for (let b = 0; b < pad.buttons.length; b++) {
+            const pressed = Boolean(pad.buttons[b]?.pressed);
+            if (pressed && !prevButtons[b]) {
+              const action = calSteps[calIndex];
+              gpMap[action] = b;
+              calIndex++;
+              if (calIndex >= calSteps.length) {
+                calIndex = -1;
+                this.applyBindings();
+                logGp.textContent = 'Calibrated! Map: ' + JSON.stringify(gpMap) + ' — Move & Jump with your controller!';
+              } else {
+                logGp.textContent = 'Calibrating... Press [' + calSteps[calIndex].toUpperCase() + '] on your gamepad!';
+              }
+              break;
+            }
+          }
+          prevButtons = pad.buttons.map((bt) => Boolean(bt?.pressed));
+          return;
+        }
+        if (pad) prevButtons = pad.buttons.map((bt) => Boolean(bt?.pressed));
+
+        const stickX = this.Input.getGamepadAxis(0);
+        if (stickX !== 0) this.body.vx = stickX * 180;
+        else if (this.Input.isActionPressed('left')) this.body.vx = -180;
+        else if (this.Input.isActionPressed('right')) this.body.vx = 180;
+
+        if (this.onFloor && (this.Input.isActionJustPressed('jump') || this.Input.isActionJustPressed('up'))) {
+          this.body.vy = -360;
+        }
+        const move = this.body.step(this.hero, this.solids, dt, this.cs);
+        this.onFloor = move.onFloor;
+        this.hero.Config.pos.x = Math.max(8, Math.min(528, this.hero.Config.pos.x));
+      }
+      onDraw(dt) {
+        this.Viewport.clear();
+        this.Elements.redraw(this, dt);
+        const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+        const pad = pads && Array.from(pads).find(Boolean);
+        this.Viewport.drawText(
+          pad ? ('Gamepad Connected: ' + pad.id.slice(0, 34)) : 'No Gamepad Detected (Keyboard fallback active)',
+          { x: 12, y: 24 },
+          { family: 'monospace', size: '12px', color: pad ? '#34d399' : '#94a3b8' }
+        );
+      }
+    }
+    const gpGame = new GamepadPlatformer({ name: 'GpPoC', viewport: { width: 560, height: 220, fps: 60, bgColor: '#070b12', showFocusIndicator: false } });
+    gpGame.mount(document.getElementById('poc-gamepad'));
+    calBtn.addEventListener('click', () => {
+      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+      const pad = pads && Array.from(pads).find(Boolean);
+      if (!pad) {
+        logGp.textContent = 'No gamepad detected yet! Plug in or connect a controller and press any button on it first, then click Calibrate.';
+        return;
+      }
+      calIndex = 0;
+      prevButtons = pad.buttons.map((bt) => Boolean(bt?.pressed));
+      logGp.textContent = 'Calibrating... Press [UP] on your gamepad!';
+    });
+
+    // --- PoC 4: Mobile Touch / Virtual Stick ---
+    class TouchGame extends Game {
+      onReady() {
+        this.Input.bindAction('pulse', [{ touchRect: { x: 430, y: 105, width: 100, height: 70 } }]);
+        this.hero = { x: 280, y: 100 };
+        this.pulse = 0;
+      }
+      onDisengaged() {}
+      onUpdate(dt) {
+        const stick = this.Input.getVirtualStick(85, 130, 45);
+        if (stick.active) {
+          this.hero.x = Math.max(150, Math.min(400, this.hero.x + stick.x * 160 * dt));
+          this.hero.y = Math.max(25, Math.min(175, this.hero.y + stick.y * 160 * dt));
+        }
+        if (this.Input.isActionJustPressed('pulse')) this.pulse = 1;
+        this.pulse = Math.max(0, this.pulse - dt * 2.5);
+      }
+      onDraw() {
+        this.Viewport.clear();
+        this.Viewport.drawCircle(85, 130, 45, 'rgba(0,212,255,0.1)', '#00d4ff', 1.5);
+        this.Viewport.drawRect(430, 105, 100, 70, 'rgba(255,140,26,0.2)', '#ff8c1a', 1.5);
+        this.Viewport.drawText('JUMP', { x: 460, y: 134 }, { family: 'sans-serif', size: '14px', weight: 'bold', color: '#ff8c1a' });
+        this.Viewport.drawCircle(this.hero.x, this.hero.y, 14 + this.pulse * 12, '#00d4ff', '#f8fafc', 2);
+      }
+    }
+    const tRoot = document.getElementById('poc-touch');
+    const tGame = new TouchGame({ name: 'TouchPoC', viewport: { width: 560, height: 200, fps: 60, bgColor: '#070b12', showFocusIndicator: false } });
+    tGame.mount(tRoot);
+    // Allow mouse drag on desktop to preview the virtual stick too!
+    let mouseDrag = false;
+    tRoot.addEventListener('mousedown', (ev) => {
+      mouseDrag = true;
+      const r = tRoot.querySelector('canvas').getBoundingClientRect();
+      tGame.Input.setTouchPoint(99, ((ev.clientX - r.left) / r.width) * 560, ((ev.clientY - r.top) / r.height) * 200, true);
+    });
+    tRoot.addEventListener('mousemove', (ev) => {
+      if (!mouseDrag) return;
+      const r = tRoot.querySelector('canvas').getBoundingClientRect();
+      tGame.Input.setTouchPoint(99, ((ev.clientX - r.left) / r.width) * 560, ((ev.clientY - r.top) / r.height) * 200, true);
+    });
+    window.addEventListener('mouseup', () => { if (mouseDrag) { mouseDrag = false; tGame.Input.setTouchPoint(99, 0, 0, false); } });
+  </script>
+</body>
+</html>
