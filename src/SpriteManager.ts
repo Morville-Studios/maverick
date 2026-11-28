@@ -1,0 +1,208 @@
+import { GameLog } from './GameLog';
+
+/** Loading lifecycle state of a registered image source. */
+export type SpriteLoadState = 'idle' | 'loading' | 'ready' | 'error';
+
+/** Registered image asset entry managed by `SpriteManager`. */
+export interface SpriteSource {
+  /** Image URL or relative asset path. */
+  path: string;
+  /** Underlying `HTMLImageElement`, or `null` in non-DOM environments. */
+  image: HTMLImageElement | null;
+  /** Current load state. */
+  state: SpriteLoadState;
+  /** Error message if `state === 'error'`. */
+  error?: string;
+}
+
+/** Sub-rectangle and offset metadata for drawing a sprite from a spritesheet. */
+export interface SpriteConfig {
+  /** Registered source ID in `SpriteManager`. */
+  source: string;
+  /** Source rectangle within the spritesheet in image pixels. */
+  spriteCoordinates: {
+    /** Source crop X in pixels. */
+    x: number;
+    /** Source crop Y in pixels. */
+    y: number;
+    /** Source crop width in pixels. */
+    width: number;
+    /** Source crop height in pixels. */
+    height: number;
+  };
+  /** Offset added to the element's logical position when drawing. */
+  renderOffset: {
+    /** Horizontal draw offset in logical pixels. */
+    x: number;
+    /** Vertical draw offset in logical pixels. */
+    y: number;
+  };
+  /** Uniform draw scale multiplier (defaults to `1`). */
+  scale?: number;
+}
+
+const DEFAULT_CONFIG: SpriteConfig = {
+  source: '',
+  spriteCoordinates: {
+    x: 0,
+    y: 0,
+    width: 20,
+    height: 20,
+  },
+  renderOffset: {
+    x: 0,
+    y: 0,
+  },
+  scale: 1,
+};
+
+/** Manages native `HTMLImageElement` loading and named `SpriteConfig` sub-rectangle definitions. */
+export class SpriteManager {
+  /** Registered image sources keyed by source ID. */
+  sources: { [key: string]: SpriteSource };
+  /** Registered sprite metadata entries keyed by sprite ID. */
+  sprites: { [key: string]: SpriteConfig };
+  private _logger: GameLog;
+  private _loadPromises: { [key: string]: Promise<void> };
+
+  /**
+   * Creates an empty sprite and image source manager.
+   * @param logger - Game logger instance.
+   */
+  constructor(logger: GameLog) {
+    this.sources = {};
+    this.sprites = {};
+    this._logger = logger;
+    this._loadPromises = {};
+  }
+
+  /**
+   * Registers and begins loading an image source using native `HTMLImageElement`.
+   * @param id - Unique source identifier.
+   * @param path - Image URL or relative asset path.
+   * @returns The created `SpriteSource` entry.
+   */
+  addSource(id: string, path: string): SpriteSource {
+    if (typeof Image === 'undefined') {
+      const source: SpriteSource = {
+        path,
+        image: null,
+        state: 'error',
+        error: 'Image constructor is not available in this environment.',
+      };
+      this.sources[id] = source;
+      this._loadPromises[id] = Promise.reject(new Error(source.error));
+      this._logger.warn(`Sprite source '${id}' could not load: Image API unavailable.`);
+      return source;
+    }
+
+    const image = new Image();
+    const source: SpriteSource = {
+      path,
+      image,
+      state: 'loading',
+    };
+    this.sources[id] = source;
+
+    this._loadPromises[id] = new Promise<void>((resolve, reject) => {
+      image.onload = () => {
+        source.state = 'ready';
+        this._logger.debug(`Sprite image source '${id}' is ready.`);
+        resolve();
+      };
+      image.onerror = () => {
+        const message = `Failed to load sprite image source '${id}' from '${path}'.`;
+        source.state = 'error';
+        source.error = message;
+        this._logger.warn(message);
+        reject(new Error(message));
+      };
+      image.src = path;
+      if (image.complete && image.naturalWidth > 0) {
+        source.state = 'ready';
+        resolve();
+      }
+    });
+
+    this._logger.debug(`Added Sprite image source '${id}'.`);
+    return source;
+  }
+
+  /**
+   * Returns the loaded `HTMLImageElement` for `id`, or `null` if not found or not yet ready.
+   * @param id - Registered source ID.
+   */
+  getSource(id: string): HTMLImageElement | null {
+    const source = this.sources[id];
+    if (!source || !source.image) {
+      return null;
+    }
+    if (source.state === 'ready' || (source.image.complete && source.image.naturalWidth > 0)) {
+      return source.image;
+    }
+    return null;
+  }
+
+  /**
+   * Returns the current loading state (`'idle' | 'loading' | 'ready' | 'error'`) for `id`.
+   * @param id - Registered source ID.
+   * @throws Error if `id` is not registered.
+   */
+  getSourceState(id: string): SpriteLoadState {
+    if (!this.sources[id]) {
+      throw new Error(`Sprite source ID '${id}' does not exist.`);
+    }
+    return this.sources[id].state;
+  }
+
+  /**
+   * Awaits loading of a single source ID, or all registered sources when omitted.
+   * @param id - Optional source ID to await.
+   * @throws Error if `id` is provided and not registered, or if image loading fails.
+   */
+  async preload(id?: string): Promise<void> {
+    if (id !== undefined) {
+      if (!this._loadPromises[id]) {
+        throw new Error(`Sprite source ID '${id}' does not exist.`);
+      }
+      return this._loadPromises[id];
+    }
+    await Promise.all(Object.values(this._loadPromises));
+  }
+
+  /**
+   * Registers a reusable `SpriteConfig` (crop rectangle, offset, scale) backed by `sourceId`.
+   * @param id - Unique sprite identifier.
+   * @param sourceId - Registered source image ID in `sources`.
+   * @param config - Crop, offset, and scale configuration.
+   * @throws Error if `sourceId` is not registered.
+   */
+  addSprite(id: string, sourceId: string, config: SpriteConfig) {
+    if (!this.sources[sourceId]) {
+      throw new Error(`Sprite source ID '${sourceId}' does not exist`);
+    }
+
+    this.sprites[id] = { ...DEFAULT_CONFIG, ...config };
+    this._logger.debug(`Generated new Sprite ID#'${id}'.`);
+  }
+
+  /**
+   * Returns `true` if a named `SpriteConfig` is registered under `id`.
+   * @param id - Sprite identifier.
+   */
+  hasSprite(id: string): boolean {
+    return Boolean(this.sprites[id]);
+  }
+
+  /**
+   * Retrieves a registered `SpriteConfig` by ID.
+   * @param id - Registered sprite identifier.
+   * @throws Error if `id` is not registered.
+   */
+  getSprite(id: string): SpriteConfig {
+    if (!this.sprites[id]) {
+      throw new Error(`Sprite '${id}' does not exist.`);
+    }
+    return this.sprites[id];
+  }
+}

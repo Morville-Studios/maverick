@@ -1,77 +1,79 @@
-import { GameLog } from "./GameLog";
-import { SoundChannel } from "./SoundChannel";
+import { GameLog } from './GameLog';
+import { SoundChannel } from './SoundChannel';
 
-/** The soundMixer controls multiple layers of Audio and their sources */
+/** Manages registered audio source URIs and a fixed pool of `SoundChannel` instances. */
 export class SoundMixer {
   private logger: GameLog;
   private sources: { [key: string]: string };
   private channels: SoundChannel[];
 
   /**
-   * Creates a new instance of the SoundMixer
-   * @param logger Game logger to aide in debuging
-   * @param channelCount The number of Audio channels to reserve
+   * Creates a new `SoundMixer` with a reserved pool of muted channels.
+   * @param logger - Game logger instance.
+   * @param channelCount - Number of concurrent `SoundChannel` slots to reserve (default `10`).
    */
   constructor(logger: GameLog, channelCount = 10) {
     this.logger = logger;
     this.sources = {};
     this.channels = [];
-    this.logger.info(`Initiating ${channelCount} Audio Channels...`)
+    this.logger.info(`Initiating ${channelCount} Audio Channels...`);
     for (let i = 0; i < channelCount; i += 1) {
       this.channels[i] = new SoundChannel();
       this.channels[i].mute();
     }
   }
 
-  /** Retrieves the next available Audio channel */
   private getNextAvailableChannel() {
-    const index = this.channels.findIndex((c) => {
-      return c.Status === 'ready'
-    });
+    const index = this.channels.findIndex((c) => c.Status === 'ready');
     if (index < 0) throw new Error('Too much audio playing at once');
     return index;
   }
 
   /**
-   * Adds a new audio source
-   * @param id identifier key
-   * @param path the URI
+   * Registers an audio source URI under a unique identifier.
+   * @param id - Unique sound identifier.
+   * @param path - Audio file URL or relative path.
+   * @throws Error if `id` is already registered.
    */
   addSource(id: string, path: string) {
     if (this.sources[id]) {
       throw new Error(`Sound source '${id}' already exists`);
     }
     this.sources[id] = path;
-    this.logger.debug(`Added sound '${id}' with source '${path}'`)
+    this.logger.debug(`Added sound '${id}' with source '${path}'`);
   }
 
   /**
-   * Play a previously added audio source
-   * @param id the identifier key of the audio source
+   * Plays a registered sound on the next available `'ready'` channel.
+   * @param id - Registered sound identifier.
+   * @returns `true` if playback started, `false` if blocked or in a non-DOM environment.
+   * @throws Error if `id` does not exist or all channels are busy.
    */
-  async play(id: string) {
+  async play(id: string): Promise<boolean> {
     if (!this.sources[id]) {
       throw new Error(`Sound source '${id}' does not exist`);
     }
-    if (typeof window !== 'undefined') {
-      const sourceIndex = this.getNextAvailableChannel();
-      this.logger.debug(`Playing ${id} on channel#${sourceIndex}`)
-      this.channels[sourceIndex].Source = this.sources[id];
-      this.channels[sourceIndex].unmute();
-      await this.channels[sourceIndex].play();
+    if (typeof window === 'undefined') {
+      return false;
     }
+    const sourceIndex = this.getNextAvailableChannel();
+    this.logger.debug(`Playing ${id} on channel#${sourceIndex}`);
+    this.channels[sourceIndex].Source = this.sources[id];
+    this.channels[sourceIndex].unmute();
+    const started = await this.channels[sourceIndex].play();
+    if (!started) {
+      this.channels[sourceIndex].mute();
+      this.logger.warn(`Failed to play sound '${id}' on channel#${sourceIndex}`);
+    }
+    return started;
   }
 
-  /** Stop all audio */
+  /** Stops all channels, mutes them, and returns every channel to `'ready'`. */
   stopAll() {
-    this.logger.info('Pausing audio channels')
-    if (typeof window !== 'undefined') {
-      this.channels.map(c => {
-        if (c.Status !== 'ready') {
-          c.pause();
-          c.mute();
-        }
-      });
+    this.logger.info('Stopping audio channels');
+    for (const c of this.channels) {
+      c.stop();
+      c.mute();
     }
   }
 }

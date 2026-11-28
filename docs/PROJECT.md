@@ -6,21 +6,20 @@ Game Reactor began as a JavaScript and TypeScript browser SDK modeled on traditi
 
 ## Observed repository state
 
-- Package: `game-reactor` version `0.3.12`; last visible source commit is from May 2023.
-- Language and framework: TypeScript, React 18, Canvas 2D; Storybook 7 is the only runnable example.
-- Build: Rollup creates CommonJS and ESM outputs and attempts to bundle declarations. Package exports currently expose `./dist` only.
-- Runtime: one `Game` owns the viewport, element manager, sprite manager, font manager, sound mixer, logger, and mutable state.
-- Test state: no tests or test runner; `npm test` intentionally fails. No CI workflow or sample game application is present.
-- Dependency state at audit: `node_modules` and `dist` are absent, so build and package consumption were not verified in this audit.
+- Package: `game-reactor` version `0.3.12` (transitioning per [ADR-0001](adr/0001-remove-react-and-storybook.md) to pure TypeScript + Canvas).
+- Language and runtime: TypeScript, HTML5 Canvas 2D, zero runtime UI framework dependencies (React and Storybook removed per ADR-0001).
+- Build: Rollup creates CommonJS and ESM outputs and bundles declarations. Package exports expose `.` and `./dist`.
+- Runtime: one `Game` owns the viewport, element manager, sprite manager, font manager, sound mixer, logger, mutable state, and DOM canvas mounting (`mount`/`unmount`).
+- Test state: no automated test runner yet; `npm test` intentionally fails (tracked in P0.2).
 
 ## Architecture map
 
 ```mermaid
 flowchart LR
-  React[GameComponent: React mount and mouse events] --> Game[Game: lifecycle and timer]
+  DOM[DOM Canvas / Container] -->|game.mount| Game[Game: lifecycle, loop, and input]
   Game --> Elements[GameElementManager]
   Game --> Viewport[GameViewport: Canvas 2D]
-  Game --> Sprites[SpriteManager: DOM images]
+  Game --> Sprites[SpriteManager: HTMLImageElement]
   Game --> Fonts[GameFontManager]
   Game --> Sound[SoundMixer and SoundChannel]
   Elements --> Element[GameElement subclasses]
@@ -30,25 +29,22 @@ flowchart LR
 
 | Path | Responsibility |
 | --- | --- |
-| `src/Game.tsx` | Lifecycle, timer, pause, manager ownership, update and draw hooks |
-| `src/GameComponent.tsx` | Canvas mount, React lifecycle, mouse event translation |
+| `src/Game.ts` | Lifecycle, DOM `mount`/`unmount`, timer, pause, manager ownership, update/draw/mouse hooks |
 | `src/GameElement.ts`, `src/GameElementManager.ts` | Element contract, lookup, ordered update and draw |
-| `src/GameViewport.ts` | Canvas access, clearing, image and text drawing |
-| `src/SpriteManager.tsx` | Image source references and sprite metadata registry |
+| `src/GameViewport.ts` | Canvas attachment, clearing, image and text drawing |
+| `src/SpriteManager.ts` | Native `HTMLImageElement` loading, preload/ready/error state, and sprite metadata registry |
 | `src/CollisionBox.ts`, `src/CollisionSets.ts` | Axis aligned boxes and pairwise overlap query |
 | `src/SoundMixer.ts`, `src/SoundChannel.ts` | Audio element pool and source registry |
 | `src/GameFontManager.ts`, `src/GameLog.ts` | Font definitions and logging |
 | `src/index.ts` | Public reexports |
-| `src/GameComponent.stories.tsx` | Interactive demonstration, not an automated test |
 
 ## Local commands
 
 | Command | Current purpose |
 | --- | --- |
 | `npm ci` | Install locked dependencies |
-| `npm run build` | Build package with Rollup |
-| `npm run storybook` | Run visual example |
-| `npm run build-storybook` | Build Storybook static output |
+| `npm run typecheck` | Typecheck TypeScript sources |
+| `npm run build` | Build CJS, ESM, and declarations with Rollup |
 | `npm test` | Placeholder; fails by design until test infrastructure is added |
 
 Run package smoke tests after the first tooling milestone; an in repo build alone cannot prove that `game-reactor/dist` and declaration imports work in a consumer.

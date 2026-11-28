@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Game Reactor — Offline Basic Sample</title>
+  <style>
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: #0f172a;
+      color: #e2e8f0;
+      font-family: system-ui, sans-serif;
+    }
+    .frame {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      align-items: center;
+    }
+    #game-root {
+      width: 480px;
+      height: 320px;
+      border: 2px solid #334155;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    button {
+      padding: 6px 14px;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <div id="game-root"></div>
+    <div>
+      <button id="pause-btn" type="button">Pause / Resume</button>
+    </div>
+  </div>
+
+  <script type="module">
+    import { Game, GameElement } from '../../dist/esm/index.js';
+
+    class Bouncer extends GameElement {
+      onUpdate(game, timeDelta) {
+        const pos = this.Config.pos;
+        pos.x += this.State.vx * timeDelta;
+        pos.y += this.State.vy * timeDelta;
+        const maxX = (game.Viewport.Config.width ?? 480) - 48;
+        const maxY = (game.Viewport.Config.height ?? 320) - 48;
+        if (pos.x <= 0 || pos.x >= maxX) this.State.vx *= -1;
+        if (pos.y <= 0 || pos.y >= maxY) this.State.vy *= -1;
+      }
+
+      onDraw(game) {
+        game.Viewport.drawElement(this);
+      }
+    }
+
+    class SampleGame extends Game {
+      onReady() {
+        this.Elements.clear();
+        this.Sprites.addSource('hero', './sprite.svg');
+        this.Elements.add(
+          new Bouncer(this.Logger, {
+            name: 'hero',
+            sprite: 'hero',
+            pos: { x: 40, y: 40 },
+          }, { vx: 120, vy: 90 })
+        );
+      }
+
+      onDisengaged() {}
+
+      onUpdate(timeDelta) {
+        this.Elements.update(this, timeDelta);
+      }
+
+      onDraw(timeDelta, perf) {
+        this.Viewport.clear();
+        this.Elements.redraw(this, timeDelta);
+        this.Viewport.drawText(
+          `Frame ${perf.frameCurrent}/${perf.frameMax} — Click canvas to teleport`,
+          { x: 12, y: 12 },
+          { family: 'sans-serif', size: '14px', color: '#f8fafc' }
+        );
+      }
+
+      onMouseDown(e) {
+        const hero = this.Elements.get('hero');
+        hero.Config.pos.x = Math.max(0, e.x - 24);
+        hero.Config.pos.y = Math.max(0, e.y - 24);
+      }
+    }
+
+    const game = new SampleGame({
+      name: 'OfflineSample',
+      viewport: { width: 480, height: 320, fps: 30, bgColor: '#1e293b' },
+    });
+    game.mount(document.getElementById('game-root'));
+    document.getElementById('pause-btn').addEventListener('click', () => game.pause());
+  </script>
+</body>
+</html>

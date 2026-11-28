@@ -2,13 +2,26 @@ import { CollisionSets } from './CollisionSets';
 import { Game } from './Game';
 import { GameLog } from './GameLog';
 
+/** Configuration options for constructing a `GameElement`. */
 export interface GameElementConfig {
-  name: string,
-  sprite?: string,
-  collisions?: CollisionSets,
-  animations?: any,
-  pos?: { x: number, y: number },
-  size?: { width: number, height: number, scale: number },
+  /** Unique element name within its `GameElementManager` / `Scene`. */
+  name: string;
+  /** Optional prefab type identifier used by `PrefabRegistry` and `SceneSerializer`. */
+  type?: string;
+  /** Optional parent element name for logical grouping/hierarchy. */
+  parent?: string;
+  /** Registered sprite ID or source ID drawn by `GameViewport.drawElement`. */
+  sprite?: string;
+  /** Optional collision set; a new empty `CollisionSets` is created if omitted. */
+  collisions?: CollisionSets;
+  /** Reserved animation metadata. */
+  animations?: any;
+  /** Logical world/canvas position in pixels (defaults to `{ x: 0, y: 0 }`). */
+  pos?: { x: number; y: number };
+  /** Logical element dimensions and scale (defaults to `10x10`, scale `1`). */
+  size?: { width: number; height: number; scale: number };
+  /** Explicit draw layer order used by `redrawSorted` before Y-sorting (defaults to `0`). */
+  zIndex?: number;
 }
 
 const DEFAULT_CONFIG: GameElementConfig = {
@@ -16,49 +29,66 @@ const DEFAULT_CONFIG: GameElementConfig = {
   sprite: '',
   pos: { x: 0, y: 0 },
   size: { width: 10, height: 10, scale: 1 },
+  zIndex: 0,
 };
 
-export function generateConfig(): GameElementConfig {
-  return DEFAULT_CONFIG;
+/**
+ * Creates a fresh, deep-copied `GameElementConfig` with default `pos`, `size`, and `zIndex`.
+ * @param overrides - Partial configuration fields to merge.
+ */
+export function generateConfig(overrides: Partial<GameElementConfig> = {}): GameElementConfig {
+  return {
+    ...DEFAULT_CONFIG,
+    ...overrides,
+    pos: {
+      x: overrides.pos?.x ?? DEFAULT_CONFIG.pos!.x,
+      y: overrides.pos?.y ?? DEFAULT_CONFIG.pos!.y,
+    },
+    size: {
+      width: overrides.size?.width ?? DEFAULT_CONFIG.size!.width,
+      height: overrides.size?.height ?? DEFAULT_CONFIG.size!.height,
+      scale: overrides.size?.scale ?? DEFAULT_CONFIG.size!.scale,
+    },
+  };
 }
 
-/**
- * This is an abstract class that must be inherited by any GameElement type
- */
+/** Base class for all updatable and drawable game entities. */
 export abstract class GameElement {
   private _logger: GameLog;
   private _config: GameElementConfig;
-  private state: { [key: string]: any }
+  private state: { [key: string]: any };
 
-  constructor(logger: GameLog, config: GameElementConfig = DEFAULT_CONFIG, state: { [key: string]: any } = {}) {
+  /**
+   * Creates a `GameElement` with isolated `pos`, `size`, `collisions`, and `state`.
+   * @param logger - Game logger instance.
+   * @param config - Element configuration (name, sprite, position, size, collisions, zIndex).
+   * @param state - Initial per-element mutable state dictionary.
+   */
+  constructor(logger: GameLog, config: GameElementConfig = generateConfig(), state: { [key: string]: any } = {}) {
     this._logger = logger;
-    this._config = { ...DEFAULT_CONFIG, ...config };
-    this._config.collisions = new CollisionSets();
-    this.state = state;
-    this._logger.debug(`GameElement '${this.Config.name}' initialized.`)
+    this._config = generateConfig(config);
+    this._config.collisions = config.collisions ?? new CollisionSets();
+    this.state = { ...state };
+    this._logger.debug(`GameElement '${this.Config.name}' initialized.`);
   }
 
+  /** Element configuration including position, size, sprite, collisions, and hierarchy metadata. */
   get Config() { return this._config; }
 
-  get State() { return this.state }
+  /** Mutable per-element state dictionary. */
+  get State() { return this.state; }
 
-  // get Collisions() {
-  //   if (!this.HasCollisions) {
-  //     throw new Error(`GameElement '${this.Name}' was not set to use collisions`);
-  //   }
-  //   return this.config.collisions;
-  // }
-
-  // get State() { return this.config.state; }
-
-  // get Sprite() {
-  //   if (!this.config.sprite) {
-  //     throw new Error(`No sprite was referenced for ${this.config.name}`);
-  //   }
-  //   return this.game.Sprites.getSource(this.config.sprite);
-  // }
-
+  /**
+   * Called during simulation updates.
+   * @param game - Owning `Game` instance.
+   * @param timeDelta - Fixed simulation step duration in seconds.
+   */
   abstract onUpdate(game: Game, timeDelta: number): void;
 
+  /**
+   * Called during rendering.
+   * @param game - Owning `Game` instance.
+   * @param timeDelta - Frame delta duration in seconds.
+   */
   abstract onDraw(game: Game, timeDelta: number): void;
 }

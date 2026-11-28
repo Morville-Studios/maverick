@@ -1,7 +1,6 @@
 {
   "compilerOptions": {
     "target": "es5", /* Set the JavaScript language version for emitted JavaScript and include compatible library declarations. */
-    "jsx": "react", /* Specify what JSX code is generated. */
     "module": "ESNext", /* Specify what module code is generated. */
     "moduleResolution": "node", /* Specify how TypeScript looks up a file from a given module specifier. */
     "declaration": true, /* Generate .d.ts files from TypeScript and JavaScript files in your project. */
@@ -22,7 +21,6 @@
     "dist",
     "node_modules",
     "demo/**/*",
-    "src/**/*.test.tsx",
-    "src/**/*.stories.tsx"
+    "src/**/*.test.ts"
   ]
 }

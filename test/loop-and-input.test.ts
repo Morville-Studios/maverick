@@ -1,0 +1,120 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { Game, GameKeyEvent, GameMouseEvent, SystemPerformance } from '../src';
+
+class StepGame extends Game {
+  updates: number[] = [];
+  draws = 0;
+  lastMouse: GameMouseEvent | null = null;
+  lastKey: GameKeyEvent | null = null;
+
+  onReady(): void {}
+  onDisengaged(): void {}
+  onUpdate(timeDelta: number): void {
+    this.updates.push(timeDelta);
+  }
+  onDraw(_timeDelta: number, _sysPerf: SystemPerformance): void {
+    this.draws += 1;
+  }
+  onMouseDown(e: GameMouseEvent): void {
+    this.lastMouse = e;
+  }
+  onKeyDown(e: GameKeyEvent): void {
+    this.lastKey = e;
+  }
+}
+
+test('Game.step executes fixed timesteps with bounded catch-up', () => {
+  const game = new StepGame({ name: 'StepTest', viewport: { fps: 60 } });
+  game.start();
+  try {
+    // 1/60s = ~0.01667s; 0.05s should execute 3 substeps (0.05 / 0.01667 = 3)
+    const steps = game.step(0.05);
+    assert.equal(steps, 3);
+    assert.equal(game.updates.length, 3);
+    assert.equal(game.draws, 1);
+
+    // Huge spike (e.g. 5s) is clamped to 0.25s and capped at 5 substeps
+    const spikeSteps = game.step(5);
+    assert.equal(spikeSteps, 5);
+  } finally {
+    game.terminate();
+  }
+});
+
+test('Game scales CSS mouse coordinates to logical viewport coordinates and tracks keyboard', () => {
+  const listeners: Record<string, Function[]> = {};
+  const fakeCanvas = {
+    width: 0,
+    height: 0,
+    style: {} as Record<string, string>,
+    tabIndex: 0,
+    parentNode: null as unknown,
+    getContext: () => ({
+      setTransform: () => {},
+    }),
+    // CSS size is 720x540 (2x of logical 360x270), offset at (100, 50)
+    getBoundingClientRect: () => ({ left: 100, top: 50, width: 720, height: 540 }),
+    addEventListener: (ev: string, fn: Function) => {
+      (listeners[ev] ??= []).push(fn);
+    },
+    removeEventListener: () => {},
+  };
+
+  const prevCanvas = (globalThis as any).HTMLCanvasElement;
+  class FakeCanvas {}
+  Object.setPrototypeOf(fakeCanvas, FakeCanvas.prototype);
+  (globalThis as any).HTMLCanvasElement = FakeCanvas;
+
+  try {
+    const game = new StepGame({
+      name: 'InputTest',
+      viewport: { width: 360, height: 270, dpr: 1 },
+    });
+    game.mount(fakeCanvas as unknown as HTMLCanvasElement);
+
+    // Click at center of 720x540 CSS canvas => (100 + 360, 50 + 270) => logical (180, 135)
+    listeners['mousedown'][0]({
+      button: 0,
+      buttons: 1,
+      clientX: 460,
+      clientY: 320,
+      ctrlKey: false,
+      altKey: false,
+      metaKey: false,
+      shiftKey: false,
+      preventDefault: () => {},
+    });
+
+    assert.equal(game.lastMouse?.x, 180);
+    assert.equal(game.lastMouse?.y, 135);
+
+    // Keyboard down/up tracking
+    listeners['keydown'][0]({
+      key: 'ArrowRight',
+      code: 'ArrowRight',
+      repeat: false,
+      ctrlKey: false,
+      altKey: false,
+      metaKey: false,
+      shiftKey: false,
+    });
+    assert.equal(game.isKeyDown('ArrowRight'), true);
+    assert.equal(game.lastKey?.code, 'ArrowRight');
+
+    listeners['keyup'][0]({
+      key: 'ArrowRight',
+      code: 'ArrowRight',
+      repeat: false,
+      ctrlKey: false,
+      altKey: false,
+      metaKey: false,
+      shiftKey: false,
+    });
+    assert.equal(game.isKeyDown('ArrowRight'), false);
+
+    game.unmount();
+  } finally {
+    (globalThis as any).HTMLCanvasElement = prevCanvas;
+  }
+});

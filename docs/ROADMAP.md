@@ -34,7 +34,7 @@ Build a TypeScript first **2D browser engine** that supports the complete path f
 
 Record each accepted decision as an ADR in `docs/adr/`, then align the public API and tests:
 
-- Runtime composition: keep subclassed `Game`/`GameElement` with an adapter, or move to entities/components and scene data? Define migration from `0.3.x`.
+- Runtime composition: **Settled by [ADR-0002](adr/0002-scene-and-entity-model.md)** — keep OOP `Game`/`GameElement` subclasses while adding `Scene`, `SceneManager`, `PrefabRegistry`, and versioned `SceneSerializer` JSON schema.
 - React relationship: **Settled by [ADR-0001](adr/0001-remove-react-and-storybook.md)** — remove React and Storybook completely; replace `GameComponent` with a pure TypeScript + Canvas OOP mounting API (`game.mount(...)`).
 - Rendering: extend Canvas 2D first, or add a WebGL/WebGPU backend behind a renderer interface? Establish scene benchmarks before choosing.
 - Physics: simple collision and character motion in core, with a separate physics module, or full built in simulation?

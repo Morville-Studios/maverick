@@ -1,14 +1,15 @@
 # Game Reactor
 
-Game Reactor is an experimental TypeScript 2D game runtime for the browser. It draws to an HTML canvas and offers a React component for mounting a game. The current code is a small SDK, not yet a Unity or Godot equivalent. The [feature inventory](docs/FEATURES.md) separates working behavior from partial APIs and planned capabilities.
+Game Reactor is a TypeScript 2D game runtime for the browser. It renders to an HTML `<canvas>` using an object-oriented `Game` and `GameElement` model without any UI framework dependency. The [feature inventory](docs/FEATURES.md) separates working behavior from partial APIs and planned capabilities.
 
 ## Current capabilities
 
 - Subclass `Game` and implement lifecycle, update, and draw callbacks.
+- Mount directly to a `<canvas>` or container `HTMLElement` via `game.mount(...)` and clean up with `game.unmount()`.
 - Register `GameElement` objects for ordered updates and drawing.
-- Draw full image sources and text to a 2D canvas.
+- Load image sources natively via `SpriteManager` and draw images and text to a 2D canvas.
 - Register fonts and audio sources; play audio through a small channel pool.
-- Receive mouse click, down, and up callbacks from `GameComponent`.
+- Receive mouse click, down, and up callbacks from the mounted canvas.
 - Use basic axis aligned collision boxes directly.
 
 See [project primer](docs/PROJECT.md) for the architecture and [modernization roadmap](docs/ROADMAP.md) for gaps, priorities, and acceptance criteria.
@@ -17,23 +18,18 @@ See [project primer](docs/PROJECT.md) for the architecture and [modernization ro
 
 ```sh
 npm ci
+npm run typecheck
 npm run build
-npm run storybook
 ```
 
-The published package is `game-reactor`. Its current export map exposes the `game-reactor/dist` subpath. Package consumption and declarations still need verification and are a roadmap priority. The repository's `npm test` script is a placeholder that exits with an error; there is no automated test suite yet.
+The published package is `game-reactor`. Its export map exposes both `game-reactor` (`.`) and `game-reactor/dist`. The repository's `npm test` script is a placeholder that exits with an error; automated test coverage is tracked in [ROADMAP.md](docs/ROADMAP.md).
 
 ## Minimal example
 
-This example uses text so it does not depend on remote image loading. Run it in a browser environment with React.
+This example uses text so it does not depend on external image loading. Run it in a browser environment.
 
-```tsx
-import { useState } from 'react';
-import {
-  Game,
-  GameComponent,
-  type SystemPerformance,
-} from 'game-reactor/dist';
+```ts
+import { Game, type SystemPerformance } from 'game-reactor';
 
 class HelloGame extends Game {
   constructor() {
@@ -50,15 +46,14 @@ class HelloGame extends Game {
   }
 }
 
-export function HelloGameView() {
-  const [game] = useState(() => new HelloGame());
-  return <div style={{ width: 360, height: 270 }}>
-    <GameComponent id="hello" game={game} />
-  </div>;
+const container = document.getElementById('game-root');
+if (container) {
+  const game = new HelloGame();
+  game.mount(container);
 }
 ```
 
-The game instance must be stable across React renders. `timeDelta` is elapsed seconds between executed updates. The loop aims for the configured FPS, but its current `setInterval` scheduler does not guarantee a fixed simulation step. `Game` also constructs browser audio objects immediately, so create it on the client.
+`timeDelta` is elapsed seconds between executed updates. The loop aims for the configured FPS, but its current `setInterval` scheduler does not guarantee a fixed simulation step. `Game` also constructs browser audio objects immediately, so instantiate it in a browser environment.
 
 ## Development map
 
@@ -68,6 +63,7 @@ The game instance must be stable across React renders. `timeDelta` is elapsed se
 | [Project primer](docs/PROJECT.md) | Purpose, architecture, commands, and source map |
 | [Feature inventory](docs/FEATURES.md) | Code verified API and limitations |
 | [Roadmap](docs/ROADMAP.md) | Prioritized modernization work and release gates |
+| [Architecture decisions](docs/adr/README.md) | Accepted cross-cutting architecture records |
 | [Common rules](docs/rules/COMMON_RULES.md) | Repository wide development and documentation conventions |
 
 Licensed under MIT; see [LICENSE](LICENSE).

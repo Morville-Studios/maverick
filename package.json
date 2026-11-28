@@ -1,17 +1,18 @@
 {
   "name": "game-reactor",
   "version": "0.3.12",
-  "description": "Game development SDK for the web using ReactJS with Typescript",
+  "description": "TypeScript 2D browser canvas game engine",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "build": "rollup -c --bundleConfigAsCjs",
-    "storybook": "storybook dev -p 6006",
-    "build-storybook": "storybook build"
+    "test": "tsc -p tsconfig.test.json && node --test .tmp-test/test/*.test.js",
+    "typecheck": "tsc --noEmit --emitDeclarationOnly false",
+    "build": "rollup -c --bundleConfigAsCjs"
   },
   "keywords": [
     "game",
-    "sdk",
-    "react"
+    "engine",
+    "2d",
+    "canvas",
+    "typescript"
   ],
   "author": "Adonis Lee Villamor",
   "license": "MIT",
@@ -23,21 +24,9 @@
     "@rollup/plugin-commonjs": "^25.0.0",
     "@rollup/plugin-node-resolve": "^15.0.2",
     "@rollup/plugin-typescript": "^11.1.1",
-    "@storybook/addon-essentials": "^7.0.17",
-    "@storybook/addon-interactions": "^7.0.17",
-    "@storybook/addon-links": "^7.0.17",
-    "@storybook/blocks": "^7.0.17",
-    "@storybook/react": "^7.0.17",
-    "@storybook/react-vite": "^7.0.17",
-    "@storybook/testing-library": "^0.0.14-next.2",
     "@types/node": "^20.2.3",
-    "@types/react": "^18.2.7",
-    "prop-types": "^15.8.1",
-    "react": "^18.2.0",
-    "react-dom": "^18.2.0",
     "rollup": "^3.23.0",
     "rollup-plugin-dts": "^5.3.0",
-    "storybook": "^7.0.17",
     "tslib": "^2.5.2",
     "typescript": "^5.0.4"
   },
@@ -48,6 +37,16 @@
   ],
   "types": "dist/index.d.ts",
   "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/esm/index.js"
+      },
+      "require": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/cjs/index.js"
+      }
+    },
     "./dist": {
       "import": {
         "types": "./dist/index.d.ts",
