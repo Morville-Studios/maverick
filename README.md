@@ -1,6 +1,6 @@
-# Game Reactor
+# Maverick Game Engine
 
-Game Reactor is a TypeScript 2D game runtime for the browser. It renders to an HTML `<canvas>` using an object-oriented `Game` and `GameElement` model without any UI framework dependency. The [feature inventory](docs/FEATURES.md) separates working behavior from partial APIs and planned capabilities.
+Maverick Game Engine (`maverick`, formerly `game-reactor`) is a TypeScript 2D and isometric 2.5D game runtime for the browser. It renders to an HTML `<canvas>` using an object-oriented `Game` and `GameElement` model without any UI framework dependency. The [feature inventory](docs/FEATURES.md) separates working behavior from partial APIs and planned capabilities.
 
 ## Current capabilities
 
@@ -22,14 +22,14 @@ npm run typecheck
 npm run build
 ```
 
-The published package is `game-reactor`. Its export map exposes both `game-reactor` (`.`) and `game-reactor/dist`. The repository's `npm test` script is a placeholder that exits with an error; automated test coverage is tracked in [ROADMAP.md](docs/ROADMAP.md).
+The published package is `maverick`. Its export map exposes both `maverick` (`.`) and `maverick/dist`. Run `npm test` for the unit test suite (`node --test`).
 
 ## Minimal example
 
 This example uses text so it does not depend on external image loading. Run it in a browser environment.
 
 ```ts
-import { Game, type SystemPerformance } from 'game-reactor';
+import { Game, type SystemPerformance } from 'maverick';
 
 class HelloGame extends Game {
   constructor() {
@@ -42,7 +42,7 @@ class HelloGame extends Game {
 
   onDraw(_timeDelta: number, _performance: SystemPerformance) {
     this.Viewport.clear();
-    this.Viewport.drawText('Hello, Game Reactor', { x: 24, y: 40 }, this.Fonts.get('default'));
+    this.Viewport.drawText('Hello, Maverick', { x: 24, y: 40 }, this.Fonts.get('default'));
   }
 }
 

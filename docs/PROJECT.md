@@ -1,12 +1,12 @@
-# Game Reactor project primer
+# Maverick Game Engine project primer
 
 ## Mission and product boundary
 
-Game Reactor began as a JavaScript and TypeScript browser SDK modeled on traditional 2D engines. The proposed direction is a web first 2D engine with a useful runtime, authoring workflow, and export path. "Comparable to Unity and Godot" is an ambition for the **2D game creation workflow**, not a claim of current feature parity or a commitment to their 3D, native, or asset marketplace scope. The roadmap contains proposed work, not approved product behavior.
+Maverick Game Engine (originally created as `game-reactor`) began as a JavaScript and TypeScript browser SDK modeled on traditional 2D engines. The proposed direction is a web first 2D engine with a useful runtime, authoring workflow, and export path. "Comparable to Unity and Godot" is an ambition for the **2D game creation workflow**, not a claim of current feature parity or a commitment to their 3D, native, or asset marketplace scope. The roadmap contains proposed work, not approved product behavior.
 
 ## Observed repository state
 
-- Package: `game-reactor` version `0.3.12` (transitioning per [ADR-0001](adr/0001-remove-react-and-storybook.md) to pure TypeScript + Canvas).
+- Package: `maverick` version `0.4.0` (renamed from `game-reactor`; React and Storybook removed per [ADR-0001](adr/0001-remove-react-and-storybook.md)).
 - Language and runtime: TypeScript, HTML5 Canvas 2D, zero runtime UI framework dependencies (React and Storybook removed per ADR-0001).
 - Build: Rollup creates CommonJS and ESM outputs and bundles declarations. Package exports expose `.` and `./dist`.
 - Runtime: one `Game` owns the viewport, element manager, sprite manager, font manager, sound mixer, logger, mutable state, and DOM canvas mounting (`mount`/`unmount`).
@@ -47,7 +47,7 @@ flowchart LR
 | `npm run build` | Build CJS, ESM, and declarations with Rollup |
 | `npm test` | Placeholder; fails by design until test infrastructure is added |
 
-Run package smoke tests after the first tooling milestone; an in repo build alone cannot prove that `game-reactor/dist` and declaration imports work in a consumer.
+Run package smoke tests after the first tooling milestone; an in repo build alone cannot prove that `maverick` and `maverick/dist` declaration imports work in a consumer.
 
 ## Documents and ownership
 

@@ -3,18 +3,32 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Camera2D, TileMaps &amp; 2.5D — Game Reactor</title>
+  <title>Camera2D, TileMaps &amp; 2.5D &mdash; Maverick Game Engine</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-link" href="./index.html">
+        <span class="brand-mark">M</span>
+        <span>Maverick Game Engine</span>
+      </a>
+      <nav class="header-nav" aria-label="Primary">
+        <a href="./index.html">Home</a>
+        <a href="./index.html#features">Features</a>
+        <a class="active" href="./01-quick-start.html">Tutorials</a>
+        <a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub</a>
+        <a class="header-cta" href="./01-quick-start.html">Start Building &rarr;</a>
+      </nav>
+    </div>
+  </header>
+
   <div class="layout">
     <aside class="sidebar">
-      <div class="brand">Game Reactor</div>
-      <span class="version-pill">v0.4.0 Docs</span>
-      <div class="nav-group">
+      <span class="version-pill">v0.4.0 Wiki</span>      <div class="nav-group">
         <div class="nav-label">Beginner</div>
         <ul class="nav-list">
-          <li><a href="./index.html">1. Overview &amp; Quick Start</a></li>
+          <li><a href="./01-quick-start.html">1. Overview &amp; Quick Start</a></li>
           <li><a href="./02-elements-and-sprites.html">2. Elements, Sprites &amp; Animation</a></li>
         </ul>
       </div>
@@ -35,7 +49,7 @@
     </aside>
 
     <main class="content">
-      <span class="badge intermediate">Intermediate • Lesson 4</span>
+      <span class="badge intermediate">Intermediate &bull; Lesson 4</span>
       <h1>Camera2D, TileMaps &amp; 2.5D Isometric</h1>
       <p class="lead">
         Scroll across large worlds with <code>Camera2D</code>, render chunk-cached <code>TileMap</code> layers,
@@ -48,7 +62,7 @@
         while keeping screen-space HUD/UI outside so menus never scroll or zoom with the world.
       </p>
 
-      <pre><code>import { Camera2D } from 'game-reactor';
+      <pre><code>import { Camera2D } from 'maverick';
 
 const cam = new Camera2D({
   viewportWidth: 480,
@@ -71,7 +85,7 @@ this.Viewport.endCamera();
 this.UI.draw(this.Viewport);</code></pre>
 
       <h2>2. Orthogonal &amp; Isometric <code>TileMap</code></h2>
-      <pre><code>import { TileMap } from 'game-reactor';
+      <pre><code>import { TileMap } from 'maverick';
 
 const map = new TileMap({
   columns: 32,
@@ -85,7 +99,7 @@ map.addLayer({ name: 'ground', data: new Array(32 * 32).fill(1) });
 map.setTile('ground', 4, 5, 2);</code></pre>
 
       <h2>3. 2.5D Isometric Helpers &amp; A* Pathfinding</h2>
-      <pre><code>import { GridPathfinder, isoToWorld, worldToIso } from 'game-reactor';
+      <pre><code>import { GridPathfinder, isoToWorld, worldToIso } from 'maverick';
 
 const screenPos = worldToIso(3, 2, 16, { tileWidth: 64, tileHeight: 32 });
 const gridPos = isoToWorld(screenPos.x, screenPos.y, { tileWidth: 64, tileHeight: 32 });
@@ -102,10 +116,41 @@ const path = GridPathfinder.findPath(
 );</code></pre>
 
       <div class="pager">
-        <a href="./03-scenes-and-serialization.html">← Previous: Scenes &amp; Prefabs</a>
-        <a href="./05-input-collisions-and-physics.html">Next: Input Actions &amp; Collisions →</a>
+        <a href="./03-scenes-and-serialization.html">â† Previous: Scenes &amp; Prefabs</a>
+        <a href="./05-input-collisions-and-physics.html">Next: Input Actions &amp; Collisions â†’</a>
       </div>
     </main>
   </div>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-col">
+        <h4>Maverick Game Engine</h4>
+        <p>TypeScript 2D &amp; isometric 2.5D browser canvas game engine. Built for human developers and AI-assisted production.</p>
+      </div>
+      <div class="footer-col">
+        <h4>Tutorial Wiki</h4>
+        <ul>
+          <li><a href="./01-quick-start.html">1. Quick Start</a></li>
+          <li><a href="./02-elements-and-sprites.html">2. Elements &amp; Sprites</a></li>
+          <li><a href="./03-scenes-and-serialization.html">3. Scenes &amp; Serialization</a></li>
+          <li><a href="./04-camera-tilemaps-and-25d.html">4. Camera, TileMaps &amp; 2.5D</a></li>
+          <li><a href="./05-input-collisions-and-physics.html">5. Input &amp; Collisions</a></li>
+          <li><a href="./06-ui-text-audio-and-polish.html">6. UI, Audio &amp; Save</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Resources</h4>
+        <ul>
+          <li><a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub Repository</a></li>
+          <li><a href="https://github.com/Morville-Studios/maverick/issues" target="_blank" rel="noopener">Issue Tracker</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>Maverick Game Engine v0.4.0 • MIT License</span>
+      <span>Hosted on Cloudflare Pages</span>
+    </div>
+  </footer>
 </body>
 </html>

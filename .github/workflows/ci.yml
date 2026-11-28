@@ -27,5 +27,5 @@ jobs:
           mkdir -p /tmp/consumer && cd /tmp/consumer
           npm init -y >/dev/null
           npm install "/tmp/$TARBALL"
-          node -e "const p = require('game-reactor'); if (typeof p.Game !== 'function') process.exit(1)"
-          node --input-type=module -e "import { Game, Camera2D, UIButton, CollisionSystem } from 'game-reactor'; if (!Game || !Camera2D || !UIButton || !CollisionSystem) process.exit(1)"
+          node -e "const p = require('maverick'); if (typeof p.Game !== 'function') process.exit(1)"
+          node --input-type=module -e "import { Game, Camera2D, UIButton, CollisionSystem } from 'maverick'; if (!Game || !Camera2D || !UIButton || !CollisionSystem) process.exit(1)"

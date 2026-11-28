@@ -3,18 +3,32 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>UI, Web Audio, Timers &amp; Save — Game Reactor</title>
+  <title>UI, Web Audio, Timers &amp; Save &mdash; Maverick Game Engine</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-link" href="./index.html">
+        <span class="brand-mark">M</span>
+        <span>Maverick Game Engine</span>
+      </a>
+      <nav class="header-nav" aria-label="Primary">
+        <a href="./index.html">Home</a>
+        <a href="./index.html#features">Features</a>
+        <a class="active" href="./01-quick-start.html">Tutorials</a>
+        <a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub</a>
+        <a class="header-cta" href="./01-quick-start.html">Start Building &rarr;</a>
+      </nav>
+    </div>
+  </header>
+
   <div class="layout">
     <aside class="sidebar">
-      <div class="brand">Game Reactor</div>
-      <span class="version-pill">v0.4.0 Docs</span>
-      <div class="nav-group">
+      <span class="version-pill">v0.4.0 Wiki</span>      <div class="nav-group">
         <div class="nav-label">Beginner</div>
         <ul class="nav-list">
-          <li><a href="./index.html">1. Overview &amp; Quick Start</a></li>
+          <li><a href="./01-quick-start.html">1. Overview &amp; Quick Start</a></li>
           <li><a href="./02-elements-and-sprites.html">2. Elements, Sprites &amp; Animation</a></li>
         </ul>
       </div>
@@ -35,7 +49,7 @@
     </aside>
 
     <main class="content">
-      <span class="badge advanced">Advanced • Lesson 6</span>
+      <span class="badge advanced">Advanced &bull; Lesson 6</span>
       <h1>Canvas UI, Web Audio, Timers &amp; Persistence</h1>
       <p class="lead">
         Build menus and HUDs with <code>game.UI</code> and wrapped text, route sound effects and music through
@@ -48,7 +62,7 @@
         gameplay handlers fire.
       </p>
 
-      <pre><code>import { UIButton, UILabel, UIPanel, UIProgressBar, UIStack } from 'game-reactor';
+      <pre><code>import { UIButton, UILabel, UIPanel, UIProgressBar, UIStack } from 'maverick';
 
 const stack = new UIStack({
   id: 'hudStack',
@@ -79,7 +93,7 @@ await this.Sounds.playMusic('bgm');
 await this.Sounds.play('coin', { bus: 'sfx' });</code></pre>
 
       <h2>3. Pause-Aware Timers, Tweens, Signals &amp; Particles</h2>
-      <pre><code>import { Easing, ParticleEmitter, Signal } from 'game-reactor';
+      <pre><code>import { Easing, ParticleEmitter, Signal } from 'maverick';
 
 const onGoldChanged = new Signal&lt;number&gt;();
 onGoldChanged.connect((gold) =&gt; console.log('Gold:', gold));
@@ -91,7 +105,7 @@ const sparks = new ParticleEmitter({ maxParticles: 60, lifetime: 0.4, gravityY: 
 sparks.emit(120, 80, 15);</code></pre>
 
       <h2>4. Asset Manifest &amp; Versioned Save Slots</h2>
-      <pre><code>import { AssetManifestLoader, SaveManager } from 'game-reactor';
+      <pre><code>import { AssetManifestLoader, SaveManager } from 'maverick';
 
 await AssetManifestLoader.load(
   { images: { hero: './hero.png' }, sounds: { coin: './coin.wav' } },
@@ -105,10 +119,41 @@ saves.save('slot1', { level: 3, gold: 250 });
 const loaded = saves.load&lt;{ level: number; gold: number }&gt;('slot1');</code></pre>
 
       <div class="pager">
-        <a href="./05-input-collisions-and-physics.html">← Previous: Input &amp; Collisions</a>
-        <a href="./index.html">Back to Lesson 1: Overview →</a>
+        <a href="./05-input-collisions-and-physics.html">â† Previous: Input &amp; Collisions</a>
+        <a href="./index.html">Back to Lesson 1: Overview â†’</a>
       </div>
     </main>
   </div>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-col">
+        <h4>Maverick Game Engine</h4>
+        <p>TypeScript 2D &amp; isometric 2.5D browser canvas game engine. Built for human developers and AI-assisted production.</p>
+      </div>
+      <div class="footer-col">
+        <h4>Tutorial Wiki</h4>
+        <ul>
+          <li><a href="./01-quick-start.html">1. Quick Start</a></li>
+          <li><a href="./02-elements-and-sprites.html">2. Elements &amp; Sprites</a></li>
+          <li><a href="./03-scenes-and-serialization.html">3. Scenes &amp; Serialization</a></li>
+          <li><a href="./04-camera-tilemaps-and-25d.html">4. Camera, TileMaps &amp; 2.5D</a></li>
+          <li><a href="./05-input-collisions-and-physics.html">5. Input &amp; Collisions</a></li>
+          <li><a href="./06-ui-text-audio-and-polish.html">6. UI, Audio &amp; Save</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Resources</h4>
+        <ul>
+          <li><a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub Repository</a></li>
+          <li><a href="https://github.com/Morville-Studios/maverick/issues" target="_blank" rel="noopener">Issue Tracker</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>Maverick Game Engine v0.4.0 • MIT License</span>
+      <span>Hosted on Cloudflare Pages</span>
+    </div>
+  </footer>
 </body>
 </html>

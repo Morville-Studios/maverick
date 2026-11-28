@@ -1,4 +1,4 @@
-# Game Reactor agent entry point
+# Maverick Game Engine agent entry point
 
 Read `docs/PROJECT.md`, then `docs/rules/COMMON_RULES.md` before changing code or documentation. Load the matching role guide: `docs/rules/ARCHITECT.md` for architecture and roadmap work, `docs/rules/ENGINE.md` for runtime and adapter code, `docs/rules/QA.md` for verification, or `docs/rules/TOOLING.md` for build, package, and CI work. Read only the additional documents needed for the task: `docs/FEATURES.md` for current behavior and `docs/ROADMAP.md` for planned behavior. Do not treat roadmap items as implemented APIs.
 

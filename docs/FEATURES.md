@@ -1,6 +1,6 @@
 # Feature inventory: `0.4.0` source
 
-This is a code verified description of the repository at `0.4.0`. "Working" means an implementation exists and has passing unit tests; browser E2E automation is not yet configured. The public surface is reexported by `src/index.ts`, while `package.json` exposes both `game-reactor` (`.`) and `game-reactor/dist`.
+This is a code verified description of the repository at `0.4.0`. "Working" means an implementation exists and has passing unit tests; browser E2E automation is not yet configured. The public surface is reexported by `src/index.ts`, while `package.json` exposes both `maverick` (`.`) and `maverick/dist`.
 
 | Area | Status | Current behavior and limits |
 | --- | --- | --- |

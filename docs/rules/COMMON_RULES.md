@@ -1,4 +1,4 @@
-# Common rules for Game Reactor agents and contributors
+# Common rules for Maverick Game Engine agents and contributors
 
 ## Orientation
 

@@ -1,4 +1,4 @@
-# Game Reactor v0.4.0 Architecture & Feature SPEC
+# Maverick Game Engine v0.4.0 Architecture & Feature SPEC
 
 - **Status:** Implemented (pending `package-lock.json` sync & live browser E2E)
 - **Date:** 2026-11-28
@@ -12,7 +12,7 @@
 
 ## 1. Benchmark & Honest Gap Analysis (vs. Godot 2D, Unity 2D, XNA/MonoGame)
 
-Game Reactor's current baseline (post ADR-0001 and ADR-0002) is comparable to an **early XNA/MonoGame core loop**: it has a fixed-step `rAF` loop, `Game`/`GameElement` OOP lifecycle, `SceneManager`, `PrefabRegistry`, versioned `SceneSerializer`, DPR-aware Canvas 2D rendering, and basic AABB overlap queries.
+Maverick's current baseline (post ADR-0001 and ADR-0002) is comparable to an **early XNA/MonoGame core loop**: it has a fixed-step `rAF` loop, `Game`/`GameElement` OOP lifecycle, `SceneManager`, `PrefabRegistry`, versioned `SceneSerializer`, DPR-aware Canvas 2D rendering, and basic AABB overlap queries.
 
 It is **not yet competitive** with Godot 2D, Unity 2D, or a mature XNA/MonoGame stack in the following areas:
 

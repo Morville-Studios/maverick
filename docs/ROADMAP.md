@@ -1,4 +1,4 @@
-# Game Reactor modernization roadmap
+# Maverick Game Engine modernization roadmap
 
 Status: **proposal**, prepared from the `0.3.12` source audit on 2026-11-27. This is an ordered backlog, not a claim that capabilities exist or a commitment to dates. Each milestone should finish with a playable browser sample and a package consumer check.
 

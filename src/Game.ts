@@ -91,7 +91,7 @@ const DEFAULT_CONFIG: GameConfig = {
 const MAX_FRAME_DELTA_SECONDS = 0.25;
 const MAX_SUBSTEPS_PER_FRAME = 5;
 
-/** Base class for Game Reactor games, owning managers, DOM canvas mounting, input, and the fixed-step loop. */
+/** Base class for Maverick Game Engine games, owning managers, DOM canvas mounting, input, and the fixed-step loop. */
 export abstract class Game {
   private _elements: GameElementManager;
   private _scenes: SceneManager;

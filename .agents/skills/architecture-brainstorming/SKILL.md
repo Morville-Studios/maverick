@@ -2,7 +2,7 @@
 name: architecture-brainstorming
 description: >-
   Rules for architecture brainstorming, product direction, and design discussions
-  in Game Reactor. Activates whenever evaluating new requirements, roadmap shifts,
+  in Maverick Game Engine. Activates whenever evaluating new requirements, roadmap shifts,
   or technical proposals to challenge vagueness, inconsistencies, and ambiguity.
 ---
 
