@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <base href="../" />
+  <title>Circus stage visual smoke</title>
+  <style>
+    body { margin: 0; background: #090d16; }
+    #root { width: 512px; height: 480px; }
+    #root canvas { width: 100%; height: 100%; image-rendering: pixelated; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="module">
+    import { CircusGame } from './src/main.js';
+    const requested = Number(new URLSearchParams(location.search).get('stage') ?? 1);
+    const stage = Math.min(5, Math.max(1, Math.floor(requested) || 1));
+    const game = new CircusGame();
+    try {
+      await game.initialize();
+      game.mount(document.getElementById('root'));
+      game.Scenes.switchTo(`stage${stage}`, game);
+      setTimeout(() => game.pause(), 1200);
+    } catch (error) {
+      document.body.textContent = `Could not start stage ${stage}: ${error.message || error}`;
+    }
+  </script>
+</body>
+</html>

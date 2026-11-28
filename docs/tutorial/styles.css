@@ -704,7 +704,7 @@ th {
   max-width: var(--max-width);
   margin: 0 auto;
   display: grid;
-  grid-template-columns: 1.4fr repeat(2, 1fr);
+  grid-template-columns: 1.4fr repeat(3, 1fr);
   gap: 32px;
 }
 

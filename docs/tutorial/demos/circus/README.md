@@ -1,0 +1,65 @@
+# Circus Charlie (`examples/circus/`)
+
+A retro 8-bit (`256×240`, crisp pixelated scaling) 5-stage arcade tribute to **Circus Charlie** (originally created by **Konami**), built to showcase **Maverick Game Engine™ `0.8.0`**'s capability to create classic browser-based games with modular scenes, swappable PNG sprite sheets, and `.wav` audio.
+
+## Project Layout
+
+```text
+examples/circus/
+├── index.html                   # 256x240 pixel-crisp cabinet shell
+├── maverick.esm.js              # Maverick 0.8.0 ESM runtime bundle
+├── src/
+│   ├── constants.js             # Shared viewport & physics constants
+│   ├── main.js                  # CircusGame setup, asset manifest, HUD & SaveManager
+│   └── scene/
+│       ├── BaseStageScene.js    # Shared stage camera, parallax, pools & Charlie state machine
+│       ├── CircusPlayer.js      # Scene-owned Maverick GameElement performer
+│       ├── TitleScene.js        # Title logo, Top 10 high scores & Konami tribute
+│       ├── Stage1LionScene.js   # Stage 1: Fire pots & hoops
+│       ├── Stage2TightropeScene.js # Stage 2: Tightrope & leaping monkeys
+│       ├── Stage3BallScene.js   # Stage 3: Rolling balls
+│       ├── Stage4HorseScene.js  # Stage 4: Horse & trampolines
+│       ├── Stage5TrapezeScene.js# Stage 5: Trapeze swings
+│       └── GameOverScene.js     # Top 10 name entry & Game Over flow
+└── assets/
+    ├── sprites/
+    │   ├── performer.png    # 512x160 (4 frames x 128x160): lion run1, run2, jump, hurt
+    │   ├── lion_only.png    # 256x64 (2 frames x 128x64): riderless lion clear animation
+    │   ├── walker.png       # 384x96 (4 frames x 96x96): walk1, walk2, jump, hurt
+    │   ├── obstacles.png    # 192x192 (2 frames x 96x192): animated fire pots
+    │   ├── crowd.png        # 1024x192, two 512x192 frames of a repeating cheering crowd
+    │   └── logo.png         # 896x252, drawn at 224x63 logical pixels
+    └── audio/
+        ├── bgm.wav          # Looping arcade march
+        ├── jump.wav         # Jump SFX
+        ├── score.wav        # Ring / obstacle clear chime
+        ├── hurt.wav         # Hit / fall SFX
+        └── clear.wav        # Stage clear fanfare
+```
+
+## Swapping Spritesheets & Audio
+
+Replace any PNG in `assets/sprites/` or WAV in `assets/audio/` while keeping the same pixel dimensions and frame layout (`performer.png` = `4×128×160`, `walker.png` = `4×96×96`, `obstacles.png` = `2×96×192`, `crowd.png` = `2×512×192`). The crowd frames each repeat horizontally and play at 2 fps. The sprites are raster PNGs authored at 4× their logical size; `logo.png` is 896×252 and drawn at 224×63. Bump the manifest `version` in `src/main.js` when deploying to bust CDN caches automatically. `CircusGame.initialize()` preloads assets before mounting; loading errors appear in the status box.
+
+## Running Locally
+
+```sh
+npx http-server examples/circus -p 4176 -c-1
+```
+
+Open `http://127.0.0.1:4176/index.html` and press **Space** (or click **Start / Restart**). The canvas receives keyboard focus on startup.
+
+In Stage 1, the lion holds its idle pose until Charlie moves left or right; the run cycle resumes only while horizontal movement occurs.
+
+Sprite provenance and the stage visual check page are described in [ART.md](ART.md).
+
+## Maverick `0.8.0` Features Used
+
+- `SceneManager` (fade and iris transitions across `title`, five stages, and `gameover`)
+- `GameElement` and registered `SpriteManager` frames for the performer
+- `UIManager` (`UIButton`, `UITextInput`, `UIProgressBar`) for controls, score entry, and bonus
+- `StateMachine` (`run`, `jump`, `hurt`, `clear`)
+- `ObjectPool` (recycling for fire hoops, fire pots, and tightrope monkeys)
+- `ParallaxLayer` (scrolling tent crowd)
+- `AssetManifestLoader` (`version` cache-busting) & `SaveManager` (persistent `HI-SCORE`)
+- `SoundMixer` (`playMusic`, `playSpatial` stereo panning, `setBusMuted`)
