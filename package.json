@@ -1,11 +1,13 @@
 {
   "name": "game-reactor",
-  "version": "0.3.12",
+  "version": "0.4.0",
   "description": "TypeScript 2D browser canvas game engine",
   "scripts": {
     "test": "tsc -p tsconfig.test.json && node --test .tmp-test/test/*.test.js",
+    "test:coverage": "tsc -p tsconfig.test.json && node --test --experimental-test-coverage .tmp-test/test/*.test.js",
     "typecheck": "tsc --noEmit --emitDeclarationOnly false",
-    "build": "rollup -c --bundleConfigAsCjs"
+    "build": "rollup -c --bundleConfigAsCjs",
+    "prepare": "git config core.hooksPath .githooks"
   },
   "keywords": [
     "game",

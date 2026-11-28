@@ -56,6 +56,8 @@ Run package smoke tests after the first tooling milestone; an in repo build alon
 | `README.md` | Public introduction and minimal usage |
 | `docs/FEATURES.md` | Observed current behavior and limitations, verified against source |
 | `docs/ROADMAP.md` | Proposed direction, sequence, acceptance gates, and open decisions |
+| `docs/SPEC-0.4.0.md` | Proposed `0.4.0` architecture plan, gap analysis, and workstream contracts |
+| `docs/tutorial/` | Progressive HTML/CSS tutorial guides from Beginner to Advanced |
 | `docs/rules/COMMON_RULES.md` | Agent and contributor working agreement |
 | `docs/rules/{ARCHITECT,ENGINE,QA,TOOLING}.md` | Task specific role guidance |
 | `docs/adr/` | Accepted architecture decisions once made |

@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Camera2D, TileMaps &amp; 2.5D — Game Reactor</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">Game Reactor</div>
+      <span class="version-pill">v0.4.0 Docs</span>
+      <div class="nav-group">
+        <div class="nav-label">Beginner</div>
+        <ul class="nav-list">
+          <li><a href="./index.html">1. Overview &amp; Quick Start</a></li>
+          <li><a href="./02-elements-and-sprites.html">2. Elements, Sprites &amp; Animation</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Intermediate</div>
+        <ul class="nav-list">
+          <li><a href="./03-scenes-and-serialization.html">3. Scenes, Prefabs &amp; JSON</a></li>
+          <li><a class="active" href="./04-camera-tilemaps-and-25d.html">4. Camera2D, TileMaps &amp; 2.5D</a></li>
+          <li><a href="./05-input-collisions-and-physics.html">5. Input Actions &amp; Collisions</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Advanced</div>
+        <ul class="nav-list">
+          <li><a href="./06-ui-text-audio-and-polish.html">6. UI, Web Audio, Timers &amp; Save</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="content">
+      <span class="badge intermediate">Intermediate • Lesson 4</span>
+      <h1>Camera2D, TileMaps &amp; 2.5D Isometric</h1>
+      <p class="lead">
+        Scroll across large worlds with <code>Camera2D</code>, render chunk-cached <code>TileMap</code> layers,
+        project 2.5D isometric coordinates, and compute shortest paths with <code>GridPathfinder</code>.
+      </p>
+
+      <h2>1. World Camera (<code>Camera2D</code>)</h2>
+      <p>
+        Wrap world-space rendering between <code>Viewport.beginCamera(cam)</code> and <code>Viewport.endCamera()</code>,
+        while keeping screen-space HUD/UI outside so menus never scroll or zoom with the world.
+      </p>
+
+      <pre><code>import { Camera2D } from 'game-reactor';
+
+const cam = new Camera2D({
+  viewportWidth: 480,
+  viewportHeight: 320,
+  zoom: 1.5,
+  bounds: { x: 0, y: 0, width: 1600, height: 1200 },
+  followLerp: 0.15,
+});
+cam.followTarget = player;
+
+// In onUpdate(dt):
+cam.update(dt);
+
+// In onDraw(dt):
+this.Viewport.clear();
+this.Viewport.beginCamera(cam);
+map.draw(this.Viewport, this.Sprites, cam);
+this.Elements.redrawSorted(this, dt);
+this.Viewport.endCamera();
+this.UI.draw(this.Viewport);</code></pre>
+
+      <h2>2. Orthogonal &amp; Isometric <code>TileMap</code></h2>
+      <pre><code>import { TileMap } from 'game-reactor';
+
+const map = new TileMap({
+  columns: 32,
+  rows: 32,
+  tileWidth: 64,
+  tileHeight: 32,
+  orientation: 'isometric',
+  tilePalette: { '1': 'grassTile', '2': 'stoneTile' },
+});
+map.addLayer({ name: 'ground', data: new Array(32 * 32).fill(1) });
+map.setTile('ground', 4, 5, 2);</code></pre>
+
+      <h2>3. 2.5D Isometric Helpers &amp; A* Pathfinding</h2>
+      <pre><code>import { GridPathfinder, isoToWorld, worldToIso } from 'game-reactor';
+
+const screenPos = worldToIso(3, 2, 16, { tileWidth: 64, tileHeight: 32 });
+const gridPos = isoToWorld(screenPos.x, screenPos.y, { tileWidth: 64, tileHeight: 32 });
+
+const path = GridPathfinder.findPath(
+  { x: 0, y: 0 },
+  { x: 10, y: 8 },
+  {
+    columns: 32,
+    rows: 32,
+    allowDiagonal: true,
+    isWalkable: (x, y) =&gt; map.getTile('ground', x, y) !== 2,
+  }
+);</code></pre>
+
+      <div class="pager">
+        <a href="./03-scenes-and-serialization.html">← Previous: Scenes &amp; Prefabs</a>
+        <a href="./05-input-collisions-and-physics.html">Next: Input Actions &amp; Collisions →</a>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

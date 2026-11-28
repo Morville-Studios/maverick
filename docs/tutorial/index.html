@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Game Reactor Tutorials — Overview &amp; Quick Start</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">Game Reactor</div>
+      <span class="version-pill">v0.4.0 Docs</span>
+      <div class="nav-group">
+        <div class="nav-label">Beginner</div>
+        <ul class="nav-list">
+          <li><a class="active" href="./index.html">1. Overview &amp; Quick Start</a></li>
+          <li><a href="./02-elements-and-sprites.html">2. Elements, Sprites &amp; Animation</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Intermediate</div>
+        <ul class="nav-list">
+          <li><a href="./03-scenes-and-serialization.html">3. Scenes, Prefabs &amp; JSON</a></li>
+          <li><a href="./04-camera-tilemaps-and-25d.html">4. Camera2D, TileMaps &amp; 2.5D</a></li>
+          <li><a href="./05-input-collisions-and-physics.html">5. Input Actions &amp; Collisions</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Advanced</div>
+        <ul class="nav-list">
+          <li><a href="./06-ui-text-audio-and-polish.html">6. UI, Web Audio, Timers &amp; Save</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="content">
+      <span class="badge beginner">Beginner • Lesson 1</span>
+      <h1>Overview &amp; Quick Start</h1>
+      <p class="lead">
+        Game Reactor is a pure TypeScript 2D and isometric 2.5D browser canvas game engine.
+        Zero React or UI framework lock-in—just strongly-typed OOP classes, deterministic fixed-step simulation, and HTML5 Canvas 2D.
+      </p>
+
+      <div class="card-grid">
+        <div class="card">
+          <h3>Pure TypeScript + Canvas</h3>
+          <p>Mount directly to any <code>&lt;canvas&gt;</code> or container element with <code>game.mount(target)</code>.</p>
+        </div>
+        <div class="card">
+          <h3>Deterministic Fixed Loop</h3>
+          <p>Runs on <code>requestAnimationFrame</code> with a fixed-step accumulator and headless <code>game.step(dt)</code> for tests.</p>
+        </div>
+        <div class="card">
+          <h3>2D &amp; 2.5D Isometric</h3>
+          <p>Built-in <code>Camera2D</code>, <code>TileMap</code>, <code>worldToIso</code>/<code>isoToWorld</code>, and depth-sorted rendering.</p>
+        </div>
+      </div>
+
+      <h2>1. Install</h2>
+      <pre><code>npm install game-reactor</code></pre>
+
+      <h2>2. Your First Game</h2>
+      <p>
+        Every game subclasses <code>Game</code> and implements lifecycle hooks:
+        <code>onReady()</code>, <code>onUpdate(timeDelta)</code>, <code>onDraw(timeDelta, perf)</code>, and <code>onDisengaged()</code>.
+      </p>
+
+      <pre><code>import { Game, type SystemPerformance } from 'game-reactor';
+
+class HelloGame extends Game {
+  onReady(): void {
+    this.Logger.info('Game ready!');
+  }
+
+  onDisengaged(): void {
+    this.Logger.info('Cleaned up!');
+  }
+
+  onUpdate(_timeDelta: number): void {
+    // Fixed-step simulation logic (in seconds)
+  }
+
+  onDraw(_timeDelta: number, perf: SystemPerformance): void {
+    this.Viewport.clear();
+    this.Viewport.drawText(
+      `Hello Game Reactor (${perf.fps} FPS)`,
+      { x: 24, y: 32 },
+      this.Fonts.get('default')
+    );
+  }
+}
+
+const root = document.getElementById('game-root');
+if (root) {
+  const game = new HelloGame({
+    name: 'HelloWorld',
+    viewport: { width: 480, height: 320, fps: 60, bgColor: '#0f172a', showPerfStats: true },
+  });
+  game.mount(root);
+}</code></pre>
+
+      <div class="callout">
+        <strong>Lifecycle &amp; Cleanup:</strong> Call <code>game.pause()</code> to pause/unpause simulation,
+        or <code>game.unmount()</code> to stop the loop, release DOM listeners, and remove any auto-created canvas.
+      </div>
+
+      <h2>3. Core Managers on <code>Game</code></h2>
+      <table>
+        <thead>
+          <tr><th>Property</th><th>Responsibility</th></tr>
+        </thead>
+        <tbody>
+          <tr><td><code>game.Viewport</code></td><td>Canvas 2D context, DPR scaling, <code>Camera2D</code>, drawing, wrapped text</td></tr>
+          <tr><td><code>game.Elements</code></td><td>Flat <code>GameElement</code> registry (for single-scene games)</td></tr>
+          <tr><td><code>game.Scenes</code></td><td>Multi-scene switching (<code>SceneManager</code>)</td></tr>
+          <tr><td><code>game.Sprites</code></td><td>Image loading (<code>preload</code>) and spritesheet sub-rectangles</td></tr>
+          <tr><td><code>game.Input</code></td><td>Action-mapped keyboard &amp; mouse input</td></tr>
+          <tr><td><code>game.UI</code></td><td>Retained in-canvas UI widgets (<code>UIButton</code>, <code>UIPanel</code>, etc.)</td></tr>
+          <tr><td><code>game.Sounds</code></td><td>Web Audio buses (<code>master</code>, <code>sfx</code>, <code>music</code>)</td></tr>
+          <tr><td><code>game.Timers</code> / <code>game.Tweens</code></td><td>Pause-aware timers and property tweening</td></tr>
+        </tbody>
+      </table>
+
+      <div class="pager">
+        <span></span>
+        <a href="./02-elements-and-sprites.html">Next: Elements, Sprites &amp; Animation →</a>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

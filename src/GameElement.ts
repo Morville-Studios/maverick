@@ -22,6 +22,14 @@ export interface GameElementConfig {
   size?: { width: number; height: number; scale: number };
   /** Explicit draw layer order used by `redrawSorted` before Y-sorting (defaults to `0`). */
   zIndex?: number;
+  /** Draw rotation in radians around the element's position (defaults to `0`). */
+  rotation?: number;
+  /** Flip sprite horizontally when true (defaults to `false`). */
+  flipX?: boolean;
+  /** Flip sprite vertically when true (defaults to `false`). */
+  flipY?: boolean;
+  /** Draw opacity multiplier in `0..1` (defaults to `1`). */
+  alpha?: number;
 }
 
 const DEFAULT_CONFIG: GameElementConfig = {
@@ -30,6 +38,10 @@ const DEFAULT_CONFIG: GameElementConfig = {
   pos: { x: 0, y: 0 },
   size: { width: 10, height: 10, scale: 1 },
   zIndex: 0,
+  rotation: 0,
+  flipX: false,
+  flipY: false,
+  alpha: 1,
 };
 
 /**

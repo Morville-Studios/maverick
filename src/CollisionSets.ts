@@ -1,7 +1,7 @@
 import { CollisionBox } from './CollisionBox';
 import { GameElement } from './GameElement';
 
-function boxesOverlap(a: CollisionBox, b: CollisionBox): boolean {
+export function boxesOverlap(a: CollisionBox, b: CollisionBox): boolean {
   return (
     a.XPos <= b.X2Pos &&
     a.X2Pos >= b.XPos &&
@@ -10,18 +10,31 @@ function boxesOverlap(a: CollisionBox, b: CollisionBox): boolean {
   );
 }
 
-/** Collection of `CollisionBox` instances attached to a `GameElement` for AABB overlap queries. */
+/** Collection of `CollisionBox` instances attached to a `GameElement` with bitmask layer/mask filtering. */
 export class CollisionSets {
   private boxes: CollisionBox[];
   private isActive: boolean;
+  /** Bitmask representing which collision layer(s) this element belongs to (default `1`). */
+  layer: number;
+  /** Bitmask representing which collision layer(s) this element can collide with (default `0xFFFFFFFF`). */
+  mask: number;
 
-  /** Creates an inactive, empty collision set. */
-  constructor() {
+  /** Optional callback invoked when a new overlap begins in `CollisionSystem`. */
+  onCollisionEnter?: (other: GameElement) => void;
+  /** Optional callback invoked on subsequent ticks while an overlap continues in `CollisionSystem`. */
+  onCollisionStay?: (other: GameElement) => void;
+  /** Optional callback invoked when a previous overlap ends in `CollisionSystem`. */
+  onCollisionExit?: (other: GameElement) => void;
+
+  /** Creates an inactive, empty collision set on layer `1` matching all layers. */
+  constructor(layer = 1, mask = 0xffffffff) {
     this.boxes = [];
     this.isActive = false;
+    this.layer = layer;
+    this.mask = mask;
   }
 
-  /** Whether this collision set participates in `collidesWithElement` checks. */
+  /** Whether this collision set participates in collision checks. */
   get Active() {
     return this.isActive;
   }
@@ -44,16 +57,22 @@ export class CollisionSets {
     this.boxes.push(cbox);
   }
 
+  /** Returns `true` if `this` and `other` have compatible `layer`/`mask` bitmasks. */
+  canCollideWith(other: CollisionSets): boolean {
+    return (this.layer & other.mask) !== 0 && (other.layer & this.mask) !== 0;
+  }
+
   /**
-   * Checks whether any box in this set overlaps any box on `element2` using AABB intersection.
-   * Returns `false` if either set has `Active === false`.
+   * Checks whether any box in this set overlaps any box on `element2` using AABB intersection
+   * and bitmask filtering. Returns `false` if either set has `Active === false`.
    * @param element2 - Target element to test against.
    */
   collidesWithElement(element2: GameElement): boolean {
-    if (!this.isActive || !element2.Config.collisions?.Active) {
+    const other = element2.Config.collisions;
+    if (!this.isActive || !other?.Active || !this.canCollideWith(other)) {
       return false;
     }
-    const otherBoxes = element2.Config.collisions.Boxes;
+    const otherBoxes = other.Boxes;
     for (let i = 0; i < this.boxes.length; i++) {
       for (let j = 0; j < otherBoxes.length; j++) {
         if (boxesOverlap(this.boxes[i], otherBoxes[j])) {

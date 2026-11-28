@@ -1,0 +1,299 @@
+import { Camera2D } from './Camera2D';
+import { DrawPositions, GameViewport, isoToWorld, worldToIso } from './GameViewport';
+import { SpriteManager } from './SpriteManager';
+
+/** Supported tilemap grid projections. */
+export type TileMapOrientation = 'orthogonal' | 'isometric';
+
+/** Single 2D grid layer inside a `TileMap`. */
+export interface TileLayer {
+  /** Unique layer name (e.g. `'ground'`, `'walls'`). */
+  name: string;
+  /** Row-major tile IDs (`data[y * columns + x]`). `0` or `null` represents an empty tile. */
+  data: Array<number | string | null>;
+  /** Whether this layer is rendered (default `true`). */
+  visible?: boolean;
+  /** Layer opacity (`0..1`, default `1`). */
+  alpha?: number;
+}
+
+/** Configuration for constructing a `TileMap`. */
+export interface TileMapConfig {
+  /** Number of columns in the tile grid. */
+  columns: number;
+  /** Number of rows in the tile grid. */
+  rows: number;
+  /** Width of one tile in logical pixels. */
+  tileWidth: number;
+  /** Height of one tile in logical pixels. */
+  tileHeight: number;
+  /** Grid projection mode (default `'orthogonal'`). */
+  orientation?: TileMapOrientation;
+  /** Chunk width/height in tiles for offscreen caching (default `16`). */
+  chunkSize?: number;
+  /** Mapping from numeric/string tile IDs in layer data to registered sprite/source IDs in `SpriteManager`. */
+  tilePalette?: Record<string, string>;
+}
+
+/** Grid-based 2D/isometric tilemap with chunked offscreen caching. */
+export class TileMap {
+  private _config: Required<Pick<TileMapConfig, 'columns' | 'rows' | 'tileWidth' | 'tileHeight' | 'orientation' | 'chunkSize'>> & {
+    tilePalette: Record<string, string>;
+  };
+  private _layers: Map<string, TileLayer> = new Map();
+  private _dirtyChunks: Set<string> = new Set();
+  private _chunkCache: Map<string, HTMLCanvasElement> = new Map();
+
+  /**
+   * Creates a `TileMap`.
+   * @param config - Grid dimensions, tile pixel size, orientation, and tile palette.
+   */
+  constructor(config: TileMapConfig) {
+    this._config = {
+      columns: config.columns,
+      rows: config.rows,
+      tileWidth: config.tileWidth,
+      tileHeight: config.tileHeight,
+      orientation: config.orientation ?? 'orthogonal',
+      chunkSize: Math.max(1, config.chunkSize ?? 16),
+      tilePalette: { ...(config.tilePalette ?? {}) },
+    };
+  }
+
+  /** Resolved tilemap configuration. */
+  get Config() {
+    return this._config;
+  }
+
+  /**
+   * Adds a tile layer (sized `columns * rows`).
+   * @param layer - Layer definition.
+   * @throws Error if `layer.name` already exists or data length does not match `columns * rows`.
+   */
+  addLayer(layer: TileLayer) {
+    if (this._layers.has(layer.name)) {
+      throw new Error(`Tile layer '${layer.name}' already exists.`);
+    }
+    const expected = this._config.columns * this._config.rows;
+    if (layer.data.length !== expected) {
+      throw new Error(`Tile layer '${layer.name}' expected ${expected} cells, got ${layer.data.length}.`);
+    }
+    this._layers.set(layer.name, { visible: true, alpha: 1, ...layer, data: [...layer.data] });
+    this.invalidateAllChunks();
+  }
+
+  /**
+   * Sets a tile ID at `(col, row)` in `layerName` and marks its cache chunk dirty.
+   * @param layerName - Target layer name.
+   * @param col - Zero-based column index.
+   * @param row - Zero-based row index.
+   * @param tileId - Tile ID (`0` or `null` clears the cell).
+   */
+  setTile(layerName: string, col: number, row: number, tileId: number | string | null) {
+    const layer = this._layers.get(layerName);
+    if (!layer) {
+      throw new Error(`Tile layer '${layerName}' does not exist.`);
+    }
+    if (col < 0 || col >= this._config.columns || row < 0 || row >= this._config.rows) {
+      throw new RangeError(`Tile coordinate (${col}, ${row}) is out of bounds.`);
+    }
+    layer.data[row * this._config.columns + col] = tileId;
+    const chunkX = Math.floor(col / this._config.chunkSize);
+    const chunkY = Math.floor(row / this._config.chunkSize);
+    this._dirtyChunks.add(`${layerName}:${chunkX}:${chunkY}`);
+  }
+
+  /**
+   * Returns the tile ID at `(col, row)` in `layerName`, or `null` if out of bounds.
+   */
+  getTile(layerName: string, col: number, row: number): number | string | null {
+    const layer = this._layers.get(layerName);
+    if (!layer) {
+      throw new Error(`Tile layer '${layerName}' does not exist.`);
+    }
+    if (col < 0 || col >= this._config.columns || row < 0 || row >= this._config.rows) {
+      return null;
+    }
+    return layer.data[row * this._config.columns + col] ?? null;
+  }
+
+  /**
+   * Converts a tile grid `(col, row)` into world pixel coordinates.
+   */
+  tileToWorld(col: number, row: number): DrawPositions {
+    if (this._config.orientation === 'isometric') {
+      return worldToIso(col, row, 0, {
+        tileWidth: this._config.tileWidth,
+        tileHeight: this._config.tileHeight,
+      });
+    }
+    return {
+      x: col * this._config.tileWidth,
+      y: row * this._config.tileHeight,
+    };
+  }
+
+  /**
+   * Converts world pixel coordinates into integer tile grid `(x: col, y: row)`.
+   */
+  worldToTile(worldX: number, worldY: number): DrawPositions {
+    if (this._config.orientation === 'isometric') {
+      const w = isoToWorld(worldX, worldY, {
+        tileWidth: this._config.tileWidth,
+        tileHeight: this._config.tileHeight,
+      });
+      return { x: Math.floor(w.x), y: Math.floor(w.y) };
+    }
+    return {
+      x: Math.floor(worldX / this._config.tileWidth),
+      y: Math.floor(worldY / this._config.tileHeight),
+    };
+  }
+
+  /** Invalidates all cached offscreen chunks so they rebuild on next `draw`. */
+  invalidateAllChunks() {
+    this._chunkCache.clear();
+    this._dirtyChunks.clear();
+  }
+
+  /**
+   * Draws all visible tile layers onto `viewport`, culling orthogonal chunks when `camera` is provided.
+   * @param viewport - Target `GameViewport`.
+   * @param sprites - `SpriteManager` used to resolve tile palette sprite IDs.
+   * @param camera - Optional `Camera2D` for visibility culling.
+   */
+  draw(viewport: GameViewport, sprites: SpriteManager, camera?: Camera2D) {
+    const ctx = viewport.Canvas2DContext;
+    const layers = Array.from(this._layers.values());
+    for (let i = 0; i < layers.length; i += 1) {
+      const layer = layers[i];
+      if (layer.visible === false) {
+        continue;
+      }
+      const prevAlpha = ctx.globalAlpha;
+      ctx.globalAlpha = layer.alpha ?? 1;
+
+      if (this._config.orientation === 'orthogonal' && typeof document !== 'undefined') {
+        this.drawOrthogonalChunked(ctx, layer, sprites, camera);
+      } else {
+        this.drawDirect(ctx, layer, sprites, camera);
+      }
+
+      ctx.globalAlpha = prevAlpha;
+    }
+  }
+
+  private drawTileToContext(
+    ctx: CanvasRenderingContext2D,
+    tileId: number | string | null,
+    dx: number,
+    dy: number,
+    sprites: SpriteManager
+  ) {
+    if (tileId === null || tileId === 0 || tileId === '') {
+      return;
+    }
+    const spriteKey = this._config.tilePalette[String(tileId)] ?? String(tileId);
+    if (sprites.hasSprite(spriteKey)) {
+      const sprite = sprites.getSprite(spriteKey);
+      const img = sprites.getSource(sprite.source);
+      if (img) {
+        const { x: sx, y: sy, width: sw, height: sh } = sprite.spriteCoordinates;
+        const scale = sprite.scale ?? 1;
+        ctx.drawImage(img, sx, sy, sw, sh, dx + sprite.renderOffset.x, dy + sprite.renderOffset.y, sw * scale, sh * scale);
+      }
+    } else {
+      const img = sprites.getSource(spriteKey);
+      if (img) {
+        ctx.drawImage(img, dx, dy, this._config.tileWidth, this._config.tileHeight);
+      }
+    }
+  }
+
+  private drawDirect(
+    ctx: CanvasRenderingContext2D,
+    layer: TileLayer,
+    sprites: SpriteManager,
+    camera?: Camera2D
+  ) {
+    for (let row = 0; row < this._config.rows; row += 1) {
+      for (let col = 0; col < this._config.columns; col += 1) {
+        const tileId = layer.data[row * this._config.columns + col];
+        if (tileId === null || tileId === 0 || tileId === '') {
+          continue;
+        }
+        const pos = this.tileToWorld(col, row);
+        if (
+          camera &&
+          !camera.isVisible({
+            x: pos.x,
+            y: pos.y,
+            width: this._config.tileWidth,
+            height: this._config.tileHeight,
+          })
+        ) {
+          continue;
+        }
+        this.drawTileToContext(ctx, tileId, pos.x, pos.y, sprites);
+      }
+    }
+  }
+
+  private drawOrthogonalChunked(
+    ctx: CanvasRenderingContext2D,
+    layer: TileLayer,
+    sprites: SpriteManager,
+    camera?: Camera2D
+  ) {
+    const cs = this._config.chunkSize;
+    const chunksX = Math.ceil(this._config.columns / cs);
+    const chunksY = Math.ceil(this._config.rows / cs);
+    const chunkPixelW = cs * this._config.tileWidth;
+    const chunkPixelH = cs * this._config.tileHeight;
+
+    for (let cy = 0; cy < chunksY; cy += 1) {
+      for (let cx = 0; cx < chunksX; cx += 1) {
+        const worldX = cx * chunkPixelW;
+        const worldY = cy * chunkPixelH;
+        if (
+          camera &&
+          !camera.isVisible({ x: worldX, y: worldY, width: chunkPixelW, height: chunkPixelH })
+        ) {
+          continue;
+        }
+
+        const key = `${layer.name}:${cx}:${cy}`;
+        let chunkCanvas = this._chunkCache.get(key);
+        if (!chunkCanvas || this._dirtyChunks.has(key)) {
+          chunkCanvas = chunkCanvas ?? document.createElement('canvas');
+          chunkCanvas.width = chunkPixelW;
+          chunkCanvas.height = chunkPixelH;
+          const chunkCtx = chunkCanvas.getContext('2d');
+          if (chunkCtx) {
+            chunkCtx.clearRect(0, 0, chunkPixelW, chunkPixelH);
+            const startCol = cx * cs;
+            const startRow = cy * cs;
+            const endCol = Math.min(this._config.columns, startCol + cs);
+            const endRow = Math.min(this._config.rows, startRow + cs);
+            for (let r = startRow; r < endRow; r += 1) {
+              for (let c = startCol; c < endCol; c += 1) {
+                const tileId = layer.data[r * this._config.columns + c];
+                this.drawTileToContext(
+                  chunkCtx,
+                  tileId,
+                  (c - startCol) * this._config.tileWidth,
+                  (r - startRow) * this._config.tileHeight,
+                  sprites
+                );
+              }
+            }
+          }
+          this._chunkCache.set(key, chunkCanvas);
+          this._dirtyChunks.delete(key);
+        }
+
+        ctx.drawImage(chunkCanvas, worldX, worldY);
+      }
+    }
+  }
+}

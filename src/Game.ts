@@ -4,7 +4,10 @@ import { GameElementManager } from './GameElementManager';
 import { GameFontManager } from './GameFontManager';
 import { SoundMixer } from './SoundMixer';
 import { GameLog, GameLogLevels } from './GameLog';
+import { InputManager } from './InputManager';
 import { SceneManager } from './SceneManager';
+import { TimerManager, TweenManager } from './TimersAndTweens';
+import { UIManager } from './UI';
 
 /** Mouse button identifiers normalized from DOM `MouseEvent.button` / `buttons`. */
 export enum GameMouseButtons {
@@ -92,6 +95,10 @@ const MAX_SUBSTEPS_PER_FRAME = 5;
 export abstract class Game {
   private _elements: GameElementManager;
   private _scenes: SceneManager;
+  private _ui: UIManager;
+  private _input: InputManager;
+  private _timers: TimerManager;
+  private _tweens: TweenManager;
   private _config: GameConfig;
   private _fonts: GameFontManager;
   private _logger: GameLog;
@@ -130,6 +137,10 @@ export abstract class Game {
     this._viewport = new GameViewport(this._sprites, this._logger, config.viewport);
     this._elements = new GameElementManager(this._logger);
     this._scenes = new SceneManager(this._logger);
+    this._ui = new UIManager();
+    this._input = new InputManager();
+    this._timers = new TimerManager();
+    this._tweens = new TweenManager();
     this._fonts = new GameFontManager(this._logger);
     this._sounds = new SoundMixer(this._logger);
     this._isPaused = true;
@@ -208,6 +219,7 @@ export abstract class Game {
       cleanup();
     }
     this._pressedKeys.clear();
+    this._input.clearAll();
     this._viewport.detachCanvas();
     if (this._ownsCanvas && this._mountedCanvas?.parentNode) {
       this._mountedCanvas.parentNode.removeChild(this._mountedCanvas);
@@ -249,6 +261,7 @@ export abstract class Game {
       this._cleanupVisibility = null;
     }
     this._pressedKeys.clear();
+    this._input.clearAll();
     this._sounds.stopAll();
     this.onDisengaged();
     this._logger.info('Game is terminated!');
@@ -270,6 +283,9 @@ export abstract class Game {
     this._accumulator += clampedDelta;
     let steps = 0;
     while (this._accumulator >= fixedStep && steps < MAX_SUBSTEPS_PER_FRAME) {
+      this._input.update();
+      this._timers.update(fixedStep);
+      this._tweens.update(fixedStep);
       this.onUpdate(fixedStep);
       this._accumulator -= fixedStep;
       steps += 1;
@@ -313,6 +329,18 @@ export abstract class Game {
 
   /** Scene registry and active-scene transition manager. */
   get Scenes() { return this._scenes; }
+
+  /** Retained in-canvas UI manager (`UIPanel`, `UIButton`, `UILabel`, etc.). */
+  get UI() { return this._ui; }
+
+  /** Action-mapped input manager (`bindAction`, `isActionJustPressed`, etc.). */
+  get Input() { return this._input; }
+
+  /** Pause-aware simulation timer manager. */
+  get Timers() { return this._timers; }
+
+  /** Pause-aware property tweening manager. */
+  get Tweens() { return this._tweens; }
 
   /** Named font configuration registry. */
   get Fonts() { return this._fonts; }
@@ -405,6 +433,10 @@ export abstract class Game {
   private bindCanvasEvents(canvas: HTMLCanvasElement) {
     const onClick = (e: MouseEvent) => {
       e.preventDefault();
+      const logical = this._viewport.clientToLogical(e.clientX, e.clientY);
+      if (this._ui.handlePointerMove(logical.x, logical.y)) {
+        return;
+      }
       this._logger.debug(`Mouse button ${e.button} clicked at x${e.clientX}:y${e.clientY}`);
       if (this.onMouseClick) {
         this.onMouseClick(this.generateCanvasMouseEvent(e));
@@ -422,27 +454,50 @@ export abstract class Game {
     const onBlur = () => {
       this._logger.debug('Canvas lost focus');
       this._pressedKeys.clear();
+      this._input.clearAll();
+      this._ui.setFocus(null);
       this._state.isPlaying = false;
+    };
+
+    const onMouseMove = (e: MouseEvent) => {
+      const logical = this._viewport.clientToLogical(e.clientX, e.clientY);
+      this._ui.handlePointerMove(logical.x, logical.y);
     };
 
     const onMouseDown = (e: MouseEvent) => {
       e.preventDefault();
+      void this._sounds.unlock();
+      const ev = this.generateCanvasMouseEvent(e);
+      if (this._ui.handlePointerDown(ev.x, ev.y)) {
+        return;
+      }
+      this._input.setMouseButtonState(ev.button, true);
       this._logger.debug(`Mouse button ${e.button} held down at x${e.clientX}:y${e.clientY}`);
       if (this.onMouseDown) {
-        this.onMouseDown(this.generateCanvasMouseEvent(e));
+        this.onMouseDown(ev);
       }
     };
 
     const onMouseUp = (e: MouseEvent) => {
       e.preventDefault();
+      const ev = this.generateCanvasMouseEvent(e);
+      this._input.setMouseButtonState(ev.button, false);
+      if (this._ui.handlePointerUp(ev.x, ev.y)) {
+        return;
+      }
       this._logger.debug(`Mouse button ${e.button} released at x${e.clientX}:y${e.clientY}`);
       if (this.onMouseUp) {
-        this.onMouseUp(this.generateCanvasMouseEvent(e));
+        this.onMouseUp(ev);
       }
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      void this._sounds.unlock();
       this._pressedKeys.add(e.key);
+      if (this._ui.handleKeyDown(e.key)) {
+        return;
+      }
+      this._input.setKeyState(e.key, true);
       if (this.onKeyDown) {
         this.onKeyDown(this.generateKeyEvent(e));
       }
@@ -450,6 +505,7 @@ export abstract class Game {
 
     const onKeyUp = (e: KeyboardEvent) => {
       this._pressedKeys.delete(e.key);
+      this._input.setKeyState(e.key, false);
       if (this.onKeyUp) {
         this.onKeyUp(this.generateKeyEvent(e));
       }
@@ -459,6 +515,7 @@ export abstract class Game {
     canvas.addEventListener('contextmenu', onContextMenu);
     canvas.addEventListener('dblclick', onDoubleClick);
     canvas.addEventListener('blur', onBlur);
+    canvas.addEventListener('mousemove', onMouseMove);
     canvas.addEventListener('mousedown', onMouseDown);
     canvas.addEventListener('mouseup', onMouseUp);
     canvas.addEventListener('keydown', onKeyDown);
@@ -469,6 +526,7 @@ export abstract class Game {
       canvas.removeEventListener('contextmenu', onContextMenu);
       canvas.removeEventListener('dblclick', onDoubleClick);
       canvas.removeEventListener('blur', onBlur);
+      canvas.removeEventListener('mousemove', onMouseMove);
       canvas.removeEventListener('mousedown', onMouseDown);
       canvas.removeEventListener('mouseup', onMouseUp);
       canvas.removeEventListener('keydown', onKeyDown);

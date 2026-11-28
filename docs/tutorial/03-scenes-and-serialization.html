@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scenes, Prefabs &amp; Serialization — Game Reactor</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">Game Reactor</div>
+      <span class="version-pill">v0.4.0 Docs</span>
+      <div class="nav-group">
+        <div class="nav-label">Beginner</div>
+        <ul class="nav-list">
+          <li><a href="./index.html">1. Overview &amp; Quick Start</a></li>
+          <li><a href="./02-elements-and-sprites.html">2. Elements, Sprites &amp; Animation</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Intermediate</div>
+        <ul class="nav-list">
+          <li><a class="active" href="./03-scenes-and-serialization.html">3. Scenes, Prefabs &amp; JSON</a></li>
+          <li><a href="./04-camera-tilemaps-and-25d.html">4. Camera2D, TileMaps &amp; 2.5D</a></li>
+          <li><a href="./05-input-collisions-and-physics.html">5. Input Actions &amp; Collisions</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Advanced</div>
+        <ul class="nav-list">
+          <li><a href="./06-ui-text-audio-and-polish.html">6. UI, Web Audio, Timers &amp; Save</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="content">
+      <span class="badge intermediate">Intermediate • Lesson 3</span>
+      <h1>Scenes, Prefabs &amp; JSON Serialization</h1>
+      <p class="lead">
+        Organize levels, menus, and shops into isolated <code>Scene</code> instances, switch between them cleanly,
+        and serialize/deserialize levels as versioned JSON using <code>PrefabRegistry</code> and <code>SceneSerializer</code>.
+      </p>
+
+      <h2>1. Switching Scenes with <code>SceneManager</code></h2>
+      <p>
+        When you don't override <code>Game.onUpdate</code> / <code>Game.onDraw</code>, <code>Game</code> automatically
+        updates and draws the active scene in <code>this.Scenes</code>.
+      </p>
+
+      <pre><code>import { Game, Scene } from 'game-reactor';
+
+class TitleScene extends Scene {
+  onEnter(game: Game): void {
+    game.Logger.info('Entered Title');
+  }
+  onExit(game: Game): void {
+    game.Logger.info('Left Title');
+  }
+}
+
+class MyGame extends Game {
+  onReady(): void {
+    this.Scenes.add(new TitleScene(this.Logger, { id: 'title' }));
+    this.Scenes.add(new Scene(this.Logger, { id: 'town', depthSort: true }));
+    this.Scenes.switchTo('title', this);
+  }
+  onDisengaged(): void {}
+}</code></pre>
+
+      <h2>2. Reusable Prefabs (<code>PrefabRegistry</code>)</h2>
+      <pre><code>import { PrefabRegistry } from 'game-reactor';
+
+const prefabs = new PrefabRegistry();
+prefabs.register('npc', (logger, config, state) =&gt; new NpcElement(logger, config, state));
+
+const guard = prefabs.create(
+  'npc',
+  this.Logger,
+  { name: 'guard_1', pos: { x: 100, y: 80 }, zIndex: 1 },
+  { dialogId: 'welcome' }
+);</code></pre>
+
+      <h2>3. Versioned Scene JSON (<code>SceneSerializer</code>)</h2>
+      <p>
+        Export any scene to JSON with <code>SceneSerializer.serialize(scene)</code> and reconstruct it with
+        <code>SceneSerializer.deserialize(json, logger, prefabs)</code>. Legacy payloads are automatically migrated via <code>migrate()</code>.
+      </p>
+
+      <pre><code>import { SceneSerializer } from 'game-reactor';
+
+const json = SceneSerializer.serialize(townScene);
+const restored = SceneSerializer.deserialize(json, this.Logger, prefabs);</code></pre>
+
+      <div class="pager">
+        <a href="./02-elements-and-sprites.html">← Previous: Elements &amp; Sprites</a>
+        <a href="./04-camera-tilemaps-and-25d.html">Next: Camera2D, TileMaps &amp; 2.5D →</a>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

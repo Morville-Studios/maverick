@@ -60,6 +60,7 @@ if (container) {
 | Document | Purpose |
 | --- | --- |
 | [Agent entry point](AGENTS.md) | How coding agents orient and work in this repository |
+| [Tutorial guides](docs/tutorial/index.html) | Beginner-to-advanced HTML guides covering every `0.4.0` feature |
 | [Project primer](docs/PROJECT.md) | Purpose, architecture, commands, and source map |
 | [Feature inventory](docs/FEATURES.md) | Code verified API and limitations |
 | [Roadmap](docs/ROADMAP.md) | Prioritized modernization work and release gates |

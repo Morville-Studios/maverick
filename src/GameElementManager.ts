@@ -82,6 +82,32 @@ export class GameElementManager {
   }
 
   /**
+   * Resolves the world-space `(x, y)` position of an element by walking its `parent` chain.
+   * @param elementOrName - `GameElement` instance or registered element name.
+   * @throws Error if a cyclic `parent` chain or missing parent is encountered.
+   */
+  getWorldPosition(elementOrName: GameElement | string): { x: number; y: number } {
+    let current: GameElement | undefined =
+      typeof elementOrName === 'string' ? this.get(elementOrName) : elementOrName;
+    let x = 0;
+    let y = 0;
+    const visited = new Set<string>();
+
+    while (current) {
+      const name = current.Config.name;
+      if (visited.has(name)) {
+        throw new Error(`Cyclic parent hierarchy detected at element '${name}'.`);
+      }
+      visited.add(name);
+      x += current.Config.pos?.x ?? 0;
+      y += current.Config.pos?.y ?? 0;
+      current = current.Config.parent ? this.get(current.Config.parent) : undefined;
+    }
+
+    return { x, y };
+  }
+
+  /**
    * Invokes `onUpdate(game, timeDelta)` on every registered element in insertion order.
    * @param game - Owning `Game` instance.
    * @param timeDelta - Simulation step duration in seconds.

@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Elements, Sprites &amp; Animation — Game Reactor</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">Game Reactor</div>
+      <span class="version-pill">v0.4.0 Docs</span>
+      <div class="nav-group">
+        <div class="nav-label">Beginner</div>
+        <ul class="nav-list">
+          <li><a href="./index.html">1. Overview &amp; Quick Start</a></li>
+          <li><a class="active" href="./02-elements-and-sprites.html">2. Elements, Sprites &amp; Animation</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Intermediate</div>
+        <ul class="nav-list">
+          <li><a href="./03-scenes-and-serialization.html">3. Scenes, Prefabs &amp; JSON</a></li>
+          <li><a href="./04-camera-tilemaps-and-25d.html">4. Camera2D, TileMaps &amp; 2.5D</a></li>
+          <li><a href="./05-input-collisions-and-physics.html">5. Input Actions &amp; Collisions</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Advanced</div>
+        <ul class="nav-list">
+          <li><a href="./06-ui-text-audio-and-polish.html">6. UI, Web Audio, Timers &amp; Save</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="content">
+      <span class="badge beginner">Beginner • Lesson 2</span>
+      <h1>Elements, Sprites &amp; Animation</h1>
+      <p class="lead">
+        Learn how to represent game entities with <code>GameElement</code>, load spritesheets with <code>SpriteManager</code>,
+        play frame animations with <code>AnimationPlayer</code>, and apply transforms and parent hierarchies.
+      </p>
+
+      <h2>1. Creating a <code>GameElement</code></h2>
+      <p>
+        Subclass <code>GameElement</code> and implement <code>onUpdate(game, timeDelta)</code> and <code>onDraw(game, timeDelta)</code>.
+        Each element has isolated <code>Config</code> (position, size, rotation, flip, alpha, zIndex) and mutable <code>State</code>.
+      </p>
+
+      <pre><code>import { Game, GameElement } from 'game-reactor';
+
+class Player extends GameElement {
+  onUpdate(_game: Game, timeDelta: number): void {
+    this.Config.pos!.x += this.State.speed * timeDelta;
+  }
+
+  onDraw(game: Game): void {
+    game.Viewport.drawElement(this);
+  }
+}
+
+// Inside Game.onReady():
+const player = new Player(
+  this.Logger,
+  {
+    name: 'hero',
+    sprite: 'heroIdle',
+    pos: { x: 40, y: 120 },
+    rotation: 0,
+    flipX: false,
+    alpha: 1,
+    zIndex: 1,
+  },
+  { speed: 120 }
+);
+this.Elements.add(player);</code></pre>
+
+      <h2>2. Spritesheets &amp; Preloading</h2>
+      <p>
+        Register image files with <code>Sprites.addSource(id, path)</code>, await readiness with <code>await Sprites.preload()</code>,
+        and slice sub-rectangles with <code>Sprites.addSprite(spriteId, sourceId, config)</code>.
+      </p>
+
+      <pre><code>this.Sprites.addSource('sheet', './assets/characters.png');
+await this.Sprites.preload('sheet'); // 'idle' | 'loading' | 'ready' | 'error'
+
+this.Sprites.addSprite('heroWalk1', 'sheet', {
+  source: 'sheet',
+  spriteCoordinates: { x: 0, y: 0, width: 32, height: 32 },
+  renderOffset: { x: -16, y: -16 },
+  scale: 2,
+});</code></pre>
+
+      <h2>3. Frame Animation (<code>AnimationPlayer</code>)</h2>
+      <p>
+        Use <code>AnimationPlayer</code> to switch between sprite frames at a fixed FPS, with looping or one-shot completion callbacks.
+      </p>
+
+      <pre><code>import { AnimationPlayer } from 'game-reactor';
+
+const anim = new AnimationPlayer();
+anim.addClip({ id: 'walk', frames: ['heroWalk1', 'heroWalk2'], fps: 8, loop: true });
+anim.addClip({ id: 'attack', frames: ['heroAtk1', 'heroAtk2'], fps: 12, loop: false });
+anim.onComplete = (clipId) =&gt; {
+  if (clipId === 'attack') anim.play('walk');
+};
+
+anim.play('walk');
+// Inside element.onUpdate(game, dt):
+anim.update(dt);
+this.Config.sprite = anim.CurrentFrame ?? this.Config.sprite;</code></pre>
+
+      <h2>4. Parent Hierarchy</h2>
+      <p>
+        Set <code>parent: 'hero'</code> on a child element (such as a weapon or shadow) and resolve its combined world coordinates
+        with <code>Elements.getWorldPosition(child)</code> (cycle-safe).
+      </p>
+
+      <div class="pager">
+        <a href="./index.html">← Previous: Quick Start</a>
+        <a href="./03-scenes-and-serialization.html">Next: Scenes, Prefabs &amp; JSON →</a>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

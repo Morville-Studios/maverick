@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Input Actions &amp; Collisions — Game Reactor</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="brand">Game Reactor</div>
+      <span class="version-pill">v0.4.0 Docs</span>
+      <div class="nav-group">
+        <div class="nav-label">Beginner</div>
+        <ul class="nav-list">
+          <li><a href="./index.html">1. Overview &amp; Quick Start</a></li>
+          <li><a href="./02-elements-and-sprites.html">2. Elements, Sprites &amp; Animation</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Intermediate</div>
+        <ul class="nav-list">
+          <li><a href="./03-scenes-and-serialization.html">3. Scenes, Prefabs &amp; JSON</a></li>
+          <li><a href="./04-camera-tilemaps-and-25d.html">4. Camera2D, TileMaps &amp; 2.5D</a></li>
+          <li><a class="active" href="./05-input-collisions-and-physics.html">5. Input Actions &amp; Collisions</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Advanced</div>
+        <ul class="nav-list">
+          <li><a href="./06-ui-text-audio-and-polish.html">6. UI, Web Audio, Timers &amp; Save</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="content">
+      <span class="badge intermediate">Intermediate • Lesson 5</span>
+      <h1>Input Actions &amp; Collision Systems</h1>
+      <p class="lead">
+        Bind logical gameplay actions with <code>InputManager</code> and detect overlaps, layers,
+        <code>enter</code>/<code>stay</code>/<code>exit</code> events, and raycasts using <code>CollisionSystem</code>.
+      </p>
+
+      <h2>1. Action-Mapped Input (<code>game.Input</code>)</h2>
+      <p>
+        Bind multiple keys or mouse buttons to one logical action name. Query <code>isActionPressed</code>,
+        <code>isActionJustPressed</code>, and <code>isActionJustReleased</code> cleanly inside <code>onUpdate</code>.
+      </p>
+
+      <pre><code>import { GameMouseButtons } from 'game-reactor';
+
+// In onReady():
+this.Input.bindAction('move_right', ['ArrowRight', 'd', 'D']);
+this.Input.bindAction('attack', [' ', { mouseButton: GameMouseButtons.left }]);
+
+// In onUpdate(dt):
+if (this.Input.isActionPressed('move_right')) {
+  player.Config.pos!.x += 180 * dt;
+}
+if (this.Input.isActionJustPressed('attack')) {
+  player.triggerAttack();
+}</code></pre>
+
+      <h2>2. Collision Layers, Events &amp; Spatial Queries</h2>
+      <pre><code>import { CollisionBox, CollisionSets, CollisionSystem } from 'game-reactor';
+
+const LAYER_PLAYER = 0b001;
+const LAYER_ENEMY  = 0b010;
+
+const playerCol = new CollisionSets(LAYER_PLAYER, LAYER_ENEMY);
+playerCol.Active = true;
+playerCol.onCollisionEnter = (other) =&gt; console.log('Hit:', other.Config.name);
+playerCol.onCollisionExit = (other) =&gt; console.log('Left:', other.Config.name);
+playerCol.addBox(new CollisionBox(player, { xOffset: 0, yOffset: 0, width: 24, height: 32, color: '#0f0' }));
+player.Config.collisions = playerCol;
+
+const collisions = new CollisionSystem(64);
+// Each fixed step:
+collisions.step(this.Elements.All);
+
+// Raycast &amp; area queries:
+const hit = collisions.raycast(this.Elements.All, 100, 100, 1, 0, 300, LAYER_ENEMY);
+const nearby = collisions.queryRect(this.Elements.All, { x: 80, y: 80, width: 64, height: 64 }, LAYER_ENEMY);</code></pre>
+
+      <div class="pager">
+        <a href="./04-camera-tilemaps-and-25d.html">← Previous: Camera2D &amp; TileMaps</a>
+        <a href="./06-ui-text-audio-and-polish.html">Next: UI, Web Audio, Timers &amp; Save →</a>
+      </div>
+    </main>
+  </div>
+</body>
+</html>

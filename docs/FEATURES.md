@@ -1,18 +1,23 @@
-# Feature inventory: current `0.3.12` source
+# Feature inventory: `0.4.0` source
 
-This is a code verified description of the repository at the November 2026 audit. "Working" means an implementation exists; it does not imply a passing test or polished browser behavior. The public surface is reexported by `src/index.ts`, while the published package's current export map only names `game-reactor/dist`.
+This is a code verified description of the repository at `0.4.0`. "Working" means an implementation exists and has passing unit tests; browser E2E automation is not yet configured. The public surface is reexported by `src/index.ts`, while `package.json` exposes both `game-reactor` (`.`) and `game-reactor/dist`.
 
 | Area | Status | Current behavior and limits |
 | --- | --- | --- |
 | Game lifecycle | Working with limits | `Game` defines `onReady`, `onDisengaged`, `onUpdate`, `onDraw`, `mount`, `unmount`, `start`, `pause`, and `terminate`. `mount` attaches to a `<canvas>` or creates one inside a container and binds DOM listeners; `unmount` cleans up listeners and owned canvas. `terminate` clears timers and `visibilitychange` listeners. Visibility pause has no automatic resume yet. |
 | Timing | Working with limits | `requestAnimationFrame` loop (with `setTimeout` fallback in non-DOM environments) and a fixed-step accumulator (`1 / fps`, default **60**, bounded catch-up up to `0.25s` / 5 substeps). `Game.step(deltaSeconds)` supports deterministic headless stepping. `SystemPerformance` reports measured `fps`. |
-| Elements | Working with limits | `GameElementManager` provides `add`, `has`, `get`, `remove`, `clear`, `All`, `update`, `redraw`, and `redrawSorted` (`zIndex` then `pos.y` for 2.5D depth sorting), throwing on duplicate names or missing lookups. `generateConfig` deep-copies nested `pos` and `size`, and `GameElement` preserves passed `collisions`. |
-| Canvas viewport | Working with limits | `GameViewport.attachCanvas`/`detachCanvas` manages `HTMLCanvasElement` with DPR backing store scaling and `setTransform`. `drawElement` supports `SpriteConfig` crop/offset/scale as well as raw source drawing; `clientToLogical` maps CSS coordinates to logical pixels; `worldToIso`/`isoToWorld` support isometric 2.5D grids. |
+| Elements | Working with limits | `GameElementManager` provides `add`, `has`, `get`, `remove`, `clear`, `All`, `getWorldPosition` (with cycle detection), `update`, `redraw`, and `redrawSorted` (`zIndex` then `pos.y`), throwing on duplicate names or missing lookups. `GameElementConfig` supports `rotation`, `flipX`, `flipY`, `alpha`, and `parent`. |
+| Canvas viewport | Working with limits | `GameViewport` manages `HTMLCanvasElement` with DPR scaling, `beginCamera`/`endCamera` (`Camera2D`), transform-aware `drawElement`, `clientToLogical` CSS coordinate mapping, and `worldToIso`/`isoToWorld` helpers. |
+| Camera, animation, tilemaps | Working with limits | `Camera2D` supports pan, zoom, rotation, bounds clamping, target follow, screen shake, and `isVisible` culling. `AnimationPlayer` advances frame clips (`loop` / `onComplete`). `TileMap` supports orthogonal and isometric grids with chunked offscreen caching and camera culling. |
 | Images and sprites | Working with limits | `SpriteManager.addSource` loads native `HTMLImageElement` instances with `'idle' \| 'loading' \| 'ready' \| 'error'` state and `preload(id?)`. `addSprite`/`hasSprite`/`getSprite` store crop, offset, and scale metadata used by `GameViewport.drawElement`. No animation timeline playback yet. |
-| Fonts and text | Working | `GameFontManager` supplies a default font plus named configs; `drawText` applies `style`, `variant`, `weight`, `size`, `family`, `color`, `textBaseline = 'top'`, and optional stroke. |
-| Audio | Working with limits | `SoundMixer` registers URLs and reserves 10 `HTMLAudioElement` channels by default. Failed playback resets channels to `'ready'` instead of leaking; `stopAll()` resets channels to `'ready'` and mutes them. Non-DOM environments are guarded. No buses, volume controls, or decoded Web Audio yet. |
-| Collisions | Working with limits | `CollisionBox` computes world bounds from an element's position. `CollisionSets.collidesWithElement` checks active box pairs using AABB overlap (including edge-crossing). It is a manual query, not collision events or physics. |
-| Input | Working with limits | `Game.mount` binds canvas mouse (`click`/`mousedown`/`mouseup`/`blur`) with CSS-to-logical coordinate scaling, plus keyboard (`keydown`/`keyup`, `isKeyDown(key)`). No touch, gamepad, or action mapping layer yet. |
+| Fonts and text | Working | `GameFontManager` supplies named configs; `drawText`, `measureText`, and `drawTextBlock` support `style`, `variant`, `weight`, `size`, `family`, `color`, word wrapping, `\n` breaks, `align`/`valign`, and optional stroke. |
+| Canvas UI | Working with limits | `UIManager` (`game.UI`) provides `UIPanel`, `UILabel`, `UIButton` (hover/pressed/disabled/focus + `Enter`/`Space`), `UIProgressBar`, and `UIStack` layout with pointer-consumption priority over gameplay callbacks. |
+| Audio | Working | `SoundMixer` supports Web Audio API buses (`master`, `sfx`, `music`), `AudioBuffer` preloading (`preload`), `playMusic`/`stopMusic`, `unlock()`, and fallback pooled `SoundChannel`s. Non-DOM environments are guarded. |
+| Collisions | Working | `CollisionBox` + `CollisionSets` (`layer`/`mask` bitmasks) + `CollisionSystem` (`SpatialHash` broad-phase, `onCollisionEnter`/`Stay`/`Exit`, `queryPoint`, `queryRect`, `raycast`). |
+| Input | Working | `Game.mount` maps CSS pointer coordinates to logical pixels; `InputManager` (`game.Input`) tracks named action bindings (`isActionPressed`, `isActionJustPressed`, `isActionJustReleased`) per fixed step. |
+| Timers, tweens, signals | Working | `TimerManager` (`game.Timers`), `TweenManager` (`game.Tweens` + `Easing`), and `Signal<T>` pause cleanly with `game.pause()`. |
+| Pathfinding & particles | Working | `GridPathfinder.findPath` (A* on 4/8-way grids) and pooled `ParticleEmitter`. |
+| Persistence & manifest | Working | `SaveManager` (versioned save slots with migrations and `localStorage`/memory adapter) and `AssetManifestLoader` (`0..1` progress). |
 | Debug displays | Working with limits | `showCollisions` draws active `CollisionBox` outlines in `GameViewport.drawElement`; `showPerfStats` renders an FPS/frame overlay in `Game.step`. |
 | Scenes and prefabs | Working with limits | `Scene`, `SceneManager` (`game.Scenes`), `PrefabRegistry`, and `SceneSerializer` provide isolated scene element registries, `onEnter`/`onExit` scene switching, `depthSort` mode, `type`/`parent` metadata, and versioned JSON serialize/deserialize with `v0 -> v1` migration. |
 | Local sample | Present | `examples/basic/index.html` runs offline using local `examples/basic/sprite.svg` and `dist/esm/index.js`. |
@@ -27,7 +32,11 @@ This is a code verified description of the repository at the November 2026 audit
 | `SceneManager` | `add`, `has`, `get`, `remove`, `switchTo`, `Current` |
 | `SceneSerializer`, `SCENE_SCHEMA_VERSION` | `serialize`, `deserialize`, `migrate` with versioned schema |
 | `GameElement`, `GameElementManager` | Abstract element callbacks; name based registry and iteration |
-| `GameViewport`, `ViewPortConfig` | Canvas attachment (`attachCanvas`/`detachCanvas`), context, clear, image and text drawing |
+| `Camera2D`, `Camera2DConfig`, `WorldRect` | Pan, zoom, rotation, bounds clamping, target follow, shake, `worldToScreen`/`screenToWorld`, `isVisible` |
+| `AnimationPlayer`, `AnimationClip` | Frame-based sprite animation state machine (`addClip`, `play`, `stop`, `update`, `onComplete`) |
+| `TileMap`, `TileMapConfig`, `TileLayer` | Orthogonal and isometric tile grids with chunked offscreen caching and camera culling |
+| `GameViewport`, `ViewPortConfig`, `TextBlockOptions` | Canvas attachment, `beginCamera`/`endCamera`, DPR scaling, `clientToLogical`, `worldToIso`/`isoToWorld`, `measureText`, `drawTextBlock`, drawing |
+| `UIManager`, `UINode`, `UIPanel`, `UILabel`, `UIButton`, `UIProgressBar`, `UIStack` | Retained in-canvas UI widgets, z-ordered hit testing, keyboard focus, and pointer consumption |
 | `SpriteManager`, `SpriteConfig`, `SpriteSource`, `SpriteLoadState` | Native image loading, `preload`, and sprite metadata registration |
 | `CollisionBox`, `CollisionSets` | Axis aligned box data and manual overlap query |
 | `SoundMixer`, `SoundChannel` | URL based audio and pooled HTML audio elements |
@@ -35,10 +44,9 @@ This is a code verified description of the repository at the November 2026 audit
 
 ## Known correctness and design risks
 
-1. Scene serialization schema, entity hierarchy, and prefabs are not yet implemented (tracked in P1.4).
-2. Collision events (enter/stay/exit), collision layers/masks, and spatial indexing are not yet implemented (tracked in P2.1).
-3. Audio buses, volume controls, and Web Audio decoding are not yet implemented (tracked in P2.2).
-4. Live browser E2E automation and GitHub Actions CI workflow are not yet configured.
+1. Live browser E2E automation (e.g. Playwright) is not yet configured; current tests run in Node with mocked DOM/Canvas/Audio globals.
+2. `package-lock.json` must be refreshed with `npm install` in an online environment before running `npm ci`.
+3. Visual scene/tilemap editor tooling (P2.3) is not yet implemented.
 
 ## Source of truth and status discipline
 

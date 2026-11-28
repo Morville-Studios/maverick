@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: [20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - name: Packed consumer check
+        run: |
+          TARBALL=$(npm pack --pack-destination /tmp)
+          mkdir -p /tmp/consumer && cd /tmp/consumer
+          npm init -y >/dev/null
+          npm install "/tmp/$TARBALL"
+          node -e "const p = require('game-reactor'); if (typeof p.Game !== 'function') process.exit(1)"
+          node --input-type=module -e "import { Game, Camera2D, UIButton, CollisionSystem } from 'game-reactor'; if (!Game || !Camera2D || !UIButton || !CollisionSystem) process.exit(1)"
