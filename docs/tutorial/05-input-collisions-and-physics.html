@@ -52,14 +52,34 @@
       <span class="badge intermediate">Intermediate &bull; Lesson 5</span>
       <h1>Input Actions &amp; Collision Systems</h1>
       <p class="lead">
-        Bind logical gameplay actions with <code>InputManager</code> and detect overlaps, layers,
-        <code>enter</code>/<code>stay</code>/<code>exit</code> events, and raycasts using <code>CollisionSystem</code>.
+        Games feel alive when players can control a character and objects actually bump into, block, or shoot each other.
+        Here you'll learn how Maverick turns raw key presses into clean gameplay actions and detects hits without slowing down.
       </p>
+
+      <div class="card-grid">
+        <div class="card">
+          <h3>Without Action Mapping &amp; Spatial Grids</h3>
+          <p>
+            Checking <code>if (key === 'ArrowRight' || key === 'd' || key === 'D')</code> everywhere makes key-rebinding
+            a nightmare. Worse, checking if every bullet hits every enemy one-by-one (<code>N × M</code> checks)
+            explodes into tens of thousands of math checks per frame as your game grows.
+          </p>
+        </div>
+        <div class="card">
+          <h3>Why Maverick Built <code>Input</code> &amp; <code>CollisionSystem</code></h3>
+          <p>
+            <code>InputManager</code> lets you bind multiple keys to one logical action like <code>'move_right'</code>.
+            <code>CollisionSystem</code> splits the map into a grid (so objects only check nearby neighbors), fires
+            <code>enter</code>/<code>stay</code>/<code>exit</code> events, and supports instant laser-like <code>raycast()</code> checks.
+          </p>
+        </div>
+      </div>
 
       <h2>1. Action-Mapped Input (<code>game.Input</code>)</h2>
       <p>
-        Bind multiple keys or mouse buttons to one logical action name. Query <code>isActionPressed</code>,
-        <code>isActionJustPressed</code>, and <code>isActionJustReleased</code> cleanly inside <code>onUpdate</code>.
+        Think of actions like a car's steering wheel and pedals: your gameplay code only asks <em>"is the player pressing <code>'attack'</code>?"</em>,
+        not which physical button they used. <code>isActionPressed</code> is true while held (walking), while
+        <code>isActionJustPressed</code> is true only on the first tick pressed (swinging a sword once per tap).
       </p>
 
       <pre><code>import { GameMouseButtons } from 'maverick';
@@ -77,6 +97,12 @@ if (this.Input.isActionJustPressed('attack')) {
 }</code></pre>
 
       <h2>2. Collision Layers, Events &amp; Spatial Queries</h2>
+      <p>
+        A <strong>CollisionBox</strong> is an invisible hitbox around your character. <strong>Layers &amp; masks</strong> act
+        like team jerseys—your player can pass through friendly coins while bumping into enemies.
+        A <strong>raycast</strong> is like shining a laser pointer in a straight line to see what it hits first,
+        and <code>queryRect()</code> acts like a radar sweep to find all enemies inside a box.
+      </p>
       <pre><code>import { CollisionBox, CollisionSets, CollisionSystem } from 'maverick';
 
 const LAYER_PLAYER = 0b001;
@@ -97,9 +123,24 @@ collisions.step(this.Elements.All);
 const hit = collisions.raycast(this.Elements.All, 100, 100, 1, 0, 300, LAYER_ENEMY);
 const nearby = collisions.queryRect(this.Elements.All, { x: 80, y: 80, width: 64, height: 64 }, LAYER_ENEMY);</code></pre>
 
+      <div class="demo-box">
+        <div class="demo-header">
+          <div class="demo-title"><span class="demo-dot"></span> Live Proof of Concept — <code>InputManager</code>, <code>CollisionSystem</code> &amp; <code>raycast()</code></div>
+          <div class="demo-controls">
+            <button type="button" class="demo-btn" id="btn-left">← Left</button>
+            <button type="button" class="demo-btn" id="btn-right">Right →</button>
+            <button type="button" class="demo-btn" id="btn-up">↑ Up</button>
+            <button type="button" class="demo-btn" id="btn-down">↓ Down</button>
+            <button type="button" class="demo-btn primary" id="btn-ray">Fire Raycast (Space)</button>
+          </div>
+        </div>
+        <div class="demo-canvas-wrap" id="game-root"></div>
+        <div class="demo-status" id="demo-log">Use WASD / Arrow Keys (or buttons above) to move the blue player box. Space fires a raycast right.</div>
+      </div>
+
       <div class="pager">
-        <a href="./04-camera-tilemaps-and-25d.html">â† Previous: Camera2D &amp; TileMaps</a>
-        <a href="./06-ui-text-audio-and-polish.html">Next: UI, Web Audio, Timers &amp; Save â†’</a>
+        <a href="./04-camera-tilemaps-and-25d.html">← Previous: Camera2D &amp; TileMaps</a>
+        <a href="./06-ui-text-audio-and-polish.html">Next: UI, Web Audio, Timers &amp; Save →</a>
       </div>
     </main>
   </div>
@@ -134,5 +175,154 @@ const nearby = collisions.queryRect(this.Elements.All, { x: 80, y: 80, width: 64
       <span>Hosted on Cloudflare Pages</span>
     </div>
   </footer>
+
+  <script type="module">
+    import { CollisionBox, CollisionSets, CollisionSystem, Game, GameElement } from './maverick.esm.js';
+
+    const statusEl = document.getElementById('demo-log');
+    const LAYER_PLAYER = 0b001;
+    const LAYER_ENEMY = 0b010;
+
+    const heldButtons = { left: false, right: false, up: false, down: false };
+
+    class BoxActor extends GameElement {
+      onUpdate() {}
+      onDraw(game) {
+        const ctx = game.Viewport.Canvas.getContext('2d');
+        const { x, y } = this.Config.pos;
+        const w = this.State.w ?? 28;
+        const h = this.State.h ?? 28;
+        ctx.fillStyle = this.State.hit ? '#fbbf24' : (this.State.color ?? '#38bdf8');
+        ctx.fillRect(x, y, w, h);
+        ctx.fillStyle = '#0f172a';
+        ctx.font = 'bold 10px system-ui, sans-serif';
+        ctx.fillText(this.Config.name, x + 3, y + 17);
+        game.Viewport.drawElement(this);
+      }
+    }
+
+    class CollisionDemoGame extends Game {
+      onReady() {
+        this.Input.bindAction('left', ['ArrowLeft', 'a', 'A']);
+        this.Input.bindAction('right', ['ArrowRight', 'd', 'D']);
+        this.Input.bindAction('up', ['ArrowUp', 'w', 'W']);
+        this.Input.bindAction('down', ['ArrowDown', 's', 'S']);
+        this.Input.bindAction('ray', [' ']);
+
+        this.collisions = new CollisionSystem(64);
+        this.lastRay = null;
+
+        this.player = new BoxActor(this.Logger, { name: 'HERO', pos: { x: 60, y: 105 }, zIndex: 2 }, { w: 32, h: 32, color: '#38bdf8', hit: false });
+        const pCol = new CollisionSets(LAYER_PLAYER, LAYER_ENEMY);
+        pCol.Active = true;
+        pCol.addBox(new CollisionBox(this.player, { xOffset: 0, yOffset: 0, width: 32, height: 32, color: '#38bdf8' }));
+        pCol.onCollisionEnter = (other) => {
+          this.player.State.hit = true;
+          statusEl.textContent = `onCollisionEnter -> ${other.Config.name}`;
+        };
+        pCol.onCollisionExit = (other) => {
+          this.player.State.hit = false;
+          statusEl.textContent = `onCollisionExit -> ${other.Config.name}`;
+        };
+        this.player.Config.collisions = pCol;
+        this.Elements.add(this.player);
+
+        const enemies = [
+          { name: 'ORC_1', x: 260, y: 70 },
+          { name: 'ORC_2', x: 380, y: 145 },
+          { name: 'BOSS', x: 470, y: 95 },
+        ];
+        enemies.forEach((e) => {
+          const el = new BoxActor(this.Logger, { name: e.name, pos: { x: e.x, y: e.y }, zIndex: 1 }, { w: 34, h: 34, color: '#f87171' });
+          const col = new CollisionSets(LAYER_ENEMY, LAYER_PLAYER);
+          col.Active = true;
+          col.addBox(new CollisionBox(el, { xOffset: 0, yOffset: 0, width: 34, height: 34, color: '#f87171' }));
+          el.Config.collisions = col;
+          this.Elements.add(el);
+        });
+      }
+
+      fireRaycast() {
+        if (!this.player || !this.collisions) return;
+        const ox = this.player.Config.pos.x + 32;
+        const oy = this.player.Config.pos.y + 16;
+        const hit = this.collisions.raycast(this.Elements.All, ox, oy, 1, 0, 420, LAYER_ENEMY);
+        const ex = hit ? ox + hit.distance : ox + 420;
+        this.lastRay = { ox, oy, ex, ttl: 0.35 };
+        statusEl.textContent = hit
+          ? `raycast() HIT ${hit.element.Config.name} at distance ${Math.round(hit.distance)}px`
+          : 'raycast() missed (no LAYER_ENEMY in path)';
+      }
+
+      onUpdate(dt) {
+        if (!this.player) return;
+        const speed = 170;
+        if (this.Input.isActionPressed('left') || heldButtons.left) this.player.Config.pos.x -= speed * dt;
+        if (this.Input.isActionPressed('right') || heldButtons.right) this.player.Config.pos.x += speed * dt;
+        if (this.Input.isActionPressed('up') || heldButtons.up) this.player.Config.pos.y -= speed * dt;
+        if (this.Input.isActionPressed('down') || heldButtons.down) this.player.Config.pos.y += speed * dt;
+
+        this.player.Config.pos.x = Math.max(8, Math.min(520, this.player.Config.pos.x));
+        this.player.Config.pos.y = Math.max(8, Math.min(200, this.player.Config.pos.y));
+
+        if (this.Input.isActionJustPressed('ray')) this.fireRaycast();
+        if (this.lastRay) {
+          this.lastRay.ttl -= dt;
+          if (this.lastRay.ttl <= 0) this.lastRay = null;
+        }
+
+        this.collisions.step(this.Elements.All);
+        this.nearbyCount = this.collisions.queryRect(
+          this.Elements.All,
+          { x: this.player.Config.pos.x - 45, y: this.player.Config.pos.y - 45, width: 122, height: 122 },
+          LAYER_ENEMY
+        ).length;
+      }
+
+      onDraw(dt) {
+        this.Viewport.clear();
+        const ctx = this.Viewport.Canvas.getContext('2d');
+        if (this.player) {
+          ctx.strokeStyle = 'rgba(56, 189, 248, 0.28)';
+          ctx.setLineDash([4, 4]);
+          ctx.strokeRect(this.player.Config.pos.x - 45, this.player.Config.pos.y - 45, 122, 122);
+          ctx.setLineDash([]);
+        }
+        this.Elements.redrawSorted(this, dt);
+        if (this.lastRay) {
+          ctx.strokeStyle = '#fde047';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(this.lastRay.ox, this.lastRay.oy);
+          ctx.lineTo(this.lastRay.ex, this.lastRay.oy);
+          ctx.stroke();
+        }
+        const font = { ...this.Fonts.get('default'), color: '#94a3b8', fontSize: 12 };
+        this.Viewport.drawText(`queryRect nearby enemies: ${this.nearbyCount ?? 0}`, { x: 14, y: 22 }, font);
+      }
+    }
+
+    const game = new CollisionDemoGame({
+      name: 'CollisionDemo',
+      viewport: { width: 560, height: 240, fps: 60, bgColor: '#0f172a', showCollisions: true, showPerfStats: true },
+    });
+    game.mount(document.getElementById('game-root'));
+
+    function bindHold(id, key) {
+      const btn = document.getElementById(id);
+      const on = () => { heldButtons[key] = true; };
+      const off = () => { heldButtons[key] = false; };
+      btn.addEventListener('mousedown', on);
+      btn.addEventListener('mouseup', off);
+      btn.addEventListener('mouseleave', off);
+      btn.addEventListener('touchstart', (e) => { e.preventDefault(); on(); });
+      btn.addEventListener('touchend', off);
+    }
+    bindHold('btn-left', 'left');
+    bindHold('btn-right', 'right');
+    bindHold('btn-up', 'up');
+    bindHold('btn-down', 'down');
+    document.getElementById('btn-ray').addEventListener('click', () => game.fireRaycast());
+  </script>
 </body>
 </html>

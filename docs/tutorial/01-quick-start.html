@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>1. Quick Start â€” Maverick Game Engine Wiki</title>
+  <title>1. Quick Start — Maverick Game Engine Wiki</title>
   <link rel="stylesheet" href="./styles.css" />
 </head>
 <body>
@@ -18,7 +18,7 @@
         <a href="./index.html#features">Features</a>
         <a class="active" href="./01-quick-start.html">Tutorials</a>
         <a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub</a>
-        <a class="header-cta" href="./01-quick-start.html">Start Building â†’</a>
+        <a class="header-cta" href="./01-quick-start.html">Start Building →</a>
       </nav>
     </div>
   </header>
@@ -50,21 +50,54 @@
     </aside>
 
     <main class="content">
-      <span class="badge beginner">Beginner â€¢ Lesson 1</span>
+      <span class="badge beginner">Beginner • Lesson 1</span>
       <h1>Overview &amp; Quick Start</h1>
       <p class="lead">
-        Maverick Game Engine is a pure TypeScript 2D and isometric 2.5D browser canvas game engine.
-        Zero React or UI framework lock-inâ€”just strongly-typed OOP classes, deterministic fixed-step simulation, and HTML5 Canvas 2D.
+        A web browser is built to display documents and buttons—not 60-frames-per-second video games.
+        Maverick gives you a blank digital painting board (an HTML5 <code>&lt;canvas&gt;</code>) and a heartbeat
+        (a game loop) so you can build 2D and 2.5D games without fighting browser quirks or UI frameworks like React.
       </p>
+
+      <div class="callout">
+        <strong>Think of it like a flipbook movie:</strong> A game is just a fast flipbook. Every 1/60th of a second,
+        Maverick does two jobs in order: first it calculates where everything moved (<code>onUpdate</code>),
+        and then it paints the new picture onto the screen (<code>onDraw</code>).
+      </div>
+
+      <div class="card-grid">
+        <div class="card">
+          <h3>Without a Game Engine</h3>
+          <p>
+            If you use raw browser timers like <code>setInterval</code> or <code>requestAnimationFrame</code> by hand,
+            a player on a 144Hz monitor runs twice as fast as someone on a 60Hz laptop. Switching browser tabs causes
+            huge time jumps that teleport characters through walls, blurry pixels appear on Retina screens, and leaving a page
+            leaks keyboard listeners.
+          </p>
+        </div>
+        <div class="card">
+          <h3>Why Maverick Built <code>Game</code></h3>
+          <p>
+            <code>Game</code> locks your game's math to a steady <strong>fixed-step clock</strong> (so gameplay speed is identical
+            on every monitor), automatically scales crisp pixels for high-DPI screens (<strong>DPR scaling</strong>),
+            caps lag spikes so characters don't teleport, and cleans up every listener when you call <code>unmount()</code>.
+          </p>
+        </div>
+      </div>
 
       <h2>1. Install</h2>
       <pre><code>npm install maverick</code></pre>
 
-      <h2>2. Your First Game</h2>
+      <h2>2. Your First Game &amp; The 4 Lifecycle Hooks</h2>
       <p>
-        Every game subclasses <code>Game</code> and implements lifecycle hooks:
-        <code>onReady()</code>, <code>onUpdate(timeDelta)</code>, <code>onDraw(timeDelta, perf)</code>, and <code>onDisengaged()</code>.
+        To make a game, you create a class that extends <code>Game</code>. Maverick calls four special methods
+        (called <strong>lifecycle hooks</strong>) at the exact right moments—just like a theater stage manager:
       </p>
+      <ul>
+        <li><code>onReady()</code> — <strong>Opening night:</strong> runs once when the canvas is mounted. Load images and spawn your player here.</li>
+        <li><code>onUpdate(timeDelta)</code> — <strong>Behind the scenes:</strong> runs every tick to move characters and check rules. <code>timeDelta</code> is the time passed in seconds (e.g. <code>0.0167</code>), so speed is measured in <em>pixels per second</em>, not frames.</li>
+        <li><code>onDraw(timeDelta, perf)</code> — <strong>On stage:</strong> wipes the old frame (<code>Viewport.clear()</code>) and paints the new one.</li>
+        <li><code>onDisengaged()</code> — <strong>Curtain call:</strong> runs when the game is unmounted so nothing keeps running in the background.</li>
+      </ul>
 
       <pre><code>import { Game, type SystemPerformance } from 'maverick';
 
@@ -105,6 +138,18 @@ if (root) {
         or <code>game.unmount()</code> to stop the loop, release DOM listeners, and remove any auto-created canvas.
       </div>
 
+      <div class="demo-box">
+        <div class="demo-header">
+          <div class="demo-title"><span class="demo-dot"></span> Live Proof of Concept — <code>HelloGame</code> Lifecycle</div>
+          <div class="demo-controls">
+            <button type="button" class="demo-btn primary" id="btn-pause">Pause</button>
+            <button type="button" class="demo-btn" id="btn-remount">Unmount &amp; Remount</button>
+          </div>
+        </div>
+        <div class="demo-canvas-wrap" id="game-root"></div>
+        <div class="demo-status" id="demo-log">Initializing Maverick Game...</div>
+      </div>
+
       <h2>3. Core Managers on <code>Game</code></h2>
       <table>
         <thead>
@@ -123,8 +168,8 @@ if (root) {
       </table>
 
       <div class="pager">
-        <a href="./index.html">â† Back to Welcome</a>
-        <a href="./02-elements-and-sprites.html">Next: Elements, Sprites &amp; Animation â†’</a>
+        <a href="./index.html">← Back to Welcome</a>
+        <a href="./02-elements-and-sprites.html">Next: Elements, Sprites &amp; Animation →</a>
       </div>
     </main>
   </div>
@@ -155,9 +200,98 @@ if (root) {
       </div>
     </div>
     <div class="footer-bottom">
-      <span>Maverick Game Engine v0.4.0 â€¢ MIT License</span>
+      <span>Maverick Game Engine v0.4.0 • MIT License</span>
       <span>Hosted on Cloudflare Pages</span>
     </div>
   </footer>
+
+  <script type="module">
+    import { Game } from './maverick.esm.js';
+
+    const root = document.getElementById('game-root');
+    const logEl = document.getElementById('demo-log');
+    const pauseBtn = document.getElementById('btn-pause');
+    const remountBtn = document.getElementById('btn-remount');
+
+    const logs = [];
+    function pushLog(msg) {
+      logs.push(`[${new Date().toLocaleTimeString()}] ${msg}`);
+      if (logs.length > 5) logs.shift();
+      logEl.textContent = logs.join('\n');
+    }
+
+    class HelloGame extends Game {
+      constructor(cfg) {
+        super(cfg);
+        this.t = 0;
+      }
+
+      onReady() {
+        pushLog('onReady(): HelloGame mounted and running.');
+      }
+
+      onDisengaged() {
+        pushLog('onDisengaged(): Loop stopped and resources released.');
+      }
+
+      onUpdate(timeDelta) {
+        this.t += timeDelta;
+      }
+
+      onDraw(_timeDelta, perf) {
+        this.Viewport.clear();
+        const ctx = this.Viewport.Canvas.getContext('2d');
+        const cx = 280 + Math.cos(this.t * 2.2) * 140;
+        const cy = 175 + Math.sin(this.t * 3.1) * 55;
+
+        // Subtle grid
+        ctx.strokeStyle = 'rgba(56, 189, 248, 0.1)';
+        ctx.lineWidth = 1;
+        for (let x = 0; x <= 560; x += 40) {
+          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 280); ctx.stroke();
+        }
+        for (let y = 0; y <= 280; y += 40) {
+          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(560, y); ctx.stroke();
+        }
+
+        // Moving orb driven by fixed-step onUpdate(timeDelta)
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+        ctx.beginPath(); ctx.arc(cx, cy, 24, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath(); ctx.arc(cx, cy, 12, 0, Math.PI * 2); ctx.fill();
+
+        const font = { ...this.Fonts.get('default'), color: '#f8fafc', fontSize: 18 };
+        this.Viewport.drawText(`Hello Maverick (${perf.fps} FPS)`, { x: 24, y: 42 }, font);
+        const subFont = { ...this.Fonts.get('default'), color: '#94a3b8', fontSize: 13 };
+        this.Viewport.drawText(`Elapsed sim time: ${this.t.toFixed(2)}s`, { x: 24, y: 66 }, subFont);
+      }
+    }
+
+    function createAndMount() {
+      const g = new HelloGame({
+        name: 'HelloWorld',
+        viewport: { width: 560, height: 280, fps: 60, bgColor: '#0f172a', showPerfStats: true },
+      });
+      g.mount(root);
+      return g;
+    }
+
+    let game = createAndMount();
+    let paused = false;
+
+    pauseBtn.addEventListener('click', () => {
+      game.pause();
+      paused = !paused;
+      pauseBtn.textContent = paused ? 'Resume' : 'Pause';
+      pushLog(paused ? 'game.pause(): Simulation paused.' : 'game.pause(): Simulation resumed.');
+    });
+
+    remountBtn.addEventListener('click', () => {
+      game.unmount();
+      paused = false;
+      pauseBtn.textContent = 'Pause';
+      game = createAndMount();
+    });
+  </script>
 </body>
 </html>

@@ -1,0 +1,4044 @@
+/** 2D world camera supporting pan, zoom, rotation, bounds clamping, target follow, shake, and frustum culling. */
+var Camera2D = /** @class */ (function () {
+    /**
+     * Creates a 2D camera.
+     * @param config - Viewport size and initial camera transform settings.
+     */
+    function Camera2D(config) {
+        var _a, _b, _c, _d, _e;
+        this._shakeIntensity = 0;
+        this._shakeRemaining = 0;
+        this._shakeOffset = { x: 0, y: 0 };
+        this.viewportWidth = config.viewportWidth;
+        this.viewportHeight = config.viewportHeight;
+        this.x = (_a = config.x) !== null && _a !== void 0 ? _a : config.viewportWidth / 2;
+        this.y = (_b = config.y) !== null && _b !== void 0 ? _b : config.viewportHeight / 2;
+        this.zoom = Math.max(0.01, (_c = config.zoom) !== null && _c !== void 0 ? _c : 1);
+        this.rotation = (_d = config.rotation) !== null && _d !== void 0 ? _d : 0;
+        this.bounds = config.bounds;
+        this.followLerp = Math.min(1, Math.max(0, (_e = config.followLerp) !== null && _e !== void 0 ? _e : 1));
+        this.clampToBounds();
+    }
+    Object.defineProperty(Camera2D.prototype, "ShakeOffset", {
+        /** Current screen-shake offset in world pixels. */
+        get: function () {
+            return this._shakeOffset;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    /**
+     * Triggers a timed camera shake effect.
+     * @param intensity - Maximum shake amplitude in world pixels.
+     * @param durationSeconds - Shake duration in seconds.
+     */
+    Camera2D.prototype.shake = function (intensity, durationSeconds) {
+        this._shakeIntensity = Math.max(0, intensity);
+        this._shakeRemaining = Math.max(0, durationSeconds);
+    };
+    /**
+     * Updates target-following, bounds clamping, and active shake timers.
+     * @param timeDelta - Simulation step duration in seconds.
+     */
+    Camera2D.prototype.update = function (timeDelta) {
+        var _a, _b, _c, _d;
+        if (this.followTarget) {
+            var targetX = (_b = (_a = this.followTarget.Config.pos) === null || _a === void 0 ? void 0 : _a.x) !== null && _b !== void 0 ? _b : 0;
+            var targetY = (_d = (_c = this.followTarget.Config.pos) === null || _c === void 0 ? void 0 : _c.y) !== null && _d !== void 0 ? _d : 0;
+            var t = this.followLerp >= 1 ? 1 : 1 - Math.pow(1 - this.followLerp, Math.max(1, timeDelta * 60));
+            this.x += (targetX - this.x) * t;
+            this.y += (targetY - this.y) * t;
+        }
+        this.clampToBounds();
+        if (this._shakeRemaining > 0) {
+            this._shakeRemaining = Math.max(0, this._shakeRemaining - timeDelta);
+            if (this._shakeRemaining === 0) {
+                this._shakeOffset = { x: 0, y: 0 };
+            }
+            else {
+                this._shakeOffset = {
+                    x: (Math.random() * 2 - 1) * this._shakeIntensity,
+                    y: (Math.random() * 2 - 1) * this._shakeIntensity,
+                };
+            }
+        }
+    };
+    /** Clamps camera center so the visible view stays inside `bounds` (when configured). */
+    Camera2D.prototype.clampToBounds = function () {
+        if (!this.bounds) {
+            return;
+        }
+        var halfW = this.viewportWidth / (2 * this.zoom);
+        var halfH = this.viewportHeight / (2 * this.zoom);
+        var minX = this.bounds.x + halfW;
+        var maxX = this.bounds.x + this.bounds.width - halfW;
+        var minY = this.bounds.y + halfH;
+        var maxY = this.bounds.y + this.bounds.height - halfH;
+        if (minX <= maxX) {
+            this.x = Math.min(maxX, Math.max(minX, this.x));
+        }
+        else {
+            this.x = this.bounds.x + this.bounds.width / 2;
+        }
+        if (minY <= maxY) {
+            this.y = Math.min(maxY, Math.max(minY, this.y));
+        }
+        else {
+            this.y = this.bounds.y + this.bounds.height / 2;
+        }
+    };
+    /**
+     * Converts a world-space coordinate into logical screen/canvas pixels.
+     * @param world - World-space coordinate.
+     */
+    Camera2D.prototype.worldToScreen = function (world) {
+        var dx = world.x - (this.x + this._shakeOffset.x);
+        var dy = world.y - (this.y + this._shakeOffset.y);
+        var cos = Math.cos(this.rotation);
+        var sin = Math.sin(this.rotation);
+        var rx = dx * cos - dy * sin;
+        var ry = dx * sin + dy * cos;
+        return {
+            x: rx * this.zoom + this.viewportWidth / 2,
+            y: ry * this.zoom + this.viewportHeight / 2,
+        };
+    };
+    /**
+     * Converts a logical screen/canvas pixel coordinate into world space.
+     * @param screen - Screen-space coordinate in logical pixels.
+     */
+    Camera2D.prototype.screenToWorld = function (screen) {
+        var sx = (screen.x - this.viewportWidth / 2) / this.zoom;
+        var sy = (screen.y - this.viewportHeight / 2) / this.zoom;
+        var cos = Math.cos(-this.rotation);
+        var sin = Math.sin(-this.rotation);
+        return {
+            x: sx * cos - sy * sin + (this.x + this._shakeOffset.x),
+            y: sx * sin + sy * cos + (this.y + this._shakeOffset.y),
+        };
+    };
+    /**
+     * Returns `true` if a world-space rectangle overlaps the camera's visible axis-aligned view.
+     * @param rect - World-space bounding rectangle.
+     */
+    Camera2D.prototype.isVisible = function (rect) {
+        var halfW = this.viewportWidth / (2 * this.zoom);
+        var halfH = this.viewportHeight / (2 * this.zoom);
+        var viewLeft = this.x - halfW;
+        var viewRight = this.x + halfW;
+        var viewTop = this.y - halfH;
+        var viewBottom = this.y + halfH;
+        return (rect.x <= viewRight &&
+            rect.x + rect.width >= viewLeft &&
+            rect.y <= viewBottom &&
+            rect.y + rect.height >= viewTop);
+    };
+    return Camera2D;
+}());
+
+/******************************************************************************
+Copyright (c) Microsoft Corporation.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY
+AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
+OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+PERFORMANCE OF THIS SOFTWARE.
+***************************************************************************** */
+/* global Reflect, Promise */
+
+var extendStatics = function(d, b) {
+    extendStatics = Object.setPrototypeOf ||
+        ({ __proto__: [] } instanceof Array && function (d, b) { d.__proto__ = b; }) ||
+        function (d, b) { for (var p in b) if (Object.prototype.hasOwnProperty.call(b, p)) d[p] = b[p]; };
+    return extendStatics(d, b);
+};
+
+function __extends(d, b) {
+    if (typeof b !== "function" && b !== null)
+        throw new TypeError("Class extends value " + String(b) + " is not a constructor or null");
+    extendStatics(d, b);
+    function __() { this.constructor = d; }
+    d.prototype = b === null ? Object.create(b) : (__.prototype = b.prototype, new __());
+}
+
+var __assign = function() {
+    __assign = Object.assign || function __assign(t) {
+        for (var s, i = 1, n = arguments.length; i < n; i++) {
+            s = arguments[i];
+            for (var p in s) if (Object.prototype.hasOwnProperty.call(s, p)) t[p] = s[p];
+        }
+        return t;
+    };
+    return __assign.apply(this, arguments);
+};
+
+function __awaiter(thisArg, _arguments, P, generator) {
+    function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
+    return new (P || (P = Promise))(function (resolve, reject) {
+        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
+        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
+        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
+        step((generator = generator.apply(thisArg, _arguments || [])).next());
+    });
+}
+
+function __generator(thisArg, body) {
+    var _ = { label: 0, sent: function() { if (t[0] & 1) throw t[1]; return t[1]; }, trys: [], ops: [] }, f, y, t, g;
+    return g = { next: verb(0), "throw": verb(1), "return": verb(2) }, typeof Symbol === "function" && (g[Symbol.iterator] = function() { return this; }), g;
+    function verb(n) { return function (v) { return step([n, v]); }; }
+    function step(op) {
+        if (f) throw new TypeError("Generator is already executing.");
+        while (g && (g = 0, op[0] && (_ = 0)), _) try {
+            if (f = 1, y && (t = op[0] & 2 ? y["return"] : op[0] ? y["throw"] || ((t = y["return"]) && t.call(y), 0) : y.next) && !(t = t.call(y, op[1])).done) return t;
+            if (y = 0, t) op = [op[0] & 2, t.value];
+            switch (op[0]) {
+                case 0: case 1: t = op; break;
+                case 4: _.label++; return { value: op[1], done: false };
+                case 5: _.label++; y = op[1]; op = [0]; continue;
+                case 7: op = _.ops.pop(); _.trys.pop(); continue;
+                default:
+                    if (!(t = _.trys, t = t.length > 0 && t[t.length - 1]) && (op[0] === 6 || op[0] === 2)) { _ = 0; continue; }
+                    if (op[0] === 3 && (!t || (op[1] > t[0] && op[1] < t[3]))) { _.label = op[1]; break; }
+                    if (op[0] === 6 && _.label < t[1]) { _.label = t[1]; t = op; break; }
+                    if (t && _.label < t[2]) { _.label = t[2]; _.ops.push(op); break; }
+                    if (t[2]) _.ops.pop();
+                    _.trys.pop(); continue;
+            }
+            op = body.call(thisArg, _);
+        } catch (e) { op = [6, e]; y = 0; } finally { f = t = 0; }
+        if (op[0] & 5) throw op[1]; return { value: op[0] ? op[1] : void 0, done: true };
+    }
+}
+
+function __spreadArray(to, from, pack) {
+    if (pack || arguments.length === 2) for (var i = 0, l = from.length, ar; i < l; i++) {
+        if (ar || !(i in from)) {
+            if (!ar) ar = Array.prototype.slice.call(from, 0, i);
+            ar[i] = from[i];
+        }
+    }
+    return to.concat(ar || Array.prototype.slice.call(from));
+}
+
+var DEFAULT_CONFIG$5 = {
+    xOffset: 0,
+    yOffset: 0,
+    width: 10,
+    height: 10,
+    color: '#0f0',
+};
+/** Axis-aligned bounding box whose world coordinates track its owning `GameElement`. */
+var CollisionBox = /** @class */ (function () {
+    /**
+     * Creates a collision box bound to a `GameElement`.
+     * @param element - Owning element.
+     * @param config - Box offsets, dimensions, and debug color.
+     */
+    function CollisionBox(element, config) {
+        this.element = element;
+        this.config = __assign(__assign({}, DEFAULT_CONFIG$5), config);
+    }
+    Object.defineProperty(CollisionBox.prototype, "XOffset", {
+        /** Horizontal offset from the element's origin in logical pixels. */
+        get: function () {
+            return this.config.xOffset;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(CollisionBox.prototype, "Color", {
+        /** Debug outline stroke color. */
+        get: function () {
+            return this.config.color;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(CollisionBox.prototype, "YOffset", {
+        /** Vertical offset from the element's origin in logical pixels. */
+        get: function () {
+            return this.config.yOffset;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(CollisionBox.prototype, "Height", {
+        /** Box height in logical pixels. */
+        get: function () {
+            return this.config.height;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(CollisionBox.prototype, "Width", {
+        /** Box width in logical pixels. */
+        get: function () {
+            return this.config.width;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(CollisionBox.prototype, "XPos", {
+        /** Left edge X coordinate in world/canvas space. */
+        get: function () {
+            var _a, _b;
+            return ((_b = (_a = this.element.Config.pos) === null || _a === void 0 ? void 0 : _a.x) !== null && _b !== void 0 ? _b : 0) + this.config.xOffset;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(CollisionBox.prototype, "X2Pos", {
+        /** Right edge X coordinate in world/canvas space. */
+        get: function () {
+            var _a, _b;
+            return ((_b = (_a = this.element.Config.pos) === null || _a === void 0 ? void 0 : _a.x) !== null && _b !== void 0 ? _b : 0) + this.config.xOffset + this.config.width;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(CollisionBox.prototype, "YPos", {
+        /** Top edge Y coordinate in world/canvas space. */
+        get: function () {
+            var _a, _b;
+            return ((_b = (_a = this.element.Config.pos) === null || _a === void 0 ? void 0 : _a.y) !== null && _b !== void 0 ? _b : 0) + this.config.yOffset;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(CollisionBox.prototype, "Y2Pos", {
+        /** Bottom edge Y coordinate in world/canvas space. */
+        get: function () {
+            var _a, _b;
+            return ((_b = (_a = this.element.Config.pos) === null || _a === void 0 ? void 0 : _a.y) !== null && _b !== void 0 ? _b : 0) + this.config.yOffset + this.config.height;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    return CollisionBox;
+}());
+
+function boxesOverlap(a, b) {
+    return (a.XPos <= b.X2Pos &&
+        a.X2Pos >= b.XPos &&
+        a.YPos <= b.Y2Pos &&
+        a.Y2Pos >= b.YPos);
+}
+/** Collection of `CollisionBox` instances attached to a `GameElement` with bitmask layer/mask filtering. */
+var CollisionSets = /** @class */ (function () {
+    /** Creates an inactive, empty collision set on layer `1` matching all layers. */
+    function CollisionSets(layer, mask) {
+        if (layer === void 0) { layer = 1; }
+        if (mask === void 0) { mask = 0xffffffff; }
+        this.boxes = [];
+        this.isActive = false;
+        this.layer = layer;
+        this.mask = mask;
+    }
+    Object.defineProperty(CollisionSets.prototype, "Active", {
+        /** Whether this collision set participates in collision checks. */
+        get: function () {
+            return this.isActive;
+        },
+        /** Enables or disables collision checks for this set. */
+        set: function (val) {
+            this.isActive = val;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(CollisionSets.prototype, "Boxes", {
+        /** Registered `CollisionBox` instances in this set. */
+        get: function () {
+            return this.boxes;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    /**
+     * Appends a `CollisionBox` to this collision set.
+     * @param cbox - Collision box to add.
+     */
+    CollisionSets.prototype.addBox = function (cbox) {
+        this.boxes.push(cbox);
+    };
+    /** Returns `true` if `this` and `other` have compatible `layer`/`mask` bitmasks. */
+    CollisionSets.prototype.canCollideWith = function (other) {
+        return (this.layer & other.mask) !== 0 && (other.layer & this.mask) !== 0;
+    };
+    /**
+     * Checks whether any box in this set overlaps any box on `element2` using AABB intersection
+     * and bitmask filtering. Returns `false` if either set has `Active === false`.
+     * @param element2 - Target element to test against.
+     */
+    CollisionSets.prototype.collidesWithElement = function (element2) {
+        var other = element2.Config.collisions;
+        if (!this.isActive || !(other === null || other === void 0 ? void 0 : other.Active) || !this.canCollideWith(other)) {
+            return false;
+        }
+        var otherBoxes = other.Boxes;
+        for (var i = 0; i < this.boxes.length; i++) {
+            for (var j = 0; j < otherBoxes.length; j++) {
+                if (boxesOverlap(this.boxes[i], otherBoxes[j])) {
+                    return true;
+                }
+            }
+        }
+        return false;
+    };
+    return CollisionSets;
+}());
+
+/** Uniform-grid spatial hash for fast broad-phase AABB queries. */
+var SpatialHash = /** @class */ (function () {
+    /**
+     * Creates a spatial hash with uniform square cells.
+     * @param cellSize - Cell width/height in logical pixels (default `64`).
+     */
+    function SpatialHash(cellSize) {
+        if (cellSize === void 0) { cellSize = 64; }
+        this._cells = new Map();
+        this._cellSize = Math.max(8, cellSize);
+    }
+    SpatialHash.prototype.clear = function () {
+        this._cells.clear();
+    };
+    /** Inserts an element's active `CollisionBox` bounds into overlapping grid cells. */
+    SpatialHash.prototype.insert = function (element) {
+        var col = element.Config.collisions;
+        if (!(col === null || col === void 0 ? void 0 : col.Active))
+            return;
+        for (var i = 0; i < col.Boxes.length; i += 1) {
+            var b = col.Boxes[i];
+            var minX = Math.floor(b.XPos / this._cellSize);
+            var maxX = Math.floor(b.X2Pos / this._cellSize);
+            var minY = Math.floor(b.YPos / this._cellSize);
+            var maxY = Math.floor(b.Y2Pos / this._cellSize);
+            for (var cy = minY; cy <= maxY; cy += 1) {
+                for (var cx = minX; cx <= maxX; cx += 1) {
+                    var key = "".concat(cx, ",").concat(cy);
+                    var bucket = this._cells.get(key);
+                    if (!bucket) {
+                        bucket = new Set();
+                        this._cells.set(key, bucket);
+                    }
+                    bucket.add(element);
+                }
+            }
+        }
+    };
+    /** Returns unique candidate elements intersecting `rect`. */
+    SpatialHash.prototype.queryRect = function (rect) {
+        var minX = Math.floor(rect.x / this._cellSize);
+        var maxX = Math.floor((rect.x + rect.width) / this._cellSize);
+        var minY = Math.floor(rect.y / this._cellSize);
+        var maxY = Math.floor((rect.y + rect.height) / this._cellSize);
+        var result = new Set();
+        for (var cy = minY; cy <= maxY; cy += 1) {
+            for (var cx = minX; cx <= maxX; cx += 1) {
+                var bucket = this._cells.get("".concat(cx, ",").concat(cy));
+                if (bucket) {
+                    var items = Array.from(bucket);
+                    for (var i = 0; i < items.length; i += 1) {
+                        result.add(items[i]);
+                    }
+                }
+            }
+        }
+        return Array.from(result);
+    };
+    return SpatialHash;
+}());
+/** Broad-phase + narrow-phase collision system dispatching `enter`, `stay`, and `exit` events. */
+var CollisionSystem = /** @class */ (function () {
+    function CollisionSystem(cellSize) {
+        if (cellSize === void 0) { cellSize = 64; }
+        this._activePairs = new Map();
+        this._spatial = new SpatialHash(cellSize);
+    }
+    CollisionSystem.prototype.pairKey = function (a, b) {
+        return a.Config.name < b.Config.name
+            ? "".concat(a.Config.name, "\0").concat(b.Config.name)
+            : "".concat(b.Config.name, "\0").concat(a.Config.name);
+    };
+    /**
+     * Evaluates all active `elements` and dispatches `onCollisionEnter`, `onCollisionStay`,
+     * and `onCollisionExit` callbacks.
+     */
+    CollisionSystem.prototype.step = function (elements) {
+        var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m;
+        this._spatial.clear();
+        for (var i = 0; i < elements.length; i += 1) {
+            this._spatial.insert(elements[i]);
+        }
+        var nextPairs = new Map();
+        var checked = new Set();
+        for (var i = 0; i < elements.length; i += 1) {
+            var a = elements[i];
+            var colA = a.Config.collisions;
+            if (!(colA === null || colA === void 0 ? void 0 : colA.Active) || colA.Boxes.length === 0)
+                continue;
+            for (var bIdx = 0; bIdx < colA.Boxes.length; bIdx += 1) {
+                var bx = colA.Boxes[bIdx];
+                var candidates = this._spatial.queryRect({
+                    x: bx.XPos,
+                    y: bx.YPos,
+                    width: bx.Width,
+                    height: bx.Height,
+                });
+                for (var c = 0; c < candidates.length; c += 1) {
+                    var b = candidates[c];
+                    if (a === b)
+                        continue;
+                    var key = this.pairKey(a, b);
+                    if (checked.has(key))
+                        continue;
+                    checked.add(key);
+                    if (colA.collidesWithElement(b)) {
+                        nextPairs.set(key, [a, b]);
+                        if (this._activePairs.has(key)) {
+                            (_b = (_a = a.Config.collisions) === null || _a === void 0 ? void 0 : _a.onCollisionStay) === null || _b === void 0 ? void 0 : _b.call(_a, b);
+                            (_d = (_c = b.Config.collisions) === null || _c === void 0 ? void 0 : _c.onCollisionStay) === null || _d === void 0 ? void 0 : _d.call(_c, a);
+                        }
+                        else {
+                            (_f = (_e = a.Config.collisions) === null || _e === void 0 ? void 0 : _e.onCollisionEnter) === null || _f === void 0 ? void 0 : _f.call(_e, b);
+                            (_h = (_g = b.Config.collisions) === null || _g === void 0 ? void 0 : _g.onCollisionEnter) === null || _h === void 0 ? void 0 : _h.call(_g, a);
+                        }
+                    }
+                }
+            }
+        }
+        var prevKeys = Array.from(this._activePairs.keys());
+        for (var i = 0; i < prevKeys.length; i += 1) {
+            var key = prevKeys[i];
+            if (!nextPairs.has(key)) {
+                var pair = this._activePairs.get(key);
+                (_k = (_j = pair[0].Config.collisions) === null || _j === void 0 ? void 0 : _j.onCollisionExit) === null || _k === void 0 ? void 0 : _k.call(_j, pair[1]);
+                (_m = (_l = pair[1].Config.collisions) === null || _l === void 0 ? void 0 : _l.onCollisionExit) === null || _m === void 0 ? void 0 : _m.call(_l, pair[0]);
+            }
+        }
+        this._activePairs = nextPairs;
+    };
+    /** Returns all active elements whose boxes contain point `(x, y)` matching `mask`. */
+    CollisionSystem.prototype.queryPoint = function (elements, x, y, mask) {
+        if (mask === void 0) { mask = 0xffffffff; }
+        var hits = [];
+        for (var i = 0; i < elements.length; i += 1) {
+            var el = elements[i];
+            var col = el.Config.collisions;
+            if (!(col === null || col === void 0 ? void 0 : col.Active) || (col.layer & mask) === 0)
+                continue;
+            for (var j = 0; j < col.Boxes.length; j += 1) {
+                var b = col.Boxes[j];
+                if (x >= b.XPos && x <= b.X2Pos && y >= b.YPos && y <= b.Y2Pos) {
+                    hits.push(el);
+                    break;
+                }
+            }
+        }
+        return hits;
+    };
+    /** Returns all active elements whose boxes overlap `rect` matching `mask`. */
+    CollisionSystem.prototype.queryRect = function (elements, rect, mask) {
+        if (mask === void 0) { mask = 0xffffffff; }
+        var hits = [];
+        var rx2 = rect.x + rect.width;
+        var ry2 = rect.y + rect.height;
+        for (var i = 0; i < elements.length; i += 1) {
+            var el = elements[i];
+            var col = el.Config.collisions;
+            if (!(col === null || col === void 0 ? void 0 : col.Active) || (col.layer & mask) === 0)
+                continue;
+            for (var j = 0; j < col.Boxes.length; j += 1) {
+                var b = col.Boxes[j];
+                if (b.XPos <= rx2 && b.X2Pos >= rect.x && b.YPos <= ry2 && b.Y2Pos >= rect.y) {
+                    hits.push(el);
+                    break;
+                }
+            }
+        }
+        return hits;
+    };
+    /** Casts a ray from `(originX, originY)` along `(dirX, dirY)` up to `maxDistance` and returns the closest hit. */
+    CollisionSystem.prototype.raycast = function (elements, originX, originY, dirX, dirY, maxDistance, mask) {
+        if (mask === void 0) { mask = 0xffffffff; }
+        var len = Math.hypot(dirX, dirY);
+        if (len === 0)
+            return null;
+        var dx = dirX / len;
+        var dy = dirY / len;
+        var closest = null;
+        for (var i = 0; i < elements.length; i += 1) {
+            var el = elements[i];
+            var col = el.Config.collisions;
+            if (!(col === null || col === void 0 ? void 0 : col.Active) || (col.layer & mask) === 0)
+                continue;
+            for (var j = 0; j < col.Boxes.length; j += 1) {
+                var b = col.Boxes[j];
+                var t = this.rayIntersectsAABB(originX, originY, dx, dy, b.XPos, b.YPos, b.X2Pos, b.Y2Pos);
+                if (t !== null && t >= 0 && t <= maxDistance) {
+                    if (!closest || t < closest.distance) {
+                        closest = {
+                            element: el,
+                            distance: t,
+                            x: originX + dx * t,
+                            y: originY + dy * t,
+                        };
+                    }
+                }
+            }
+        }
+        return closest;
+    };
+    CollisionSystem.prototype.rayIntersectsAABB = function (ox, oy, dx, dy, minX, minY, maxX, maxY) {
+        var tmin = -Infinity;
+        var tmax = Infinity;
+        if (dx !== 0) {
+            var tx1 = (minX - ox) / dx;
+            var tx2 = (maxX - ox) / dx;
+            tmin = Math.max(tmin, Math.min(tx1, tx2));
+            tmax = Math.min(tmax, Math.max(tx1, tx2));
+        }
+        else if (ox < minX || ox > maxX) {
+            return null;
+        }
+        if (dy !== 0) {
+            var ty1 = (minY - oy) / dy;
+            var ty2 = (maxY - oy) / dy;
+            tmin = Math.max(tmin, Math.min(ty1, ty2));
+            tmax = Math.min(tmax, Math.max(ty1, ty2));
+        }
+        else if (oy < minY || oy > maxY) {
+            return null;
+        }
+        if (tmax >= Math.max(0, tmin)) {
+            return tmin >= 0 ? tmin : 0;
+        }
+        return null;
+    };
+    return CollisionSystem;
+}());
+
+var DEFAULT_CONFIG$4 = {
+    showCollisions: false,
+    showPerfStats: false,
+    fps: 60,
+    width: 360,
+    height: 270,
+};
+/** Converts 2D/2.5D world grid coordinates to isometric screen coordinates. */
+function worldToIso(x, y, z, tile) {
+    if (z === void 0) { z = 0; }
+    if (tile === void 0) { tile = { tileWidth: 64, tileHeight: 32 }; }
+    return {
+        x: (x - y) * (tile.tileWidth / 2),
+        y: (x + y) * (tile.tileHeight / 2) - z,
+    };
+}
+/** Converts isometric screen coordinates back to 2D world grid coordinates (at z = 0). */
+function isoToWorld(screenX, screenY, tile) {
+    if (tile === void 0) { tile = { tileWidth: 64, tileHeight: 32 }; }
+    var halfW = tile.tileWidth / 2;
+    var halfH = tile.tileHeight / 2;
+    return {
+        x: (screenX / halfW + screenY / halfH) / 2,
+        y: (screenY / halfH - screenX / halfW) / 2,
+    };
+}
+/** Manages the HTML `<canvas>` 2D rendering context, DPR scaling, coordinate mapping, and drawing primitives. */
+var GameViewport = /** @class */ (function () {
+    /**
+     * Creates a viewport bound to a `SpriteManager` and configuration.
+     * @param sprites - Sprite manager used by `drawElement`.
+     * @param logger - Game logger instance.
+     * @param config - Logical dimensions, FPS, DPR, background color, and debug flags.
+     */
+    function GameViewport(sprites, logger, config) {
+        if (config === void 0) { config = DEFAULT_CONFIG$4; }
+        var _a;
+        this._id = Math.round(Math.random() * 1000);
+        this._config = __assign(__assign({}, DEFAULT_CONFIG$4), config);
+        this._canvas = null;
+        this._canvas2DCtx = null;
+        this._logger = logger;
+        this._sprites = sprites;
+        this._dpr = (_a = this._config.dpr) !== null && _a !== void 0 ? _a : (typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1);
+        this._logger.debug("GameViewport id#".concat(this._id, " created"));
+    }
+    Object.defineProperty(GameViewport.prototype, "Config", {
+        /** Viewport configuration (logical dimensions, FPS, DPR, debug flags). */
+        get: function () {
+            return this._config;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(GameViewport.prototype, "DevicePixelRatio", {
+        /** Active device pixel ratio applied to the canvas backing store. */
+        get: function () {
+            return this._dpr;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(GameViewport.prototype, "Canvas", {
+        /** Currently attached `<canvas>` element, or `null` when detached. */
+        get: function () {
+            return this._canvas;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    /**
+     * Attaches a `<canvas>` element, sizes its backing store for DPR, and configures the 2D transform.
+     * @param canvas - Target HTML canvas element.
+     */
+    GameViewport.prototype.attachCanvas = function (canvas) {
+        var _a, _b, _c;
+        this._canvas = canvas;
+        var logicalWidth = (_a = this._config.width) !== null && _a !== void 0 ? _a : (canvas.width || 360);
+        var logicalHeight = (_b = this._config.height) !== null && _b !== void 0 ? _b : (canvas.height || 270);
+        this._dpr = (_c = this._config.dpr) !== null && _c !== void 0 ? _c : (typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1);
+        canvas.width = Math.round(logicalWidth * this._dpr);
+        canvas.height = Math.round(logicalHeight * this._dpr);
+        this._canvas2DCtx = canvas.getContext('2d');
+        if (this._canvas2DCtx && typeof this._canvas2DCtx.setTransform === 'function') {
+            this._canvas2DCtx.setTransform(this._dpr, 0, 0, this._dpr, 0, 0);
+        }
+        this._logger.debug("Canvas attached to GameViewport id#".concat(this._id));
+    };
+    /** Detaches the current `<canvas>` and releases its 2D context reference. */
+    GameViewport.prototype.detachCanvas = function () {
+        this._canvas = null;
+        this._canvas2DCtx = null;
+        this._logger.debug("Canvas detached from GameViewport id#".concat(this._id));
+    };
+    Object.defineProperty(GameViewport.prototype, "Canvas2DContext", {
+        /**
+         * Returns the active `CanvasRenderingContext2D`.
+         * @throws Error if no canvas is attached or 2D context acquisition fails.
+         */
+        get: function () {
+            if (this._canvas && !this._canvas2DCtx) {
+                this._canvas2DCtx = this._canvas.getContext('2d');
+            }
+            if (!this._canvas2DCtx) {
+                throw new Error('Canvas context being accessed but is not available.');
+            }
+            return this._canvas2DCtx;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    /** Clears the logical viewport and fills it with `Config.bgColor`. */
+    GameViewport.prototype.clear = function () {
+        var ctx = this.Canvas2DContext;
+        if (typeof ctx.setTransform === 'function') {
+            ctx.setTransform(this._dpr, 0, 0, this._dpr, 0, 0);
+        }
+        var width = this._config.width || 0;
+        var height = this._config.height || 0;
+        ctx.clearRect(0, 0, width, height);
+        ctx.fillStyle = this._config.bgColor || 'blue';
+        ctx.fillRect(0, 0, width, height);
+    };
+    /**
+     * Pushes a `Camera2D` world-to-screen transform onto the 2D context stack.
+     * Pair with `endCamera()` after drawing world-space entities.
+     * @param camera - Active `Camera2D` instance.
+     */
+    GameViewport.prototype.beginCamera = function (camera) {
+        var ctx = this.Canvas2DContext;
+        ctx.save();
+        ctx.translate(camera.viewportWidth / 2, camera.viewportHeight / 2);
+        ctx.scale(camera.zoom, camera.zoom);
+        if (camera.rotation !== 0) {
+            ctx.rotate(camera.rotation);
+        }
+        ctx.translate(-(camera.x + camera.ShakeOffset.x), -(camera.y + camera.ShakeOffset.y));
+    };
+    /** Restores the 2D context state pushed by `beginCamera()`. */
+    GameViewport.prototype.endCamera = function () {
+        this.Canvas2DContext.restore();
+    };
+    Object.defineProperty(GameViewport.prototype, "PagePosition", {
+        /** Bounding client rect origin and CSS dimensions of the attached canvas. */
+        get: function () {
+            var _a;
+            var rect = (_a = this._canvas) === null || _a === void 0 ? void 0 : _a.getBoundingClientRect();
+            return {
+                left: (rect === null || rect === void 0 ? void 0 : rect.left) || 0,
+                top: (rect === null || rect === void 0 ? void 0 : rect.top) || 0,
+                width: (rect === null || rect === void 0 ? void 0 : rect.width) || this._config.width || 0,
+                height: (rect === null || rect === void 0 ? void 0 : rect.height) || this._config.height || 0,
+            };
+        },
+        enumerable: false,
+        configurable: true
+    });
+    /** Converts client viewport coordinates (e.g. MouseEvent.clientX/Y) into logical canvas coordinates. */
+    GameViewport.prototype.clientToLogical = function (clientX, clientY) {
+        var page = this.PagePosition;
+        var logicalWidth = this._config.width || 1;
+        var logicalHeight = this._config.height || 1;
+        var scaleX = page.width > 0 ? logicalWidth / page.width : 1;
+        var scaleY = page.height > 0 ? logicalHeight / page.height : 1;
+        return {
+            x: (clientX - page.left) * scaleX,
+            y: (clientY - page.top) * scaleY,
+        };
+    };
+    /**
+     * Draws a `GameElement` using its registered `SpriteConfig` (crop, offset, scale) or raw image source.
+     * Outlines active `CollisionBox` bounds when `Config.showCollisions` is true.
+     * @param element - Element to render.
+     * @param pos - Optional position override in logical canvas pixels.
+     */
+    GameViewport.prototype.drawElement = function (element, pos) {
+        var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k;
+        var ctx = this.Canvas2DContext;
+        var drawPos = pos !== null && pos !== void 0 ? pos : {
+            x: (_b = (_a = element.Config.pos) === null || _a === void 0 ? void 0 : _a.x) !== null && _b !== void 0 ? _b : 0,
+            y: (_d = (_c = element.Config.pos) === null || _c === void 0 ? void 0 : _c.y) !== null && _d !== void 0 ? _d : 0,
+        };
+        var rotation = (_e = element.Config.rotation) !== null && _e !== void 0 ? _e : 0;
+        var flipX = (_f = element.Config.flipX) !== null && _f !== void 0 ? _f : false;
+        var flipY = (_g = element.Config.flipY) !== null && _g !== void 0 ? _g : false;
+        var alpha = (_h = element.Config.alpha) !== null && _h !== void 0 ? _h : 1;
+        var hasTransform = rotation !== 0 || flipX || flipY || alpha !== 1;
+        var spriteKey = element.Config.sprite;
+        if (spriteKey) {
+            if (hasTransform && typeof ctx.save === 'function') {
+                ctx.save();
+                ctx.globalAlpha *= alpha;
+                ctx.translate(drawPos.x, drawPos.y);
+                if (rotation !== 0) {
+                    ctx.rotate(rotation);
+                }
+                if (flipX || flipY) {
+                    ctx.scale(flipX ? -1 : 1, flipY ? -1 : 1);
+                }
+            }
+            var targetX = hasTransform ? 0 : drawPos.x;
+            var targetY = hasTransform ? 0 : drawPos.y;
+            if (this._sprites.hasSprite(spriteKey)) {
+                var sprite = this._sprites.getSprite(spriteKey);
+                var image = this._sprites.getSource(sprite.source);
+                if (image) {
+                    var _l = sprite.spriteCoordinates, sx = _l.x, sy = _l.y, sw = _l.width, sh = _l.height;
+                    var scale = (_j = sprite.scale) !== null && _j !== void 0 ? _j : 1;
+                    var dx = targetX + sprite.renderOffset.x;
+                    var dy = targetY + sprite.renderOffset.y;
+                    ctx.drawImage(image, sx, sy, sw, sh, dx, dy, sw * scale, sh * scale);
+                }
+            }
+            else {
+                var image = this._sprites.getSource(spriteKey);
+                if (image) {
+                    ctx.drawImage(image, targetX, targetY);
+                }
+            }
+            if (hasTransform && typeof ctx.restore === 'function') {
+                ctx.restore();
+            }
+        }
+        if (this._config.showCollisions && ((_k = element.Config.collisions) === null || _k === void 0 ? void 0 : _k.Active)) {
+            for (var _i = 0, _m = element.Config.collisions.Boxes; _i < _m.length; _i++) {
+                var bx = _m[_i];
+                ctx.beginPath();
+                ctx.strokeStyle = bx.Color;
+                ctx.rect(bx.XPos, bx.YPos, bx.Width, bx.Height);
+                ctx.stroke();
+            }
+        }
+    };
+    /**
+     * Draws text at `pos` using `GameFontConfig` (`style`, `variant`, `weight`, `size`, `family`, `color`, and optional stroke).
+     * @param text - String to render.
+     * @param pos - Top-left position in logical canvas pixels.
+     * @param font - Font styling configuration.
+     */
+    GameViewport.prototype.drawText = function (text, pos, font) {
+        var ctx = this.Canvas2DContext;
+        pos = pos || { x: 0, y: 0 };
+        var style = font.style || 'normal';
+        var variant = font.variant || 'normal';
+        var weight = font.weight || 'normal';
+        var size = font.size || '10px';
+        var family = font.family || 'Arial';
+        var color = font.color || '#000';
+        ctx.font = "".concat(style, " ").concat(variant, " ").concat(weight, " ").concat(size, " ").concat(family);
+        ctx.textBaseline = 'top';
+        ctx.fillStyle = color;
+        ctx.fillText(text, pos.x, pos.y);
+        if (font.stroke_width) {
+            ctx.strokeStyle = font.stroke_color || '#fff';
+            ctx.lineWidth = font.stroke_width;
+            ctx.strokeText(text, pos.x, pos.y);
+        }
+    };
+    GameViewport.prototype.applyFontString = function (font) {
+        var style = font.style || 'normal';
+        var variant = font.variant || 'normal';
+        var weight = font.weight || 'normal';
+        var size = font.size || '10px';
+        var family = font.family || 'Arial';
+        if (this._canvas2DCtx) {
+            this._canvas2DCtx.font = "".concat(style, " ").concat(variant, " ").concat(weight, " ").concat(size, " ").concat(family);
+        }
+        var parsed = parseFloat(size);
+        return Number.isFinite(parsed) && parsed > 0 ? parsed : 10;
+    };
+    GameViewport.prototype.measureLineWidth = function (line, fontSizePx) {
+        if (this._canvas2DCtx && typeof this._canvas2DCtx.measureText === 'function') {
+            return this._canvas2DCtx.measureText(line).width;
+        }
+        return line.length * fontSizePx * 0.6;
+    };
+    /**
+     * Measures and wraps `text` for a given `font` and optional `maxWidth`.
+     * @param text - Input text (supports `\n` paragraphs).
+     * @param font - Font styling configuration.
+     * @param maxWidth - Maximum line width in logical pixels before wrapping.
+     * @param options - Optional wrapping and line-height settings.
+     */
+    GameViewport.prototype.measureText = function (text, font, maxWidth, options) {
+        var _a;
+        if (options === void 0) { options = {}; }
+        var fontSizePx = this.applyFontString(font);
+        var lineHeight = (_a = options.lineHeight) !== null && _a !== void 0 ? _a : Math.ceil(fontSizePx * 1.25);
+        var wrap = options.wrap !== false && maxWidth !== undefined && maxWidth > 0;
+        var rawParagraphs = text.split('\n');
+        var lines = [];
+        for (var _i = 0, rawParagraphs_1 = rawParagraphs; _i < rawParagraphs_1.length; _i++) {
+            var para = rawParagraphs_1[_i];
+            if (!wrap) {
+                lines.push(para);
+                continue;
+            }
+            if (para === '') {
+                lines.push('');
+                continue;
+            }
+            var words = para.split(/\s+/);
+            var current = '';
+            for (var _b = 0, words_1 = words; _b < words_1.length; _b++) {
+                var word = words_1[_b];
+                var candidate = current ? "".concat(current, " ").concat(word) : word;
+                if (current && this.measureLineWidth(candidate, fontSizePx) > maxWidth) {
+                    lines.push(current);
+                    current = word;
+                }
+                else {
+                    current = candidate;
+                }
+            }
+            if (current) {
+                lines.push(current);
+            }
+        }
+        var width = 0;
+        for (var _c = 0, lines_1 = lines; _c < lines_1.length; _c++) {
+            var line = lines_1[_c];
+            width = Math.max(width, this.measureLineWidth(line, fontSizePx));
+        }
+        return {
+            width: width,
+            height: lines.length * lineHeight,
+            lines: lines,
+            lineHeight: lineHeight,
+        };
+    };
+    /**
+     * Renders wrapped and aligned multi-line text inside `rect`.
+     * @param text - Text content to render.
+     * @param rect - Target bounding box in logical canvas pixels.
+     * @param font - Font styling configuration.
+     * @param options - Alignment, wrapping, and line-height options.
+     */
+    GameViewport.prototype.drawTextBlock = function (text, rect, font, options) {
+        var _a, _b;
+        if (options === void 0) { options = {}; }
+        var ctx = this.Canvas2DContext;
+        var metrics = this.measureText(text, font, rect.width, options);
+        var fontSizePx = this.applyFontString(font);
+        var align = (_a = options.align) !== null && _a !== void 0 ? _a : 'left';
+        var valign = (_b = options.valign) !== null && _b !== void 0 ? _b : 'top';
+        var startY = rect.y;
+        if (valign === 'middle') {
+            startY = rect.y + (rect.height - metrics.height) / 2;
+        }
+        else if (valign === 'bottom') {
+            startY = rect.y + rect.height - metrics.height;
+        }
+        ctx.textBaseline = 'top';
+        ctx.fillStyle = font.color || '#000';
+        for (var i = 0; i < metrics.lines.length; i += 1) {
+            var line = metrics.lines[i];
+            var lineW = this.measureLineWidth(line, fontSizePx);
+            var x = rect.x;
+            if (align === 'center') {
+                x = rect.x + (rect.width - lineW) / 2;
+            }
+            else if (align === 'right') {
+                x = rect.x + rect.width - lineW;
+            }
+            var y = startY + i * metrics.lineHeight;
+            ctx.fillText(line, x, y);
+            if (font.stroke_width) {
+                ctx.strokeStyle = font.stroke_color || '#fff';
+                ctx.lineWidth = font.stroke_width;
+                ctx.strokeText(line, x, y);
+            }
+        }
+    };
+    return GameViewport;
+}());
+
+var DEFAULT_CONFIG$3 = {
+    source: '',
+    spriteCoordinates: {
+        x: 0,
+        y: 0,
+        width: 20,
+        height: 20,
+    },
+    renderOffset: {
+        x: 0,
+        y: 0,
+    },
+    scale: 1,
+};
+/** Manages native `HTMLImageElement` loading and named `SpriteConfig` sub-rectangle definitions. */
+var SpriteManager = /** @class */ (function () {
+    /**
+     * Creates an empty sprite and image source manager.
+     * @param logger - Game logger instance.
+     */
+    function SpriteManager(logger) {
+        this.sources = {};
+        this.sprites = {};
+        this._logger = logger;
+        this._loadPromises = {};
+    }
+    /**
+     * Registers and begins loading an image source using native `HTMLImageElement`.
+     * @param id - Unique source identifier.
+     * @param path - Image URL or relative asset path.
+     * @returns The created `SpriteSource` entry.
+     */
+    SpriteManager.prototype.addSource = function (id, path) {
+        var _this = this;
+        if (typeof Image === 'undefined') {
+            var source_1 = {
+                path: path,
+                image: null,
+                state: 'error',
+                error: 'Image constructor is not available in this environment.',
+            };
+            this.sources[id] = source_1;
+            this._loadPromises[id] = Promise.reject(new Error(source_1.error));
+            this._logger.warn("Sprite source '".concat(id, "' could not load: Image API unavailable."));
+            return source_1;
+        }
+        var image = new Image();
+        var source = {
+            path: path,
+            image: image,
+            state: 'loading',
+        };
+        this.sources[id] = source;
+        this._loadPromises[id] = new Promise(function (resolve, reject) {
+            image.onload = function () {
+                source.state = 'ready';
+                _this._logger.debug("Sprite image source '".concat(id, "' is ready."));
+                resolve();
+            };
+            image.onerror = function () {
+                var message = "Failed to load sprite image source '".concat(id, "' from '").concat(path, "'.");
+                source.state = 'error';
+                source.error = message;
+                _this._logger.warn(message);
+                reject(new Error(message));
+            };
+            image.src = path;
+            if (image.complete && image.naturalWidth > 0) {
+                source.state = 'ready';
+                resolve();
+            }
+        });
+        this._logger.debug("Added Sprite image source '".concat(id, "'."));
+        return source;
+    };
+    /**
+     * Returns the loaded `HTMLImageElement` for `id`, or `null` if not found or not yet ready.
+     * @param id - Registered source ID.
+     */
+    SpriteManager.prototype.getSource = function (id) {
+        var source = this.sources[id];
+        if (!source || !source.image) {
+            return null;
+        }
+        if (source.state === 'ready' || (source.image.complete && source.image.naturalWidth > 0)) {
+            return source.image;
+        }
+        return null;
+    };
+    /**
+     * Returns the current loading state (`'idle' | 'loading' | 'ready' | 'error'`) for `id`.
+     * @param id - Registered source ID.
+     * @throws Error if `id` is not registered.
+     */
+    SpriteManager.prototype.getSourceState = function (id) {
+        if (!this.sources[id]) {
+            throw new Error("Sprite source ID '".concat(id, "' does not exist."));
+        }
+        return this.sources[id].state;
+    };
+    /**
+     * Awaits loading of a single source ID, or all registered sources when omitted.
+     * @param id - Optional source ID to await.
+     * @throws Error if `id` is provided and not registered, or if image loading fails.
+     */
+    SpriteManager.prototype.preload = function (id) {
+        return __awaiter(this, void 0, void 0, function () {
+            return __generator(this, function (_a) {
+                switch (_a.label) {
+                    case 0:
+                        if (id !== undefined) {
+                            if (!this._loadPromises[id]) {
+                                throw new Error("Sprite source ID '".concat(id, "' does not exist."));
+                            }
+                            return [2 /*return*/, this._loadPromises[id]];
+                        }
+                        return [4 /*yield*/, Promise.all(Object.values(this._loadPromises))];
+                    case 1:
+                        _a.sent();
+                        return [2 /*return*/];
+                }
+            });
+        });
+    };
+    /**
+     * Registers a reusable `SpriteConfig` (crop rectangle, offset, scale) backed by `sourceId`.
+     * @param id - Unique sprite identifier.
+     * @param sourceId - Registered source image ID in `sources`.
+     * @param config - Crop, offset, and scale configuration.
+     * @throws Error if `sourceId` is not registered.
+     */
+    SpriteManager.prototype.addSprite = function (id, sourceId, config) {
+        if (!this.sources[sourceId]) {
+            throw new Error("Sprite source ID '".concat(sourceId, "' does not exist"));
+        }
+        this.sprites[id] = __assign(__assign({}, DEFAULT_CONFIG$3), config);
+        this._logger.debug("Generated new Sprite ID#'".concat(id, "'."));
+    };
+    /**
+     * Returns `true` if a named `SpriteConfig` is registered under `id`.
+     * @param id - Sprite identifier.
+     */
+    SpriteManager.prototype.hasSprite = function (id) {
+        return Boolean(this.sprites[id]);
+    };
+    /**
+     * Retrieves a registered `SpriteConfig` by ID.
+     * @param id - Registered sprite identifier.
+     * @throws Error if `id` is not registered.
+     */
+    SpriteManager.prototype.getSprite = function (id) {
+        if (!this.sprites[id]) {
+            throw new Error("Sprite '".concat(id, "' does not exist."));
+        }
+        return this.sprites[id];
+    };
+    return SpriteManager;
+}());
+
+/** Manages named `GameElement` instances with insertion-order updates and optional depth-sorted drawing. */
+var GameElementManager = /** @class */ (function () {
+    /**
+     * Creates an empty element registry.
+     * @param logger - Game logger instance.
+     */
+    function GameElementManager(logger) {
+        this._elements = {};
+        this._elementIndex = [];
+        this._logger = logger;
+    }
+    /**
+     * Registers a `GameElement` by its `Config.name`.
+     * @param e - Element instance to add.
+     * @throws Error if an element with the same name is already registered.
+     */
+    GameElementManager.prototype.add = function (e) {
+        var name = e.Config.name;
+        if (this._elements[name]) {
+            throw new Error("Element '".concat(name, "' already exists"));
+        }
+        this._elements[name] = e;
+        this._elementIndex.push(e);
+        this._logger.debug("Added GameElement '".concat(name, "' to manager."));
+    };
+    /**
+     * Returns `true` if an element with `name` is registered.
+     * @param name - Element name to check.
+     */
+    GameElementManager.prototype.has = function (name) {
+        return Boolean(this._elements[name]);
+    };
+    /**
+     * Retrieves a registered element by name.
+     * @param name - Element name to look up.
+     * @throws Error if `name` is not found.
+     */
+    GameElementManager.prototype.get = function (name) {
+        if (!this._elements[name]) {
+            throw new Error("Element ".concat(name, " not found"));
+        }
+        return this._elements[name];
+    };
+    /**
+     * Removes a registered element by name.
+     * @param name - Element name to remove.
+     * @returns `true` if removed, `false` if not present.
+     */
+    GameElementManager.prototype.remove = function (name) {
+        var existing = this._elements[name];
+        if (!existing) {
+            return false;
+        }
+        delete this._elements[name];
+        this._elementIndex = this._elementIndex.filter(function (el) { return el !== existing; });
+        this._logger.debug("Removed GameElement '".concat(name, "' from manager."));
+        return true;
+    };
+    /** Removes all registered elements. */
+    GameElementManager.prototype.clear = function () {
+        this._elements = {};
+        this._elementIndex = [];
+        this._logger.debug('Cleared all GameElements from manager.');
+    };
+    Object.defineProperty(GameElementManager.prototype, "All", {
+        /** Read-only view of registered elements in insertion order. */
+        get: function () {
+            return this._elementIndex;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    /**
+     * Resolves the world-space `(x, y)` position of an element by walking its `parent` chain.
+     * @param elementOrName - `GameElement` instance or registered element name.
+     * @throws Error if a cyclic `parent` chain or missing parent is encountered.
+     */
+    GameElementManager.prototype.getWorldPosition = function (elementOrName) {
+        var _a, _b, _c, _d;
+        var current = typeof elementOrName === 'string' ? this.get(elementOrName) : elementOrName;
+        var x = 0;
+        var y = 0;
+        var visited = new Set();
+        while (current) {
+            var name_1 = current.Config.name;
+            if (visited.has(name_1)) {
+                throw new Error("Cyclic parent hierarchy detected at element '".concat(name_1, "'."));
+            }
+            visited.add(name_1);
+            x += (_b = (_a = current.Config.pos) === null || _a === void 0 ? void 0 : _a.x) !== null && _b !== void 0 ? _b : 0;
+            y += (_d = (_c = current.Config.pos) === null || _c === void 0 ? void 0 : _c.y) !== null && _d !== void 0 ? _d : 0;
+            current = current.Config.parent ? this.get(current.Config.parent) : undefined;
+        }
+        return { x: x, y: y };
+    };
+    /**
+     * Invokes `onUpdate(game, timeDelta)` on every registered element in insertion order.
+     * @param game - Owning `Game` instance.
+     * @param timeDelta - Simulation step duration in seconds.
+     */
+    GameElementManager.prototype.update = function (game, timeDelta) {
+        for (var i = 0; i < this._elementIndex.length; i += 1) {
+            if (this._elementIndex[i].onUpdate && typeof this._elementIndex[i].onUpdate === 'function') {
+                this._elementIndex[i].onUpdate(game, timeDelta);
+            }
+        }
+    };
+    /**
+     * Invokes `onDraw(game, timeDelta)` on every registered element in insertion order.
+     * @param game - Owning `Game` instance.
+     * @param timeDelta - Frame delta duration in seconds.
+     */
+    GameElementManager.prototype.redraw = function (game, timeDelta) {
+        for (var i = 0; i < this._elementIndex.length; i += 1) {
+            if (this._elementIndex[i].onDraw && typeof this._elementIndex[i].onDraw === 'function') {
+                this._elementIndex[i].onDraw(game, timeDelta);
+            }
+        }
+    };
+    /**
+     * Draws elements sorted by `zIndex` ascending, then `pos.y` ascending (for 2.5D/isometric depth).
+     * @param game - Owning `Game` instance.
+     * @param timeDelta - Frame delta duration in seconds.
+     */
+    GameElementManager.prototype.redrawSorted = function (game, timeDelta) {
+        var sorted = __spreadArray([], this._elementIndex, true).sort(function (a, b) {
+            var _a, _b, _c, _d, _e, _f;
+            var zDiff = ((_a = a.Config.zIndex) !== null && _a !== void 0 ? _a : 0) - ((_b = b.Config.zIndex) !== null && _b !== void 0 ? _b : 0);
+            if (zDiff !== 0)
+                return zDiff;
+            return ((_d = (_c = a.Config.pos) === null || _c === void 0 ? void 0 : _c.y) !== null && _d !== void 0 ? _d : 0) - ((_f = (_e = b.Config.pos) === null || _e === void 0 ? void 0 : _e.y) !== null && _f !== void 0 ? _f : 0);
+        });
+        for (var i = 0; i < sorted.length; i += 1) {
+            if (sorted[i].onDraw && typeof sorted[i].onDraw === 'function') {
+                sorted[i].onDraw(game, timeDelta);
+            }
+        }
+    };
+    return GameElementManager;
+}());
+
+var DEFAULT_CONFIG$2 = {
+    family: 'Arial',
+    size: '10px',
+    color: 'black',
+    style: 'normal',
+    variant: 'normal',
+    weight: 'normal',
+};
+/** Registry of named `GameFontConfig` definitions; includes `'default'` out of the box. */
+var GameFontManager = /** @class */ (function () {
+    /**
+     * Creates a font manager pre-populated with a `'default'` font config.
+     * @param logger - Game logger instance.
+     */
+    function GameFontManager(logger) {
+        this._logger = logger;
+        this._fonts = {};
+        this.add('default');
+    }
+    /**
+     * Registers a named font configuration, merging with default values.
+     * @param id - Unique font identifier.
+     * @param config - Partial font styling overrides.
+     * @throws Error if `id` is already registered.
+     */
+    GameFontManager.prototype.add = function (id, config) {
+        if (config === void 0) { config = {}; }
+        if (this._fonts[id]) {
+            throw new Error("Font '".concat(id, "' already set"));
+        }
+        this._fonts[id] = __assign(__assign({}, DEFAULT_CONFIG$2), config);
+        this._logger.debug("Added font '".concat(id, "'"));
+    };
+    /**
+     * Retrieves a registered font configuration by ID.
+     * @param id - Registered font identifier.
+     * @throws Error if `id` is not registered.
+     */
+    GameFontManager.prototype.get = function (id) {
+        if (!this._fonts[id]) {
+            throw new Error("Font '".concat(id, "' not set"));
+        }
+        return this._fonts[id];
+    };
+    return GameFontManager;
+}());
+
+/** Single pooled `HTMLAudioElement` wrapper managed by `SoundMixer`. */
+var SoundChannel = /** @class */ (function () {
+    /** Creates a channel; guards `new Audio()` when running in non-DOM environments. */
+    function SoundChannel() {
+        var _this = this;
+        this.status = 'ready';
+        if (typeof Audio !== 'undefined') {
+            this.audio = new Audio();
+            this.audio.onplay = function () { _this.status = 'playing'; };
+            this.audio.onplaying = function () { _this.status = 'playing'; };
+            this.audio.onwaiting = function () { _this.status = 'ready'; };
+            this.audio.onpause = function () {
+                if (_this.status === 'playing') {
+                    _this.status = 'paused';
+                }
+            };
+            this.audio.onended = function () { _this.status = 'ready'; };
+        }
+        else {
+            this.audio = null;
+        }
+    }
+    Object.defineProperty(SoundChannel.prototype, "Status", {
+        /** Current playback status (`'ready'`, `'playing'`, or `'paused'`). */
+        get: function () {
+            return this.status;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(SoundChannel.prototype, "Source", {
+        /** Currently assigned audio source URL. */
+        get: function () {
+            var _a, _b;
+            return (_b = (_a = this.audio) === null || _a === void 0 ? void 0 : _a.src) !== null && _b !== void 0 ? _b : '';
+        },
+        /** Assigns the audio source URL to play on this channel. */
+        set: function (value) {
+            if (this.audio) {
+                this.audio.src = value;
+            }
+        },
+        enumerable: false,
+        configurable: true
+    });
+    /**
+     * Attempts playback on this channel. Resets status to `'ready'` if playback fails or is blocked.
+     * @returns `true` if playback started, `false` otherwise.
+     */
+    SoundChannel.prototype.play = function () {
+        return __awaiter(this, void 0, void 0, function () {
+            return __generator(this, function (_b) {
+                switch (_b.label) {
+                    case 0:
+                        if (typeof window === 'undefined' || !this.audio) {
+                            return [2 /*return*/, false];
+                        }
+                        _b.label = 1;
+                    case 1:
+                        _b.trys.push([1, 3, , 4]);
+                        return [4 /*yield*/, this.audio.play()];
+                    case 2:
+                        _b.sent();
+                        this.status = 'playing';
+                        return [2 /*return*/, true];
+                    case 3:
+                        _b.sent();
+                        this.status = 'ready';
+                        return [2 /*return*/, false];
+                    case 4: return [2 /*return*/];
+                }
+            });
+        });
+    };
+    /** Pauses playback without resetting the playback position. */
+    SoundChannel.prototype.pause = function () {
+        if (typeof window !== 'undefined' && this.audio) {
+            this.audio.pause();
+        }
+    };
+    /** Stops playback, resets `currentTime` to `0`, and marks the channel `'ready'`. */
+    SoundChannel.prototype.stop = function () {
+        if (typeof window !== 'undefined' && this.audio) {
+            this.audio.pause();
+            try {
+                this.audio.currentTime = 0;
+            }
+            catch (_a) {
+                // Ignore if media is not seekable yet.
+            }
+        }
+        this.status = 'ready';
+    };
+    /** Mutes this audio channel. */
+    SoundChannel.prototype.mute = function () {
+        if (typeof window !== 'undefined' && this.audio) {
+            this.audio.muted = true;
+        }
+    };
+    /** Unmutes this audio channel. */
+    SoundChannel.prototype.unmute = function () {
+        if (typeof window !== 'undefined' && this.audio) {
+            this.audio.muted = false;
+        }
+    };
+    return SoundChannel;
+}());
+
+/**
+ * Manages registered audio sources, Web Audio API buses (`master`, `sfx`, `music`),
+ * `AudioBuffer` preloading, and pooled `SoundChannel` fallback playback.
+ */
+var SoundMixer = /** @class */ (function () {
+    /**
+     * Creates a new `SoundMixer` with `master`, `sfx`, and `music` buses plus fallback channels.
+     * @param logger - Game logger instance.
+     * @param channelCount - Number of fallback `SoundChannel` slots to reserve (default `10`).
+     */
+    function SoundMixer(logger, channelCount) {
+        if (channelCount === void 0) { channelCount = 10; }
+        this.logger = logger;
+        this.sources = {};
+        this.sourceStates = {};
+        this.buffers = {};
+        this.channels = [];
+        this.buses = {};
+        this.activeWebSources = new Set();
+        this.activeMusicSource = null;
+        this.audioCtx = this.createAudioContext();
+        this.initBus('master', 1);
+        this.initBus('sfx', 1);
+        this.initBus('music', 1);
+        this.logger.info("Initiating ".concat(channelCount, " Audio Channels..."));
+        for (var i = 0; i < channelCount; i += 1) {
+            this.channels[i] = new SoundChannel();
+            this.channels[i].mute();
+        }
+    }
+    SoundMixer.prototype.createAudioContext = function () {
+        var _a, _b;
+        if (typeof window === 'undefined') {
+            return null;
+        }
+        var Ctor = (_b = (_a = window.AudioContext) !== null && _a !== void 0 ? _a : window.webkitAudioContext) !== null && _b !== void 0 ? _b : globalThis.AudioContext;
+        if (typeof Ctor !== 'function') {
+            return null;
+        }
+        try {
+            return new Ctor();
+        }
+        catch (_c) {
+            return null;
+        }
+    };
+    SoundMixer.prototype.initBus = function (name, volume) {
+        var _a;
+        var gainNode = null;
+        if (this.audioCtx && typeof this.audioCtx.createGain === 'function') {
+            gainNode = this.audioCtx.createGain();
+            gainNode.gain.value = volume;
+            if (name === 'master') {
+                gainNode.connect(this.audioCtx.destination);
+            }
+            else {
+                var master = (_a = this.buses['master']) === null || _a === void 0 ? void 0 : _a.gainNode;
+                if (master) {
+                    gainNode.connect(master);
+                }
+                else {
+                    gainNode.connect(this.audioCtx.destination);
+                }
+            }
+        }
+        this.buses[name] = { volume: volume, muted: false, gainNode: gainNode };
+    };
+    SoundMixer.prototype.applyBusGain = function (name) {
+        var bus = this.buses[name];
+        if (!bus || !bus.gainNode)
+            return;
+        bus.gainNode.gain.value = bus.muted ? 0 : bus.volume;
+    };
+    /**
+     * Resumes the underlying `AudioContext` if suspended (call on user gesture).
+     */
+    SoundMixer.prototype.unlock = function () {
+        return __awaiter(this, void 0, void 0, function () {
+            return __generator(this, function (_b) {
+                switch (_b.label) {
+                    case 0:
+                        if (!(this.audioCtx && this.audioCtx.state === 'suspended' && typeof this.audioCtx.resume === 'function')) return [3 /*break*/, 4];
+                        _b.label = 1;
+                    case 1:
+                        _b.trys.push([1, 3, , 4]);
+                        return [4 /*yield*/, this.audioCtx.resume()];
+                    case 2:
+                        _b.sent();
+                        return [3 /*break*/, 4];
+                    case 3:
+                        _b.sent();
+                        return [3 /*break*/, 4];
+                    case 4: return [2 /*return*/];
+                }
+            });
+        });
+    };
+    /**
+     * Sets the volume (`0..1`) of a named audio bus (creating it if needed).
+     * @param bus - Bus name (e.g. `'master'`, `'sfx'`, `'music'`).
+     * @param volume - Clamped gain in `0..1`.
+     */
+    SoundMixer.prototype.setBusVolume = function (bus, volume) {
+        var clamped = Math.min(1, Math.max(0, volume));
+        if (!this.buses[bus]) {
+            this.initBus(bus, clamped);
+        }
+        else {
+            this.buses[bus].volume = clamped;
+            this.applyBusGain(bus);
+        }
+    };
+    /** Returns the configured volume (`0..1`) for `bus` (defaults to `1`). */
+    SoundMixer.prototype.getBusVolume = function (bus) {
+        var _a, _b;
+        return (_b = (_a = this.buses[bus]) === null || _a === void 0 ? void 0 : _a.volume) !== null && _b !== void 0 ? _b : 1;
+    };
+    /**
+     * Mutes or unmutes a named audio bus.
+     * @param bus - Bus name.
+     * @param muted - Whether the bus should be muted.
+     */
+    SoundMixer.prototype.setBusMuted = function (bus, muted) {
+        if (!this.buses[bus]) {
+            this.initBus(bus, 1);
+        }
+        this.buses[bus].muted = muted;
+        this.applyBusGain(bus);
+    };
+    /** Returns `true` if `bus` is muted. */
+    SoundMixer.prototype.isBusMuted = function (bus) {
+        var _a;
+        return Boolean((_a = this.buses[bus]) === null || _a === void 0 ? void 0 : _a.muted);
+    };
+    /** Returns the preload state (`'idle' | 'loading' | 'ready' | 'error'`) for `id`. */
+    SoundMixer.prototype.getSourceState = function (id) {
+        var _a;
+        if (!this.sources[id]) {
+            throw new Error("Sound source '".concat(id, "' does not exist"));
+        }
+        return (_a = this.sourceStates[id]) !== null && _a !== void 0 ? _a : 'idle';
+    };
+    SoundMixer.prototype.getNextAvailableChannel = function () {
+        var index = this.channels.findIndex(function (c) { return c.Status === 'ready'; });
+        if (index < 0)
+            throw new Error('Too much audio playing at once');
+        return index;
+    };
+    /**
+     * Registers an audio source URI under a unique identifier.
+     * @param id - Unique sound identifier.
+     * @param path - Audio file URL or relative path.
+     * @throws Error if `id` is already registered.
+     */
+    SoundMixer.prototype.addSource = function (id, path) {
+        if (this.sources[id]) {
+            throw new Error("Sound source '".concat(id, "' already exists"));
+        }
+        this.sources[id] = path;
+        this.sourceStates[id] = 'idle';
+        this.logger.debug("Added sound '".concat(id, "' with source '").concat(path, "'"));
+    };
+    /**
+     * Fetches and decodes audio into `AudioBuffer` for low-latency Web Audio playback.
+     * @param id - Optional sound ID; preloads all registered sources when omitted.
+     */
+    SoundMixer.prototype.preload = function (id) {
+        return __awaiter(this, void 0, void 0, function () {
+            var ids, _i, ids_1, targetId, path, res, arrayBuf, _a, _b, err_1;
+            return __generator(this, function (_c) {
+                switch (_c.label) {
+                    case 0:
+                        ids = id !== undefined ? [id] : Object.keys(this.sources);
+                        _i = 0, ids_1 = ids;
+                        _c.label = 1;
+                    case 1:
+                        if (!(_i < ids_1.length)) return [3 /*break*/, 8];
+                        targetId = ids_1[_i];
+                        path = this.sources[targetId];
+                        if (!path) {
+                            throw new Error("Sound source '".concat(targetId, "' does not exist"));
+                        }
+                        if (!this.audioCtx || typeof fetch !== 'function') {
+                            this.sourceStates[targetId] = 'ready';
+                            return [3 /*break*/, 7];
+                        }
+                        this.sourceStates[targetId] = 'loading';
+                        _c.label = 2;
+                    case 2:
+                        _c.trys.push([2, 6, , 7]);
+                        return [4 /*yield*/, fetch(path)];
+                    case 3:
+                        res = _c.sent();
+                        return [4 /*yield*/, res.arrayBuffer()];
+                    case 4:
+                        arrayBuf = _c.sent();
+                        _a = this.buffers;
+                        _b = targetId;
+                        return [4 /*yield*/, this.audioCtx.decodeAudioData(arrayBuf)];
+                    case 5:
+                        _a[_b] = _c.sent();
+                        this.sourceStates[targetId] = 'ready';
+                        return [3 /*break*/, 7];
+                    case 6:
+                        err_1 = _c.sent();
+                        this.sourceStates[targetId] = 'error';
+                        this.logger.warn("Failed to preload sound '".concat(targetId, "' from '").concat(path, "'."));
+                        throw err_1;
+                    case 7:
+                        _i++;
+                        return [3 /*break*/, 1];
+                    case 8: return [2 /*return*/];
+                }
+            });
+        });
+    };
+    /**
+     * Plays a registered sound using Web Audio (if preloaded) or fallback `SoundChannel`.
+     * @param id - Registered sound identifier.
+     * @param options - Optional bus, volume, loop, and playback rate settings.
+     * @returns `true` if playback started, `false` if blocked or in a non-DOM environment.
+     */
+    SoundMixer.prototype.play = function (id, options) {
+        var _a, _b, _c, _d;
+        if (options === void 0) { options = {}; }
+        return __awaiter(this, void 0, void 0, function () {
+            var busName, source_1, gain, busGain, sourceIndex, started;
+            var _this = this;
+            return __generator(this, function (_e) {
+                switch (_e.label) {
+                    case 0:
+                        if (!this.sources[id]) {
+                            throw new Error("Sound source '".concat(id, "' does not exist"));
+                        }
+                        if (typeof window === 'undefined') {
+                            return [2 /*return*/, false];
+                        }
+                        busName = (_a = options.bus) !== null && _a !== void 0 ? _a : 'sfx';
+                        if (!this.buses[busName]) {
+                            this.initBus(busName, 1);
+                        }
+                        if (!(this.audioCtx && this.buffers[id])) return [3 /*break*/, 2];
+                        return [4 /*yield*/, this.unlock()];
+                    case 1:
+                        _e.sent();
+                        source_1 = this.audioCtx.createBufferSource();
+                        source_1.buffer = this.buffers[id];
+                        source_1.loop = Boolean(options.loop);
+                        if (options.rate !== undefined) {
+                            source_1.playbackRate.value = options.rate;
+                        }
+                        gain = this.audioCtx.createGain();
+                        gain.gain.value = Math.min(1, Math.max(0, (_b = options.volume) !== null && _b !== void 0 ? _b : 1));
+                        source_1.connect(gain);
+                        busGain = this.buses[busName].gainNode;
+                        if (busGain) {
+                            gain.connect(busGain);
+                        }
+                        else {
+                            gain.connect(this.audioCtx.destination);
+                        }
+                        this.activeWebSources.add(source_1);
+                        source_1.onended = function () {
+                            _this.activeWebSources.delete(source_1);
+                        };
+                        source_1.start(0);
+                        return [2 /*return*/, true];
+                    case 2:
+                        if (((_c = this.buses['master']) === null || _c === void 0 ? void 0 : _c.muted) || ((_d = this.buses[busName]) === null || _d === void 0 ? void 0 : _d.muted)) {
+                            return [2 /*return*/, false];
+                        }
+                        sourceIndex = this.getNextAvailableChannel();
+                        this.logger.debug("Playing ".concat(id, " on channel#").concat(sourceIndex));
+                        this.channels[sourceIndex].Source = this.sources[id];
+                        this.channels[sourceIndex].unmute();
+                        return [4 /*yield*/, this.channels[sourceIndex].play()];
+                    case 3:
+                        started = _e.sent();
+                        if (!started) {
+                            this.channels[sourceIndex].mute();
+                            this.logger.warn("Failed to play sound '".concat(id, "' on channel#").concat(sourceIndex));
+                        }
+                        return [2 /*return*/, started];
+                }
+            });
+        });
+    };
+    /**
+     * Starts looping background music on the `'music'` bus, stopping any previous music track.
+     * @param id - Registered sound identifier.
+     * @param options - Optional volume/loop overrides (`loop` defaults to `true`).
+     */
+    SoundMixer.prototype.playMusic = function (id, options) {
+        var _a, _b, _c;
+        if (options === void 0) { options = {}; }
+        return __awaiter(this, void 0, void 0, function () {
+            var source_2, gain, musicBus;
+            var _this = this;
+            return __generator(this, function (_d) {
+                switch (_d.label) {
+                    case 0:
+                        this.stopMusic();
+                        if (typeof window === 'undefined') {
+                            return [2 /*return*/, false];
+                        }
+                        if (!(this.audioCtx && this.buffers[id])) return [3 /*break*/, 2];
+                        return [4 /*yield*/, this.unlock()];
+                    case 1:
+                        _d.sent();
+                        source_2 = this.audioCtx.createBufferSource();
+                        source_2.buffer = this.buffers[id];
+                        source_2.loop = (_a = options.loop) !== null && _a !== void 0 ? _a : true;
+                        gain = this.audioCtx.createGain();
+                        gain.gain.value = Math.min(1, Math.max(0, (_b = options.volume) !== null && _b !== void 0 ? _b : 1));
+                        source_2.connect(gain);
+                        musicBus = (_c = this.buses['music']) === null || _c === void 0 ? void 0 : _c.gainNode;
+                        if (musicBus) {
+                            gain.connect(musicBus);
+                        }
+                        else {
+                            gain.connect(this.audioCtx.destination);
+                        }
+                        this.activeMusicSource = source_2;
+                        this.activeWebSources.add(source_2);
+                        source_2.onended = function () {
+                            _this.activeWebSources.delete(source_2);
+                            if (_this.activeMusicSource === source_2) {
+                                _this.activeMusicSource = null;
+                            }
+                        };
+                        source_2.start(0);
+                        return [2 /*return*/, true];
+                    case 2: return [2 /*return*/, this.play(id, __assign(__assign({}, options), { bus: 'music' }))];
+                }
+            });
+        });
+    };
+    /** Stops the currently playing Web Audio music track, if any. */
+    SoundMixer.prototype.stopMusic = function () {
+        if (this.activeMusicSource) {
+            try {
+                this.activeMusicSource.stop();
+            }
+            catch (_a) {
+                // Ignore if already stopped.
+            }
+            this.activeWebSources.delete(this.activeMusicSource);
+            this.activeMusicSource = null;
+        }
+    };
+    /** Stops all Web Audio sources and fallback channels, returning every channel to `'ready'`. */
+    SoundMixer.prototype.stopAll = function () {
+        this.logger.info('Stopping audio channels');
+        this.stopMusic();
+        var webSources = Array.from(this.activeWebSources);
+        for (var i = 0; i < webSources.length; i += 1) {
+            try {
+                webSources[i].stop();
+            }
+            catch (_a) {
+                // Ignore if already stopped.
+            }
+        }
+        this.activeWebSources.clear();
+        for (var _i = 0, _b = this.channels; _i < _b.length; _i++) {
+            var c = _b[_i];
+            c.stop();
+            c.mute();
+        }
+    };
+    return SoundMixer;
+}());
+
+/** Log severity threshold controlling which messages are emitted to the console. */
+var GameLogLevels;
+(function (GameLogLevels) {
+    GameLogLevels[GameLogLevels["warn"] = 0] = "warn";
+    GameLogLevels[GameLogLevels["info"] = 1] = "info";
+    GameLogLevels[GameLogLevels["debug"] = 2] = "debug";
+})(GameLogLevels || (GameLogLevels = {}));
+/** Per-game-instance console logger prefixed with the game ID. */
+var GameLog = /** @class */ (function () {
+    /**
+     * Creates a logger bound to a game instance ID.
+     * @param gameId - Game instance identifier.
+     * @param logLevel - Minimum severity level to emit.
+     */
+    function GameLog(gameId, logLevel) {
+        this.logLevel = logLevel;
+        this.gameId = gameId;
+    }
+    /**
+     * Emits a debug message when `logLevel` is `GameLogLevels.debug`.
+     * @param message - Message text to log.
+     */
+    GameLog.prototype.debug = function (message) {
+        if (this.logLevel == GameLogLevels.debug) {
+            console.log("[GID".concat(this.gameId, "][DEBUG] ").concat(message));
+        }
+    };
+    /**
+     * Emits an info message when `logLevel` is `info` or `debug`.
+     * @param message - Message text to log.
+     */
+    GameLog.prototype.info = function (message) {
+        if (this.logLevel >= GameLogLevels.info) {
+            console.log("[GID".concat(this.gameId, "][INFO] ").concat(message));
+        }
+    };
+    /**
+     * Emits a warning message when `logLevel` is `warn` or higher.
+     * @param message - Message text to log.
+     */
+    GameLog.prototype.warn = function (message) {
+        if (this.logLevel >= GameLogLevels.warn) {
+            console.log("[GID".concat(this.gameId, "][WARN] ").concat(message));
+        }
+    };
+    return GameLog;
+}());
+
+/**
+ * Action-mapped input state tracker supporting `isActionPressed`, `isActionJustPressed`,
+ * and `isActionJustReleased` per fixed simulation step.
+ */
+var InputManager = /** @class */ (function () {
+    function InputManager() {
+        this._bindings = new Map();
+        this._keysDown = new Set();
+        this._mouseDown = new Set();
+        this._prevActions = new Set();
+        this._currActions = new Set();
+    }
+    /**
+     * Binds a named gameplay action (e.g. `'jump'`, `'confirm'`) to one or more keys or mouse buttons.
+     * @param action - Logical action name.
+     * @param bindings - Array of keyboard key strings or `{ mouseButton }` descriptors.
+     */
+    InputManager.prototype.bindAction = function (action, bindings) {
+        this._bindings.set(action, __spreadArray([], bindings, true));
+    };
+    /** Removes all bindings for `action`. */
+    InputManager.prototype.unbindAction = function (action) {
+        this._bindings.delete(action);
+    };
+    /** Updates raw keyboard state (called automatically by `Game`). */
+    InputManager.prototype.setKeyState = function (key, pressed) {
+        if (pressed) {
+            this._keysDown.add(key);
+        }
+        else {
+            this._keysDown.delete(key);
+        }
+    };
+    /** Updates raw mouse button state (called automatically by `Game`). */
+    InputManager.prototype.setMouseButtonState = function (button, pressed) {
+        if (pressed) {
+            this._mouseDown.add(button);
+        }
+        else {
+            this._mouseDown.delete(button);
+        }
+    };
+    /** Clears all held keys and mouse buttons (e.g. on canvas blur or unmount). */
+    InputManager.prototype.clearAll = function () {
+        this._keysDown.clear();
+        this._mouseDown.clear();
+        this._prevActions.clear();
+        this._currActions.clear();
+    };
+    InputManager.prototype.evaluateAction = function (action) {
+        var bindings = this._bindings.get(action);
+        if (!bindings)
+            return false;
+        for (var i = 0; i < bindings.length; i += 1) {
+            var b = bindings[i];
+            if (typeof b === 'string') {
+                if (this._keysDown.has(b))
+                    return true;
+            }
+            else if (this._mouseDown.has(b.mouseButton)) {
+                return true;
+            }
+        }
+        return false;
+    };
+    /**
+     * Advances per-tick action edge detection (`justPressed` / `justReleased`).
+     * Called once per fixed simulation step by `Game.step`.
+     */
+    InputManager.prototype.update = function () {
+        this._prevActions = new Set(this._currActions);
+        this._currActions.clear();
+        var actions = Array.from(this._bindings.keys());
+        for (var i = 0; i < actions.length; i += 1) {
+            if (this.evaluateAction(actions[i])) {
+                this._currActions.add(actions[i]);
+            }
+        }
+    };
+    /** Returns `true` while any binding for `action` is held down. */
+    InputManager.prototype.isActionPressed = function (action) {
+        return this._currActions.has(action);
+    };
+    /** Returns `true` only on the simulation tick `action` transitioned from up to down. */
+    InputManager.prototype.isActionJustPressed = function (action) {
+        return this._currActions.has(action) && !this._prevActions.has(action);
+    };
+    /** Returns `true` only on the simulation tick `action` transitioned from down to up. */
+    InputManager.prototype.isActionJustReleased = function (action) {
+        return !this._currActions.has(action) && this._prevActions.has(action);
+    };
+    return InputManager;
+}());
+
+/** Manages registered scenes and handles transitions between active scenes. */
+var SceneManager = /** @class */ (function () {
+    /**
+     * Creates an empty `SceneManager`.
+     * @param logger - Game logger instance.
+     */
+    function SceneManager(logger) {
+        this._scenes = {};
+        this._current = null;
+        this._logger = logger;
+    }
+    Object.defineProperty(SceneManager.prototype, "Current", {
+        /** Currently active `Scene`, or `null` if none is active. */
+        get: function () {
+            return this._current;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    /**
+     * Registers a `Scene` by its `Id`.
+     * @param scene - Scene instance to register.
+     * @throws Error if a scene with the same `Id` is already registered.
+     */
+    SceneManager.prototype.add = function (scene) {
+        if (this._scenes[scene.Id]) {
+            throw new Error("Scene '".concat(scene.Id, "' already exists."));
+        }
+        this._scenes[scene.Id] = scene;
+        this._logger.debug("Added Scene '".concat(scene.Id, "'."));
+    };
+    /** Returns `true` if a scene with `id` is registered. */
+    SceneManager.prototype.has = function (id) {
+        return Boolean(this._scenes[id]);
+    };
+    /**
+     * Retrieves a registered scene by `id`.
+     * @param id - Scene identifier.
+     * @throws Error if `id` is not registered.
+     */
+    SceneManager.prototype.get = function (id) {
+        if (!this._scenes[id]) {
+            throw new Error("Scene '".concat(id, "' not found."));
+        }
+        return this._scenes[id];
+    };
+    /**
+     * Removes a registered scene by `id` (clears `Current` if it was active).
+     * @param id - Scene identifier.
+     */
+    SceneManager.prototype.remove = function (id) {
+        var _a;
+        if (!this._scenes[id]) {
+            return false;
+        }
+        if (((_a = this._current) === null || _a === void 0 ? void 0 : _a.Id) === id) {
+            this._current = null;
+        }
+        delete this._scenes[id];
+        return true;
+    };
+    /**
+     * Transitions from `Current` (calling `onExit`) to `id` (calling `onEnter`).
+     * @param id - Target scene identifier.
+     * @param game - Owning `Game` instance.
+     */
+    SceneManager.prototype.switchTo = function (id, game) {
+        var next = this.get(id);
+        if (this._current) {
+            this._current.onExit(game);
+        }
+        this._current = next;
+        this._current.onEnter(game);
+        this._logger.info("Switched to Scene '".concat(id, "'."));
+        return next;
+    };
+    /** Updates the currently active scene, if any. */
+    SceneManager.prototype.update = function (game, timeDelta) {
+        var _a;
+        (_a = this._current) === null || _a === void 0 ? void 0 : _a.onUpdate(game, timeDelta);
+    };
+    /** Draws the currently active scene, if any. */
+    SceneManager.prototype.draw = function (game, timeDelta) {
+        var _a;
+        (_a = this._current) === null || _a === void 0 ? void 0 : _a.onDraw(game, timeDelta);
+    };
+    return SceneManager;
+}());
+
+/** Lightweight typed event emitter for decoupled gameplay, UI, and audio notifications. */
+var Signal = /** @class */ (function () {
+    function Signal() {
+        this._handlers = new Set();
+    }
+    /** Subscribes a listener and returns an unsubscribe function. */
+    Signal.prototype.connect = function (handler) {
+        var _this = this;
+        this._handlers.add(handler);
+        return function () { return _this.disconnect(handler); };
+    };
+    /** Unsubscribes a listener. */
+    Signal.prototype.disconnect = function (handler) {
+        this._handlers.delete(handler);
+    };
+    /** Removes all listeners. */
+    Signal.prototype.clear = function () {
+        this._handlers.clear();
+    };
+    /** Invokes all connected listeners with `payload`. */
+    Signal.prototype.emit = function (payload) {
+        var list = Array.from(this._handlers);
+        for (var i = 0; i < list.length; i += 1) {
+            list[i](payload);
+        }
+    };
+    return Signal;
+}());
+/** Pause-aware simulation timer manager stepped by `Game.step()`. */
+var TimerManager = /** @class */ (function () {
+    function TimerManager() {
+        this._nextId = 1;
+        this._timers = [];
+    }
+    /**
+     * Schedules a one-shot callback after `delaySeconds` of active simulation time.
+     * @returns Numeric timer ID that can be passed to `cancel(id)`.
+     */
+    TimerManager.prototype.after = function (delaySeconds, callback) {
+        var id = this._nextId++;
+        this._timers.push({
+            id: id,
+            interval: Math.max(0, delaySeconds),
+            remaining: Math.max(0, delaySeconds),
+            repeat: false,
+            callback: callback,
+        });
+        return id;
+    };
+    /**
+     * Schedules a recurring callback every `intervalSeconds` of active simulation time.
+     * @returns Numeric timer ID that can be passed to `cancel(id)`.
+     */
+    TimerManager.prototype.every = function (intervalSeconds, callback) {
+        var id = this._nextId++;
+        var safeInterval = Math.max(0.001, intervalSeconds);
+        this._timers.push({
+            id: id,
+            interval: safeInterval,
+            remaining: safeInterval,
+            repeat: true,
+            callback: callback,
+        });
+        return id;
+    };
+    /** Cancels a scheduled timer by ID. */
+    TimerManager.prototype.cancel = function (id) {
+        var before = this._timers.length;
+        this._timers = this._timers.filter(function (t) { return t.id !== id; });
+        return this._timers.length !== before;
+    };
+    /** Removes all scheduled timers. */
+    TimerManager.prototype.clear = function () {
+        this._timers = [];
+    };
+    /** Advances all active timers by `timeDelta` seconds. */
+    TimerManager.prototype.update = function (timeDelta) {
+        if (timeDelta <= 0 || this._timers.length === 0)
+            return;
+        var completedIds = new Set();
+        var snapshot = __spreadArray([], this._timers, true);
+        for (var i = 0; i < snapshot.length; i += 1) {
+            var t = snapshot[i];
+            t.remaining -= timeDelta;
+            if (t.remaining <= 0) {
+                if (t.repeat) {
+                    while (t.remaining <= 0) {
+                        t.remaining += t.interval;
+                        t.callback();
+                    }
+                }
+                else {
+                    completedIds.add(t.id);
+                    t.callback();
+                }
+            }
+        }
+        if (completedIds.size > 0) {
+            this._timers = this._timers.filter(function (t) { return !completedIds.has(t.id); });
+        }
+    };
+    return TimerManager;
+}());
+/** Common built-in easing curves for `TweenManager`. */
+var Easing = {
+    linear: function (t) { return t; },
+    easeInQuad: function (t) { return t * t; },
+    easeOutQuad: function (t) { return t * (2 - t); },
+    easeInOutQuad: function (t) { return (t < 0.5 ? 2 * t * t : -1 + (4 - 2 * t) * t); },
+};
+/** Pause-aware property tweening manager stepped by `Game.step()`. */
+var TweenManager = /** @class */ (function () {
+    function TweenManager() {
+        this._nextId = 1;
+        this._tweens = [];
+    }
+    /**
+     * Tweens numeric properties on `target` to `props` over `durationSeconds`.
+     * @param target - Object whose numeric fields will be mutated.
+     * @param props - Target property values.
+     * @param durationSeconds - Tween duration in seconds.
+     * @param easing - Easing curve (defaults to `Easing.linear`).
+     * @param onComplete - Optional completion callback.
+     * @returns Numeric tween ID for cancellation via `cancel(id)`.
+     */
+    TweenManager.prototype.to = function (target, props, durationSeconds, easing, onComplete) {
+        if (easing === void 0) { easing = Easing.linear; }
+        var id = this._nextId++;
+        var startValues = {};
+        var keys = Object.keys(props);
+        for (var i = 0; i < keys.length; i += 1) {
+            var k = keys[i];
+            startValues[k] = typeof target[k] === 'number' ? target[k] : 0;
+        }
+        this._tweens.push({
+            id: id,
+            target: target,
+            startValues: startValues,
+            endValues: __assign({}, props),
+            duration: Math.max(0.0001, durationSeconds),
+            elapsed: 0,
+            easing: easing,
+            onComplete: onComplete,
+        });
+        return id;
+    };
+    /** Cancels an active tween by ID. */
+    TweenManager.prototype.cancel = function (id) {
+        var before = this._tweens.length;
+        this._tweens = this._tweens.filter(function (t) { return t.id !== id; });
+        return this._tweens.length !== before;
+    };
+    /** Removes all active tweens. */
+    TweenManager.prototype.clear = function () {
+        this._tweens = [];
+    };
+    /** Advances all active tweens by `timeDelta` seconds. */
+    TweenManager.prototype.update = function (timeDelta) {
+        var _a;
+        if (timeDelta <= 0 || this._tweens.length === 0)
+            return;
+        var finishedIds = new Set();
+        var snapshot = __spreadArray([], this._tweens, true);
+        for (var i = 0; i < snapshot.length; i += 1) {
+            var tw = snapshot[i];
+            tw.elapsed = Math.min(tw.duration, tw.elapsed + timeDelta);
+            var rawT = tw.elapsed / tw.duration;
+            var eased = tw.easing(rawT);
+            var keys = Object.keys(tw.endValues);
+            for (var j = 0; j < keys.length; j += 1) {
+                var k = keys[j];
+                var start = tw.startValues[k];
+                var end = tw.endValues[k];
+                tw.target[k] = start + (end - start) * eased;
+            }
+            if (tw.elapsed >= tw.duration) {
+                finishedIds.add(tw.id);
+                (_a = tw.onComplete) === null || _a === void 0 ? void 0 : _a.call(tw);
+            }
+        }
+        if (finishedIds.size > 0) {
+            this._tweens = this._tweens.filter(function (t) { return !finishedIds.has(t.id); });
+        }
+    };
+    return TweenManager;
+}());
+
+/** Base class for retained in-canvas UI widgets. */
+var UINode = /** @class */ (function () {
+    /**
+     * Creates a base `UINode`.
+     * @param config - Node ID, bounds, visibility, enabled, and zIndex settings.
+     */
+    function UINode(config) {
+        var _a, _b, _c, _d;
+        /** True while the pointer is hovering inside `bounds`. */
+        this.isHovered = false;
+        /** True while a pointer button is pressed on this node. */
+        this.isPressed = false;
+        /** True when this node currently holds UI keyboard focus. */
+        this.isFocused = false;
+        this.id = config.id;
+        this.bounds = __assign({}, config.bounds);
+        this.visible = (_a = config.visible) !== null && _a !== void 0 ? _a : true;
+        this.enabled = (_b = config.enabled) !== null && _b !== void 0 ? _b : true;
+        this.zIndex = (_c = config.zIndex) !== null && _c !== void 0 ? _c : 0;
+        this.consumePointer = (_d = config.consumePointer) !== null && _d !== void 0 ? _d : true;
+    }
+    /** Returns `true` if logical canvas coordinate `(x, y)` lies inside `bounds`. */
+    UINode.prototype.containsPoint = function (x, y) {
+        return (x >= this.bounds.x &&
+            x <= this.bounds.x + this.bounds.width &&
+            y >= this.bounds.y &&
+            y <= this.bounds.y + this.bounds.height);
+    };
+    return UINode;
+}());
+/** Rectangular background panel widget. */
+var UIPanel = /** @class */ (function (_super) {
+    __extends(UIPanel, _super);
+    function UIPanel(config) {
+        var _this = this;
+        var _a, _b;
+        _this = _super.call(this, config) || this;
+        _this.backgroundColor = (_a = config.backgroundColor) !== null && _a !== void 0 ? _a : 'rgba(15, 23, 42, 0.9)';
+        _this.borderColor = config.borderColor;
+        _this.borderWidth = (_b = config.borderWidth) !== null && _b !== void 0 ? _b : 1;
+        return _this;
+    }
+    UIPanel.prototype.draw = function (viewport) {
+        if (!this.visible)
+            return;
+        var ctx = viewport.Canvas2DContext;
+        ctx.fillStyle = this.backgroundColor;
+        ctx.fillRect(this.bounds.x, this.bounds.y, this.bounds.width, this.bounds.height);
+        if (this.borderColor && this.borderWidth > 0) {
+            ctx.strokeStyle = this.borderColor;
+            ctx.lineWidth = this.borderWidth;
+            ctx.strokeRect(this.bounds.x, this.bounds.y, this.bounds.width, this.bounds.height);
+        }
+    };
+    return UIPanel;
+}(UINode));
+/** Multi-line, aligned text label widget. */
+var UILabel = /** @class */ (function (_super) {
+    __extends(UILabel, _super);
+    function UILabel(config) {
+        var _this = this;
+        var _a, _b;
+        _this = _super.call(this, __assign({ consumePointer: false }, config)) || this;
+        _this.text = config.text;
+        _this.font = (_a = config.font) !== null && _a !== void 0 ? _a : { family: 'sans-serif', size: '14px', color: '#f8fafc' };
+        _this.textOptions = (_b = config.textOptions) !== null && _b !== void 0 ? _b : { align: 'left', valign: 'top', wrap: true };
+        return _this;
+    }
+    UILabel.prototype.draw = function (viewport) {
+        if (!this.visible)
+            return;
+        viewport.drawTextBlock(this.text, this.bounds, this.font, this.textOptions);
+    };
+    return UILabel;
+}(UINode));
+/** Interactive button widget with hover, pressed, disabled, and keyboard focus states. */
+var UIButton = /** @class */ (function (_super) {
+    __extends(UIButton, _super);
+    function UIButton(config) {
+        var _this = this;
+        var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p, _q;
+        _this = _super.call(this, config) || this;
+        _this.label = config.label;
+        _this.font = (_a = config.font) !== null && _a !== void 0 ? _a : { family: 'sans-serif', size: '14px', weight: 'bold' };
+        _this.colors = {
+            normal: (_c = (_b = config.colors) === null || _b === void 0 ? void 0 : _b.normal) !== null && _c !== void 0 ? _c : '#1e293b',
+            hover: (_e = (_d = config.colors) === null || _d === void 0 ? void 0 : _d.hover) !== null && _e !== void 0 ? _e : '#334155',
+            pressed: (_g = (_f = config.colors) === null || _f === void 0 ? void 0 : _f.pressed) !== null && _g !== void 0 ? _g : '#0f172a',
+            disabled: (_j = (_h = config.colors) === null || _h === void 0 ? void 0 : _h.disabled) !== null && _j !== void 0 ? _j : '#475569',
+            border: (_l = (_k = config.colors) === null || _k === void 0 ? void 0 : _k.border) !== null && _l !== void 0 ? _l : '#94a3b8',
+            text: (_o = (_m = config.colors) === null || _m === void 0 ? void 0 : _m.text) !== null && _o !== void 0 ? _o : '#f8fafc',
+            disabledText: (_q = (_p = config.colors) === null || _p === void 0 ? void 0 : _p.disabledText) !== null && _q !== void 0 ? _q : '#94a3b8',
+        };
+        if (config.onClick) {
+            _this.onClick = config.onClick;
+        }
+        return _this;
+    }
+    UIButton.prototype.onKeyDown = function (key) {
+        var _a;
+        if (!this.visible || !this.enabled)
+            return false;
+        if (key === 'Enter' || key === ' ') {
+            (_a = this.onClick) === null || _a === void 0 ? void 0 : _a.call(this);
+            return true;
+        }
+        return false;
+    };
+    UIButton.prototype.draw = function (viewport) {
+        if (!this.visible)
+            return;
+        var ctx = viewport.Canvas2DContext;
+        var fill = this.colors.normal;
+        if (!this.enabled) {
+            fill = this.colors.disabled;
+        }
+        else if (this.isPressed) {
+            fill = this.colors.pressed;
+        }
+        else if (this.isHovered) {
+            fill = this.colors.hover;
+        }
+        ctx.fillStyle = fill;
+        ctx.fillRect(this.bounds.x, this.bounds.y, this.bounds.width, this.bounds.height);
+        ctx.strokeStyle = this.isFocused ? '#38bdf8' : this.colors.border;
+        ctx.lineWidth = this.isFocused ? 2 : 1;
+        ctx.strokeRect(this.bounds.x, this.bounds.y, this.bounds.width, this.bounds.height);
+        viewport.drawTextBlock(this.label, this.bounds, __assign(__assign({}, this.font), { color: this.enabled ? this.colors.text : this.colors.disabledText }), { align: 'center', valign: 'middle', wrap: false });
+    };
+    return UIButton;
+}(UINode));
+/** Horizontal progress/health bar widget clamped to `0..1`. */
+var UIProgressBar = /** @class */ (function (_super) {
+    __extends(UIProgressBar, _super);
+    function UIProgressBar(config) {
+        var _this = this;
+        var _a, _b, _c, _d;
+        _this = _super.call(this, __assign({ consumePointer: false }, config)) || this;
+        _this._value = Math.min(1, Math.max(0, (_a = config.value) !== null && _a !== void 0 ? _a : 0));
+        _this.trackColor = (_b = config.trackColor) !== null && _b !== void 0 ? _b : '#1e293b';
+        _this.fillColor = (_c = config.fillColor) !== null && _c !== void 0 ? _c : '#22c55e';
+        _this.borderColor = (_d = config.borderColor) !== null && _d !== void 0 ? _d : '#64748b';
+        return _this;
+    }
+    Object.defineProperty(UIProgressBar.prototype, "Value", {
+        /** Normalized progress value in `0..1`. */
+        get: function () {
+            return this._value;
+        },
+        set: function (val) {
+            this._value = Math.min(1, Math.max(0, val));
+        },
+        enumerable: false,
+        configurable: true
+    });
+    UIProgressBar.prototype.draw = function (viewport) {
+        if (!this.visible)
+            return;
+        var ctx = viewport.Canvas2DContext;
+        ctx.fillStyle = this.trackColor;
+        ctx.fillRect(this.bounds.x, this.bounds.y, this.bounds.width, this.bounds.height);
+        var fillW = Math.round(this.bounds.width * this._value);
+        if (fillW > 0) {
+            ctx.fillStyle = this.fillColor;
+            ctx.fillRect(this.bounds.x, this.bounds.y, fillW, this.bounds.height);
+        }
+        ctx.strokeStyle = this.borderColor;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(this.bounds.x, this.bounds.y, this.bounds.width, this.bounds.height);
+    };
+    return UIProgressBar;
+}(UINode));
+/** Layout container that positions child `UINode`s vertically or horizontally. */
+var UIStack = /** @class */ (function (_super) {
+    __extends(UIStack, _super);
+    function UIStack(config) {
+        var _this = this;
+        var _a, _b, _c;
+        _this = _super.call(this, __assign({ consumePointer: false }, config)) || this;
+        _this._children = [];
+        _this.direction = (_a = config.direction) !== null && _a !== void 0 ? _a : 'vertical';
+        _this.spacing = (_b = config.spacing) !== null && _b !== void 0 ? _b : 8;
+        _this.padding = (_c = config.padding) !== null && _c !== void 0 ? _c : 0;
+        return _this;
+    }
+    Object.defineProperty(UIStack.prototype, "Children", {
+        /** Child nodes managed by this stack. */
+        get: function () {
+            return this._children;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    /** Appends a child node and recalculates child positions. */
+    UIStack.prototype.addChild = function (child) {
+        this._children.push(child);
+        this.layout();
+    };
+    /** Recomputes child `(x, y)` positions from `bounds`, `padding`, `spacing`, and `direction`. */
+    UIStack.prototype.layout = function () {
+        var cursorX = this.bounds.x + this.padding;
+        var cursorY = this.bounds.y + this.padding;
+        for (var _i = 0, _a = this._children; _i < _a.length; _i++) {
+            var child = _a[_i];
+            child.bounds.x = cursorX;
+            child.bounds.y = cursorY;
+            if (this.direction === 'vertical') {
+                cursorY += child.bounds.height + this.spacing;
+            }
+            else {
+                cursorX += child.bounds.width + this.spacing;
+            }
+        }
+    };
+    UIStack.prototype.draw = function (viewport) {
+        if (!this.visible)
+            return;
+        for (var _i = 0, _a = this._children; _i < _a.length; _i++) {
+            var child = _a[_i];
+            child.draw(viewport);
+        }
+    };
+    return UIStack;
+}(UINode));
+/** Manages retained Canvas UI nodes, z-ordered hit testing, focus, and pointer consumption. */
+var UIManager = /** @class */ (function () {
+    function UIManager() {
+        this._nodes = new Map();
+        this._focusedNode = null;
+    }
+    /** Registers a `UINode` by its `id`. Throws if `id` is already registered. */
+    UIManager.prototype.add = function (node) {
+        if (this._nodes.has(node.id)) {
+            throw new Error("UI node '".concat(node.id, "' already exists."));
+        }
+        this._nodes.set(node.id, node);
+    };
+    /** Retrieves a registered `UINode` by `id`. Throws if not found. */
+    UIManager.prototype.get = function (id) {
+        var node = this._nodes.get(id);
+        if (!node) {
+            throw new Error("UI node '".concat(id, "' not found."));
+        }
+        return node;
+    };
+    /** Removes a `UINode` by `id`. */
+    UIManager.prototype.remove = function (id) {
+        var existing = this._nodes.get(id);
+        if (!existing)
+            return false;
+        if (this._focusedNode === existing) {
+            this._focusedNode = null;
+        }
+        return this._nodes.delete(id);
+    };
+    /** Removes all UI nodes and clears focus. */
+    UIManager.prototype.clear = function () {
+        this._nodes.clear();
+        this._focusedNode = null;
+    };
+    /** Sets keyboard focus to `node` (or clears focus when `null`). */
+    UIManager.prototype.setFocus = function (node) {
+        if (this._focusedNode && this._focusedNode !== node) {
+            this._focusedNode.isFocused = false;
+        }
+        this._focusedNode = node;
+        if (node) {
+            node.isFocused = true;
+        }
+    };
+    UIManager.prototype.getSortedNodesTopFirst = function () {
+        var all = [];
+        var roots = Array.from(this._nodes.values());
+        var collect = function (node) {
+            all.push(node);
+            if (node instanceof UIStack) {
+                for (var _i = 0, _a = node.Children; _i < _a.length; _i++) {
+                    var child = _a[_i];
+                    collect(child);
+                }
+            }
+        };
+        for (var _i = 0, roots_1 = roots; _i < roots_1.length; _i++) {
+            var root = roots_1[_i];
+            collect(root);
+        }
+        return all.sort(function (a, b) { return b.zIndex - a.zIndex; });
+    };
+    /** Updates hover states for pointer movement at logical `(x, y)`. Returns `true` if a node consumed the pointer. */
+    UIManager.prototype.handlePointerMove = function (x, y) {
+        var _a, _b;
+        var nodes = this.getSortedNodesTopFirst();
+        var consumed = false;
+        for (var _i = 0, nodes_1 = nodes; _i < nodes_1.length; _i++) {
+            var node = nodes_1[_i];
+            var hit = !consumed && node.visible && node.enabled && node.containsPoint(x, y);
+            if (hit && !node.isHovered) {
+                node.isHovered = true;
+                (_a = node.onPointerEnter) === null || _a === void 0 ? void 0 : _a.call(node);
+            }
+            else if (!hit && node.isHovered) {
+                node.isHovered = false;
+                (_b = node.onPointerLeave) === null || _b === void 0 ? void 0 : _b.call(node);
+            }
+            if (hit && node.consumePointer) {
+                consumed = true;
+            }
+        }
+        return consumed;
+    };
+    /** Dispatches pointer-down at logical `(x, y)`. Returns `true` if consumed by an interactive UI node. */
+    UIManager.prototype.handlePointerDown = function (x, y) {
+        var _a;
+        var nodes = this.getSortedNodesTopFirst();
+        for (var _i = 0, nodes_2 = nodes; _i < nodes_2.length; _i++) {
+            var node = nodes_2[_i];
+            if (node.visible && node.enabled && node.containsPoint(x, y)) {
+                if (node.consumePointer) {
+                    node.isPressed = true;
+                    this.setFocus(node);
+                    (_a = node.onPointerDown) === null || _a === void 0 ? void 0 : _a.call(node, x, y);
+                    return true;
+                }
+            }
+        }
+        this.setFocus(null);
+        return false;
+    };
+    /** Dispatches pointer-up at logical `(x, y)`. Fires `onClick` if released over the pressed node. */
+    UIManager.prototype.handlePointerUp = function (x, y) {
+        var _a, _b;
+        var nodes = this.getSortedNodesTopFirst();
+        var consumed = false;
+        for (var _i = 0, nodes_3 = nodes; _i < nodes_3.length; _i++) {
+            var node = nodes_3[_i];
+            var wasPressed = node.isPressed;
+            node.isPressed = false;
+            if (wasPressed && node.visible && node.enabled && node.containsPoint(x, y)) {
+                (_a = node.onPointerUp) === null || _a === void 0 ? void 0 : _a.call(node, x, y);
+                (_b = node.onClick) === null || _b === void 0 ? void 0 : _b.call(node);
+                if (node.consumePointer) {
+                    consumed = true;
+                }
+            }
+        }
+        return consumed;
+    };
+    /** Forwards a key-down event to the currently focused UI node. Returns `true` if handled. */
+    UIManager.prototype.handleKeyDown = function (key) {
+        var _a, _b;
+        if (this._focusedNode && this._focusedNode.visible && this._focusedNode.enabled) {
+            return Boolean((_b = (_a = this._focusedNode).onKeyDown) === null || _b === void 0 ? void 0 : _b.call(_a, key));
+        }
+        return false;
+    };
+    /** Draws all registered UI nodes ordered by `zIndex` ascending. */
+    UIManager.prototype.draw = function (viewport) {
+        var nodes = Array.from(this._nodes.values()).sort(function (a, b) { return a.zIndex - b.zIndex; });
+        for (var _i = 0, nodes_4 = nodes; _i < nodes_4.length; _i++) {
+            var node = nodes_4[_i];
+            node.draw(viewport);
+        }
+    };
+    return UIManager;
+}());
+
+/** Mouse button identifiers normalized from DOM `MouseEvent.button` / `buttons`. */
+var GameMouseButtons;
+(function (GameMouseButtons) {
+    GameMouseButtons[GameMouseButtons["unknown"] = 0] = "unknown";
+    GameMouseButtons[GameMouseButtons["left"] = 1] = "left";
+    GameMouseButtons[GameMouseButtons["right"] = 2] = "right";
+    GameMouseButtons[GameMouseButtons["middle"] = 3] = "middle";
+    GameMouseButtons[GameMouseButtons["back"] = 4] = "back";
+    GameMouseButtons[GameMouseButtons["forward"] = 5] = "forward";
+})(GameMouseButtons || (GameMouseButtons = {}));
+var DEFAULT_CONFIG$1 = {
+    name: 'Unnamed Game',
+    logLevel: GameLogLevels.info,
+};
+var MAX_FRAME_DELTA_SECONDS = 0.25;
+var MAX_SUBSTEPS_PER_FRAME = 5;
+/** Base class for Maverick Game Engine games, owning managers, DOM canvas mounting, input, and the fixed-step loop. */
+var Game = /** @class */ (function () {
+    /**
+     * Creates a new `Game` instance and initializes its managers.
+     * @param config - Game name, viewport settings, and log verbosity.
+     * @param state - Optional shared mutable state dictionary for the game.
+     */
+    function Game(config, state) {
+        if (config === void 0) { config = DEFAULT_CONFIG$1; }
+        if (state === void 0) { state = {}; }
+        var _a;
+        this._config = __assign(__assign({}, DEFAULT_CONFIG$1), config);
+        this.instanceID = Math.round(Math.random() * 1000);
+        this._logger = new GameLog(this.instanceID.toString(), (_a = this._config.logLevel) !== null && _a !== void 0 ? _a : GameLogLevels.info);
+        this._logger.info('Initializing game instance...');
+        this._state = state;
+        this._sprites = new SpriteManager(this._logger);
+        this._viewport = new GameViewport(this._sprites, this._logger, config.viewport);
+        this._elements = new GameElementManager(this._logger);
+        this._scenes = new SceneManager(this._logger);
+        this._ui = new UIManager();
+        this._input = new InputManager();
+        this._timers = new TimerManager();
+        this._tweens = new TweenManager();
+        this._fonts = new GameFontManager(this._logger);
+        this._sounds = new SoundMixer(this._logger);
+        this._isPaused = true;
+        this._isRunning = false;
+        this._mountedCanvas = null;
+        this._ownsCanvas = false;
+        this._cleanupListeners = [];
+        this._cleanupVisibility = null;
+        this._pressedKeys = new Set();
+        this._rafId = null;
+        this._timeoutId = null;
+        this._accumulator = 0;
+        this._frameCounter = 0;
+        this._fpsElapsed = 0;
+        this._measuredFps = 0;
+    }
+    Object.defineProperty(Game.prototype, "IsLoopActive", {
+        /** Returns true when a loop timer/animation frame is active. */
+        get: function () {
+            return this._isRunning && (this._rafId !== null || this._timeoutId !== null);
+        },
+        enumerable: false,
+        configurable: true
+    });
+    /** Returns true if the given keyboard key is currently pressed. */
+    Game.prototype.isKeyDown = function (key) {
+        return this._pressedKeys.has(key);
+    };
+    /**
+     * Mounts the game onto an existing `<canvas>` or creates a `<canvas>` inside a container element,
+     * binds DOM input/focus events, and starts the game loop.
+     */
+    Game.prototype.mount = function (target, options) {
+        var _a;
+        if (options === void 0) { options = {}; }
+        if (this._mountedCanvas) {
+            this.unmount();
+        }
+        var canvas;
+        if (typeof HTMLCanvasElement !== 'undefined' && target instanceof HTMLCanvasElement) {
+            canvas = target;
+            this._ownsCanvas = false;
+        }
+        else {
+            if (typeof document === 'undefined') {
+                throw new Error('Cannot mount Game without a DOM document.');
+            }
+            canvas = document.createElement('canvas');
+            canvas.id = "".concat((_a = options.id) !== null && _a !== void 0 ? _a : this._config.name, ":").concat(this.instanceID);
+            if (options.className) {
+                canvas.className = options.className;
+            }
+            canvas.style.width = '100%';
+            canvas.style.height = '100%';
+            canvas.tabIndex = 0;
+            target.appendChild(canvas);
+            this._ownsCanvas = true;
+        }
+        this._mountedCanvas = canvas;
+        this._viewport.attachCanvas(canvas);
+        this.bindCanvasEvents(canvas);
+        this.start();
+        return canvas;
+    };
+    /**
+     * Unmounts the game from its canvas, removes DOM listeners, stops the loop, and detaches owned canvas elements.
+     */
+    Game.prototype.unmount = function () {
+        var _a;
+        this.terminate();
+        for (var _i = 0, _b = this._cleanupListeners.splice(0); _i < _b.length; _i++) {
+            var cleanup = _b[_i];
+            cleanup();
+        }
+        this._pressedKeys.clear();
+        this._input.clearAll();
+        this._viewport.detachCanvas();
+        if (this._ownsCanvas && ((_a = this._mountedCanvas) === null || _a === void 0 ? void 0 : _a.parentNode)) {
+            this._mountedCanvas.parentNode.removeChild(this._mountedCanvas);
+        }
+        this._mountedCanvas = null;
+        this._ownsCanvas = false;
+    };
+    /** Starts or restarts the game loop */
+    Game.prototype.start = function () {
+        this._logger.info('Game is starting...');
+        this.stopLoop();
+        this._accumulator = 0;
+        this._frameCounter = 0;
+        this._fpsElapsed = 0;
+        this._measuredFps = 0;
+        this.attachVisibilityListener();
+        this.onReady();
+        this._isPaused = false;
+        this._isRunning = true;
+        this.startGameLoop();
+        this._logger.info('Game has started!');
+    };
+    /** Call this to pause or unpause the game */
+    Game.prototype.pause = function () {
+        this._isPaused = !this._isPaused;
+        this._logger.info("Game is ".concat(this._isPaused ? 'paused' : 'unpaused', "."));
+    };
+    /** Terminate the game and stop the game loop */
+    Game.prototype.terminate = function () {
+        this._isPaused = true;
+        this._isRunning = false;
+        this._logger.info('Game is terminating...');
+        this.stopLoop();
+        if (this._cleanupVisibility) {
+            this._cleanupVisibility();
+            this._cleanupVisibility = null;
+        }
+        this._pressedKeys.clear();
+        this._input.clearAll();
+        this._sounds.stopAll();
+        this.onDisengaged();
+        this._logger.info('Game is terminated!');
+    };
+    /**
+     * Advances simulation using a fixed timestep accumulator and draws once.
+     * Useful for deterministic unit tests and headless stepping.
+     * @returns Number of fixed simulation substeps executed.
+     */
+    Game.prototype.step = function (deltaSeconds) {
+        var _a;
+        if (this._isPaused) {
+            return 0;
+        }
+        var targetFps = Math.max(1, (_a = this._viewport.Config.fps) !== null && _a !== void 0 ? _a : 60);
+        var fixedStep = 1 / targetFps;
+        var clampedDelta = Math.min(Math.max(0, deltaSeconds), MAX_FRAME_DELTA_SECONDS);
+        this._accumulator += clampedDelta;
+        var steps = 0;
+        while (this._accumulator >= fixedStep && steps < MAX_SUBSTEPS_PER_FRAME) {
+            this._input.update();
+            this._timers.update(fixedStep);
+            this._tweens.update(fixedStep);
+            this.onUpdate(fixedStep);
+            this._accumulator -= fixedStep;
+            steps += 1;
+        }
+        if (steps === MAX_SUBSTEPS_PER_FRAME && this._accumulator >= fixedStep) {
+            this._accumulator = 0;
+        }
+        this._frameCounter += 1;
+        this._fpsElapsed += clampedDelta;
+        if (this._fpsElapsed >= 1) {
+            this._measuredFps = Math.round(this._frameCounter / this._fpsElapsed);
+            this._frameCounter = 0;
+            this._fpsElapsed = 0;
+        }
+        var perf = {
+            frameCurrent: (this._frameCounter % targetFps) + 1,
+            frameMax: targetFps,
+            fps: this._measuredFps || targetFps,
+        };
+        this.onDraw(clampedDelta, perf);
+        if (this._viewport.Config.showPerfStats && this._viewport.Canvas) {
+            this._viewport.drawText("FPS: ".concat(perf.fps, " (").concat(perf.frameCurrent, "/").concat(perf.frameMax, ")"), { x: 8, y: 8 }, { family: 'monospace', size: '12px', color: '#0f0' });
+        }
+        return steps;
+    };
+    Object.defineProperty(Game.prototype, "Config", {
+        /** Resolved game configuration. */
+        get: function () { return this._config; },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(Game.prototype, "Elements", {
+        /** Default flat element registry (for single-scene games). */
+        get: function () { return this._elements; },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(Game.prototype, "Scenes", {
+        /** Scene registry and active-scene transition manager. */
+        get: function () { return this._scenes; },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(Game.prototype, "UI", {
+        /** Retained in-canvas UI manager (`UIPanel`, `UIButton`, `UILabel`, etc.). */
+        get: function () { return this._ui; },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(Game.prototype, "Input", {
+        /** Action-mapped input manager (`bindAction`, `isActionJustPressed`, etc.). */
+        get: function () { return this._input; },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(Game.prototype, "Timers", {
+        /** Pause-aware simulation timer manager. */
+        get: function () { return this._timers; },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(Game.prototype, "Tweens", {
+        /** Pause-aware property tweening manager. */
+        get: function () { return this._tweens; },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(Game.prototype, "Fonts", {
+        /** Named font configuration registry. */
+        get: function () { return this._fonts; },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(Game.prototype, "Logger", {
+        /** Per-instance console logger. */
+        get: function () { return this._logger; },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(Game.prototype, "Sounds", {
+        /** Pooled audio mixer for sound effects and music. */
+        get: function () { return this._sounds; },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(Game.prototype, "Sprites", {
+        /** Image source loader and spritesheet metadata registry. */
+        get: function () { return this._sprites; },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(Game.prototype, "State", {
+        /** Shared mutable game state dictionary. */
+        get: function () { return this._state; },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(Game.prototype, "Viewport", {
+        /** Canvas 2D viewport managing DPR scaling, coordinate mapping, and rendering. */
+        get: function () { return this._viewport; },
+        enumerable: false,
+        configurable: true
+    });
+    /**
+     * Default per-frame render hook; delegates to `this.Scenes.draw`. Override for custom rendering.
+     * @param timeDelta - Frame delta duration in seconds.
+     * @param _sysPerf - Frame timing telemetry.
+     */
+    Game.prototype.onDraw = function (timeDelta, _sysPerf) {
+        this._scenes.draw(this, timeDelta);
+    };
+    /**
+     * Default fixed-step update hook; delegates to `this.Scenes.update`. Override for custom simulation.
+     * @param timeDelta - Fixed simulation step duration in seconds.
+     */
+    Game.prototype.onUpdate = function (timeDelta) {
+        this._scenes.update(this, timeDelta);
+    };
+    Game.prototype.attachVisibilityListener = function () {
+        var _this = this;
+        if (typeof document === 'undefined' || this._cleanupVisibility) {
+            return;
+        }
+        var onVisibilityChange = function () {
+            if (!_this._isPaused && document.hidden) {
+                _this._isPaused = true;
+                _this.Logger.info('Game is paused as it is not in focus');
+            }
+        };
+        document.addEventListener('visibilitychange', onVisibilityChange);
+        this._cleanupVisibility = function () {
+            document.removeEventListener('visibilitychange', onVisibilityChange);
+        };
+    };
+    Game.prototype.generateCanvasMouseEvent = function (e) {
+        var button = GameMouseButtons.unknown;
+        if (e.button === 0 || e.buttons === 1) {
+            button = GameMouseButtons.left;
+        }
+        else if (e.button === 2 || e.buttons === 2) {
+            button = GameMouseButtons.right;
+        }
+        else if (e.button === 1 || e.buttons === 4) {
+            button = GameMouseButtons.middle;
+        }
+        else if (e.button === 3 || e.buttons === 8) {
+            button = GameMouseButtons.back;
+        }
+        else if (e.button === 4 || e.buttons === 16) {
+            button = GameMouseButtons.forward;
+        }
+        var logical = this._viewport.clientToLogical(e.clientX, e.clientY);
+        return {
+            button: button,
+            withCtrlKey: e.ctrlKey,
+            withAltKey: e.altKey,
+            withMetaKey: e.metaKey,
+            withShiftKey: e.shiftKey,
+            x: Math.round(logical.x),
+            y: Math.round(logical.y),
+        };
+    };
+    Game.prototype.generateKeyEvent = function (e) {
+        return {
+            key: e.key,
+            code: e.code,
+            repeat: e.repeat,
+            withCtrlKey: e.ctrlKey,
+            withAltKey: e.altKey,
+            withMetaKey: e.metaKey,
+            withShiftKey: e.shiftKey,
+        };
+    };
+    Game.prototype.bindCanvasEvents = function (canvas) {
+        var _this = this;
+        var onClick = function (e) {
+            e.preventDefault();
+            var logical = _this._viewport.clientToLogical(e.clientX, e.clientY);
+            if (_this._ui.handlePointerMove(logical.x, logical.y)) {
+                return;
+            }
+            _this._logger.debug("Mouse button ".concat(e.button, " clicked at x").concat(e.clientX, ":y").concat(e.clientY));
+            if (_this.onMouseClick) {
+                _this.onMouseClick(_this.generateCanvasMouseEvent(e));
+            }
+        };
+        var onContextMenu = function (e) {
+            e.preventDefault();
+        };
+        var onDoubleClick = function (e) {
+            e.preventDefault();
+        };
+        var onBlur = function () {
+            _this._logger.debug('Canvas lost focus');
+            _this._pressedKeys.clear();
+            _this._input.clearAll();
+            _this._ui.setFocus(null);
+            _this._state.isPlaying = false;
+        };
+        var onMouseMove = function (e) {
+            var logical = _this._viewport.clientToLogical(e.clientX, e.clientY);
+            _this._ui.handlePointerMove(logical.x, logical.y);
+        };
+        var onMouseDown = function (e) {
+            e.preventDefault();
+            void _this._sounds.unlock();
+            var ev = _this.generateCanvasMouseEvent(e);
+            if (_this._ui.handlePointerDown(ev.x, ev.y)) {
+                return;
+            }
+            _this._input.setMouseButtonState(ev.button, true);
+            _this._logger.debug("Mouse button ".concat(e.button, " held down at x").concat(e.clientX, ":y").concat(e.clientY));
+            if (_this.onMouseDown) {
+                _this.onMouseDown(ev);
+            }
+        };
+        var onMouseUp = function (e) {
+            e.preventDefault();
+            var ev = _this.generateCanvasMouseEvent(e);
+            _this._input.setMouseButtonState(ev.button, false);
+            if (_this._ui.handlePointerUp(ev.x, ev.y)) {
+                return;
+            }
+            _this._logger.debug("Mouse button ".concat(e.button, " released at x").concat(e.clientX, ":y").concat(e.clientY));
+            if (_this.onMouseUp) {
+                _this.onMouseUp(ev);
+            }
+        };
+        var onKeyDown = function (e) {
+            void _this._sounds.unlock();
+            _this._pressedKeys.add(e.key);
+            if (_this._ui.handleKeyDown(e.key)) {
+                return;
+            }
+            _this._input.setKeyState(e.key, true);
+            if (_this.onKeyDown) {
+                _this.onKeyDown(_this.generateKeyEvent(e));
+            }
+        };
+        var onKeyUp = function (e) {
+            _this._pressedKeys.delete(e.key);
+            _this._input.setKeyState(e.key, false);
+            if (_this.onKeyUp) {
+                _this.onKeyUp(_this.generateKeyEvent(e));
+            }
+        };
+        canvas.addEventListener('click', onClick);
+        canvas.addEventListener('contextmenu', onContextMenu);
+        canvas.addEventListener('dblclick', onDoubleClick);
+        canvas.addEventListener('blur', onBlur);
+        canvas.addEventListener('mousemove', onMouseMove);
+        canvas.addEventListener('mousedown', onMouseDown);
+        canvas.addEventListener('mouseup', onMouseUp);
+        canvas.addEventListener('keydown', onKeyDown);
+        canvas.addEventListener('keyup', onKeyUp);
+        this._cleanupListeners.push(function () {
+            canvas.removeEventListener('click', onClick);
+            canvas.removeEventListener('contextmenu', onContextMenu);
+            canvas.removeEventListener('dblclick', onDoubleClick);
+            canvas.removeEventListener('blur', onBlur);
+            canvas.removeEventListener('mousemove', onMouseMove);
+            canvas.removeEventListener('mousedown', onMouseDown);
+            canvas.removeEventListener('mouseup', onMouseUp);
+            canvas.removeEventListener('keydown', onKeyDown);
+            canvas.removeEventListener('keyup', onKeyUp);
+        });
+    };
+    Game.prototype.stopLoop = function () {
+        if (this._rafId !== null && typeof cancelAnimationFrame === 'function') {
+            cancelAnimationFrame(this._rafId);
+            this._rafId = null;
+        }
+        if (this._timeoutId !== null) {
+            clearTimeout(this._timeoutId);
+            this._timeoutId = null;
+        }
+    };
+    Game.prototype.startGameLoop = function () {
+        var _this = this;
+        var previousTimestamp = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        var tick = function (now) {
+            if (!_this._isRunning) {
+                return;
+            }
+            var deltaSeconds = (now - previousTimestamp) / 1000;
+            previousTimestamp = now;
+            _this.step(deltaSeconds);
+            if (typeof requestAnimationFrame === 'function') {
+                _this._rafId = requestAnimationFrame(tick);
+            }
+            else {
+                _this._timeoutId = setTimeout(function () { return tick(Date.now()); }, 16);
+            }
+        };
+        if (typeof requestAnimationFrame === 'function') {
+            this._rafId = requestAnimationFrame(tick);
+        }
+        else {
+            this._timeoutId = setTimeout(function () { return tick(Date.now()); }, 16);
+        }
+    };
+    /** Optional hook invoked when the canvas is clicked. */
+    Game.prototype.onMouseClick = function (e) { };
+    /** Optional hook invoked when a mouse button is pressed on the canvas. */
+    Game.prototype.onMouseDown = function (e) { };
+    /** Optional hook invoked when a mouse button is released on the canvas. */
+    Game.prototype.onMouseUp = function (e) { };
+    /** Optional hook invoked when a key is pressed while the canvas has focus. */
+    Game.prototype.onKeyDown = function (e) { };
+    /** Optional hook invoked when a key is released while the canvas has focus. */
+    Game.prototype.onKeyUp = function (e) { };
+    return Game;
+}());
+
+var DEFAULT_CONFIG = {
+    name: 'Unnamed Element',
+    sprite: '',
+    pos: { x: 0, y: 0 },
+    size: { width: 10, height: 10, scale: 1 },
+    zIndex: 0,
+    rotation: 0,
+    flipX: false,
+    flipY: false,
+    alpha: 1,
+};
+/**
+ * Creates a fresh, deep-copied `GameElementConfig` with default `pos`, `size`, and `zIndex`.
+ * @param overrides - Partial configuration fields to merge.
+ */
+function generateConfig(overrides) {
+    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k;
+    if (overrides === void 0) { overrides = {}; }
+    return __assign(__assign(__assign({}, DEFAULT_CONFIG), overrides), { pos: {
+            x: (_b = (_a = overrides.pos) === null || _a === void 0 ? void 0 : _a.x) !== null && _b !== void 0 ? _b : DEFAULT_CONFIG.pos.x,
+            y: (_d = (_c = overrides.pos) === null || _c === void 0 ? void 0 : _c.y) !== null && _d !== void 0 ? _d : DEFAULT_CONFIG.pos.y,
+        }, size: {
+            width: (_f = (_e = overrides.size) === null || _e === void 0 ? void 0 : _e.width) !== null && _f !== void 0 ? _f : DEFAULT_CONFIG.size.width,
+            height: (_h = (_g = overrides.size) === null || _g === void 0 ? void 0 : _g.height) !== null && _h !== void 0 ? _h : DEFAULT_CONFIG.size.height,
+            scale: (_k = (_j = overrides.size) === null || _j === void 0 ? void 0 : _j.scale) !== null && _k !== void 0 ? _k : DEFAULT_CONFIG.size.scale,
+        } });
+}
+/** Base class for all updatable and drawable game entities. */
+var GameElement = /** @class */ (function () {
+    /**
+     * Creates a `GameElement` with isolated `pos`, `size`, `collisions`, and `state`.
+     * @param logger - Game logger instance.
+     * @param config - Element configuration (name, sprite, position, size, collisions, zIndex).
+     * @param state - Initial per-element mutable state dictionary.
+     */
+    function GameElement(logger, config, state) {
+        if (config === void 0) { config = generateConfig(); }
+        if (state === void 0) { state = {}; }
+        var _a;
+        this._logger = logger;
+        this._config = generateConfig(config);
+        this._config.collisions = (_a = config.collisions) !== null && _a !== void 0 ? _a : new CollisionSets();
+        this.state = __assign({}, state);
+        this._logger.debug("GameElement '".concat(this.Config.name, "' initialized."));
+    }
+    Object.defineProperty(GameElement.prototype, "Config", {
+        /** Element configuration including position, size, sprite, collisions, and hierarchy metadata. */
+        get: function () { return this._config; },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(GameElement.prototype, "State", {
+        /** Mutable per-element state dictionary. */
+        get: function () { return this.state; },
+        enumerable: false,
+        configurable: true
+    });
+    return GameElement;
+}());
+
+/** Pooled 2D particle emitter for sparks, dust, and visual polish. */
+var ParticleEmitter = /** @class */ (function () {
+    function ParticleEmitter(config) {
+        if (config === void 0) { config = {}; }
+        var _this = this;
+        var _a, _b, _c, _d, _e, _f, _g;
+        this._config = {
+            maxParticles: Math.max(1, (_a = config.maxParticles) !== null && _a !== void 0 ? _a : 100),
+            lifetime: Math.max(0.01, (_b = config.lifetime) !== null && _b !== void 0 ? _b : 0.5),
+            minSpeed: (_c = config.minSpeed) !== null && _c !== void 0 ? _c : 40,
+            maxSpeed: (_d = config.maxSpeed) !== null && _d !== void 0 ? _d : 120,
+            gravityY: (_e = config.gravityY) !== null && _e !== void 0 ? _e : 0,
+            size: (_f = config.size) !== null && _f !== void 0 ? _f : 4,
+            color: (_g = config.color) !== null && _g !== void 0 ? _g : '#fbbf24',
+        };
+        this._pool = Array.from({ length: this._config.maxParticles }, function () { return ({
+            active: false,
+            x: 0,
+            y: 0,
+            vx: 0,
+            vy: 0,
+            age: 0,
+            lifetime: _this._config.lifetime,
+        }); });
+    }
+    Object.defineProperty(ParticleEmitter.prototype, "ActiveCount", {
+        /** Number of currently active particles. */
+        get: function () {
+            var count = 0;
+            for (var i = 0; i < this._pool.length; i += 1) {
+                if (this._pool[i].active)
+                    count += 1;
+            }
+            return count;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    /** Spawns `count` particles at world/canvas `(x, y)` in random directions. */
+    ParticleEmitter.prototype.emit = function (x, y, count) {
+        if (count === void 0) { count = 10; }
+        var spawned = 0;
+        for (var i = 0; i < this._pool.length && spawned < count; i += 1) {
+            var p = this._pool[i];
+            if (!p.active) {
+                var angle = Math.random() * Math.PI * 2;
+                var speed = this._config.minSpeed + Math.random() * (this._config.maxSpeed - this._config.minSpeed);
+                p.active = true;
+                p.x = x;
+                p.y = y;
+                p.vx = Math.cos(angle) * speed;
+                p.vy = Math.sin(angle) * speed;
+                p.age = 0;
+                p.lifetime = this._config.lifetime;
+                spawned += 1;
+            }
+        }
+    };
+    /** Advances particle physics and lifetimes by `timeDelta` seconds. */
+    ParticleEmitter.prototype.update = function (timeDelta) {
+        if (timeDelta <= 0)
+            return;
+        for (var i = 0; i < this._pool.length; i += 1) {
+            var p = this._pool[i];
+            if (!p.active)
+                continue;
+            p.age += timeDelta;
+            if (p.age >= p.lifetime) {
+                p.active = false;
+                continue;
+            }
+            p.vy += this._config.gravityY * timeDelta;
+            p.x += p.vx * timeDelta;
+            p.y += p.vy * timeDelta;
+        }
+    };
+    /** Renders active particles with alpha fade-out onto `viewport`. */
+    ParticleEmitter.prototype.draw = function (viewport) {
+        var ctx = viewport.Canvas2DContext;
+        var prevAlpha = ctx.globalAlpha;
+        ctx.fillStyle = this._config.color;
+        var half = this._config.size / 2;
+        for (var i = 0; i < this._pool.length; i += 1) {
+            var p = this._pool[i];
+            if (!p.active)
+                continue;
+            ctx.globalAlpha = Math.max(0, 1 - p.age / p.lifetime);
+            ctx.fillRect(p.x - half, p.y - half, this._config.size, this._config.size);
+        }
+        ctx.globalAlpha = prevAlpha;
+    };
+    return ParticleEmitter;
+}());
+
+/** A* grid pathfinder for 2D and isometric tilemaps. */
+var GridPathfinder = /** @class */ (function () {
+    function GridPathfinder() {
+    }
+    /**
+     * Computes a shortest path from `start` to `goal`, inclusive, or `[]` if unreachable.
+     */
+    GridPathfinder.findPath = function (start, goal, options) {
+        var _a, _b, _c;
+        var columns = options.columns, rows = options.rows, isWalkable = options.isWalkable, _d = options.allowDiagonal, allowDiagonal = _d === void 0 ? false : _d;
+        var inBounds = function (x, y) { return x >= 0 && x < columns && y >= 0 && y < rows; };
+        if (!inBounds(start.x, start.y) || !inBounds(goal.x, goal.y)) {
+            return [];
+        }
+        if (!isWalkable(goal.x, goal.y)) {
+            return [];
+        }
+        var key = function (x, y) { return "".concat(x, ",").concat(y); };
+        var open = new Set([key(start.x, start.y)]);
+        var cameFrom = new Map();
+        var gScore = new Map([[key(start.x, start.y), 0]]);
+        var fScore = new Map([
+            [key(start.x, start.y), Math.abs(goal.x - start.x) + Math.abs(goal.y - start.y)],
+        ]);
+        var coords = new Map([[key(start.x, start.y), __assign({}, start)]]);
+        var dirs = allowDiagonal
+            ? [
+                { x: 1, y: 0 },
+                { x: -1, y: 0 },
+                { x: 0, y: 1 },
+                { x: 0, y: -1 },
+                { x: 1, y: 1 },
+                { x: 1, y: -1 },
+                { x: -1, y: 1 },
+                { x: -1, y: -1 },
+            ]
+            : [
+                { x: 1, y: 0 },
+                { x: -1, y: 0 },
+                { x: 0, y: 1 },
+                { x: 0, y: -1 },
+            ];
+        while (open.size > 0) {
+            var currentKey = '';
+            var bestF = Infinity;
+            var openList = Array.from(open);
+            for (var i = 0; i < openList.length; i += 1) {
+                var k = openList[i];
+                var f = (_a = fScore.get(k)) !== null && _a !== void 0 ? _a : Infinity;
+                if (f < bestF) {
+                    bestF = f;
+                    currentKey = k;
+                }
+            }
+            var current = coords.get(currentKey);
+            if (current.x === goal.x && current.y === goal.y) {
+                var path = [current];
+                var ck = currentKey;
+                while (cameFrom.has(ck)) {
+                    var prev = cameFrom.get(ck);
+                    path.unshift(prev);
+                    ck = key(prev.x, prev.y);
+                }
+                return path;
+            }
+            open.delete(currentKey);
+            var baseG = (_b = gScore.get(currentKey)) !== null && _b !== void 0 ? _b : Infinity;
+            for (var i = 0; i < dirs.length; i += 1) {
+                var nx = current.x + dirs[i].x;
+                var ny = current.y + dirs[i].y;
+                if (!inBounds(nx, ny) || !isWalkable(nx, ny))
+                    continue;
+                var stepCost = dirs[i].x !== 0 && dirs[i].y !== 0 ? Math.SQRT2 : 1;
+                var nk = key(nx, ny);
+                var tentativeG = baseG + stepCost;
+                if (tentativeG < ((_c = gScore.get(nk)) !== null && _c !== void 0 ? _c : Infinity)) {
+                    cameFrom.set(nk, current);
+                    coords.set(nk, { x: nx, y: ny });
+                    gScore.set(nk, tentativeG);
+                    fScore.set(nk, tentativeG + Math.hypot(goal.x - nx, goal.y - ny));
+                    open.add(nk);
+                }
+            }
+        }
+        return [];
+    };
+    return GridPathfinder;
+}());
+
+/** Loads a declarative `AssetManifest` into `SpriteManager` and `SoundMixer` with progress callbacks. */
+var AssetManifestLoader = /** @class */ (function () {
+    function AssetManifestLoader() {
+    }
+    /**
+     * Registers and preloads all manifest assets, invoking `onProgress` as each asset completes.
+     */
+    AssetManifestLoader.load = function (manifest, sprites, sounds, onProgress) {
+        var _a, _b;
+        return __awaiter(this, void 0, void 0, function () {
+            var imageEntries, soundEntries, total, loaded, report, tasks, i, _c, id, path, i, _d, id, path;
+            return __generator(this, function (_e) {
+                switch (_e.label) {
+                    case 0:
+                        imageEntries = Object.entries((_a = manifest.images) !== null && _a !== void 0 ? _a : {});
+                        soundEntries = Object.entries((_b = manifest.sounds) !== null && _b !== void 0 ? _b : {});
+                        total = imageEntries.length + soundEntries.length;
+                        loaded = 0;
+                        report = function () {
+                            var status = {
+                                loaded: loaded,
+                                total: total,
+                                progress: total === 0 ? 1 : loaded / total,
+                            };
+                            onProgress === null || onProgress === void 0 ? void 0 : onProgress(status);
+                            return status;
+                        };
+                        if (total === 0) {
+                            return [2 /*return*/, report()];
+                        }
+                        tasks = [];
+                        for (i = 0; i < imageEntries.length; i += 1) {
+                            _c = imageEntries[i], id = _c[0], path = _c[1];
+                            sprites.addSource(id, path);
+                            tasks.push(sprites.preload(id).then(function () {
+                                loaded += 1;
+                                report();
+                            }));
+                        }
+                        for (i = 0; i < soundEntries.length; i += 1) {
+                            _d = soundEntries[i], id = _d[0], path = _d[1];
+                            sounds.addSource(id, path);
+                            tasks.push(sounds.preload(id).then(function () {
+                                loaded += 1;
+                                report();
+                            }));
+                        }
+                        return [4 /*yield*/, Promise.all(tasks)];
+                    case 1:
+                        _e.sent();
+                        return [2 /*return*/, {
+                                loaded: loaded,
+                                total: total,
+                                progress: loaded / total,
+                            }];
+                }
+            });
+        });
+    };
+    return AssetManifestLoader;
+}());
+/** Versioned save-slot persistence manager with `localStorage` or in-memory fallback. */
+var SaveManager = /** @class */ (function () {
+    /**
+     * Creates a `SaveManager`.
+     * @param namespace - Key prefix isolating this game's save slots (e.g. `'ekonomiya'`).
+     * @param schemaVersion - Current save schema version (default `1`).
+     * @param storage - Optional custom storage adapter (defaults to `window.localStorage` or in-memory map).
+     */
+    function SaveManager(namespace, schemaVersion, storage) {
+        if (schemaVersion === void 0) { schemaVersion = 1; }
+        var _this = this;
+        this._memoryFallback = new Map();
+        this._prefix = "".concat(namespace, ":save:");
+        this._schemaVersion = schemaVersion;
+        if (storage) {
+            this._storage = storage;
+        }
+        else if (typeof window !== 'undefined' && window.localStorage) {
+            this._storage = window.localStorage;
+        }
+        else {
+            this._storage = {
+                getItem: function (k) { var _a; return (_a = _this._memoryFallback.get(k)) !== null && _a !== void 0 ? _a : null; },
+                setItem: function (k, v) {
+                    _this._memoryFallback.set(k, v);
+                },
+                removeItem: function (k) {
+                    _this._memoryFallback.delete(k);
+                },
+            };
+        }
+    }
+    /** Serializes and stores `data` in `slot`. */
+    SaveManager.prototype.save = function (slot, data) {
+        var envelope = {
+            version: this._schemaVersion,
+            savedAt: new Date().toISOString(),
+            data: data,
+        };
+        this._storage.setItem("".concat(this._prefix).concat(slot), JSON.stringify(envelope));
+        return envelope;
+    };
+    /**
+     * Loads and optionally migrates save data from `slot`. Returns `null` if slot is empty.
+     */
+    SaveManager.prototype.load = function (slot, migrations) {
+        if (migrations === void 0) { migrations = {}; }
+        var raw = this._storage.getItem("".concat(this._prefix).concat(slot));
+        if (!raw)
+            return null;
+        var parsed = JSON.parse(raw);
+        var version = typeof parsed.version === 'number' ? parsed.version : 0;
+        var data = parsed.data;
+        while (version < this._schemaVersion) {
+            var migrate = migrations[version];
+            if (!migrate) {
+                throw new Error("No save migration found for version ".concat(version, "."));
+            }
+            data = migrate(data);
+            version += 1;
+        }
+        if (version > this._schemaVersion) {
+            throw new Error("Unsupported save version ".concat(version, "."));
+        }
+        return {
+            version: this._schemaVersion,
+            savedAt: parsed.savedAt,
+            data: data,
+        };
+    };
+    /** Deletes a save slot. */
+    SaveManager.prototype.delete = function (slot) {
+        this._storage.removeItem("".concat(this._prefix).concat(slot));
+    };
+    return SaveManager;
+}());
+
+/** Registry of reusable entity/prefab factories keyed by `type`. */
+var PrefabRegistry = /** @class */ (function () {
+    function PrefabRegistry() {
+        this._factories = {};
+    }
+    /**
+     * Registers a prefab factory under `type`.
+     * @param type - Unique prefab type key.
+     * @param factory - Factory function creating a `GameElement`.
+     * @throws Error if `type` is already registered.
+     */
+    PrefabRegistry.prototype.register = function (type, factory) {
+        if (this._factories[type]) {
+            throw new Error("Prefab '".concat(type, "' is already registered."));
+        }
+        this._factories[type] = factory;
+    };
+    /** Returns `true` if a prefab factory is registered for `type`. */
+    PrefabRegistry.prototype.has = function (type) {
+        return Boolean(this._factories[type]);
+    };
+    /**
+     * Instantiates a `GameElement` from a registered prefab `type`.
+     * @param type - Registered prefab type key.
+     * @param logger - Game logger instance.
+     * @param config - Element configuration.
+     * @param state - Initial element state.
+     * @throws Error if `type` is not registered.
+     */
+    PrefabRegistry.prototype.create = function (type, logger, config, state) {
+        if (state === void 0) { state = {}; }
+        var factory = this._factories[type];
+        if (!factory) {
+            throw new Error("Prefab '".concat(type, "' is not registered."));
+        }
+        return factory(logger, __assign(__assign({}, config), { type: type }), state);
+    };
+    return PrefabRegistry;
+}());
+/** Represents an isolated game scene/level with its own element registry and lifecycle. */
+var Scene = /** @class */ (function () {
+    /**
+     * Creates a scene with its own `GameElementManager`.
+     * @param logger - Game logger instance.
+     * @param config - Scene identifier, `depthSort` option, and metadata.
+     */
+    function Scene(logger, config) {
+        this._logger = logger;
+        this._config = __assign({ depthSort: false }, config);
+        this._elements = new GameElementManager(logger);
+    }
+    Object.defineProperty(Scene.prototype, "Id", {
+        /** Unique scene identifier. */
+        get: function () {
+            return this._config.id;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(Scene.prototype, "Config", {
+        /** Scene configuration. */
+        get: function () {
+            return this._config;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(Scene.prototype, "Elements", {
+        /** Scene-local `GameElementManager`. */
+        get: function () {
+            return this._elements;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(Scene.prototype, "Logger", {
+        /** Scene logger instance. */
+        get: function () {
+            return this._logger;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    /** Called when `SceneManager.switchTo` activates this scene. */
+    Scene.prototype.onEnter = function (_game) { };
+    /** Called when `SceneManager.switchTo` leaves this scene. */
+    Scene.prototype.onExit = function (_game) { };
+    /** Updates all elements in this scene. */
+    Scene.prototype.onUpdate = function (game, timeDelta) {
+        this._elements.update(game, timeDelta);
+    };
+    /** Draws all elements in this scene (depth-sorted when `Config.depthSort` is true). */
+    Scene.prototype.onDraw = function (game, timeDelta) {
+        if (this._config.depthSort) {
+            this._elements.redrawSorted(game, timeDelta);
+        }
+        else {
+            this._elements.redraw(game, timeDelta);
+        }
+    };
+    return Scene;
+}());
+
+/** Current schema version produced by `SceneSerializer.serialize`. */
+var SCENE_SCHEMA_VERSION = 1;
+var DEFAULT_MIGRATIONS = {
+    0: function (data) {
+        var _a;
+        return ({
+            version: 1,
+            id: (_a = data.id) !== null && _a !== void 0 ? _a : 'untitled',
+            depthSort: Boolean(data.depthSort),
+            metadata: data.metadata,
+            elements: Array.isArray(data.elements)
+                ? data.elements.map(function (el) {
+                    var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o, _p;
+                    return ({
+                        name: (_a = el.name) !== null && _a !== void 0 ? _a : 'Unnamed Element',
+                        type: (_b = el.type) !== null && _b !== void 0 ? _b : 'default',
+                        parent: el.parent,
+                        sprite: el.sprite,
+                        pos: { x: (_d = (_c = el.pos) === null || _c === void 0 ? void 0 : _c.x) !== null && _d !== void 0 ? _d : 0, y: (_f = (_e = el.pos) === null || _e === void 0 ? void 0 : _e.y) !== null && _f !== void 0 ? _f : 0 },
+                        size: {
+                            width: (_h = (_g = el.size) === null || _g === void 0 ? void 0 : _g.width) !== null && _h !== void 0 ? _h : 10,
+                            height: (_k = (_j = el.size) === null || _j === void 0 ? void 0 : _j.height) !== null && _k !== void 0 ? _k : 10,
+                            scale: (_m = (_l = el.size) === null || _l === void 0 ? void 0 : _l.scale) !== null && _m !== void 0 ? _m : 1,
+                        },
+                        zIndex: (_o = el.zIndex) !== null && _o !== void 0 ? _o : 0,
+                        state: (_p = el.state) !== null && _p !== void 0 ? _p : {},
+                    });
+                })
+                : [],
+        });
+    },
+};
+/** Serializes and deserializes `Scene` instances with versioned schema migrations. */
+var SceneSerializer = /** @class */ (function () {
+    function SceneSerializer() {
+    }
+    /**
+     * Exports a `Scene` and its elements into a `SerializedScene` JSON payload.
+     * @param scene - Scene instance to serialize.
+     */
+    SceneSerializer.serialize = function (scene) {
+        return __assign(__assign({ version: SCENE_SCHEMA_VERSION, id: scene.Id, depthSort: Boolean(scene.Config.depthSort) }, (scene.Config.metadata ? { metadata: scene.Config.metadata } : {})), { elements: scene.Elements.All.map(function (el) {
+                var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m;
+                return (__assign(__assign(__assign({ name: el.Config.name, type: (_a = el.Config.type) !== null && _a !== void 0 ? _a : 'default' }, (el.Config.parent ? { parent: el.Config.parent } : {})), (el.Config.sprite ? { sprite: el.Config.sprite } : {})), { pos: { x: (_c = (_b = el.Config.pos) === null || _b === void 0 ? void 0 : _b.x) !== null && _c !== void 0 ? _c : 0, y: (_e = (_d = el.Config.pos) === null || _d === void 0 ? void 0 : _d.y) !== null && _e !== void 0 ? _e : 0 }, size: {
+                        width: (_g = (_f = el.Config.size) === null || _f === void 0 ? void 0 : _f.width) !== null && _g !== void 0 ? _g : 10,
+                        height: (_j = (_h = el.Config.size) === null || _h === void 0 ? void 0 : _h.height) !== null && _j !== void 0 ? _j : 10,
+                        scale: (_l = (_k = el.Config.size) === null || _k === void 0 ? void 0 : _k.scale) !== null && _l !== void 0 ? _l : 1,
+                    }, zIndex: (_m = el.Config.zIndex) !== null && _m !== void 0 ? _m : 0, state: __assign({}, el.State) }));
+            }) });
+    };
+    /**
+     * Upgrades an older serialized scene payload to `SCENE_SCHEMA_VERSION`.
+     * @param raw - Raw parsed JSON object.
+     * @param customMigrations - Optional extra migration handlers keyed by source version.
+     * @throws Error if a required migration step is missing or version exceeds `SCENE_SCHEMA_VERSION`.
+     */
+    SceneSerializer.migrate = function (raw, customMigrations) {
+        if (customMigrations === void 0) { customMigrations = {}; }
+        var migrations = __assign(__assign({}, DEFAULT_MIGRATIONS), customMigrations);
+        var data = __assign({}, raw);
+        var version = typeof data.version === 'number' ? data.version : 0;
+        while (version < SCENE_SCHEMA_VERSION) {
+            var step = migrations[version];
+            if (!step) {
+                throw new Error("No scene migration found for version ".concat(version, "."));
+            }
+            data = step(data);
+            version = typeof data.version === 'number' ? data.version : version + 1;
+        }
+        if (version > SCENE_SCHEMA_VERSION) {
+            throw new Error("Unsupported scene schema version ".concat(version, "."));
+        }
+        return data;
+    };
+    /**
+     * Migrates and reconstructs a live `Scene` from raw JSON using `prefabs`.
+     * @param raw - Raw parsed scene JSON object.
+     * @param logger - Game logger instance.
+     * @param prefabs - Registry mapping element `type` strings to factories.
+     * @param customMigrations - Optional extra migration handlers keyed by source version.
+     */
+    SceneSerializer.deserialize = function (raw, logger, prefabs, customMigrations) {
+        var _a;
+        if (customMigrations === void 0) { customMigrations = {}; }
+        var migrated = SceneSerializer.migrate(raw, customMigrations);
+        var scene = new Scene(logger, {
+            id: migrated.id,
+            depthSort: migrated.depthSort,
+            metadata: migrated.metadata,
+        });
+        for (var _i = 0, _b = migrated.elements; _i < _b.length; _i++) {
+            var item = _b[_i];
+            var config = {
+                name: item.name,
+                type: item.type,
+                parent: item.parent,
+                sprite: item.sprite,
+                pos: { x: item.pos.x, y: item.pos.y },
+                size: { width: item.size.width, height: item.size.height, scale: item.size.scale },
+                zIndex: item.zIndex,
+            };
+            var el = prefabs.create(item.type, logger, config, (_a = item.state) !== null && _a !== void 0 ? _a : {});
+            scene.Elements.add(el);
+        }
+        return scene;
+    };
+    return SceneSerializer;
+}());
+
+/** Deterministic frame-based sprite animation state machine. */
+var AnimationPlayer = /** @class */ (function () {
+    function AnimationPlayer() {
+        this._clips = {};
+        this._currentClipId = null;
+        this._frameIndex = 0;
+        this._elapsed = 0;
+        this._isPlaying = false;
+    }
+    /**
+     * Registers an `AnimationClip`.
+     * @param clip - Clip definition with non-empty `frames` and `fps > 0`.
+     * @throws Error if `frames` is empty, `fps <= 0`, or `clip.id` is already registered.
+     */
+    AnimationPlayer.prototype.addClip = function (clip) {
+        if (this._clips[clip.id]) {
+            throw new Error("Animation clip '".concat(clip.id, "' is already registered."));
+        }
+        if (!clip.frames.length) {
+            throw new Error("Animation clip '".concat(clip.id, "' must contain at least one frame."));
+        }
+        if (clip.fps <= 0) {
+            throw new Error("Animation clip '".concat(clip.id, "' fps must be greater than 0."));
+        }
+        this._clips[clip.id] = __assign({ loop: true }, clip);
+    };
+    /**
+     * Starts playing a registered clip.
+     * @param id - Clip identifier.
+     * @param restart - If true, resets to frame `0` even if `id` is already active.
+     * @throws Error if `id` is not registered.
+     */
+    AnimationPlayer.prototype.play = function (id, restart) {
+        if (restart === void 0) { restart = false; }
+        if (!this._clips[id]) {
+            throw new Error("Animation clip '".concat(id, "' does not exist."));
+        }
+        if (this._currentClipId !== id || restart) {
+            this._currentClipId = id;
+            this._frameIndex = 0;
+            this._elapsed = 0;
+        }
+        this._isPlaying = true;
+    };
+    /** Pauses playback while preserving the current clip and frame index. */
+    AnimationPlayer.prototype.stop = function () {
+        this._isPlaying = false;
+    };
+    Object.defineProperty(AnimationPlayer.prototype, "CurrentClipId", {
+        /** Currently active clip ID, or `null` if none has been played. */
+        get: function () {
+            return this._currentClipId;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(AnimationPlayer.prototype, "FrameIndex", {
+        /** Zero-based index of the active frame within the current clip. */
+        get: function () {
+            return this._frameIndex;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(AnimationPlayer.prototype, "CurrentFrame", {
+        /** Sprite ID of the active frame, or `null` if no clip is active. */
+        get: function () {
+            var _a;
+            if (!this._currentClipId) {
+                return null;
+            }
+            return (_a = this._clips[this._currentClipId].frames[this._frameIndex]) !== null && _a !== void 0 ? _a : null;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(AnimationPlayer.prototype, "IsPlaying", {
+        /** True while the player is actively advancing frames. */
+        get: function () {
+            return this._isPlaying;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    /**
+     * Advances animation timing by `timeDelta` seconds.
+     * @param timeDelta - Simulation step duration in seconds.
+     */
+    AnimationPlayer.prototype.update = function (timeDelta) {
+        var _a;
+        if (!this._isPlaying || !this._currentClipId || timeDelta <= 0) {
+            return;
+        }
+        var clip = this._clips[this._currentClipId];
+        var frameDuration = 1 / clip.fps;
+        this._elapsed += timeDelta;
+        while (this._elapsed >= frameDuration) {
+            this._elapsed -= frameDuration;
+            if (this._frameIndex + 1 < clip.frames.length) {
+                this._frameIndex += 1;
+            }
+            else if (clip.loop !== false) {
+                this._frameIndex = 0;
+            }
+            else {
+                this._isPlaying = false;
+                this._elapsed = 0;
+                (_a = this.onComplete) === null || _a === void 0 ? void 0 : _a.call(this, clip.id);
+                break;
+            }
+        }
+    };
+    return AnimationPlayer;
+}());
+
+/** Grid-based 2D/isometric tilemap with chunked offscreen caching. */
+var TileMap = /** @class */ (function () {
+    /**
+     * Creates a `TileMap`.
+     * @param config - Grid dimensions, tile pixel size, orientation, and tile palette.
+     */
+    function TileMap(config) {
+        var _a, _b, _c;
+        this._layers = new Map();
+        this._dirtyChunks = new Set();
+        this._chunkCache = new Map();
+        this._config = {
+            columns: config.columns,
+            rows: config.rows,
+            tileWidth: config.tileWidth,
+            tileHeight: config.tileHeight,
+            orientation: (_a = config.orientation) !== null && _a !== void 0 ? _a : 'orthogonal',
+            chunkSize: Math.max(1, (_b = config.chunkSize) !== null && _b !== void 0 ? _b : 16),
+            tilePalette: __assign({}, ((_c = config.tilePalette) !== null && _c !== void 0 ? _c : {})),
+        };
+    }
+    Object.defineProperty(TileMap.prototype, "Config", {
+        /** Resolved tilemap configuration. */
+        get: function () {
+            return this._config;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    /**
+     * Adds a tile layer (sized `columns * rows`).
+     * @param layer - Layer definition.
+     * @throws Error if `layer.name` already exists or data length does not match `columns * rows`.
+     */
+    TileMap.prototype.addLayer = function (layer) {
+        if (this._layers.has(layer.name)) {
+            throw new Error("Tile layer '".concat(layer.name, "' already exists."));
+        }
+        var expected = this._config.columns * this._config.rows;
+        if (layer.data.length !== expected) {
+            throw new Error("Tile layer '".concat(layer.name, "' expected ").concat(expected, " cells, got ").concat(layer.data.length, "."));
+        }
+        this._layers.set(layer.name, __assign(__assign({ visible: true, alpha: 1 }, layer), { data: __spreadArray([], layer.data, true) }));
+        this.invalidateAllChunks();
+    };
+    /**
+     * Sets a tile ID at `(col, row)` in `layerName` and marks its cache chunk dirty.
+     * @param layerName - Target layer name.
+     * @param col - Zero-based column index.
+     * @param row - Zero-based row index.
+     * @param tileId - Tile ID (`0` or `null` clears the cell).
+     */
+    TileMap.prototype.setTile = function (layerName, col, row, tileId) {
+        var layer = this._layers.get(layerName);
+        if (!layer) {
+            throw new Error("Tile layer '".concat(layerName, "' does not exist."));
+        }
+        if (col < 0 || col >= this._config.columns || row < 0 || row >= this._config.rows) {
+            throw new RangeError("Tile coordinate (".concat(col, ", ").concat(row, ") is out of bounds."));
+        }
+        layer.data[row * this._config.columns + col] = tileId;
+        var chunkX = Math.floor(col / this._config.chunkSize);
+        var chunkY = Math.floor(row / this._config.chunkSize);
+        this._dirtyChunks.add("".concat(layerName, ":").concat(chunkX, ":").concat(chunkY));
+    };
+    /**
+     * Returns the tile ID at `(col, row)` in `layerName`, or `null` if out of bounds.
+     */
+    TileMap.prototype.getTile = function (layerName, col, row) {
+        var _a;
+        var layer = this._layers.get(layerName);
+        if (!layer) {
+            throw new Error("Tile layer '".concat(layerName, "' does not exist."));
+        }
+        if (col < 0 || col >= this._config.columns || row < 0 || row >= this._config.rows) {
+            return null;
+        }
+        return (_a = layer.data[row * this._config.columns + col]) !== null && _a !== void 0 ? _a : null;
+    };
+    /**
+     * Converts a tile grid `(col, row)` into world pixel coordinates.
+     */
+    TileMap.prototype.tileToWorld = function (col, row) {
+        if (this._config.orientation === 'isometric') {
+            return worldToIso(col, row, 0, {
+                tileWidth: this._config.tileWidth,
+                tileHeight: this._config.tileHeight,
+            });
+        }
+        return {
+            x: col * this._config.tileWidth,
+            y: row * this._config.tileHeight,
+        };
+    };
+    /**
+     * Converts world pixel coordinates into integer tile grid `(x: col, y: row)`.
+     */
+    TileMap.prototype.worldToTile = function (worldX, worldY) {
+        if (this._config.orientation === 'isometric') {
+            var w = isoToWorld(worldX, worldY, {
+                tileWidth: this._config.tileWidth,
+                tileHeight: this._config.tileHeight,
+            });
+            return { x: Math.floor(w.x), y: Math.floor(w.y) };
+        }
+        return {
+            x: Math.floor(worldX / this._config.tileWidth),
+            y: Math.floor(worldY / this._config.tileHeight),
+        };
+    };
+    /** Invalidates all cached offscreen chunks so they rebuild on next `draw`. */
+    TileMap.prototype.invalidateAllChunks = function () {
+        this._chunkCache.clear();
+        this._dirtyChunks.clear();
+    };
+    /**
+     * Draws all visible tile layers onto `viewport`, culling orthogonal chunks when `camera` is provided.
+     * @param viewport - Target `GameViewport`.
+     * @param sprites - `SpriteManager` used to resolve tile palette sprite IDs.
+     * @param camera - Optional `Camera2D` for visibility culling.
+     */
+    TileMap.prototype.draw = function (viewport, sprites, camera) {
+        var _a;
+        var ctx = viewport.Canvas2DContext;
+        var layers = Array.from(this._layers.values());
+        for (var i = 0; i < layers.length; i += 1) {
+            var layer = layers[i];
+            if (layer.visible === false) {
+                continue;
+            }
+            var prevAlpha = ctx.globalAlpha;
+            ctx.globalAlpha = (_a = layer.alpha) !== null && _a !== void 0 ? _a : 1;
+            if (this._config.orientation === 'orthogonal' && typeof document !== 'undefined') {
+                this.drawOrthogonalChunked(ctx, layer, sprites, camera);
+            }
+            else {
+                this.drawDirect(ctx, layer, sprites, camera);
+            }
+            ctx.globalAlpha = prevAlpha;
+        }
+    };
+    TileMap.prototype.drawTileToContext = function (ctx, tileId, dx, dy, sprites) {
+        var _a, _b;
+        if (tileId === null || tileId === 0 || tileId === '') {
+            return;
+        }
+        var spriteKey = (_a = this._config.tilePalette[String(tileId)]) !== null && _a !== void 0 ? _a : String(tileId);
+        if (sprites.hasSprite(spriteKey)) {
+            var sprite = sprites.getSprite(spriteKey);
+            var img = sprites.getSource(sprite.source);
+            if (img) {
+                var _c = sprite.spriteCoordinates, sx = _c.x, sy = _c.y, sw = _c.width, sh = _c.height;
+                var scale = (_b = sprite.scale) !== null && _b !== void 0 ? _b : 1;
+                ctx.drawImage(img, sx, sy, sw, sh, dx + sprite.renderOffset.x, dy + sprite.renderOffset.y, sw * scale, sh * scale);
+            }
+        }
+        else {
+            var img = sprites.getSource(spriteKey);
+            if (img) {
+                ctx.drawImage(img, dx, dy, this._config.tileWidth, this._config.tileHeight);
+            }
+        }
+    };
+    TileMap.prototype.drawDirect = function (ctx, layer, sprites, camera) {
+        for (var row = 0; row < this._config.rows; row += 1) {
+            for (var col = 0; col < this._config.columns; col += 1) {
+                var tileId = layer.data[row * this._config.columns + col];
+                if (tileId === null || tileId === 0 || tileId === '') {
+                    continue;
+                }
+                var pos = this.tileToWorld(col, row);
+                if (camera &&
+                    !camera.isVisible({
+                        x: pos.x,
+                        y: pos.y,
+                        width: this._config.tileWidth,
+                        height: this._config.tileHeight,
+                    })) {
+                    continue;
+                }
+                this.drawTileToContext(ctx, tileId, pos.x, pos.y, sprites);
+            }
+        }
+    };
+    TileMap.prototype.drawOrthogonalChunked = function (ctx, layer, sprites, camera) {
+        var cs = this._config.chunkSize;
+        var chunksX = Math.ceil(this._config.columns / cs);
+        var chunksY = Math.ceil(this._config.rows / cs);
+        var chunkPixelW = cs * this._config.tileWidth;
+        var chunkPixelH = cs * this._config.tileHeight;
+        for (var cy = 0; cy < chunksY; cy += 1) {
+            for (var cx = 0; cx < chunksX; cx += 1) {
+                var worldX = cx * chunkPixelW;
+                var worldY = cy * chunkPixelH;
+                if (camera &&
+                    !camera.isVisible({ x: worldX, y: worldY, width: chunkPixelW, height: chunkPixelH })) {
+                    continue;
+                }
+                var key = "".concat(layer.name, ":").concat(cx, ":").concat(cy);
+                var chunkCanvas = this._chunkCache.get(key);
+                if (!chunkCanvas || this._dirtyChunks.has(key)) {
+                    chunkCanvas = chunkCanvas !== null && chunkCanvas !== void 0 ? chunkCanvas : document.createElement('canvas');
+                    chunkCanvas.width = chunkPixelW;
+                    chunkCanvas.height = chunkPixelH;
+                    var chunkCtx = chunkCanvas.getContext('2d');
+                    if (chunkCtx) {
+                        chunkCtx.clearRect(0, 0, chunkPixelW, chunkPixelH);
+                        var startCol = cx * cs;
+                        var startRow = cy * cs;
+                        var endCol = Math.min(this._config.columns, startCol + cs);
+                        var endRow = Math.min(this._config.rows, startRow + cs);
+                        for (var r = startRow; r < endRow; r += 1) {
+                            for (var c = startCol; c < endCol; c += 1) {
+                                var tileId = layer.data[r * this._config.columns + c];
+                                this.drawTileToContext(chunkCtx, tileId, (c - startCol) * this._config.tileWidth, (r - startRow) * this._config.tileHeight, sprites);
+                            }
+                        }
+                    }
+                    this._chunkCache.set(key, chunkCanvas);
+                    this._dirtyChunks.delete(key);
+                }
+                ctx.drawImage(chunkCanvas, worldX, worldY);
+            }
+        }
+    };
+    return TileMap;
+}());
+
+export { AnimationPlayer, AssetManifestLoader, Camera2D, CollisionBox, CollisionSets, CollisionSystem, Easing, Game, GameElement, GameElementManager, GameFontManager, GameLog, GameLogLevels, GameMouseButtons, GameViewport, GridPathfinder, InputManager, ParticleEmitter, PrefabRegistry, SCENE_SCHEMA_VERSION, SaveManager, Scene, SceneManager, SceneSerializer, Signal, SoundChannel, SoundMixer, SpatialHash, SpriteManager, TileMap, TimerManager, TweenManager, UIButton, UILabel, UIManager, UINode, UIPanel, UIProgressBar, UIStack, boxesOverlap, generateConfig, isoToWorld, worldToIso };
+//# sourceMappingURL=index.js.map

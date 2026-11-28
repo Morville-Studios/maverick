@@ -511,6 +511,103 @@ p {
   color: var(--text);
 }
 
+/* Interactive Live Canvas Proof-of-Concept */
+.demo-box {
+  background: linear-gradient(180deg, rgba(19, 28, 49, 0.92), rgba(10, 16, 31, 0.98));
+  border: 1px solid var(--border-glow);
+  border-radius: 14px;
+  padding: 18px;
+  margin: 22px 0 28px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+}
+
+.demo-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.demo-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  color: var(--text-bright);
+  font-size: 0.95rem;
+}
+
+.demo-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--green);
+  box-shadow: 0 0 8px var(--green);
+}
+
+.demo-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.demo-btn {
+  background: var(--surface-2);
+  color: var(--text-bright);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.demo-btn:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.demo-btn.primary {
+  background: var(--accent-soft);
+  border-color: var(--border-glow);
+  color: var(--accent);
+}
+
+.demo-canvas-wrap {
+  background: #060b16;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 240px;
+}
+
+.demo-canvas-wrap canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  outline: none;
+}
+
+.demo-status {
+  margin-top: 10px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 0.8rem;
+  color: var(--muted);
+  background: var(--code-bg);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  white-space: pre-wrap;
+  max-height: 130px;
+  overflow-y: auto;
+}
+
 pre {
   background: var(--code-bg);
   border: 1px solid var(--border);

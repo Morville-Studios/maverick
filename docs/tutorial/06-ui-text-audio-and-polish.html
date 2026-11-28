@@ -52,14 +52,33 @@
       <span class="badge advanced">Advanced &bull; Lesson 6</span>
       <h1>Canvas UI, Web Audio, Timers &amp; Persistence</h1>
       <p class="lead">
-        Build menus and HUDs with <code>game.UI</code> and wrapped text, route sound effects and music through
-        Web Audio buses, animate values with pause-aware <code>Timers</code>/<code>Tweens</code>, emit particles, and save game slots.
+        Buttons, sound effects, smooth popups, particle sparks, and saving progress are what turn a tech demo into a real game.
+        Maverick bundles all of these without needing React, external audio libraries, or manual <code>setTimeout</code> hacks.
       </p>
+
+      <div class="card-grid">
+        <div class="card">
+          <h3>Without Built-in UI, Audio Buses &amp; Pause-Safe Timers</h3>
+          <p>
+            Clicking a "Buy Potion" button on an HTML overlay can accidentally fire your hero's sword underneath.
+            Browser <code>setTimeout</code> keeps ticking even when the player pauses the game, raw <code>localStorage</code>
+            breaks when you update your save format, and overlapping sounds distort without volume mixing.
+          </p>
+        </div>
+        <div class="card">
+          <h3>Why Maverick Built These Systems</h3>
+          <p>
+            <code>game.UI</code> catches clicks before gameplay sees them. <code>Sounds</code> gives you a studio mixing board
+            (<code>master</code>, <code>sfx</code>, <code>music</code>). <code>Timers</code>/<code>Tweens</code> freeze automatically when paused,
+            and <code>SaveManager</code> versions your player's save slots safely.
+          </p>
+        </div>
+      </div>
 
       <h2>1. Retained Canvas UI &amp; Wrapped Text</h2>
       <p>
-        Widgets added to <code>game.UI</code> automatically intercept pointer and focused keyboard events before
-        gameplay handlers fire.
+        <strong>Retained UI</strong> means you create a button once (<code>new UIButton(...)</code>) and Maverick remembers
+        where it is, highlights it on hover, and blocks clicks from leaking through to your game world—just like real in-game menus.
       </p>
 
       <pre><code>import { UIButton, UILabel, UIPanel, UIProgressBar, UIStack } from 'maverick';
@@ -83,6 +102,10 @@ this.UI.add(new UIPanel({ id: 'hudBg', bounds: { x: 16, y: 16, width: 220, heigh
 this.UI.add(stack);</code></pre>
 
       <h2>2. Web Audio Buses (<code>master</code>, <code>sfx</code>, <code>music</code>)</h2>
+      <p>
+        Think of audio <strong>buses</strong> like sliders on a DJ mixing board: you can turn down background music to 40%
+        while keeping coin pickups crisp at 80%, or mute everything at once with <code>master</code>—without editing every sound call.
+      </p>
       <pre><code>this.Sounds.addSource('coin', './assets/coin.wav');
 this.Sounds.addSource('bgm', './assets/town.ogg');
 await this.Sounds.preload();
@@ -93,6 +116,12 @@ await this.Sounds.playMusic('bgm');
 await this.Sounds.play('coin', { bus: 'sfx' });</code></pre>
 
       <h2>3. Pause-Aware Timers, Tweens, Signals &amp; Particles</h2>
+      <p>
+        A <strong>Tween</strong> smoothly slides a number from A to B (like a card popping onto screen), a <strong>Signal</strong>
+        is a radio broadcast that notifies your HUD whenever gold changes, and a <strong>ParticleEmitter</strong> bursts
+        dozens of tiny sparks when you buy an item or land a hit. Best of all, <code>Timers</code> and <code>Tweens</code>
+        automatically freeze when the player pauses!
+      </p>
       <pre><code>import { Easing, ParticleEmitter, Signal } from 'maverick';
 
 const onGoldChanged = new Signal&lt;number&gt;();
@@ -105,6 +134,10 @@ const sparks = new ParticleEmitter({ maxParticles: 60, lifetime: 0.4, gravityY: 
 sparks.emit(120, 80, 15);</code></pre>
 
       <h2>4. Asset Manifest &amp; Versioned Save Slots</h2>
+      <p>
+        <code>AssetManifestLoader</code> loads all your images and sounds in one batch with a 0–100% progress bar for loading screens.
+        <code>SaveManager</code> saves player progress to browser storage with a version number, so future game updates never crash old saves.
+      </p>
       <pre><code>import { AssetManifestLoader, SaveManager } from 'maverick';
 
 await AssetManifestLoader.load(
@@ -118,9 +151,22 @@ const saves = new SaveManager('my_rpg', 1);
 saves.save('slot1', { level: 3, gold: 250 });
 const loaded = saves.load&lt;{ level: number; gold: number }&gt;('slot1');</code></pre>
 
+      <div class="demo-box">
+        <div class="demo-header">
+          <div class="demo-title"><span class="demo-dot"></span> Live Proof of Concept — Retained <code>game.UI</code>, Web Audio, Tweens, Particles &amp; <code>SaveManager</code></div>
+          <div class="demo-controls">
+            <button type="button" class="demo-btn primary" id="btn-save">Save Slot</button>
+            <button type="button" class="demo-btn" id="btn-load">Load Slot</button>
+            <button type="button" class="demo-btn" id="btn-reset">Reset Gold</button>
+          </div>
+        </div>
+        <div class="demo-canvas-wrap" id="game-root"></div>
+        <div class="demo-status" id="demo-log">Click "Buy Potion (25g)" directly inside the canvas!</div>
+      </div>
+
       <div class="pager">
-        <a href="./05-input-collisions-and-physics.html">â† Previous: Input &amp; Collisions</a>
-        <a href="./index.html">Back to Lesson 1: Overview â†’</a>
+        <a href="./05-input-collisions-and-physics.html">← Previous: Input &amp; Collisions</a>
+        <a href="./index.html">Back to Lesson 1: Overview →</a>
       </div>
     </main>
   </div>
@@ -155,5 +201,177 @@ const loaded = saves.load&lt;{ level: number; gold: number }&gt;('slot1');</code
       <span>Hosted on Cloudflare Pages</span>
     </div>
   </footer>
+
+  <script type="module">
+    import { Easing, Game, ParticleEmitter, SaveManager, Signal, UIButton, UILabel, UIPanel, UIProgressBar, UIStack } from './maverick.esm.js';
+
+    // Synthesize a tiny valid PCM WAV coin chime data-URI (zero external assets)
+    function createCoinWavDataUrl() {
+      const sampleRate = 22050;
+      const duration = 0.16;
+      const numSamples = Math.floor(sampleRate * duration);
+      const buffer = new ArrayBuffer(44 + numSamples * 2);
+      const view = new DataView(buffer);
+      const writeStr = (off, str) => { for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i)); };
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + numSamples * 2, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, numSamples * 2, true);
+      for (let i = 0; i < numSamples; i++) {
+        const t = i / sampleRate;
+        const freq = t < 0.06 ? 987.77 : 1318.51;
+        const env = Math.exp(-t * 18);
+        const sample = Math.sin(2 * Math.PI * freq * t) * env * 0.35;
+        view.setInt16(44 + i * 2, sample * 32767, true);
+      }
+      const bytes = new Uint8Array(buffer);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return 'data:audio/wav;base64,' + btoa(bin);
+    }
+
+    const statusEl = document.getElementById('demo-log');
+    const saves = new SaveManager('maverick_tutorial_rpg', 1);
+
+    class UiPolishDemoGame extends Game {
+      async onReady() {
+        this.Sounds.addSource('coin', createCoinWavDataUrl());
+        await this.Sounds.preload();
+        this.Sounds.setBusVolume('sfx', 0.7);
+
+        this.gold = 150;
+        this.potions = 0;
+        this.badgePos = { x: 390, y: 125 };
+        this.sparks = new ParticleEmitter({ maxParticles: 80, lifetime: 0.55, gravityY: 220, speedMin: 40, speedMax: 160 });
+
+        this.onGoldChanged = new Signal();
+        this.onGoldChanged.connect((g) => {
+          this.goldLabel.text = `Gold: ${g}g  |  Potions: ${this.potions}`;
+          this.hpBar.value = Math.min(1, g / 200);
+        });
+
+        this.UI.add(new UIPanel({
+          id: 'storeBg',
+          bounds: { x: 24, y: 28, width: 250, height: 184 },
+          backgroundColor: 'rgba(15, 23, 42, 0.95)',
+          borderColor: 'rgba(56, 189, 248, 0.45)',
+          zIndex: 0,
+        }));
+
+        const stack = new UIStack({
+          id: 'storeStack',
+          bounds: { x: 24, y: 28, width: 250, height: 184 },
+          spacing: 12,
+          padding: 16,
+          zIndex: 1,
+        });
+
+        this.goldLabel = new UILabel({
+          id: 'goldLbl',
+          bounds: { x: 0, y: 0, width: 218, height: 24 },
+          text: `Gold: ${this.gold}g  |  Potions: ${this.potions}`,
+        });
+        this.hpBar = new UIProgressBar({
+          id: 'goldBar',
+          bounds: { x: 0, y: 0, width: 218, height: 16 },
+          value: this.gold / 200,
+        });
+        const buyBtn = new UIButton({
+          id: 'buyBtn',
+          bounds: { x: 0, y: 0, width: 218, height: 40 },
+          label: 'Buy Potion (25g)',
+          onClick: () => {
+            if (this.gold < 25) {
+              statusEl.textContent = 'Not enough gold! Click "Reset Gold" or "Load Slot".';
+              return;
+            }
+            this.gold -= 25;
+            this.potions += 1;
+            this.onGoldChanged.emit(this.gold);
+            this.Sounds.play('coin', { bus: 'sfx' }).catch(() => {});
+            this.sparks.emit(this.badgePos.x, this.badgePos.y, 22);
+            this.badgePos.y = 148;
+            this.Tweens.to(this.badgePos, { y: 112 }, 0.35, Easing.easeOutQuad);
+            statusEl.textContent = `Purchased potion! Signal emitted -> Gold: ${this.gold}g, Potions: ${this.potions}`;
+          },
+        });
+
+        stack.addChild(new UILabel({ id: 'title', bounds: { x: 0, y: 0, width: 218, height: 24 }, text: 'RPG Store (Canvas UI)' }));
+        stack.addChild(this.goldLabel);
+        stack.addChild(this.hpBar);
+        this.UI.add(stack);
+
+        buyBtn.bounds = { x: 40, y: 152, width: 218, height: 40 };
+        buyBtn.zIndex = 2;
+        this.UI.add(buyBtn);
+
+        this.Timers.after(1.0, () => {
+          this.sparks.emit(this.badgePos.x, this.badgePos.y, 12);
+        });
+      }
+
+      onUpdate(dt) {
+        this.Timers.update(dt);
+        this.Tweens.update(dt);
+        if (this.sparks) this.sparks.update(dt);
+      }
+
+      onDraw() {
+        this.Viewport.clear();
+        const ctx = this.Viewport.Canvas.getContext('2d');
+        if (this.badgePos) {
+          ctx.save();
+          ctx.fillStyle = 'rgba(52, 211, 153, 0.16)';
+          ctx.beginPath(); ctx.arc(this.badgePos.x, this.badgePos.y, 38, 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = '#34d399';
+          ctx.font = 'bold 15px system-ui, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.fillText(`Potions: ${this.potions}`, this.badgePos.x, this.badgePos.y + 5);
+          ctx.restore();
+        }
+        if (this.sparks) this.sparks.draw(this.Viewport);
+        this.UI.draw(this.Viewport);
+      }
+    }
+
+    const game = new UiPolishDemoGame({
+      name: 'UiPolishDemo',
+      viewport: { width: 560, height: 240, fps: 60, bgColor: '#0f172a', showPerfStats: true },
+    });
+    game.mount(document.getElementById('game-root'));
+
+    document.getElementById('btn-save').addEventListener('click', () => {
+      saves.save('slot1', { gold: game.gold, potions: game.potions });
+      statusEl.textContent = `SaveManager.save('slot1', { gold: ${game.gold}, potions: ${game.potions} })`;
+    });
+
+    document.getElementById('btn-load').addEventListener('click', () => {
+      const loaded = saves.load('slot1');
+      if (!loaded) {
+        statusEl.textContent = 'No save found in slot1 yet. Click "Save Slot" first.';
+        return;
+      }
+      game.gold = loaded.gold;
+      game.potions = loaded.potions;
+      game.onGoldChanged.emit(game.gold);
+      statusEl.textContent = `SaveManager.load('slot1') -> { gold: ${loaded.gold}, potions: ${loaded.potions} }`;
+    });
+
+    document.getElementById('btn-reset').addEventListener('click', () => {
+      game.gold = 150;
+      game.potions = 0;
+      game.onGoldChanged.emit(game.gold);
+      statusEl.textContent = 'Reset to 150g, 0 potions.';
+    });
+  </script>
 </body>
 </html>

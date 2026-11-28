@@ -52,14 +52,35 @@
       <span class="badge beginner">Beginner &bull; Lesson 2</span>
       <h1>Elements, Sprites &amp; Animation</h1>
       <p class="lead">
-        Learn how to represent game entities with <code>GameElement</code>, load spritesheets with <code>SpriteManager</code>,
-        play frame animations with <code>AnimationPlayer</code>, and apply transforms and parent hierarchies.
+        A game world has dozens of moving things—heroes, enemies, coins, trees, and floating shadows.
+        Instead of tracking hundreds of loose <code>x</code> and <code>y</code> variables, Maverick packages each thing
+        into a self-contained <code>GameElement</code> with its own artwork and flipbook animations.
       </p>
+
+      <div class="card-grid">
+        <div class="card">
+          <h3>Without <code>GameElement</code> &amp; Spritesheets</h3>
+          <p>
+            Tracking <code>playerX</code>, <code>enemy1X</code>, <code>enemy2X</code> in separate arrays quickly turns into spaghetti code.
+            Loading 50 separate PNG files for every walk frame causes flickering while images download, and manually writing
+            frame-timer math for every character is tedious and error-prone.
+          </p>
+        </div>
+        <div class="card">
+          <h3>Why Maverick Built These Tools</h3>
+          <p>
+            <code>GameElement</code> gives every object its own <code>Config</code> (where it is, how it's rotated/flipped) and
+            <code>State</code> (health, speed). <code>SpriteManager</code> preloads one combined image (a <strong>spritesheet</strong>)
+            and slices out frames, while <code>AnimationPlayer</code> flips through them like a real flipbook.
+          </p>
+        </div>
+      </div>
 
       <h2>1. Creating a <code>GameElement</code></h2>
       <p>
-        Subclass <code>GameElement</code> and implement <code>onUpdate(game, timeDelta)</code> and <code>onDraw(game, timeDelta)</code>.
-        Each element has isolated <code>Config</code> (position, size, rotation, flip, alpha, zIndex) and mutable <code>State</code>.
+        Think of a <code>GameElement</code> like an actor on stage: it has a script for what to do each tick
+        (<code>onUpdate</code>) and how to look (<code>onDraw</code>). Keeping <code>Config</code> (position, rotation, transparency)
+        separate from <code>State</code> (speed, HP) keeps your data tidy and easy to save later.
       </p>
 
       <pre><code>import { Game, GameElement } from 'maverick';
@@ -92,8 +113,10 @@ this.Elements.add(player);</code></pre>
 
       <h2>2. Spritesheets &amp; Preloading</h2>
       <p>
-        Register image files with <code>Sprites.addSource(id, path)</code>, await readiness with <code>await Sprites.preload()</code>,
-        and slice sub-rectangles with <code>Sprites.addSprite(spriteId, sourceId, config)</code>.
+        A <strong>spritesheet</strong> is like a sticker sheet: instead of downloading 20 separate image files from the internet
+        (which slows down loading and causes invisible characters), you put all poses into one image.
+        <code>Sprites.addSource()</code> registers the file, <code>await Sprites.preload()</code> waits until it's finished downloading,
+        and <code>Sprites.addSprite()</code> cuts out each sticker by its coordinates.
       </p>
 
       <pre><code>this.Sprites.addSource('sheet', './assets/characters.png');
@@ -108,7 +131,9 @@ this.Sprites.addSprite('heroWalk1', 'sheet', {
 
       <h2>3. Frame Animation (<code>AnimationPlayer</code>)</h2>
       <p>
-        Use <code>AnimationPlayer</code> to switch between sprite frames at a fixed FPS, with looping or one-shot completion callbacks.
+        Think of <code>AnimationPlayer</code> as a flipbook controller. You define named clips—like a looping
+        <code>'walk'</code> cycle or a one-shot <code>'attack'</code> swing—and tell it how many frames per second (<code>fps</code>)
+        to flip. When a one-shot attack finishes, <code>onComplete</code> automatically switches you back to walking.
       </p>
 
       <pre><code>import { AnimationPlayer } from 'maverick';
@@ -125,15 +150,29 @@ anim.play('walk');
 anim.update(dt);
 this.Config.sprite = anim.CurrentFrame ?? this.Config.sprite;</code></pre>
 
-      <h2>4. Parent Hierarchy</h2>
+      <h2>4. Parent Hierarchy (Attaching Things Together)</h2>
       <p>
-        Set <code>parent: 'hero'</code> on a child element (such as a weapon or shadow) and resolve its combined world coordinates
-        with <code>Elements.getWorldPosition(child)</code> (cycle-safe).
+        Imagine a knight holding a shield, or a floating pet following your hero. Without parent-child links,
+        you'd have to manually copy the hero's coordinates to the pet every single frame.
+        Instead, set <code>parent: 'hero'</code> on the child element and call <code>Elements.getWorldPosition(child)</code>—its
+        offset automatically moves with the hero!
       </p>
 
+      <div class="demo-box">
+        <div class="demo-header">
+          <div class="demo-title"><span class="demo-dot"></span> Live Proof of Concept — <code>GameElement</code>, <code>AnimationPlayer</code> &amp; Parent Hierarchy</div>
+          <div class="demo-controls">
+            <button type="button" class="demo-btn primary" id="btn-attack">Trigger Attack (One-Shot)</button>
+            <button type="button" class="demo-btn" id="btn-flip">Toggle FlipX</button>
+          </div>
+        </div>
+        <div class="demo-canvas-wrap" id="game-root"></div>
+        <div class="demo-status" id="demo-log">Loading spritesheet...</div>
+      </div>
+
       <div class="pager">
-        <a href="./index.html">â† Previous: Quick Start</a>
-        <a href="./03-scenes-and-serialization.html">Next: Scenes, Prefabs &amp; JSON â†’</a>
+        <a href="./index.html">← Previous: Quick Start</a>
+        <a href="./03-scenes-and-serialization.html">Next: Scenes, Prefabs &amp; JSON →</a>
       </div>
     </main>
   </div>
@@ -168,5 +207,145 @@ this.Config.sprite = anim.CurrentFrame ?? this.Config.sprite;</code></pre>
       <span>Hosted on Cloudflare Pages</span>
     </div>
   </footer>
+
+  <script type="module">
+    import { AnimationPlayer, Game, GameElement } from './maverick.esm.js';
+
+    // Procedurally generate a 4-frame 32x32 spritesheet (walk1, walk2, atk1, atk2)
+    function createSheetDataUrl() {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 32;
+      const g = c.getContext('2d');
+      const frames = [
+        { legOffset: -3, sword: false, color: '#38bdf8' },
+        { legOffset: 3, sword: false, color: '#38bdf8' },
+        { legOffset: 0, sword: 'windup', color: '#fbbf24' },
+        { legOffset: 2, sword: 'slash', color: '#f87171' },
+      ];
+      frames.forEach((f, i) => {
+        const ox = i * 32;
+        g.fillStyle = '#e2e8f0';
+        g.fillRect(ox + 10, 4, 12, 10); // head
+        g.fillStyle = '#0f172a';
+        g.fillRect(ox + 18, 7, 3, 3); // eye
+        g.fillStyle = f.color;
+        g.fillRect(ox + 9, 14, 14, 10); // torso
+        g.fillStyle = '#94a3b8';
+        g.fillRect(ox + 10 + f.legOffset, 24, 4, 6); // left leg
+        g.fillRect(ox + 18 - f.legOffset, 24, 4, 6); // right leg
+        if (f.sword === 'windup') {
+          g.fillStyle = '#fde047';
+          g.fillRect(ox + 4, 6, 4, 14);
+        } else if (f.sword === 'slash') {
+          g.fillStyle = '#fde047';
+          g.fillRect(ox + 22, 13, 10, 4);
+        }
+      });
+      return c.toDataURL();
+    }
+
+    const statusEl = document.getElementById('demo-log');
+    const atkBtn = document.getElementById('btn-attack');
+    const flipBtn = document.getElementById('btn-flip');
+
+    class HeroElement extends GameElement {
+      constructor(logger, config, state) {
+        super(logger, config, state);
+        this.anim = new AnimationPlayer();
+        this.anim.addClip({ id: 'walk', frames: ['heroWalk1', 'heroWalk2'], fps: 6, loop: true });
+        this.anim.addClip({ id: 'attack', frames: ['heroAtk1', 'heroAtk2'], fps: 8, loop: false });
+        this.anim.onComplete = (clipId) => {
+          if (clipId === 'attack') this.anim.play('walk');
+        };
+        this.anim.play('walk');
+      }
+
+      onUpdate(game, dt) {
+        const dir = this.Config.flipX ? -1 : 1;
+        this.Config.pos.x += this.State.speed * dir * dt;
+        if (this.Config.pos.x > 520) this.Config.pos.x = 40;
+        if (this.Config.pos.x < 40) this.Config.pos.x = 520;
+        this.anim.update(dt);
+        this.Config.sprite = this.anim.CurrentFrame ?? this.Config.sprite;
+      }
+
+      onDraw(game) {
+        game.Viewport.drawElement(this);
+      }
+    }
+
+    class CompanionOrb extends GameElement {
+      onUpdate() {}
+      onDraw(game) {
+        const worldPos = game.Elements.getWorldPosition(this);
+        const ctx = game.Viewport.Canvas.getContext('2d');
+        ctx.fillStyle = 'rgba(52, 211, 153, 0.25)';
+        ctx.beginPath(); ctx.arc(worldPos.x, worldPos.y, 12, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = '#34d399';
+        ctx.beginPath(); ctx.arc(worldPos.x, worldPos.y, 6, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    class SpriteDemoGame extends Game {
+      async onReady() {
+        this.Sprites.addSource('sheet', createSheetDataUrl());
+        await this.Sprites.preload('sheet');
+        const names = ['heroWalk1', 'heroWalk2', 'heroAtk1', 'heroAtk2'];
+        names.forEach((name, idx) => {
+          this.Sprites.addSprite(name, 'sheet', {
+            source: 'sheet',
+            spriteCoordinates: { x: idx * 32, y: 0, width: 32, height: 32 },
+            renderOffset: { x: -16, y: -16 },
+            scale: 2,
+          });
+        });
+
+        this.hero = new HeroElement(
+          this.Logger,
+          { name: 'hero', sprite: 'heroWalk1', pos: { x: 80, y: 150 }, flipX: false, zIndex: 2 },
+          { speed: 95 }
+        );
+        this.orb = new CompanionOrb(
+          this.Logger,
+          { name: 'orb', parent: 'hero', pos: { x: -28, y: -32 }, zIndex: 1 },
+          {}
+        );
+        this.Elements.add(this.orb);
+        this.Elements.add(this.hero);
+      }
+
+      onUpdate(dt) {
+        this.Elements.update(this, dt);
+        if (this.hero && this.orb) {
+          const wp = this.Elements.getWorldPosition(this.orb);
+          statusEl.textContent =
+            `Clip: ${this.hero.anim.CurrentClipId ?? 'walk'} (${this.hero.Config.sprite}) | ` +
+            `Hero: (${Math.round(this.hero.Config.pos.x)}, ${this.hero.Config.pos.y}) | ` +
+            `Child Orb WorldPos: (${Math.round(wp.x)}, ${Math.round(wp.y)})`;
+        }
+      }
+
+      onDraw(dt) {
+        this.Viewport.clear();
+        const ctx = this.Viewport.Canvas.getContext('2d');
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(0, 182, 560, 4);
+        this.Elements.redrawSorted(this, dt);
+      }
+    }
+
+    const game = new SpriteDemoGame({
+      name: 'SpriteDemo',
+      viewport: { width: 560, height: 240, fps: 60, bgColor: '#0f172a', showPerfStats: true },
+    });
+    game.mount(document.getElementById('game-root'));
+
+    atkBtn.addEventListener('click', () => {
+      if (game.hero) game.hero.anim.play('attack');
+    });
+    flipBtn.addEventListener('click', () => {
+      if (game.hero) game.hero.Config.flipX = !game.hero.Config.flipX;
+    });
+  </script>
 </body>
 </html>
