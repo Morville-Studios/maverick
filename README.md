@@ -1,3 +1,5 @@
+![Maverick Game Engine™](/public/images/logo.png)
+
 # Maverick Game Engine™
 
 **Maverick Game Engine™** (`maverick`, formerly `game-reactor`) by [Morville Studios](https://morvillestudios.com) is a TypeScript 2D and isometric 2.5D game runtime for the browser. Official site & interactive tutorials: **[maverick.morvillestudios.com](https://maverick.morvillestudios.com)**.

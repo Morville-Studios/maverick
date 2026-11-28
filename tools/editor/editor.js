@@ -277,11 +277,38 @@ document.getElementById('btn-import').addEventListener('click', () => {
 });
 
 const playBtn = document.getElementById('btn-play');
+const pauseBtn = document.getElementById('btn-pause');
+const stepBtn = document.getElementById('btn-step');
+let playPaused = false;
+
+pauseBtn.addEventListener('click', () => {
+  if (!activePlayGame) return;
+  activePlayGame.pause();
+  playPaused = !playPaused;
+  pauseBtn.textContent = playPaused ? '▶ Resume' : '⏸ Pause';
+  statusEl.textContent = playPaused ? 'Play mode paused — click Step to advance 1 frame.' : 'Play mode resumed.';
+});
+
+stepBtn.addEventListener('click', () => {
+  if (!activePlayGame) return;
+  if (!playPaused) {
+    activePlayGame.pause();
+    playPaused = true;
+  }
+  pauseBtn.textContent = '▶ Resume';
+  activePlayGame.step(1 / 60);
+  statusEl.textContent = 'Stepped 1 fixed frame (16.67ms).';
+});
+
 playBtn.addEventListener('click', () => {
   if (activePlayGame) {
     activePlayGame.unmount();
     activePlayGame = null;
+    playPaused = false;
     playRoot.style.display = 'none';
+    pauseBtn.style.display = 'none';
+    stepBtn.style.display = 'none';
+    pauseBtn.textContent = '⏸ Pause';
     canvas.style.display = 'block';
     playBtn.textContent = '▶ Play Scene';
     statusEl.textContent = 'Returned to Edit mode.';
@@ -321,6 +348,9 @@ playBtn.addEventListener('click', () => {
     viewport: { width: 640, height: 384, fps: 60, bgColor: '#0a101d', showPerfStats: true },
   });
   activePlayGame.mount(playRoot);
+  pauseBtn.style.display = 'inline-block';
+  stepBtn.style.display = 'inline-block';
+  pauseBtn.textContent = '⏸ Pause';
   playBtn.textContent = '■ Stop Scene';
   statusEl.textContent = 'Play mode active: click canvas and use WASD / Arrow Keys to test Hero!';
 });

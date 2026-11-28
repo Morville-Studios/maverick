@@ -23,6 +23,16 @@ export interface SoundPlayOptions {
   loop?: boolean;
   /** Playback rate multiplier (defaults to `1`). */
   rate?: number;
+  /** Stereo pan in `-1` (full left) to `1` (full right); defaults to `0` (center). */
+  pan?: number;
+}
+
+/** Options for 2D positional audio via `SoundMixer.playSpatial`. */
+export interface SpatialSoundOptions extends Omit<SoundPlayOptions, 'pan'> {
+  /** Maximum audible distance in world pixels (default `600`). */
+  maxDistance?: number;
+  /** Horizontal distance for full left/right stereo pan (defaults to `maxDistance * 0.6`). */
+  panRange?: number;
 }
 
 interface BusState {
@@ -45,6 +55,7 @@ export class SoundMixer {
   private buses: { [name: string]: BusState };
   private activeWebSources: Set<AudioBufferSourceNode>;
   private activeMusicSource: AudioBufferSourceNode | null;
+  private activeMusicGain: GainNode | null = null;
   private cacheBustToken: string | null = null;
   private cacheBustParam = 'v';
   private fetchCacheMode: RequestCache | undefined;
@@ -116,7 +127,11 @@ export class SoundMixer {
   private applyBusGain(name: string) {
     const bus = this.buses[name];
     if (!bus || !bus.gainNode) return;
-    bus.gainNode.gain.value = bus.muted ? 0 : bus.volume;
+    const target = bus.muted ? 0 : bus.volume;
+    bus.gainNode.gain.value = target;
+    if (this.audioCtx && typeof bus.gainNode.gain.setValueAtTime === 'function') {
+      bus.gainNode.gain.setValueAtTime(target, this.audioCtx.currentTime);
+    }
   }
 
   /**
@@ -263,6 +278,9 @@ export class SoundMixer {
     if (!this.buses[busName]) {
       this.initBus(busName, 1);
     }
+    if (this.buses['master']?.muted || this.buses[busName]?.muted) {
+      return false;
+    }
 
     if (this.audioCtx && this.buffers[id]) {
       await this.unlock();
@@ -276,10 +294,14 @@ export class SoundMixer {
       gain.gain.value = Math.min(1, Math.max(0, options.volume ?? 1));
       source.connect(gain);
       const busGain = this.buses[busName].gainNode;
-      if (busGain) {
-        gain.connect(busGain);
+      const dest: AudioNode = busGain ?? this.audioCtx.destination;
+      if (options.pan !== undefined && typeof this.audioCtx.createStereoPanner === 'function') {
+        const panner = this.audioCtx.createStereoPanner();
+        panner.pan.value = Math.min(1, Math.max(-1, options.pan));
+        gain.connect(panner);
+        panner.connect(dest);
       } else {
-        gain.connect(this.audioCtx.destination);
+        gain.connect(dest);
       }
       this.activeWebSources.add(source);
       source.onended = () => {
@@ -330,6 +352,7 @@ export class SoundMixer {
         gain.connect(this.audioCtx.destination);
       }
       this.activeMusicSource = source;
+      this.activeMusicGain = gain;
       this.activeWebSources.add(source);
       source.onended = () => {
         this.activeWebSources.delete(source);
@@ -343,6 +366,112 @@ export class SoundMixer {
     return this.play(id, { ...options, bus: 'music' });
   }
 
+  /**
+   * Computes 2D spatial `{ volume, pan }` from `sourcePos` relative to `listenerPos`.
+   */
+  static computeSpatialMix(
+    sourcePos: { x: number; y: number },
+    listenerPos: { x: number; y: number },
+    maxDistance = 600,
+    baseVolume = 1,
+    panRange = maxDistance * 0.6
+  ): { volume: number; pan: number } {
+    const dx = sourcePos.x - listenerPos.x;
+    const dy = sourcePos.y - listenerPos.y;
+    const dist = Math.hypot(dx, dy);
+    if (maxDistance <= 0 || dist >= maxDistance) {
+      return { volume: 0, pan: 0 };
+    }
+    const attenuation = Math.max(0, 1 - dist / maxDistance);
+    const panDenom = Math.max(1, panRange);
+    const pan = Math.min(1, Math.max(-1, dx / panDenom));
+    return {
+      volume: Math.min(1, Math.max(0, baseVolume * attenuation)),
+      pan,
+    };
+  }
+
+  /**
+   * Plays a sound with automatic 2D stereo panning and distance volume attenuation.
+   */
+  async playSpatial(
+    id: string,
+    sourcePos: { x: number; y: number },
+    listenerPos: { x: number; y: number },
+    options: SpatialSoundOptions = {}
+  ): Promise<boolean> {
+    if (!this.sources[id]) {
+      throw new Error(`Sound source '${id}' does not exist`);
+    }
+    const maxDistance = options.maxDistance ?? 600;
+    const mix = SoundMixer.computeSpatialMix(
+      sourcePos,
+      listenerPos,
+      maxDistance,
+      options.volume ?? 1,
+      options.panRange ?? maxDistance * 0.6
+    );
+    if (mix.volume <= 0) return false;
+    return this.play(id, { ...options, volume: mix.volume, pan: mix.pan });
+  }
+
+  /**
+   * Smoothly crossfades from the active Web Audio music track to `id` over `durationSeconds`.
+   */
+  async crossfadeMusic(
+    id: string,
+    durationSeconds = 1,
+    options: Omit<SoundPlayOptions, 'bus'> = {}
+  ): Promise<boolean> {
+    if (typeof window === 'undefined') {
+      return false;
+    }
+    if (!this.audioCtx || !this.buffers[id] || durationSeconds <= 0) {
+      return this.playMusic(id, options);
+    }
+
+    await this.unlock();
+    const now = this.audioCtx.currentTime;
+    const fadeSec = Math.max(0.02, durationSeconds);
+    const oldSource = this.activeMusicSource;
+    const oldGain = this.activeMusicGain;
+
+    if (oldSource && oldGain) {
+      try {
+        oldGain.gain.setValueAtTime(oldGain.gain.value, now);
+        oldGain.gain.linearRampToValueAtTime(0, now + fadeSec);
+        oldSource.stop(now + fadeSec + 0.02);
+      } catch {
+        // Ignore if already stopped.
+      }
+    }
+
+    const source = this.audioCtx.createBufferSource();
+    source.buffer = this.buffers[id];
+    source.loop = options.loop ?? true;
+    const targetVol = Math.min(1, Math.max(0, options.volume ?? 1));
+    const gain = this.audioCtx.createGain();
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.linearRampToValueAtTime(targetVol, now + fadeSec);
+
+    source.connect(gain);
+    const musicBus = this.buses['music']?.gainNode;
+    gain.connect(musicBus ?? this.audioCtx.destination);
+
+    this.activeMusicSource = source;
+    this.activeMusicGain = gain;
+    this.activeWebSources.add(source);
+    source.onended = () => {
+      this.activeWebSources.delete(source);
+      if (this.activeMusicSource === source) {
+        this.activeMusicSource = null;
+        this.activeMusicGain = null;
+      }
+    };
+    source.start(0);
+    return true;
+  }
+
   /** Stops the currently playing Web Audio music track, if any. */
   stopMusic() {
     if (this.activeMusicSource) {
@@ -353,6 +482,7 @@ export class SoundMixer {
       }
       this.activeWebSources.delete(this.activeMusicSource);
       this.activeMusicSource = null;
+      this.activeMusicGain = null;
     }
   }
 

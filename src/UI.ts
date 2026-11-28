@@ -74,6 +74,8 @@ export abstract class UINode {
   onPointerEnter?(): void;
   /** Called when the pointer leaves this node. */
   onPointerLeave?(): void;
+  /** Called when the pointer moves inside this node. */
+  onPointerMove?(x: number, y: number): void;
   /** Called when a pointer button is pressed on this node. */
   onPointerDown?(x: number, y: number): void;
   /** Called when a pointer button is released on this node. */
@@ -425,6 +427,9 @@ export class UIManager {
       } else if (!hit && node.isHovered) {
         node.isHovered = false;
         node.onPointerLeave?.();
+      }
+      if (hit) {
+        node.onPointerMove?.(x, y);
       }
       if (hit && node.consumePointer) {
         consumed = true;
@@ -821,6 +826,8 @@ export class UIDialogBox extends UINode {
 
   private _fullText = '';
   private _revealedChars = 0;
+  private _hoveredChoice = -1;
+  private _selectedChoice = 0;
 
   constructor(config: UIDialogBoxConfig) {
     super(config);
@@ -848,6 +855,8 @@ export class UIDialogBox extends UINode {
     this.speaker = speaker;
     this.choices = choices;
     this._revealedChars = 0;
+    this._hoveredChoice = -1;
+    this._selectedChoice = 0;
     this.visible = true;
   }
 
@@ -874,17 +883,67 @@ export class UIDialogBox extends UINode {
     return true;
   }
 
-  onClick() {
+  private getChoiceRect(index: number): { x: number; y: number; width: number; height: number } {
+    const rowHeight = 20;
+    const baseBottom = this.bounds.y + this.bounds.height - 8;
+    const rowY = baseBottom - (this.choices.length - index) * rowHeight;
+    return {
+      x: this.bounds.x + 12,
+      y: rowY,
+      width: Math.max(20, this.bounds.width - 24),
+      height: rowHeight - 2,
+    };
+  }
+
+  /** Returns the choice index at logical `(x, y)`, or `-1` if no choice row is hit. */
+  getChoiceIndexAt(x: number, y: number): number {
+    if (this.IsTyping || this.choices.length === 0) return -1;
+    for (let i = 0; i < this.choices.length; i += 1) {
+      const r = this.getChoiceRect(i);
+      if (x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height) {
+        return i;
+      }
+    }
+    return -1;
+  }
+
+  onPointerMove(x: number, y: number) {
+    this._hoveredChoice = this.getChoiceIndexAt(x, y);
+    if (this._hoveredChoice >= 0) {
+      this._selectedChoice = this._hoveredChoice;
+    }
+  }
+
+  onPointerLeave() {
+    this._hoveredChoice = -1;
+  }
+
+  onPointerUp(x: number, y: number) {
     if (this.IsTyping || this.choices.length === 0) {
       this.skipOrAdvance();
-    } else {
-      this.selectChoice(0);
+      return;
+    }
+    const idx = this.getChoiceIndexAt(x, y);
+    if (idx >= 0) {
+      this.selectChoice(idx);
     }
   }
 
   onKeyDown(key: string): boolean {
+    if (key === 'ArrowUp' && this.choices.length > 0) {
+      this._selectedChoice = (this._selectedChoice - 1 + this.choices.length) % this.choices.length;
+      return true;
+    }
+    if (key === 'ArrowDown' && this.choices.length > 0) {
+      this._selectedChoice = (this._selectedChoice + 1) % this.choices.length;
+      return true;
+    }
     if (key === 'Enter' || key === ' ') {
-      this.onClick();
+      if (this.IsTyping || this.choices.length === 0) {
+        this.skipOrAdvance();
+      } else {
+        this.selectChoice(this._selectedChoice);
+      }
       return true;
     }
     const num = Number(key);
@@ -921,14 +980,24 @@ export class UIDialogBox extends UINode {
     );
 
     if (!this.IsTyping && this.choices.length > 0) {
-      let cy = this.bounds.y + this.bounds.height - 24;
-      for (let i = this.choices.length - 1; i >= 0; i -= 1) {
-        viewport.drawText(`[${i + 1}] ${this.choices[i].label}`, { x: this.bounds.x + 18, y: cy }, {
+      const activeIdx = this._hoveredChoice >= 0 ? this._hoveredChoice : this._selectedChoice;
+      for (let i = 0; i < this.choices.length; i += 1) {
+        const r = this.getChoiceRect(i);
+        const isHighlighted = i === activeIdx;
+        if (isHighlighted) {
+          ctx.fillStyle = this._hoveredChoice === i ? 'rgba(0, 212, 255, 0.22)' : 'rgba(0, 212, 255, 0.1)';
+          ctx.fillRect(r.x, r.y, r.width, r.height);
+          ctx.strokeStyle = '#00d4ff';
+          ctx.lineWidth = 1;
+          ctx.strokeRect(r.x, r.y, r.width, r.height);
+        }
+        const prefix = isHighlighted ? '› ' : '  ';
+        viewport.drawText(`${prefix}[${i + 1}] ${this.choices[i].label}`, { x: r.x + 6, y: r.y + 3 }, {
           family: this.font.family,
           size: '12px',
-          color: '#00d4ff',
+          weight: isHighlighted ? 'bold' : 'normal',
+          color: isHighlighted ? '#fde047' : '#38bdf8',
         });
-        cy -= 18;
       }
     }
   }

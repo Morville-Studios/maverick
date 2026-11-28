@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Maverick Game Engine™ — Visual Scene &amp; TileMap Editor</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span>Maverick Scene Editor</span>
+      <span class="badge">v0.8.0</span>
+    </div>
+    <div class="toolbar">
+      <button type="button" id="btn-undo">Undo</button>
+      <button type="button" id="btn-redo">Redo</button>
+      <button type="button" class="primary" id="btn-play">▶ Play Scene</button>
+      <button type="button" id="btn-pause" style="display:none;">⏸ Pause</button>
+      <button type="button" id="btn-step" style="display:none;">⏭ Step</button>
+      <button type="button" class="amber" id="btn-export">Export JSON</button>
+      <button type="button" id="btn-import">Import JSON</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside class="sidebar">
+      <div class="panel-title">Tool Mode</div>
+      <div class="toolbar">
+        <button type="button" class="primary" id="mode-select">Select / Move</button>
+        <button type="button" id="mode-tile">Paint Tiles</button>
+      </div>
+      <div id="tile-palette" style="display:none; gap:6px; flex-wrap:wrap;">
+        <button type="button" class="primary" data-tile="1">Grass (1)</button>
+        <button type="button" data-tile="2">Stone (2)</button>
+        <button type="button" data-tile="0">Erase (0)</button>
+      </div>
+
+      <div class="panel-title">Add Prefab</div>
+      <div class="toolbar">
+        <button type="button" id="add-hero">+ Hero</button>
+        <button type="button" id="add-npc">+ NPC</button>
+        <button type="button" id="add-platform">+ Platform</button>
+      </div>
+
+      <div class="panel-title">Scene Hierarchy</div>
+      <ul class="list" id="hierarchy"></ul>
+      <button type="button" id="btn-delete">Delete Selected</button>
+    </aside>
+
+    <main class="stage-wrap">
+      <canvas id="stage" width="640" height="384"></canvas>
+      <div id="play-root" style="display:none;"></div>
+      <div class="status" id="editor-status">Edit mode: click or drag elements on the canvas.</div>
+    </main>
+
+    <aside class="inspector">
+      <div class="panel-title">Element Inspector</div>
+      <div id="inspector-fields">
+        <div class="field">Name <input id="ins-name" type="text" /></div>
+        <div class="field">Type <input id="ins-type" type="text" readonly /></div>
+        <div class="row2">
+          <div class="field">X <input id="ins-x" type="number" /></div>
+          <div class="field">Y <input id="ins-y" type="number" /></div>
+        </div>
+        <div class="row2">
+          <div class="field">Width <input id="ins-w" type="number" /></div>
+          <div class="field">Height <input id="ins-h" type="number" /></div>
+        </div>
+        <div class="row2">
+          <div class="field">zIndex <input id="ins-z" type="number" /></div>
+          <div class="field">Alpha <input id="ins-alpha" type="number" step="0.1" min="0" max="1" /></div>
+        </div>
+        <div class="field">Color <input id="ins-color" type="color" value="#00d4ff" /></div>
+      </div>
+
+      <div class="panel-title">SceneSerializer JSON</div>
+      <textarea id="json-box" rows="10" spellcheck="false"></textarea>
+    </aside>
+  </div>
+
+  <script type="module" src="./editor.js"></script>
+</body>
+</html>

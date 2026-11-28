@@ -70,6 +70,8 @@ export abstract class GameElement {
   private _config: GameElementConfig;
   private state: { [key: string]: any };
   private _worldPosResolver: ((el: GameElement) => { x: number; y: number }) | null = null;
+  private _flashColor = '#ffffff';
+  private _flashRemaining = 0;
 
   /**
    * Creates a `GameElement` with isolated `pos`, `size`, `collisions`, and `state`.
@@ -106,6 +108,25 @@ export abstract class GameElement {
 
   /** Mutable per-element state dictionary. */
   get State() { return this.state; }
+
+  /** `true` while a hit-flash effect triggered by `flash()` is active. */
+  get IsFlashing(): boolean { return this._flashRemaining > 0; }
+
+  /** Active hit-flash tint color (default `'#ffffff'`). */
+  get FlashColor(): string { return this._flashColor; }
+
+  /** Triggers a brief visual hit-flash timer (useful for fighting, shooter, and action feedback). */
+  flash(color = '#ffffff', durationSeconds = 0.1) {
+    this._flashColor = color;
+    this._flashRemaining = Math.max(0, durationSeconds);
+  }
+
+  /** Advances the active hit-flash timer by `timeDelta` seconds. */
+  updateFlash(timeDelta: number) {
+    if (this._flashRemaining > 0) {
+      this._flashRemaining = Math.max(0, this._flashRemaining - timeDelta);
+    }
+  }
 
   /**
    * Called during simulation updates.

@@ -407,9 +407,9 @@ export class CollisionSystem {
     for (let sIdx = 0; sIdx < substeps; sIdx += 1) {
       if (stepX !== 0) {
         pos.x += stepX;
-        const slopeSnap = this.resolveSlopes(actorCol.Boxes, activeSolids, pos, recordCollider);
-        if (slopeSnap) result.onFloor = true;
-        const hit = this.resolveAxis(actorCol.Boxes, activeSolids, pos, 'x', stepX, recordCollider);
+        const slopeX = this.resolveSlopes(actorCol.Boxes, activeSolids, pos, recordCollider, 'x', stepX);
+        if (slopeX.snapped) result.onFloor = true;
+        const hit = this.resolveAxis(actorCol.Boxes, activeSolids, pos, 'x', stepX, recordCollider) || slopeX.wall;
         if (hit) {
           if (stepX > 0) result.onWallRight = true;
           else result.onWallLeft = true;
@@ -419,7 +419,7 @@ export class CollisionSystem {
       }
       if (stepY !== 0) {
         pos.y += stepY;
-        const slopeSnap = stepY > 0 && this.resolveSlopes(actorCol.Boxes, activeSolids, pos, recordCollider);
+        const slopeSnap = stepY > 0 && this.resolveSlopes(actorCol.Boxes, activeSolids, pos, recordCollider, 'y', stepY).snapped;
         if (slopeSnap) {
           result.onFloor = true;
           vy = 0;
@@ -433,6 +433,15 @@ export class CollisionSystem {
             stepY = bounce > 0 ? -stepY * bounce : 0;
           }
         }
+      }
+    }
+
+    // Keep grounded actors glued to ramps when walking downhill instead of floating off.
+    if (!result.onFloor && !result.onCeiling && dy >= 0 && dx !== 0) {
+      const snapDist = Math.abs(dx) + 2;
+      if (this.snapDownToSlope(actorCol.Boxes, activeSolids, pos, snapDist, recordCollider)) {
+        result.onFloor = true;
+        vy = 0;
       }
     }
 
@@ -489,13 +498,22 @@ export class CollisionSystem {
     return collided;
   }
 
+  /**
+   * Resolves ramp (`slope`) colliders as true right-triangles (only the hypotenuse surface is solid
+   * from above; the tall vertical side acts as a wall).
+   * @returns `snapped` when the actor was lifted onto the ramp surface, `wall` when blocked by the tall side.
+   */
   private resolveSlopes(
     actorBoxes: readonly CollisionBox[],
     solids: readonly GameElement[],
     pos: { x: number; y: number },
-    onHit: (el: GameElement) => void
-  ): boolean {
+    onHit: (el: GameElement) => void,
+    axis: 'x' | 'y' = 'y',
+    delta = 0
+  ): { snapped: boolean; wall: boolean } {
     let snapped = false;
+    let wall = false;
+    const STEP_TOLERANCE = 4;
     for (let i = 0; i < solids.length; i += 1) {
       const solid = solids[i];
       const solidBoxes = solid.Config.collisions!.Boxes;
@@ -507,19 +525,76 @@ export class CollisionSystem {
           if (ab.X2Pos <= sb.XPos || ab.XPos >= sb.X2Pos || ab.Y2Pos <= sb.YPos || ab.YPos >= sb.Y2Pos) {
             continue;
           }
-          const footX = sb.Slope === 'right' ? ab.X2Pos : ab.XPos;
-          const rawT = (footX - sb.XPos) / sb.Width;
-          const t = Math.min(1, Math.max(0, sb.Slope === 'right' ? rawT : 1 - rawT));
-          const surfaceY = sb.Y2Pos - t * sb.Height;
-          if (ab.Y2Pos > surfaceY) {
-            pos.y += surfaceY - ab.Y2Pos;
-            snapped = true;
-            onHit(solid);
+          const surfaceY = this.slopeSurfaceY(sb, ab.XPos, ab.X2Pos);
+          const penetration = ab.Y2Pos - surfaceY;
+          if (penetration <= 0) continue;
+
+          if (axis === 'x') {
+            const maxRise = Math.abs(delta) * (sb.Height / sb.Width) + STEP_TOLERANCE;
+            if (penetration > maxRise) {
+              // Hit the tall vertical side of the triangle: block like a wall.
+              wall = true;
+              onHit(solid);
+              if (sb.Slope === 'right') {
+                pos.x += sb.X2Pos - ab.XPos;
+              } else {
+                pos.x += sb.XPos - ab.X2Pos;
+              }
+              continue;
+            }
+          }
+          pos.y -= penetration;
+          snapped = true;
+          onHit(solid);
+        }
+      }
+    }
+    return { snapped, wall };
+  }
+
+  /** Highest ramp surface Y under the horizontal span `[left, right]` of an actor. */
+  private slopeSurfaceY(sb: CollisionBox, left: number, right: number): number {
+    const footX = sb.Slope === 'right' ? Math.min(right, sb.X2Pos) : Math.max(left, sb.XPos);
+    const rawT = (footX - sb.XPos) / sb.Width;
+    const t = Math.min(1, Math.max(0, sb.Slope === 'right' ? rawT : 1 - rawT));
+    return sb.Y2Pos - t * sb.Height;
+  }
+
+  /**
+   * Snaps a grounded actor down onto a ramp surface within `maxDistance` pixels so it walks
+   * down slopes instead of floating off them.
+   */
+  private snapDownToSlope(
+    actorBoxes: readonly CollisionBox[],
+    solids: readonly GameElement[],
+    pos: { x: number; y: number },
+    maxDistance: number,
+    onHit: (el: GameElement) => void
+  ): boolean {
+    let best = Infinity;
+    let bestSolid: GameElement | null = null;
+    for (let i = 0; i < solids.length; i += 1) {
+      const solid = solids[i];
+      const solidBoxes = solid.Config.collisions!.Boxes;
+      for (let aIdx = 0; aIdx < actorBoxes.length; aIdx += 1) {
+        const ab = actorBoxes[aIdx];
+        for (let sIdx = 0; sIdx < solidBoxes.length; sIdx += 1) {
+          const sb = solidBoxes[sIdx];
+          if (!sb.Slope || sb.Width <= 0) continue;
+          if (ab.X2Pos <= sb.XPos || ab.XPos >= sb.X2Pos) continue;
+          const gap = this.slopeSurfaceY(sb, ab.XPos, ab.X2Pos) - ab.Y2Pos;
+          if (gap >= 0 && gap <= maxDistance && gap < best) {
+            best = gap;
+            bestSolid = solid;
           }
         }
       }
     }
-    return snapped;
+    if (bestSolid && best > 0) {
+      pos.y += best;
+    }
+    if (bestSolid) onHit(bestSolid);
+    return bestSolid !== null;
   }
 }
 
@@ -535,6 +610,12 @@ export class KinematicBody {
   maxSpeedX?: number;
   maxSpeedY?: number;
   solidMask?: number;
+  /** Instantaneous knockback/recoil X velocity (decays via `impulseDamping`). */
+  impulseVx = 0;
+  /** Instantaneous knockback/recoil Y velocity (decays via `impulseDamping`). */
+  impulseVy = 0;
+  /** Exponential damping rate for knockback impulses (`1/s`, default `10`). */
+  impulseDamping = 10;
 
   constructor(config: KinematicConfig = {}) {
     this.vx = config.vx ?? 0;
@@ -578,11 +659,53 @@ export class KinematicBody {
       this.vy = Math.max(-this.maxSpeedY, Math.min(this.maxSpeedY, this.vy));
     }
 
-    return system.moveAndSlide(actor, solids, this.vx * dt, this.vy * dt, {
+    const result = system.moveAndSlide(actor, solids, (this.vx + this.impulseVx) * dt, (this.vy + this.impulseVy) * dt, {
       solidMask: this.solidMask,
       bounce: this.bounce,
       velocity: this,
     });
+    this.decayImpulse(dt);
+    return result;
+  }
+
+  /**
+   * Applies an instant knockback or recoil impulse `(vx, vy)` that decays smoothly over time.
+   */
+  applyImpulse(vx: number, vy: number) {
+    this.impulseVx += vx;
+    this.impulseVy += vy;
+  }
+
+  /**
+   * Decays active knockback/recoil impulses by `dt` seconds.
+   */
+  decayImpulse(dt: number) {
+    const factor = Math.exp(-Math.max(0, this.impulseDamping) * dt);
+    this.impulseVx = Math.abs(this.impulseVx * factor) < 0.5 ? 0 : this.impulseVx * factor;
+    this.impulseVy = Math.abs(this.impulseVy * factor) < 0.5 ? 0 : this.impulseVy * factor;
+  }
+
+  /**
+   * Moves `actor` in top-down 2D space (no gravity) with smooth wall sliding and active knockback impulses.
+   */
+  stepTopDown(
+    actor: GameElement,
+    solids: readonly GameElement[],
+    dt: number,
+    inputVx: number,
+    inputVy: number,
+    system: CollisionSystem = new CollisionSystem()
+  ): MoveAndSlideResult {
+    this.vx = inputVx;
+    this.vy = inputVy;
+    const dx = (this.vx + this.impulseVx) * dt;
+    const dy = (this.vy + this.impulseVy) * dt;
+    const result = system.moveAndSlide(actor, solids, dx, dy, {
+      solidMask: this.solidMask,
+      bounce: this.bounce,
+    });
+    this.decayImpulse(dt);
+    return result;
   }
 }
 

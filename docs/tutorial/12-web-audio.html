@@ -53,7 +53,7 @@
 
   <div class="layout">
     <aside class="sidebar">
-      <span class="version-pill">v0.7.0 Wiki</span>
+      <span class="version-pill">v0.8.0 Wiki</span>
       <div class="nav-group">
         <div class="nav-label">Beginner</div>
         <ul class="nav-list">
@@ -82,6 +82,7 @@
           <li><a href="./13-lighting-and-particles.html">13. 2D Lighting & Particles</a></li>
           <li><a href="./14-save-system.html">14. Save Slots & Migrations</a></li>
           <li><a href="./15-cache-busting-and-updates.html">15. Cache Busting & Live Updates</a></li>
+          <li><a href="./17-gameplay-primitives.html">17. StateMachine, Pool & Blackboard</a></li>
           <li><a href="./16-visual-editor.html">16. Visual Scene Editor</a></li>
         </ul>
       </div>
@@ -140,6 +141,7 @@ await this.Sounds.play('coin', { bus: 'sfx' });</code></pre>
           <li><a href="./13-lighting-and-particles.html">13. 2D Lighting & Particles</a></li>
           <li><a href="./14-save-system.html">14. Save Slots & Migrations</a></li>
           <li><a href="./15-cache-busting-and-updates.html">15. Cache Busting & Live Updates</a></li>
+          <li><a href="./17-gameplay-primitives.html">17. StateMachine, Pool & Blackboard</a></li>
           <li><a href="./16-visual-editor.html">16. Visual Scene Editor</a></li>
         </ul>
       </div>
@@ -182,12 +184,17 @@ await this.Sounds.play('coin', { bus: 'sfx' });</code></pre>
     }
     const aGame = new AudioGame({ name: 'AudPoC', viewport: { width: 560, height: 150, fps: 60, bgColor: '#070b12', showFocusIndicator: false } });
     aGame.mount(document.getElementById('poc-audio'));
-    document.getElementById('btn-sfx-play').addEventListener('click', () => {
-      aGame.plays += 1; aGame.Sounds.play('coin', { bus: 'sfx' }).catch(() => {});
-      logAud.textContent = 'Played coin on sfx bus (total: ' + aGame.plays + ').';
+    document.getElementById('btn-sfx-play').addEventListener('click', async () => {
+      const played = await aGame.Sounds.play('coin', { bus: 'sfx' }).catch(() => false);
+      if (played) {
+        aGame.plays += 1;
+        logAud.textContent = 'Played coin on sfx bus (total: ' + aGame.plays + ').';
+      } else {
+        logAud.textContent = 'SFX bus is muted — sound suppressed!';
+      }
     });
     document.getElementById('btn-sfx-mute').addEventListener('click', () => {
-      aGame.muted = !aGame.muted; aGame.Sounds.muteBus('sfx', aGame.muted);
+      aGame.muted = !aGame.muted; aGame.Sounds.setBusMuted('sfx', aGame.muted);
       logAud.textContent = 'SFX bus muted: ' + aGame.muted;
     });
   </script>

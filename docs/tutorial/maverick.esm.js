@@ -788,10 +788,10 @@ var CollisionSystem = /** @class */ (function () {
         for (var sIdx = 0; sIdx < substeps; sIdx += 1) {
             if (stepX !== 0) {
                 pos.x += stepX;
-                var slopeSnap = this.resolveSlopes(actorCol.Boxes, activeSolids, pos, recordCollider);
-                if (slopeSnap)
+                var slopeX = this.resolveSlopes(actorCol.Boxes, activeSolids, pos, recordCollider, 'x', stepX);
+                if (slopeX.snapped)
                     result.onFloor = true;
-                var hit = this.resolveAxis(actorCol.Boxes, activeSolids, pos, 'x', stepX, recordCollider);
+                var hit = this.resolveAxis(actorCol.Boxes, activeSolids, pos, 'x', stepX, recordCollider) || slopeX.wall;
                 if (hit) {
                     if (stepX > 0)
                         result.onWallRight = true;
@@ -803,7 +803,7 @@ var CollisionSystem = /** @class */ (function () {
             }
             if (stepY !== 0) {
                 pos.y += stepY;
-                var slopeSnap = stepY > 0 && this.resolveSlopes(actorCol.Boxes, activeSolids, pos, recordCollider);
+                var slopeSnap = stepY > 0 && this.resolveSlopes(actorCol.Boxes, activeSolids, pos, recordCollider, 'y', stepY).snapped;
                 if (slopeSnap) {
                     result.onFloor = true;
                     vy = 0;
@@ -820,6 +820,14 @@ var CollisionSystem = /** @class */ (function () {
                         stepY = bounce > 0 ? -stepY * bounce : 0;
                     }
                 }
+            }
+        }
+        // Keep grounded actors glued to ramps when walking downhill instead of floating off.
+        if (!result.onFloor && !result.onCeiling && dy >= 0 && dx !== 0) {
+            var snapDist = Math.abs(dx) + 2;
+            if (this.snapDownToSlope(actorCol.Boxes, activeSolids, pos, snapDist, recordCollider)) {
+                result.onFloor = true;
+                vy = 0;
             }
         }
         if (options.velocity) {
@@ -868,8 +876,17 @@ var CollisionSystem = /** @class */ (function () {
         }
         return collided;
     };
-    CollisionSystem.prototype.resolveSlopes = function (actorBoxes, solids, pos, onHit) {
+    /**
+     * Resolves ramp (`slope`) colliders as true right-triangles (only the hypotenuse surface is solid
+     * from above; the tall vertical side acts as a wall).
+     * @returns `snapped` when the actor was lifted onto the ramp surface, `wall` when blocked by the tall side.
+     */
+    CollisionSystem.prototype.resolveSlopes = function (actorBoxes, solids, pos, onHit, axis, delta) {
+        if (axis === void 0) { axis = 'y'; }
+        if (delta === void 0) { delta = 0; }
         var snapped = false;
+        var wall = false;
+        var STEP_TOLERANCE = 4;
         for (var i = 0; i < solids.length; i += 1) {
             var solid = solids[i];
             var solidBoxes = solid.Config.collisions.Boxes;
@@ -882,19 +899,72 @@ var CollisionSystem = /** @class */ (function () {
                     if (ab.X2Pos <= sb.XPos || ab.XPos >= sb.X2Pos || ab.Y2Pos <= sb.YPos || ab.YPos >= sb.Y2Pos) {
                         continue;
                     }
-                    var footX = sb.Slope === 'right' ? ab.X2Pos : ab.XPos;
-                    var rawT = (footX - sb.XPos) / sb.Width;
-                    var t = Math.min(1, Math.max(0, sb.Slope === 'right' ? rawT : 1 - rawT));
-                    var surfaceY = sb.Y2Pos - t * sb.Height;
-                    if (ab.Y2Pos > surfaceY) {
-                        pos.y += surfaceY - ab.Y2Pos;
-                        snapped = true;
-                        onHit(solid);
+                    var surfaceY = this.slopeSurfaceY(sb, ab.XPos, ab.X2Pos);
+                    var penetration = ab.Y2Pos - surfaceY;
+                    if (penetration <= 0)
+                        continue;
+                    if (axis === 'x') {
+                        var maxRise = Math.abs(delta) * (sb.Height / sb.Width) + STEP_TOLERANCE;
+                        if (penetration > maxRise) {
+                            // Hit the tall vertical side of the triangle: block like a wall.
+                            wall = true;
+                            onHit(solid);
+                            if (sb.Slope === 'right') {
+                                pos.x += sb.X2Pos - ab.XPos;
+                            }
+                            else {
+                                pos.x += sb.XPos - ab.X2Pos;
+                            }
+                            continue;
+                        }
+                    }
+                    pos.y -= penetration;
+                    snapped = true;
+                    onHit(solid);
+                }
+            }
+        }
+        return { snapped: snapped, wall: wall };
+    };
+    /** Highest ramp surface Y under the horizontal span `[left, right]` of an actor. */
+    CollisionSystem.prototype.slopeSurfaceY = function (sb, left, right) {
+        var footX = sb.Slope === 'right' ? Math.min(right, sb.X2Pos) : Math.max(left, sb.XPos);
+        var rawT = (footX - sb.XPos) / sb.Width;
+        var t = Math.min(1, Math.max(0, sb.Slope === 'right' ? rawT : 1 - rawT));
+        return sb.Y2Pos - t * sb.Height;
+    };
+    /**
+     * Snaps a grounded actor down onto a ramp surface within `maxDistance` pixels so it walks
+     * down slopes instead of floating off them.
+     */
+    CollisionSystem.prototype.snapDownToSlope = function (actorBoxes, solids, pos, maxDistance, onHit) {
+        var best = Infinity;
+        var bestSolid = null;
+        for (var i = 0; i < solids.length; i += 1) {
+            var solid = solids[i];
+            var solidBoxes = solid.Config.collisions.Boxes;
+            for (var aIdx = 0; aIdx < actorBoxes.length; aIdx += 1) {
+                var ab = actorBoxes[aIdx];
+                for (var sIdx = 0; sIdx < solidBoxes.length; sIdx += 1) {
+                    var sb = solidBoxes[sIdx];
+                    if (!sb.Slope || sb.Width <= 0)
+                        continue;
+                    if (ab.X2Pos <= sb.XPos || ab.XPos >= sb.X2Pos)
+                        continue;
+                    var gap = this.slopeSurfaceY(sb, ab.XPos, ab.X2Pos) - ab.Y2Pos;
+                    if (gap >= 0 && gap <= maxDistance && gap < best) {
+                        best = gap;
+                        bestSolid = solid;
                     }
                 }
             }
         }
-        return snapped;
+        if (bestSolid && best > 0) {
+            pos.y += best;
+        }
+        if (bestSolid)
+            onHit(bestSolid);
+        return bestSolid !== null;
     };
     return CollisionSystem;
 }());
@@ -903,6 +973,12 @@ var KinematicBody = /** @class */ (function () {
     function KinematicBody(config) {
         if (config === void 0) { config = {}; }
         var _a, _b, _c, _d, _e, _f, _g;
+        /** Instantaneous knockback/recoil X velocity (decays via `impulseDamping`). */
+        this.impulseVx = 0;
+        /** Instantaneous knockback/recoil Y velocity (decays via `impulseDamping`). */
+        this.impulseVy = 0;
+        /** Exponential damping rate for knockback impulses (`1/s`, default `10`). */
+        this.impulseDamping = 10;
         this.vx = (_a = config.vx) !== null && _a !== void 0 ? _a : 0;
         this.vy = (_b = config.vy) !== null && _b !== void 0 ? _b : 0;
         this.gravityX = (_c = config.gravityX) !== null && _c !== void 0 ? _c : 0;
@@ -936,11 +1012,44 @@ var KinematicBody = /** @class */ (function () {
         if (this.maxSpeedY !== undefined) {
             this.vy = Math.max(-this.maxSpeedY, Math.min(this.maxSpeedY, this.vy));
         }
-        return system.moveAndSlide(actor, solids, this.vx * dt, this.vy * dt, {
+        var result = system.moveAndSlide(actor, solids, (this.vx + this.impulseVx) * dt, (this.vy + this.impulseVy) * dt, {
             solidMask: this.solidMask,
             bounce: this.bounce,
             velocity: this,
         });
+        this.decayImpulse(dt);
+        return result;
+    };
+    /**
+     * Applies an instant knockback or recoil impulse `(vx, vy)` that decays smoothly over time.
+     */
+    KinematicBody.prototype.applyImpulse = function (vx, vy) {
+        this.impulseVx += vx;
+        this.impulseVy += vy;
+    };
+    /**
+     * Decays active knockback/recoil impulses by `dt` seconds.
+     */
+    KinematicBody.prototype.decayImpulse = function (dt) {
+        var factor = Math.exp(-Math.max(0, this.impulseDamping) * dt);
+        this.impulseVx = Math.abs(this.impulseVx * factor) < 0.5 ? 0 : this.impulseVx * factor;
+        this.impulseVy = Math.abs(this.impulseVy * factor) < 0.5 ? 0 : this.impulseVy * factor;
+    };
+    /**
+     * Moves `actor` in top-down 2D space (no gravity) with smooth wall sliding and active knockback impulses.
+     */
+    KinematicBody.prototype.stepTopDown = function (actor, solids, dt, inputVx, inputVy, system) {
+        if (system === void 0) { system = new CollisionSystem(); }
+        this.vx = inputVx;
+        this.vy = inputVy;
+        var dx = (this.vx + this.impulseVx) * dt;
+        var dy = (this.vy + this.impulseVy) * dt;
+        var result = system.moveAndSlide(actor, solids, dx, dy, {
+            solidMask: this.solidMask,
+            bounce: this.bounce,
+        });
+        this.decayImpulse(dt);
+        return result;
     };
     return KinematicBody;
 }());
@@ -2285,6 +2394,7 @@ var SoundMixer = /** @class */ (function () {
      */
     function SoundMixer(logger, channelCount) {
         if (channelCount === void 0) { channelCount = 10; }
+        this.activeMusicGain = null;
         this.cacheBustToken = null;
         this.cacheBustParam = 'v';
         this.logger = logger;
@@ -2346,7 +2456,11 @@ var SoundMixer = /** @class */ (function () {
         var bus = this.buses[name];
         if (!bus || !bus.gainNode)
             return;
-        bus.gainNode.gain.value = bus.muted ? 0 : bus.volume;
+        var target = bus.muted ? 0 : bus.volume;
+        bus.gainNode.gain.value = target;
+        if (this.audioCtx && typeof bus.gainNode.gain.setValueAtTime === 'function') {
+            bus.gainNode.gain.setValueAtTime(target, this.audioCtx.currentTime);
+        }
     };
     /**
      * Resumes the underlying `AudioContext` if suspended (call on user gesture).
@@ -2523,13 +2637,13 @@ var SoundMixer = /** @class */ (function () {
      * @returns `true` if playback started, `false` if blocked or in a non-DOM environment.
      */
     SoundMixer.prototype.play = function (id, options) {
-        var _a, _b, _c, _d;
+        var _a, _b, _c, _d, _e, _f;
         if (options === void 0) { options = {}; }
         return __awaiter(this, void 0, void 0, function () {
-            var busName, source_1, gain, busGain, sourceIndex, started;
+            var busName, source_1, gain, busGain, dest, panner, sourceIndex, started;
             var _this = this;
-            return __generator(this, function (_e) {
-                switch (_e.label) {
+            return __generator(this, function (_g) {
+                switch (_g.label) {
                     case 0:
                         if (!this.sources[id]) {
                             throw new Error("Sound source '".concat(id, "' does not exist"));
@@ -2541,10 +2655,13 @@ var SoundMixer = /** @class */ (function () {
                         if (!this.buses[busName]) {
                             this.initBus(busName, 1);
                         }
+                        if (((_b = this.buses['master']) === null || _b === void 0 ? void 0 : _b.muted) || ((_c = this.buses[busName]) === null || _c === void 0 ? void 0 : _c.muted)) {
+                            return [2 /*return*/, false];
+                        }
                         if (!(this.audioCtx && this.buffers[id])) return [3 /*break*/, 2];
                         return [4 /*yield*/, this.unlock()];
                     case 1:
-                        _e.sent();
+                        _g.sent();
                         source_1 = this.audioCtx.createBufferSource();
                         source_1.buffer = this.buffers[id];
                         source_1.loop = Boolean(options.loop);
@@ -2552,14 +2669,18 @@ var SoundMixer = /** @class */ (function () {
                             source_1.playbackRate.value = options.rate;
                         }
                         gain = this.audioCtx.createGain();
-                        gain.gain.value = Math.min(1, Math.max(0, (_b = options.volume) !== null && _b !== void 0 ? _b : 1));
+                        gain.gain.value = Math.min(1, Math.max(0, (_d = options.volume) !== null && _d !== void 0 ? _d : 1));
                         source_1.connect(gain);
                         busGain = this.buses[busName].gainNode;
-                        if (busGain) {
-                            gain.connect(busGain);
+                        dest = busGain !== null && busGain !== void 0 ? busGain : this.audioCtx.destination;
+                        if (options.pan !== undefined && typeof this.audioCtx.createStereoPanner === 'function') {
+                            panner = this.audioCtx.createStereoPanner();
+                            panner.pan.value = Math.min(1, Math.max(-1, options.pan));
+                            gain.connect(panner);
+                            panner.connect(dest);
                         }
                         else {
-                            gain.connect(this.audioCtx.destination);
+                            gain.connect(dest);
                         }
                         this.activeWebSources.add(source_1);
                         source_1.onended = function () {
@@ -2568,7 +2689,7 @@ var SoundMixer = /** @class */ (function () {
                         source_1.start(0);
                         return [2 /*return*/, true];
                     case 2:
-                        if (((_c = this.buses['master']) === null || _c === void 0 ? void 0 : _c.muted) || ((_d = this.buses[busName]) === null || _d === void 0 ? void 0 : _d.muted)) {
+                        if (((_e = this.buses['master']) === null || _e === void 0 ? void 0 : _e.muted) || ((_f = this.buses[busName]) === null || _f === void 0 ? void 0 : _f.muted)) {
                             return [2 /*return*/, false];
                         }
                         sourceIndex = this.getNextAvailableChannel();
@@ -2577,7 +2698,7 @@ var SoundMixer = /** @class */ (function () {
                         this.channels[sourceIndex].unmute();
                         return [4 /*yield*/, this.channels[sourceIndex].play()];
                     case 3:
-                        started = _e.sent();
+                        started = _g.sent();
                         if (!started) {
                             this.channels[sourceIndex].mute();
                             this.logger.warn("Failed to play sound '".concat(id, "' on channel#").concat(sourceIndex));
@@ -2623,6 +2744,7 @@ var SoundMixer = /** @class */ (function () {
                             gain.connect(this.audioCtx.destination);
                         }
                         this.activeMusicSource = source_2;
+                        this.activeMusicGain = gain;
                         this.activeWebSources.add(source_2);
                         source_2.onended = function () {
                             _this.activeWebSources.delete(source_2);
@@ -2633,6 +2755,109 @@ var SoundMixer = /** @class */ (function () {
                         source_2.start(0);
                         return [2 /*return*/, true];
                     case 2: return [2 /*return*/, this.play(id, __assign(__assign({}, options), { bus: 'music' }))];
+                }
+            });
+        });
+    };
+    /**
+     * Computes 2D spatial `{ volume, pan }` from `sourcePos` relative to `listenerPos`.
+     */
+    SoundMixer.computeSpatialMix = function (sourcePos, listenerPos, maxDistance, baseVolume, panRange) {
+        if (maxDistance === void 0) { maxDistance = 600; }
+        if (baseVolume === void 0) { baseVolume = 1; }
+        if (panRange === void 0) { panRange = maxDistance * 0.6; }
+        var dx = sourcePos.x - listenerPos.x;
+        var dy = sourcePos.y - listenerPos.y;
+        var dist = Math.hypot(dx, dy);
+        if (maxDistance <= 0 || dist >= maxDistance) {
+            return { volume: 0, pan: 0 };
+        }
+        var attenuation = Math.max(0, 1 - dist / maxDistance);
+        var panDenom = Math.max(1, panRange);
+        var pan = Math.min(1, Math.max(-1, dx / panDenom));
+        return {
+            volume: Math.min(1, Math.max(0, baseVolume * attenuation)),
+            pan: pan,
+        };
+    };
+    /**
+     * Plays a sound with automatic 2D stereo panning and distance volume attenuation.
+     */
+    SoundMixer.prototype.playSpatial = function (id, sourcePos, listenerPos, options) {
+        var _a, _b, _c;
+        if (options === void 0) { options = {}; }
+        return __awaiter(this, void 0, void 0, function () {
+            var maxDistance, mix;
+            return __generator(this, function (_d) {
+                if (!this.sources[id]) {
+                    throw new Error("Sound source '".concat(id, "' does not exist"));
+                }
+                maxDistance = (_a = options.maxDistance) !== null && _a !== void 0 ? _a : 600;
+                mix = SoundMixer.computeSpatialMix(sourcePos, listenerPos, maxDistance, (_b = options.volume) !== null && _b !== void 0 ? _b : 1, (_c = options.panRange) !== null && _c !== void 0 ? _c : maxDistance * 0.6);
+                if (mix.volume <= 0)
+                    return [2 /*return*/, false];
+                return [2 /*return*/, this.play(id, __assign(__assign({}, options), { volume: mix.volume, pan: mix.pan }))];
+            });
+        });
+    };
+    /**
+     * Smoothly crossfades from the active Web Audio music track to `id` over `durationSeconds`.
+     */
+    SoundMixer.prototype.crossfadeMusic = function (id, durationSeconds, options) {
+        var _a, _b, _c;
+        if (durationSeconds === void 0) { durationSeconds = 1; }
+        if (options === void 0) { options = {}; }
+        return __awaiter(this, void 0, void 0, function () {
+            var now, fadeSec, oldSource, oldGain, source, targetVol, gain, musicBus;
+            var _this = this;
+            return __generator(this, function (_d) {
+                switch (_d.label) {
+                    case 0:
+                        if (typeof window === 'undefined') {
+                            return [2 /*return*/, false];
+                        }
+                        if (!this.audioCtx || !this.buffers[id] || durationSeconds <= 0) {
+                            return [2 /*return*/, this.playMusic(id, options)];
+                        }
+                        return [4 /*yield*/, this.unlock()];
+                    case 1:
+                        _d.sent();
+                        now = this.audioCtx.currentTime;
+                        fadeSec = Math.max(0.02, durationSeconds);
+                        oldSource = this.activeMusicSource;
+                        oldGain = this.activeMusicGain;
+                        if (oldSource && oldGain) {
+                            try {
+                                oldGain.gain.setValueAtTime(oldGain.gain.value, now);
+                                oldGain.gain.linearRampToValueAtTime(0, now + fadeSec);
+                                oldSource.stop(now + fadeSec + 0.02);
+                            }
+                            catch (_e) {
+                                // Ignore if already stopped.
+                            }
+                        }
+                        source = this.audioCtx.createBufferSource();
+                        source.buffer = this.buffers[id];
+                        source.loop = (_a = options.loop) !== null && _a !== void 0 ? _a : true;
+                        targetVol = Math.min(1, Math.max(0, (_b = options.volume) !== null && _b !== void 0 ? _b : 1));
+                        gain = this.audioCtx.createGain();
+                        gain.gain.setValueAtTime(0, now);
+                        gain.gain.linearRampToValueAtTime(targetVol, now + fadeSec);
+                        source.connect(gain);
+                        musicBus = (_c = this.buses['music']) === null || _c === void 0 ? void 0 : _c.gainNode;
+                        gain.connect(musicBus !== null && musicBus !== void 0 ? musicBus : this.audioCtx.destination);
+                        this.activeMusicSource = source;
+                        this.activeMusicGain = gain;
+                        this.activeWebSources.add(source);
+                        source.onended = function () {
+                            _this.activeWebSources.delete(source);
+                            if (_this.activeMusicSource === source) {
+                                _this.activeMusicSource = null;
+                                _this.activeMusicGain = null;
+                            }
+                        };
+                        source.start(0);
+                        return [2 /*return*/, true];
                 }
             });
         });
@@ -2648,6 +2873,7 @@ var SoundMixer = /** @class */ (function () {
             }
             this.activeWebSources.delete(this.activeMusicSource);
             this.activeMusicSource = null;
+            this.activeMusicGain = null;
         }
     };
     /** Stops all Web Audio sources and fallback channels, returning every channel to `'ready'`. */
@@ -2965,12 +3191,21 @@ var SceneManager = /** @class */ (function () {
         this._scenes = {};
         this._current = null;
         this._activeGame = null;
+        this._transition = null;
         this._logger = logger;
     }
     Object.defineProperty(SceneManager.prototype, "Current", {
         /** Currently active `Scene`, or `null` if none is active. */
         get: function () {
             return this._current;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(SceneManager.prototype, "IsTransitioning", {
+        /** `true` while an animated scene transition is in progress. */
+        get: function () {
+            return this._transition !== null;
         },
         enumerable: false,
         configurable: true
@@ -3025,11 +3260,27 @@ var SceneManager = /** @class */ (function () {
     };
     /**
      * Transitions from `Current` (calling `onExit`) to `id` (calling `onEnter`).
+     * When `transition` is provided with `duration > 0`, animates out, swaps at midpoint, and animates in.
      * @param id - Target scene identifier.
      * @param game - Owning `Game` instance.
+     * @param transition - Optional animated transition configuration.
      */
-    SceneManager.prototype.switchTo = function (id, game) {
+    SceneManager.prototype.switchTo = function (id, game, transition) {
+        var _a, _b, _c, _d;
         var next = this.get(id);
+        if (transition && ((_a = transition.duration) !== null && _a !== void 0 ? _a : 0.4) > 0) {
+            this._transition = {
+                targetId: id,
+                game: game,
+                type: (_b = transition.type) !== null && _b !== void 0 ? _b : 'fade',
+                halfDuration: Math.max(0.01, ((_c = transition.duration) !== null && _c !== void 0 ? _c : 0.4) / 2),
+                color: (_d = transition.color) !== null && _d !== void 0 ? _d : '#000000',
+                phase: 'out',
+                elapsed: 0,
+            };
+            return next;
+        }
+        this._transition = null;
         if (this._current) {
             this._current.onExit(game);
         }
@@ -3039,15 +3290,72 @@ var SceneManager = /** @class */ (function () {
         this._logger.info("Switched to Scene '".concat(id, "'."));
         return next;
     };
-    /** Updates the currently active scene, if any. */
+    /** Updates the currently active scene and any active transition. */
     SceneManager.prototype.update = function (game, timeDelta) {
         var _a;
+        if (this._transition) {
+            var tr = this._transition;
+            tr.elapsed += timeDelta;
+            if (tr.phase === 'out' && tr.elapsed >= tr.halfDuration) {
+                var overflow = tr.elapsed - tr.halfDuration;
+                if (this._current) {
+                    this._current.onExit(tr.game);
+                }
+                var next = this.get(tr.targetId);
+                this._current = next;
+                this._activeGame = tr.game;
+                this._current.onEnter(tr.game);
+                this._logger.info("Switched to Scene '".concat(tr.targetId, "'."));
+                tr.phase = 'in';
+                tr.elapsed = overflow;
+            }
+            if (tr.phase === 'in' && tr.elapsed >= tr.halfDuration) {
+                this._transition = null;
+            }
+        }
         (_a = this._current) === null || _a === void 0 ? void 0 : _a.onUpdate(game, timeDelta);
     };
-    /** Draws the currently active scene, if any. */
+    /** Draws the currently active scene and any active transition overlay. */
     SceneManager.prototype.draw = function (game, timeDelta) {
-        var _a;
+        var _a, _b, _c;
+        if (timeDelta === void 0) { timeDelta = 0; }
         (_a = this._current) === null || _a === void 0 ? void 0 : _a.onDraw(game, timeDelta);
+        if (!this._transition)
+            return;
+        var ctx = game.Viewport.Canvas2DContext;
+        if (!ctx)
+            return;
+        var tr = this._transition;
+        var w = (_b = game.Viewport.Config.width) !== null && _b !== void 0 ? _b : 360;
+        var h = (_c = game.Viewport.Config.height) !== null && _c !== void 0 ? _c : 360;
+        var rawT = Math.min(1, Math.max(0, tr.elapsed / tr.halfDuration));
+        var coverage = tr.phase === 'out' ? rawT : 1 - rawT;
+        ctx.save();
+        if (tr.type === 'fade') {
+            ctx.globalAlpha = coverage;
+            ctx.fillStyle = tr.color;
+            ctx.fillRect(0, 0, w, h);
+        }
+        else if (tr.type === 'wipe') {
+            ctx.fillStyle = tr.color;
+            if (tr.phase === 'out') {
+                ctx.fillRect(0, 0, w * coverage, h);
+            }
+            else {
+                var x = w * (1 - coverage);
+                ctx.fillRect(x, 0, w - x, h);
+            }
+        }
+        else {
+            var maxR = Math.hypot(w / 2, h / 2);
+            var radius = maxR * (1 - coverage);
+            ctx.fillStyle = tr.color;
+            ctx.beginPath();
+            ctx.rect(0, 0, w, h);
+            ctx.arc(w / 2, h / 2, Math.max(0, radius), 0, Math.PI * 2, true);
+            ctx.fill();
+        }
+        ctx.restore();
     };
     return SceneManager;
 }());
@@ -3536,7 +3844,7 @@ var UIManager = /** @class */ (function () {
     };
     /** Updates hover states for pointer movement at logical `(x, y)`. Returns `true` if a node consumed the pointer. */
     UIManager.prototype.handlePointerMove = function (x, y) {
-        var _a, _b;
+        var _a, _b, _c;
         var nodes = this.getSortedNodesTopFirst();
         var consumed = false;
         for (var _i = 0, nodes_1 = nodes; _i < nodes_1.length; _i++) {
@@ -3549,6 +3857,9 @@ var UIManager = /** @class */ (function () {
             else if (!hit && node.isHovered) {
                 node.isHovered = false;
                 (_b = node.onPointerLeave) === null || _b === void 0 ? void 0 : _b.call(node);
+            }
+            if (hit) {
+                (_c = node.onPointerMove) === null || _c === void 0 ? void 0 : _c.call(node, x, y);
             }
             if (hit && node.consumePointer) {
                 consumed = true;
@@ -3877,6 +4188,8 @@ var UIDialogBox = /** @class */ (function (_super) {
         _this.choices = [];
         _this._fullText = '';
         _this._revealedChars = 0;
+        _this._hoveredChoice = -1;
+        _this._selectedChoice = 0;
         _this.charsPerSecond = Math.max(1, (_a = config.charsPerSecond) !== null && _a !== void 0 ? _a : 40);
         _this.backgroundColor = (_b = config.backgroundColor) !== null && _b !== void 0 ? _b : 'rgba(7, 11, 18, 0.94)';
         _this.borderColor = (_c = config.borderColor) !== null && _c !== void 0 ? _c : '#00d4ff';
@@ -3912,6 +4225,8 @@ var UIDialogBox = /** @class */ (function (_super) {
         this.speaker = speaker;
         this.choices = choices;
         this._revealedChars = 0;
+        this._hoveredChoice = -1;
+        this._selectedChoice = 0;
         this.visible = true;
     };
     UIDialogBox.prototype.update = function (dt) {
@@ -3938,17 +4253,64 @@ var UIDialogBox = /** @class */ (function (_super) {
         (_b = (_a = this.choices[index]).onSelect) === null || _b === void 0 ? void 0 : _b.call(_a);
         return true;
     };
-    UIDialogBox.prototype.onClick = function () {
+    UIDialogBox.prototype.getChoiceRect = function (index) {
+        var rowHeight = 20;
+        var baseBottom = this.bounds.y + this.bounds.height - 8;
+        var rowY = baseBottom - (this.choices.length - index) * rowHeight;
+        return {
+            x: this.bounds.x + 12,
+            y: rowY,
+            width: Math.max(20, this.bounds.width - 24),
+            height: rowHeight - 2,
+        };
+    };
+    /** Returns the choice index at logical `(x, y)`, or `-1` if no choice row is hit. */
+    UIDialogBox.prototype.getChoiceIndexAt = function (x, y) {
+        if (this.IsTyping || this.choices.length === 0)
+            return -1;
+        for (var i = 0; i < this.choices.length; i += 1) {
+            var r = this.getChoiceRect(i);
+            if (x >= r.x && x <= r.x + r.width && y >= r.y && y <= r.y + r.height) {
+                return i;
+            }
+        }
+        return -1;
+    };
+    UIDialogBox.prototype.onPointerMove = function (x, y) {
+        this._hoveredChoice = this.getChoiceIndexAt(x, y);
+        if (this._hoveredChoice >= 0) {
+            this._selectedChoice = this._hoveredChoice;
+        }
+    };
+    UIDialogBox.prototype.onPointerLeave = function () {
+        this._hoveredChoice = -1;
+    };
+    UIDialogBox.prototype.onPointerUp = function (x, y) {
         if (this.IsTyping || this.choices.length === 0) {
             this.skipOrAdvance();
+            return;
         }
-        else {
-            this.selectChoice(0);
+        var idx = this.getChoiceIndexAt(x, y);
+        if (idx >= 0) {
+            this.selectChoice(idx);
         }
     };
     UIDialogBox.prototype.onKeyDown = function (key) {
+        if (key === 'ArrowUp' && this.choices.length > 0) {
+            this._selectedChoice = (this._selectedChoice - 1 + this.choices.length) % this.choices.length;
+            return true;
+        }
+        if (key === 'ArrowDown' && this.choices.length > 0) {
+            this._selectedChoice = (this._selectedChoice + 1) % this.choices.length;
+            return true;
+        }
         if (key === 'Enter' || key === ' ') {
-            this.onClick();
+            if (this.IsTyping || this.choices.length === 0) {
+                this.skipOrAdvance();
+            }
+            else {
+                this.selectChoice(this._selectedChoice);
+            }
             return true;
         }
         var num = Number(key);
@@ -3978,14 +4340,24 @@ var UIDialogBox = /** @class */ (function (_super) {
         }
         viewport.drawTextBlock(this.VisibleText, { x: this.bounds.x + 14, y: textTop, width: Math.max(20, this.bounds.width - 28), height: Math.max(20, this.bounds.height - 32) }, this.font);
         if (!this.IsTyping && this.choices.length > 0) {
-            var cy = this.bounds.y + this.bounds.height - 24;
-            for (var i = this.choices.length - 1; i >= 0; i -= 1) {
-                viewport.drawText("[".concat(i + 1, "] ").concat(this.choices[i].label), { x: this.bounds.x + 18, y: cy }, {
+            var activeIdx = this._hoveredChoice >= 0 ? this._hoveredChoice : this._selectedChoice;
+            for (var i = 0; i < this.choices.length; i += 1) {
+                var r = this.getChoiceRect(i);
+                var isHighlighted = i === activeIdx;
+                if (isHighlighted) {
+                    ctx.fillStyle = this._hoveredChoice === i ? 'rgba(0, 212, 255, 0.22)' : 'rgba(0, 212, 255, 0.1)';
+                    ctx.fillRect(r.x, r.y, r.width, r.height);
+                    ctx.strokeStyle = '#00d4ff';
+                    ctx.lineWidth = 1;
+                    ctx.strokeRect(r.x, r.y, r.width, r.height);
+                }
+                var prefix = isHighlighted ? '› ' : '  ';
+                viewport.drawText("".concat(prefix, "[").concat(i + 1, "] ").concat(this.choices[i].label), { x: r.x + 6, y: r.y + 3 }, {
                     family: this.font.family,
                     size: '12px',
-                    color: '#00d4ff',
+                    weight: isHighlighted ? 'bold' : 'normal',
+                    color: isHighlighted ? '#fde047' : '#38bdf8',
                 });
-                cy -= 18;
             }
         }
     };
@@ -4762,6 +5134,8 @@ var GameElement = /** @class */ (function () {
         if (state === void 0) { state = {}; }
         var _a;
         this._worldPosResolver = null;
+        this._flashColor = '#ffffff';
+        this._flashRemaining = 0;
         this._logger = logger;
         this._config = generateConfig(config);
         this._config.collisions = (_a = config.collisions) !== null && _a !== void 0 ? _a : new CollisionSets();
@@ -4795,7 +5169,273 @@ var GameElement = /** @class */ (function () {
         enumerable: false,
         configurable: true
     });
+    Object.defineProperty(GameElement.prototype, "IsFlashing", {
+        /** `true` while a hit-flash effect triggered by `flash()` is active. */
+        get: function () { return this._flashRemaining > 0; },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(GameElement.prototype, "FlashColor", {
+        /** Active hit-flash tint color (default `'#ffffff'`). */
+        get: function () { return this._flashColor; },
+        enumerable: false,
+        configurable: true
+    });
+    /** Triggers a brief visual hit-flash timer (useful for fighting, shooter, and action feedback). */
+    GameElement.prototype.flash = function (color, durationSeconds) {
+        if (color === void 0) { color = '#ffffff'; }
+        if (durationSeconds === void 0) { durationSeconds = 0.1; }
+        this._flashColor = color;
+        this._flashRemaining = Math.max(0, durationSeconds);
+    };
+    /** Advances the active hit-flash timer by `timeDelta` seconds. */
+    GameElement.prototype.updateFlash = function (timeDelta) {
+        if (this._flashRemaining > 0) {
+            this._flashRemaining = Math.max(0, this._flashRemaining - timeDelta);
+        }
+    };
     return GameElement;
+}());
+
+/**
+ * Genre-agnostic finite state machine for fighters, sports AI, shooter enemies,
+ * platformer controllers, and UI/game flows.
+ */
+var StateMachine = /** @class */ (function () {
+    function StateMachine(context, initialStates) {
+        /** Emitted whenever the active state changes. */
+        this.onTransition = new Signal();
+        this._states = new Map();
+        this._current = null;
+        this._elapsed = 0;
+        this._context = context;
+        if (initialStates) {
+            for (var _i = 0, _a = Object.keys(initialStates); _i < _a.length; _i++) {
+                var key = _a[_i];
+                var def = initialStates[key];
+                if (def)
+                    this._states.set(key, def);
+            }
+        }
+    }
+    Object.defineProperty(StateMachine.prototype, "Current", {
+        /** Currently active state ID, or `null` if not started. */
+        get: function () {
+            return this._current;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(StateMachine.prototype, "StateElapsed", {
+        /** Seconds elapsed since entering the current state. */
+        get: function () {
+            return this._elapsed;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(StateMachine.prototype, "Context", {
+        /** Mutable context passed to all state hooks. */
+        get: function () {
+            return this._context;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    /** Registers or replaces a state definition. */
+    StateMachine.prototype.addState = function (name, definition) {
+        this._states.set(name, definition);
+        return this;
+    };
+    /**
+     * Transitions to `nextState` if registered and allowed by `canEnter`.
+     * Returns `true` if the transition occurred, `false` if blocked or already in `nextState`.
+     */
+    StateMachine.prototype.setState = function (nextState, force) {
+        var _a, _b, _c;
+        if (force === void 0) { force = false; }
+        var nextDef = this._states.get(nextState);
+        if (!nextDef) {
+            throw new Error("State '".concat(nextState, "' is not registered in StateMachine."));
+        }
+        if (!force && this._current === nextState) {
+            return false;
+        }
+        if (!force && nextDef.canEnter && !nextDef.canEnter(this._current, this._context)) {
+            return false;
+        }
+        var prev = this._current;
+        if (prev !== null) {
+            (_b = (_a = this._states.get(prev)) === null || _a === void 0 ? void 0 : _a.onExit) === null || _b === void 0 ? void 0 : _b.call(_a, nextState, this._context);
+        }
+        this._current = nextState;
+        this._elapsed = 0;
+        (_c = nextDef.onEnter) === null || _c === void 0 ? void 0 : _c.call(nextDef, prev, this._context);
+        this.onTransition.emit({ from: prev, to: nextState });
+        return true;
+    };
+    /** Advances elapsed time and calls `onUpdate` on the active state. */
+    StateMachine.prototype.update = function (timeDelta) {
+        var _a, _b;
+        if (this._current === null)
+            return;
+        this._elapsed += timeDelta;
+        (_b = (_a = this._states.get(this._current)) === null || _a === void 0 ? void 0 : _a.onUpdate) === null || _b === void 0 ? void 0 : _b.call(_a, timeDelta, this._context, this._elapsed);
+    };
+    return StateMachine;
+}());
+/**
+ * Generic zero-GC object pool for projectiles, hitboxes, coins, balls, and floating text.
+ */
+var ObjectPool = /** @class */ (function () {
+    function ObjectPool(options) {
+        var _a, _b;
+        this._free = [];
+        this._active = new Set();
+        this._create = options.create;
+        this._reset = options.reset;
+        this._maxSize = (_a = options.maxSize) !== null && _a !== void 0 ? _a : Infinity;
+        var prewarm = Math.min((_b = options.initialSize) !== null && _b !== void 0 ? _b : 0, this._maxSize);
+        for (var i = 0; i < prewarm; i += 1) {
+            this._free.push(this._create());
+        }
+    }
+    Object.defineProperty(ObjectPool.prototype, "ActiveCount", {
+        /** Number of currently checked-out instances. */
+        get: function () {
+            return this._active.size;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(ObjectPool.prototype, "AvailableCount", {
+        /** Number of idle instances ready in the free list. */
+        get: function () {
+            return this._free.length;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    /** Checks out an instance from the pool, or returns `null` if `maxSize` is reached. */
+    ObjectPool.prototype.acquire = function () {
+        var _a;
+        var item;
+        if (this._free.length > 0) {
+            item = this._free.pop();
+        }
+        else if (this._active.size + this._free.length < this._maxSize) {
+            item = this._create();
+        }
+        else {
+            return null;
+        }
+        (_a = this._reset) === null || _a === void 0 ? void 0 : _a.call(this, item);
+        this._active.add(item);
+        return item;
+    };
+    /** Returns an active instance to the free list. */
+    ObjectPool.prototype.release = function (item) {
+        var _a;
+        if (!this._active.delete(item))
+            return false;
+        (_a = this._reset) === null || _a === void 0 ? void 0 : _a.call(this, item);
+        this._free.push(item);
+        return true;
+    };
+    /** Releases all currently active instances back into the free list. */
+    ObjectPool.prototype.releaseAll = function () {
+        for (var _i = 0, _a = Array.from(this._active); _i < _a.length; _i++) {
+            var item = _a[_i];
+            this.release(item);
+        }
+    };
+    /** Iterates over currently active pooled instances. */
+    ObjectPool.prototype.forEachActive = function (fn) {
+        this._active.forEach(function (item) { return fn(item); });
+    };
+    return ObjectPool;
+}());
+/**
+ * Genre-agnostic, serializable key-value state store with reactive key watchers.
+ * Ideal for match scores, round timers, combo counters, ammo, or story flags.
+ */
+var Blackboard = /** @class */ (function () {
+    function Blackboard(initialData) {
+        /** Emitted whenever any key changes via `set()`, `increment()`, or `delete()`. */
+        this.onChange = new Signal();
+        this._data = new Map();
+        this._watchers = new Map();
+        if (initialData) {
+            this.fromJSON(initialData);
+        }
+    }
+    Blackboard.prototype.get = function (key, fallback) {
+        if (!this._data.has(key))
+            return fallback;
+        return this._data.get(key);
+    };
+    Blackboard.prototype.has = function (key) {
+        return this._data.has(key);
+    };
+    Blackboard.prototype.set = function (key, value) {
+        var previous = this._data.get(key);
+        this._data.set(key, value);
+        if (!Object.is(previous, value)) {
+            this.notify(key, value, previous);
+        }
+        return value;
+    };
+    /** Adds `delta` (default `1`) to a numeric key (initializing from `0` if unset). */
+    Blackboard.prototype.increment = function (key, delta) {
+        if (delta === void 0) { delta = 1; }
+        var current = this.get(key, 0);
+        var next = (typeof current === 'number' ? current : 0) + delta;
+        return this.set(key, next);
+    };
+    Blackboard.prototype.delete = function (key) {
+        if (!this._data.has(key))
+            return false;
+        var previous = this._data.get(key);
+        this._data.delete(key);
+        this.notify(key, undefined, previous);
+        return true;
+    };
+    /** Subscribes to changes on a single `key` and returns an unsubscribe callback. */
+    Blackboard.prototype.watch = function (key, listener) {
+        var set = this._watchers.get(key);
+        if (!set) {
+            set = new Set();
+            this._watchers.set(key, set);
+        }
+        set.add(listener);
+        return function () {
+            set === null || set === void 0 ? void 0 : set.delete(listener);
+        };
+    };
+    /** Serializes all entries to a plain JSON object (compatible with `SaveManager`). */
+    Blackboard.prototype.toJSON = function () {
+        var out = {};
+        this._data.forEach(function (v, k) {
+            out[k] = v;
+        });
+        return out;
+    };
+    /** Replaces all entries from a plain JSON object. */
+    Blackboard.prototype.fromJSON = function (data) {
+        this._data.clear();
+        for (var _i = 0, _a = Object.entries(data); _i < _a.length; _i++) {
+            var _b = _a[_i], k = _b[0], v = _b[1];
+            this._data.set(k, v);
+        }
+    };
+    Blackboard.prototype.notify = function (key, value, previous) {
+        this.onChange.emit({ key: key, value: value, previous: previous });
+        var set = this._watchers.get(key);
+        if (set) {
+            set.forEach(function (fn) { return fn(value, previous); });
+        }
+    };
+    return Blackboard;
 }());
 
 /**
@@ -5006,6 +5646,80 @@ var LocalizationManager = /** @class */ (function () {
         return typeof cursor === 'string' ? cursor : null;
     };
     return LocalizationManager;
+}());
+
+/**
+ * Camera-driven multi-depth scrolling background layer for platformers, shooters,
+ * sports arenas, and side-scrolling worlds.
+ */
+var ParallaxLayer = /** @class */ (function () {
+    function ParallaxLayer(config) {
+        if (config === void 0) { config = {}; }
+        var _a, _b, _c, _d, _e, _f, _g, _h;
+        this._driftX = 0;
+        this._driftY = 0;
+        this.scrollFactorX = (_a = config.scrollFactorX) !== null && _a !== void 0 ? _a : 0.5;
+        this.scrollFactorY = (_b = config.scrollFactorY) !== null && _b !== void 0 ? _b : 0.5;
+        this.autoScrollX = (_c = config.autoScrollX) !== null && _c !== void 0 ? _c : 0;
+        this.autoScrollY = (_d = config.autoScrollY) !== null && _d !== void 0 ? _d : 0;
+        this.tileWidth = (_e = config.tileWidth) !== null && _e !== void 0 ? _e : 256;
+        this.tileHeight = (_f = config.tileHeight) !== null && _f !== void 0 ? _f : 256;
+        this.repeatX = (_g = config.repeatX) !== null && _g !== void 0 ? _g : true;
+        this.repeatY = (_h = config.repeatY) !== null && _h !== void 0 ? _h : false;
+        this.sourceId = config.sourceId;
+        this.onDrawTile = config.onDrawTile;
+    }
+    /** Advances automatic drift offsets (`autoScrollX` / `autoScrollY`). */
+    ParallaxLayer.prototype.update = function (timeDelta) {
+        this._driftX += this.autoScrollX * timeDelta;
+        this._driftY += this.autoScrollY * timeDelta;
+    };
+    /** Computes the wrapped screen-space start offset `(x, y)` for the given `camera`. */
+    ParallaxLayer.prototype.computeOffset = function (camera, tileW, tileH) {
+        if (tileW === void 0) { tileW = this.tileWidth; }
+        if (tileH === void 0) { tileH = this.tileHeight; }
+        var camX = camera ? camera.x - camera.viewportWidth / 2 : 0;
+        var camY = camera ? camera.y - camera.viewportHeight / 2 : 0;
+        var rawX = -camX * this.scrollFactorX + this._driftX;
+        var rawY = -camY * this.scrollFactorY + this._driftY;
+        var mod = function (val, span) { return (span > 0 ? ((val % span) + span) % span - span : val); };
+        return {
+            x: this.repeatX ? mod(rawX, tileW) : rawX,
+            y: this.repeatY ? mod(rawY, tileH) : rawY,
+        };
+    };
+    /** Draws the parallax layer across `viewport`. */
+    ParallaxLayer.prototype.draw = function (viewport, camera, sprites) {
+        var _a, _b;
+        var ctx = viewport.Canvas2DContext;
+        if (!ctx)
+            return;
+        var img = this.sourceId && sprites ? sprites.getSource(this.sourceId) : null;
+        var tileW = img ? img.naturalWidth || this.tileWidth : this.tileWidth;
+        var tileH = img ? img.naturalHeight || this.tileHeight : this.tileHeight;
+        if (tileW <= 0 || tileH <= 0)
+            return;
+        var _c = this.computeOffset(camera, tileW, tileH), startX = _c.x, startY = _c.y;
+        var vpW = (_a = viewport.Config.width) !== null && _a !== void 0 ? _a : 360;
+        var vpH = (_b = viewport.Config.height) !== null && _b !== void 0 ? _b : 360;
+        var endX = this.repeatX ? vpW : startX + tileW;
+        var endY = this.repeatY ? vpH : startY + tileH;
+        for (var y = startY; y < endY; y += tileH) {
+            for (var x = startX; x < endX; x += tileW) {
+                if (img) {
+                    ctx.drawImage(img, x, y, tileW, tileH);
+                }
+                else if (this.onDrawTile) {
+                    this.onDrawTile(ctx, x, y, tileW, tileH);
+                }
+                if (!this.repeatX)
+                    break;
+            }
+            if (!this.repeatY)
+                break;
+        }
+    };
+    return ParallaxLayer;
 }());
 
 /** Pooled 2D particle emitter for sparks, dust, and visual polish. */
@@ -6216,5 +6930,5 @@ var TileMap = /** @class */ (function () {
     return TileMap;
 }());
 
-export { AnimationPlayer, AnimationTimeline, AssetManifestLoader, Camera2D, CollisionBox, CollisionSets, CollisionSystem, DialogRunner, Easing, Game, GameElement, GameElementManager, GameFontManager, GameLog, GameLogLevels, GameMouseButtons, GameViewport, GridPathfinder, InputManager, KinematicBody, Lighting2D, LocalizationManager, ParticleEmitter, PrefabRegistry, SCENE_SCHEMA_VERSION, SaveManager, Scene, SceneManager, SceneSerializer, Signal, SoundChannel, SoundMixer, SpatialHash, SpriteManager, TileMap, TimerManager, TweenManager, UIButton, UICheckbox, UIDialogBox, UILabel, UIManager, UINode, UIPanel, UIProgressBar, UIScrollView, UISlider, UIStack, UITextInput, VersionChecker, WebGL2Renderer, appendCacheBust, boxesOverlap, drawNineSlice, generateConfig, isoToWorld, parseCssColorRgba, worldToIso };
+export { AnimationPlayer, AnimationTimeline, AssetManifestLoader, Blackboard, Camera2D, CollisionBox, CollisionSets, CollisionSystem, DialogRunner, Easing, Game, GameElement, GameElementManager, GameFontManager, GameLog, GameLogLevels, GameMouseButtons, GameViewport, GridPathfinder, InputManager, KinematicBody, Lighting2D, LocalizationManager, ObjectPool, ParallaxLayer, ParticleEmitter, PrefabRegistry, SCENE_SCHEMA_VERSION, SaveManager, Scene, SceneManager, SceneSerializer, Signal, SoundChannel, SoundMixer, SpatialHash, SpriteManager, StateMachine, TileMap, TimerManager, TweenManager, UIButton, UICheckbox, UIDialogBox, UILabel, UIManager, UINode, UIPanel, UIProgressBar, UIScrollView, UISlider, UIStack, UITextInput, VersionChecker, WebGL2Renderer, appendCacheBust, boxesOverlap, drawNineSlice, generateConfig, isoToWorld, parseCssColorRgba, worldToIso };
 //# sourceMappingURL=index.js.map
