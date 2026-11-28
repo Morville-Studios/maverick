@@ -304,4 +304,104 @@ export class TileMap {
       }
     }
   }
+
+  /**
+   * Returns `true` if `(col, row)` in `layerName` is not in `solidTileIds` (useful with `GridPathfinder.findPath`).
+   */
+  isWalkable(layerName: string, col: number, row: number, solidTileIds: ReadonlyArray<number | string> = [1]): boolean {
+    const val = this.getTile(layerName, col, row);
+    if (val === null || val === 0 || val === '') return true;
+    return !solidTileIds.includes(val);
+  }
+
+  /**
+   * Imports a Tiled JSON (`.tmj`) map into a `TileMap` instance.
+   * @param tiledJson - Parsed Tiled JSON object (`width`, `height`, `tilewidth`, `tileheight`, `layers`).
+   * @param tilePalette - Optional mapping from Tiled GID strings to registered sprite/source IDs.
+   */
+  static fromTiled(tiledJson: Record<string, any>, tilePalette: Record<string, string> = {}): TileMap {
+    const columns = Number(tiledJson.width ?? 0);
+    const rows = Number(tiledJson.height ?? 0);
+    const tileWidth = Number(tiledJson.tilewidth ?? 32);
+    const tileHeight = Number(tiledJson.tileheight ?? 32);
+    if (columns <= 0 || rows <= 0 || tileWidth <= 0 || tileHeight <= 0) {
+      throw new Error('Invalid Tiled JSON: positive width, height, tilewidth, and tileheight are required.');
+    }
+    const orientation: TileMapOrientation = tiledJson.orientation === 'isometric' ? 'isometric' : 'orthogonal';
+    const map = new TileMap({ columns, rows, tileWidth, tileHeight, orientation, tilePalette });
+
+    const layers = Array.isArray(tiledJson.layers) ? tiledJson.layers : [];
+    for (let i = 0; i < layers.length; i += 1) {
+      const layer = layers[i];
+      if (layer?.type !== 'tilelayer' || !Array.isArray(layer.data)) continue;
+      map.addLayer({
+        name: String(layer.name ?? `layer_${i}`),
+        data: layer.data.map((gid: number) => (typeof gid === 'number' ? gid : 0)),
+        visible: layer.visible !== false,
+        alpha: typeof layer.opacity === 'number' ? layer.opacity : 1,
+      });
+    }
+    return map;
+  }
+
+  /**
+   * Imports a single LDtk level JSON object into an orthogonal `TileMap` instance.
+   * Supports both `gridTiles` and `intGridCsv` layers (ordered bottom-to-top).
+   */
+  static fromLDtk(ldtkLevel: Record<string, any>, tilePalette: Record<string, string> = {}): TileMap {
+    const rawLayers = Array.isArray(ldtkLevel.layerInstances) ? ldtkLevel.layerInstances : [];
+    // LDtk stores layerInstances top-to-bottom; reverse so base layers draw first
+    const ordered = [...rawLayers].reverse();
+    const firstGrid = ordered.find((l: any) => l?.__cWid > 0 && l?.__cHei > 0 && l?.__gridSize > 0);
+    const tileSize = Number(firstGrid?.__gridSize ?? 16);
+    const columns = Number(firstGrid?.__cWid ?? Math.max(1, Math.floor(Number(ldtkLevel.pxWid ?? tileSize) / tileSize)));
+    const rows = Number(firstGrid?.__cHei ?? Math.max(1, Math.floor(Number(ldtkLevel.pxHei ?? tileSize) / tileSize)));
+
+    const map = new TileMap({
+      columns,
+      rows,
+      tileWidth: tileSize,
+      tileHeight: tileSize,
+      orientation: 'orthogonal',
+      tilePalette,
+    });
+
+    for (let i = 0; i < ordered.length; i += 1) {
+      const l = ordered[i];
+      if (!l) continue;
+      const layerW = Number(l.__cWid ?? columns);
+      const layerH = Number(l.__cHei ?? rows);
+      const gridSize = Number(l.__gridSize ?? tileSize);
+      const data = new Array<number>(columns * rows).fill(0);
+
+      if (Array.isArray(l.gridTiles) && l.gridTiles.length > 0) {
+        for (let t = 0; t < l.gridTiles.length; t += 1) {
+          const tile = l.gridTiles[t];
+          if (!Array.isArray(tile?.px)) continue;
+          const col = Math.floor(tile.px[0] / gridSize);
+          const row = Math.floor(tile.px[1] / gridSize);
+          if (col >= 0 && col < columns && row >= 0 && row < rows) {
+            data[row * columns + col] = typeof tile.t === 'number' ? tile.t + 1 : 1;
+          }
+        }
+      } else if (Array.isArray(l.intGridCsv) && l.intGridCsv.length > 0) {
+        for (let r = 0; r < Math.min(rows, layerH); r += 1) {
+          for (let c = 0; c < Math.min(columns, layerW); c += 1) {
+            data[r * columns + c] = Number(l.intGridCsv[r * layerW + c] ?? 0);
+          }
+        }
+      } else {
+        continue;
+      }
+
+      map.addLayer({
+        name: String(l.__identifier ?? `layer_${i}`),
+        data,
+        visible: l.visible !== false,
+        alpha: typeof l.opacity === 'number' ? l.opacity : 1,
+      });
+    }
+
+    return map;
+  }
 }

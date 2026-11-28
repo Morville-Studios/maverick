@@ -633,7 +633,176 @@ var CollisionSystem = /** @class */ (function () {
         }
         return null;
     };
+    /**
+     * Moves `actor` by `(dx, dy)` pixels and resolves solid AABB collisions with wall/floor sliding.
+     * Uses strict interior overlap so flush-standing actors do not snag on tile seams.
+     */
+    CollisionSystem.prototype.moveAndSlide = function (actor, solids, dx, dy, options) {
+        var _a, _b, _c, _d, _e, _f, _g;
+        if (options === void 0) { options = {}; }
+        var pos = (_a = actor.Config.pos) !== null && _a !== void 0 ? _a : (actor.Config.pos = { x: 0, y: 0 });
+        var actorCol = actor.Config.collisions;
+        var vx = (_c = (_b = options.velocity) === null || _b === void 0 ? void 0 : _b.vx) !== null && _c !== void 0 ? _c : 0;
+        var vy = (_e = (_d = options.velocity) === null || _d === void 0 ? void 0 : _d.vy) !== null && _e !== void 0 ? _e : 0;
+        var bounce = Math.max(0, Math.min(1, (_f = options.bounce) !== null && _f !== void 0 ? _f : 0));
+        var result = {
+            x: pos.x,
+            y: pos.y,
+            vx: vx,
+            vy: vy,
+            onFloor: false,
+            onCeiling: false,
+            onWallLeft: false,
+            onWallRight: false,
+            colliders: [],
+        };
+        if (!(actorCol === null || actorCol === void 0 ? void 0 : actorCol.Active) || actorCol.Boxes.length === 0) {
+            pos.x += dx;
+            pos.y += dy;
+            result.x = pos.x;
+            result.y = pos.y;
+            return result;
+        }
+        var mask = (_g = options.solidMask) !== null && _g !== void 0 ? _g : actorCol.mask;
+        var activeSolids = [];
+        for (var i = 0; i < solids.length; i += 1) {
+            var s = solids[i];
+            if (s === actor)
+                continue;
+            var sc = s.Config.collisions;
+            if ((sc === null || sc === void 0 ? void 0 : sc.Active) && sc.Boxes.length > 0 && (sc.layer & mask) !== 0) {
+                activeSolids.push(s);
+            }
+        }
+        var minDim = Infinity;
+        for (var i = 0; i < actorCol.Boxes.length; i += 1) {
+            var b = actorCol.Boxes[i];
+            if (b.Width > 0)
+                minDim = Math.min(minDim, b.Width);
+            if (b.Height > 0)
+                minDim = Math.min(minDim, b.Height);
+        }
+        var maxStep = Number.isFinite(minDim) ? Math.max(1, minDim * 0.5) : Math.max(Math.abs(dx), Math.abs(dy), 1);
+        var substeps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / maxStep));
+        var stepX = dx / substeps;
+        var stepY = dy / substeps;
+        var seenColliders = new Set();
+        var recordCollider = function (el) {
+            if (!seenColliders.has(el)) {
+                seenColliders.add(el);
+                result.colliders.push(el);
+            }
+        };
+        for (var sIdx = 0; sIdx < substeps; sIdx += 1) {
+            if (stepX !== 0) {
+                pos.x += stepX;
+                var hit = this.resolveAxis(actorCol.Boxes, activeSolids, pos, 'x', stepX, recordCollider);
+                if (hit) {
+                    if (stepX > 0)
+                        result.onWallRight = true;
+                    else
+                        result.onWallLeft = true;
+                    vx = bounce > 0 ? -vx * bounce : 0;
+                    stepX = bounce > 0 ? -stepX * bounce : 0;
+                }
+            }
+            if (stepY !== 0) {
+                pos.y += stepY;
+                var hit = this.resolveAxis(actorCol.Boxes, activeSolids, pos, 'y', stepY, recordCollider);
+                if (hit) {
+                    if (stepY > 0)
+                        result.onFloor = true;
+                    else
+                        result.onCeiling = true;
+                    vy = bounce > 0 ? -vy * bounce : 0;
+                    stepY = bounce > 0 ? -stepY * bounce : 0;
+                }
+            }
+        }
+        if (options.velocity) {
+            options.velocity.vx = vx;
+            options.velocity.vy = vy;
+        }
+        result.x = pos.x;
+        result.y = pos.y;
+        result.vx = vx;
+        result.vy = vy;
+        return result;
+    };
+    CollisionSystem.prototype.resolveAxis = function (actorBoxes, solids, pos, axis, delta, onHit) {
+        var collided = false;
+        for (var i = 0; i < solids.length; i += 1) {
+            var solid = solids[i];
+            var solidBoxes = solid.Config.collisions.Boxes;
+            for (var aIdx = 0; aIdx < actorBoxes.length; aIdx += 1) {
+                var ab = actorBoxes[aIdx];
+                for (var sIdx = 0; sIdx < solidBoxes.length; sIdx += 1) {
+                    var sb = solidBoxes[sIdx];
+                    if (ab.XPos < sb.X2Pos &&
+                        ab.X2Pos > sb.XPos &&
+                        ab.YPos < sb.Y2Pos &&
+                        ab.Y2Pos > sb.YPos) {
+                        collided = true;
+                        onHit(solid);
+                        if (axis === 'x') {
+                            pos.x += delta > 0 ? sb.XPos - ab.X2Pos : sb.X2Pos - ab.XPos;
+                        }
+                        else {
+                            pos.y += delta > 0 ? sb.YPos - ab.Y2Pos : sb.Y2Pos - ab.YPos;
+                        }
+                    }
+                }
+            }
+        }
+        return collided;
+    };
     return CollisionSystem;
+}());
+/** Opt-in 2D kinematic body supporting velocity, gravity, friction, bounce, and `moveAndSlide`. */
+var KinematicBody = /** @class */ (function () {
+    function KinematicBody(config) {
+        if (config === void 0) { config = {}; }
+        var _a, _b, _c, _d, _e, _f, _g;
+        this.vx = (_a = config.vx) !== null && _a !== void 0 ? _a : 0;
+        this.vy = (_b = config.vy) !== null && _b !== void 0 ? _b : 0;
+        this.gravityX = (_c = config.gravityX) !== null && _c !== void 0 ? _c : 0;
+        this.gravityY = (_d = config.gravityY) !== null && _d !== void 0 ? _d : 0;
+        this.frictionX = (_e = config.frictionX) !== null && _e !== void 0 ? _e : 0;
+        this.frictionY = (_f = config.frictionY) !== null && _f !== void 0 ? _f : 0;
+        this.bounce = (_g = config.bounce) !== null && _g !== void 0 ? _g : 0;
+        this.maxSpeedX = config.maxSpeedX;
+        this.maxSpeedY = config.maxSpeedY;
+        this.solidMask = config.solidMask;
+    }
+    /**
+     * Advances velocity by `dt` seconds (gravity, friction, speed clamp) and moves `actor`
+     * against `solids` using `CollisionSystem.moveAndSlide`.
+     */
+    KinematicBody.prototype.step = function (actor, solids, dt, system) {
+        if (system === void 0) { system = new CollisionSystem(); }
+        this.vx += this.gravityX * dt;
+        this.vy += this.gravityY * dt;
+        if (this.frictionX > 0 && this.vx !== 0) {
+            var decel = this.frictionX * dt;
+            this.vx = Math.abs(this.vx) <= decel ? 0 : this.vx - Math.sign(this.vx) * decel;
+        }
+        if (this.frictionY > 0 && this.vy !== 0) {
+            var decel = this.frictionY * dt;
+            this.vy = Math.abs(this.vy) <= decel ? 0 : this.vy - Math.sign(this.vy) * decel;
+        }
+        if (this.maxSpeedX !== undefined) {
+            this.vx = Math.max(-this.maxSpeedX, Math.min(this.maxSpeedX, this.vx));
+        }
+        if (this.maxSpeedY !== undefined) {
+            this.vy = Math.max(-this.maxSpeedY, Math.min(this.maxSpeedY, this.vy));
+        }
+        return system.moveAndSlide(actor, solids, this.vx * dt, this.vy * dt, {
+            solidMask: this.solidMask,
+            bounce: this.bounce,
+            velocity: this,
+        });
+    };
+    return KinematicBody;
 }());
 
 var DEFAULT_CONFIG$4 = {
@@ -1167,6 +1336,30 @@ var SpriteManager = /** @class */ (function () {
             throw new Error("Sprite '".concat(id, "' does not exist."));
         }
         return this.sprites[id];
+    };
+    /**
+     * Unloads a registered image source and removes any sprites referencing it.
+     * @returns `true` if `sourceId` existed and was unloaded.
+     */
+    SpriteManager.prototype.unload = function (sourceId) {
+        if (!this.sources[sourceId]) {
+            return false;
+        }
+        delete this.sources[sourceId];
+        var spriteKeys = Object.keys(this.sprites);
+        for (var i = 0; i < spriteKeys.length; i += 1) {
+            var k = spriteKeys[i];
+            if (this.sprites[k].source === sourceId) {
+                delete this.sprites[k];
+            }
+        }
+        this._logger.debug("Unloaded Sprite source '".concat(sourceId, "'."));
+        return true;
+    };
+    /** Unloads all registered image sources and sprite definitions. */
+    SpriteManager.prototype.unloadAll = function () {
+        this.sources = {};
+        this.sprites = {};
     };
     return SpriteManager;
 }());
@@ -1854,6 +2047,21 @@ var SoundMixer = /** @class */ (function () {
         }
         this.audioCtx = null;
     };
+    /** Unloads a registered sound source and its decoded `AudioBuffer`. */
+    SoundMixer.prototype.unload = function (id) {
+        var existed = Boolean(this.sources[id]);
+        delete this.sources[id];
+        delete this.sourceStates[id];
+        delete this.buffers[id];
+        return existed;
+    };
+    /** Unloads all registered sound sources and decoded `AudioBuffer`s. */
+    SoundMixer.prototype.unloadAll = function () {
+        this.stopAll();
+        this.sources = {};
+        this.sourceStates = {};
+        this.buffers = {};
+    };
     return SoundMixer;
 }());
 
@@ -1907,7 +2115,7 @@ var GameLog = /** @class */ (function () {
 
 /**
  * Action-mapped input state tracker supporting `isActionPressed`, `isActionJustPressed`,
- * and `isActionJustReleased` per fixed simulation step across keyboard, mouse, and gamepad.
+ * and `isActionJustReleased` per fixed simulation step across keyboard, mouse, gamepad, and touch.
  */
 var InputManager = /** @class */ (function () {
     function InputManager() {
@@ -1915,6 +2123,7 @@ var InputManager = /** @class */ (function () {
         this._keysDown = new Set();
         this._mouseDown = new Set();
         this._gamepadDown = new Map();
+        this._touches = new Map();
         this._prevActions = new Set();
         this._currActions = new Set();
     }
@@ -1994,11 +2203,59 @@ var InputManager = /** @class */ (function () {
         var value = (_b = (_a = pad === null || pad === void 0 ? void 0 : pad.axes) === null || _a === void 0 ? void 0 : _a[axisIndex]) !== null && _b !== void 0 ? _b : 0;
         return Math.abs(value) < deadzone ? 0 : value;
     };
-    /** Clears all held keys, mouse buttons, and gamepad buttons (e.g. on canvas blur or unmount). */
+    /** Updates or removes an active touch point in logical canvas coordinates. */
+    InputManager.prototype.setTouchPoint = function (id, x, y, active) {
+        if (!active) {
+            this._touches.delete(id);
+            return;
+        }
+        var existing = this._touches.get(id);
+        if (existing) {
+            existing.x = x;
+            existing.y = y;
+        }
+        else {
+            this._touches.set(id, { id: id, x: x, y: y, startX: x, startY: y });
+        }
+    };
+    Object.defineProperty(InputManager.prototype, "ActiveTouches", {
+        /** Currently active touch points in logical canvas pixels. */
+        get: function () {
+            return Array.from(this._touches.values());
+        },
+        enumerable: false,
+        configurable: true
+    });
+    /**
+     * Computes a normalized virtual-joystick vector `[-1..1]` from any touch whose origin
+     * started within `radius` of `(centerX, centerY)`.
+     */
+    InputManager.prototype.getVirtualStick = function (centerX, centerY, radius, deadzone) {
+        if (deadzone === void 0) { deadzone = 0.15; }
+        var r = Math.max(1, radius);
+        var touches = Array.from(this._touches.values());
+        for (var i = 0; i < touches.length; i += 1) {
+            var t = touches[i];
+            if (Math.hypot(t.startX - centerX, t.startY - centerY) <= r * 1.25) {
+                var dx = t.x - centerX;
+                var dy = t.y - centerY;
+                var dist = Math.hypot(dx, dy);
+                if (dist === 0)
+                    return { x: 0, y: 0, active: true };
+                var norm = Math.min(1, dist / r);
+                if (norm < deadzone)
+                    return { x: 0, y: 0, active: true };
+                return { x: (dx / dist) * norm, y: (dy / dist) * norm, active: true };
+            }
+        }
+        return { x: 0, y: 0, active: false };
+    };
+    /** Clears all held keys, mouse buttons, gamepad buttons, and touch points. */
     InputManager.prototype.clearAll = function () {
         this._keysDown.clear();
         this._mouseDown.clear();
         this._gamepadDown.clear();
+        this._touches.clear();
         this._prevActions.clear();
         this._currActions.clear();
     };
@@ -2017,10 +2274,20 @@ var InputManager = /** @class */ (function () {
                 if (this._mouseDown.has(b.mouseButton))
                     return true;
             }
-            else {
+            else if ('gamepadButton' in b) {
                 var padIndex = (_a = b.gamepadIndex) !== null && _a !== void 0 ? _a : 0;
                 if ((_b = this._gamepadDown.get(padIndex)) === null || _b === void 0 ? void 0 : _b.has(b.gamepadButton))
                     return true;
+            }
+            else {
+                var _c = b.touchRect, x = _c.x, y = _c.y, width = _c.width, height = _c.height;
+                var touches = Array.from(this._touches.values());
+                for (var tIdx = 0; tIdx < touches.length; tIdx += 1) {
+                    var t = touches[tIdx];
+                    if (t.x >= x && t.x <= x + width && t.y >= y && t.y <= y + height) {
+                        return true;
+                    }
+                }
             }
         }
         return false;
@@ -2364,6 +2631,7 @@ var UINode = /** @class */ (function () {
         this.enabled = (_b = config.enabled) !== null && _b !== void 0 ? _b : true;
         this.zIndex = (_c = config.zIndex) !== null && _c !== void 0 ? _c : 0;
         this.consumePointer = (_d = config.consumePointer) !== null && _d !== void 0 ? _d : true;
+        this.ariaLabel = config.ariaLabel;
     }
     /** Returns `true` if logical canvas coordinate `(x, y)` lies inside `bounds`. */
     UINode.prototype.containsPoint = function (x, y) {
@@ -2709,6 +2977,259 @@ var UIManager = /** @class */ (function () {
     };
     return UIManager;
 }());
+/** Draws a nine-slice stretched panel without distorting corners. */
+function drawNineSlice(ctx, slice, bounds) {
+    var image = slice.image, border = slice.border;
+    var sw = image.width;
+    var sh = image.height;
+    var b = Math.max(1, Math.min(border, Math.floor(sw / 2), Math.floor(sh / 2)));
+    var db = Math.min(b, Math.floor(bounds.width / 2), Math.floor(bounds.height / 2));
+    var midSW = Math.max(0, sw - b * 2);
+    var midSH = Math.max(0, sh - b * 2);
+    var midDW = Math.max(0, bounds.width - db * 2);
+    var midDH = Math.max(0, bounds.height - db * 2);
+    var x = bounds.x, y = bounds.y, width = bounds.width, height = bounds.height;
+    // Corners
+    ctx.drawImage(image, 0, 0, b, b, x, y, db, db);
+    ctx.drawImage(image, sw - b, 0, b, b, x + width - db, y, db, db);
+    ctx.drawImage(image, 0, sh - b, b, b, x, y + height - db, db, db);
+    ctx.drawImage(image, sw - b, sh - b, b, b, x + width - db, y + height - db, db, db);
+    // Edges
+    if (midDW > 0) {
+        ctx.drawImage(image, b, 0, midSW, b, x + db, y, midDW, db);
+        ctx.drawImage(image, b, sh - b, midSW, b, x + db, y + height - db, midDW, db);
+    }
+    if (midDH > 0) {
+        ctx.drawImage(image, 0, b, b, midSH, x, y + db, db, midDH);
+        ctx.drawImage(image, sw - b, b, b, midSH, x + width - db, y + db, db, midDH);
+    }
+    // Center
+    if (midDW > 0 && midDH > 0) {
+        ctx.drawImage(image, b, b, midSW, midSH, x + db, y + db, midDW, midDH);
+    }
+}
+/** Interactive horizontal slider widget supporting pointer drag and Left/Right keys. */
+var UISlider = /** @class */ (function (_super) {
+    __extends(UISlider, _super);
+    function UISlider(config) {
+        var _this = this;
+        var _a, _b, _c, _d;
+        _this = _super.call(this, config) || this;
+        _this.min = (_a = config.min) !== null && _a !== void 0 ? _a : 0;
+        _this.max = (_b = config.max) !== null && _b !== void 0 ? _b : 1;
+        _this.step = (_c = config.step) !== null && _c !== void 0 ? _c : 0;
+        _this._value = _this.clampAndSnap((_d = config.value) !== null && _d !== void 0 ? _d : _this.min);
+        _this.onChange = config.onChange;
+        return _this;
+    }
+    Object.defineProperty(UISlider.prototype, "Value", {
+        get: function () {
+            return this._value;
+        },
+        set: function (val) {
+            var _a;
+            var next = this.clampAndSnap(val);
+            if (next !== this._value) {
+                this._value = next;
+                (_a = this.onChange) === null || _a === void 0 ? void 0 : _a.call(this, this._value);
+            }
+        },
+        enumerable: false,
+        configurable: true
+    });
+    UISlider.prototype.clampAndSnap = function (val) {
+        var clamped = Math.min(this.max, Math.max(this.min, val));
+        if (this.step > 0) {
+            return Math.min(this.max, Math.max(this.min, Math.round((clamped - this.min) / this.step) * this.step + this.min));
+        }
+        return clamped;
+    };
+    UISlider.prototype.onPointerDown = function (x) {
+        this.updateFromPointer(x);
+    };
+    UISlider.prototype.onPointerMove = function (x) {
+        if (this.isPressed)
+            this.updateFromPointer(x);
+    };
+    UISlider.prototype.updateFromPointer = function (x) {
+        var ratio = this.bounds.width > 0 ? (x - this.bounds.x) / this.bounds.width : 0;
+        this.Value = this.min + Math.min(1, Math.max(0, ratio)) * (this.max - this.min);
+    };
+    UISlider.prototype.onKeyDown = function (key) {
+        var delta = this.step > 0 ? this.step : (this.max - this.min) * 0.1;
+        if (key === 'ArrowRight') {
+            this.Value = this._value + delta;
+            return true;
+        }
+        if (key === 'ArrowLeft') {
+            this.Value = this._value - delta;
+            return true;
+        }
+        return false;
+    };
+    UISlider.prototype.draw = function (viewport) {
+        if (!this.visible)
+            return;
+        var ctx = viewport.Canvas2DContext;
+        var cy = this.bounds.y + this.bounds.height / 2;
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(this.bounds.x, cy - 3, this.bounds.width, 6);
+        var ratio = this.max > this.min ? (this._value - this.min) / (this.max - this.min) : 0;
+        var fillW = Math.round(this.bounds.width * ratio);
+        ctx.fillStyle = '#00d4ff';
+        ctx.fillRect(this.bounds.x, cy - 3, fillW, 6);
+        ctx.beginPath();
+        ctx.arc(this.bounds.x + fillW, cy, 7, 0, Math.PI * 2);
+        ctx.fillStyle = this.isFocused ? '#ff8c1a' : '#f8fafc';
+        ctx.fill();
+    };
+    return UISlider;
+}(UINode));
+/** Toggleable checkbox widget with optional label and keyboard support. */
+var UICheckbox = /** @class */ (function (_super) {
+    __extends(UICheckbox, _super);
+    function UICheckbox(config) {
+        var _this = this;
+        var _a;
+        _this = _super.call(this, config) || this;
+        _this.label = (_a = config.label) !== null && _a !== void 0 ? _a : '';
+        _this.checked = Boolean(config.checked);
+        _this.onChange = config.onChange;
+        return _this;
+    }
+    UICheckbox.prototype.onClick = function () {
+        var _a;
+        if (!this.enabled)
+            return;
+        this.checked = !this.checked;
+        (_a = this.onChange) === null || _a === void 0 ? void 0 : _a.call(this, this.checked);
+    };
+    UICheckbox.prototype.onKeyDown = function (key) {
+        if (key === 'Enter' || key === ' ') {
+            this.onClick();
+            return true;
+        }
+        return false;
+    };
+    UICheckbox.prototype.draw = function (viewport) {
+        if (!this.visible)
+            return;
+        var ctx = viewport.Canvas2DContext;
+        var boxSize = Math.min(20, this.bounds.height);
+        var bx = this.bounds.x;
+        var by = this.bounds.y + (this.bounds.height - boxSize) / 2;
+        ctx.fillStyle = this.checked ? '#00d4ff' : '#1e293b';
+        ctx.fillRect(bx, by, boxSize, boxSize);
+        ctx.strokeStyle = this.isFocused ? '#ff8c1a' : '#94a3b8';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(bx, by, boxSize, boxSize);
+        if (this.label) {
+            viewport.drawText(this.label, { x: bx + boxSize + 8, y: by + 2 }, { family: 'sans-serif', size: '14px', color: '#f8fafc' });
+        }
+    };
+    return UICheckbox;
+}(UINode));
+/** Single-line retained canvas text input widget. */
+var UITextInput = /** @class */ (function (_super) {
+    __extends(UITextInput, _super);
+    function UITextInput(config) {
+        var _this = this;
+        var _a, _b, _c;
+        _this = _super.call(this, config) || this;
+        _this.value = (_a = config.value) !== null && _a !== void 0 ? _a : '';
+        _this.placeholder = (_b = config.placeholder) !== null && _b !== void 0 ? _b : '';
+        _this.maxLength = (_c = config.maxLength) !== null && _c !== void 0 ? _c : 64;
+        _this.onChange = config.onChange;
+        _this.onSubmit = config.onSubmit;
+        return _this;
+    }
+    UITextInput.prototype.onKeyDown = function (key) {
+        var _a, _b, _c;
+        if (key === 'Backspace') {
+            if (this.value.length > 0) {
+                this.value = this.value.slice(0, -1);
+                (_a = this.onChange) === null || _a === void 0 ? void 0 : _a.call(this, this.value);
+            }
+            return true;
+        }
+        if (key === 'Enter') {
+            (_b = this.onSubmit) === null || _b === void 0 ? void 0 : _b.call(this, this.value);
+            return true;
+        }
+        if (key.length === 1 && this.value.length < this.maxLength) {
+            this.value += key;
+            (_c = this.onChange) === null || _c === void 0 ? void 0 : _c.call(this, this.value);
+            return true;
+        }
+        return false;
+    };
+    UITextInput.prototype.draw = function (viewport) {
+        if (!this.visible)
+            return;
+        var ctx = viewport.Canvas2DContext;
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(this.bounds.x, this.bounds.y, this.bounds.width, this.bounds.height);
+        ctx.strokeStyle = this.isFocused ? '#00d4ff' : '#475569';
+        ctx.lineWidth = this.isFocused ? 2 : 1;
+        ctx.strokeRect(this.bounds.x, this.bounds.y, this.bounds.width, this.bounds.height);
+        var text = this.value || this.placeholder;
+        var color = this.value ? '#f8fafc' : '#64748b';
+        viewport.drawText(text, { x: this.bounds.x + 8, y: this.bounds.y + 8 }, { family: 'sans-serif', size: '14px', color: color });
+    };
+    return UITextInput;
+}(UINode));
+/** Clipped vertical scroll container for child `UINode` widgets. */
+var UIScrollView = /** @class */ (function (_super) {
+    __extends(UIScrollView, _super);
+    function UIScrollView(config) {
+        var _this = this;
+        var _a;
+        _this = _super.call(this, __assign({ consumePointer: false }, config)) || this;
+        _this._scrollY = 0;
+        _this._children = [];
+        _this.contentHeight = (_a = config.contentHeight) !== null && _a !== void 0 ? _a : config.bounds.height;
+        return _this;
+    }
+    Object.defineProperty(UIScrollView.prototype, "ScrollY", {
+        get: function () {
+            return this._scrollY;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(UIScrollView.prototype, "Children", {
+        get: function () {
+            return this._children;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    UIScrollView.prototype.addChild = function (child) {
+        this._children.push(child);
+    };
+    UIScrollView.prototype.scrollTo = function (y) {
+        var maxScroll = Math.max(0, this.contentHeight - this.bounds.height);
+        this._scrollY = Math.min(maxScroll, Math.max(0, y));
+    };
+    UIScrollView.prototype.scrollBy = function (dy) {
+        this.scrollTo(this._scrollY + dy);
+    };
+    UIScrollView.prototype.draw = function (viewport) {
+        if (!this.visible)
+            return;
+        var ctx = viewport.Canvas2DContext;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(this.bounds.x, this.bounds.y, this.bounds.width, this.bounds.height);
+        ctx.clip();
+        ctx.translate(0, -this._scrollY);
+        for (var i = 0; i < this._children.length; i += 1) {
+            this._children[i].draw(viewport);
+        }
+        ctx.restore();
+    };
+    return UIScrollView;
+}(UINode));
 
 /** Mouse button identifiers normalized from DOM `MouseEvent.button` / `buttons`. */
 var GameMouseButtons;
@@ -3082,10 +3603,17 @@ var Game = /** @class */ (function () {
         if (typeof document === 'undefined' || this._cleanupVisibility) {
             return;
         }
+        var pausedByVisibility = false;
         var onVisibilityChange = function () {
             if (!_this._isPaused && document.hidden) {
                 _this._isPaused = true;
+                pausedByVisibility = true;
                 _this.Logger.info('Game is paused as it is not in focus');
+            }
+            else if (pausedByVisibility && !document.hidden && _this._config.autoResumeOnFocus) {
+                pausedByVisibility = false;
+                _this._isPaused = false;
+                _this.Logger.info('Game resumed as tab returned to focus');
             }
         };
         document.addEventListener('visibilitychange', onVisibilityChange);
@@ -3216,6 +3744,41 @@ var Game = /** @class */ (function () {
             }
         };
         this._isFocused = typeof document !== 'undefined' && document.activeElement === canvas;
+        if (canvas.style) {
+            canvas.style.touchAction = 'none';
+        }
+        var onTouchStart = function (e) {
+            e.preventDefault();
+            void _this._sounds.unlock();
+            for (var i = 0; i < e.changedTouches.length; i += 1) {
+                var t = e.changedTouches[i];
+                var logical = _this._viewport.clientToLogical(t.clientX, t.clientY);
+                if (i === 0 && _this._ui.handlePointerDown(logical.x, logical.y)) {
+                    continue;
+                }
+                _this._input.setTouchPoint(t.identifier, logical.x, logical.y, true);
+            }
+        };
+        var onTouchMove = function (e) {
+            e.preventDefault();
+            for (var i = 0; i < e.changedTouches.length; i += 1) {
+                var t = e.changedTouches[i];
+                var logical = _this._viewport.clientToLogical(t.clientX, t.clientY);
+                if (i === 0)
+                    _this._ui.handlePointerMove(logical.x, logical.y);
+                _this._input.setTouchPoint(t.identifier, logical.x, logical.y, true);
+            }
+        };
+        var onTouchEnd = function (e) {
+            e.preventDefault();
+            for (var i = 0; i < e.changedTouches.length; i += 1) {
+                var t = e.changedTouches[i];
+                var logical = _this._viewport.clientToLogical(t.clientX, t.clientY);
+                _this._input.setTouchPoint(t.identifier, logical.x, logical.y, false);
+                if (i === 0)
+                    _this._ui.handlePointerUp(logical.x, logical.y);
+            }
+        };
         canvas.addEventListener('click', onClick);
         canvas.addEventListener('contextmenu', onContextMenu);
         canvas.addEventListener('dblclick', onDoubleClick);
@@ -3226,6 +3789,10 @@ var Game = /** @class */ (function () {
         canvas.addEventListener('mouseup', onMouseUp);
         canvas.addEventListener('keydown', onKeyDown);
         canvas.addEventListener('keyup', onKeyUp);
+        canvas.addEventListener('touchstart', onTouchStart, { passive: false });
+        canvas.addEventListener('touchmove', onTouchMove, { passive: false });
+        canvas.addEventListener('touchend', onTouchEnd, { passive: false });
+        canvas.addEventListener('touchcancel', onTouchEnd, { passive: false });
         this._cleanupListeners.push(function () {
             _this._isFocused = false;
             canvas.removeEventListener('click', onClick);
@@ -3238,6 +3805,10 @@ var Game = /** @class */ (function () {
             canvas.removeEventListener('mouseup', onMouseUp);
             canvas.removeEventListener('keydown', onKeyDown);
             canvas.removeEventListener('keyup', onKeyUp);
+            canvas.removeEventListener('touchstart', onTouchStart);
+            canvas.removeEventListener('touchmove', onTouchMove);
+            canvas.removeEventListener('touchend', onTouchEnd);
+            canvas.removeEventListener('touchcancel', onTouchEnd);
         });
     };
     Game.prototype.drawFocusIndicator = function () {
@@ -4043,6 +4614,99 @@ var AnimationPlayer = /** @class */ (function () {
     };
     return AnimationPlayer;
 }());
+/** Multi-property keyframe and event timeline for cutscenes and coordinated animations. */
+var AnimationTimeline = /** @class */ (function () {
+    function AnimationTimeline(duration, loop) {
+        if (loop === void 0) { loop = false; }
+        this._tracks = [];
+        this._cues = [];
+        this._firedCues = new Set();
+        this._elapsed = 0;
+        this._isPlaying = false;
+        this._duration = Math.max(0.0001, duration);
+        this._loop = loop;
+    }
+    Object.defineProperty(AnimationTimeline.prototype, "Elapsed", {
+        get: function () {
+            return this._elapsed;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(AnimationTimeline.prototype, "IsPlaying", {
+        get: function () {
+            return this._isPlaying;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    AnimationTimeline.prototype.addTrack = function (track) {
+        var sorted = __spreadArray([], track.keyframes, true).sort(function (a, b) { return a.time - b.time; });
+        this._tracks.push(__assign(__assign({}, track), { keyframes: sorted }));
+    };
+    AnimationTimeline.prototype.addCue = function (time, callback) {
+        this._cues.push({ time: time, callback: callback });
+    };
+    AnimationTimeline.prototype.play = function (restart) {
+        if (restart === void 0) { restart = true; }
+        if (restart) {
+            this._elapsed = 0;
+            this._firedCues.clear();
+        }
+        this._isPlaying = true;
+    };
+    AnimationTimeline.prototype.stop = function () {
+        this._isPlaying = false;
+    };
+    AnimationTimeline.prototype.update = function (dt) {
+        var _a;
+        if (!this._isPlaying || dt <= 0)
+            return;
+        var prev = this._elapsed;
+        this._elapsed = Math.min(this._duration, this._elapsed + dt);
+        for (var i = 0; i < this._tracks.length; i += 1) {
+            var tr = this._tracks[i];
+            if (tr.keyframes.length === 0)
+                continue;
+            tr.target[tr.property] = this.sampleTrack(tr.keyframes, this._elapsed);
+        }
+        for (var i = 0; i < this._cues.length; i += 1) {
+            var cue = this._cues[i];
+            if (!this._firedCues.has(i) && cue.time >= prev && cue.time <= this._elapsed) {
+                this._firedCues.add(i);
+                cue.callback();
+            }
+        }
+        if (this._elapsed >= this._duration) {
+            if (this._loop) {
+                this._elapsed = 0;
+                this._firedCues.clear();
+            }
+            else {
+                this._isPlaying = false;
+                (_a = this.onComplete) === null || _a === void 0 ? void 0 : _a.call(this);
+            }
+        }
+    };
+    AnimationTimeline.prototype.sampleTrack = function (kfs, t) {
+        if (t <= kfs[0].time)
+            return kfs[0].value;
+        var last = kfs[kfs.length - 1];
+        if (t >= last.time)
+            return last.value;
+        for (var i = 0; i < kfs.length - 1; i += 1) {
+            var a = kfs[i];
+            var b = kfs[i + 1];
+            if (t >= a.time && t <= b.time) {
+                var span = Math.max(1e-6, b.time - a.time);
+                var u = (t - a.time) / span;
+                return a.value + (b.value - a.value) * u;
+            }
+        }
+        return last.value;
+    };
+    return AnimationTimeline;
+}());
 
 /** Grid-based 2D/isometric tilemap with chunked offscreen caching. */
 var TileMap = /** @class */ (function () {
@@ -4277,8 +4941,110 @@ var TileMap = /** @class */ (function () {
             }
         }
     };
+    /**
+     * Returns `true` if `(col, row)` in `layerName` is not in `solidTileIds` (useful with `GridPathfinder.findPath`).
+     */
+    TileMap.prototype.isWalkable = function (layerName, col, row, solidTileIds) {
+        if (solidTileIds === void 0) { solidTileIds = [1]; }
+        var val = this.getTile(layerName, col, row);
+        if (val === null || val === 0 || val === '')
+            return true;
+        return !solidTileIds.includes(val);
+    };
+    /**
+     * Imports a Tiled JSON (`.tmj`) map into a `TileMap` instance.
+     * @param tiledJson - Parsed Tiled JSON object (`width`, `height`, `tilewidth`, `tileheight`, `layers`).
+     * @param tilePalette - Optional mapping from Tiled GID strings to registered sprite/source IDs.
+     */
+    TileMap.fromTiled = function (tiledJson, tilePalette) {
+        var _a, _b, _c, _d, _e;
+        if (tilePalette === void 0) { tilePalette = {}; }
+        var columns = Number((_a = tiledJson.width) !== null && _a !== void 0 ? _a : 0);
+        var rows = Number((_b = tiledJson.height) !== null && _b !== void 0 ? _b : 0);
+        var tileWidth = Number((_c = tiledJson.tilewidth) !== null && _c !== void 0 ? _c : 32);
+        var tileHeight = Number((_d = tiledJson.tileheight) !== null && _d !== void 0 ? _d : 32);
+        if (columns <= 0 || rows <= 0 || tileWidth <= 0 || tileHeight <= 0) {
+            throw new Error('Invalid Tiled JSON: positive width, height, tilewidth, and tileheight are required.');
+        }
+        var orientation = tiledJson.orientation === 'isometric' ? 'isometric' : 'orthogonal';
+        var map = new TileMap({ columns: columns, rows: rows, tileWidth: tileWidth, tileHeight: tileHeight, orientation: orientation, tilePalette: tilePalette });
+        var layers = Array.isArray(tiledJson.layers) ? tiledJson.layers : [];
+        for (var i = 0; i < layers.length; i += 1) {
+            var layer = layers[i];
+            if ((layer === null || layer === void 0 ? void 0 : layer.type) !== 'tilelayer' || !Array.isArray(layer.data))
+                continue;
+            map.addLayer({
+                name: String((_e = layer.name) !== null && _e !== void 0 ? _e : "layer_".concat(i)),
+                data: layer.data.map(function (gid) { return (typeof gid === 'number' ? gid : 0); }),
+                visible: layer.visible !== false,
+                alpha: typeof layer.opacity === 'number' ? layer.opacity : 1,
+            });
+        }
+        return map;
+    };
+    /**
+     * Imports a single LDtk level JSON object into an orthogonal `TileMap` instance.
+     * Supports both `gridTiles` and `intGridCsv` layers (ordered bottom-to-top).
+     */
+    TileMap.fromLDtk = function (ldtkLevel, tilePalette) {
+        var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k;
+        if (tilePalette === void 0) { tilePalette = {}; }
+        var rawLayers = Array.isArray(ldtkLevel.layerInstances) ? ldtkLevel.layerInstances : [];
+        // LDtk stores layerInstances top-to-bottom; reverse so base layers draw first
+        var ordered = __spreadArray([], rawLayers, true).reverse();
+        var firstGrid = ordered.find(function (l) { return (l === null || l === void 0 ? void 0 : l.__cWid) > 0 && (l === null || l === void 0 ? void 0 : l.__cHei) > 0 && (l === null || l === void 0 ? void 0 : l.__gridSize) > 0; });
+        var tileSize = Number((_a = firstGrid === null || firstGrid === void 0 ? void 0 : firstGrid.__gridSize) !== null && _a !== void 0 ? _a : 16);
+        var columns = Number((_b = firstGrid === null || firstGrid === void 0 ? void 0 : firstGrid.__cWid) !== null && _b !== void 0 ? _b : Math.max(1, Math.floor(Number((_c = ldtkLevel.pxWid) !== null && _c !== void 0 ? _c : tileSize) / tileSize)));
+        var rows = Number((_d = firstGrid === null || firstGrid === void 0 ? void 0 : firstGrid.__cHei) !== null && _d !== void 0 ? _d : Math.max(1, Math.floor(Number((_e = ldtkLevel.pxHei) !== null && _e !== void 0 ? _e : tileSize) / tileSize)));
+        var map = new TileMap({
+            columns: columns,
+            rows: rows,
+            tileWidth: tileSize,
+            tileHeight: tileSize,
+            orientation: 'orthogonal',
+            tilePalette: tilePalette,
+        });
+        for (var i = 0; i < ordered.length; i += 1) {
+            var l = ordered[i];
+            if (!l)
+                continue;
+            var layerW = Number((_f = l.__cWid) !== null && _f !== void 0 ? _f : columns);
+            var layerH = Number((_g = l.__cHei) !== null && _g !== void 0 ? _g : rows);
+            var gridSize = Number((_h = l.__gridSize) !== null && _h !== void 0 ? _h : tileSize);
+            var data = new Array(columns * rows).fill(0);
+            if (Array.isArray(l.gridTiles) && l.gridTiles.length > 0) {
+                for (var t = 0; t < l.gridTiles.length; t += 1) {
+                    var tile = l.gridTiles[t];
+                    if (!Array.isArray(tile === null || tile === void 0 ? void 0 : tile.px))
+                        continue;
+                    var col = Math.floor(tile.px[0] / gridSize);
+                    var row = Math.floor(tile.px[1] / gridSize);
+                    if (col >= 0 && col < columns && row >= 0 && row < rows) {
+                        data[row * columns + col] = typeof tile.t === 'number' ? tile.t + 1 : 1;
+                    }
+                }
+            }
+            else if (Array.isArray(l.intGridCsv) && l.intGridCsv.length > 0) {
+                for (var r = 0; r < Math.min(rows, layerH); r += 1) {
+                    for (var c = 0; c < Math.min(columns, layerW); c += 1) {
+                        data[r * columns + c] = Number((_j = l.intGridCsv[r * layerW + c]) !== null && _j !== void 0 ? _j : 0);
+                    }
+                }
+            }
+            else {
+                continue;
+            }
+            map.addLayer({
+                name: String((_k = l.__identifier) !== null && _k !== void 0 ? _k : "layer_".concat(i)),
+                data: data,
+                visible: l.visible !== false,
+                alpha: typeof l.opacity === 'number' ? l.opacity : 1,
+            });
+        }
+        return map;
+    };
     return TileMap;
 }());
 
-export { AnimationPlayer, AssetManifestLoader, Camera2D, CollisionBox, CollisionSets, CollisionSystem, Easing, Game, GameElement, GameElementManager, GameFontManager, GameLog, GameLogLevels, GameMouseButtons, GameViewport, GridPathfinder, InputManager, ParticleEmitter, PrefabRegistry, SCENE_SCHEMA_VERSION, SaveManager, Scene, SceneManager, SceneSerializer, Signal, SoundChannel, SoundMixer, SpatialHash, SpriteManager, TileMap, TimerManager, TweenManager, UIButton, UILabel, UIManager, UINode, UIPanel, UIProgressBar, UIStack, boxesOverlap, generateConfig, isoToWorld, worldToIso };
+export { AnimationPlayer, AnimationTimeline, AssetManifestLoader, Camera2D, CollisionBox, CollisionSets, CollisionSystem, Easing, Game, GameElement, GameElementManager, GameFontManager, GameLog, GameLogLevels, GameMouseButtons, GameViewport, GridPathfinder, InputManager, KinematicBody, ParticleEmitter, PrefabRegistry, SCENE_SCHEMA_VERSION, SaveManager, Scene, SceneManager, SceneSerializer, Signal, SoundChannel, SoundMixer, SpatialHash, SpriteManager, TileMap, TimerManager, TweenManager, UIButton, UICheckbox, UILabel, UIManager, UINode, UIPanel, UIProgressBar, UIScrollView, UISlider, UIStack, UITextInput, boxesOverlap, drawNineSlice, generateConfig, isoToWorld, worldToIso };
 //# sourceMappingURL=index.js.map

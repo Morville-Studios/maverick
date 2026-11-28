@@ -61,7 +61,7 @@
 
   <div class="layout">
     <aside class="sidebar">
-      <span class="version-pill">v0.4.0 Wiki</span>      <div class="nav-group">
+      <span class="version-pill">v0.5.0 Wiki</span>      <div class="nav-group">
         <div class="nav-label">Beginner</div>
         <ul class="nav-list">
           <li><a href="./01-quick-start.html">1. Overview &amp; Quick Start</a></li>
@@ -183,11 +183,32 @@ const path = GridPathfinder.findPath(
   }
 );</code></pre>
 
+      <h2>4. Importing Maps from Tiled (<code>.tmj</code>) &amp; LDtk</h2>
+      <p>
+        Typing hundreds of grid numbers by hand gets exhausting fast. Level editors like <strong>Tiled</strong> and <strong>LDtk</strong>
+        let you paint maps visually like MS Paint and export a blueprint file (<code>.tmj</code> or JSON).
+        Maverick's <code>TileMap.fromTiled()</code> and <code>TileMap.fromLDtk()</code> read those blueprints directly
+        into your game, and <code>map.isWalkable()</code> hooks straight into A* pathfinding:
+      </p>
+
+      <pre><code>import { GridPathfinder, TileMap } from 'maverick';
+
+const map = TileMap.fromTiled(tiledJson, { '1': 'grassTile', '2': 'stoneTile' });
+// Or for LDtk levels:
+// const map = TileMap.fromLDtk(ldtkLevelJson, { '1': 'grassTile', '2': 'stoneTile' });
+
+const path = GridPathfinder.findPath(start, goal, {
+  columns: map.Config.columns,
+  rows: map.Config.rows,
+  isWalkable: (x, y) =&gt; map.isWalkable('ground', x, y, [2]),
+});</code></pre>
+
       <div class="demo-box">
         <div class="demo-header">
-          <div class="demo-title"><span class="demo-dot"></span> Live Proof of Concept — 2.5D Isometric <code>TileMap</code>, <code>Camera2D</code> &amp; A* Pathfinding</div>
+          <div class="demo-title"><span class="demo-dot"></span> Live Proof of Concept — 2.5D Isometric <code>TileMap</code>, <code>Camera2D</code>, Tiled Import &amp; A*</div>
           <div class="demo-controls">
-            <button type="button" class="demo-btn primary" id="btn-zoom-in">Zoom +</button>
+            <button type="button" class="demo-btn primary" id="btn-tiled">Load Sample Tiled JSON</button>
+            <button type="button" class="demo-btn" id="btn-zoom-in">Zoom +</button>
             <button type="button" class="demo-btn" id="btn-zoom-out">Zoom -</button>
           </div>
         </div>
@@ -230,7 +251,7 @@ const path = GridPathfinder.findPath(
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.4.0 • MIT License</span>
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.5.0 • MIT License</span>
       <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
     </div>
   </footer>
@@ -263,12 +284,12 @@ const path = GridPathfinder.findPath(
         if (!path || path.length === 0) return;
         const next = path[0];
         const target = worldToIso(next.x, next.y, 0, TILE_CFG);
-        const dx = target.x + 32 - this.Config.pos.x;
+        const dx = target.x - this.Config.pos.x;
         const dy = target.y + 16 - this.Config.pos.y;
         const dist = Math.hypot(dx, dy);
         const step = 120 * dt;
         if (dist <= step) {
-          this.Config.pos.x = target.x + 32;
+          this.Config.pos.x = target.x;
           this.Config.pos.y = target.y + 16;
           this.State.grid = { x: next.x, y: next.y };
           path.shift();
@@ -310,7 +331,7 @@ const path = GridPathfinder.findPath(
         const startIso = worldToIso(0, 0, 0, TILE_CFG);
         this.hero = new IsoRunner(
           this.Logger,
-          { name: 'isoHero', pos: { x: startIso.x + 32, y: startIso.y + 16 }, zIndex: 10 },
+          { name: 'isoHero', pos: { x: startIso.x, y: startIso.y + 16 }, zIndex: 10 },
           { grid: { x: 0, y: 0 }, path: [] }
         );
         this.Elements.add(this.hero);
@@ -318,7 +339,7 @@ const path = GridPathfinder.findPath(
         this.cam = new Camera2D({
           viewportWidth: 560,
           viewportHeight: 280,
-          x: startIso.x + 32,
+          x: startIso.x,
           y: startIso.y + 80,
           zoom: 1,
           followLerp: 0.1,
@@ -346,8 +367,8 @@ const path = GridPathfinder.findPath(
           ctx.beginPath();
           path.forEach((p, i) => {
             const sp = worldToIso(p.x, p.y, 0, TILE_CFG);
-            if (i === 0) ctx.moveTo(sp.x + 32, sp.y + 16);
-            else ctx.lineTo(sp.x + 32, sp.y + 16);
+            if (i === 0) ctx.moveTo(sp.x, sp.y + 16);
+            else ctx.lineTo(sp.x, sp.y + 16);
           });
           ctx.stroke();
         }
@@ -372,8 +393,7 @@ const path = GridPathfinder.findPath(
       const sx = ((ev.clientX - rect.left) / rect.width) * 560;
       const sy = ((ev.clientY - rect.top) / rect.height) * 280;
       const world = game.cam.screenToWorld({ x: sx, y: sy });
-      const rawGrid = isoToWorld(world.x - 32, world.y, TILE_CFG);
-      const grid = { x: Math.floor(rawGrid.x), y: Math.floor(rawGrid.y) };
+      const grid = game.map.worldToTile(world.x, world.y);
       if (grid.x < 0 || grid.y < 0 || grid.x >= COLS || grid.y >= ROWS) return;
       if (game.map.getTile('ground', grid.x, grid.y) === 2) {
         statusEl.textContent = `Tile (${grid.x}, ${grid.y}) is a stone obstacle! Pick a green tile.`;
@@ -391,6 +411,35 @@ const path = GridPathfinder.findPath(
       } else {
         statusEl.textContent = `No walkable path to (${grid.x}, ${grid.y}).`;
       }
+    });
+
+    document.getElementById('btn-tiled').addEventListener('click', () => {
+      const sampleTiled = {
+        width: COLS,
+        height: ROWS,
+        tilewidth: 64,
+        tileheight: 32,
+        orientation: 'isometric',
+        layers: [{
+          name: 'ground',
+          type: 'tilelayer',
+          visible: true,
+          opacity: 1,
+          data: [
+            1, 1, 1, 2, 1, 1, 1, 1,
+            1, 2, 1, 2, 1, 2, 2, 1,
+            1, 2, 1, 1, 1, 1, 2, 1,
+            1, 1, 1, 2, 2, 1, 1, 1,
+            2, 2, 1, 1, 1, 1, 2, 1,
+            1, 1, 1, 2, 1, 2, 2, 1,
+            1, 2, 1, 2, 1, 1, 1, 1,
+            1, 1, 1, 1, 1, 2, 1, 1,
+          ],
+        }],
+      };
+      game.map = TileMap.fromTiled(sampleTiled, { '1': 'grassTile', '2': 'stoneTile' });
+      game.hero.State.path = [];
+      statusEl.textContent = 'Imported 8x8 isometric map via TileMap.fromTiled()! Click any green tile to pathfind.';
     });
 
     document.getElementById('btn-zoom-in').addEventListener('click', () => {

@@ -63,6 +63,8 @@ export interface GameConfig {
   viewport?: ViewPortConfig;
   /** Minimum log verbosity level (defaults to `GameLogLevels.info`). */
   logLevel?: GameLogLevels;
+  /** When `true`, automatically resumes the loop when the tab returns to visible after a visibility-triggered pause. */
+  autoResumeOnFocus?: boolean;
 }
 
 /** Options when mounting a `Game` into a container element. */
@@ -452,10 +454,16 @@ export abstract class Game {
     if (typeof document === 'undefined' || this._cleanupVisibility) {
       return;
     }
+    let pausedByVisibility = false;
     const onVisibilityChange = () => {
       if (!this._isPaused && document.hidden) {
         this._isPaused = true;
+        pausedByVisibility = true;
         this.Logger.info('Game is paused as it is not in focus');
+      } else if (pausedByVisibility && !document.hidden && this._config.autoResumeOnFocus) {
+        pausedByVisibility = false;
+        this._isPaused = false;
+        this.Logger.info('Game resumed as tab returned to focus');
       }
     };
     document.addEventListener('visibilitychange', onVisibilityChange);
@@ -595,6 +603,43 @@ export abstract class Game {
 
     this._isFocused = typeof document !== 'undefined' && document.activeElement === canvas;
 
+    if (canvas.style) {
+      canvas.style.touchAction = 'none';
+    }
+
+    const onTouchStart = (e: TouchEvent) => {
+      e.preventDefault();
+      void this._sounds.unlock();
+      for (let i = 0; i < e.changedTouches.length; i += 1) {
+        const t = e.changedTouches[i];
+        const logical = this._viewport.clientToLogical(t.clientX, t.clientY);
+        if (i === 0 && this._ui.handlePointerDown(logical.x, logical.y)) {
+          continue;
+        }
+        this._input.setTouchPoint(t.identifier, logical.x, logical.y, true);
+      }
+    };
+
+    const onTouchMove = (e: TouchEvent) => {
+      e.preventDefault();
+      for (let i = 0; i < e.changedTouches.length; i += 1) {
+        const t = e.changedTouches[i];
+        const logical = this._viewport.clientToLogical(t.clientX, t.clientY);
+        if (i === 0) this._ui.handlePointerMove(logical.x, logical.y);
+        this._input.setTouchPoint(t.identifier, logical.x, logical.y, true);
+      }
+    };
+
+    const onTouchEnd = (e: TouchEvent) => {
+      e.preventDefault();
+      for (let i = 0; i < e.changedTouches.length; i += 1) {
+        const t = e.changedTouches[i];
+        const logical = this._viewport.clientToLogical(t.clientX, t.clientY);
+        this._input.setTouchPoint(t.identifier, logical.x, logical.y, false);
+        if (i === 0) this._ui.handlePointerUp(logical.x, logical.y);
+      }
+    };
+
     canvas.addEventListener('click', onClick);
     canvas.addEventListener('contextmenu', onContextMenu);
     canvas.addEventListener('dblclick', onDoubleClick);
@@ -605,6 +650,10 @@ export abstract class Game {
     canvas.addEventListener('mouseup', onMouseUp);
     canvas.addEventListener('keydown', onKeyDown);
     canvas.addEventListener('keyup', onKeyUp);
+    canvas.addEventListener('touchstart', onTouchStart, { passive: false });
+    canvas.addEventListener('touchmove', onTouchMove, { passive: false });
+    canvas.addEventListener('touchend', onTouchEnd, { passive: false });
+    canvas.addEventListener('touchcancel', onTouchEnd, { passive: false });
 
     this._cleanupListeners.push(() => {
       this._isFocused = false;
@@ -618,6 +667,10 @@ export abstract class Game {
       canvas.removeEventListener('mouseup', onMouseUp);
       canvas.removeEventListener('keydown', onKeyDown);
       canvas.removeEventListener('keyup', onKeyUp);
+      canvas.removeEventListener('touchstart', onTouchStart);
+      canvas.removeEventListener('touchmove', onTouchMove);
+      canvas.removeEventListener('touchend', onTouchEnd);
+      canvas.removeEventListener('touchcancel', onTouchEnd);
     });
   }
 

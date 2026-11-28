@@ -205,4 +205,30 @@ export class SpriteManager {
     }
     return this.sprites[id];
   }
+
+  /**
+   * Unloads a registered image source and removes any sprites referencing it.
+   * @returns `true` if `sourceId` existed and was unloaded.
+   */
+  unload(sourceId: string): boolean {
+    if (!this.sources[sourceId]) {
+      return false;
+    }
+    delete this.sources[sourceId];
+    const spriteKeys = Object.keys(this.sprites);
+    for (let i = 0; i < spriteKeys.length; i += 1) {
+      const k = spriteKeys[i];
+      if (this.sprites[k].source === sourceId) {
+        delete this.sprites[k];
+      }
+    }
+    this._logger.debug(`Unloaded Sprite source '${sourceId}'.`);
+    return true;
+  }
+
+  /** Unloads all registered image sources and sprite definitions. */
+  unloadAll() {
+    this.sources = {};
+    this.sprites = {};
+  }
 }

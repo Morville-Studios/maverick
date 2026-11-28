@@ -1,20 +1,31 @@
 import { GameMouseButtons } from './Game';
 
-/** Input binding target: a keyboard `key` string, a `GameMouseButtons` descriptor, or a Gamepad button descriptor. */
+/** Active touch point in logical canvas coordinates. */
+export interface TouchPoint {
+  id: number;
+  x: number;
+  y: number;
+  startX: number;
+  startY: number;
+}
+
+/** Input binding target: keyboard `key`, `GameMouseButtons`, Gamepad button, or virtual touch rectangle. */
 export type InputBinding =
   | string
   | { mouseButton: GameMouseButtons }
-  | { gamepadButton: number; gamepadIndex?: number };
+  | { gamepadButton: number; gamepadIndex?: number }
+  | { touchRect: { x: number; y: number; width: number; height: number } };
 
 /**
  * Action-mapped input state tracker supporting `isActionPressed`, `isActionJustPressed`,
- * and `isActionJustReleased` per fixed simulation step across keyboard, mouse, and gamepad.
+ * and `isActionJustReleased` per fixed simulation step across keyboard, mouse, gamepad, and touch.
  */
 export class InputManager {
   private _bindings: Map<string, InputBinding[]> = new Map();
   private _keysDown: Set<string> = new Set();
   private _mouseDown: Set<GameMouseButtons> = new Set();
   private _gamepadDown: Map<number, Set<number>> = new Map();
+  private _touches: Map<number, TouchPoint> = new Map();
   private _prevActions: Set<string> = new Set();
   private _currActions: Set<string> = new Set();
 
@@ -91,11 +102,59 @@ export class InputManager {
     return Math.abs(value) < deadzone ? 0 : value;
   }
 
-  /** Clears all held keys, mouse buttons, and gamepad buttons (e.g. on canvas blur or unmount). */
+  /** Updates or removes an active touch point in logical canvas coordinates. */
+  setTouchPoint(id: number, x: number, y: number, active: boolean) {
+    if (!active) {
+      this._touches.delete(id);
+      return;
+    }
+    const existing = this._touches.get(id);
+    if (existing) {
+      existing.x = x;
+      existing.y = y;
+    } else {
+      this._touches.set(id, { id, x, y, startX: x, startY: y });
+    }
+  }
+
+  /** Currently active touch points in logical canvas pixels. */
+  get ActiveTouches(): readonly TouchPoint[] {
+    return Array.from(this._touches.values());
+  }
+
+  /**
+   * Computes a normalized virtual-joystick vector `[-1..1]` from any touch whose origin
+   * started within `radius` of `(centerX, centerY)`.
+   */
+  getVirtualStick(
+    centerX: number,
+    centerY: number,
+    radius: number,
+    deadzone = 0.15
+  ): { x: number; y: number; active: boolean } {
+    const r = Math.max(1, radius);
+    const touches = Array.from(this._touches.values());
+    for (let i = 0; i < touches.length; i += 1) {
+      const t = touches[i];
+      if (Math.hypot(t.startX - centerX, t.startY - centerY) <= r * 1.25) {
+        const dx = t.x - centerX;
+        const dy = t.y - centerY;
+        const dist = Math.hypot(dx, dy);
+        if (dist === 0) return { x: 0, y: 0, active: true };
+        const norm = Math.min(1, dist / r);
+        if (norm < deadzone) return { x: 0, y: 0, active: true };
+        return { x: (dx / dist) * norm, y: (dy / dist) * norm, active: true };
+      }
+    }
+    return { x: 0, y: 0, active: false };
+  }
+
+  /** Clears all held keys, mouse buttons, gamepad buttons, and touch points. */
   clearAll() {
     this._keysDown.clear();
     this._mouseDown.clear();
     this._gamepadDown.clear();
+    this._touches.clear();
     this._prevActions.clear();
     this._currActions.clear();
   }
@@ -109,9 +168,18 @@ export class InputManager {
         if (this._keysDown.has(b)) return true;
       } else if ('mouseButton' in b) {
         if (this._mouseDown.has(b.mouseButton)) return true;
-      } else {
+      } else if ('gamepadButton' in b) {
         const padIndex = b.gamepadIndex ?? 0;
         if (this._gamepadDown.get(padIndex)?.has(b.gamepadButton)) return true;
+      } else {
+        const { x, y, width, height } = b.touchRect;
+        const touches = Array.from(this._touches.values());
+        for (let tIdx = 0; tIdx < touches.length; tIdx += 1) {
+          const t = touches[tIdx];
+          if (t.x >= x && t.x <= x + width && t.y >= y && t.y <= y + height) {
+            return true;
+          }
+        }
       }
     }
     return false;

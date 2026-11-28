@@ -357,4 +357,21 @@ export class SoundMixer {
     }
     this.audioCtx = null;
   }
+
+  /** Unloads a registered sound source and its decoded `AudioBuffer`. */
+  unload(id: string): boolean {
+    const existed = Boolean(this.sources[id]);
+    delete this.sources[id];
+    delete this.sourceStates[id];
+    delete this.buffers[id];
+    return existed;
+  }
+
+  /** Unloads all registered sound sources and decoded `AudioBuffer`s. */
+  unloadAll() {
+    this.stopAll();
+    this.sources = {};
+    this.sourceStates = {};
+    this.buffers = {};
+  }
 }

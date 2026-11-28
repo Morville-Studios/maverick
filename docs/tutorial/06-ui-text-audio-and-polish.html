@@ -61,7 +61,7 @@
 
   <div class="layout">
     <aside class="sidebar">
-      <span class="version-pill">v0.4.0 Wiki</span>      <div class="nav-group">
+      <span class="version-pill">v0.5.0 Wiki</span>      <div class="nav-group">
         <div class="nav-label">Beginner</div>
         <ul class="nav-list">
           <li><a href="./01-quick-start.html">1. Overview &amp; Quick Start</a></li>
@@ -188,6 +188,49 @@ saves.save('slot1', { level: 3, gold: 250 });
 const loaded = saves.load&lt;{ level: number; gold: number }&gt;('slot1');
 // loaded.data =&gt; { level: 3, gold: 250 }</code></pre>
 
+      <h2>5. Interactive Settings Widgets (<code>UISlider</code>, <code>UICheckbox</code>, <code>UITextInput</code> &amp; <code>UIScrollView</code>)</h2>
+      <p>
+        Games need settings menus, player name boxes, and scrollable inventories. Maverick includes ready-to-use widgets
+        so you never have to mix HTML forms over your canvas:
+      </p>
+      <pre><code>import { UICheckbox, UISlider, UITextInput, UIScrollView } from 'maverick';
+
+const volumeSlider = new UISlider({
+  id: 'sfxVol',
+  bounds: { x: 300, y: 40, width: 180, height: 24 },
+  min: 0, max: 1, step: 0.1, value: 0.7,
+  ariaLabel: 'Sound Effects Volume',
+  onChange: (v) =&gt; this.Sounds.setBusVolume('sfx', v),
+});
+
+const muteCheck = new UICheckbox({
+  id: 'muteSfx',
+  bounds: { x: 300, y: 76, width: 160, height: 24 },
+  label: 'Mute SFX',
+  onChange: (muted) =&gt; this.Sounds.setBusVolume('sfx', muted ? 0 : volumeSlider.Value),
+});</code></pre>
+
+      <h2>6. Keyframe Cutscenes (<code>AnimationTimeline</code>)</h2>
+      <p>
+        Think of <code>AnimationTimeline</code> like a video-editing track: you place keyframes at specific timestamps
+        (e.g., <code>0s</code> and <code>1.5s</code>) to slide multiple properties smoothly, and drop timed cues
+        (like playing a chime at <code>0.5s</code>) in one coordinated sequence.
+      </p>
+      <pre><code>import { AnimationTimeline } from 'maverick';
+
+const intro = new AnimationTimeline(1.5, false);
+intro.addTrack({ target: bannerPos, property: 'y', keyframes: [{ time: 0, value: -40 }, { time: 1.5, value: 80 }] });
+intro.addCue(0.5, () =&gt; this.Sounds.play('coin', { bus: 'sfx' }));
+intro.play();</code></pre>
+
+      <h2>7. Memory Cleanup (<code>unload</code>) &amp; Tab Auto-Resume</h2>
+      <p>
+        In big multi-level games, keeping Level 1's giant images and music in memory while playing Level 5 wastes RAM.
+        Call <code>this.Sprites.unload('level1Sheet')</code> or <code>this.Sounds.unload('level1Bgm')</code> when switching stages.
+        And if you want your game to automatically unpause when a player switches back to the browser tab, pass
+        <code>autoResumeOnFocus: true</code> in <code>new MyGame({ name: '...', autoResumeOnFocus: true })</code>.
+      </p>
+
       <div class="demo-box">
         <div class="demo-header">
           <div class="demo-title"><span class="demo-dot"></span> Live Proof of Concept — Retained <code>game.UI</code>, Web Audio, Tweens, Particles &amp; <code>SaveManager</code></div>
@@ -236,13 +279,13 @@ const loaded = saves.load&lt;{ level: number; gold: number }&gt;('slot1');
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.4.0 • MIT License</span>
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.5.0 • MIT License</span>
       <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
     </div>
   </footer>
 
   <script type="module">
-    import { Easing, Game, ParticleEmitter, SaveManager, Signal, UIButton, UILabel, UIPanel, UIProgressBar, UIStack } from './maverick.esm.js';
+    import { Easing, Game, ParticleEmitter, SaveManager, Signal, UIButton, UICheckbox, UILabel, UIPanel, UIProgressBar, UISlider, UIStack } from './maverick.esm.js';
 
     // Synthesize a tiny valid PCM WAV coin chime data-URI (zero external assets)
     function createCoinWavDataUrl() {
@@ -293,7 +336,9 @@ const loaded = saves.load&lt;{ level: number; gold: number }&gt;('slot1');
         await this.Sounds.preload();
         this.Sounds.setBusVolume('sfx', 0.7);
 
-        this.badgePos = { x: 390, y: 125 };
+        this.gold = 150;
+        this.potions = 0;
+        this.badgePos = { x: 410, y: 168 };
         this.sparks = new ParticleEmitter({ maxParticles: 80, lifetime: 0.55, gravityY: 220, speedMin: 40, speedMax: 160 });
 
         this.onGoldChanged = new Signal();
@@ -342,8 +387,8 @@ const loaded = saves.load&lt;{ level: number; gold: number }&gt;('slot1');
             this.onGoldChanged.emit(this.gold);
             this.Sounds.play('coin', { bus: 'sfx' }).catch(() => {});
             this.sparks.emit(this.badgePos.x, this.badgePos.y, 22);
-            this.badgePos.y = 148;
-            this.Tweens.to(this.badgePos, { y: 112 }, 0.35, Easing.easeOutQuad);
+            this.badgePos.y = 188;
+            this.Tweens.to(this.badgePos, { y: 168 }, 0.35, Easing.easeOutQuad);
             statusEl.textContent = `Purchased potion! Signal emitted -> Gold: ${this.gold}g, Potions: ${this.potions}`;
           },
         });
@@ -356,6 +401,35 @@ const loaded = saves.load&lt;{ level: number; gold: number }&gt;('slot1');
         buyBtn.bounds = { x: 40, y: 152, width: 218, height: 40 };
         buyBtn.zIndex = 2;
         this.UI.add(buyBtn);
+
+        this.muted = false;
+        this.volSlider = new UISlider({
+          id: 'sfxVol',
+          bounds: { x: 310, y: 42, width: 210, height: 24 },
+          min: 0,
+          max: 1,
+          step: 0.1,
+          value: 0.7,
+          zIndex: 2,
+          onChange: (v) => {
+            if (!this.muted) this.Sounds.setBusVolume('sfx', v);
+            statusEl.textContent = `SFX Volume: ${Math.round(v * 100)}%`;
+          },
+        });
+        this.muteCheck = new UICheckbox({
+          id: 'muteCheck',
+          bounds: { x: 310, y: 76, width: 160, height: 24 },
+          label: 'Mute SFX',
+          zIndex: 2,
+          onChange: (m) => {
+            this.muted = m;
+            this.Sounds.setBusVolume('sfx', m ? 0 : this.volSlider.Value);
+            statusEl.textContent = m ? 'SFX Muted via UICheckbox' : `SFX Unmuted (${Math.round(this.volSlider.Value * 100)}%)`;
+          },
+        });
+        this.UI.add(new UILabel({ id: 'volTitle', bounds: { x: 310, y: 20, width: 210, height: 20 }, text: 'SFX Volume (UISlider)' }));
+        this.UI.add(this.volSlider);
+        this.UI.add(this.muteCheck);
 
         this.Timers.after(1.0, () => {
           this.sparks.emit(this.badgePos.x, this.badgePos.y, 12);

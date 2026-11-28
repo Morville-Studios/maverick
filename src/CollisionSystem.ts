@@ -1,6 +1,63 @@
 import { WorldRect } from './Camera2D';
+import { CollisionBox } from './CollisionBox';
 import { boxesOverlap } from './CollisionSets';
 import { GameElement } from './GameElement';
+
+/** Options for `CollisionSystem.moveAndSlide`. */
+export interface MoveAndSlideOptions {
+  /** Collision layer bitmask of solid obstacles (defaults to `actor.Config.collisions?.mask ?? 0xffffffff`). */
+  solidMask?: number;
+  /** Optional restitution in `[0..1]` applied when `velocity` hits a solid surface. */
+  bounce?: number;
+  /** Optional mutable velocity vector updated on collision/bounce. */
+  velocity?: { vx: number; vy: number };
+}
+
+/** Result returned by `CollisionSystem.moveAndSlide` and `KinematicBody.step`. */
+export interface MoveAndSlideResult {
+  /** Resolved `Config.pos.x` in logical pixels. */
+  x: number;
+  /** Resolved `Config.pos.y` in logical pixels. */
+  y: number;
+  /** Resulting horizontal velocity in px/s. */
+  vx: number;
+  /** Resulting vertical velocity in px/s. */
+  vy: number;
+  /** `true` when downward movement was blocked by a solid floor. */
+  onFloor: boolean;
+  /** `true` when upward movement was blocked by a solid ceiling. */
+  onCeiling: boolean;
+  /** `true` when leftward movement was blocked by a solid wall. */
+  onWallLeft: boolean;
+  /** `true` when rightward movement was blocked by a solid wall. */
+  onWallRight: boolean;
+  /** Unique solid elements contacted during this movement step. */
+  colliders: GameElement[];
+}
+
+/** Configuration for `KinematicBody` velocity, gravity, friction, and bounce. */
+export interface KinematicConfig {
+  /** Initial horizontal velocity in px/s (default `0`). */
+  vx?: number;
+  /** Initial vertical velocity in px/s (default `0`). */
+  vy?: number;
+  /** Horizontal acceleration in px/s² (default `0`). */
+  gravityX?: number;
+  /** Vertical acceleration in px/s² (default `0`). */
+  gravityY?: number;
+  /** Horizontal deceleration in px/s² toward `0` (default `0`). */
+  frictionX?: number;
+  /** Vertical deceleration in px/s² toward `0` (default `0`). */
+  frictionY?: number;
+  /** Restitution factor in `[0..1]` on solid impact (default `0`). */
+  bounce?: number;
+  /** Optional maximum horizontal speed in px/s. */
+  maxSpeedX?: number;
+  /** Optional maximum vertical speed in px/s. */
+  maxSpeedY?: number;
+  /** Optional solid collision layer mask (defaults to actor's collision mask). */
+  solidMask?: number;
+}
 
 /** Raycast hit result returned by `CollisionSystem.raycast`. */
 export interface RaycastHit {
@@ -278,6 +335,206 @@ export class CollisionSystem {
       return tmin >= 0 ? tmin : 0;
     }
     return null;
+  }
+
+  /**
+   * Moves `actor` by `(dx, dy)` pixels and resolves solid AABB collisions with wall/floor sliding.
+   * Uses strict interior overlap so flush-standing actors do not snag on tile seams.
+   */
+  moveAndSlide(
+    actor: GameElement,
+    solids: readonly GameElement[],
+    dx: number,
+    dy: number,
+    options: MoveAndSlideOptions = {}
+  ): MoveAndSlideResult {
+    const pos = actor.Config.pos ?? (actor.Config.pos = { x: 0, y: 0 });
+    const actorCol = actor.Config.collisions;
+    let vx = options.velocity?.vx ?? 0;
+    let vy = options.velocity?.vy ?? 0;
+    const bounce = Math.max(0, Math.min(1, options.bounce ?? 0));
+
+    const result: MoveAndSlideResult = {
+      x: pos.x,
+      y: pos.y,
+      vx,
+      vy,
+      onFloor: false,
+      onCeiling: false,
+      onWallLeft: false,
+      onWallRight: false,
+      colliders: [],
+    };
+
+    if (!actorCol?.Active || actorCol.Boxes.length === 0) {
+      pos.x += dx;
+      pos.y += dy;
+      result.x = pos.x;
+      result.y = pos.y;
+      return result;
+    }
+
+    const mask = options.solidMask ?? actorCol.mask;
+    const activeSolids: GameElement[] = [];
+    for (let i = 0; i < solids.length; i += 1) {
+      const s = solids[i];
+      if (s === actor) continue;
+      const sc = s.Config.collisions;
+      if (sc?.Active && sc.Boxes.length > 0 && (sc.layer & mask) !== 0) {
+        activeSolids.push(s);
+      }
+    }
+
+    let minDim = Infinity;
+    for (let i = 0; i < actorCol.Boxes.length; i += 1) {
+      const b = actorCol.Boxes[i];
+      if (b.Width > 0) minDim = Math.min(minDim, b.Width);
+      if (b.Height > 0) minDim = Math.min(minDim, b.Height);
+    }
+    const maxStep = Number.isFinite(minDim) ? Math.max(1, minDim * 0.5) : Math.max(Math.abs(dx), Math.abs(dy), 1);
+    const substeps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)) / maxStep));
+    let stepX = dx / substeps;
+    let stepY = dy / substeps;
+    const seenColliders = new Set<GameElement>();
+
+    const recordCollider = (el: GameElement) => {
+      if (!seenColliders.has(el)) {
+        seenColliders.add(el);
+        result.colliders.push(el);
+      }
+    };
+
+    for (let sIdx = 0; sIdx < substeps; sIdx += 1) {
+      if (stepX !== 0) {
+        pos.x += stepX;
+        const hit = this.resolveAxis(actorCol.Boxes, activeSolids, pos, 'x', stepX, recordCollider);
+        if (hit) {
+          if (stepX > 0) result.onWallRight = true;
+          else result.onWallLeft = true;
+          vx = bounce > 0 ? -vx * bounce : 0;
+          stepX = bounce > 0 ? -stepX * bounce : 0;
+        }
+      }
+      if (stepY !== 0) {
+        pos.y += stepY;
+        const hit = this.resolveAxis(actorCol.Boxes, activeSolids, pos, 'y', stepY, recordCollider);
+        if (hit) {
+          if (stepY > 0) result.onFloor = true;
+          else result.onCeiling = true;
+          vy = bounce > 0 ? -vy * bounce : 0;
+          stepY = bounce > 0 ? -stepY * bounce : 0;
+        }
+      }
+    }
+
+    if (options.velocity) {
+      options.velocity.vx = vx;
+      options.velocity.vy = vy;
+    }
+    result.x = pos.x;
+    result.y = pos.y;
+    result.vx = vx;
+    result.vy = vy;
+    return result;
+  }
+
+  private resolveAxis(
+    actorBoxes: readonly CollisionBox[],
+    solids: readonly GameElement[],
+    pos: { x: number; y: number },
+    axis: 'x' | 'y',
+    delta: number,
+    onHit: (el: GameElement) => void
+  ): boolean {
+    let collided = false;
+    for (let i = 0; i < solids.length; i += 1) {
+      const solid = solids[i];
+      const solidBoxes = solid.Config.collisions!.Boxes;
+      for (let aIdx = 0; aIdx < actorBoxes.length; aIdx += 1) {
+        const ab = actorBoxes[aIdx];
+        for (let sIdx = 0; sIdx < solidBoxes.length; sIdx += 1) {
+          const sb = solidBoxes[sIdx];
+          if (
+            ab.XPos < sb.X2Pos &&
+            ab.X2Pos > sb.XPos &&
+            ab.YPos < sb.Y2Pos &&
+            ab.Y2Pos > sb.YPos
+          ) {
+            collided = true;
+            onHit(solid);
+            if (axis === 'x') {
+              pos.x += delta > 0 ? sb.XPos - ab.X2Pos : sb.X2Pos - ab.XPos;
+            } else {
+              pos.y += delta > 0 ? sb.YPos - ab.Y2Pos : sb.Y2Pos - ab.YPos;
+            }
+          }
+        }
+      }
+    }
+    return collided;
+  }
+}
+
+/** Opt-in 2D kinematic body supporting velocity, gravity, friction, bounce, and `moveAndSlide`. */
+export class KinematicBody {
+  vx: number;
+  vy: number;
+  gravityX: number;
+  gravityY: number;
+  frictionX: number;
+  frictionY: number;
+  bounce: number;
+  maxSpeedX?: number;
+  maxSpeedY?: number;
+  solidMask?: number;
+
+  constructor(config: KinematicConfig = {}) {
+    this.vx = config.vx ?? 0;
+    this.vy = config.vy ?? 0;
+    this.gravityX = config.gravityX ?? 0;
+    this.gravityY = config.gravityY ?? 0;
+    this.frictionX = config.frictionX ?? 0;
+    this.frictionY = config.frictionY ?? 0;
+    this.bounce = config.bounce ?? 0;
+    this.maxSpeedX = config.maxSpeedX;
+    this.maxSpeedY = config.maxSpeedY;
+    this.solidMask = config.solidMask;
+  }
+
+  /**
+   * Advances velocity by `dt` seconds (gravity, friction, speed clamp) and moves `actor`
+   * against `solids` using `CollisionSystem.moveAndSlide`.
+   */
+  step(
+    actor: GameElement,
+    solids: readonly GameElement[],
+    dt: number,
+    system: CollisionSystem = new CollisionSystem()
+  ): MoveAndSlideResult {
+    this.vx += this.gravityX * dt;
+    this.vy += this.gravityY * dt;
+
+    if (this.frictionX > 0 && this.vx !== 0) {
+      const decel = this.frictionX * dt;
+      this.vx = Math.abs(this.vx) <= decel ? 0 : this.vx - Math.sign(this.vx) * decel;
+    }
+    if (this.frictionY > 0 && this.vy !== 0) {
+      const decel = this.frictionY * dt;
+      this.vy = Math.abs(this.vy) <= decel ? 0 : this.vy - Math.sign(this.vy) * decel;
+    }
+
+    if (this.maxSpeedX !== undefined) {
+      this.vx = Math.max(-this.maxSpeedX, Math.min(this.maxSpeedX, this.vx));
+    }
+    if (this.maxSpeedY !== undefined) {
+      this.vy = Math.max(-this.maxSpeedY, Math.min(this.maxSpeedY, this.vy));
+    }
+
+    return system.moveAndSlide(actor, solids, this.vx * dt, this.vy * dt, {
+      solidMask: this.solidMask,
+      bounce: this.bounce,
+      velocity: this,
+    });
   }
 }
 

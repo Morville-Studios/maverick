@@ -61,7 +61,7 @@
 
   <div class="layout">
     <aside class="sidebar">
-      <span class="version-pill">v0.4.0 Wiki</span>      <div class="nav-group">
+      <span class="version-pill">v0.5.0 Wiki</span>      <div class="nav-group">
         <div class="nav-label">Beginner</div>
         <ul class="nav-list">
           <li><a href="./01-quick-start.html">1. Overview &amp; Quick Start</a></li>
@@ -171,7 +171,27 @@ this.Input.bindAction('fire',       [' ', { mouseButton: GameMouseButtons.left }
 const stickX = this.Input.getGamepadAxis(0);
 player.Config.pos!.x += stickX * 180 * dt;</code></pre>
 
-      <h2>4. Collision Layers, Events &amp; Spatial Queries</h2>
+      <h2>4. Touch &amp; Multi-Touch (Phones &amp; Tablets)</h2>
+      <p>
+        On a phone or tablet, players don't have a keyboard or mouse—they use their thumbs!
+        Maverick automatically prevents accidental page scrolling (<code>touch-action: none</code>), scales multi-finger
+        taps to logical canvas coordinates, and gives you two easy ways to handle touch:
+      </p>
+      <ul>
+        <li><code>{ touchRect }</code> — Bind an on-screen touch zone (like a Jump button) right inside <code>bindAction()</code>.</li>
+        <li><code>getVirtualStick(cx, cy, radius)</code> — Read a smooth <code>-1..1</code> virtual thumbstick vector from a finger drag.</li>
+      </ul>
+
+      <pre><code>// On-screen Jump button region (bottom-right of a 560x240 canvas):
+this.Input.bindAction('jump', [' ', { gamepadButton: 0 }, { touchRect: { x: 460, y: 160, width: 80, height: 64 } }]);
+
+// Virtual thumbstick on the bottom-left:
+const stick = this.Input.getVirtualStick(70, 170, 45);
+if (stick.active) {
+  player.Config.pos!.x += stick.x * 180 * dt;
+}</code></pre>
+
+      <h2>5. Collision Layers, Events &amp; Spatial Queries</h2>
       <p>
         A <strong>CollisionBox</strong> is an invisible hitbox around your character. <strong>Layers &amp; masks</strong> act
         like team jerseys—your player can pass through friendly coins while bumping into enemies.
@@ -198,12 +218,36 @@ collisions.step(this.Elements.All);
 const hit = collisions.raycast(this.Elements.All, 100, 100, 1, 0, 300, LAYER_ENEMY);
 const nearby = collisions.queryRect(this.Elements.All, { x: 80, y: 80, width: 64, height: 64 }, LAYER_ENEMY);</code></pre>
 
+      <h2>6. Solid Walls, Gravity &amp; Wall Sliding (<code>KinematicBody</code>)</h2>
+      <p>
+        Detecting overlaps is only half the story—in a platformer or top-down RPG, you also want walls to <strong>stop</strong>
+        your player without snagging on floor seams, plus gravity and smooth sliding along walls.
+        <code>KinematicBody</code> handles velocity, gravity, friction, bounce, and <code>CollisionSystem.moveAndSlide()</code>
+        for you in one call:
+      </p>
+
+      <pre><code>import { CollisionSystem, KinematicBody } from 'maverick';
+
+const body = new KinematicBody({
+  gravityY: 900,   // downward pull in pixels/sec²
+  frictionX: 600,  // slows horizontal movement smoothly
+  bounce: 0.15,    // slight bounce on impact (0 = stick, 1 = superball)
+});
+
+// In onUpdate(dt):
+body.vx = this.Input.isActionPressed('move_right') ? 180 : body.vx;
+const move = body.step(player, solidWalls, dt, collisions);
+if (move.onFloor &amp;&amp; this.Input.isActionJustPressed('jump')) {
+  body.vy = -380;
+}</code></pre>
+
       <div class="demo-box">
         <div class="demo-header">
           <div class="demo-title"><span class="demo-dot"></span> Live Proof of Concept — Keyboard, Mouse, Gamepad, Focus &amp; <code>CollisionSystem</code></div>
           <div class="demo-controls">
             <button type="button" class="demo-btn primary" id="btn-focus">Focus Canvas</button>
             <button type="button" class="demo-btn" id="btn-blur">Blur Canvas (Test Unfocused)</button>
+            <button type="button" class="demo-btn" id="btn-physics">Platformer Physics: OFF</button>
           </div>
         </div>
         <div class="demo-canvas-wrap" id="game-root"></div>
@@ -245,13 +289,13 @@ const nearby = collisions.queryRect(this.Elements.All, { x: 80, y: 80, width: 64
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.4.0 • MIT License</span>
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.5.0 • MIT License</span>
       <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
     </div>
   </footer>
 
   <script type="module">
-    import { CollisionBox, CollisionSets, CollisionSystem, Game, GameElement, GameMouseButtons } from './maverick.esm.js';
+    import { CollisionBox, CollisionSets, CollisionSystem, Game, GameElement, GameMouseButtons, KinematicBody } from './maverick.esm.js';
 
     const statusEl = document.getElementById('demo-log');
     const LAYER_PLAYER = 0b001;
@@ -283,6 +327,8 @@ const nearby = collisions.queryRect(this.Elements.All, { x: 80, y: 80, width: 64
         this.Input.bindAction('ray', [' ', { mouseButton: GameMouseButtons.left }, { gamepadButton: 0 }]);
 
         this.collisions = new CollisionSystem(64);
+        this.body = new KinematicBody({ gravityY: 720, frictionX: 900, bounce: 0.1 });
+        this.physicsMode = false;
         this.lastRay = null;
         this.moveTarget = null;
 
@@ -348,10 +394,27 @@ const nearby = collisions.queryRect(this.Elements.All, { x: 80, y: 80, width: 64
         if (this.Input.isActionPressed('up')) vy -= 1;
         if (this.Input.isActionPressed('down')) vy += 1;
 
-        if (vx !== 0 || vy !== 0) {
+        if (this.physicsMode) {
+          if (vx !== 0) this.body.vx = vx * speed;
+          const solids = this.Elements.All.filter((el) => el !== this.player);
+          const move = this.body.step(this.player, solids, dt, this.collisions);
+          if (move.onFloor && (this.Input.isActionJustPressed('up') || this.Input.isActionJustPressed('ray'))) {
+            this.body.vy = -340;
+          }
+          if (this.player.Config.pos.y >= 200) {
+            this.player.Config.pos.y = 200;
+            this.body.vy = 0;
+            if (this.Input.isActionJustPressed('up') || this.Input.isActionJustPressed('ray')) {
+              this.body.vy = -340;
+            }
+          }
+          this.player.Config.pos.x = Math.max(8, Math.min(520, this.player.Config.pos.x));
+        } else if (vx !== 0 || vy !== 0) {
           this.moveTarget = null;
           this.player.Config.pos.x += vx * speed * dt;
           this.player.Config.pos.y += vy * speed * dt;
+          this.player.Config.pos.x = Math.max(8, Math.min(520, this.player.Config.pos.x));
+          this.player.Config.pos.y = Math.max(8, Math.min(200, this.player.Config.pos.y));
         } else if (this.moveTarget) {
           const dx = this.moveTarget.x - this.player.Config.pos.x;
           const dy = this.moveTarget.y - this.player.Config.pos.y;
@@ -366,10 +429,7 @@ const nearby = collisions.queryRect(this.Elements.All, { x: 80, y: 80, width: 64
           }
         }
 
-        this.player.Config.pos.x = Math.max(8, Math.min(520, this.player.Config.pos.x));
-        this.player.Config.pos.y = Math.max(8, Math.min(200, this.player.Config.pos.y));
-
-        if (this.Input.isActionJustPressed('ray')) this.fireRaycast();
+        if (!this.physicsMode && this.Input.isActionJustPressed('ray')) this.fireRaycast();
         if (this.lastRay) {
           this.lastRay.ttl -= dt;
           if (this.lastRay.ttl <= 0) this.lastRay = null;
@@ -420,6 +480,17 @@ const nearby = collisions.queryRect(this.Elements.All, { x: 80, y: 80, width: 64
     document.getElementById('btn-blur').addEventListener('click', () => {
       game.Viewport.Canvas?.blur();
       statusEl.textContent = 'Canvas blurred (out of focus) — notice the amber "CLICK CANVAS TO FOCUS" indicator.';
+    });
+    const physBtn = document.getElementById('btn-physics');
+    physBtn.addEventListener('click', () => {
+      game.physicsMode = !game.physicsMode;
+      game.body.vx = 0;
+      game.body.vy = 0;
+      physBtn.textContent = `Platformer Physics: ${game.physicsMode ? 'ON' : 'OFF'}`;
+      game.Viewport.Canvas?.focus();
+      statusEl.textContent = game.physicsMode
+        ? 'KinematicBody ON! Gravity pulls HERO down; A/D slides against boxes, Space/W jumps.'
+        : 'Free top-down mode (KinematicBody OFF).';
     });
   </script>
 </body>
