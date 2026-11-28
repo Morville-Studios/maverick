@@ -386,6 +386,8 @@ export abstract class Game {
       this.drawFocusIndicator();
     }
 
+    this._viewport.flush();
+
     return steps;
   }
 
@@ -677,7 +679,12 @@ export abstract class Game {
   private drawFocusIndicator() {
     const canvas = this._viewport.Canvas;
     if (!canvas) return;
-    const ctx = canvas.getContext('2d');
+    let ctx: CanvasRenderingContext2D | null = null;
+    try {
+      ctx = this._viewport.Canvas2DContext;
+    } catch {
+      ctx = canvas.getContext('2d');
+    }
     if (!ctx || typeof ctx.save !== 'function') return;
     const width = this._viewport.Config.width ?? 360;
     const height = this._viewport.Config.height ?? 270;

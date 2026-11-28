@@ -1,6 +1,6 @@
 {
   "name": "maverick",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Maverick Game Engine — TypeScript 2D browser canvas game engine",
   "scripts": {
     "test": "tsc -p tsconfig.test.json && node --test .tmp-test/test/*.test.js",

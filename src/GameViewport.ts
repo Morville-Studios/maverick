@@ -3,6 +3,10 @@ import { GameElement } from './GameElement';
 import { GameFontConfig } from './GameFontManager';
 import { GameLog } from './GameLog';
 import { SpriteManager } from './SpriteManager';
+import { ViewportBlendMode, WebGL2Renderer } from './WebGL2Renderer';
+
+/** Rendering backend mode for `GameViewport`. */
+export type ViewportRendererMode = 'canvas2d' | 'webgl2';
 
 /** Options for multi-line wrapped and aligned text rendering. */
 export interface TextBlockOptions {
@@ -62,6 +66,8 @@ export interface ViewPortConfig {
   dpr?: number;
   /** Background fill applied by `clear()` (defaults to `'blue'`). */
   bgColor?: string | CanvasGradient | CanvasPattern;
+  /** Rendering backend (`'canvas2d'` default, or `'webgl2'` with automatic Canvas 2D fallback). */
+  renderer?: ViewportRendererMode;
 }
 
 const DEFAULT_CONFIG: ViewPortConfig = {
@@ -104,6 +110,9 @@ export class GameViewport {
   private _config: ViewPortConfig;
   private _canvas: HTMLCanvasElement | null;
   private _canvas2DCtx: CanvasRenderingContext2D | null;
+  private _overlayCanvas: HTMLCanvasElement | null = null;
+  private _glRenderer: WebGL2Renderer | null = null;
+  private _activeRenderer: ViewportRendererMode = 'canvas2d';
   private _logger: GameLog;
   private _id: number;
   private _sprites: SpriteManager;
@@ -141,8 +150,18 @@ export class GameViewport {
     return this._canvas;
   }
 
+  /** Active rendering backend (`'canvas2d'` or `'webgl2'`). */
+  get ActiveRenderer(): ViewportRendererMode {
+    return this._activeRenderer;
+  }
+
+  /** Underlying `WebGL2Renderer` when `ActiveRenderer === 'webgl2'`, otherwise `null`. */
+  get WebGL2(): WebGL2Renderer | null {
+    return this._glRenderer;
+  }
+
   /**
-   * Attaches a `<canvas>` element, sizes its backing store for DPR, and configures the 2D transform.
+   * Attaches a `<canvas>` element, sizes its backing store for DPR, and configures the rendering backend.
    * @param canvas - Target HTML canvas element.
    */
   attachCanvas(canvas: HTMLCanvasElement) {
@@ -153,15 +172,45 @@ export class GameViewport {
 
     canvas.width = Math.round(logicalWidth * this._dpr);
     canvas.height = Math.round(logicalHeight * this._dpr);
-    this._canvas2DCtx = canvas.getContext('2d');
+
+    this._glRenderer?.dispose();
+    this._glRenderer = null;
+    this._overlayCanvas = null;
+    this._activeRenderer = 'canvas2d';
+
+    if (this._config.renderer === 'webgl2') {
+      const glr = WebGL2Renderer.tryCreate(canvas, logicalWidth, logicalHeight);
+      if (glr) {
+        this._glRenderer = glr;
+        this._activeRenderer = 'webgl2';
+        if (typeof document !== 'undefined') {
+          const ov = document.createElement('canvas');
+          ov.width = canvas.width;
+          ov.height = canvas.height;
+          this._overlayCanvas = ov;
+          this._canvas2DCtx = ov.getContext('2d');
+        }
+      } else {
+        this._logger.warn('WebGL2 requested but unavailable; falling back to Canvas 2D.');
+      }
+    }
+
+    if (this._activeRenderer === 'canvas2d') {
+      this._canvas2DCtx = canvas.getContext('2d');
+    }
+
     if (this._canvas2DCtx && typeof this._canvas2DCtx.setTransform === 'function') {
       this._canvas2DCtx.setTransform(this._dpr, 0, 0, this._dpr, 0, 0);
     }
-    this._logger.debug(`Canvas attached to GameViewport id#${this._id}`);
+    this._logger.debug(`Canvas attached to GameViewport id#${this._id} (${this._activeRenderer})`);
   }
 
-  /** Detaches the current `<canvas>` and releases its 2D context reference. */
+  /** Detaches the current `<canvas>` and releases renderer resources. */
   detachCanvas() {
+    this._glRenderer?.dispose();
+    this._glRenderer = null;
+    this._overlayCanvas = null;
+    this._activeRenderer = 'canvas2d';
     this._canvas = null;
     this._canvas2DCtx = null;
     this._logger.debug(`Canvas detached from GameViewport id#${this._id}`);
@@ -183,15 +232,102 @@ export class GameViewport {
 
   /** Clears the logical viewport and fills it with `Config.bgColor`. */
   clear() {
+    const width = this._config.width || 0;
+    const height = this._config.height || 0;
+    if (this._glRenderer) {
+      const bg = typeof this._config.bgColor === 'string' ? this._config.bgColor : '#000000';
+      this._glRenderer.clear(bg);
+      if (this._canvas2DCtx) {
+        if (typeof this._canvas2DCtx.setTransform === 'function') {
+          this._canvas2DCtx.setTransform(this._dpr, 0, 0, this._dpr, 0, 0);
+        }
+        this._canvas2DCtx.clearRect(0, 0, width, height);
+      }
+      return;
+    }
     const ctx = this.Canvas2DContext;
     if (typeof ctx.setTransform === 'function') {
       ctx.setTransform(this._dpr, 0, 0, this._dpr, 0, 0);
     }
-    const width = this._config.width || 0;
-    const height = this._config.height || 0;
     ctx.clearRect(0, 0, width, height);
     ctx.fillStyle = this._config.bgColor || 'blue';
     ctx.fillRect(0, 0, width, height);
+  }
+
+  /** Sets the active blend mode (`'normal'`, `'additive'`, or `'multiply'`). */
+  setBlendMode(mode: ViewportBlendMode) {
+    if (this._glRenderer) {
+      this._glRenderer.setBlendMode(mode);
+      return;
+    }
+    const ctx = this.Canvas2DContext;
+    if (mode === 'additive') ctx.globalCompositeOperation = 'lighter';
+    else if (mode === 'multiply') ctx.globalCompositeOperation = 'multiply';
+    else ctx.globalCompositeOperation = 'source-over';
+  }
+
+  /** Draws a filled (and optionally stroked) rectangle in logical pixels. */
+  drawRect(x: number, y: number, width: number, height: number, color: string, strokeColor?: string, lineWidth = 1) {
+    if (this._glRenderer) {
+      this._glRenderer.drawRect(x, y, width, height, color);
+      if (strokeColor && this._canvas2DCtx) {
+        this._canvas2DCtx.strokeStyle = strokeColor;
+        this._canvas2DCtx.lineWidth = lineWidth;
+        this._canvas2DCtx.strokeRect(x, y, width, height);
+      }
+      return;
+    }
+    const ctx = this.Canvas2DContext;
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, width, height);
+    if (strokeColor) {
+      ctx.strokeStyle = strokeColor;
+      ctx.lineWidth = lineWidth;
+      ctx.strokeRect(x, y, width, height);
+    }
+  }
+
+  /** Draws a filled (and optionally stroked) circle in logical pixels. */
+  drawCircle(x: number, y: number, radius: number, color: string, strokeColor?: string, lineWidth = 1) {
+    const ctx = this.Canvas2DContext;
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = color;
+    ctx.fill();
+    if (strokeColor) {
+      ctx.strokeStyle = strokeColor;
+      ctx.lineWidth = lineWidth;
+      ctx.stroke();
+    }
+  }
+
+  /** Draws a line segment between `(x1, y1)` and `(x2, y2)` in logical pixels. */
+  drawLine(x1: number, y1: number, x2: number, y2: number, color: string, lineWidth = 1) {
+    const ctx = this.Canvas2DContext;
+    ctx.beginPath();
+    ctx.moveTo(x1, y1);
+    ctx.lineTo(x2, y2);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = lineWidth;
+    ctx.stroke();
+  }
+
+  /** Flushes batched WebGL2 draw calls and composites the 2D UI/text overlay when in `'webgl2'` mode. */
+  flush() {
+    if (!this._glRenderer) return;
+    this._glRenderer.flush();
+    if (this._overlayCanvas) {
+      const w = this._config.width || 360;
+      const h = this._config.height || 270;
+      this._glRenderer.setBlendMode('normal');
+      this._glRenderer.uploadTexture(this._overlayCanvas);
+      this._glRenderer.drawImageQuad(
+        this._overlayCanvas,
+        0, 0, this._overlayCanvas.width, this._overlayCanvas.height,
+        0, 0, w, h
+      );
+      this._glRenderer.flush();
+    }
   }
 
   /**

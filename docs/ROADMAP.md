@@ -16,9 +16,19 @@ Target: turn Maverick `0.4.0` from a solid core runtime into a complete 2D/2.5D 
 | [MAV-010](engineering/tasks/MAV-010.md) | Browser E2E & 0.5.0 Tutorial Demos | Playwright browser E2E tests in CI + beginner-friendly live `<canvas>` tutorials in `docs/tutorial/` for all 0.5.0 features | MAV-005..MAV-009 |
 
 ### Deferred to 0.6.0+ (Post-0.5.0)
-- **Visual Scene & TileMap Editor (P2.3):** Browser-based level/scene inspector, tilemap painter, and live play mode.
-- **2D Lighting & WebGL2/WebGPU Backend:** Dynamic 2D lights/shadows, blend modes, and optional GPU sprite batching.
-- **Localization (i18n) & Multiplayer:** String-table localization and WebSocket/WebRTC state-sync primitives.
+- **Visual Scene & TileMap Editor (P2.3):** Browser-based level/scene inspector, tilemap painter, and live play mode (targeted for `0.7.0`).
+- **Localization (i18n) & Multiplayer:** Multiplayer/networking is parked; singleplayer server-free browser games are the priority.
+
+## 0.6.0 Release Plan (Proposed — [ADR-0007](adr/0007-webgl2-renderer-and-singleplayer-060.md))
+
+Target: unlock high-throughput WebGL2 rendering, 2D lighting, RPG dialog/localization, instant project scaffolding, and automated browser E2E verification for singleplayer browser games.
+
+| Task ID | Work package | Scope & deliverables | Dependencies |
+| --- | --- | --- | --- |
+| [MAV-011](engineering/tasks/MAV-011.md) | Opt-In WebGL2 Sprite Batching & Viewport Primitives | `ViewPortConfig.renderer: 'canvas2d' \| 'webgl2'`, batched WebGL2 quad renderer with Canvas 2D fallback, and `drawRect`/`drawCircle`/`drawLine`/`setBlendMode` primitives | `0.5.0` baseline, ADR-0007 |
+| [MAV-012](engineering/tasks/MAV-012.md) | 2D Lighting & Blend Modes | `Lighting2D` ambient darkness + point/cone lights working across both Canvas 2D and WebGL2 | MAV-011 |
+| [MAV-013](engineering/tasks/MAV-013.md) | Localization (i18n) & Typewriter Dialog | `LocalizationManager` (JSON locale tables + variable interpolation) and `UIDialogBox` / `DialogRunner` (typewriter + branching choices) | `0.5.0` baseline |
+| [MAV-014](engineering/tasks/MAV-014.md) | `create-maverick` Starter + Playwright E2E CI | Zero-friction Vite + TS starter template and automated headless Chromium E2E checks in `.github/workflows/ci.yml` | MAV-011..MAV-013 |
 
 ## Product target
 

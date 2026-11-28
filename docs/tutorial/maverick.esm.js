@@ -805,6 +805,273 @@ var KinematicBody = /** @class */ (function () {
     return KinematicBody;
 }());
 
+var VS_SOURCE = "#version 300 es\nprecision mediump float;\nlayout(location = 0) in vec2 a_pos;\nlayout(location = 1) in vec2 a_uv;\nlayout(location = 2) in vec4 a_color;\nuniform vec2 u_resolution;\nout vec2 v_uv;\nout vec4 v_color;\nvoid main() {\n  vec2 clip = (a_pos / u_resolution) * 2.0 - 1.0;\n  gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);\n  v_uv = a_uv;\n  v_color = a_color;\n}";
+var FS_SOURCE = "#version 300 es\nprecision mediump float;\nin vec2 v_uv;\nin vec4 v_color;\nuniform sampler2D u_tex;\nuniform float u_useTex;\nout vec4 outColor;\nvoid main() {\n  vec4 texColor = u_useTex > 0.5 ? texture(u_tex, v_uv) : vec4(1.0);\n  outColor = texColor * v_color;\n}";
+var FLOATS_PER_VERTEX = 8; // x, y, u, v, r, g, b, a
+var VERTICES_PER_QUAD = 6;
+/** Parses CSS hex (`#rgb` / `#rrggbb`) or returns white `[1,1,1,1]`. */
+function parseCssColorRgba(color, alpha) {
+    if (alpha === void 0) { alpha = 1; }
+    if (typeof color === 'string' && color.startsWith('#')) {
+        var hex = color.slice(1);
+        if (hex.length === 3) {
+            var r = parseInt(hex[0] + hex[0], 16) / 255;
+            var g = parseInt(hex[1] + hex[1], 16) / 255;
+            var b = parseInt(hex[2] + hex[2], 16) / 255;
+            return [r, g, b, alpha];
+        }
+        if (hex.length === 6) {
+            var r = parseInt(hex.slice(0, 2), 16) / 255;
+            var g = parseInt(hex.slice(2, 4), 16) / 255;
+            var b = parseInt(hex.slice(4, 6), 16) / 255;
+            return [r, g, b, alpha];
+        }
+    }
+    return [1, 1, 1, alpha];
+}
+/**
+ * Lightweight zero-dependency WebGL2 2D batched quad renderer.
+ */
+var WebGL2Renderer = /** @class */ (function () {
+    function WebGL2Renderer(gl, logicalWidth, logicalHeight, maxQuads) {
+        if (maxQuads === void 0) { maxQuads = 2048; }
+        var _a;
+        this._quadCount = 0;
+        this._currentTexture = null;
+        this._currentUseTex = false;
+        this._currentBlend = 'normal';
+        this._textures = new Map();
+        this._gl = gl;
+        this._maxQuads = maxQuads;
+        this._width = logicalWidth;
+        this._height = logicalHeight;
+        this._buffer = new Float32Array(maxQuads * VERTICES_PER_QUAD * FLOATS_PER_VERTEX);
+        var vs = this.compileShader(gl.VERTEX_SHADER, VS_SOURCE);
+        var fs = this.compileShader(gl.FRAGMENT_SHADER, FS_SOURCE);
+        var prog = gl.createProgram();
+        if (!prog)
+            throw new Error('Failed to create WebGL2 program.');
+        gl.attachShader(prog, vs);
+        gl.attachShader(prog, fs);
+        gl.linkProgram(prog);
+        if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) {
+            throw new Error("WebGL2 link error: ".concat((_a = gl.getProgramInfoLog(prog)) !== null && _a !== void 0 ? _a : 'unknown'));
+        }
+        gl.deleteShader(vs);
+        gl.deleteShader(fs);
+        this._program = prog;
+        this._uResolution = gl.getUniformLocation(prog, 'u_resolution');
+        this._uTex = gl.getUniformLocation(prog, 'u_tex');
+        this._uUseTex = gl.getUniformLocation(prog, 'u_useTex');
+        var vao = gl.createVertexArray();
+        var vbo = gl.createBuffer();
+        if (!vao || !vbo)
+            throw new Error('Failed to allocate WebGL2 buffers.');
+        this._vao = vao;
+        this._vbo = vbo;
+        gl.bindVertexArray(vao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+        gl.bufferData(gl.ARRAY_BUFFER, this._buffer.byteLength, gl.DYNAMIC_DRAW);
+        var stride = FLOATS_PER_VERTEX * 4;
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 2, gl.FLOAT, false, stride, 0);
+        gl.enableVertexAttribArray(1);
+        gl.vertexAttribPointer(1, 2, gl.FLOAT, false, stride, 8);
+        gl.enableVertexAttribArray(2);
+        gl.vertexAttribPointer(2, 4, gl.FLOAT, false, stride, 16);
+        gl.enable(gl.BLEND);
+        this.applyBlendMode('normal');
+    }
+    /** Attempts to create a `WebGL2Renderer` for `canvas`; returns `null` if WebGL2 is unavailable. */
+    WebGL2Renderer.tryCreate = function (canvas, logicalWidth, logicalHeight) {
+        try {
+            var gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: false });
+            if (!gl || typeof gl.createProgram !== 'function')
+                return null;
+            return new WebGL2Renderer(gl, logicalWidth, logicalHeight);
+        }
+        catch (_a) {
+            return null;
+        }
+    };
+    WebGL2Renderer.prototype.compileShader = function (type, source) {
+        var _a;
+        var shader = this._gl.createShader(type);
+        if (!shader)
+            throw new Error('Failed to create WebGL2 shader.');
+        this._gl.shaderSource(shader, source);
+        this._gl.compileShader(shader);
+        if (!this._gl.getShaderParameter(shader, this._gl.COMPILE_STATUS)) {
+            throw new Error("WebGL2 shader error: ".concat((_a = this._gl.getShaderInfoLog(shader)) !== null && _a !== void 0 ? _a : 'unknown'));
+        }
+        return shader;
+    };
+    WebGL2Renderer.prototype.resize = function (logicalWidth, logicalHeight) {
+        this._width = logicalWidth;
+        this._height = logicalHeight;
+    };
+    WebGL2Renderer.prototype.clear = function (color) {
+        if (color === void 0) { color = '#000000'; }
+        var _a = parseCssColorRgba(color, 1), r = _a[0], g = _a[1], b = _a[2], a = _a[3];
+        this._gl.viewport(0, 0, this._gl.drawingBufferWidth, this._gl.drawingBufferHeight);
+        this._gl.clearColor(r, g, b, a);
+        this._gl.clear(this._gl.COLOR_BUFFER_BIT);
+    };
+    WebGL2Renderer.prototype.setBlendMode = function (mode) {
+        if (mode !== this._currentBlend) {
+            this.flush();
+            this._currentBlend = mode;
+            this.applyBlendMode(mode);
+        }
+    };
+    WebGL2Renderer.prototype.applyBlendMode = function (mode) {
+        var gl = this._gl;
+        if (mode === 'additive') {
+            gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+        }
+        else if (mode === 'multiply') {
+            gl.blendFunc(gl.DST_COLOR, gl.ONE_MINUS_SRC_ALPHA);
+        }
+        else {
+            gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+        }
+    };
+    WebGL2Renderer.prototype.drawRect = function (x, y, w, h, color, alpha) {
+        if (alpha === void 0) { alpha = 1; }
+        if (this._currentUseTex || this._quadCount >= this._maxQuads) {
+            this.flush();
+        }
+        this._currentUseTex = false;
+        this._currentTexture = null;
+        var _a = parseCssColorRgba(color, alpha), r = _a[0], g = _a[1], b = _a[2], a = _a[3];
+        this.pushQuad(x, y, x + w, y + h, 0, 0, 0, 0, r, g, b, a);
+    };
+    WebGL2Renderer.prototype.drawImageQuad = function (source, sx, sy, sw, sh, dx, dy, dw, dh, alpha, tint) {
+        if (alpha === void 0) { alpha = 1; }
+        if (tint === void 0) { tint = '#ffffff'; }
+        var tex = this.getOrCreateTexture(source);
+        if (!this._currentUseTex || this._currentTexture !== tex || this._quadCount >= this._maxQuads) {
+            this.flush();
+        }
+        this._currentUseTex = true;
+        this._currentTexture = tex;
+        var iw = Math.max(1, source.width);
+        var ih = Math.max(1, source.height);
+        var u0 = sx / iw;
+        var v0 = sy / ih;
+        var u1 = (sx + sw) / iw;
+        var v1 = (sy + sh) / ih;
+        var _a = parseCssColorRgba(tint, alpha), r = _a[0], g = _a[1], b = _a[2], a = _a[3];
+        this.pushQuad(dx, dy, dx + dw, dy + dh, u0, v0, u1, v1, r, g, b, a);
+    };
+    WebGL2Renderer.prototype.uploadTexture = function (source) {
+        var tex = this.getOrCreateTexture(source);
+        this._gl.bindTexture(this._gl.TEXTURE_2D, tex);
+        this._gl.texImage2D(this._gl.TEXTURE_2D, 0, this._gl.RGBA, this._gl.RGBA, this._gl.UNSIGNED_BYTE, source);
+    };
+    WebGL2Renderer.prototype.getOrCreateTexture = function (source) {
+        var tex = this._textures.get(source);
+        if (tex)
+            return tex;
+        var gl = this._gl;
+        tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, source);
+        this._textures.set(source, tex);
+        return tex;
+    };
+    WebGL2Renderer.prototype.pushQuad = function (x0, y0, x1, y1, u0, v0, u1, v1, r, g, b, a) {
+        var off = this._quadCount * VERTICES_PER_QUAD * FLOATS_PER_VERTEX;
+        var buf = this._buffer;
+        // Tri 1: TL, TR, BR
+        buf[off++] = x0;
+        buf[off++] = y0;
+        buf[off++] = u0;
+        buf[off++] = v0;
+        buf[off++] = r;
+        buf[off++] = g;
+        buf[off++] = b;
+        buf[off++] = a;
+        buf[off++] = x1;
+        buf[off++] = y0;
+        buf[off++] = u1;
+        buf[off++] = v0;
+        buf[off++] = r;
+        buf[off++] = g;
+        buf[off++] = b;
+        buf[off++] = a;
+        buf[off++] = x1;
+        buf[off++] = y1;
+        buf[off++] = u1;
+        buf[off++] = v1;
+        buf[off++] = r;
+        buf[off++] = g;
+        buf[off++] = b;
+        buf[off++] = a;
+        // Tri 2: TL, BR, BL
+        buf[off++] = x0;
+        buf[off++] = y0;
+        buf[off++] = u0;
+        buf[off++] = v0;
+        buf[off++] = r;
+        buf[off++] = g;
+        buf[off++] = b;
+        buf[off++] = a;
+        buf[off++] = x1;
+        buf[off++] = y1;
+        buf[off++] = u1;
+        buf[off++] = v1;
+        buf[off++] = r;
+        buf[off++] = g;
+        buf[off++] = b;
+        buf[off++] = a;
+        buf[off++] = x0;
+        buf[off++] = y1;
+        buf[off++] = u0;
+        buf[off++] = v1;
+        buf[off++] = r;
+        buf[off++] = g;
+        buf[off++] = b;
+        buf[off++] = a;
+        this._quadCount += 1;
+    };
+    WebGL2Renderer.prototype.flush = function () {
+        if (this._quadCount === 0)
+            return;
+        var gl = this._gl;
+        gl.useProgram(this._program);
+        gl.uniform2f(this._uResolution, this._width, this._height);
+        gl.uniform1f(this._uUseTex, this._currentUseTex ? 1.0 : 0.0);
+        if (this._currentUseTex && this._currentTexture) {
+            gl.activeTexture(gl.TEXTURE0);
+            gl.bindTexture(gl.TEXTURE_2D, this._currentTexture);
+            gl.uniform1i(this._uTex, 0);
+        }
+        gl.bindVertexArray(this._vao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, this._vbo);
+        var count = this._quadCount * VERTICES_PER_QUAD;
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, this._buffer.subarray(0, count * FLOATS_PER_VERTEX));
+        gl.drawArrays(gl.TRIANGLES, 0, count);
+        this._quadCount = 0;
+    };
+    WebGL2Renderer.prototype.dispose = function () {
+        var gl = this._gl;
+        var textures = Array.from(this._textures.values());
+        for (var i = 0; i < textures.length; i += 1) {
+            gl.deleteTexture(textures[i]);
+        }
+        this._textures.clear();
+        gl.deleteBuffer(this._vbo);
+        gl.deleteVertexArray(this._vao);
+        gl.deleteProgram(this._program);
+    };
+    return WebGL2Renderer;
+}());
+
 var DEFAULT_CONFIG$4 = {
     showCollisions: false,
     showPerfStats: false,
@@ -842,6 +1109,9 @@ var GameViewport = /** @class */ (function () {
     function GameViewport(sprites, logger, config) {
         if (config === void 0) { config = DEFAULT_CONFIG$4; }
         var _a;
+        this._overlayCanvas = null;
+        this._glRenderer = null;
+        this._activeRenderer = 'canvas2d';
         this._id = Math.round(Math.random() * 1000);
         this._config = __assign(__assign({}, DEFAULT_CONFIG$4), config);
         this._canvas = null;
@@ -875,26 +1145,70 @@ var GameViewport = /** @class */ (function () {
         enumerable: false,
         configurable: true
     });
+    Object.defineProperty(GameViewport.prototype, "ActiveRenderer", {
+        /** Active rendering backend (`'canvas2d'` or `'webgl2'`). */
+        get: function () {
+            return this._activeRenderer;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(GameViewport.prototype, "WebGL2", {
+        /** Underlying `WebGL2Renderer` when `ActiveRenderer === 'webgl2'`, otherwise `null`. */
+        get: function () {
+            return this._glRenderer;
+        },
+        enumerable: false,
+        configurable: true
+    });
     /**
-     * Attaches a `<canvas>` element, sizes its backing store for DPR, and configures the 2D transform.
+     * Attaches a `<canvas>` element, sizes its backing store for DPR, and configures the rendering backend.
      * @param canvas - Target HTML canvas element.
      */
     GameViewport.prototype.attachCanvas = function (canvas) {
-        var _a, _b, _c;
+        var _a, _b, _c, _d;
         this._canvas = canvas;
         var logicalWidth = (_a = this._config.width) !== null && _a !== void 0 ? _a : (canvas.width || 360);
         var logicalHeight = (_b = this._config.height) !== null && _b !== void 0 ? _b : (canvas.height || 270);
         this._dpr = (_c = this._config.dpr) !== null && _c !== void 0 ? _c : (typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1);
         canvas.width = Math.round(logicalWidth * this._dpr);
         canvas.height = Math.round(logicalHeight * this._dpr);
-        this._canvas2DCtx = canvas.getContext('2d');
+        (_d = this._glRenderer) === null || _d === void 0 ? void 0 : _d.dispose();
+        this._glRenderer = null;
+        this._overlayCanvas = null;
+        this._activeRenderer = 'canvas2d';
+        if (this._config.renderer === 'webgl2') {
+            var glr = WebGL2Renderer.tryCreate(canvas, logicalWidth, logicalHeight);
+            if (glr) {
+                this._glRenderer = glr;
+                this._activeRenderer = 'webgl2';
+                if (typeof document !== 'undefined') {
+                    var ov = document.createElement('canvas');
+                    ov.width = canvas.width;
+                    ov.height = canvas.height;
+                    this._overlayCanvas = ov;
+                    this._canvas2DCtx = ov.getContext('2d');
+                }
+            }
+            else {
+                this._logger.warn('WebGL2 requested but unavailable; falling back to Canvas 2D.');
+            }
+        }
+        if (this._activeRenderer === 'canvas2d') {
+            this._canvas2DCtx = canvas.getContext('2d');
+        }
         if (this._canvas2DCtx && typeof this._canvas2DCtx.setTransform === 'function') {
             this._canvas2DCtx.setTransform(this._dpr, 0, 0, this._dpr, 0, 0);
         }
-        this._logger.debug("Canvas attached to GameViewport id#".concat(this._id));
+        this._logger.debug("Canvas attached to GameViewport id#".concat(this._id, " (").concat(this._activeRenderer, ")"));
     };
-    /** Detaches the current `<canvas>` and releases its 2D context reference. */
+    /** Detaches the current `<canvas>` and releases renderer resources. */
     GameViewport.prototype.detachCanvas = function () {
+        var _a;
+        (_a = this._glRenderer) === null || _a === void 0 ? void 0 : _a.dispose();
+        this._glRenderer = null;
+        this._overlayCanvas = null;
+        this._activeRenderer = 'canvas2d';
         this._canvas = null;
         this._canvas2DCtx = null;
         this._logger.debug("Canvas detached from GameViewport id#".concat(this._id));
@@ -918,15 +1232,100 @@ var GameViewport = /** @class */ (function () {
     });
     /** Clears the logical viewport and fills it with `Config.bgColor`. */
     GameViewport.prototype.clear = function () {
+        var width = this._config.width || 0;
+        var height = this._config.height || 0;
+        if (this._glRenderer) {
+            var bg = typeof this._config.bgColor === 'string' ? this._config.bgColor : '#000000';
+            this._glRenderer.clear(bg);
+            if (this._canvas2DCtx) {
+                if (typeof this._canvas2DCtx.setTransform === 'function') {
+                    this._canvas2DCtx.setTransform(this._dpr, 0, 0, this._dpr, 0, 0);
+                }
+                this._canvas2DCtx.clearRect(0, 0, width, height);
+            }
+            return;
+        }
         var ctx = this.Canvas2DContext;
         if (typeof ctx.setTransform === 'function') {
             ctx.setTransform(this._dpr, 0, 0, this._dpr, 0, 0);
         }
-        var width = this._config.width || 0;
-        var height = this._config.height || 0;
         ctx.clearRect(0, 0, width, height);
         ctx.fillStyle = this._config.bgColor || 'blue';
         ctx.fillRect(0, 0, width, height);
+    };
+    /** Sets the active blend mode (`'normal'`, `'additive'`, or `'multiply'`). */
+    GameViewport.prototype.setBlendMode = function (mode) {
+        if (this._glRenderer) {
+            this._glRenderer.setBlendMode(mode);
+            return;
+        }
+        var ctx = this.Canvas2DContext;
+        if (mode === 'additive')
+            ctx.globalCompositeOperation = 'lighter';
+        else if (mode === 'multiply')
+            ctx.globalCompositeOperation = 'multiply';
+        else
+            ctx.globalCompositeOperation = 'source-over';
+    };
+    /** Draws a filled (and optionally stroked) rectangle in logical pixels. */
+    GameViewport.prototype.drawRect = function (x, y, width, height, color, strokeColor, lineWidth) {
+        if (lineWidth === void 0) { lineWidth = 1; }
+        if (this._glRenderer) {
+            this._glRenderer.drawRect(x, y, width, height, color);
+            if (strokeColor && this._canvas2DCtx) {
+                this._canvas2DCtx.strokeStyle = strokeColor;
+                this._canvas2DCtx.lineWidth = lineWidth;
+                this._canvas2DCtx.strokeRect(x, y, width, height);
+            }
+            return;
+        }
+        var ctx = this.Canvas2DContext;
+        ctx.fillStyle = color;
+        ctx.fillRect(x, y, width, height);
+        if (strokeColor) {
+            ctx.strokeStyle = strokeColor;
+            ctx.lineWidth = lineWidth;
+            ctx.strokeRect(x, y, width, height);
+        }
+    };
+    /** Draws a filled (and optionally stroked) circle in logical pixels. */
+    GameViewport.prototype.drawCircle = function (x, y, radius, color, strokeColor, lineWidth) {
+        if (lineWidth === void 0) { lineWidth = 1; }
+        var ctx = this.Canvas2DContext;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+        if (strokeColor) {
+            ctx.strokeStyle = strokeColor;
+            ctx.lineWidth = lineWidth;
+            ctx.stroke();
+        }
+    };
+    /** Draws a line segment between `(x1, y1)` and `(x2, y2)` in logical pixels. */
+    GameViewport.prototype.drawLine = function (x1, y1, x2, y2, color, lineWidth) {
+        if (lineWidth === void 0) { lineWidth = 1; }
+        var ctx = this.Canvas2DContext;
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(x2, y2);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lineWidth;
+        ctx.stroke();
+    };
+    /** Flushes batched WebGL2 draw calls and composites the 2D UI/text overlay when in `'webgl2'` mode. */
+    GameViewport.prototype.flush = function () {
+        if (!this._glRenderer)
+            return;
+        this._glRenderer.flush();
+        if (this._overlayCanvas) {
+            var w = this._config.width || 360;
+            var h = this._config.height || 270;
+            this._glRenderer.setBlendMode('normal');
+            this._glRenderer.uploadTexture(this._overlayCanvas);
+            this._glRenderer.drawImageQuad(this._overlayCanvas, 0, 0, this._overlayCanvas.width, this._overlayCanvas.height, 0, 0, w, h);
+            this._glRenderer.flush();
+        }
     };
     /**
      * Pushes a `Camera2D` world-to-screen transform onto the 2D context stack.
@@ -3230,6 +3629,188 @@ var UIScrollView = /** @class */ (function (_super) {
     };
     return UIScrollView;
 }(UINode));
+/**
+ * Retained RPG typewriter dialog box widget with speaker nameplate and optional branching choices.
+ */
+var UIDialogBox = /** @class */ (function (_super) {
+    __extends(UIDialogBox, _super);
+    function UIDialogBox(config) {
+        var _this = this;
+        var _a, _b, _c, _d;
+        _this = _super.call(this, config) || this;
+        _this.speaker = '';
+        _this.choices = [];
+        _this._fullText = '';
+        _this._revealedChars = 0;
+        _this.charsPerSecond = Math.max(1, (_a = config.charsPerSecond) !== null && _a !== void 0 ? _a : 40);
+        _this.backgroundColor = (_b = config.backgroundColor) !== null && _b !== void 0 ? _b : 'rgba(7, 11, 18, 0.94)';
+        _this.borderColor = (_c = config.borderColor) !== null && _c !== void 0 ? _c : '#00d4ff';
+        _this.font = (_d = config.font) !== null && _d !== void 0 ? _d : { family: 'sans-serif', size: '14px', color: '#f8fafc' };
+        _this.onAdvance = config.onAdvance;
+        return _this;
+    }
+    Object.defineProperty(UIDialogBox.prototype, "FullText", {
+        get: function () {
+            return this._fullText;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(UIDialogBox.prototype, "VisibleText", {
+        get: function () {
+            return this._fullText.slice(0, Math.floor(this._revealedChars));
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(UIDialogBox.prototype, "IsTyping", {
+        get: function () {
+            return Math.floor(this._revealedChars) < this._fullText.length;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    UIDialogBox.prototype.show = function (text, speaker, choices) {
+        if (speaker === void 0) { speaker = ''; }
+        if (choices === void 0) { choices = []; }
+        this._fullText = text;
+        this.speaker = speaker;
+        this.choices = choices;
+        this._revealedChars = 0;
+        this.visible = true;
+    };
+    UIDialogBox.prototype.update = function (dt) {
+        if (!this.visible || dt <= 0 || !this.IsTyping)
+            return;
+        this._revealedChars = Math.min(this._fullText.length, this._revealedChars + this.charsPerSecond * dt);
+    };
+    /** Completes the current typewriter reveal, or advances/selects when already complete. */
+    UIDialogBox.prototype.skipOrAdvance = function () {
+        var _a;
+        if (this.IsTyping) {
+            this._revealedChars = this._fullText.length;
+            return;
+        }
+        if (this.choices.length === 0) {
+            (_a = this.onAdvance) === null || _a === void 0 ? void 0 : _a.call(this);
+        }
+    };
+    /** Selects choice `index` (if typing has finished). */
+    UIDialogBox.prototype.selectChoice = function (index) {
+        var _a, _b;
+        if (this.IsTyping || index < 0 || index >= this.choices.length)
+            return false;
+        (_b = (_a = this.choices[index]).onSelect) === null || _b === void 0 ? void 0 : _b.call(_a);
+        return true;
+    };
+    UIDialogBox.prototype.onClick = function () {
+        if (this.IsTyping || this.choices.length === 0) {
+            this.skipOrAdvance();
+        }
+        else {
+            this.selectChoice(0);
+        }
+    };
+    UIDialogBox.prototype.onKeyDown = function (key) {
+        if (key === 'Enter' || key === ' ') {
+            this.onClick();
+            return true;
+        }
+        var num = Number(key);
+        if (!Number.isNaN(num) && num >= 1 && num <= this.choices.length) {
+            return this.selectChoice(num - 1);
+        }
+        return false;
+    };
+    UIDialogBox.prototype.draw = function (viewport) {
+        if (!this.visible)
+            return;
+        var ctx = viewport.Canvas2DContext;
+        ctx.fillStyle = this.backgroundColor;
+        ctx.fillRect(this.bounds.x, this.bounds.y, this.bounds.width, this.bounds.height);
+        ctx.strokeStyle = this.borderColor;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(this.bounds.x, this.bounds.y, this.bounds.width, this.bounds.height);
+        var textTop = this.bounds.y + 12;
+        if (this.speaker) {
+            viewport.drawText(this.speaker, { x: this.bounds.x + 14, y: textTop }, {
+                family: this.font.family,
+                size: '13px',
+                weight: 'bold',
+                color: '#ff8c1a',
+            });
+            textTop += 20;
+        }
+        viewport.drawTextBlock(this.VisibleText, { x: this.bounds.x + 14, y: textTop, width: Math.max(20, this.bounds.width - 28), height: Math.max(20, this.bounds.height - 32) }, this.font);
+        if (!this.IsTyping && this.choices.length > 0) {
+            var cy = this.bounds.y + this.bounds.height - 24;
+            for (var i = this.choices.length - 1; i >= 0; i -= 1) {
+                viewport.drawText("[".concat(i + 1, "] ").concat(this.choices[i].label), { x: this.bounds.x + 18, y: cy }, {
+                    family: this.font.family,
+                    size: '12px',
+                    color: '#00d4ff',
+                });
+                cy -= 18;
+            }
+        }
+    };
+    return UIDialogBox;
+}(UINode));
+/** Drives branching `DialogNode` graphs into a `UIDialogBox`. */
+var DialogRunner = /** @class */ (function () {
+    function DialogRunner(box, nodes) {
+        if (nodes === void 0) { nodes = []; }
+        var _this = this;
+        this._nodes = new Map();
+        this._current = null;
+        this._box = box;
+        for (var i = 0; i < nodes.length; i += 1) {
+            this._nodes.set(nodes[i].id, nodes[i]);
+        }
+        this._box.onAdvance = function () { return _this.next(); };
+    }
+    Object.defineProperty(DialogRunner.prototype, "Current", {
+        get: function () {
+            return this._current;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    DialogRunner.prototype.start = function (nodeId) {
+        var _this = this;
+        var _a, _b;
+        var node = this._nodes.get(nodeId);
+        if (!node)
+            throw new Error("Dialog node '".concat(nodeId, "' not found."));
+        this._current = node;
+        var wrappedChoices = ((_a = node.choices) !== null && _a !== void 0 ? _a : []).map(function (c) { return (__assign(__assign({}, c), { onSelect: function () {
+                var _a;
+                (_a = c.onSelect) === null || _a === void 0 ? void 0 : _a.call(c);
+                if (c.nextId)
+                    _this.start(c.nextId);
+                else
+                    _this.end();
+            } })); });
+        this._box.show(node.text, (_b = node.speaker) !== null && _b !== void 0 ? _b : '', wrappedChoices);
+    };
+    DialogRunner.prototype.next = function () {
+        if (!this._current)
+            return;
+        if (this._current.nextId) {
+            this.start(this._current.nextId);
+        }
+        else {
+            this.end();
+        }
+    };
+    DialogRunner.prototype.end = function () {
+        var _a;
+        this._current = null;
+        this._box.visible = false;
+        (_a = this.onEnd) === null || _a === void 0 ? void 0 : _a.call(this);
+    };
+    return DialogRunner;
+}());
 
 /** Mouse button identifiers normalized from DOM `MouseEvent.button` / `buttons`. */
 var GameMouseButtons;
@@ -3495,6 +4076,7 @@ var Game = /** @class */ (function () {
         if (this._viewport.Config.showFocusIndicator !== false && this._viewport.Canvas) {
             this.drawFocusIndicator();
         }
+        this._viewport.flush();
         return steps;
     };
     Object.defineProperty(Game.prototype, "IsFocused", {
@@ -3816,7 +4398,13 @@ var Game = /** @class */ (function () {
         var canvas = this._viewport.Canvas;
         if (!canvas)
             return;
-        var ctx = canvas.getContext('2d');
+        var ctx = null;
+        try {
+            ctx = this._viewport.Canvas2DContext;
+        }
+        catch (_c) {
+            ctx = canvas.getContext('2d');
+        }
         if (!ctx || typeof ctx.save !== 'function')
             return;
         var width = (_a = this._viewport.Config.width) !== null && _a !== void 0 ? _a : 360;
@@ -3973,6 +4561,216 @@ var GameElement = /** @class */ (function () {
         configurable: true
     });
     return GameElement;
+}());
+
+/**
+ * 2D ambient darkness and point-light renderer compatible with `GameViewport` and `Camera2D`.
+ */
+var Lighting2D = /** @class */ (function () {
+    function Lighting2D(config) {
+        if (config === void 0) { config = {}; }
+        var _a, _b;
+        this._lights = new Map();
+        this._lightmap = null;
+        this.ambientColor = (_a = config.ambientColor) !== null && _a !== void 0 ? _a : '#050814';
+        this.ambientAlpha = Math.min(1, Math.max(0, (_b = config.ambientAlpha) !== null && _b !== void 0 ? _b : 0.7));
+    }
+    /** Registers or replaces a point light by `id`. */
+    Lighting2D.prototype.addLight = function (light) {
+        var entry = __assign({ color: '#ffaa44', intensity: 1, enabled: true }, light);
+        this._lights.set(entry.id, entry);
+        return entry;
+    };
+    /** Retrieves a registered light by `id`, or `undefined` if not present. */
+    Lighting2D.prototype.getLight = function (id) {
+        return this._lights.get(id);
+    };
+    /** Removes a light by `id`. */
+    Lighting2D.prototype.removeLight = function (id) {
+        return this._lights.delete(id);
+    };
+    /** Removes all registered lights. */
+    Lighting2D.prototype.clear = function () {
+        this._lights.clear();
+    };
+    Object.defineProperty(Lighting2D.prototype, "Lights", {
+        /** Read-only list of registered lights. */
+        get: function () {
+            return Array.from(this._lights.values());
+        },
+        enumerable: false,
+        configurable: true
+    });
+    /**
+     * Renders ambient darkness and punches out visible point lights onto `viewport`.
+     * Call after drawing world elements (and outside `beginCamera`/`endCamera` when passing `camera`).
+     */
+    Lighting2D.prototype.draw = function (viewport, camera) {
+        var _a, _b, _c, _d;
+        var width = (_a = viewport.Config.width) !== null && _a !== void 0 ? _a : 360;
+        var height = (_b = viewport.Config.height) !== null && _b !== void 0 ? _b : 270;
+        var ctx = viewport.Canvas2DContext;
+        if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+            if (!this._lightmap) {
+                this._lightmap = document.createElement('canvas');
+            }
+            if (this._lightmap.width !== width)
+                this._lightmap.width = width;
+            if (this._lightmap.height !== height)
+                this._lightmap.height = height;
+            var lctx = this._lightmap.getContext('2d');
+            if (lctx) {
+                lctx.clearRect(0, 0, width, height);
+                lctx.globalCompositeOperation = 'source-over';
+                lctx.globalAlpha = this.ambientAlpha;
+                lctx.fillStyle = this.ambientColor;
+                lctx.fillRect(0, 0, width, height);
+                lctx.globalCompositeOperation = 'destination-out';
+                lctx.globalAlpha = 1;
+                var lights = Array.from(this._lights.values());
+                for (var i = 0; i < lights.length; i += 1) {
+                    var light = lights[i];
+                    if (light.enabled === false || light.radius <= 0)
+                        continue;
+                    if (camera && !camera.isVisible({
+                        x: light.x - light.radius,
+                        y: light.y - light.radius,
+                        width: light.radius * 2,
+                        height: light.radius * 2,
+                    })) {
+                        continue;
+                    }
+                    var screen_1 = camera ? camera.worldToScreen({ x: light.x, y: light.y }) : { x: light.x, y: light.y };
+                    var r = camera ? light.radius * camera.zoom : light.radius;
+                    var intensity = Math.min(1, Math.max(0, (_c = light.intensity) !== null && _c !== void 0 ? _c : 1));
+                    var grad = lctx.createRadialGradient(screen_1.x, screen_1.y, 0, screen_1.x, screen_1.y, r);
+                    grad.addColorStop(0, "rgba(0,0,0,".concat(intensity, ")"));
+                    grad.addColorStop(1, 'rgba(0,0,0,0)');
+                    lctx.fillStyle = grad;
+                    lctx.beginPath();
+                    lctx.arc(screen_1.x, screen_1.y, r, 0, Math.PI * 2);
+                    lctx.fill();
+                }
+                ctx.save();
+                ctx.drawImage(this._lightmap, 0, 0, width, height);
+                // Subtle colored additive glow
+                viewport.setBlendMode('additive');
+                for (var i = 0; i < lights.length; i += 1) {
+                    var light = lights[i];
+                    if (light.enabled === false || light.radius <= 0 || !light.color)
+                        continue;
+                    if (camera && !camera.isVisible({
+                        x: light.x - light.radius,
+                        y: light.y - light.radius,
+                        width: light.radius * 2,
+                        height: light.radius * 2,
+                    })) {
+                        continue;
+                    }
+                    var screen_2 = camera ? camera.worldToScreen({ x: light.x, y: light.y }) : { x: light.x, y: light.y };
+                    var r = camera ? light.radius * camera.zoom : light.radius;
+                    ctx.globalAlpha = 0.22 * ((_d = light.intensity) !== null && _d !== void 0 ? _d : 1);
+                    ctx.fillStyle = light.color;
+                    ctx.beginPath();
+                    ctx.arc(screen_2.x, screen_2.y, r * 0.65, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                viewport.setBlendMode('normal');
+                ctx.restore();
+                return;
+            }
+        }
+        // Minimal headless fallback
+        ctx.save();
+        ctx.globalAlpha = this.ambientAlpha;
+        ctx.fillStyle = this.ambientColor;
+        ctx.fillRect(0, 0, width, height);
+        ctx.restore();
+    };
+    /** Releases offscreen lightmap resources. */
+    Lighting2D.prototype.dispose = function () {
+        this._lightmap = null;
+        this._lights.clear();
+    };
+    return Lighting2D;
+}());
+
+/**
+ * Zero-dependency localization (i18n) manager supporting nested dotted keys,
+ * `{variable}` interpolation, and fallback locales.
+ */
+var LocalizationManager = /** @class */ (function () {
+    function LocalizationManager(defaultLocale, fallbackLocale) {
+        if (defaultLocale === void 0) { defaultLocale = 'en'; }
+        if (fallbackLocale === void 0) { fallbackLocale = 'en'; }
+        this._locales = new Map();
+        this._currentLocale = 'en';
+        this._fallbackLocale = 'en';
+        this._currentLocale = defaultLocale;
+        this._fallbackLocale = fallbackLocale;
+    }
+    Object.defineProperty(LocalizationManager.prototype, "Locale", {
+        /** Active locale code (e.g. `'en'`, `'ja'`, `'es'`). */
+        get: function () {
+            return this._currentLocale;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(LocalizationManager.prototype, "FallbackLocale", {
+        /** Fallback locale used when a key is missing in the active locale. */
+        get: function () {
+            return this._fallbackLocale;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    /** Registers or merges translation entries for `locale`. */
+    LocalizationManager.prototype.loadLocale = function (locale, messages) {
+        var _a;
+        var existing = (_a = this._locales.get(locale)) !== null && _a !== void 0 ? _a : {};
+        this._locales.set(locale, __assign(__assign({}, existing), messages));
+    };
+    /** Switches the active locale. */
+    LocalizationManager.prototype.setLocale = function (locale) {
+        this._currentLocale = locale;
+    };
+    /** Sets the fallback locale. */
+    LocalizationManager.prototype.setFallbackLocale = function (locale) {
+        this._fallbackLocale = locale;
+    };
+    /** Returns `true` if `key` exists in either the active or fallback locale. */
+    LocalizationManager.prototype.has = function (key) {
+        return this.resolve(this._currentLocale, key) !== null || this.resolve(this._fallbackLocale, key) !== null;
+    };
+    /**
+     * Translates `key` using the active locale (or fallback locale), interpolating `{param}` tokens.
+     * Returns `key` unchanged if no translation is found.
+     */
+    LocalizationManager.prototype.t = function (key, params) {
+        var _a, _b;
+        if (params === void 0) { params = {}; }
+        var template = (_b = (_a = this.resolve(this._currentLocale, key)) !== null && _a !== void 0 ? _a : this.resolve(this._fallbackLocale, key)) !== null && _b !== void 0 ? _b : key;
+        return template.replace(/\{(\w+)\}/g, function (_match, name) {
+            return params[name] !== undefined ? String(params[name]) : "{".concat(name, "}");
+        });
+    };
+    LocalizationManager.prototype.resolve = function (locale, key) {
+        var dict = this._locales.get(locale);
+        if (!dict)
+            return null;
+        if (typeof dict[key] === 'string')
+            return dict[key];
+        var parts = key.split('.');
+        var cursor = dict;
+        for (var i = 0; i < parts.length; i += 1) {
+            if (!cursor || typeof cursor === 'string')
+                return null;
+            cursor = cursor[parts[i]];
+        }
+        return typeof cursor === 'string' ? cursor : null;
+    };
+    return LocalizationManager;
 }());
 
 /** Pooled 2D particle emitter for sparks, dust, and visual polish. */
@@ -5046,5 +5844,5 @@ var TileMap = /** @class */ (function () {
     return TileMap;
 }());
 
-export { AnimationPlayer, AnimationTimeline, AssetManifestLoader, Camera2D, CollisionBox, CollisionSets, CollisionSystem, Easing, Game, GameElement, GameElementManager, GameFontManager, GameLog, GameLogLevels, GameMouseButtons, GameViewport, GridPathfinder, InputManager, KinematicBody, ParticleEmitter, PrefabRegistry, SCENE_SCHEMA_VERSION, SaveManager, Scene, SceneManager, SceneSerializer, Signal, SoundChannel, SoundMixer, SpatialHash, SpriteManager, TileMap, TimerManager, TweenManager, UIButton, UICheckbox, UILabel, UIManager, UINode, UIPanel, UIProgressBar, UIScrollView, UISlider, UIStack, UITextInput, boxesOverlap, drawNineSlice, generateConfig, isoToWorld, worldToIso };
+export { AnimationPlayer, AnimationTimeline, AssetManifestLoader, Camera2D, CollisionBox, CollisionSets, CollisionSystem, DialogRunner, Easing, Game, GameElement, GameElementManager, GameFontManager, GameLog, GameLogLevels, GameMouseButtons, GameViewport, GridPathfinder, InputManager, KinematicBody, Lighting2D, LocalizationManager, ParticleEmitter, PrefabRegistry, SCENE_SCHEMA_VERSION, SaveManager, Scene, SceneManager, SceneSerializer, Signal, SoundChannel, SoundMixer, SpatialHash, SpriteManager, TileMap, TimerManager, TweenManager, UIButton, UICheckbox, UIDialogBox, UILabel, UIManager, UINode, UIPanel, UIProgressBar, UIScrollView, UISlider, UIStack, UITextInput, WebGL2Renderer, boxesOverlap, drawNineSlice, generateConfig, isoToWorld, parseCssColorRgba, worldToIso };
 //# sourceMappingURL=index.js.map
