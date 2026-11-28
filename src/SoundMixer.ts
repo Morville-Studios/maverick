@@ -1,5 +1,14 @@
+import { appendCacheBust } from './CacheBust';
 import { GameLog } from './GameLog';
 import { SoundChannel } from './SoundChannel';
+
+/** Options for `SoundMixer.addSource`. */
+export interface SoundSourceOptions {
+  /** Override cache-bust token for this source (`false` disables mixer-level cache busting). */
+  cacheBust?: string | false;
+  /** Query parameter name for cache busting (default `'v'`). */
+  cacheBustParam?: string;
+}
 
 /** Loading state of an audio asset preloaded by `SoundMixer`. */
 export type SoundLoadState = 'idle' | 'loading' | 'ready' | 'error';
@@ -36,6 +45,9 @@ export class SoundMixer {
   private buses: { [name: string]: BusState };
   private activeWebSources: Set<AudioBufferSourceNode>;
   private activeMusicSource: AudioBufferSourceNode | null;
+  private cacheBustToken: string | null = null;
+  private cacheBustParam = 'v';
+  private fetchCacheMode: RequestCache | undefined;
 
   /**
    * Creates a new `SoundMixer` with `master`, `sfx`, and `music` buses plus fallback channels.
@@ -173,18 +185,33 @@ export class SoundMixer {
   }
 
   /**
+   * Configures a default cache-busting token for all subsequent `addSource()` URLs
+   * and an optional `fetch()` cache mode (e.g., `'no-store'` or `'reload'`).
+   * Pass `null` to disable URL cache busting.
+   */
+  setCacheBust(token: string | null, paramName = 'v', fetchCache?: RequestCache) {
+    this.cacheBustToken = token;
+    this.cacheBustParam = paramName;
+    this.fetchCacheMode = fetchCache;
+  }
+
+  /**
    * Registers an audio source URI under a unique identifier.
    * @param id - Unique sound identifier.
    * @param path - Audio file URL or relative path.
+   * @param options - Optional per-source cache-busting overrides.
    * @throws Error if `id` is already registered.
    */
-  addSource(id: string, path: string) {
+  addSource(id: string, path: string, options: SoundSourceOptions = {}) {
     if (this.sources[id]) {
       throw new Error(`Sound source '${id}' already exists`);
     }
-    this.sources[id] = path;
+    const token = options.cacheBust === false ? null : (options.cacheBust ?? this.cacheBustToken);
+    const param = options.cacheBustParam ?? this.cacheBustParam;
+    const resolvedPath = appendCacheBust(path, token, param);
+    this.sources[id] = resolvedPath;
     this.sourceStates[id] = 'idle';
-    this.logger.debug(`Added sound '${id}' with source '${path}'`);
+    this.logger.debug(`Added sound '${id}' with source '${resolvedPath}'`);
   }
 
   /**
@@ -204,7 +231,9 @@ export class SoundMixer {
       }
       this.sourceStates[targetId] = 'loading';
       try {
-        const res = await fetch(path);
+        const res = this.fetchCacheMode
+          ? await fetch(path, { cache: this.fetchCacheMode })
+          : await fetch(path);
         const arrayBuf = await res.arrayBuffer();
         this.buffers[targetId] = await this.audioCtx.decodeAudioData(arrayBuf);
         this.sourceStates[targetId] = 'ready';

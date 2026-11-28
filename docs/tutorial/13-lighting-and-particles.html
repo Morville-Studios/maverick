@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>13. 2D Lighting & ParticleEmitter — Maverick Game Engine™ | Morville Studios</title>
+  <meta name="description" content="Add atmospheric Lighting2D point lights, screen vignette, and pooled ParticleEmitter bursts." />
+  <meta name="keywords" content="Maverick Game Engine, Morville Studios, TypeScript 2D game engine, 2.5D isometric engine, HTML5 Canvas game engine" />
+  <meta name="author" content="Morville Studios" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://maverick.morvillestudios.com/13-lighting-and-particles.html" />
+  <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="Maverick Game Engine™" />
+  <meta property="og:title" content="13. 2D Lighting & ParticleEmitter — Maverick Game Engine™" />
+  <meta property="og:description" content="Add atmospheric Lighting2D point lights, screen vignette, and pooled ParticleEmitter bursts." />
+  <meta property="og:url" content="https://maverick.morvillestudios.com/13-lighting-and-particles.html" />
+  <meta property="og:image" content="https://maverick.morvillestudios.com/logo.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="13. 2D Lighting & ParticleEmitter — Maverick Game Engine™" />
+  <meta name="twitter:description" content="Add atmospheric Lighting2D point lights, screen vignette, and pooled ParticleEmitter bursts." />
+  <meta name="twitter:image" content="https://maverick.morvillestudios.com/logo.png" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "13. 2D Lighting & ParticleEmitter — Maverick Game Engine™",
+    "description": "Add atmospheric Lighting2D point lights, screen vignette, and pooled ParticleEmitter bursts.",
+    "url": "https://maverick.morvillestudios.com/13-lighting-and-particles.html",
+    "author": { "@type": "Organization", "name": "Morville Studios", "url": "https://morvillestudios.com" },
+    "publisher": { "@type": "Organization", "name": "Morville Studios", "url": "https://morvillestudios.com" }
+  }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-link" href="./index.html" aria-label="Maverick Game Engine™ Home">
+        <img class="brand-logo" src="./logo.png" alt="Maverick Game Engine™" />
+      </a>
+      <nav class="header-nav" aria-label="Primary">
+        <a href="./index.html">Home</a>
+        <a href="./index.html#features">Features</a>
+        <a class="active" href="./01-quick-start.html">Tutorials</a>
+        <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a>
+        <a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub</a>
+        <a class="header-cta" href="./01-quick-start.html">Start Building →</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <span class="version-pill">v0.7.0 Wiki</span>
+      <div class="nav-group">
+        <div class="nav-label">Beginner</div>
+        <ul class="nav-list">
+          <li><a href="./01-quick-start.html">1. Overview & Quick Start</a></li>
+          <li><a href="./02-elements-and-sprites.html">2. Elements & Sprites</a></li>
+          <li><a href="./03-scenes.html">3. Scenes & SceneManager</a></li>
+          <li><a href="./04-prefabs-and-json.html">4. Prefabs & Level JSON</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Intermediate</div>
+        <ul class="nav-list">
+          <li><a href="./05-camera2d.html">5. Camera2D (Follow, Zoom & Shake)</a></li>
+          <li><a href="./06-tilemaps.html">6. Orthogonal TileMaps</a></li>
+          <li><a href="./07-isometric-and-pathfinding.html">7. 2.5D Isometric & A*</a></li>
+          <li><a href="./08-input-controls.html">8. Keyboard, Mouse, Gamepad & Touch</a></li>
+          <li><a href="./09-collisions-and-physics.html">9. Collisions & Platformer Physics</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Advanced</div>
+        <ul class="nav-list">
+          <li><a href="./10-canvas-ui.html">10. Retained Canvas UI</a></li>
+          <li><a href="./11-dialog-and-i18n.html">11. RPG Dialog & Localization</a></li>
+          <li><a href="./12-web-audio.html">12. Web Audio & SoundMixer</a></li>
+          <li><a class="active" href="./13-lighting-and-particles.html">13. 2D Lighting & Particles</a></li>
+          <li><a href="./14-save-system.html">14. Save Slots & Migrations</a></li>
+          <li><a href="./15-cache-busting-and-updates.html">15. Cache Busting & Live Updates</a></li>
+          <li><a href="./16-visual-editor.html">16. Visual Scene Editor</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="content">
+      <span class="badge advanced">Advanced • Lesson 13</span>
+      <h1>2D Lighting &amp; <code>ParticleEmitter</code></h1>
+      <p class="lead">Create moody dungeons with dynamic point lights and vignette, and add juicy sparks with pooled particles.</p>
+
+      <h2>1. Dynamic 2D Lighting (<code>Lighting2D</code> + <code>setPostProcess</code>)</h2>
+      <p><code>Lighting2D</code> fills the screen with ambient darkness and punches out soft glowing point lights around torches and campfires.</p>
+      <div class="demo-box">
+        <div class="demo-header"><div class="demo-title"><span class="demo-dot"></span> PoC 1 — Mouse-Aimed <code>Lighting2D</code> Torch &amp; Vignette</div></div>
+        <div class="demo-canvas-wrap" id="poc-light"></div>
+        <div class="demo-status" id="log-light">Move your mouse over the dark dungeon to aim the glowing orange torch!</div>
+      </div>
+
+      <h2>2. Pooled Sparks (<code>ParticleEmitter</code>)</h2>
+      <p><code>ParticleEmitter</code> reuses a fixed pool of particles (zero garbage-collection spikes) for coin bursts, dust puffs, and hit sparks.</p>
+      <div class="demo-box">
+        <div class="demo-header">
+          <div class="demo-title"><span class="demo-dot"></span> PoC 2 — Pooled <code>ParticleEmitter</code> Burst</div>
+          <div class="demo-controls"><button type="button" class="demo-btn primary" id="btn-emit">Emit 28 Sparks</button></div>
+        </div>
+        <div class="demo-canvas-wrap" id="poc-particles"></div>
+        <div class="demo-status" id="log-particles">Click "Emit 28 Sparks" or click anywhere on the canvas!</div>
+      </div>
+      <div class="pager">
+        <a href="./12-web-audio.html">← Previous: 12. Web Audio & SoundMixer</a>
+        <a href="./14-save-system.html">Next: 14. Save Slots & Migrations →</a>
+      </div>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-col">
+        <h4>Maverick Game Engine™</h4>
+        <p>TypeScript 2D &amp; isometric 2.5D browser canvas game engine by <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a>.</p>
+      </div>
+      <div class="footer-col">
+        <h4>Tutorial Wiki</h4>
+        <ul>
+          <li><a href="./01-quick-start.html">1. Overview & Quick Start</a></li>
+          <li><a href="./02-elements-and-sprites.html">2. Elements & Sprites</a></li>
+          <li><a href="./03-scenes.html">3. Scenes & SceneManager</a></li>
+          <li><a href="./04-prefabs-and-json.html">4. Prefabs & Level JSON</a></li>
+          <li><a href="./05-camera2d.html">5. Camera2D (Follow, Zoom & Shake)</a></li>
+          <li><a href="./06-tilemaps.html">6. Orthogonal TileMaps</a></li>
+          <li><a href="./07-isometric-and-pathfinding.html">7. 2.5D Isometric & A*</a></li>
+          <li><a href="./08-input-controls.html">8. Keyboard, Mouse, Gamepad & Touch</a></li>
+          <li><a href="./09-collisions-and-physics.html">9. Collisions & Platformer Physics</a></li>
+          <li><a href="./10-canvas-ui.html">10. Retained Canvas UI</a></li>
+          <li><a href="./11-dialog-and-i18n.html">11. RPG Dialog & Localization</a></li>
+          <li><a href="./12-web-audio.html">12. Web Audio & SoundMixer</a></li>
+          <li><a href="./13-lighting-and-particles.html">13. 2D Lighting & Particles</a></li>
+          <li><a href="./14-save-system.html">14. Save Slots & Migrations</a></li>
+          <li><a href="./15-cache-busting-and-updates.html">15. Cache Busting & Live Updates</a></li>
+          <li><a href="./16-visual-editor.html">16. Visual Scene Editor</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Resources</h4>
+        <ul>
+          <li><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">Official Site</a></li>
+          <li><a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a></li>
+          <li><a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub Repository</a></li>
+          <li><a href="https://github.com/Morville-Studios/maverick/issues" target="_blank" rel="noopener">Issue Tracker</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.7.0 • MIT License</span>
+      <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
+    </div>
+  </footer>
+<script type="module">
+    import { Game, Lighting2D, ParticleEmitter } from './maverick.esm.js';
+    class LightGame extends Game {
+      onReady() {
+        this.lighting = new Lighting2D({ ambientColor: '#040711', ambientAlpha: 0.85 });
+        this.torch = this.lighting.addLight({ id: 't', x: 180, y: 100, radius: 110, color: '#ff8c1a' });
+        this.lighting.addLight({ id: 'gem', x: 430, y: 100, radius: 85, color: '#00d4ff' });
+        this.Viewport.setPostProcess({ vignette: 0.45 });
+      }
+      onDisengaged() {}
+      onDraw() {
+        this.Viewport.clear();
+        const ctx = this.Viewport.Canvas2DContext;
+        for (let y = 0; y < 200; y += 32) for (let x = 0; x < 560; x += 32) { ctx.fillStyle = ((x + y) / 32) % 2 === 0 ? '#1e293b' : '#283548'; ctx.fillRect(x, y, 31, 31); }
+        this.Viewport.drawRect(416, 86, 28, 28, '#00d4ff', '#f8fafc', 2);
+        this.lighting.draw(this.Viewport);
+      }
+    }
+    const lRoot = document.getElementById('poc-light');
+    const lGame = new LightGame({ name: 'LightPoC', viewport: { width: 560, height: 200, fps: 60, bgColor: '#070b12', showFocusIndicator: false } });
+    lGame.mount(lRoot);
+    lRoot.addEventListener('mousemove', (ev) => {
+      const r = lRoot.querySelector('canvas').getBoundingClientRect();
+      lGame.torch.x = ((ev.clientX - r.left) / r.width) * 560;
+      lGame.torch.y = ((ev.clientY - r.top) / r.height) * 200;
+    });
+
+    class PartGame extends Game {
+      onReady() { this.sparks = new ParticleEmitter({ maxParticles: 120, lifetime: 0.55, gravityY: 220 }); }
+      onDisengaged() {}
+      onMouseDown(e) { this.sparks?.emit(e.x, e.y, 24); }
+      onUpdate(dt) { this.sparks?.update(dt); }
+      onDraw() { this.Viewport.clear(); this.sparks?.draw(this.Viewport); }
+    }
+    const pGame = new PartGame({ name: 'PartPoC', viewport: { width: 560, height: 160, fps: 60, bgColor: '#070b12', showFocusIndicator: false } });
+    pGame.mount(document.getElementById('poc-particles'));
+    document.getElementById('btn-emit').addEventListener('click', () => pGame.sparks?.emit(280, 80, 28));
+  </script>
+</body>
+</html>

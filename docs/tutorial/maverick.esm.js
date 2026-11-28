@@ -1,3 +1,46 @@
+/**
+ * Appends or replaces a cache-busting query parameter on an asset or endpoint URL.
+ * Special URIs (`data:`, `blob:`, `about:`, `javascript:`) are returned unchanged,
+ * and URL hash fragments (`#...`) are preserved.
+ *
+ * @param url - Relative or absolute asset/endpoint URL.
+ * @param token - Cache-busting version/build token (if omitted or empty, returns `url` unchanged).
+ * @param paramName - Query parameter name (default `'v'`).
+ */
+function appendCacheBust(url, token, paramName) {
+    if (paramName === void 0) { paramName = 'v'; }
+    if (!token)
+        return url;
+    if (/^(data|blob|about|javascript):/i.test(url))
+        return url;
+    var hashIndex = url.indexOf('#');
+    var base = hashIndex >= 0 ? url.slice(0, hashIndex) : url;
+    var hash = hashIndex >= 0 ? url.slice(hashIndex) : '';
+    var queryIndex = base.indexOf('?');
+    var pathPart = queryIndex >= 0 ? base.slice(0, queryIndex) : base;
+    var queryPart = queryIndex >= 0 ? base.slice(queryIndex + 1) : '';
+    var encodedKey = encodeURIComponent(paramName);
+    var encodedVal = encodeURIComponent(token);
+    if (!queryPart) {
+        return "".concat(pathPart, "?").concat(encodedKey, "=").concat(encodedVal).concat(hash);
+    }
+    var pairs = queryPart.split('&').filter(function (p) { return p.length > 0; });
+    var replaced = false;
+    var updated = pairs.map(function (pair) {
+        var eq = pair.indexOf('=');
+        var key = eq >= 0 ? pair.slice(0, eq) : pair;
+        if (key === encodedKey || decodeURIComponent(key) === paramName) {
+            replaced = true;
+            return "".concat(encodedKey, "=").concat(encodedVal);
+        }
+        return pair;
+    });
+    if (!replaced) {
+        updated.push("".concat(encodedKey, "=").concat(encodedVal));
+    }
+    return "".concat(pathPart, "?").concat(updated.join('&')).concat(hash);
+}
+
 /** 2D world camera supporting pan, zoom, rotation, bounds clamping, target follow, shake, and frustum culling. */
 var Camera2D = /** @class */ (function () {
     /**
@@ -1748,22 +1791,40 @@ var SpriteManager = /** @class */ (function () {
      * @param logger - Game logger instance.
      */
     function SpriteManager(logger) {
+        this._cacheBustToken = null;
+        this._cacheBustParam = 'v';
         this.sources = {};
         this.sprites = {};
         this._logger = logger;
         this._loadPromises = {};
     }
     /**
+     * Configures a default cache-busting token appended to all subsequent `addSource()` URLs
+     * (e.g., `?v=1.2.0`), preventing stale CDN/browser image caches across deployments.
+     * Pass `null` to disable.
+     */
+    SpriteManager.prototype.setCacheBust = function (token, paramName) {
+        if (paramName === void 0) { paramName = 'v'; }
+        this._cacheBustToken = token;
+        this._cacheBustParam = paramName;
+    };
+    /**
      * Registers and begins loading an image source using native `HTMLImageElement`.
      * @param id - Unique source identifier.
      * @param path - Image URL or relative asset path.
+     * @param options - Optional per-source cache-busting overrides.
      * @returns The created `SpriteSource` entry.
      */
-    SpriteManager.prototype.addSource = function (id, path) {
+    SpriteManager.prototype.addSource = function (id, path, options) {
         var _this = this;
+        var _a, _b;
+        if (options === void 0) { options = {}; }
+        var token = options.cacheBust === false ? null : ((_a = options.cacheBust) !== null && _a !== void 0 ? _a : this._cacheBustToken);
+        var param = (_b = options.cacheBustParam) !== null && _b !== void 0 ? _b : this._cacheBustParam;
+        var resolvedPath = appendCacheBust(path, token, param);
         if (typeof Image === 'undefined') {
             var source_1 = {
-                path: path,
+                path: resolvedPath,
                 image: null,
                 state: 'error',
                 error: 'Image constructor is not available in this environment.',
@@ -1775,7 +1836,7 @@ var SpriteManager = /** @class */ (function () {
         }
         var image = new Image();
         var source = {
-            path: path,
+            path: resolvedPath,
             image: image,
             state: 'loading',
         };
@@ -1787,13 +1848,13 @@ var SpriteManager = /** @class */ (function () {
                 resolve();
             };
             image.onerror = function () {
-                var message = "Failed to load sprite image source '".concat(id, "' from '").concat(path, "'.");
+                var message = "Failed to load sprite image source '".concat(id, "' from '").concat(resolvedPath, "'.");
                 source.state = 'error';
                 source.error = message;
                 _this._logger.warn(message);
                 reject(new Error(message));
             };
-            image.src = path;
+            image.src = resolvedPath;
             if (image.complete && image.naturalWidth > 0) {
                 source.state = 'ready';
                 resolve();
@@ -2224,6 +2285,8 @@ var SoundMixer = /** @class */ (function () {
      */
     function SoundMixer(logger, channelCount) {
         if (channelCount === void 0) { channelCount = 10; }
+        this.cacheBustToken = null;
+        this.cacheBustParam = 'v';
         this.logger = logger;
         this.sources = {};
         this.sourceStates = {};
@@ -2361,18 +2424,35 @@ var SoundMixer = /** @class */ (function () {
         return index;
     };
     /**
+     * Configures a default cache-busting token for all subsequent `addSource()` URLs
+     * and an optional `fetch()` cache mode (e.g., `'no-store'` or `'reload'`).
+     * Pass `null` to disable URL cache busting.
+     */
+    SoundMixer.prototype.setCacheBust = function (token, paramName, fetchCache) {
+        if (paramName === void 0) { paramName = 'v'; }
+        this.cacheBustToken = token;
+        this.cacheBustParam = paramName;
+        this.fetchCacheMode = fetchCache;
+    };
+    /**
      * Registers an audio source URI under a unique identifier.
      * @param id - Unique sound identifier.
      * @param path - Audio file URL or relative path.
+     * @param options - Optional per-source cache-busting overrides.
      * @throws Error if `id` is already registered.
      */
-    SoundMixer.prototype.addSource = function (id, path) {
+    SoundMixer.prototype.addSource = function (id, path, options) {
+        var _a, _b;
+        if (options === void 0) { options = {}; }
         if (this.sources[id]) {
             throw new Error("Sound source '".concat(id, "' already exists"));
         }
-        this.sources[id] = path;
+        var token = options.cacheBust === false ? null : ((_a = options.cacheBust) !== null && _a !== void 0 ? _a : this.cacheBustToken);
+        var param = (_b = options.cacheBustParam) !== null && _b !== void 0 ? _b : this.cacheBustParam;
+        var resolvedPath = appendCacheBust(path, token, param);
+        this.sources[id] = resolvedPath;
         this.sourceStates[id] = 'idle';
-        this.logger.debug("Added sound '".concat(id, "' with source '").concat(path, "'"));
+        this.logger.debug("Added sound '".concat(id, "' with source '").concat(resolvedPath, "'"));
     };
     /**
      * Fetches and decodes audio into `AudioBuffer` for low-latency Web Audio playback.
@@ -2380,15 +2460,15 @@ var SoundMixer = /** @class */ (function () {
      */
     SoundMixer.prototype.preload = function (id) {
         return __awaiter(this, void 0, void 0, function () {
-            var ids, _i, ids_1, targetId, path, res, arrayBuf, _a, _b, err_1;
-            return __generator(this, function (_c) {
-                switch (_c.label) {
+            var ids, _i, ids_1, targetId, path, res, _a, arrayBuf, _b, _c, err_1;
+            return __generator(this, function (_d) {
+                switch (_d.label) {
                     case 0:
                         ids = id !== undefined ? [id] : Object.keys(this.sources);
                         _i = 0, ids_1 = ids;
-                        _c.label = 1;
+                        _d.label = 1;
                     case 1:
-                        if (!(_i < ids_1.length)) return [3 /*break*/, 8];
+                        if (!(_i < ids_1.length)) return [3 /*break*/, 11];
                         targetId = ids_1[_i];
                         path = this.sources[targetId];
                         if (!path) {
@@ -2396,34 +2476,42 @@ var SoundMixer = /** @class */ (function () {
                         }
                         if (!this.audioCtx || typeof fetch !== 'function') {
                             this.sourceStates[targetId] = 'ready';
-                            return [3 /*break*/, 7];
+                            return [3 /*break*/, 10];
                         }
                         this.sourceStates[targetId] = 'loading';
-                        _c.label = 2;
+                        _d.label = 2;
                     case 2:
-                        _c.trys.push([2, 6, , 7]);
-                        return [4 /*yield*/, fetch(path)];
+                        _d.trys.push([2, 9, , 10]);
+                        if (!this.fetchCacheMode) return [3 /*break*/, 4];
+                        return [4 /*yield*/, fetch(path, { cache: this.fetchCacheMode })];
                     case 3:
-                        res = _c.sent();
-                        return [4 /*yield*/, res.arrayBuffer()];
-                    case 4:
-                        arrayBuf = _c.sent();
-                        _a = this.buffers;
-                        _b = targetId;
-                        return [4 /*yield*/, this.audioCtx.decodeAudioData(arrayBuf)];
+                        _a = _d.sent();
+                        return [3 /*break*/, 6];
+                    case 4: return [4 /*yield*/, fetch(path)];
                     case 5:
-                        _a[_b] = _c.sent();
-                        this.sourceStates[targetId] = 'ready';
-                        return [3 /*break*/, 7];
+                        _a = _d.sent();
+                        _d.label = 6;
                     case 6:
-                        err_1 = _c.sent();
+                        res = _a;
+                        return [4 /*yield*/, res.arrayBuffer()];
+                    case 7:
+                        arrayBuf = _d.sent();
+                        _b = this.buffers;
+                        _c = targetId;
+                        return [4 /*yield*/, this.audioCtx.decodeAudioData(arrayBuf)];
+                    case 8:
+                        _b[_c] = _d.sent();
+                        this.sourceStates[targetId] = 'ready';
+                        return [3 /*break*/, 10];
+                    case 9:
+                        err_1 = _d.sent();
                         this.sourceStates[targetId] = 'error';
                         this.logger.warn("Failed to preload sound '".concat(targetId, "' from '").concat(path, "'."));
                         throw err_1;
-                    case 7:
+                    case 10:
                         _i++;
                         return [3 /*break*/, 1];
-                    case 8: return [2 /*return*/];
+                    case 11: return [2 /*return*/];
                 }
             });
         });
@@ -5113,7 +5201,7 @@ var AssetManifestLoader = /** @class */ (function () {
     AssetManifestLoader.load = function (manifest, sprites, sounds, onProgress) {
         var _a, _b;
         return __awaiter(this, void 0, void 0, function () {
-            var imageEntries, soundEntries, total, loaded, report, tasks, i, _c, id, path, i, _d, id, path;
+            var imageEntries, soundEntries, total, loaded, report, tasks, sourceOptions, i, _c, id, path, i, _d, id, path;
             return __generator(this, function (_e) {
                 switch (_e.label) {
                     case 0:
@@ -5134,9 +5222,12 @@ var AssetManifestLoader = /** @class */ (function () {
                             return [2 /*return*/, report()];
                         }
                         tasks = [];
+                        sourceOptions = manifest.version
+                            ? { cacheBust: manifest.version, cacheBustParam: manifest.cacheBustParam }
+                            : undefined;
                         for (i = 0; i < imageEntries.length; i += 1) {
                             _c = imageEntries[i], id = _c[0], path = _c[1];
-                            sprites.addSource(id, path);
+                            sprites.addSource(id, path, sourceOptions);
                             tasks.push(sprites.preload(id).then(function () {
                                 loaded += 1;
                                 report();
@@ -5144,7 +5235,7 @@ var AssetManifestLoader = /** @class */ (function () {
                         }
                         for (i = 0; i < soundEntries.length; i += 1) {
                             _d = soundEntries[i], id = _d[0], path = _d[1];
-                            sounds.addSource(id, path);
+                            sounds.addSource(id, path, sourceOptions);
                             tasks.push(sounds.preload(id).then(function () {
                                 loaded += 1;
                                 report();
@@ -5239,6 +5330,140 @@ var SaveManager = /** @class */ (function () {
         this._storage.removeItem("".concat(this._prefix).concat(slot));
     };
     return SaveManager;
+}());
+/**
+ * Detects newly deployed game builds on CDNs (such as Cloudflare Pages) by fetching
+ * a `version.json` file with `cache: 'no-store'` and a timestamp cache-buster (`_t=...`).
+ */
+var VersionChecker = /** @class */ (function () {
+    function VersionChecker(options) {
+        var _a, _b, _c;
+        /** Signal emitted whenever `check()` discovers a newer `version`. */
+        this.onUpdate = new Signal();
+        this._timerId = null;
+        this._latestResult = null;
+        this.currentVersion = options.currentVersion;
+        this.versionUrl = (_a = options.versionUrl) !== null && _a !== void 0 ? _a : './version.json';
+        this.pollIntervalMs = (_b = options.pollIntervalMs) !== null && _b !== void 0 ? _b : 0;
+        this._onUpdateAvailable = options.onUpdateAvailable;
+        this._fetcher = (_c = options.fetcher) !== null && _c !== void 0 ? _c : (typeof fetch === 'function' ? fetch.bind(globalThis) : null);
+    }
+    Object.defineProperty(VersionChecker.prototype, "LatestResult", {
+        /** Most recent update check result, or `null` if `check()` has not completed yet. */
+        get: function () {
+            return this._latestResult;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    /**
+     * Fetches `versionUrl` bypassing browser/CDN caches and compares `info.version`
+     * against `currentVersion`.
+     */
+    VersionChecker.prototype.check = function () {
+        var _a;
+        return __awaiter(this, void 0, void 0, function () {
+            var requestUrl, response, info, result;
+            return __generator(this, function (_b) {
+                switch (_b.label) {
+                    case 0:
+                        if (!this._fetcher) {
+                            throw new Error('fetch API is not available in this environment.');
+                        }
+                        requestUrl = appendCacheBust(this.versionUrl, String(Date.now()), '_t');
+                        return [4 /*yield*/, this._fetcher(requestUrl, {
+                                cache: 'no-store',
+                                headers: {
+                                    'Cache-Control': 'no-cache',
+                                },
+                            })];
+                    case 1:
+                        response = _b.sent();
+                        if (!response.ok) {
+                            throw new Error("Failed to check version from '".concat(this.versionUrl, "' (HTTP ").concat(response.status, ")."));
+                        }
+                        return [4 /*yield*/, response.json()];
+                    case 2:
+                        info = (_b.sent());
+                        if (!info || typeof info.version !== 'string' || info.version.length === 0) {
+                            throw new Error("Invalid version payload from '".concat(this.versionUrl, "': missing string 'version'."));
+                        }
+                        result = {
+                            updateAvailable: info.version !== this.currentVersion,
+                            currentVersion: this.currentVersion,
+                            latestVersion: info.version,
+                            info: info,
+                        };
+                        this._latestResult = result;
+                        if (result.updateAvailable) {
+                            (_a = this._onUpdateAvailable) === null || _a === void 0 ? void 0 : _a.call(this, result);
+                            this.onUpdate.emit(result);
+                        }
+                        return [2 /*return*/, result];
+                }
+            });
+        });
+    };
+    /** Starts periodic polling if `pollIntervalMs > 0` (no-op if already started). */
+    VersionChecker.prototype.start = function (runImmediately) {
+        var _this = this;
+        if (runImmediately === void 0) { runImmediately = false; }
+        if (runImmediately) {
+            void this.check().catch(function () { });
+        }
+        if (this.pollIntervalMs > 0 && this._timerId === null) {
+            this._timerId = setInterval(function () {
+                void _this.check().catch(function () { });
+            }, this.pollIntervalMs);
+        }
+    };
+    /** Stops periodic polling. */
+    VersionChecker.prototype.stop = function () {
+        if (this._timerId !== null) {
+            clearInterval(this._timerId);
+            this._timerId = null;
+        }
+    };
+    /** Stops polling and clears all `onUpdate` listeners. */
+    VersionChecker.prototype.dispose = function () {
+        this.stop();
+        this.onUpdate.clear();
+    };
+    /**
+     * Clears browser Cache Storage entries (if available) and reloads the page to boot
+     * the newly deployed build.
+     */
+    VersionChecker.reloadApp = function (clearCacheStorage) {
+        if (clearCacheStorage === void 0) { clearCacheStorage = true; }
+        return __awaiter(this, void 0, void 0, function () {
+            var keys;
+            return __generator(this, function (_b) {
+                switch (_b.label) {
+                    case 0:
+                        if (typeof window === 'undefined')
+                            return [2 /*return*/];
+                        if (!(clearCacheStorage && 'caches' in window && window.caches)) return [3 /*break*/, 5];
+                        _b.label = 1;
+                    case 1:
+                        _b.trys.push([1, 4, , 5]);
+                        return [4 /*yield*/, window.caches.keys()];
+                    case 2:
+                        keys = _b.sent();
+                        return [4 /*yield*/, Promise.all(keys.map(function (key) { return window.caches.delete(key); }))];
+                    case 3:
+                        _b.sent();
+                        return [3 /*break*/, 5];
+                    case 4:
+                        _b.sent();
+                        return [3 /*break*/, 5];
+                    case 5:
+                        window.location.reload();
+                        return [2 /*return*/];
+                }
+            });
+        });
+    };
+    return VersionChecker;
 }());
 
 /** Registry of reusable entity/prefab factories keyed by `type`. */
@@ -5991,5 +6216,5 @@ var TileMap = /** @class */ (function () {
     return TileMap;
 }());
 
-export { AnimationPlayer, AnimationTimeline, AssetManifestLoader, Camera2D, CollisionBox, CollisionSets, CollisionSystem, DialogRunner, Easing, Game, GameElement, GameElementManager, GameFontManager, GameLog, GameLogLevels, GameMouseButtons, GameViewport, GridPathfinder, InputManager, KinematicBody, Lighting2D, LocalizationManager, ParticleEmitter, PrefabRegistry, SCENE_SCHEMA_VERSION, SaveManager, Scene, SceneManager, SceneSerializer, Signal, SoundChannel, SoundMixer, SpatialHash, SpriteManager, TileMap, TimerManager, TweenManager, UIButton, UICheckbox, UIDialogBox, UILabel, UIManager, UINode, UIPanel, UIProgressBar, UIScrollView, UISlider, UIStack, UITextInput, WebGL2Renderer, boxesOverlap, drawNineSlice, generateConfig, isoToWorld, parseCssColorRgba, worldToIso };
+export { AnimationPlayer, AnimationTimeline, AssetManifestLoader, Camera2D, CollisionBox, CollisionSets, CollisionSystem, DialogRunner, Easing, Game, GameElement, GameElementManager, GameFontManager, GameLog, GameLogLevels, GameMouseButtons, GameViewport, GridPathfinder, InputManager, KinematicBody, Lighting2D, LocalizationManager, ParticleEmitter, PrefabRegistry, SCENE_SCHEMA_VERSION, SaveManager, Scene, SceneManager, SceneSerializer, Signal, SoundChannel, SoundMixer, SpatialHash, SpriteManager, TileMap, TimerManager, TweenManager, UIButton, UICheckbox, UIDialogBox, UILabel, UIManager, UINode, UIPanel, UIProgressBar, UIScrollView, UISlider, UIStack, UITextInput, VersionChecker, WebGL2Renderer, appendCacheBust, boxesOverlap, drawNineSlice, generateConfig, isoToWorld, parseCssColorRgba, worldToIso };
 //# sourceMappingURL=index.js.map

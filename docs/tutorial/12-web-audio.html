@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>12. Web Audio & SoundMixer — Maverick Game Engine™ | Morville Studios</title>
+  <meta name="description" content="Preload AudioBuffers and control master, sfx, and music buses with Maverick SoundMixer." />
+  <meta name="keywords" content="Maverick Game Engine, Morville Studios, TypeScript 2D game engine, 2.5D isometric engine, HTML5 Canvas game engine" />
+  <meta name="author" content="Morville Studios" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://maverick.morvillestudios.com/12-web-audio.html" />
+  <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="Maverick Game Engine™" />
+  <meta property="og:title" content="12. Web Audio & SoundMixer — Maverick Game Engine™" />
+  <meta property="og:description" content="Preload AudioBuffers and control master, sfx, and music buses with Maverick SoundMixer." />
+  <meta property="og:url" content="https://maverick.morvillestudios.com/12-web-audio.html" />
+  <meta property="og:image" content="https://maverick.morvillestudios.com/logo.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="12. Web Audio & SoundMixer — Maverick Game Engine™" />
+  <meta name="twitter:description" content="Preload AudioBuffers and control master, sfx, and music buses with Maverick SoundMixer." />
+  <meta name="twitter:image" content="https://maverick.morvillestudios.com/logo.png" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "12. Web Audio & SoundMixer — Maverick Game Engine™",
+    "description": "Preload AudioBuffers and control master, sfx, and music buses with Maverick SoundMixer.",
+    "url": "https://maverick.morvillestudios.com/12-web-audio.html",
+    "author": { "@type": "Organization", "name": "Morville Studios", "url": "https://morvillestudios.com" },
+    "publisher": { "@type": "Organization", "name": "Morville Studios", "url": "https://morvillestudios.com" }
+  }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-link" href="./index.html" aria-label="Maverick Game Engine™ Home">
+        <img class="brand-logo" src="./logo.png" alt="Maverick Game Engine™" />
+      </a>
+      <nav class="header-nav" aria-label="Primary">
+        <a href="./index.html">Home</a>
+        <a href="./index.html#features">Features</a>
+        <a class="active" href="./01-quick-start.html">Tutorials</a>
+        <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a>
+        <a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub</a>
+        <a class="header-cta" href="./01-quick-start.html">Start Building →</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <span class="version-pill">v0.7.0 Wiki</span>
+      <div class="nav-group">
+        <div class="nav-label">Beginner</div>
+        <ul class="nav-list">
+          <li><a href="./01-quick-start.html">1. Overview & Quick Start</a></li>
+          <li><a href="./02-elements-and-sprites.html">2. Elements & Sprites</a></li>
+          <li><a href="./03-scenes.html">3. Scenes & SceneManager</a></li>
+          <li><a href="./04-prefabs-and-json.html">4. Prefabs & Level JSON</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Intermediate</div>
+        <ul class="nav-list">
+          <li><a href="./05-camera2d.html">5. Camera2D (Follow, Zoom & Shake)</a></li>
+          <li><a href="./06-tilemaps.html">6. Orthogonal TileMaps</a></li>
+          <li><a href="./07-isometric-and-pathfinding.html">7. 2.5D Isometric & A*</a></li>
+          <li><a href="./08-input-controls.html">8. Keyboard, Mouse, Gamepad & Touch</a></li>
+          <li><a href="./09-collisions-and-physics.html">9. Collisions & Platformer Physics</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Advanced</div>
+        <ul class="nav-list">
+          <li><a href="./10-canvas-ui.html">10. Retained Canvas UI</a></li>
+          <li><a href="./11-dialog-and-i18n.html">11. RPG Dialog & Localization</a></li>
+          <li><a class="active" href="./12-web-audio.html">12. Web Audio & SoundMixer</a></li>
+          <li><a href="./13-lighting-and-particles.html">13. 2D Lighting & Particles</a></li>
+          <li><a href="./14-save-system.html">14. Save Slots & Migrations</a></li>
+          <li><a href="./15-cache-busting-and-updates.html">15. Cache Busting & Live Updates</a></li>
+          <li><a href="./16-visual-editor.html">16. Visual Scene Editor</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="content">
+      <span class="badge advanced">Advanced • Lesson 12</span>
+      <h1>Web Audio &amp; <code>SoundMixer</code></h1>
+      <p class="lead">Decode low-latency Web Audio buffers and mix sound effects and music independently using master, sfx, and music buses.</p>
+
+      <h2>1. Audio Buses &amp; User-Gesture Unlock</h2>
+      <p>Browsers block audio until the player clicks or presses a key. <code>SoundMixer</code> automatically unlocks the <code>AudioContext</code> on the first gesture and routes playback through independent <code>master</code>, <code>sfx</code>, and <code>music</code> gain buses.</p>
+      <pre><code>this.Sounds.addSource('coin', './assets/coin.wav');
+await this.Sounds.preload('coin');
+this.Sounds.setBusVolume('sfx', 0.8);
+await this.Sounds.play('coin', { bus: 'sfx' });</code></pre>
+      <div class="demo-box">
+        <div class="demo-header">
+          <div class="demo-title"><span class="demo-dot"></span> PoC — Live Web Audio Chime &amp; Bus Mute</div>
+          <div class="demo-controls">
+            <button type="button" class="demo-btn primary" id="btn-sfx-play">Play Coin SFX</button>
+            <button type="button" class="demo-btn" id="btn-sfx-mute">Toggle SFX Mute</button>
+          </div>
+        </div>
+        <div class="demo-canvas-wrap" id="poc-audio"></div>
+        <div class="demo-status" id="log-audio">Click "Play Coin SFX" to unlock Web Audio and play a synthesized WAV buffer!</div>
+      </div>
+      <div class="pager">
+        <a href="./11-dialog-and-i18n.html">← Previous: 11. RPG Dialog & Localization</a>
+        <a href="./13-lighting-and-particles.html">Next: 13. 2D Lighting & Particles →</a>
+      </div>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-col">
+        <h4>Maverick Game Engine™</h4>
+        <p>TypeScript 2D &amp; isometric 2.5D browser canvas game engine by <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a>.</p>
+      </div>
+      <div class="footer-col">
+        <h4>Tutorial Wiki</h4>
+        <ul>
+          <li><a href="./01-quick-start.html">1. Overview & Quick Start</a></li>
+          <li><a href="./02-elements-and-sprites.html">2. Elements & Sprites</a></li>
+          <li><a href="./03-scenes.html">3. Scenes & SceneManager</a></li>
+          <li><a href="./04-prefabs-and-json.html">4. Prefabs & Level JSON</a></li>
+          <li><a href="./05-camera2d.html">5. Camera2D (Follow, Zoom & Shake)</a></li>
+          <li><a href="./06-tilemaps.html">6. Orthogonal TileMaps</a></li>
+          <li><a href="./07-isometric-and-pathfinding.html">7. 2.5D Isometric & A*</a></li>
+          <li><a href="./08-input-controls.html">8. Keyboard, Mouse, Gamepad & Touch</a></li>
+          <li><a href="./09-collisions-and-physics.html">9. Collisions & Platformer Physics</a></li>
+          <li><a href="./10-canvas-ui.html">10. Retained Canvas UI</a></li>
+          <li><a href="./11-dialog-and-i18n.html">11. RPG Dialog & Localization</a></li>
+          <li><a href="./12-web-audio.html">12. Web Audio & SoundMixer</a></li>
+          <li><a href="./13-lighting-and-particles.html">13. 2D Lighting & Particles</a></li>
+          <li><a href="./14-save-system.html">14. Save Slots & Migrations</a></li>
+          <li><a href="./15-cache-busting-and-updates.html">15. Cache Busting & Live Updates</a></li>
+          <li><a href="./16-visual-editor.html">16. Visual Scene Editor</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Resources</h4>
+        <ul>
+          <li><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">Official Site</a></li>
+          <li><a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a></li>
+          <li><a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub Repository</a></li>
+          <li><a href="https://github.com/Morville-Studios/maverick/issues" target="_blank" rel="noopener">Issue Tracker</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.7.0 • MIT License</span>
+      <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
+    </div>
+  </footer>
+<script type="module">
+    import { Game } from './maverick.esm.js';
+    function createCoinWav() {
+      const sr = 22050, n = Math.floor(sr * 0.14), buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+      const ws = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+      ws(0,'RIFF'); v.setUint32(4,36+n*2,true); ws(8,'WAVE'); ws(12,'fmt '); v.setUint32(16,16,true); v.setUint16(20,1,true);
+      v.setUint16(22,1,true); v.setUint32(24,sr,true); v.setUint32(28,sr*2,true); v.setUint16(32,2,true); v.setUint16(34,16,true);
+      ws(36,'data'); v.setUint32(40,n*2,true);
+      for (let i = 0; i < n; i++) { const t = i / sr; v.setInt16(44 + i * 2, Math.sin(2 * Math.PI * (t < 0.06 ? 988 : 1319) * t) * Math.exp(-t * 18) * 0.35 * 32767, true); }
+      let bin = ''; new Uint8Array(buf).forEach((b) => { bin += String.fromCharCode(b); });
+      return 'data:audio/wav;base64,' + btoa(bin);
+    }
+    const logAud = document.getElementById('log-audio');
+    class AudioGame extends Game {
+      async onReady() { this.plays = 0; this.muted = false; this.Sounds.addSource('coin', createCoinWav()); await this.Sounds.preload(); }
+      onDisengaged() {}
+      onDraw() {
+        this.Viewport.clear();
+        this.Viewport.drawCircle(280, 75, 24, 'rgba(255,140,26,0.2)', '#ff8c1a', 2);
+        this.Viewport.drawText('SFX Plays: ' + this.plays + (this.muted ? ' (MUTED)' : ''), { x: 205, y: 69 }, { family: 'sans-serif', size: '14px', weight: 'bold', color: '#f8fafc' });
+      }
+    }
+    const aGame = new AudioGame({ name: 'AudPoC', viewport: { width: 560, height: 150, fps: 60, bgColor: '#070b12', showFocusIndicator: false } });
+    aGame.mount(document.getElementById('poc-audio'));
+    document.getElementById('btn-sfx-play').addEventListener('click', () => {
+      aGame.plays += 1; aGame.Sounds.play('coin', { bus: 'sfx' }).catch(() => {});
+      logAud.textContent = 'Played coin on sfx bus (total: ' + aGame.plays + ').';
+    });
+    document.getElementById('btn-sfx-mute').addEventListener('click', () => {
+      aGame.muted = !aGame.muted; aGame.Sounds.muteBus('sfx', aGame.muted);
+      logAud.textContent = 'SFX bus muted: ' + aGame.muted;
+    });
+  </script>
+</body>
+</html>

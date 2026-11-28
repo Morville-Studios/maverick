@@ -1,4 +1,13 @@
+import { appendCacheBust } from './CacheBust';
 import { GameLog } from './GameLog';
+
+/** Options for `SpriteManager.addSource`. */
+export interface SpriteSourceOptions {
+  /** Override cache-bust token for this source (`false` disables manager-level cache busting). */
+  cacheBust?: string | false;
+  /** Query parameter name for cache busting (default `'v'`). */
+  cacheBustParam?: string;
+}
 
 /** Loading lifecycle state of a registered image source. */
 export type SpriteLoadState = 'idle' | 'loading' | 'ready' | 'error';
@@ -64,6 +73,8 @@ export class SpriteManager {
   sprites: { [key: string]: SpriteConfig };
   private _logger: GameLog;
   private _loadPromises: { [key: string]: Promise<void> };
+  private _cacheBustToken: string | null = null;
+  private _cacheBustParam = 'v';
 
   /**
    * Creates an empty sprite and image source manager.
@@ -77,15 +88,30 @@ export class SpriteManager {
   }
 
   /**
+   * Configures a default cache-busting token appended to all subsequent `addSource()` URLs
+   * (e.g., `?v=1.2.0`), preventing stale CDN/browser image caches across deployments.
+   * Pass `null` to disable.
+   */
+  setCacheBust(token: string | null, paramName = 'v') {
+    this._cacheBustToken = token;
+    this._cacheBustParam = paramName;
+  }
+
+  /**
    * Registers and begins loading an image source using native `HTMLImageElement`.
    * @param id - Unique source identifier.
    * @param path - Image URL or relative asset path.
+   * @param options - Optional per-source cache-busting overrides.
    * @returns The created `SpriteSource` entry.
    */
-  addSource(id: string, path: string): SpriteSource {
+  addSource(id: string, path: string, options: SpriteSourceOptions = {}): SpriteSource {
+    const token = options.cacheBust === false ? null : (options.cacheBust ?? this._cacheBustToken);
+    const param = options.cacheBustParam ?? this._cacheBustParam;
+    const resolvedPath = appendCacheBust(path, token, param);
+
     if (typeof Image === 'undefined') {
       const source: SpriteSource = {
-        path,
+        path: resolvedPath,
         image: null,
         state: 'error',
         error: 'Image constructor is not available in this environment.',
@@ -98,7 +124,7 @@ export class SpriteManager {
 
     const image = new Image();
     const source: SpriteSource = {
-      path,
+      path: resolvedPath,
       image,
       state: 'loading',
     };
@@ -111,13 +137,13 @@ export class SpriteManager {
         resolve();
       };
       image.onerror = () => {
-        const message = `Failed to load sprite image source '${id}' from '${path}'.`;
+        const message = `Failed to load sprite image source '${id}' from '${resolvedPath}'.`;
         source.state = 'error';
         source.error = message;
         this._logger.warn(message);
         reject(new Error(message));
       };
-      image.src = path;
+      image.src = resolvedPath;
       if (image.complete && image.naturalWidth > 0) {
         source.state = 'ready';
         resolve();

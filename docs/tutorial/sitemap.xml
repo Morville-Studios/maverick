@@ -26,37 +26,62 @@
     <priority>0.85</priority>
   </url>
   <url>
-    <loc>https://maverick.morvillestudios.com/05-camera-and-tilemaps.html</loc>
+    <loc>https://maverick.morvillestudios.com/05-camera2d.html</loc>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
-    <loc>https://maverick.morvillestudios.com/06-isometric-and-pathfinding.html</loc>
+    <loc>https://maverick.morvillestudios.com/06-tilemaps.html</loc>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
-    <loc>https://maverick.morvillestudios.com/07-input-controls.html</loc>
+    <loc>https://maverick.morvillestudios.com/07-isometric-and-pathfinding.html</loc>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
-    <loc>https://maverick.morvillestudios.com/08-collisions-and-physics.html</loc>
+    <loc>https://maverick.morvillestudios.com/08-input-controls.html</loc>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
-    <loc>https://maverick.morvillestudios.com/09-ui-and-dialog.html</loc>
+    <loc>https://maverick.morvillestudios.com/09-collisions-and-physics.html</loc>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
-    <loc>https://maverick.morvillestudios.com/10-audio-lighting-and-saves.html</loc>
+    <loc>https://maverick.morvillestudios.com/10-canvas-ui.html</loc>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
-    <loc>https://maverick.morvillestudios.com/11-visual-editor.html</loc>
+    <loc>https://maverick.morvillestudios.com/11-dialog-and-i18n.html</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://maverick.morvillestudios.com/12-web-audio.html</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://maverick.morvillestudios.com/13-lighting-and-particles.html</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://maverick.morvillestudios.com/14-save-system.html</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://maverick.morvillestudios.com/15-cache-busting-and-updates.html</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.85</priority>
+  </url>
+  <url>
+    <loc>https://maverick.morvillestudios.com/16-visual-editor.html</loc>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>

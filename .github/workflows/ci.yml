@@ -42,7 +42,7 @@ jobs:
               const errors = [];
               page.on('pageerror', e => errors.push(e.message));
               page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-              for (const p of ['index.html', '01-quick-start.html', '06-isometric-and-pathfinding.html', '07-input-controls.html', '08-collisions-and-physics.html', '09-ui-and-dialog.html', '10-audio-lighting-and-saves.html', '11-visual-editor.html']) {
+              for (const p of ['index.html', '01-quick-start.html', '05-camera2d.html', '07-isometric-and-pathfinding.html', '08-input-controls.html', '12-web-audio.html', '15-cache-busting-and-updates.html', '16-visual-editor.html']) {
                 await page.goto('http://127.0.0.1:4173/' + p, { waitUntil: 'networkidle' });
               }
               await browser.close();

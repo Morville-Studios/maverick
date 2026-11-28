@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>15. Cache Busting & Live Updates — Maverick Game Engine™ | Morville Studios</title>
+  <meta name="description" content="Prevent Cloudflare Pages and CDN stale caches with AssetManifest.version, appendCacheBust, and VersionChecker." />
+  <meta name="keywords" content="Maverick Game Engine, Morville Studios, TypeScript 2D game engine, 2.5D isometric engine, HTML5 Canvas game engine" />
+  <meta name="author" content="Morville Studios" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://maverick.morvillestudios.com/15-cache-busting-and-updates.html" />
+  <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="Maverick Game Engine™" />
+  <meta property="og:title" content="15. Cache Busting & Live Updates — Maverick Game Engine™" />
+  <meta property="og:description" content="Prevent Cloudflare Pages and CDN stale caches with AssetManifest.version, appendCacheBust, and VersionChecker." />
+  <meta property="og:url" content="https://maverick.morvillestudios.com/15-cache-busting-and-updates.html" />
+  <meta property="og:image" content="https://maverick.morvillestudios.com/logo.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="15. Cache Busting & Live Updates — Maverick Game Engine™" />
+  <meta name="twitter:description" content="Prevent Cloudflare Pages and CDN stale caches with AssetManifest.version, appendCacheBust, and VersionChecker." />
+  <meta name="twitter:image" content="https://maverick.morvillestudios.com/logo.png" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "TechArticle",
+    "headline": "15. Cache Busting & Live Updates — Maverick Game Engine™",
+    "description": "Prevent Cloudflare Pages and CDN stale caches with AssetManifest.version, appendCacheBust, and VersionChecker.",
+    "url": "https://maverick.morvillestudios.com/15-cache-busting-and-updates.html",
+    "author": { "@type": "Organization", "name": "Morville Studios", "url": "https://morvillestudios.com" },
+    "publisher": { "@type": "Organization", "name": "Morville Studios", "url": "https://morvillestudios.com" }
+  }
+  </script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-link" href="./index.html" aria-label="Maverick Game Engine™ Home">
+        <img class="brand-logo" src="./logo.png" alt="Maverick Game Engine™" />
+      </a>
+      <nav class="header-nav" aria-label="Primary">
+        <a href="./index.html">Home</a>
+        <a href="./index.html#features">Features</a>
+        <a class="active" href="./01-quick-start.html">Tutorials</a>
+        <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a>
+        <a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub</a>
+        <a class="header-cta" href="./01-quick-start.html">Start Building →</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <span class="version-pill">v0.7.0 Wiki</span>
+      <div class="nav-group">
+        <div class="nav-label">Beginner</div>
+        <ul class="nav-list">
+          <li><a href="./01-quick-start.html">1. Overview & Quick Start</a></li>
+          <li><a href="./02-elements-and-sprites.html">2. Elements & Sprites</a></li>
+          <li><a href="./03-scenes.html">3. Scenes & SceneManager</a></li>
+          <li><a href="./04-prefabs-and-json.html">4. Prefabs & Level JSON</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Intermediate</div>
+        <ul class="nav-list">
+          <li><a href="./05-camera2d.html">5. Camera2D (Follow, Zoom & Shake)</a></li>
+          <li><a href="./06-tilemaps.html">6. Orthogonal TileMaps</a></li>
+          <li><a href="./07-isometric-and-pathfinding.html">7. 2.5D Isometric & A*</a></li>
+          <li><a href="./08-input-controls.html">8. Keyboard, Mouse, Gamepad & Touch</a></li>
+          <li><a href="./09-collisions-and-physics.html">9. Collisions & Platformer Physics</a></li>
+        </ul>
+      </div>
+      <div class="nav-group">
+        <div class="nav-label">Advanced</div>
+        <ul class="nav-list">
+          <li><a href="./10-canvas-ui.html">10. Retained Canvas UI</a></li>
+          <li><a href="./11-dialog-and-i18n.html">11. RPG Dialog & Localization</a></li>
+          <li><a href="./12-web-audio.html">12. Web Audio & SoundMixer</a></li>
+          <li><a href="./13-lighting-and-particles.html">13. 2D Lighting & Particles</a></li>
+          <li><a href="./14-save-system.html">14. Save Slots & Migrations</a></li>
+          <li><a class="active" href="./15-cache-busting-and-updates.html">15. Cache Busting & Live Updates</a></li>
+          <li><a href="./16-visual-editor.html">16. Visual Scene Editor</a></li>
+        </ul>
+      </div>
+    </aside>
+
+    <main class="content">
+      <span class="badge advanced">Advanced • Lesson 15</span>
+      <h1>Cache Busting &amp; Live Updates</h1>
+      <p class="lead">Prevent players from getting stuck on outdated sprites, audio, or builds cached by Cloudflare Pages or other CDNs.</p>
+
+      <h2>1. Asset URL Versioning (<code>AssetManifest.version</code> &amp; <code>setCacheBust</code>)</h2>
+      <p>Static CDNs cache images and audio aggressively. Pass <code>version</code> in <code>AssetManifest</code> (or call <code>this.Sprites.setCacheBust('1.2.0')</code> / <code>this.Sounds.setCacheBust('1.2.0')</code>) so URLs automatically resolve to <code>hero.png?v=1.2.0</code> while leaving <code>data:</code> and <code>blob:</code> URIs untouched.</p>
+      <pre><code>import { AssetManifestLoader, VersionChecker } from 'maverick';
+
+await AssetManifestLoader.load(
+  {
+    version: '1.2.0',
+    images: { hero: './assets/hero.png' }, // -> ./assets/hero.png?v=1.2.0
+    sounds: { bgm: './assets/bgm.mp3' },   // -> ./assets/bgm.mp3?v=1.2.0
+  },
+  this.Sprites,
+  this.Sounds
+);</code></pre>
+
+      <h2>2. Live Deploy Detection (<code>VersionChecker</code>)</h2>
+      <p><code>VersionChecker</code> polls a tiny <code>version.json</code> file using <code>cache: 'no-store'</code> and a fresh <code>_t=...</code> timestamp query. When a newer build is deployed, prompt the player or call <code>VersionChecker.reloadApp()</code>.</p>
+      <pre><code>const checker = new VersionChecker({
+  currentVersion: '1.2.0',
+  versionUrl: './version.json',
+  pollIntervalMs: 60_000,
+  onUpdateAvailable: (res) =&gt; {
+    console.log('Update available:', res.latestVersion);
+  },
+});
+checker.start(true);</code></pre>
+      <div class="callout">
+        <strong>Cloudflare Pages <code>_headers</code> Tip:</strong> Set <code>Cache-Control: no-cache, must-revalidate</code> for <code>/index.html</code> and <code>/version.json</code> so browsers always fetch the latest entry point while keeping versioned assets fast.
+      </div>
+      <div class="demo-box">
+        <div class="demo-header">
+          <div class="demo-title"><span class="demo-dot"></span> PoC — <code>appendCacheBust</code> &amp; <code>VersionChecker</code> Update Detection</div>
+          <div class="demo-controls">
+            <button type="button" class="demo-btn primary" id="btn-check-ver">Check for Update (Simulate 1.2.1 Deploy)</button>
+          </div>
+        </div>
+        <div class="demo-status" id="log-ver">Running build v1.2.0 | Asset URL: ./assets/hero.png?v=1.2.0</div>
+      </div>
+      <div class="pager">
+        <a href="./14-save-system.html">← Previous: 14. Save Slots & Migrations</a>
+        <a href="./16-visual-editor.html">Next: 16. Visual Scene Editor →</a>
+      </div>
+    </main>
+  </div>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-col">
+        <h4>Maverick Game Engine™</h4>
+        <p>TypeScript 2D &amp; isometric 2.5D browser canvas game engine by <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a>.</p>
+      </div>
+      <div class="footer-col">
+        <h4>Tutorial Wiki</h4>
+        <ul>
+          <li><a href="./01-quick-start.html">1. Overview & Quick Start</a></li>
+          <li><a href="./02-elements-and-sprites.html">2. Elements & Sprites</a></li>
+          <li><a href="./03-scenes.html">3. Scenes & SceneManager</a></li>
+          <li><a href="./04-prefabs-and-json.html">4. Prefabs & Level JSON</a></li>
+          <li><a href="./05-camera2d.html">5. Camera2D (Follow, Zoom & Shake)</a></li>
+          <li><a href="./06-tilemaps.html">6. Orthogonal TileMaps</a></li>
+          <li><a href="./07-isometric-and-pathfinding.html">7. 2.5D Isometric & A*</a></li>
+          <li><a href="./08-input-controls.html">8. Keyboard, Mouse, Gamepad & Touch</a></li>
+          <li><a href="./09-collisions-and-physics.html">9. Collisions & Platformer Physics</a></li>
+          <li><a href="./10-canvas-ui.html">10. Retained Canvas UI</a></li>
+          <li><a href="./11-dialog-and-i18n.html">11. RPG Dialog & Localization</a></li>
+          <li><a href="./12-web-audio.html">12. Web Audio & SoundMixer</a></li>
+          <li><a href="./13-lighting-and-particles.html">13. 2D Lighting & Particles</a></li>
+          <li><a href="./14-save-system.html">14. Save Slots & Migrations</a></li>
+          <li><a href="./15-cache-busting-and-updates.html">15. Cache Busting & Live Updates</a></li>
+          <li><a href="./16-visual-editor.html">16. Visual Scene Editor</a></li>
+        </ul>
+      </div>
+      <div class="footer-col">
+        <h4>Resources</h4>
+        <ul>
+          <li><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">Official Site</a></li>
+          <li><a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a></li>
+          <li><a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub Repository</a></li>
+          <li><a href="https://github.com/Morville-Studios/maverick/issues" target="_blank" rel="noopener">Issue Tracker</a></li>
+        </ul>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.7.0 • MIT License</span>
+      <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
+    </div>
+  </footer>
+<script type="module">
+    import { appendCacheBust, VersionChecker } from './maverick.esm.js';
+    const logVer = document.getElementById('log-ver');
+    logVer.textContent = 'Running build v1.2.0 | Asset URL: ' + appendCacheBust('./assets/hero.png', '1.2.0');
+    const checker = new VersionChecker({
+      currentVersion: '1.2.0',
+      versionUrl: './version.json',
+      fetcher: async (url) => ({
+        ok: true,
+        status: 200,
+        json: async () => ({ version: '1.2.1', requestedUrl: String(url) }),
+      }),
+    });
+    document.getElementById('btn-check-ver').addEventListener('click', async () => {
+      const res = await checker.check();
+      logVer.textContent = 'Checked ' + res.info.requestedUrl + ' -> updateAvailable=' + res.updateAvailable + ' (' + res.currentVersion + ' -> ' + res.latestVersion + ') | Next asset URL: ' + appendCacheBust('./assets/hero.png', res.latestVersion);
+    });
+  </script>
+</body>
+</html>

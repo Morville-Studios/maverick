@@ -1,8 +1,14 @@
+import { appendCacheBust } from './CacheBust';
 import { SoundMixer } from './SoundMixer';
 import { SpriteManager } from './SpriteManager';
+import { Signal } from './TimersAndTweens';
 
 /** Declarative asset manifest mapping image and audio IDs to URLs/paths. */
 export interface AssetManifest {
+  /** Optional build/asset version token appended as `?v=<version>` to prevent stale CDN caching. */
+  version?: string;
+  /** Optional query parameter name for cache busting (default `'v'`). */
+  cacheBustParam?: string;
   /** Image sources keyed by ID (`{ [id]: path }`). */
   images?: Record<string, string>;
   /** Audio sources keyed by ID (`{ [id]: path }`). */
@@ -51,9 +57,13 @@ export class AssetManifestLoader {
 
     const tasks: Promise<void>[] = [];
 
+    const sourceOptions = manifest.version
+      ? { cacheBust: manifest.version, cacheBustParam: manifest.cacheBustParam }
+      : undefined;
+
     for (let i = 0; i < imageEntries.length; i += 1) {
       const [id, path] = imageEntries[i];
-      sprites.addSource(id, path);
+      sprites.addSource(id, path, sourceOptions);
       tasks.push(
         sprites.preload(id).then(() => {
           loaded += 1;
@@ -64,7 +74,7 @@ export class AssetManifestLoader {
 
     for (let i = 0; i < soundEntries.length; i += 1) {
       const [id, path] = soundEntries[i];
-      sounds.addSource(id, path);
+      sounds.addSource(id, path, sourceOptions);
       tasks.push(
         sounds.preload(id).then(() => {
           loaded += 1;
@@ -180,5 +190,159 @@ export class SaveManager {
   /** Deletes a save slot. */
   delete(slot: string) {
     this._storage.removeItem(`${this._prefix}${slot}`);
+  }
+}
+
+/** Remote build metadata returned by a hosted `version.json` endpoint. */
+export interface VersionInfo {
+  /** Deployed semantic version or build hash (e.g. `'1.4.2'` or `'20261128-a1b2c3'`). */
+  version: string;
+  /** Optional ISO timestamp when the build was published. */
+  buildTime?: string;
+  /** Optional short summary of what changed. */
+  changelog?: string;
+  /** Optional hint indicating the game should reload immediately. */
+  forceReload?: boolean;
+  /** Additional custom metadata fields. */
+  [key: string]: unknown;
+}
+
+/** Result returned by `VersionChecker.check()`. */
+export interface AppUpdateResult {
+  /** `true` when the deployed `latestVersion` differs from `currentVersion`. */
+  updateAvailable: boolean;
+  /** Version string of the currently running client build. */
+  currentVersion: string;
+  /** Version string reported by the server/CDN endpoint. */
+  latestVersion: string;
+  /** Full parsed JSON payload from `versionUrl`. */
+  info: VersionInfo;
+}
+
+/** Configuration for `VersionChecker`. */
+export interface VersionCheckerOptions {
+  /** Running build version (e.g. `'1.0.0'`). */
+  currentVersion: string;
+  /** URL of the static version metadata file (default `'./version.json'`). */
+  versionUrl?: string;
+  /** Optional polling interval in milliseconds; omit or set `0` for manual `check()` only. */
+  pollIntervalMs?: number;
+  /** Optional callback invoked whenever an update is detected. */
+  onUpdateAvailable?: (result: AppUpdateResult) => void;
+  /** Optional custom `fetch` implementation (useful for testing or custom headers). */
+  fetcher?: typeof fetch;
+}
+
+/**
+ * Detects newly deployed game builds on CDNs (such as Cloudflare Pages) by fetching
+ * a `version.json` file with `cache: 'no-store'` and a timestamp cache-buster (`_t=...`).
+ */
+export class VersionChecker {
+  readonly currentVersion: string;
+  readonly versionUrl: string;
+  readonly pollIntervalMs: number;
+  /** Signal emitted whenever `check()` discovers a newer `version`. */
+  readonly onUpdate: Signal<AppUpdateResult> = new Signal<AppUpdateResult>();
+
+  private _fetcher: typeof fetch | null;
+  private _onUpdateAvailable?: (result: AppUpdateResult) => void;
+  private _timerId: ReturnType<typeof setInterval> | null = null;
+  private _latestResult: AppUpdateResult | null = null;
+
+  constructor(options: VersionCheckerOptions) {
+    this.currentVersion = options.currentVersion;
+    this.versionUrl = options.versionUrl ?? './version.json';
+    this.pollIntervalMs = options.pollIntervalMs ?? 0;
+    this._onUpdateAvailable = options.onUpdateAvailable;
+    this._fetcher = options.fetcher ?? (typeof fetch === 'function' ? fetch.bind(globalThis) : null);
+  }
+
+  /** Most recent update check result, or `null` if `check()` has not completed yet. */
+  get LatestResult(): AppUpdateResult | null {
+    return this._latestResult;
+  }
+
+  /**
+   * Fetches `versionUrl` bypassing browser/CDN caches and compares `info.version`
+   * against `currentVersion`.
+   */
+  async check(): Promise<AppUpdateResult> {
+    if (!this._fetcher) {
+      throw new Error('fetch API is not available in this environment.');
+    }
+
+    const requestUrl = appendCacheBust(this.versionUrl, String(Date.now()), '_t');
+    const response = await this._fetcher(requestUrl, {
+      cache: 'no-store',
+      headers: {
+        'Cache-Control': 'no-cache',
+      },
+    });
+
+    if (!response.ok) {
+      throw new Error(`Failed to check version from '${this.versionUrl}' (HTTP ${response.status}).`);
+    }
+
+    const info = (await response.json()) as VersionInfo;
+    if (!info || typeof info.version !== 'string' || info.version.length === 0) {
+      throw new Error(`Invalid version payload from '${this.versionUrl}': missing string 'version'.`);
+    }
+
+    const result: AppUpdateResult = {
+      updateAvailable: info.version !== this.currentVersion,
+      currentVersion: this.currentVersion,
+      latestVersion: info.version,
+      info,
+    };
+
+    this._latestResult = result;
+    if (result.updateAvailable) {
+      this._onUpdateAvailable?.(result);
+      this.onUpdate.emit(result);
+    }
+    return result;
+  }
+
+  /** Starts periodic polling if `pollIntervalMs > 0` (no-op if already started). */
+  start(runImmediately = false) {
+    if (runImmediately) {
+      void this.check().catch(() => {});
+    }
+    if (this.pollIntervalMs > 0 && this._timerId === null) {
+      this._timerId = setInterval(() => {
+        void this.check().catch(() => {});
+      }, this.pollIntervalMs);
+    }
+  }
+
+  /** Stops periodic polling. */
+  stop() {
+    if (this._timerId !== null) {
+      clearInterval(this._timerId);
+      this._timerId = null;
+    }
+  }
+
+  /** Stops polling and clears all `onUpdate` listeners. */
+  dispose() {
+    this.stop();
+    this.onUpdate.clear();
+  }
+
+  /**
+   * Clears browser Cache Storage entries (if available) and reloads the page to boot
+   * the newly deployed build.
+   */
+  static async reloadApp(clearCacheStorage = true): Promise<void> {
+    if (typeof window === 'undefined') return;
+    if (clearCacheStorage && 'caches' in window && window.caches) {
+      try {
+        const keys = await window.caches.keys();
+        await Promise.all(keys.map((key) => window.caches.delete(key)));
+      } catch {
+        // Ignore Cache Storage errors in restricted contexts.
+      }
+    }
+    window.location.reload();
   }
 }
