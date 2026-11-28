@@ -17,3 +17,38 @@ Use `docs/engineering/ROLES.md` for responsibility boundaries and `docs/engineer
 
 ## Authority and safety
 Follow owner-approved scope and existing rules. Obtain approval for breaking APIs, major architectural or dependency changes, publishing, destructive Git operations, production changes and paid external services. Do not expose credentials or bypass permissions. Do not install unreviewed tools. No push, release or deployment without explicit owner direction.
+
+## Engineering workflow
+
+All agents must follow the provider-independent engineering framework:
+
+- Development lifecycle: `docs/engineering/WORKFLOW.md`
+- Agent responsibilities: `docs/engineering/ROLES.md`
+- Available skills: `docs/engineering/SKILLS.md`
+- Tools and provider compatibility: `docs/engineering/TOOLS.md`
+- Specification template: `docs/engineering/templates/SPEC.md`
+- Implementation task template: `docs/engineering/templates/TASK.md`
+- Persistent task tracking: `docs/engineering/tasks/README.md`
+
+## Agent Skills
+
+The canonical Agent Skills directory is `.agents/skills/`.
+
+Before planning or implementing a task:
+
+1. Identify applicable skills using the skill inventory.
+2. Load the relevant SKILL.md files.
+3. Follow their procedures and validation requirements.
+4. Record verification results and unresolved blockers.
+
+If automatic skill discovery is unavailable, read the relevant skill files directly.
+
+## Agent collaboration
+
+When subagents are available, delegate independent tasks according to the engineering roles and workflow.
+
+When subagents are unavailable, fulfill the necessary responsibilities sequentially.
+
+Do not assume that provider-specific agents, tools, or capabilities are available.
+
+Maintain sufficient repository-based development state for another AI agent to resume work without access to previous conversations.
