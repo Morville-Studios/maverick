@@ -598,8 +598,29 @@ export abstract class Game {
     const onKeyUp = (e: KeyboardEvent) => {
       this._pressedKeys.delete(e.key);
       this._input.setKeyState(e.key, false);
+      if (e.key.length === 1) {
+        const lower = e.key.toLowerCase();
+        const upper = e.key.toUpperCase();
+        this._pressedKeys.delete(lower);
+        this._pressedKeys.delete(upper);
+        this._input.setKeyState(lower, false);
+        this._input.setKeyState(upper, false);
+      }
       if (this.onKeyUp) {
         this.onKeyUp(this.generateKeyEvent(e));
+      }
+    };
+
+    const onWindowKeyUp = (e: KeyboardEvent) => {
+      this._pressedKeys.delete(e.key);
+      this._input.setKeyState(e.key, false);
+      if (e.key.length === 1) {
+        const lower = e.key.toLowerCase();
+        const upper = e.key.toUpperCase();
+        this._pressedKeys.delete(lower);
+        this._pressedKeys.delete(upper);
+        this._input.setKeyState(lower, false);
+        this._input.setKeyState(upper, false);
       }
     };
 
@@ -656,9 +677,17 @@ export abstract class Game {
     canvas.addEventListener('touchmove', onTouchMove, { passive: false });
     canvas.addEventListener('touchend', onTouchEnd, { passive: false });
     canvas.addEventListener('touchcancel', onTouchEnd, { passive: false });
+    if (typeof window !== 'undefined') {
+      window.addEventListener('blur', onBlur);
+      window.addEventListener('keyup', onWindowKeyUp);
+    }
 
     this._cleanupListeners.push(() => {
       this._isFocused = false;
+      if (typeof window !== 'undefined') {
+        window.removeEventListener('blur', onBlur);
+        window.removeEventListener('keyup', onWindowKeyUp);
+      }
       canvas.removeEventListener('click', onClick);
       canvas.removeEventListener('contextmenu', onContextMenu);
       canvas.removeEventListener('dblclick', onDoubleClick);

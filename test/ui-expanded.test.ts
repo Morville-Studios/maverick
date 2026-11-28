@@ -79,6 +79,43 @@ test('MAV-008: UISlider, UICheckbox, and UITextInput handle pointer and keyboard
   assert.equal(submitted, 'Max');
 });
 
+test('UITextInput draws a visible caret at the end of focused text', () => {
+  const rects: Array<{ x: number; y: number; width: number; height: number; color: string }> = [];
+  const ctx = {
+    fillStyle: '',
+    strokeStyle: '',
+    lineWidth: 0,
+    save() {},
+    restore() {},
+    fillRect(x: number, y: number, width: number, height: number) {
+      rects.push({ x, y, width, height, color: this.fillStyle });
+    },
+    strokeRect() {},
+    measureText(text: string) { return { width: text.length * 8 }; },
+  };
+  const viewport = { Canvas2DContext: ctx, drawText() {} } as unknown as GameViewport;
+  const input = new UITextInput({ id: 'name-caret', bounds: { x: 52, y: 138, width: 152, height: 22 } });
+  const ui = new UIManager();
+  ui.add(input);
+  ui.setFocus(input);
+
+  input.draw(viewport);
+  assert.deepEqual(rects.at(-1), { x: 62, y: 142, width: 2, height: 14, color: '#facc15' });
+
+  input.value = 'DON';
+  input.draw(viewport);
+  assert.deepEqual(rects.at(-1), { x: 86, y: 142, width: 2, height: 14, color: '#facc15' });
+
+  input.value = 'A'.repeat(40);
+  input.draw(viewport);
+  assert.deepEqual(rects.at(-1), { x: 200, y: 142, width: 2, height: 14, color: '#facc15' });
+
+  ui.setFocus(null);
+  rects.length = 0;
+  input.draw(viewport);
+  assert.equal(rects.length, 1);
+});
+
 test('MAV-008: UIScrollView clamps scroll and clips drawing; drawNineSlice draws 9 regions', () => {
   const logger = new GameLog('ui-exp', GameLogLevels.info);
   const sprites = new SpriteManager(logger);

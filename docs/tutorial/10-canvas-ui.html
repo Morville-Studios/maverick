@@ -100,6 +100,28 @@
         <div class="demo-canvas-wrap" id="poc-ui"></div>
         <div class="demo-status" id="log-ui">Click the canvas button, drag the slider, or toggle the checkbox!</div>
       </div>
+      <h2>2. Text Input (<code>UITextInput</code>)</h2>
+      <p>A text caret is the small line showing where the next letter will appear, like a pencil tip on paper. Add a <code>UITextInput</code> to <code>game.UI</code>, then focus it to show the caret. Without a visible caret, players may not know whether the canvas is ready for typing.</p>
+      <pre><code>import { Game, UITextInput } from 'maverick';
+
+class NameGame extends Game {
+  onReady() {
+    const name = new UITextInput({
+      id: 'player-name',
+      bounds: { x: 24, y: 28, width: 300, height: 30 },
+      maxLength: 10,
+      onSubmit: (value) => console.log(value),
+    });
+    this.UI.add(name);
+    this.UI.setFocus(name);
+  }
+  onDraw() { this.Viewport.clear(); this.UI.draw(this.Viewport); }
+}</code></pre>
+      <div class="demo-box">
+        <div class="demo-header"><div class="demo-title"><span class="demo-dot"></span> PoC — Focused Canvas Text Input</div></div>
+        <div class="demo-canvas-wrap" id="poc-name"></div>
+        <div class="demo-status" id="log-name">Click the field, type a name, and press Enter. The gold caret shows the typing position.</div>
+      </div>
       <div class="pager">
         <a href="./09-collisions-and-physics.html">← Previous: 9. Collisions & Platformer Physics</a>
         <a href="./11-dialog-and-i18n.html">Next: 11. RPG Dialog & Localization →</a>
@@ -151,7 +173,7 @@
     </div>
   </footer>
 <script type="module">
-    import { Game, UIButton, UICheckbox, UIProgressBar, UISlider } from './maverick.esm.js';
+    import { Game, UIButton, UICheckbox, UIProgressBar, UISlider, UITextInput } from './maverick.esm.js';
     const logUi = document.getElementById('log-ui');
     class UiGame extends Game {
       onReady() {
@@ -166,6 +188,24 @@
       onDraw() { this.Viewport.clear(); this.UI.draw(this.Viewport); }
     }
     new UiGame({ name: 'UiPoC', viewport: { width: 520, height: 170, fps: 60, bgColor: '#070b12', showFocusIndicator: false } }).mount(document.getElementById('poc-ui'));
+    const logName = document.getElementById('log-name');
+    class NameGame extends Game {
+      onReady() {
+        const name = new UITextInput({
+          id: 'player-name',
+          bounds: { x: 24, y: 28, width: 300, height: 30 },
+          maxLength: 10,
+          ariaLabel: 'Player name',
+          onChange: (value) => { logName.textContent = 'Typing: ' + value; },
+          onSubmit: (value) => { logName.textContent = 'Saved name: ' + value; },
+        });
+        this.UI.add(name);
+        this.UI.setFocus(name);
+      }
+      onDisengaged() { this.UI.clear(); }
+      onDraw() { this.Viewport.clear(); this.UI.draw(this.Viewport); }
+    }
+    new NameGame({ name: 'NamePoC', viewport: { width: 520, height: 88, fps: 60, bgColor: '#070b12', showFocusIndicator: false } }).mount(document.getElementById('poc-name'));
   </script>
 </body>
 </html>

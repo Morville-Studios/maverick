@@ -4120,6 +4120,14 @@ var UITextInput = /** @class */ (function (_super) {
         var text = this.value || this.placeholder;
         var color = this.value ? '#f8fafc' : '#64748b';
         viewport.drawText(text, { x: this.bounds.x + 8, y: this.bounds.y + 8 }, { family: 'sans-serif', size: '14px', color: color });
+        if (this.isFocused) {
+            var textWidth = typeof ctx.measureText === 'function' ? ctx.measureText(this.value).width : this.value.length * 8;
+            var caretX = Math.min(this.bounds.x + this.bounds.width - 4, this.bounds.x + 10 + textWidth);
+            ctx.save();
+            ctx.fillStyle = '#facc15';
+            ctx.fillRect(caretX, this.bounds.y + 4, 2, Math.max(1, this.bounds.height - 8));
+            ctx.restore();
+        }
     };
     return UITextInput;
 }(UINode));
@@ -4928,8 +4936,28 @@ var Game = /** @class */ (function () {
         var onKeyUp = function (e) {
             _this._pressedKeys.delete(e.key);
             _this._input.setKeyState(e.key, false);
+            if (e.key.length === 1) {
+                var lower = e.key.toLowerCase();
+                var upper = e.key.toUpperCase();
+                _this._pressedKeys.delete(lower);
+                _this._pressedKeys.delete(upper);
+                _this._input.setKeyState(lower, false);
+                _this._input.setKeyState(upper, false);
+            }
             if (_this.onKeyUp) {
                 _this.onKeyUp(_this.generateKeyEvent(e));
+            }
+        };
+        var onWindowKeyUp = function (e) {
+            _this._pressedKeys.delete(e.key);
+            _this._input.setKeyState(e.key, false);
+            if (e.key.length === 1) {
+                var lower = e.key.toLowerCase();
+                var upper = e.key.toUpperCase();
+                _this._pressedKeys.delete(lower);
+                _this._pressedKeys.delete(upper);
+                _this._input.setKeyState(lower, false);
+                _this._input.setKeyState(upper, false);
             }
         };
         this._isFocused = typeof document !== 'undefined' && document.activeElement === canvas;
@@ -4982,8 +5010,16 @@ var Game = /** @class */ (function () {
         canvas.addEventListener('touchmove', onTouchMove, { passive: false });
         canvas.addEventListener('touchend', onTouchEnd, { passive: false });
         canvas.addEventListener('touchcancel', onTouchEnd, { passive: false });
+        if (typeof window !== 'undefined') {
+            window.addEventListener('blur', onBlur);
+            window.addEventListener('keyup', onWindowKeyUp);
+        }
         this._cleanupListeners.push(function () {
             _this._isFocused = false;
+            if (typeof window !== 'undefined') {
+                window.removeEventListener('blur', onBlur);
+                window.removeEventListener('keyup', onWindowKeyUp);
+            }
             canvas.removeEventListener('click', onClick);
             canvas.removeEventListener('contextmenu', onContextMenu);
             canvas.removeEventListener('dblclick', onDoubleClick);

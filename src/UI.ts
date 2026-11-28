@@ -732,6 +732,14 @@ export class UITextInput extends UINode {
     const text = this.value || this.placeholder;
     const color = this.value ? '#f8fafc' : '#64748b';
     viewport.drawText(text, { x: this.bounds.x + 8, y: this.bounds.y + 8 }, { family: 'sans-serif', size: '14px', color });
+    if (this.isFocused) {
+      const textWidth = typeof ctx.measureText === 'function' ? ctx.measureText(this.value).width : this.value.length * 8;
+      const caretX = Math.min(this.bounds.x + this.bounds.width - 4, this.bounds.x + 10 + textWidth);
+      ctx.save();
+      ctx.fillStyle = '#facc15';
+      ctx.fillRect(caretX, this.bounds.y + 4, 2, Math.max(1, this.bounds.height - 8));
+      ctx.restore();
+    }
   }
 }
 
