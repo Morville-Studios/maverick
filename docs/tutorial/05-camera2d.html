@@ -122,6 +122,19 @@ cam.shake(8, 0.25);</code></pre>
         <div class="demo-canvas-wrap" id="poc-cam"></div>
         <div class="demo-status" id="log-cam">Camera2D smoothly tracks the moving orb across a 1200px world.</div>
       </div>
+
+      <h2>2. Multi-Depth Backgrounds (<code>ParallaxLayer</code>)</h2>
+      <p>Pair <code>Camera2D</code> with <code>ParallaxLayer</code> to scroll distant skies slowly (<code>scrollFactorX: 0.2</code>), mountains at medium speed (<code>0.5</code>), and drifting clouds automatically via <code>autoScrollX</code>.</p>
+      <pre><code>const sky = new ParallaxLayer({ scrollFactorX: 0.2, autoScrollX: -12, tileWidth: 160, onDrawTile: ... });
+sky.update(dt);
+sky.draw(this.Viewport, this.cam);</code></pre>
+      <div class="demo-box">
+        <div class="demo-header">
+          <div class="demo-title"><span class="demo-dot"></span> PoC 2 — <code>ParallaxLayer</code> Multi-Depth Scrolling</div>
+        </div>
+        <div class="demo-canvas-wrap" id="poc-parallax"></div>
+        <div class="demo-status">Notice the distant stars/clouds drift slowly while the midground hills scroll faster!</div>
+      </div>
       <div class="pager">
         <a href="./04-prefabs-and-json.html">← Previous: 4. Prefabs & Level JSON</a>
         <a href="./06-tilemaps.html">Next: 6. Orthogonal TileMaps →</a>
@@ -168,12 +181,12 @@ cam.shake(8, 0.25);</code></pre>
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.7.0 • MIT License</span>
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.8.0 • MIT License</span>
       <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
     </div>
   </footer>
 <script type="module">
-    import { Camera2D, Game } from './maverick.esm.js';
+    import { Camera2D, Game, ParallaxLayer } from './maverick.esm.js';
     class CamGame extends Game {
       onReady() {
         this.cam = new Camera2D({
@@ -209,6 +222,40 @@ cam.shake(8, 0.25);</code></pre>
     document.getElementById('btn-cam-shake').addEventListener('click', () => cGame.cam.shake(9, 0.3));
     document.getElementById('btn-cam-zi').addEventListener('click', () => { cGame.cam.zoom = Math.min(2, cGame.cam.zoom + 0.2); });
     document.getElementById('btn-cam-zo').addEventListener('click', () => { cGame.cam.zoom = Math.max(0.6, cGame.cam.zoom - 0.2); });
+
+    // PoC 2: ParallaxLayer
+    class ParallaxGame extends Game {
+      onReady() {
+        this.cam2 = new Camera2D({ viewportWidth: 560, viewportHeight: 160, x: 280, y: 80 });
+        this.sky = new ParallaxLayer({
+          scrollFactorX: 0.2, scrollFactorY: 0, autoScrollX: -18, tileWidth: 140, tileHeight: 160,
+          onDrawTile: (ctx, x, y, w, h) => {
+            ctx.fillStyle = '#0f172a'; ctx.fillRect(x, y, w, h);
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.35)';
+            ctx.beginPath(); ctx.arc(x + 40, y + 38, 16, 0, Math.PI * 2); ctx.arc(x + 60, y + 34, 20, 0, Math.PI * 2); ctx.fill();
+          },
+        });
+        this.hills = new ParallaxLayer({
+          scrollFactorX: 0.65, scrollFactorY: 0, tileWidth: 160, tileHeight: 160,
+          onDrawTile: (ctx, x, y, w, h) => {
+            ctx.fillStyle = '#1e293b';
+            ctx.beginPath(); ctx.moveTo(x, y + h); ctx.lineTo(x + w * 0.5, y + 75); ctx.lineTo(x + w, y + h); ctx.closePath(); ctx.fill();
+          },
+        });
+      }
+      onDisengaged() {}
+      onUpdate(dt) {
+        this.cam2.x += 90 * dt;
+        this.sky.update(dt);
+        this.hills.update(dt);
+      }
+      onDraw() {
+        this.Viewport.clear();
+        this.sky.draw(this.Viewport, this.cam2);
+        this.hills.draw(this.Viewport, this.cam2);
+      }
+    }
+    new ParallaxGame({ name: 'ParPoC', viewport: { width: 560, height: 160, fps: 60, bgColor: '#070b12', showFocusIndicator: false } }).mount(document.getElementById('poc-parallax'));
   </script>
 </body>
 </html>

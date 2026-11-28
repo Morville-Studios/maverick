@@ -1,6 +1,6 @@
 {
   "name": "create-maverick",
-  "version": "0.6.0",
+  "version": "0.8.0",
   "description": "Scaffold a new Maverick Game Engine™ TypeScript 2D / 2.5D browser game",
   "bin": {
     "create-maverick": "./bin/create-maverick.js"

@@ -123,6 +123,19 @@ const move = body.step(hero, solidWalls, dt, collisions);</code></pre>
         <div class="demo-canvas-wrap" id="poc-plat"></div>
         <div class="demo-status" id="log-plat">Click canvas &amp; use A/D or Arrow Keys to walk up the orange ramp and Space to jump onto the cyan one-way ledge!</div>
       </div>
+
+      <h2>3. Top-Down Wall Sliding &amp; Knockback (<code>stepTopDown</code> + <code>applyImpulse</code>)</h2>
+      <p>For shooters, sports, and top-down action games (no gravity), use <code>body.stepTopDown(actor, solids, dt, inputVx, inputVy, cs)</code> to slide smoothly around obstacles, and <code>body.applyImpulse(vx, vy)</code> for crisp knockback or recoil.</p>
+      <div class="demo-box">
+        <div class="demo-header">
+          <div class="demo-title"><span class="demo-dot"></span> PoC 3 — Top-Down Arena (<code>stepTopDown</code> + <code>applyImpulse</code>)</div>
+          <div class="demo-controls">
+            <button type="button" class="demo-btn primary" id="td-knock">Apply Knockback Impulse</button>
+          </div>
+        </div>
+        <div class="demo-canvas-wrap" id="poc-td"></div>
+        <div class="demo-status" id="log-td">Click "Apply Knockback Impulse" to push the actor against the arena pillar with smooth wall sliding!</div>
+      </div>
       <div class="pager">
         <a href="./08-input-controls.html">← Previous: 8. Keyboard, Mouse, Gamepad & Touch</a>
         <a href="./10-canvas-ui.html">Next: 10. Retained Canvas UI →</a>
@@ -169,7 +182,7 @@ const move = body.step(hero, solidWalls, dt, collisions);</code></pre>
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.7.0 • MIT License</span>
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.8.0 • MIT License</span>
       <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
     </div>
   </footer>
@@ -275,6 +288,37 @@ const move = body.step(hero, solidWalls, dt, collisions);</code></pre>
     const pGame = new PlatGame({ name: 'PlatPoC', viewport: { width: 560, height: 220, fps: 60, bgColor: '#070b12', showPerfStats: true } });
     pGame.mount(document.getElementById('poc-plat'));
     document.getElementById('plat-jump').addEventListener('click', () => { if (pGame.onFloor) pGame.body.vy = -370; pGame.Viewport.Canvas?.focus(); });
+
+    // PoC 3: Top-Down stepTopDown + applyImpulse
+    class TopDownGame extends Game {
+      onReady() {
+        this.cs3 = new CollisionSystem(64);
+        this.body3 = new KinematicBody({ impulseDamping: 6 });
+        this.actor = new Block(this.Logger, { name: 'td_hero', pos: { x: 120, y: 75 }, zIndex: 5 }, { w: 24, h: 24, color: '#00d4ff' });
+        const ac = new CollisionSets(1, 1); ac.Active = true; ac.addBox(new CollisionBox(this.actor, { xOffset: 0, yOffset: 0, width: 24, height: 24, color: '#00d4ff' }));
+        this.actor.Config.collisions = ac;
+        const pillar = new Block(this.Logger, { name: 'pillar', pos: { x: 270, y: 40 } }, { w: 48, h: 90, color: '#475569' });
+        const pc = new CollisionSets(1, 1); pc.Active = true; pc.addBox(new CollisionBox(pillar, { xOffset: 0, yOffset: 0, width: 48, height: 90, color: '#94a3b8' }));
+        pillar.Config.collisions = pc;
+        [pillar, this.actor].forEach((e) => this.Elements.add(e));
+        this.solids3 = [pillar];
+        this.t = 0;
+      }
+      onDisengaged() {}
+      onUpdate(dt) {
+        this.t += dt;
+        const vy = Math.sin(this.t * 2) * 55;
+        this.body3.stepTopDown(this.actor, this.solids3, dt, 45, vy, this.cs3);
+        if (this.actor.Config.pos.x > 520) this.actor.Config.pos.x = 24;
+      }
+      onDraw(dt) { this.Viewport.clear(); this.Elements.redrawSorted(this, dt); }
+    }
+    const tdGame = new TopDownGame({ name: 'TopDownPoC', viewport: { width: 560, height: 170, fps: 60, bgColor: '#070b12', showFocusIndicator: false } });
+    tdGame.mount(document.getElementById('poc-td'));
+    document.getElementById('td-knock').addEventListener('click', () => {
+      tdGame.body3.applyImpulse(-260, -140);
+      document.getElementById('log-td').textContent = 'Applied impulse (-260, -140) — damping smoothly!';
+    });
   </script>
 </body>
 </html>

@@ -110,6 +110,20 @@ await this.Sounds.play('coin', { bus: 'sfx' });</code></pre>
         <div class="demo-canvas-wrap" id="poc-audio"></div>
         <div class="demo-status" id="log-audio">Click "Play Coin SFX" to unlock Web Audio and play a synthesized WAV buffer!</div>
       </div>
+
+      <h2>2. 2D Spatial Audio &amp; Music Crossfades (<code>playSpatial</code> &amp; <code>crossfadeMusic</code>)</h2>
+      <p>Use <code>this.Sounds.playSpatial(id, sourcePos, listenerPos, { maxDistance: 500 })</code> for automatic stereo panning and distance falloff, and <code>this.Sounds.crossfadeMusic(id, 1.2)</code> for smooth music transitions.</p>
+      <div class="demo-box">
+        <div class="demo-header">
+          <div class="demo-title"><span class="demo-dot"></span> PoC 2 — <code>playSpatial</code> Stereo Panning (Left / Center / Right)</div>
+          <div class="demo-controls">
+            <button type="button" class="demo-btn" id="btn-pan-l">Play Left</button>
+            <button type="button" class="demo-btn primary" id="btn-pan-c">Play Center</button>
+            <button type="button" class="demo-btn" id="btn-pan-r">Play Right</button>
+          </div>
+        </div>
+        <div class="demo-status" id="log-spatial">Click Left, Center, or Right to hear 2D stereo panning relative to the listener!</div>
+      </div>
       <div class="pager">
         <a href="./11-dialog-and-i18n.html">← Previous: 11. RPG Dialog & Localization</a>
         <a href="./13-lighting-and-particles.html">Next: 13. 2D Lighting & Particles →</a>
@@ -156,12 +170,12 @@ await this.Sounds.play('coin', { bus: 'sfx' });</code></pre>
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.7.0 • MIT License</span>
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.8.0 • MIT License</span>
       <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
     </div>
   </footer>
 <script type="module">
-    import { Game } from './maverick.esm.js';
+    import { Game, SoundMixer } from './maverick.esm.js';
     function createCoinWav() {
       const sr = 22050, n = Math.floor(sr * 0.14), buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
       const ws = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
@@ -197,6 +211,19 @@ await this.Sounds.play('coin', { bus: 'sfx' });</code></pre>
       aGame.muted = !aGame.muted; aGame.Sounds.setBusMuted('sfx', aGame.muted);
       logAud.textContent = 'SFX bus muted: ' + aGame.muted;
     });
+
+    // PoC 2: playSpatial stereo panning
+    const logSpa = document.getElementById('log-spatial');
+    const playAt = async (label, sx) => {
+      const listener = { x: 280, y: 0 };
+      const src = { x: sx, y: 0 };
+      const mix = SoundMixer.computeSpatialMix(src, listener, 500, 1);
+      await aGame.Sounds.playSpatial('coin', src, listener, { maxDistance: 500 }).catch(() => false);
+      logSpa.textContent = label + ' -> pan=' + mix.pan.toFixed(2) + ', volume=' + mix.volume.toFixed(2);
+    };
+    document.getElementById('btn-pan-l').addEventListener('click', () => playAt('Left (x=40)', 40));
+    document.getElementById('btn-pan-c').addEventListener('click', () => playAt('Center (x=280)', 280));
+    document.getElementById('btn-pan-r').addEventListener('click', () => playAt('Right (x=520)', 520));
   </script>
 </body>
 </html>

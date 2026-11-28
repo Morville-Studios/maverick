@@ -28,7 +28,7 @@ fs.writeFileSync(
         preview: 'vite preview',
       },
       dependencies: {
-        maverick: '^0.6.0',
+        maverick: '^0.8.0',
       },
       devDependencies: {
         typescript: '^5.0.4',
@@ -99,7 +99,7 @@ class StarterGame extends Game {
     this.Viewport.clear();
     const x = 320 + Math.cos(this.t * 2) * 120;
     this.Viewport.drawCircle(x, 180, 18, '#00d4ff', '#ffffff', 2);
-    this.Viewport.drawText(\`Maverick 0.6.0 (\${perf.fps} FPS)\`, { x: 20, y: 24 }, {
+    this.Viewport.drawText(\`Maverick 0.8.0 (\${perf.fps} FPS)\`, { x: 20, y: 24 }, {
       family: 'sans-serif',
       size: '16px',
       color: '#f8fafc',

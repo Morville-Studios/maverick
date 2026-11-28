@@ -126,7 +126,10 @@ class MyGame extends Game {
         <div class="demo-header">
           <div class="demo-title"><span class="demo-dot"></span> PoC — Switching Isolated Scenes (<code>title</code> ↔ <code>town</code>)</div>
           <div class="demo-controls">
-            <button type="button" class="demo-btn primary" id="btn-switch">Switch Scene (title ↔ town)</button>
+            <button type="button" class="demo-btn primary" id="btn-switch">Instant Switch</button>
+            <button type="button" class="demo-btn" id="btn-fade">Fade Transition</button>
+            <button type="button" class="demo-btn" id="btn-wipe">Wipe Transition</button>
+            <button type="button" class="demo-btn" id="btn-iris">Iris Transition</button>
           </div>
         </div>
         <div class="demo-canvas-wrap" id="poc-scenes"></div>
@@ -178,7 +181,7 @@ class MyGame extends Game {
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.7.0 • MIT License</span>
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.8.0 • MIT License</span>
       <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
     </div>
   </footer>
@@ -237,8 +240,18 @@ class MyGame extends Game {
 
     const game = new RoomGame({ name: 'SceneDemo', viewport: { width: 560, height: 220, fps: 60, bgColor: '#070b12', showPerfStats: true } });
     game.mount(document.getElementById('poc-scenes'));
+    const nextId = () => (game.Scenes.Current?.Id === 'title' ? 'town' : 'title');
     document.getElementById('btn-switch').addEventListener('click', () => {
-      game.Scenes.switchTo(game.Scenes.Current?.Id === 'title' ? 'town' : 'title', game);
+      game.Scenes.switchTo(nextId(), game);
+    });
+    document.getElementById('btn-fade').addEventListener('click', () => {
+      game.Scenes.switchTo(nextId(), game, { type: 'fade', duration: 0.45, color: '#020617' });
+    });
+    document.getElementById('btn-wipe').addEventListener('click', () => {
+      game.Scenes.switchTo(nextId(), game, { type: 'wipe', duration: 0.45, color: '#00d4ff' });
+    });
+    document.getElementById('btn-iris').addEventListener('click', () => {
+      game.Scenes.switchTo(nextId(), game, { type: 'iris', duration: 0.5, color: '#020617' });
     });
   </script>
 </body>

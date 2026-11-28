@@ -6,15 +6,14 @@
 
 It renders to an HTML `<canvas>` using an object-oriented `Game` and `GameElement` model without any UI framework dependency. The [feature inventory](docs/FEATURES.md) separates working behavior from partial APIs and planned capabilities.
 
-## Current capabilities
+## Current capabilities (`v0.8.0`)
 
-- Subclass `Game` and implement lifecycle, update, and draw callbacks.
-- Mount directly to a `<canvas>` or container `HTMLElement` via `game.mount(...)` and clean up with `game.unmount()`.
-- Register `GameElement` objects for ordered updates and drawing.
-- Load image sources natively via `SpriteManager` and draw images and text to a 2D canvas.
-- Register fonts and audio sources; play audio through a small channel pool.
-- Receive mouse click, down, and up callbacks from the mounted canvas.
-- Use basic axis aligned collision boxes directly.
+- **Core Runtime & Loop:** Subclass `Game`, mount to any `<canvas>` or container via `game.mount(...)`, and step deterministically with `game.step(dt)` or `requestAnimationFrame`.
+- **Scenes, Prefabs & Transitions:** `SceneManager` (`fade` / `wipe` / `iris` transitions), `PrefabRegistry`, and versioned `SceneSerializer`.
+- **2D & 2.5D Worlds:** `Camera2D`, `ParallaxLayer`, orthogonal & isometric `TileMap` (Tiled/LDtk import), and A* `GridPathfinder`.
+- **Genre-Agnostic Gameplay:** `StateMachine`, `ObjectPool`, `Blackboard`, `TimerManager`, `TweenManager`, `Signal<T>`, and `ParticleEmitter`.
+- **Input, Collisions & Physics:** Keyboard, mouse, gamepad, and multi-touch/virtual stick; `SpatialHash`, bitmask layers, raycasts, right-triangle slopes, `oneWay` ledges, `stepTopDown()`, and `applyImpulse()` knockback.
+- **Audio, UI, Lighting & Persistence:** Web Audio buses with `crossfadeMusic()` & `playSpatial()`, retained Canvas UI + `UIDialogBox`/`DialogRunner` + `LocalizationManager`, `Lighting2D`, `SaveManager`, `VersionChecker` CDN cache busting, and the **Visual Scene & TileMap Editor** (`tools/editor/` & [16-visual-editor.html](docs/tutorial/16-visual-editor.html)).
 
 See [project primer](docs/PROJECT.md) for the architecture and [modernization roadmap](docs/ROADMAP.md) for gaps, priorities, and acceptance criteria.
 
