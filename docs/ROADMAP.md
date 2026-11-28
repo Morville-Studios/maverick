@@ -1,6 +1,24 @@
 # Maverick Game Engine modernization roadmap
 
-Status: **proposal**, prepared from the `0.3.12` source audit on 2026-11-27. This is an ordered backlog, not a claim that capabilities exist or a commitment to dates. Each milestone should finish with a playable browser sample and a package consumer check.
+Status: **proposal**, prepared from the `0.3.12` source audit on 2026-11-27 and updated for `0.5.0` planning on 2026-11-28. This is an ordered backlog, not a claim that capabilities exist or a commitment to dates. Each milestone should finish with a playable browser sample and a package consumer check.
+
+## 0.5.0 Release Plan (Proposed)
+
+Target: turn Maverick `0.4.0` from a solid core runtime into a complete 2D/2.5D web-game toolkit with physics movement, mobile touch, standard map imports, richer UI, lifecycle polish, and live browser E2E verification.
+
+| Task ID | Work package | Scope & deliverables | Dependencies |
+| --- | --- | --- | --- |
+| [MAV-005](engineering/tasks/MAV-005.md) | 2D Kinematics & Collision Resolution | Velocity, gravity, friction, bounce, and `moveAndSlide` solid AABB wall-sliding on `CollisionSystem` / `GameElement` | `0.4.0` baseline |
+| [MAV-006](engineering/tasks/MAV-006.md) | Touch & Multi-Touch Input | `touchstart`/`touchmove`/`touchend` mapped to logical canvas coordinates, virtual D-pad/joystick helper, and action bindings in `InputManager` | `0.4.0` baseline |
+| [MAV-007](engineering/tasks/MAV-007.md) | Tiled (`.tmj`) & LDtk Importer | Parse Tiled JSON (`.tmj`) and LDtk levels into `TileMap` layers, tile palettes, and collision sets | `0.4.0` baseline |
+| [MAV-008](engineering/tasks/MAV-008.md) | Expanded Canvas UI & Accessibility | Add `UISlider`, `UICheckbox`, `UITextInput`, `UIScrollView`, nine-slice skinning, and ARIA focus hints | `0.4.0` baseline |
+| [MAV-009](engineering/tasks/MAV-009.md) | Asset Unloading, Auto-Resume & Timelines | `SpriteManager.unload()`, `SoundMixer.unload()`, configurable `visibilitychange` auto-resume, and multi-property `AnimationTimeline` | `0.4.0` baseline |
+| [MAV-010](engineering/tasks/MAV-010.md) | Browser E2E & 0.5.0 Tutorial Demos | Playwright browser E2E tests in CI + beginner-friendly live `<canvas>` tutorials in `docs/tutorial/` for all 0.5.0 features | MAV-005..MAV-009 |
+
+### Deferred to 0.6.0+ (Post-0.5.0)
+- **Visual Scene & TileMap Editor (P2.3):** Browser-based level/scene inspector, tilemap painter, and live play mode.
+- **2D Lighting & WebGL2/WebGPU Backend:** Dynamic 2D lights/shadows, blend modes, and optional GPU sprite batching.
+- **Localization (i18n) & Multiplayer:** String-table localization and WebSocket/WebRTC state-sync primitives.
 
 ## Product target
 

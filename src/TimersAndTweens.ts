@@ -95,10 +95,11 @@ export class TimerManager {
     const snapshot = [...this._timers];
     for (let i = 0; i < snapshot.length; i += 1) {
       const t = snapshot[i];
+      if (!this._timers.includes(t)) continue;
       t.remaining -= timeDelta;
       if (t.remaining <= 0) {
         if (t.repeat) {
-          while (t.remaining <= 0) {
+          while (t.remaining <= 0 && this._timers.includes(t)) {
             t.remaining += t.interval;
             t.callback();
           }
@@ -197,9 +198,11 @@ export class TweenManager {
 
     for (let i = 0; i < snapshot.length; i += 1) {
       const tw = snapshot[i];
+      if (!this._tweens.includes(tw)) continue;
       tw.elapsed = Math.min(tw.duration, tw.elapsed + timeDelta);
       const rawT = tw.elapsed / tw.duration;
       const eased = tw.easing(rawT);
+      if (!this._tweens.includes(tw)) continue;
       const keys = Object.keys(tw.endValues);
       for (let j = 0; j < keys.length; j += 1) {
         const k = keys[j];

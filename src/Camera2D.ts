@@ -182,10 +182,16 @@ export class Camera2D {
   isVisible(rect: WorldRect): boolean {
     const halfW = this.viewportWidth / (2 * this.zoom);
     const halfH = this.viewportHeight / (2 * this.zoom);
-    const viewLeft = this.x - halfW;
-    const viewRight = this.x + halfW;
-    const viewTop = this.y - halfH;
-    const viewBottom = this.y + halfH;
+    const absCos = Math.abs(Math.cos(this.rotation));
+    const absSin = Math.abs(Math.sin(this.rotation));
+    const boundHalfW = halfW * absCos + halfH * absSin;
+    const boundHalfH = halfW * absSin + halfH * absCos;
+    const cx = this.x + this._shakeOffset.x;
+    const cy = this.y + this._shakeOffset.y;
+    const viewLeft = cx - boundHalfW;
+    const viewRight = cx + boundHalfW;
+    const viewTop = cy - boundHalfH;
+    const viewBottom = cy + boundHalfH;
 
     return (
       rect.x <= viewRight &&

@@ -115,7 +115,7 @@
           <p>
             <code>Game</code> locks your game's math to a steady <strong>fixed-step clock</strong> (so gameplay speed is identical
             on every monitor), automatically scales crisp pixels for high-DPI screens (<strong>DPR scaling</strong>),
-            caps lag spikes so characters don't teleport, and cleans up every listener when you call <code>unmount()</code>.
+            caps lag spikes so characters don't teleport, and gives each run one owned scheduler so stopping or restarting cannot leave a second loop behind.
           </p>
         </div>
       </div>
@@ -129,10 +129,10 @@
         (called <strong>lifecycle hooks</strong>) at the exact right moments—just like a theater stage manager:
       </p>
       <ul>
-        <li><code>onReady()</code> — <strong>Opening night:</strong> runs once when the canvas is mounted. Load images and spawn your player here.</li>
+        <li><code>onReady()</code> — <strong>Opening night:</strong> runs whenever <code>start()</code> begins or restarts a run. Load images and spawn your player here. If it throws during <code>mount()</code>, Maverick rolls back the canvas and listeners it attached.</li>
         <li><code>onUpdate(timeDelta)</code> — <strong>Behind the scenes:</strong> runs every tick to move characters and check rules. <code>timeDelta</code> is the time passed in seconds (e.g. <code>0.0167</code>), so speed is measured in <em>pixels per second</em>, not frames.</li>
         <li><code>onDraw(timeDelta, perf)</code> — <strong>On stage:</strong> wipes the old frame (<code>Viewport.clear()</code>) and paints the new one.</li>
-        <li><code>onDisengaged()</code> — <strong>Curtain call:</strong> runs when the game is unmounted so nothing keeps running in the background.</li>
+        <li><code>onDisengaged()</code> — <strong>Curtain call:</strong> runs during <code>terminate()</code> or <code>unmount()</code>. Termination remains authoritative even if lifecycle code tries to restart the game.</li>
       </ul>
 
       <pre><code>import { Game, type SystemPerformance } from 'maverick';
@@ -170,8 +170,7 @@ if (root) {
 }</code></pre>
 
       <div class="callout">
-        <strong>Lifecycle &amp; Cleanup:</strong> Call <code>game.pause()</code> to pause/unpause simulation,
-        or <code>game.unmount()</code> to stop the loop, release DOM listeners, and remove any auto-created canvas.
+        <strong>Lifecycle &amp; Cleanup:</strong> Call <code>game.pause()</code> to pause/unpause simulation. A pause inside an update stops the rest of that frame's catch-up work while keeping timers and tweens ready to resume. Call <code>game.terminate()</code> to end the run and clear its pending timers and tweens, or <code>game.unmount()</code> to also release DOM listeners and remove any auto-created canvas.
       </div>
 
       <div class="demo-box">

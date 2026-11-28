@@ -124,10 +124,16 @@ var Camera2D = /** @class */ (function () {
     Camera2D.prototype.isVisible = function (rect) {
         var halfW = this.viewportWidth / (2 * this.zoom);
         var halfH = this.viewportHeight / (2 * this.zoom);
-        var viewLeft = this.x - halfW;
-        var viewRight = this.x + halfW;
-        var viewTop = this.y - halfH;
-        var viewBottom = this.y + halfH;
+        var absCos = Math.abs(Math.cos(this.rotation));
+        var absSin = Math.abs(Math.sin(this.rotation));
+        var boundHalfW = halfW * absCos + halfH * absSin;
+        var boundHalfH = halfW * absSin + halfH * absCos;
+        var cx = this.x + this._shakeOffset.x;
+        var cy = this.y + this._shakeOffset.y;
+        var viewLeft = cx - boundHalfW;
+        var viewRight = cx + boundHalfW;
+        var viewTop = cy - boundHalfH;
+        var viewBottom = cy + boundHalfH;
         return (rect.x <= viewRight &&
             rect.x + rect.width >= viewLeft &&
             rect.y <= viewBottom &&
@@ -287,8 +293,7 @@ var CollisionBox = /** @class */ (function () {
     Object.defineProperty(CollisionBox.prototype, "XPos", {
         /** Left edge X coordinate in world/canvas space. */
         get: function () {
-            var _a, _b;
-            return ((_b = (_a = this.element.Config.pos) === null || _a === void 0 ? void 0 : _a.x) !== null && _b !== void 0 ? _b : 0) + this.config.xOffset;
+            return this.element.getWorldPosition().x + this.config.xOffset;
         },
         enumerable: false,
         configurable: true
@@ -296,8 +301,7 @@ var CollisionBox = /** @class */ (function () {
     Object.defineProperty(CollisionBox.prototype, "X2Pos", {
         /** Right edge X coordinate in world/canvas space. */
         get: function () {
-            var _a, _b;
-            return ((_b = (_a = this.element.Config.pos) === null || _a === void 0 ? void 0 : _a.x) !== null && _b !== void 0 ? _b : 0) + this.config.xOffset + this.config.width;
+            return this.element.getWorldPosition().x + this.config.xOffset + this.config.width;
         },
         enumerable: false,
         configurable: true
@@ -305,8 +309,7 @@ var CollisionBox = /** @class */ (function () {
     Object.defineProperty(CollisionBox.prototype, "YPos", {
         /** Top edge Y coordinate in world/canvas space. */
         get: function () {
-            var _a, _b;
-            return ((_b = (_a = this.element.Config.pos) === null || _a === void 0 ? void 0 : _a.y) !== null && _b !== void 0 ? _b : 0) + this.config.yOffset;
+            return this.element.getWorldPosition().y + this.config.yOffset;
         },
         enumerable: false,
         configurable: true
@@ -314,8 +317,7 @@ var CollisionBox = /** @class */ (function () {
     Object.defineProperty(CollisionBox.prototype, "Y2Pos", {
         /** Bottom edge Y coordinate in world/canvas space. */
         get: function () {
-            var _a, _b;
-            return ((_b = (_a = this.element.Config.pos) === null || _a === void 0 ? void 0 : _a.y) !== null && _b !== void 0 ? _b : 0) + this.config.yOffset + this.config.height;
+            return this.element.getWorldPosition().y + this.config.yOffset + this.config.height;
         },
         enumerable: false,
         configurable: true
@@ -459,12 +461,22 @@ var CollisionSystem = /** @class */ (function () {
     function CollisionSystem(cellSize) {
         if (cellSize === void 0) { cellSize = 64; }
         this._activePairs = new Map();
+        this._instanceIds = new WeakMap();
+        this._nextId = 1;
         this._spatial = new SpatialHash(cellSize);
     }
+    CollisionSystem.prototype.getElementId = function (el) {
+        var id = this._instanceIds.get(el);
+        if (id === undefined) {
+            id = this._nextId++;
+            this._instanceIds.set(el, id);
+        }
+        return id;
+    };
     CollisionSystem.prototype.pairKey = function (a, b) {
-        return a.Config.name < b.Config.name
-            ? "".concat(a.Config.name, "\0").concat(b.Config.name)
-            : "".concat(b.Config.name, "\0").concat(a.Config.name);
+        var idA = this.getElementId(a);
+        var idB = this.getElementId(b);
+        return idA < idB ? "".concat(idA, "\0").concat(idB) : "".concat(idB, "\0").concat(idA);
     };
     /**
      * Evaluates all active `elements` and dispatches `onCollisionEnter`, `onCollisionStay`,
@@ -1176,12 +1188,14 @@ var GameElementManager = /** @class */ (function () {
      * @throws Error if an element with the same name is already registered.
      */
     GameElementManager.prototype.add = function (e) {
+        var _this = this;
         var name = e.Config.name;
         if (this._elements[name]) {
             throw new Error("Element '".concat(name, "' already exists"));
         }
         this._elements[name] = e;
         this._elementIndex.push(e);
+        e.setWorldPositionResolver(function (el) { return _this.getWorldPosition(el); });
         this._logger.debug("Added GameElement '".concat(name, "' to manager."));
     };
     /**
@@ -1214,11 +1228,15 @@ var GameElementManager = /** @class */ (function () {
         }
         delete this._elements[name];
         this._elementIndex = this._elementIndex.filter(function (el) { return el !== existing; });
+        existing.setWorldPositionResolver(null);
         this._logger.debug("Removed GameElement '".concat(name, "' from manager."));
         return true;
     };
     /** Removes all registered elements. */
     GameElementManager.prototype.clear = function () {
+        for (var i = 0; i < this._elementIndex.length; i += 1) {
+            this._elementIndex[i].setWorldPositionResolver(null);
+        }
         this._elements = {};
         this._elementIndex = [];
         this._logger.debug('Cleared all GameElements from manager.');
@@ -1824,6 +1842,17 @@ var SoundMixer = /** @class */ (function () {
             c.stop();
             c.mute();
         }
+        if (this.audioCtx && typeof this.audioCtx.suspend === 'function' && this.audioCtx.state === 'running') {
+            void this.audioCtx.suspend().catch(function () { });
+        }
+    };
+    /** Stops all audio and closes the underlying Web Audio `AudioContext`, if open. */
+    SoundMixer.prototype.dispose = function () {
+        this.stopAll();
+        if (this.audioCtx && typeof this.audioCtx.close === 'function' && this.audioCtx.state !== 'closed') {
+            void this.audioCtx.close().catch(function () { });
+        }
+        this.audioCtx = null;
     };
     return SoundMixer;
 }());
@@ -2034,6 +2063,7 @@ var SceneManager = /** @class */ (function () {
     function SceneManager(logger) {
         this._scenes = {};
         this._current = null;
+        this._activeGame = null;
         this._logger = logger;
     }
     Object.defineProperty(SceneManager.prototype, "Current", {
@@ -2072,16 +2102,22 @@ var SceneManager = /** @class */ (function () {
         return this._scenes[id];
     };
     /**
-     * Removes a registered scene by `id` (clears `Current` if it was active).
+     * Removes a registered scene by `id` (calls `onExit` and clears `Current` if it was active).
      * @param id - Scene identifier.
+     * @param game - Optional `Game` instance passed to `onExit` if `id` is currently active.
      */
-    SceneManager.prototype.remove = function (id) {
+    SceneManager.prototype.remove = function (id, game) {
         var _a;
         if (!this._scenes[id]) {
             return false;
         }
         if (((_a = this._current) === null || _a === void 0 ? void 0 : _a.Id) === id) {
+            var exitGame = game !== null && game !== void 0 ? game : this._activeGame;
+            if (exitGame) {
+                this._current.onExit(exitGame);
+            }
             this._current = null;
+            this._activeGame = null;
         }
         delete this._scenes[id];
         return true;
@@ -2097,6 +2133,7 @@ var SceneManager = /** @class */ (function () {
             this._current.onExit(game);
         }
         this._current = next;
+        this._activeGame = game;
         this._current.onEnter(game);
         this._logger.info("Switched to Scene '".concat(id, "'."));
         return next;
@@ -2197,10 +2234,12 @@ var TimerManager = /** @class */ (function () {
         var snapshot = __spreadArray([], this._timers, true);
         for (var i = 0; i < snapshot.length; i += 1) {
             var t = snapshot[i];
+            if (!this._timers.includes(t))
+                continue;
             t.remaining -= timeDelta;
             if (t.remaining <= 0) {
                 if (t.repeat) {
-                    while (t.remaining <= 0) {
+                    while (t.remaining <= 0 && this._timers.includes(t)) {
                         t.remaining += t.interval;
                         t.callback();
                     }
@@ -2279,9 +2318,13 @@ var TweenManager = /** @class */ (function () {
         var snapshot = __spreadArray([], this._tweens, true);
         for (var i = 0; i < snapshot.length; i += 1) {
             var tw = snapshot[i];
+            if (!this._tweens.includes(tw))
+                continue;
             tw.elapsed = Math.min(tw.duration, tw.elapsed + timeDelta);
             var rawT = tw.elapsed / tw.duration;
             var eased = tw.easing(rawT);
+            if (!this._tweens.includes(tw))
+                continue;
             var keys = Object.keys(tw.endValues);
             for (var j = 0; j < keys.length; j += 1) {
                 var k = keys[j];
@@ -2723,6 +2766,7 @@ var Game = /** @class */ (function () {
         this._frameCounter = 0;
         this._fpsElapsed = 0;
         this._measuredFps = 0;
+        this._loopGeneration = 0;
     }
     Object.defineProperty(Game.prototype, "IsLoopActive", {
         /** Returns true when a loop timer/animation frame is active. */
@@ -2769,15 +2813,24 @@ var Game = /** @class */ (function () {
         this._mountedCanvas = canvas;
         this._viewport.attachCanvas(canvas);
         this.bindCanvasEvents(canvas);
-        this.start();
+        try {
+            this.start();
+        }
+        catch (error) {
+            this.cleanupMountResources();
+            throw error;
+        }
         return canvas;
     };
     /**
      * Unmounts the game from its canvas, removes DOM listeners, stops the loop, and detaches owned canvas elements.
      */
     Game.prototype.unmount = function () {
-        var _a;
         this.terminate();
+        this.cleanupMountResources();
+    };
+    Game.prototype.cleanupMountResources = function () {
+        var _a;
         for (var _i = 0, _b = this._cleanupListeners.splice(0); _i < _b.length; _i++) {
             var cleanup = _b[_i];
             cleanup();
@@ -2794,13 +2847,33 @@ var Game = /** @class */ (function () {
     /** Starts or restarts the game loop */
     Game.prototype.start = function () {
         this._logger.info('Game is starting...');
+        this._isPaused = true;
+        this._isRunning = false;
         this.stopLoop();
+        this._timers.clear();
+        this._tweens.clear();
         this._accumulator = 0;
         this._frameCounter = 0;
         this._fpsElapsed = 0;
         this._measuredFps = 0;
         this.attachVisibilityListener();
-        this.onReady();
+        var startupGeneration = this._loopGeneration;
+        try {
+            this.onReady();
+        }
+        catch (error) {
+            if (this._cleanupVisibility) {
+                this._cleanupVisibility();
+                this._cleanupVisibility = null;
+            }
+            this._timers.clear();
+            this._tweens.clear();
+            this.stopLoop();
+            throw error;
+        }
+        if (startupGeneration !== this._loopGeneration) {
+            return;
+        }
         this._isPaused = false;
         this._isRunning = true;
         this.startGameLoop();
@@ -2813,9 +2886,22 @@ var Game = /** @class */ (function () {
     };
     /** Terminate the game and stop the game loop */
     Game.prototype.terminate = function () {
+        this._logger.info('Game is terminating...');
+        this.cleanupRunResources(true);
+        var terminatedGeneration = this._loopGeneration;
+        try {
+            this.onDisengaged();
+        }
+        finally {
+            // Termination is authoritative even if the hook starts another run.
+            var lifecycleReentered = this._loopGeneration !== terminatedGeneration || this._isRunning || !this._isPaused;
+            this.cleanupRunResources(lifecycleReentered);
+        }
+        this._logger.info('Game is terminated!');
+    };
+    Game.prototype.cleanupRunResources = function (stopAudio) {
         this._isPaused = true;
         this._isRunning = false;
-        this._logger.info('Game is terminating...');
         this.stopLoop();
         if (this._cleanupVisibility) {
             this._cleanupVisibility();
@@ -2823,9 +2909,11 @@ var Game = /** @class */ (function () {
         }
         this._pressedKeys.clear();
         this._input.clearAll();
-        this._sounds.stopAll();
-        this.onDisengaged();
-        this._logger.info('Game is terminated!');
+        this._timers.clear();
+        this._tweens.clear();
+        if (stopAudio) {
+            this._sounds.stopAll();
+        }
     };
     /**
      * Advances simulation using a fixed timestep accumulator and draws once.
@@ -2837,19 +2925,29 @@ var Game = /** @class */ (function () {
         if (this._isPaused) {
             return 0;
         }
+        var runGeneration = this._loopGeneration;
         var targetFps = Math.max(1, (_a = this._viewport.Config.fps) !== null && _a !== void 0 ? _a : 60);
         var fixedStep = 1 / targetFps;
         var clampedDelta = Math.min(Math.max(0, deltaSeconds), MAX_FRAME_DELTA_SECONDS);
         this._accumulator += clampedDelta;
         var steps = 0;
         while (this._accumulator >= fixedStep && steps < MAX_SUBSTEPS_PER_FRAME) {
+            this._accumulator -= fixedStep;
             this._input.pollGamepads();
             this._input.update();
             this._timers.update(fixedStep);
+            if (this.isStepInterrupted(runGeneration)) {
+                return steps;
+            }
             this._tweens.update(fixedStep);
+            if (this.isStepInterrupted(runGeneration)) {
+                return steps;
+            }
             this.onUpdate(fixedStep);
-            this._accumulator -= fixedStep;
             steps += 1;
+            if (this.isStepInterrupted(runGeneration)) {
+                return steps;
+            }
         }
         if (steps === MAX_SUBSTEPS_PER_FRAME && this._accumulator >= fixedStep) {
             this._accumulator = 0;
@@ -2866,6 +2964,9 @@ var Game = /** @class */ (function () {
             frameMax: targetFps,
             fps: this._measuredFps || targetFps,
         };
+        if (this.isStepInterrupted(runGeneration)) {
+            return steps;
+        }
         this.onDraw(clampedDelta, perf);
         if (this._viewport.Config.showPerfStats && this._viewport.Canvas) {
             this._viewport.drawText("FPS: ".concat(perf.fps, " (").concat(perf.frameCurrent, "/").concat(perf.frameMax, ")"), { x: 8, y: 8 }, { family: 'monospace', size: '12px', color: '#0f0' });
@@ -3171,10 +3272,11 @@ var Game = /** @class */ (function () {
         ctx.restore();
     };
     Game.prototype.stopLoop = function () {
+        this._loopGeneration += 1;
         if (this._rafId !== null && typeof cancelAnimationFrame === 'function') {
             cancelAnimationFrame(this._rafId);
-            this._rafId = null;
         }
+        this._rafId = null;
         if (this._timeoutId !== null) {
             clearTimeout(this._timeoutId);
             this._timeoutId = null;
@@ -3182,14 +3284,20 @@ var Game = /** @class */ (function () {
     };
     Game.prototype.startGameLoop = function () {
         var _this = this;
+        var generation = ++this._loopGeneration;
         var previousTimestamp = typeof performance !== 'undefined' ? performance.now() : Date.now();
         var tick = function (now) {
-            if (!_this._isRunning) {
+            if (!_this._isRunning || generation !== _this._loopGeneration) {
                 return;
             }
+            _this._rafId = null;
+            _this._timeoutId = null;
             var deltaSeconds = (now - previousTimestamp) / 1000;
             previousTimestamp = now;
             _this.step(deltaSeconds);
+            if (!_this._isRunning || generation !== _this._loopGeneration) {
+                return;
+            }
             if (typeof requestAnimationFrame === 'function') {
                 _this._rafId = requestAnimationFrame(tick);
             }
@@ -3203,6 +3311,9 @@ var Game = /** @class */ (function () {
         else {
             this._timeoutId = setTimeout(function () { return tick(Date.now()); }, 16);
         }
+    };
+    Game.prototype.isStepInterrupted = function (generation) {
+        return this._isPaused || !this._isRunning || generation !== this._loopGeneration;
     };
     /** Optional hook invoked when the canvas is clicked. */
     Game.prototype.onMouseClick = function (e) { };
@@ -3256,6 +3367,7 @@ var GameElement = /** @class */ (function () {
         if (config === void 0) { config = generateConfig(); }
         if (state === void 0) { state = {}; }
         var _a;
+        this._worldPosResolver = null;
         this._logger = logger;
         this._config = generateConfig(config);
         this._config.collisions = (_a = config.collisions) !== null && _a !== void 0 ? _a : new CollisionSets();
@@ -3268,6 +3380,21 @@ var GameElement = /** @class */ (function () {
         enumerable: false,
         configurable: true
     });
+    /** Sets or clears the owning manager's world-position resolver (used internally by `GameElementManager`). */
+    GameElement.prototype.setWorldPositionResolver = function (resolver) {
+        this._worldPosResolver = resolver;
+    };
+    /** Returns the element's resolved world `(x, y)` position, composing any `parent` offsets when managed. */
+    GameElement.prototype.getWorldPosition = function () {
+        var _a, _b, _c, _d;
+        if (this._config.parent && this._worldPosResolver) {
+            return this._worldPosResolver(this);
+        }
+        return {
+            x: (_b = (_a = this._config.pos) === null || _a === void 0 ? void 0 : _a.x) !== null && _b !== void 0 ? _b : 0,
+            y: (_d = (_c = this._config.pos) === null || _c === void 0 ? void 0 : _c.y) !== null && _d !== void 0 ? _d : 0,
+        };
+    };
     Object.defineProperty(GameElement.prototype, "State", {
         /** Mutable per-element state dictionary. */
         get: function () { return this.state; },
@@ -3744,11 +3871,11 @@ var SceneSerializer = /** @class */ (function () {
     SceneSerializer.serialize = function (scene) {
         return __assign(__assign({ version: SCENE_SCHEMA_VERSION, id: scene.Id, depthSort: Boolean(scene.Config.depthSort) }, (scene.Config.metadata ? { metadata: scene.Config.metadata } : {})), { elements: scene.Elements.All.map(function (el) {
                 var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m;
-                return (__assign(__assign(__assign({ name: el.Config.name, type: (_a = el.Config.type) !== null && _a !== void 0 ? _a : 'default' }, (el.Config.parent ? { parent: el.Config.parent } : {})), (el.Config.sprite ? { sprite: el.Config.sprite } : {})), { pos: { x: (_c = (_b = el.Config.pos) === null || _b === void 0 ? void 0 : _b.x) !== null && _c !== void 0 ? _c : 0, y: (_e = (_d = el.Config.pos) === null || _d === void 0 ? void 0 : _d.y) !== null && _e !== void 0 ? _e : 0 }, size: {
+                return (__assign(__assign(__assign(__assign(__assign(__assign(__assign(__assign({ name: el.Config.name, type: (_a = el.Config.type) !== null && _a !== void 0 ? _a : 'default' }, (el.Config.parent ? { parent: el.Config.parent } : {})), (el.Config.sprite ? { sprite: el.Config.sprite } : {})), { pos: { x: (_c = (_b = el.Config.pos) === null || _b === void 0 ? void 0 : _b.x) !== null && _c !== void 0 ? _c : 0, y: (_e = (_d = el.Config.pos) === null || _d === void 0 ? void 0 : _d.y) !== null && _e !== void 0 ? _e : 0 }, size: {
                         width: (_g = (_f = el.Config.size) === null || _f === void 0 ? void 0 : _f.width) !== null && _g !== void 0 ? _g : 10,
                         height: (_j = (_h = el.Config.size) === null || _h === void 0 ? void 0 : _h.height) !== null && _j !== void 0 ? _j : 10,
                         scale: (_l = (_k = el.Config.size) === null || _k === void 0 ? void 0 : _k.scale) !== null && _l !== void 0 ? _l : 1,
-                    }, zIndex: (_m = el.Config.zIndex) !== null && _m !== void 0 ? _m : 0, state: __assign({}, el.State) }));
+                    } }), (el.Config.rotation !== undefined && el.Config.rotation !== 0 ? { rotation: el.Config.rotation } : {})), (el.Config.flipX ? { flipX: true } : {})), (el.Config.flipY ? { flipY: true } : {})), (el.Config.alpha !== undefined && el.Config.alpha !== 1 ? { alpha: el.Config.alpha } : {})), { zIndex: (_m = el.Config.zIndex) !== null && _m !== void 0 ? _m : 0, state: __assign({}, el.State) }));
             }) });
     };
     /**
@@ -3793,15 +3920,7 @@ var SceneSerializer = /** @class */ (function () {
         });
         for (var _i = 0, _b = migrated.elements; _i < _b.length; _i++) {
             var item = _b[_i];
-            var config = {
-                name: item.name,
-                type: item.type,
-                parent: item.parent,
-                sprite: item.sprite,
-                pos: { x: item.pos.x, y: item.pos.y },
-                size: { width: item.size.width, height: item.size.height, scale: item.size.scale },
-                zIndex: item.zIndex,
-            };
+            var config = __assign(__assign(__assign(__assign(__assign({ name: item.name, type: item.type, parent: item.parent, sprite: item.sprite, pos: { x: item.pos.x, y: item.pos.y }, size: { width: item.size.width, height: item.size.height, scale: item.size.scale } }, (item.rotation !== undefined ? { rotation: item.rotation } : {})), (item.flipX !== undefined ? { flipX: item.flipX } : {})), (item.flipY !== undefined ? { flipY: item.flipY } : {})), (item.alpha !== undefined ? { alpha: item.alpha } : {})), { zIndex: item.zIndex });
             var el = prefabs.create(item.type, logger, config, (_a = item.state) !== null && _a !== void 0 ? _a : {});
             scene.Elements.add(el);
         }
@@ -4069,24 +4188,26 @@ var TileMap = /** @class */ (function () {
     TileMap.prototype.drawTileToContext = function (ctx, tileId, dx, dy, sprites) {
         var _a, _b;
         if (tileId === null || tileId === 0 || tileId === '') {
-            return;
+            return true;
         }
         var spriteKey = (_a = this._config.tilePalette[String(tileId)]) !== null && _a !== void 0 ? _a : String(tileId);
         if (sprites.hasSprite(spriteKey)) {
             var sprite = sprites.getSprite(spriteKey);
-            var img = sprites.getSource(sprite.source);
-            if (img) {
+            var img_1 = sprites.getSource(sprite.source);
+            if (img_1) {
                 var _c = sprite.spriteCoordinates, sx = _c.x, sy = _c.y, sw = _c.width, sh = _c.height;
                 var scale = (_b = sprite.scale) !== null && _b !== void 0 ? _b : 1;
-                ctx.drawImage(img, sx, sy, sw, sh, dx + sprite.renderOffset.x, dy + sprite.renderOffset.y, sw * scale, sh * scale);
+                ctx.drawImage(img_1, sx, sy, sw, sh, dx + sprite.renderOffset.x, dy + sprite.renderOffset.y, sw * scale, sh * scale);
+                return true;
             }
+            return false;
         }
-        else {
-            var img = sprites.getSource(spriteKey);
-            if (img) {
-                ctx.drawImage(img, dx, dy, this._config.tileWidth, this._config.tileHeight);
-            }
+        var img = sprites.getSource(spriteKey);
+        if (img) {
+            ctx.drawImage(img, dx, dy, this._config.tileWidth, this._config.tileHeight);
+            return true;
         }
+        return false;
     };
     TileMap.prototype.drawDirect = function (ctx, layer, sprites, camera) {
         for (var row = 0; row < this._config.rows; row += 1) {
@@ -4096,16 +4217,17 @@ var TileMap = /** @class */ (function () {
                     continue;
                 }
                 var pos = this.tileToWorld(col, row);
+                var drawX = this._config.orientation === 'isometric' ? pos.x - this._config.tileWidth / 2 : pos.x;
                 if (camera &&
                     !camera.isVisible({
-                        x: pos.x,
+                        x: drawX,
                         y: pos.y,
                         width: this._config.tileWidth,
                         height: this._config.tileHeight,
                     })) {
                     continue;
                 }
-                this.drawTileToContext(ctx, tileId, pos.x, pos.y, sprites);
+                this.drawTileToContext(ctx, tileId, drawX, pos.y, sprites);
             }
         }
     };
@@ -4130,6 +4252,7 @@ var TileMap = /** @class */ (function () {
                     chunkCanvas.width = chunkPixelW;
                     chunkCanvas.height = chunkPixelH;
                     var chunkCtx = chunkCanvas.getContext('2d');
+                    var allSpritesReady = true;
                     if (chunkCtx) {
                         chunkCtx.clearRect(0, 0, chunkPixelW, chunkPixelH);
                         var startCol = cx * cs;
@@ -4139,12 +4262,16 @@ var TileMap = /** @class */ (function () {
                         for (var r = startRow; r < endRow; r += 1) {
                             for (var c = startCol; c < endCol; c += 1) {
                                 var tileId = layer.data[r * this._config.columns + c];
-                                this.drawTileToContext(chunkCtx, tileId, (c - startCol) * this._config.tileWidth, (r - startRow) * this._config.tileHeight, sprites);
+                                var drawn = this.drawTileToContext(chunkCtx, tileId, (c - startCol) * this._config.tileWidth, (r - startRow) * this._config.tileHeight, sprites);
+                                if (!drawn)
+                                    allSpritesReady = false;
                             }
                         }
                     }
-                    this._chunkCache.set(key, chunkCanvas);
-                    this._dirtyChunks.delete(key);
+                    if (allSpritesReady) {
+                        this._chunkCache.set(key, chunkCanvas);
+                        this._dirtyChunks.delete(key);
+                    }
                 }
                 ctx.drawImage(chunkCanvas, worldX, worldY);
             }

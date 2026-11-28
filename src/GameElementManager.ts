@@ -30,6 +30,7 @@ export class GameElementManager {
     }
     this._elements[name] = e;
     this._elementIndex.push(e);
+    e.setWorldPositionResolver((el) => this.getWorldPosition(el));
     this._logger.debug(`Added GameElement '${name}' to manager.`);
   }
 
@@ -65,12 +66,16 @@ export class GameElementManager {
     }
     delete this._elements[name];
     this._elementIndex = this._elementIndex.filter((el) => el !== existing);
+    existing.setWorldPositionResolver(null);
     this._logger.debug(`Removed GameElement '${name}' from manager.`);
     return true;
   }
 
   /** Removes all registered elements. */
   clear() {
+    for (let i = 0; i < this._elementIndex.length; i += 1) {
+      this._elementIndex[i].setWorldPositionResolver(null);
+    }
     this._elements = {};
     this._elementIndex = [];
     this._logger.debug('Cleared all GameElements from manager.');

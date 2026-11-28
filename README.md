@@ -55,7 +55,7 @@ if (container) {
 }
 ```
 
-`timeDelta` is elapsed seconds between executed updates. The loop aims for the configured FPS, but its current `setInterval` scheduler does not guarantee a fixed simulation step. `Game` also constructs browser audio objects immediately, so instantiate it in a browser environment.
+`timeDelta` is measured in seconds. Maverick runs updates at a fixed step derived from the configured FPS, bounds catch-up after a long frame, and draws once after the completed updates. Pausing during an update stops the remaining catch-up work for that frame. `terminate()` ends the active scheduler and clears pending game timers and tweens, so a later `start()` begins a fresh run. If `onReady()` throws during `mount()`, Maverick removes the listeners and any canvas it created before rethrowing the error.
 
 ## Development map
 

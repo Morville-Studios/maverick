@@ -69,6 +69,7 @@ export abstract class GameElement {
   private _logger: GameLog;
   private _config: GameElementConfig;
   private state: { [key: string]: any };
+  private _worldPosResolver: ((el: GameElement) => { x: number; y: number }) | null = null;
 
   /**
    * Creates a `GameElement` with isolated `pos`, `size`, `collisions`, and `state`.
@@ -86,6 +87,22 @@ export abstract class GameElement {
 
   /** Element configuration including position, size, sprite, collisions, and hierarchy metadata. */
   get Config() { return this._config; }
+
+  /** Sets or clears the owning manager's world-position resolver (used internally by `GameElementManager`). */
+  setWorldPositionResolver(resolver: ((el: GameElement) => { x: number; y: number }) | null) {
+    this._worldPosResolver = resolver;
+  }
+
+  /** Returns the element's resolved world `(x, y)` position, composing any `parent` offsets when managed. */
+  getWorldPosition(): { x: number; y: number } {
+    if (this._config.parent && this._worldPosResolver) {
+      return this._worldPosResolver(this);
+    }
+    return {
+      x: this._config.pos?.x ?? 0,
+      y: this._config.pos?.y ?? 0,
+    };
+  }
 
   /** Mutable per-element state dictionary. */
   get State() { return this.state; }

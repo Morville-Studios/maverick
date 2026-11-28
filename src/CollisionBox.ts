@@ -66,21 +66,21 @@ export class CollisionBox {
 
   /** Left edge X coordinate in world/canvas space. */
   get XPos() {
-    return (this.element.Config.pos?.x ?? 0) + this.config.xOffset;
+    return this.element.getWorldPosition().x + this.config.xOffset;
   }
 
   /** Right edge X coordinate in world/canvas space. */
   get X2Pos() {
-    return (this.element.Config.pos?.x ?? 0) + this.config.xOffset + this.config.width;
+    return this.element.getWorldPosition().x + this.config.xOffset + this.config.width;
   }
 
   /** Top edge Y coordinate in world/canvas space. */
   get YPos() {
-    return (this.element.Config.pos?.y ?? 0) + this.config.yOffset;
+    return this.element.getWorldPosition().y + this.config.yOffset;
   }
 
   /** Bottom edge Y coordinate in world/canvas space. */
   get Y2Pos() {
-    return (this.element.Config.pos?.y ?? 0) + this.config.yOffset + this.config.height;
+    return this.element.getWorldPosition().y + this.config.yOffset + this.config.height;
   }
 }

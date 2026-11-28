@@ -6,6 +6,7 @@ import { Scene } from './Scene';
 export class SceneManager {
   private _scenes: { [id: string]: Scene } = {};
   private _current: Scene | null = null;
+  private _activeGame: Game | null = null;
   private _logger: GameLog;
 
   /**
@@ -52,15 +53,21 @@ export class SceneManager {
   }
 
   /**
-   * Removes a registered scene by `id` (clears `Current` if it was active).
+   * Removes a registered scene by `id` (calls `onExit` and clears `Current` if it was active).
    * @param id - Scene identifier.
+   * @param game - Optional `Game` instance passed to `onExit` if `id` is currently active.
    */
-  remove(id: string): boolean {
+  remove(id: string, game?: Game): boolean {
     if (!this._scenes[id]) {
       return false;
     }
     if (this._current?.Id === id) {
+      const exitGame = game ?? this._activeGame;
+      if (exitGame) {
+        this._current.onExit(exitGame);
+      }
       this._current = null;
+      this._activeGame = null;
     }
     delete this._scenes[id];
     return true;
@@ -77,6 +84,7 @@ export class SceneManager {
       this._current.onExit(game);
     }
     this._current = next;
+    this._activeGame = game;
     this._current.onEnter(game);
     this._logger.info(`Switched to Scene '${id}'.`);
     return next;

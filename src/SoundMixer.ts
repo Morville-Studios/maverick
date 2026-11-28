@@ -344,5 +344,17 @@ export class SoundMixer {
       c.stop();
       c.mute();
     }
+    if (this.audioCtx && typeof this.audioCtx.suspend === 'function' && this.audioCtx.state === 'running') {
+      void this.audioCtx.suspend().catch(() => {});
+    }
+  }
+
+  /** Stops all audio and closes the underlying Web Audio `AudioContext`, if open. */
+  dispose() {
+    this.stopAll();
+    if (this.audioCtx && typeof this.audioCtx.close === 'function' && this.audioCtx.state !== 'closed') {
+      void this.audioCtx.close().catch(() => {});
+    }
+    this.audioCtx = null;
   }
 }

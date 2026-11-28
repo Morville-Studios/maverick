@@ -81,15 +81,26 @@ export class SpatialHash {
 export class CollisionSystem {
   private _spatial: SpatialHash;
   private _activePairs: Map<string, [GameElement, GameElement]> = new Map();
+  private _instanceIds: WeakMap<GameElement, number> = new WeakMap();
+  private _nextId = 1;
 
   constructor(cellSize = 64) {
     this._spatial = new SpatialHash(cellSize);
   }
 
+  private getElementId(el: GameElement): number {
+    let id = this._instanceIds.get(el);
+    if (id === undefined) {
+      id = this._nextId++;
+      this._instanceIds.set(el, id);
+    }
+    return id;
+  }
+
   private pairKey(a: GameElement, b: GameElement): string {
-    return a.Config.name < b.Config.name
-      ? `${a.Config.name}\0${b.Config.name}`
-      : `${b.Config.name}\0${a.Config.name}`;
+    const idA = this.getElementId(a);
+    const idB = this.getElementId(b);
+    return idA < idB ? `${idA}\0${idB}` : `${idB}\0${idA}`;
   }
 
   /**

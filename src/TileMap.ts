@@ -189,9 +189,9 @@ export class TileMap {
     dx: number,
     dy: number,
     sprites: SpriteManager
-  ) {
+  ): boolean {
     if (tileId === null || tileId === 0 || tileId === '') {
-      return;
+      return true;
     }
     const spriteKey = this._config.tilePalette[String(tileId)] ?? String(tileId);
     if (sprites.hasSprite(spriteKey)) {
@@ -201,13 +201,16 @@ export class TileMap {
         const { x: sx, y: sy, width: sw, height: sh } = sprite.spriteCoordinates;
         const scale = sprite.scale ?? 1;
         ctx.drawImage(img, sx, sy, sw, sh, dx + sprite.renderOffset.x, dy + sprite.renderOffset.y, sw * scale, sh * scale);
+        return true;
       }
-    } else {
-      const img = sprites.getSource(spriteKey);
-      if (img) {
-        ctx.drawImage(img, dx, dy, this._config.tileWidth, this._config.tileHeight);
-      }
+      return false;
     }
+    const img = sprites.getSource(spriteKey);
+    if (img) {
+      ctx.drawImage(img, dx, dy, this._config.tileWidth, this._config.tileHeight);
+      return true;
+    }
+    return false;
   }
 
   private drawDirect(
@@ -223,10 +226,11 @@ export class TileMap {
           continue;
         }
         const pos = this.tileToWorld(col, row);
+        const drawX = this._config.orientation === 'isometric' ? pos.x - this._config.tileWidth / 2 : pos.x;
         if (
           camera &&
           !camera.isVisible({
-            x: pos.x,
+            x: drawX,
             y: pos.y,
             width: this._config.tileWidth,
             height: this._config.tileHeight,
@@ -234,7 +238,7 @@ export class TileMap {
         ) {
           continue;
         }
-        this.drawTileToContext(ctx, tileId, pos.x, pos.y, sprites);
+        this.drawTileToContext(ctx, tileId, drawX, pos.y, sprites);
       }
     }
   }
@@ -269,6 +273,7 @@ export class TileMap {
           chunkCanvas.width = chunkPixelW;
           chunkCanvas.height = chunkPixelH;
           const chunkCtx = chunkCanvas.getContext('2d');
+          let allSpritesReady = true;
           if (chunkCtx) {
             chunkCtx.clearRect(0, 0, chunkPixelW, chunkPixelH);
             const startCol = cx * cs;
@@ -278,18 +283,21 @@ export class TileMap {
             for (let r = startRow; r < endRow; r += 1) {
               for (let c = startCol; c < endCol; c += 1) {
                 const tileId = layer.data[r * this._config.columns + c];
-                this.drawTileToContext(
+                const drawn = this.drawTileToContext(
                   chunkCtx,
                   tileId,
                   (c - startCol) * this._config.tileWidth,
                   (r - startRow) * this._config.tileHeight,
                   sprites
                 );
+                if (!drawn) allSpritesReady = false;
               }
             }
           }
-          this._chunkCache.set(key, chunkCanvas);
-          this._dirtyChunks.delete(key);
+          if (allSpritesReady) {
+            this._chunkCache.set(key, chunkCanvas);
+            this._dirtyChunks.delete(key);
+          }
         }
 
         ctx.drawImage(chunkCanvas, worldX, worldY);

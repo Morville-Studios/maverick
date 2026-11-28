@@ -19,6 +19,14 @@ export interface SerializedElement {
   pos: { x: number; y: number };
   /** Logical dimensions and scale. */
   size: { width: number; height: number; scale: number };
+  /** Clockwise rotation in radians. */
+  rotation?: number;
+  /** Horizontal sprite flip. */
+  flipX?: boolean;
+  /** Vertical sprite flip. */
+  flipY?: boolean;
+  /** Opacity in `0..1`. */
+  alpha?: number;
   /** Explicit draw layer order. */
   zIndex: number;
   /** Serializable per-element state dictionary. */
@@ -90,6 +98,10 @@ export class SceneSerializer {
           height: el.Config.size?.height ?? 10,
           scale: el.Config.size?.scale ?? 1,
         },
+        ...(el.Config.rotation !== undefined && el.Config.rotation !== 0 ? { rotation: el.Config.rotation } : {}),
+        ...(el.Config.flipX ? { flipX: true } : {}),
+        ...(el.Config.flipY ? { flipY: true } : {}),
+        ...(el.Config.alpha !== undefined && el.Config.alpha !== 1 ? { alpha: el.Config.alpha } : {}),
         zIndex: el.Config.zIndex ?? 0,
         state: { ...el.State },
       })),
@@ -154,6 +166,10 @@ export class SceneSerializer {
         sprite: item.sprite,
         pos: { x: item.pos.x, y: item.pos.y },
         size: { width: item.size.width, height: item.size.height, scale: item.size.scale },
+        ...(item.rotation !== undefined ? { rotation: item.rotation } : {}),
+        ...(item.flipX !== undefined ? { flipX: item.flipX } : {}),
+        ...(item.flipY !== undefined ? { flipY: item.flipY } : {}),
+        ...(item.alpha !== undefined ? { alpha: item.alpha } : {}),
         zIndex: item.zIndex,
       };
       const el = prefabs.create(item.type, logger, config, item.state ?? {});

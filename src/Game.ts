@@ -119,6 +119,7 @@ export abstract class Game {
   private _fpsElapsed: number;
   private _measuredFps: number;
   private _isRunning: boolean;
+  private _loopGeneration: number;
   private _isFocused = false;
   /** Random numeric identifier assigned to this game instance for log/DOM scoping. */
   instanceID: number;
@@ -157,6 +158,7 @@ export abstract class Game {
     this._frameCounter = 0;
     this._fpsElapsed = 0;
     this._measuredFps = 0;
+    this._loopGeneration = 0;
   }
 
   /** Event that fires when the game is mounted/started and game loop is about to start */
@@ -207,7 +209,12 @@ export abstract class Game {
     this._mountedCanvas = canvas;
     this._viewport.attachCanvas(canvas);
     this.bindCanvasEvents(canvas);
-    this.start();
+    try {
+      this.start();
+    } catch (error) {
+      this.cleanupMountResources();
+      throw error;
+    }
     return canvas;
   }
 
@@ -216,6 +223,10 @@ export abstract class Game {
    */
   unmount() {
     this.terminate();
+    this.cleanupMountResources();
+  }
+
+  private cleanupMountResources() {
     for (const cleanup of this._cleanupListeners.splice(0)) {
       cleanup();
     }
@@ -232,13 +243,32 @@ export abstract class Game {
   /** Starts or restarts the game loop */
   start() {
     this._logger.info('Game is starting...');
+    this._isPaused = true;
+    this._isRunning = false;
     this.stopLoop();
+    this._timers.clear();
+    this._tweens.clear();
     this._accumulator = 0;
     this._frameCounter = 0;
     this._fpsElapsed = 0;
     this._measuredFps = 0;
     this.attachVisibilityListener();
-    this.onReady();
+    const startupGeneration = this._loopGeneration;
+    try {
+      this.onReady();
+    } catch (error) {
+      if (this._cleanupVisibility) {
+        this._cleanupVisibility();
+        this._cleanupVisibility = null;
+      }
+      this._timers.clear();
+      this._tweens.clear();
+      this.stopLoop();
+      throw error;
+    }
+    if (startupGeneration !== this._loopGeneration) {
+      return;
+    }
     this._isPaused = false;
     this._isRunning = true;
     this.startGameLoop();
@@ -253,9 +283,23 @@ export abstract class Game {
 
   /** Terminate the game and stop the game loop */
   terminate() {
+    this._logger.info('Game is terminating...');
+    this.cleanupRunResources(true);
+    const terminatedGeneration = this._loopGeneration;
+    try {
+      this.onDisengaged();
+    } finally {
+      // Termination is authoritative even if the hook starts another run.
+      const lifecycleReentered =
+        this._loopGeneration !== terminatedGeneration || this._isRunning || !this._isPaused;
+      this.cleanupRunResources(lifecycleReentered);
+    }
+    this._logger.info('Game is terminated!');
+  }
+
+  private cleanupRunResources(stopAudio: boolean) {
     this._isPaused = true;
     this._isRunning = false;
-    this._logger.info('Game is terminating...');
     this.stopLoop();
     if (this._cleanupVisibility) {
       this._cleanupVisibility();
@@ -263,9 +307,11 @@ export abstract class Game {
     }
     this._pressedKeys.clear();
     this._input.clearAll();
-    this._sounds.stopAll();
-    this.onDisengaged();
-    this._logger.info('Game is terminated!');
+    this._timers.clear();
+    this._tweens.clear();
+    if (stopAudio) {
+      this._sounds.stopAll();
+    }
   }
 
   /**
@@ -277,6 +323,7 @@ export abstract class Game {
     if (this._isPaused) {
       return 0;
     }
+    const runGeneration = this._loopGeneration;
     const targetFps = Math.max(1, this._viewport.Config.fps ?? 60);
     const fixedStep = 1 / targetFps;
     const clampedDelta = Math.min(Math.max(0, deltaSeconds), MAX_FRAME_DELTA_SECONDS);
@@ -284,13 +331,22 @@ export abstract class Game {
     this._accumulator += clampedDelta;
     let steps = 0;
     while (this._accumulator >= fixedStep && steps < MAX_SUBSTEPS_PER_FRAME) {
+      this._accumulator -= fixedStep;
       this._input.pollGamepads();
       this._input.update();
       this._timers.update(fixedStep);
+      if (this.isStepInterrupted(runGeneration)) {
+        return steps;
+      }
       this._tweens.update(fixedStep);
+      if (this.isStepInterrupted(runGeneration)) {
+        return steps;
+      }
       this.onUpdate(fixedStep);
-      this._accumulator -= fixedStep;
       steps += 1;
+      if (this.isStepInterrupted(runGeneration)) {
+        return steps;
+      }
     }
     if (steps === MAX_SUBSTEPS_PER_FRAME && this._accumulator >= fixedStep) {
       this._accumulator = 0;
@@ -309,6 +365,10 @@ export abstract class Game {
       frameMax: targetFps,
       fps: this._measuredFps || targetFps,
     };
+
+    if (this.isStepInterrupted(runGeneration)) {
+      return steps;
+    }
 
     this.onDraw(clampedDelta, perf);
 
@@ -594,10 +654,11 @@ export abstract class Game {
   }
 
   private stopLoop() {
+    this._loopGeneration += 1;
     if (this._rafId !== null && typeof cancelAnimationFrame === 'function') {
       cancelAnimationFrame(this._rafId);
-      this._rafId = null;
     }
+    this._rafId = null;
     if (this._timeoutId !== null) {
       clearTimeout(this._timeoutId);
       this._timeoutId = null;
@@ -605,16 +666,22 @@ export abstract class Game {
   }
 
   private startGameLoop() {
+    const generation = ++this._loopGeneration;
     let previousTimestamp = typeof performance !== 'undefined' ? performance.now() : Date.now();
 
     const tick = (now: number) => {
-      if (!this._isRunning) {
+      if (!this._isRunning || generation !== this._loopGeneration) {
         return;
       }
+      this._rafId = null;
+      this._timeoutId = null;
       const deltaSeconds = (now - previousTimestamp) / 1000;
       previousTimestamp = now;
       this.step(deltaSeconds);
 
+      if (!this._isRunning || generation !== this._loopGeneration) {
+        return;
+      }
       if (typeof requestAnimationFrame === 'function') {
         this._rafId = requestAnimationFrame(tick);
       } else {
@@ -627,6 +694,10 @@ export abstract class Game {
     } else {
       this._timeoutId = setTimeout(() => tick(Date.now()), 16);
     }
+  }
+
+  private isStepInterrupted(generation: number): boolean {
+    return this._isPaused || !this._isRunning || generation !== this._loopGeneration;
   }
 
   /** Optional hook invoked when the canvas is clicked. */
