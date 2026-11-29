@@ -7,6 +7,9 @@
     "test:coverage": "tsc -p tsconfig.test.json && node --test --experimental-test-coverage .tmp-test/test/*.test.js",
     "typecheck": "tsc --noEmit --emitDeclarationOnly false",
     "build": "rollup -c --bundleConfigAsCjs",
+    "build:circus": "npm run build && npm run sync:circus-bundle",
+    "check:circus-bundle": "node examples/circus/test/bundle-parity.mjs --check",
+    "sync:circus-bundle": "node examples/circus/test/bundle-parity.mjs --sync",
     "prepare": "node -e \"try{if(require('fs').existsSync('.git'))require('child_process').execSync('git config core.hooksPath .githooks',{stdio:'ignore'})}catch{}\"",
     "demo1": "npx http-server examples/circus -p 4176 -c-1"
   },

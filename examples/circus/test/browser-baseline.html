@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <base href="../" />
+  <title>Circus browser baseline</title>
+  <style>
+    body { margin: 0; background: #090d16; color: #f8fafc; font: 14px monospace; }
+    #root { width: 512px; height: 480px; }
+    #root canvas { width: 100%; height: 100%; image-rendering: pixelated; }
+    #result { white-space: pre-wrap; padding: 8px; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <pre id="result">Running Circus browser baseline…</pre>
+  <script type="module">
+    import { CircusGame } from './src/main.js';
+
+    const checks = [];
+    const failures = [];
+    const check = (condition, label) => {
+      checks.push(label);
+      if (!condition) failures.push(label);
+    };
+    const key = (canvas, type, value) => canvas.dispatchEvent(new KeyboardEvent(type, { key: value, bubbles: true }));
+    const frame = (game) => {
+      game.Scenes.draw(game, 1 / 60);
+      const canvas = game.Viewport.Canvas;
+      check(Boolean(canvas && canvas.width > 0 && canvas.height > 0), `canvas available for ${game.Scenes.Current?.Id}`);
+      return canvas;
+    };
+    const brightSpringPixels = (game) => {
+      const ctx = game.Viewport.Canvas2DContext;
+      const dpr = game.Viewport.DevicePixelRatio;
+      const data = ctx.getImageData(240 * dpr, 152 * dpr, 16 * dpr, 16 * dpr).data;
+      let count = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] > 170 && data[i + 1] > 100 && data[i + 2] < 110 && data[i + 3] > 200) count += 1;
+      }
+      return count;
+    };
+
+    try {
+      const game = new CircusGame();
+      await game.initialize();
+      const canvas = game.mount(document.getElementById('root'));
+      game.pause();
+      check(game.Scenes.Current?.Id === 'title', 'title scene entered after asset preload');
+      frame(game);
+
+      for (let stageNumber = 1; stageNumber <= 5; stageNumber += 1) {
+        game.Scenes.switchTo(`stage${stageNumber}`, game);
+        check(game.Scenes.Current?.Id === `stage${stageNumber}`, `stage ${stageNumber} entered`);
+        frame(game);
+        check(game.Scenes.Current.player != null, `stage ${stageNumber} owns a player`);
+        if (stageNumber === 1) {
+          const stage = game.Scenes.Current;
+          stage.handleRunUpdate(1 / 60, stage.player);
+          check(stage.anim.CurrentFrame === 'perf_0', 'lion remains on idle frame');
+          const before = stage.player.x;
+          key(canvas, 'keydown', 'ArrowRight');
+          stage.handleRunUpdate(1 / 60, stage.player);
+          key(canvas, 'keyup', 'ArrowRight');
+          check(stage.player.x > before && stage.anim.CurrentClipId === 'run', 'right input moves lion and resumes run clip');
+          stage.crowdAnim.update(0.5);
+          check(stage.crowdAnim.CurrentFrame === 'crowd_1', 'loaded crowd advances to second frame');
+        }
+        if (stageNumber === 4) check(brightSpringPixels(game) > 0, 'gold spring is visible over the crowd');
+      }
+
+      game.store.set('score', 123);
+      game.store.set('lives', 0);
+      game.Scenes.switchTo('gameover', game);
+      const over = game.Scenes.Current;
+      check(over.enteringName && over.nameInput.isFocused, 'Top 10 name input receives focus');
+      for (const letter of 'DON') key(canvas, 'keydown', letter);
+      check(over.nameInput.value === 'DON', 'name input accepts keyboard text');
+      frame(game);
+      const ctx = game.Viewport.Canvas2DContext;
+      ctx.font = 'normal normal normal 14px sans-serif';
+      const caretX = Math.floor(52 + 10 + ctx.measureText('DON').width);
+      const dpr = game.Viewport.DevicePixelRatio;
+      const caret = ctx.getImageData((caretX + 1) * dpr, 149 * dpr, 1, 1).data;
+      check(caret[0] > 200 && caret[1] > 150 && caret[2] < 80, 'focused text caret renders in gold');
+      key(canvas, 'keydown', 'Enter');
+      check(game.getTop10().some((entry) => entry.name === 'DON' && entry.score === 123), 'Top 10 name and score saved');
+      game.Scenes.update(game, 0.4);
+      check(game.Scenes.Current?.Id === 'title', 'score submission returns to title');
+
+      game.Sounds.unlock = async () => {};
+      await game.restartRun();
+      game.Scenes.update(game, 0.4);
+      check(game.Scenes.Current?.Id === 'stage1' && game.store.get('score') === 0 && game.store.get('lives') === 3, 'restart begins a fresh Stage 1 run');
+      game.unmount();
+    } catch (error) {
+      failures.push(`${error.stack || error}`);
+    }
+
+    window.__circusBrowserResult = { passed: failures.length === 0, checks, failures };
+    const result = document.getElementById('result');
+    result.textContent = `${failures.length ? 'FAIL' : 'PASS'}: ${checks.length} checks\n${failures.join('\n')}`;
+    result.dataset.status = failures.length ? 'fail' : 'pass';
+  </script>
+</body>
+</html>

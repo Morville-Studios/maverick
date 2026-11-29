@@ -53,6 +53,8 @@ In Stage 1, the lion holds its idle pose until Charlie moves left or right; the 
 
 Sprite provenance and the stage visual check page are described in [ART.md](ART.md).
 
+For engine developers, [Circus lessons and the proposed OOP project workflow](../../docs/SPEC-CIRCUS-ENGINE-WORKFLOW.md) separates reusable engine facilities from game-specific rules and gives acceptance criteria for the next improvements.
+
 ## Maverick `0.8.0` Features Used
 
 - `SceneManager` (fade and iris transitions across `title`, five stages, and `gameover`)
