@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "projectId": "kungfu",
+  "resources": [
+    { "kind": "scene", "id": "title", "script": "src/content/scenes/TitleScene.ts", "export": "TitleScene" },
+    { "kind": "scene", "id": "fight", "script": "src/content/scenes/FightScene.ts", "export": "FightScene" },
+    { "kind": "scene", "id": "gameover", "script": "src/content/scenes/GameOverScene.ts", "export": "GameOverScene" },
+    { "kind": "object", "id": "fighter", "script": "src/content/objects/FighterElement.ts", "export": "FighterElement" },
+    { "kind": "object", "id": "projectile", "script": "src/content/objects/ProjectileElement.ts", "export": "ProjectileElement" },
+    { "kind": "spritesheet", "id": "lee", "asset": "src/content/spritesheets/lee.png" },
+    { "kind": "spritesheet", "id": "wang", "asset": "src/content/spritesheets/wang.png" },
+    { "kind": "spritesheet", "id": "tao", "asset": "src/content/spritesheets/tao.png" },
+    { "kind": "spritesheet", "id": "chen", "asset": "src/content/spritesheets/chen.png" },
+    { "kind": "spritesheet", "id": "lang", "asset": "src/content/spritesheets/lang.png" },
+    { "kind": "spritesheet", "id": "mu", "asset": "src/content/spritesheets/mu.png" },
+    { "kind": "spritesheet", "id": "bonus-objects", "asset": "src/content/spritesheets/bonus_objects.png" },
+    { "kind": "spritesheet", "id": "title", "asset": "src/content/spritesheets/title.png" },
+    { "kind": "spritesheet", "id": "arena1", "asset": "src/content/spritesheets/arena1.png" },
+    { "kind": "spritesheet", "id": "arena2", "asset": "src/content/spritesheets/arena2.png" },
+    { "kind": "spritesheet", "id": "bonus", "asset": "src/content/spritesheets/bonus.png" },
+    { "kind": "sound", "id": "bgm-fight", "asset": "src/content/audio/bgm-fight.wav" },
+    { "kind": "sound", "id": "bgm-title", "asset": "src/content/audio/bgm-title.wav" },
+    { "kind": "sound", "id": "sfx-attack", "asset": "src/content/audio/sfx-attack.wav" },
+    { "kind": "sound", "id": "sfx-bonus", "asset": "src/content/audio/sfx-bonus.wav" },
+    { "kind": "sound", "id": "sfx-bonus-hit", "asset": "src/content/audio/sfx-bonus-hit.wav" },
+    { "kind": "sound", "id": "sfx-hit", "asset": "src/content/audio/sfx-hit.wav" },
+    { "kind": "sound", "id": "sfx-hurt", "asset": "src/content/audio/sfx-hurt.wav" },
+    { "kind": "sound", "id": "sfx-jump", "asset": "src/content/audio/sfx-jump.wav" },
+    { "kind": "sound", "id": "sfx-ko", "asset": "src/content/audio/sfx-ko.wav" },
+    { "kind": "sound", "id": "sfx-pause", "asset": "src/content/audio/sfx-pause.wav" },
+    { "kind": "sound", "id": "sfx-win", "asset": "src/content/audio/sfx-win.wav" }
+  ]
+}

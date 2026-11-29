@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yie Ar Kung-Fu — Maverick Engine Showcase</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px;
+      background: radial-gradient(circle at top, #1f1215, #070b12 65%);
+      color: #f8fafc; font-family: system-ui, -apple-system, sans-serif;
+    }
+    .cabinet {
+      width: 100%; max-width: 560px; background: #0f172a; border: 2px solid #334155;
+      border-radius: 14px; padding: 16px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+    }
+    #game-root {
+      width: 100%; aspect-ratio: 256 / 240; background: #000000;
+      border: 2px solid #f59e0b; border-radius: 8px; overflow: hidden;
+    }
+    #game-root canvas {
+      width: 100% !important; height: 100% !important; display: block; image-rendering: pixelated;
+    }
+    .status {
+      margin-top: 10px; padding: 8px 10px; border-radius: 8px; background: #070b12;
+      border: 1px solid #1e293b; font-family: monospace; font-size: 12px; color: #94a3b8;
+    }
+    .legend {
+      margin-top: 10px; font-size: 12px; color: #cbd5e1;
+      display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    }
+    .tribute {
+      margin-top: 10px; padding-top: 10px; border-top: 1px solid #1e293b;
+      font-size: 11px; line-height: 1.45; color: #94a3b8; text-align: center;
+    }
+    .tribute strong { color: #fde047; }
+    code { background: #1e293b; padding: 1px 5px; border-radius: 4px; color: #38bdf8; }
+  </style>
+</head>
+<body>
+  <div class="cabinet">
+    <div id="game-root"></div>
+    <div class="status" id="status">Loading sprites and audio...</div>
+    <div class="legend">
+      <span>Move/Jump/Crouch: <code>←/→/↑/↓</code> or <code>WASD</code></span>
+      <span>Kick (A): <code>Z</code> / <code>K</code></span>
+      <span>Punch (B): <code>X</code> / <code>J</code></span>
+      <span>Level: <code>Tab</code></span>
+      <span>Start/Pause: <code>Enter</code> / <code>Space</code></span>
+    </div>
+    <div class="tribute">
+      A Maverick Engine recreation prototype of <strong>Yie Ar Kung-Fu</strong> (original by <strong>Konami</strong>), built from the ROM study in <code>examples/kungfu-concept/</code>.
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

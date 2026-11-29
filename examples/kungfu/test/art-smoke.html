@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kung Fu fight art smoke</title>
+  <style>
+    body { margin: 0; background: #090813; display: grid; place-items: center; min-height: 100vh; }
+    #game-root { width: 768px; height: 720px; image-rendering: auto; }
+    canvas { width: 100% !important; height: 100% !important; }
+  </style>
+</head>
+<body>
+  <div id="game-root"></div>
+  <output id="status">Loading</output>
+  <script type="module">
+    import { KungFuGame } from '../src/game/KungFuGame.ts';
+    import { FIGHTER_SCALE, GROUND_Y } from '../src/content/systems/constants.ts';
+    const status = document.getElementById('status');
+    try {
+      const game = new KungFuGame();
+      await game.initialize();
+      const params = new URLSearchParams(location.search);
+      const opponent = Number(params.get('opponent'));
+      if (Number.isInteger(opponent) && opponent >= 0 && opponent <= 4) game.getRun().opponentIndex = opponent;
+      game.mount(document.getElementById('game-root')).focus();
+      game.Scenes.switchTo('fight', game);
+      game.step(1 / 60);
+      const scene = game.Scenes.Current;
+      if (params.get('effect') === 'projectile' && scene) {
+        const p = scene.getSimulation().projectile;
+        p.active = true;
+        p.kind = opponent === 3 ? 'shuriken' : 'fireball';
+        p.x = 144;
+        p.y = GROUND_Y - 24 * FIGHTER_SCALE;
+        p.vx = -2;
+        scene.onDraw();
+      } else if (params.get('effect') === 'chain' && scene) {
+        const sim = scene.getSimulation();
+        sim.chainLength = 42;
+        sim.opponent.pose = 3;
+        scene.syncElements();
+        scene.onDraw();
+      } else if (params.get('effect') === 'staff' && scene) {
+        scene.getSimulation().opponent.pose = 4;
+        scene.syncElements();
+        scene.onDraw();
+      }
+      status.textContent = game.Scenes.Current?.Id === 'fight' ? 'Fight ready' : 'Fight not ready';
+    } catch (error) {
+      status.textContent = `Failed: ${error instanceof Error ? error.message : String(error)}`;
+    }
+  </script>
+</body>
+</html>

@@ -18,6 +18,7 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: npm
       - run: npm ci
+      - run: npm ci --prefix examples/kungfu
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
@@ -34,8 +35,10 @@ jobs:
         run: |
           npx --yes http-server docs/tutorial -p 4173 -a 127.0.0.1 -c-1 --silent &
           SERVER_PID=$!
-          npx --yes playwright@latest install chromium
-          node -e "
+          trap "kill $SERVER_PID || true" EXIT
+          npm install --no-save --prefix /tmp/pw playwright
+          /tmp/pw/node_modules/.bin/playwright install chromium
+          NODE_PATH=/tmp/pw/node_modules node -e "
             const { chromium } = require('playwright');
             (async () => {
               const browser = await chromium.launch();
@@ -50,4 +53,3 @@ jobs:
               if (errors.length) { console.error(errors); process.exit(1); }
             })();
           "
-          kill $SERVER_PID || true

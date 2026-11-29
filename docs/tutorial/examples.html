@@ -4,8 +4,8 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Example Demos — Maverick Game Engine™ | Morville Studios</title>
-  <meta name="description" content="Explore playable browser game demos built with Maverick Game Engine™, including Circus Charlie (5-stage arcade tribute) and Basic Bouncer." />
-  <meta name="keywords" content="Maverick Game Engine, Morville Studios, Circus Charlie demo, HTML5 Canvas game examples, TypeScript 2D game engine" />
+  <meta name="description" content="Explore playable browser game demos built with Maverick Game Engine™, including Circus Charlie, Yie Ar Kung-Fu, and Basic Bouncer." />
+  <meta name="keywords" content="Maverick Game Engine, Morville Studios, Circus Charlie demo, Yie Ar Kung-Fu demo, HTML5 Canvas game examples, TypeScript 2D game engine" />
   <meta name="author" content="Morville Studios" />
   <link rel="icon" type="image/png" href="./logo.png" />
   <link rel="stylesheet" href="./styles.css" />
@@ -194,6 +194,39 @@
       </div>
     </article>
 
+    <article class="showcase-card" id="kungfu">
+      <a class="showcase-thumb" href="./examples/kungfu/index.html" aria-label="Try Yie Ar Kung-Fu Demo">
+        <img src="./examples/kungfu/preview.png" alt="Yie Ar Kung-Fu — Lee vs Wang gameplay screenshot" />
+      </a>
+      <div class="showcase-body">
+        <h2>
+          Yie Ar Kung-Fu
+          <span class="demo-badge">Martial Arts Arcade Tribute</span>
+        </h2>
+        <p class="demo-desc">
+          A browser-based tribute to the classic <strong>Yie Ar Kung-Fu</strong> (original game by <strong>Konami</strong>),
+          built with Maverick's TypeScript managed project format, fixed-step combat rules, and authentic ROM-decoded APU audio.
+        </p>
+        <ul class="demo-details">
+          <li><strong>5 Opponents + Bonus Stage:</strong> Battle Wang, Tao, Chen, Lang, and Mu across escalating loops with a mid-run target-breaking bonus stage.</li>
+          <li><strong>Deterministic Fixed-Step Combat:</strong> Hitstop impact freeze, projectile deflection, high/low attacks, corner-escape dashes, and loop damage scaling.</li>
+          <li><strong>4× High-DPI Canvas &amp; Top-10 Saves:</strong> Crisp <code>dpr: 4</code> sprites, <code>SoundMixer</code> music/SFX buses with pause muting, and <code>SaveManager</code> Top-10 leaderboard.</li>
+        </ul>
+        <div class="demo-tags">
+          <span class="demo-tag">SceneManager</span>
+          <span class="demo-tag">GameViewport</span>
+          <span class="demo-tag">AssetManifestLoader</span>
+          <span class="demo-tag">SaveManager</span>
+          <span class="demo-tag">SoundMixer</span>
+          <span class="demo-tag">UITextInput</span>
+        </div>
+        <div class="demo-actions">
+          <a class="btn btn-primary" href="./examples/kungfu/index.html">Try It →</a>
+          <a class="btn btn-secondary" href="./12-web-audio.html">Read Web Audio Guide</a>
+        </div>
+      </div>
+    </article>
+
     <article class="showcase-card" id="basic">
       <div class="showcase-code-preview">
         <div class="code-card-bar">
@@ -266,6 +299,7 @@ class Bouncer extends GameElement {
         <ul>
           <li><a href="./examples.html">All Interactive Examples</a></li>
           <li><a href="./examples/circus/index.html">Circus Charlie (5-Stage Arcade)</a></li>
+          <li><a href="./examples/kungfu/index.html">Yie Ar Kung-Fu (Martial Arts Arcade)</a></li>
           <li><a href="./examples/basic/index.html">Basic Bouncer Starter</a></li>
           <li><a href="./editor/index.html">Visual Scene &amp; TileMap Editor</a></li>
         </ul>

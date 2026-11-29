@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Kung Fu sprite alignment</title>
+  <style>body { margin: 0; background: #10121a; color: white; font: 14px sans-serif; } canvas { display: block; }</style>
+</head>
+<body>
+  <canvas id="gallery" width="1200" height="1450"></canvas>
+  <output id="status">Loading sprites</output>
+  <script type="module">
+    import { KungFuGame } from '../src/game/KungFuGame.ts';
+    import { FIGHTER_SCALE } from '../src/content/systems/constants.ts';
+    const canvas = document.getElementById('gallery');
+    const ctx = canvas.getContext('2d');
+    const game = new KungFuGame();
+    try {
+      await game.initialize();
+      const odd = new URLSearchParams(location.search).get('set') === 'odd';
+      const poses = odd ? [1, 3, 5, 7] : [0, 2, 4, 6, 8];
+      const rows = [
+        ['LEE', 'lee', poses],
+        ['WANG', 'opp_wang', poses],
+        ['TAO', 'opp_tao', poses],
+        ['CHEN', 'opp_chen', poses],
+        ['LANG', 'opp_lang', poses],
+        ['MU', 'opp_mu', poses],
+        ['PROJECTILES', null, ['proj_fire', 'proj_chain', 'proj_shuriken', 'opp_bonus']],
+      ];
+      ctx.fillStyle = '#10121a';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      for (let row = 0; row < rows.length; row++) {
+        const [label, prefix, poses] = rows[row];
+        const baseline = 190 + row * 190;
+        ctx.fillStyle = '#e2e8f0';
+        ctx.font = 'bold 16px sans-serif';
+        ctx.fillText(label, 8, baseline - 110);
+        for (let col = 0; col < poses.length; col++) {
+          const spriteId = prefix ? `${prefix}_${poses[col]}` : poses[col];
+          const sprite = game.Sprites.getSprite(spriteId);
+          const source = game.Sprites.getSource(sprite.source);
+          const cx = 115 + col * 235;
+          const cy = prefix ? baseline : baseline - 55;
+          ctx.save();
+          ctx.translate(cx, cy);
+          ctx.scale(3, 3);
+          ctx.strokeStyle = 'rgba(251, 113, 133, .8)';
+          ctx.lineWidth = 0.7;
+          if (prefix) {
+            const halfWidth = prefix === 'lee' ? 10 : 12;
+            const height = prefix === 'lee' && poses[col] === 4 ? 16 : 28;
+            ctx.strokeRect(-halfWidth * FIGHTER_SCALE, -height * FIGHTER_SCALE,
+              halfWidth * 2 * FIGHTER_SCALE, height * FIGHTER_SCALE);
+          } else ctx.strokeRect(-5 * FIGHTER_SCALE, -5 * FIGHTER_SCALE, 10 * FIGHTER_SCALE, 10 * FIGHTER_SCALE);
+          ctx.beginPath(); ctx.moveTo(-45, 0); ctx.lineTo(45, 0); ctx.moveTo(0, -75); ctx.lineTo(0, 6); ctx.stroke();
+          ctx.drawImage(source, sprite.spriteCoordinates.x, sprite.spriteCoordinates.y, 224, 224,
+            sprite.renderOffset.x, sprite.renderOffset.y, 224 * sprite.scale, 224 * sprite.scale);
+          ctx.restore();
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = '12px monospace';
+          ctx.fillText(spriteId, cx - 38, baseline + 19);
+        }
+      }
+      document.getElementById('status').textContent = 'Alignment ready';
+    } catch (error) {
+      document.getElementById('status').textContent = `Failed: ${error}`;
+    }
+  </script>
+</body>
+</html>

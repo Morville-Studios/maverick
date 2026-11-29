@@ -1,0 +1,26 @@
+{
+  "name": "kungfu-maverick",
+  "version": "0.8.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "extract:assets": "node tools/extract-assets.mjs",
+    "generate:project": "node tools/project.cjs generate",
+    "check:project": "node tools/project.cjs check",
+    "revision:project": "node tools/project.cjs revision",
+    "apply:project": "node tools/project.cjs apply",
+    "recover:project": "node tools/project.cjs recover",
+    "build": "npm run check:project && tsc --noEmit && vite build --base=./",
+    "test": "tsc -p ../../tsconfig.test.json && tsc -p tsconfig.test.json && node --experimental-default-type=module --test test/*.test.mjs",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "maverick": "file:../.."
+  },
+  "devDependencies": {
+    "esbuild": "^0.21.5",
+    "typescript": "^5.0.4",
+    "vite": "^5.4.0"
+  }
+}

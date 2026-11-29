@@ -3,7 +3,7 @@
   "version": "0.8.0",
   "description": "Maverick Game Engine — TypeScript 2D browser canvas game engine",
   "scripts": {
-    "test": "tsc -p tsconfig.test.json && tsc -p examples/circus/tsconfig.test.json && node --test .tmp-test/test/*.test.js && node --experimental-default-type=module --test examples/circus/test/*.test.mjs",
+    "test": "tsc -p tsconfig.test.json && tsc -p examples/circus/tsconfig.test.json && tsc -p examples/kungfu/tsconfig.test.json && node --test .tmp-test/test/*.test.js && node --experimental-default-type=module --test examples/circus/test/*.test.mjs examples/kungfu/test/*.test.mjs",
     "test:coverage": "tsc -p tsconfig.test.json && node --test --experimental-test-coverage .tmp-test/test/*.test.js",
     "typecheck": "tsc --noEmit --emitDeclarationOnly false",
     "build": "rollup -c --bundleConfigAsCjs",

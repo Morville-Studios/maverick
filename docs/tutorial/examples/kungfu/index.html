@@ -1,0 +1,225 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Yie Ar Kung-Fu — Maverick Game Engine™ Example Demo | Morville Studios</title>
+  <link rel="icon" type="image/png" href="../../logo.png" />
+  <link rel="stylesheet" href="../../styles.css" />
+  <style>
+    .demo-page-main {
+      max-width: 820px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 14px 20px 24px;
+      flex: 1;
+    }
+    .demo-breadcrumb {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+    }
+    .demo-breadcrumb a {
+      font-weight: 600;
+      font-size: 0.92rem;
+    }
+    .cabinet {
+      width: 100%;
+      max-width: 460px;
+      margin: 0 auto;
+      background: #0f172a;
+      border: 2px solid #334155;
+      border-radius: 14px;
+      padding: 12px;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+    }
+    .cabinet-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    .cabinet-title {
+      font-weight: 800;
+      color: #fde047;
+      font-size: 0.92rem;
+      letter-spacing: 0.02em;
+    }
+    .cabinet-btn {
+      background: #1e293b;
+      color: #f8fafc;
+      border: 1px solid rgba(0, 212, 255, 0.45);
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-weight: 700;
+      font-size: 12px;
+      cursor: pointer;
+    }
+    .cabinet-btn:hover {
+      filter: brightness(1.15);
+    }
+    #game-root {
+      width: 100%;
+      aspect-ratio: 256 / 240;
+      background: #090d16;
+      border: 2px solid #fbbf24;
+      border-radius: 8px;
+      overflow: hidden;
+    }
+    #game-root canvas {
+      width: 100% !important;
+      height: 100% !important;
+      display: block;
+      image-rendering: pixelated;
+    }
+    .status {
+      margin-top: 10px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: #070b12;
+      border: 1px solid #1e293b;
+      font-family: monospace;
+      font-size: 12px;
+      color: #94a3b8;
+    }
+    .legend {
+      margin-top: 10px;
+      font-size: 12px;
+      color: #cbd5e1;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .tribute {
+      margin-top: 10px;
+      padding-top: 10px;
+      border-top: 1px solid #1e293b;
+      font-size: 11px;
+      line-height: 1.45;
+      color: #94a3b8;
+      text-align: center;
+    }
+    .tribute strong { color: #fde047; }
+    .cabinet code {
+      background: #1e293b;
+      padding: 1px 5px;
+      border-radius: 4px;
+      color: #38bdf8;
+    }
+    .cabinet.is-maximized {
+      position: fixed;
+      inset: 14px;
+      max-width: none;
+      width: auto;
+      z-index: 9999;
+      justify-content: center;
+      align-items: center;
+      box-shadow: 0 0 0 9999px rgba(2, 6, 17, 0.92), 0 24px 80px rgba(0, 0, 0, 0.85);
+    }
+    .cabinet.is-maximized .cabinet-bar,
+    .cabinet.is-maximized .status,
+    .cabinet.is-maximized .legend,
+    .cabinet.is-maximized .tribute {
+      width: 100%;
+      max-width: min(820px, calc((100vh - 180px) * 256 / 240));
+    }
+    .cabinet.is-maximized #game-root {
+      width: auto;
+      height: calc(100vh - 180px);
+      max-width: 100%;
+    }
+  </style>
+  <script type="module" crossorigin src="./assets/index-CL22jSFl.js"></script>
+</head>
+<body>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand-link" href="../../index.html" aria-label="Maverick Game Engine™ Home">
+        <img class="brand-logo" src="../../logo.png" alt="Maverick Game Engine™" />
+      </a>
+      <nav class="header-nav" aria-label="Primary">
+        <a href="../../index.html">Home</a>
+        <a href="../../index.html#features">Features</a>
+        <a href="../../01-quick-start.html">Tutorials</a>
+        <a class="active" href="../../examples.html">Examples</a>
+        <a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub</a>
+        <a class="header-cta" href="../../01-quick-start.html">Start Building →</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="demo-page-main">
+    <div class="demo-breadcrumb">
+      <a href="../../examples.html">← Back to Examples</a>
+      <span style="color: var(--muted); font-size: 0.85rem;">Yie Ar Kung-Fu • 5-Opponent Arcade Showcase</span>
+    </div>
+
+    <div class="cabinet" id="cabinet">
+      <div class="cabinet-bar">
+        <span class="cabinet-title">YIE AR KUNG-FU — PLAYABLE DEMO</span>
+        <button type="button" class="cabinet-btn" id="btn-max">⛶ Maximize</button>
+      </div>
+      <div id="game-root"></div>
+      <div class="status" id="status">Loading sprites and audio...</div>
+      <div class="legend">
+        <span>Move/Jump/Crouch: <code>←</code>/<code>→</code>/<code>↑</code>/<code>↓</code> or <code>WASD</code></span>
+        <span>Kick (A): <code>Z</code> / <code>K</code></span>
+        <span>Punch (B): <code>X</code> / <code>J</code></span>
+        <span>Start/Pause: <code>Enter</code> / <code>Space</code></span>
+      </div>
+      <div class="tribute">
+        A browser-based tribute to <strong>Yie Ar Kung-Fu</strong> (original game by <strong>Konami</strong>), built to showcase <strong>Maverick Game Engine™</strong>'s capability to create classic arcade games.
+      </div>
+    </div>
+  </main>
+
+  <script type="module">
+    const cabinet = document.getElementById('cabinet');
+    const maxBtn = document.getElementById('btn-max');
+    const root = document.getElementById('game-root');
+
+    function focusGame() {
+      const c = root?.querySelector('canvas');
+      if (c) {
+        if (c.tabIndex < 0) c.tabIndex = 0;
+        c.focus({ preventScroll: true });
+      }
+    }
+
+    function preventGameKeys(e) {
+      if (e.key === 'Escape' && cabinet.classList.contains('is-maximized')) {
+        cabinet.classList.remove('is-maximized');
+        document.body.style.overflow = '';
+        maxBtn.textContent = '⛶ Maximize';
+        focusGame();
+        return;
+      }
+      if (e.code === 'Space' || [' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+        const tag = document.activeElement?.tagName;
+        if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
+          e.preventDefault();
+        }
+      }
+    }
+    window.addEventListener('keydown', preventGameKeys, { capture: true, passive: false });
+    window.addEventListener('keypress', preventGameKeys, { capture: true, passive: false });
+
+    cabinet.addEventListener('pointerdown', focusGame);
+
+    maxBtn.addEventListener('click', () => {
+      const next = !cabinet.classList.contains('is-maximized');
+      cabinet.classList.toggle('is-maximized', next);
+      document.body.style.overflow = next ? 'hidden' : '';
+      maxBtn.textContent = next ? '🗕 Minimize (Esc)' : '⛶ Maximize';
+      focusGame();
+    });
+  </script>
+</body>
+</html>

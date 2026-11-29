@@ -6,6 +6,9 @@ The current Circus delegation order and worker boundaries are in [the 2026-11-29
 
 ## Current records
 
+- [MAV-040: Enlarge Kung Fu combatants and hit regions](MAV-040.md) — in progress; 1.5× fighter/projectile art and combat geometry requested by owner.
+- [MAV-039: Modernize Kung Fu's complete sprite set](MAV-039.md) — verified locally; all eleven modern PNG sheets, 4× backgrounds, build/tests, and title/fight visual smokes passed.
+- [MAV-038: Align Kung Fu sample with Maverick's TypeScript project model](MAV-038.md) — verified locally; timing, scene lifecycle, input, asset bundling, and test integration updated; ROM media and interactive browser review remain prerequisites for a portable showcase.
 - [MAV-037: Specify the exact Yie Ar Kung-Fu Maverick recreation](MAV-037.md) — architect work in progress; game-first brief and core flow documented, with remaining combat, bonus, two-player, sprite, and music rules still to close before Gemini's exact implementation.
 - [MAV-019: Repair Circus showcase integration](MAV-019.md) — verified locally; browser title screen smoke checked.
 - [MAV-020: Redraw Circus sprites from staged pixel-art references](MAV-020.md) — verified locally; image geometry and title/Stage 1/4/5 browser captures passed.

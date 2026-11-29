@@ -1,0 +1,7 @@
+node_modules/
+dist/
+.artifacts/
+src/generated/registerProject.js
+.maverick-transaction/
+.maverick-lock/
+src/content/audio/*.wav
