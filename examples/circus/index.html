@@ -49,16 +49,6 @@
     </div>
   </div>
 
-  <script type="module">
-    import { CircusGame } from './src/main.js';
-    const statusEl = document.getElementById('status');
-    const game = new CircusGame((msg) => { statusEl.textContent = msg; });
-    try {
-      await game.initialize();
-      game.mount(document.getElementById('game-root')).focus();
-    } catch (error) {
-      statusEl.textContent = `Circus could not start: ${error.message || error}`;
-    }
-  </script>
+  <script type="module" src="/src/main.ts"></script>
 </body>
 </html>

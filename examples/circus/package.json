@@ -1,0 +1,23 @@
+{
+  "name": "circus-maverick",
+  "version": "0.8.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "generate:project": "node tools/project.cjs generate",
+    "check:project": "node tools/project.cjs check",
+    "revision:project": "node tools/project.cjs revision",
+    "apply:project": "node tools/project.cjs apply",
+    "recover:project": "node tools/project.cjs recover",
+    "build": "npm run check:project && tsc --noEmit && vite build --base=./",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "maverick": "file:../.."
+  },
+  "devDependencies": {
+    "typescript": "^5.0.4",
+    "vite": "^5.4.0"
+  }
+}

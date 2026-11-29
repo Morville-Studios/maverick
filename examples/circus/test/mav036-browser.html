@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <base href="../" />
+  <title>Circus MAV-036 Browser Verification</title>
+  <style>
+    body { margin: 0; background: #090d16; color: #f8fafc; font: 14px monospace; }
+    #root { width: 512px; height: 480px; }
+    #root canvas { width: 100%; height: 100%; image-rendering: pixelated; }
+    #status { padding: 6px 8px; color: #38bdf8; }
+    #result { white-space: pre-wrap; padding: 8px; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <div id="status">Loading...</div>
+  <pre id="result">Running MAV-036 browser checks…</pre>
+  <script type="module">
+    import { CircusGame } from './src/game/CircusGame.js';
+
+    const checks = [];
+    const failures = [];
+    const check = (condition, label) => {
+      checks.push(label);
+      if (!condition) failures.push(label);
+    };
+    const key = (canvas, type, value) => canvas.dispatchEvent(new KeyboardEvent(type, { key: value, bubbles: true }));
+    const clickLogical = (canvas, lx, ly) => {
+      const rect = canvas.getBoundingClientRect();
+      const clientX = rect.left + (lx / 256) * rect.width;
+      const clientY = rect.top + (ly / 240) * rect.height;
+      canvas.dispatchEvent(new MouseEvent('mousedown', { clientX, clientY, button: 0, bubbles: true }));
+      canvas.dispatchEvent(new MouseEvent('mouseup', { clientX, clientY, button: 0, bubbles: true }));
+      canvas.dispatchEvent(new MouseEvent('click', { clientX, clientY, button: 0, bubbles: true }));
+    };
+    const pixelAt = (game, lx, ly) => {
+      const ctx = game.Viewport.Canvas2DContext;
+      const dpr = game.Viewport.DevicePixelRatio;
+      return Array.from(ctx.getImageData(lx * dpr, ly * dpr, 1, 1).data);
+    };
+    const flushTransition = (game, duration = 0.5) => {
+      game.Scenes.update(game, duration);
+    };
+    const renderedTexts = [];
+    const origFillText = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function(text, ...rest) {
+      renderedTexts.push(String(text));
+      return origFillText.call(this, text, ...rest);
+    };
+
+    try {
+      const statusEl = document.getElementById('status');
+      const game = new CircusGame((msg) => { statusEl.textContent = msg; });
+      game.Sounds.unlock = async () => {};
+      await game.initialize();
+      const canvas = game.mount(document.getElementById('root'));
+      game.pause();
+
+      // 1. Title -> Start -> stage-select (not Stage 1)
+      game.restartRun();
+      flushTransition(game);
+      check(game.Scenes.Current?.Id === 'stage-select', 'Title Start opens stage-select');
+      game.Scenes.draw(game, 1 / 60);
+
+      // 2. Choose Stage 5 first via ArrowUp + Enter
+      key(canvas, 'keydown', 'ArrowUp');
+      key(canvas, 'keyup', 'ArrowUp');
+      key(canvas, 'keydown', 'Enter');
+      key(canvas, 'keyup', 'Enter');
+      await new Promise((r) => setTimeout(r, 20));
+      flushTransition(game);
+      check(game.Scenes.Current?.Id === 'stage5', 'ArrowUp + Enter from Stage 1 selects and enters Stage 5');
+
+      // 3. Clear Stage 5 -> returns to stage-select with Stage 5 visibly greyed out
+      const stage5 = game.Scenes.Current;
+      stage5.fsm.setState('clear');
+      stage5.fsm.update(2.1);
+      flushTransition(game);
+      check(game.Scenes.Current?.Id === 'stage-select', 'Clearing Stage 5 returns to stage-select');
+      game.Scenes.draw(game, 1 / 60);
+
+      const btn5 = game.UI.get('circus-stage-5');
+      check(btn5.enabled === false && btn5.label.includes('[DONE]'), 'Stage 5 button is disabled and marked [DONE]');
+
+      const p1 = pixelAt(game, 30, 78);  // Stage 1 available (#1e3a8a)
+      const p5 = pixelAt(game, 30, 190); // Stage 5 greyed (#1e293b)
+      check(p1[2] > 110 && p5[2] < 80, `Stage 5 is visibly greyed out (p1.b=${p1[2]}, p5.b=${p5[2]})`);
+
+      // 4. Pointer click on greyed Stage 5 does nothing
+      clickLogical(canvas, btn5.bounds.x + 20, btn5.bounds.y + 8);
+      await new Promise((r) => setTimeout(r, 20));
+      flushTransition(game);
+      check(game.Scenes.Current?.Id === 'stage-select', 'Pointer click on completed Stage 5 is ignored');
+
+      // 5. Keyboard ArrowUp from Stage 1 skips greyed Stage 5 and focuses Stage 4
+      key(canvas, 'keydown', 'ArrowUp');
+      key(canvas, 'keyup', 'ArrowUp');
+      key(canvas, 'keydown', 'Enter');
+      key(canvas, 'keyup', 'Enter');
+      await new Promise((r) => setTimeout(r, 20));
+      flushTransition(game);
+      check(game.Scenes.Current?.Id === 'stage4', 'Keyboard ArrowUp skips completed Stage 5 and enters Stage 4');
+
+      // 6. Clear remaining stages (4, 3, 2, 1) -> Game Over with congratulations
+      for (const n of [4, 3, 2, 1]) {
+        if (game.Scenes.Current?.Id !== `stage${n}`) {
+          await game.startStage(n, false);
+          flushTransition(game);
+        }
+        const st = game.Scenes.Current;
+        st.fsm.setState('clear');
+        st.fsm.update(2.1);
+        flushTransition(game, 0.6);
+      }
+      check(game.Scenes.Current?.Id === 'gameover', 'Clearing all 5 distinct stages transitions to gameover');
+      check(game.store.get('runWon') === true && game.areAllStagesCompleted() === true, 'runWon and all 5 completion flags are true');
+      renderedTexts.length = 0;
+      game.Scenes.draw(game, 1 / 60);
+      const winBorder = pixelAt(game, 18, 68);
+      check(
+        renderedTexts.includes('CONGRATULATIONS!') &&
+        renderedTexts.includes('ALL 5 STAGES CLEAR!') &&
+        winBorder[0] > 200 && winBorder[1] > 150 && winBorder[2] < 80 &&
+        game.Scenes.Current.enteringName === true &&
+        statusEl.textContent.includes('TOP 10'),
+        `Game Over win panel renders CONGRATULATIONS!, ALL 5 STAGES CLEAR!, gold border (${winBorder.slice(0, 3).join(',')}), and Top 10 entry`
+      );
+    } catch (error) {
+      failures.push(`${error.stack || error}`);
+    }
+
+    const result = document.getElementById('result');
+    result.textContent = `${failures.length ? 'FAIL' : 'PASS'}: ${checks.length} checks\n${failures.join('\n')}`;
+    result.dataset.status = failures.length ? 'fail' : 'pass';
+  </script>
+</body>
+</html>

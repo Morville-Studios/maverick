@@ -45,7 +45,7 @@ Target: deliver Maverick's standalone Visual Scene & TileMap Editor (`P2.3`), ad
 
 ### Circus-driven workflow proposal
 
-The first complete Circus example exposed project-organization, game-facing movement/animation, browser verification, and build-pipeline questions. [SPEC-CIRCUS-ENGINE-WORKFLOW](SPEC-CIRCUS-ENGINE-WORKFLOW.md) records current evidence and proposed acceptance criteria. Its folder checker and any new controller API remain proposals until an ADR and implementation tasks are approved.
+The first complete Circus example exposed project-organization, game-facing movement/animation, browser verification, and build-pipeline questions. [SPEC-CIRCUS-ENGINE-WORKFLOW](SPEC-CIRCUS-ENGINE-WORKFLOW.md) records current evidence and proposed acceptance criteria. [ADR-0009](adr/0009-managed-project-format.md) accepts the managed project layout and authoring contract; the folder checker and Circus distribution remain implementation work, and any new controller API remains a proposal pending the movement pilot.
 
 Build a TypeScript first **2D browser engine** that supports the complete path from a new project to a published web game: compose scenes, import assets, write behaviors, play and debug, test, and export. The current SDK is a useful seed for that goal, but Unity and Godot also provide integrated world building, animation, physics, audio, tooling, profiling, and publishing workflows. The target should be measured against those 2D workflows rather than a raw count of APIs. References: [Godot 2D overview](https://docs.godotengine.org/en/stable/tutorials/2d/index.html), [Unity 2D workflow](https://docs.unity3d.com/6000.1/Documentation/Manual/2d-game-creation-wokflow.html).
 

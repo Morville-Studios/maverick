@@ -4,15 +4,10 @@ import {
   Game,
   SaveManager,
   UIProgressBar,
-} from '../maverick.esm.js';
-import { H, SPRITE_SCALE, W } from './constants.js';
-import { GameOverScene } from './scene/GameOverScene.js';
-import { Stage1LionScene } from './scene/Stage1LionScene.js';
-import { Stage2TightropeScene } from './scene/Stage2TightropeScene.js';
-import { Stage3BallScene } from './scene/Stage3BallScene.js';
-import { Stage4HorseScene } from './scene/Stage4HorseScene.js';
-import { Stage5TrapezeScene } from './scene/Stage5TrapezeScene.js';
-import { TitleScene } from './scene/TitleScene.js';
+} from '../../maverick.esm.js';
+import { createCircusManifest } from '../content/systems/assetManifest.js';
+import { H, SPRITE_SCALE, W } from '../content/systems/constants.js';
+import { registerProject } from '../generated/registerProject.js';
 
 export class CircusGame extends Game {
   constructor(onStatus) {
@@ -31,6 +26,8 @@ export class CircusGame extends Game {
       stage: 1,
       bonus: 5000,
       muted: false,
+      completedStages: [false, false, false, false, false],
+      runWon: false,
     });
     this.assetsReady = false;
     this.loading = null;
@@ -76,39 +73,7 @@ export class CircusGame extends Game {
     if (this.loading) return this.loading;
     this.onStatus?.('Loading sprites and 8-bit audio...');
     this.loading = AssetManifestLoader.load(
-      {
-        version: '0.8.31',
-        images: {
-          logo: './assets/sprites/logo.png',
-          performer: './assets/sprites/performer.png',
-          lionOnly: './assets/sprites/lion_only.png',
-          walker: './assets/sprites/walker.png',
-          trapeze: './assets/sprites/trapeze.png',
-          monkey: './assets/sprites/monkey.png',
-          monkeyPink: './assets/sprites/monkey_pink.png',
-          obstacles: './assets/sprites/obstacles.png',
-          pedestal: './assets/sprites/pedestal.png',
-          hoop: './assets/sprites/hoop.png',
-          hoopSmall: './assets/sprites/hoop_small.png',
-          bag: './assets/sprites/bag.png',
-          spring: './assets/sprites/spring.png',
-          crowd: './assets/sprites/crowd.png',
-          ball: './assets/sprites/ball.png',
-          horse: './assets/sprites/horse.png',
-          horseOnly: './assets/sprites/horse_only.png',
-          wave: './assets/sprites/wave.png',
-        },
-        sounds: {
-          bgm: './assets/audio/bgm.wav',
-          bgm_stage2: './assets/audio/bgm_stage2.wav',
-          bgm_stage5: './assets/audio/bgm_stage5.wav',
-          jump: './assets/audio/jump.wav',
-          score: './assets/audio/score.wav',
-          hurt: './assets/audio/hurt.wav',
-          clear: './assets/audio/clear.wav',
-          gameover: './assets/audio/gameover.wav',
-        },
-      },
+      createCircusManifest(),
       this.Sprites,
       this.Sounds
     ).then(() => {
@@ -126,15 +91,7 @@ export class CircusGame extends Game {
     this.Input.bindAction('left', ['ArrowLeft', 'a', 'A']);
     this.Input.bindAction('right', ['ArrowRight', 'd', 'D']);
     this.Input.bindAction('jump', [' ', 'ArrowUp', 'w', 'W', 'z', 'Z']);
-    if (!this.Scenes.has('title')) {
-      this.Scenes.add(new TitleScene(this));
-      this.Scenes.add(new Stage1LionScene(this));
-      this.Scenes.add(new Stage2TightropeScene(this));
-      this.Scenes.add(new Stage3BallScene(this));
-      this.Scenes.add(new Stage4HorseScene(this));
-      this.Scenes.add(new Stage5TrapezeScene(this));
-      this.Scenes.add(new GameOverScene(this));
-    }
+    registerProject(this);
     this.Scenes.switchTo('title', this);
     this.onStatus?.('Title screen ready — press Space or click to play!');
   }
@@ -142,8 +99,11 @@ export class CircusGame extends Game {
   onDisengaged() { this.UI.clear(); }
 
   onKeyDown(e) {
-    if (e.key !== 'm' && e.key !== 'M') return;
     const current = this.Scenes.Current;
+    if (current?.Id === 'stage-select' && typeof current.handleKeyDown === 'function') {
+      if (current.handleKeyDown(e.key)) return;
+    }
+    if (e.key !== 'm' && e.key !== 'M') return;
     if (current?.Id === 'gameover' && current.enteringName) return;
     this.toggleMute();
   }
@@ -217,10 +177,40 @@ export class CircusGame extends Game {
     return muted;
   }
 
-  async startStage(stageNum = 1, resetScore = true) {
+  resetRunState() {
+    this.store.set('score', 0);
+    this.store.set('lives', 3);
+    this.store.set('stage', 1);
+    this.store.set('bonus', 5000);
+    this.store.set('completedStages', [false, false, false, false, false]);
+    this.store.set('runWon', false);
+  }
+
+  isStageCompleted(stageNum) {
+    const completed = this.store.get('completedStages', []);
+    return Boolean(completed[stageNum - 1]);
+  }
+
+  areAllStagesCompleted() {
+    const completed = this.store.get('completedStages', []);
+    return [0, 1, 2, 3, 4].every((idx) => Boolean(completed[idx]));
+  }
+
+  completeStage(stageNum) {
+    if (stageNum < 1 || stageNum > 5 || this.isStageCompleted(stageNum)) return false;
+    const next = [...this.store.get('completedStages', [false, false, false, false, false])];
+    next[stageNum - 1] = true;
+    this.store.set('completedStages', next);
+    if (this.areAllStagesCompleted()) {
+      this.store.set('runWon', true);
+    }
+    return true;
+  }
+
+  async startStage(stageNum = 1, resetScore = false) {
+    if (this.isStageCompleted(stageNum)) return false;
     if (resetScore) {
-      this.store.set('score', 0);
-      this.store.set('lives', 3);
+      this.resetRunState();
     }
     this.store.set('stage', stageNum);
     this.store.set('bonus', 5000);
@@ -229,24 +219,25 @@ export class CircusGame extends Game {
     const bgmKey = (stageNum === 2 || stageNum === 3) ? 'bgm_stage2' : (stageNum === 5 ? 'bgm_stage5' : 'bgm');
     this.Sounds.playMusic(bgmKey, { volume: 0.45 }).catch(() => {});
     this.Scenes.switchTo(`stage${stageNum}`, this, { type: 'fade', duration: 0.35 });
+    return true;
   }
 
   restartRun() {
-    return this.startStage(1, true);
+    this.resetRunState();
+    this.Input.clearAll();
+    this.Scenes.switchTo('stage-select', this, { type: 'fade', duration: 0.35 });
   }
 
   drawHud() {
     const ctx = this.Viewport.Canvas2DContext;
     ctx.save();
 
-    // Modern dark slate gradient header bar
     const bgGrad = ctx.createLinearGradient(0, 0, 0, 38);
     bgGrad.addColorStop(0, '#0f172a');
     bgGrad.addColorStop(1, '#020617');
     ctx.fillStyle = bgGrad;
     ctx.fillRect(0, 0, W, 38);
 
-    // Subtle bottom gold accent line
     ctx.fillStyle = '#f59e0b';
     ctx.fillRect(0, 36, W, 1.5);
     ctx.fillStyle = 'rgba(251, 191, 36, 0.2)';
@@ -270,7 +261,6 @@ export class CircusGame extends Game {
     const bonus = String(bonusVal).padStart(4, '0');
     const lives = Math.max(0, this.store.get('lives', 0));
 
-    // Top row pills: SCORE, HI, STAGE
     drawPill(6, 4, 82, 15, 'rgba(56, 189, 248, 0.45)');
     drawPill(92, 4, 82, 15, 'rgba(251, 191, 36, 0.45)');
     drawPill(178, 4, 72, 15, 'rgba(244, 114, 182, 0.45)');
@@ -293,7 +283,6 @@ export class CircusGame extends Game {
     ctx.fillStyle = '#f8fafc';
     ctx.fillText(stage, 245, 12);
 
-    // Bottom row: BONUS bar + Lives hearts
     drawPill(6, 21, 168, 12, 'rgba(236, 72, 153, 0.35)');
     ctx.textAlign = 'left';
     ctx.font = 'bold 7px system-ui, sans-serif';
@@ -308,7 +297,6 @@ export class CircusGame extends Game {
     ctx.fillStyle = '#fbcfe8';
     ctx.fillText(bonus, 169, 27.5);
 
-    // Lives pill with crisp heart icons
     drawPill(178, 21, 72, 12, 'rgba(251, 113, 133, 0.45)');
     const drawHeart = (hx, hy) => {
       ctx.fillStyle = '#f43f5e';

@@ -28,49 +28,38 @@ Source anchors: `examples/circus/src/scene/BaseStageScene.js`, `Stage3BallScene.
 
 ## Proposed project structure and ownership contract
 
-The runtime loads modules and URLs; it cannot inspect a consumer's source folders in the browser. Enforce the official convention in **project tooling**: `create-maverick` generates it, the editor writes through it, a project checker validates it, and first-party games run the check in CI. Managed projects have a fixed code root, authored-data root, and binary-asset root for each applicable resource type. The `maverick` runtime package remains usable by existing projects with other layouts; using the official editor requires the managed project format.
+The runtime loads modules and URLs; it cannot inspect a consumer's source folders in the browser. Enforce the official convention in **project tooling**: `create-maverick` generates it, the editor writes through it, a project checker validates it, and first-party games run the check in CI. Managed projects have one visible, type-first `src/content/` tree: code, authored data, and binary media for a resource type live together. The editor shows actual source paths without translating between separate roots. The `maverick` runtime package remains usable by existing projects with other layouts; using the official editor requires the managed project format.
 
 ```text
 my-game/
   maverick.project.json  # proposed project index: version, resource IDs and canonical paths
-  index.html
-  public/assets/
-    sprites/           # PNG sheets and atlases
-    audio/music/       # background tracks
-    audio/sfx/         # effects
-    fonts/             # local fonts, when used
-  content/              # editor-authored data, indexed by maverick.project.json
-    scenes/            # scene and level data
-    objects/           # prefab/object definitions
-    spritesheets/      # frame rectangles and atlas metadata
-    animations/        # clip definitions
-    audio/             # sound cues, music and bus metadata
-    ui/                # editor-authored UI layouts, when used
+  index.html             # development entry; build emits dist/index.html
   src/
     main.ts            # mount/bootstrap only
     game/
       MyGame.ts         # engine composition and global services; consumes generated registrations
       config.ts         # logical viewport and game constants
-    scenes/
-      TitleScene.ts
-      StageOneScene.ts
-      BaseStageScene.ts
-    objects/            # all GameElement subclasses (Player, Enemy, Obstacle)
-    systems/            # shared rules (ScoreService, SpawnSystem)
-    animations/         # custom animation controllers, when needed
-    audio/              # custom audio behaviors, when needed
-    ui/                 # HUD and menus
+    content/
+      scenes/            # scene classes and scene/level JSON
+      objects/           # GameElement classes and prefab data
+      systems/           # shared rules (ScoreService, SpawnSystem)
+      spritesheets/      # PNG sheets/atlases beside frame metadata
+      animations/       # clips beside custom controllers
+      audio/            # music/effects beside cue data and custom behavior
+      fonts/            # font files and optional metadata
+      ui/               # HUD/menu classes and authored layouts
     generated/          # tool-maintained runtime registrations from the project index
   tests/
     unit/
     browser/
+  dist/                  # generated web distribution: HTML, JS, CSS, and media
 ```
 
-**No scene-local `objects/`, `animations/`, `audio/`, `ui/`, or asset folders.** A resource used by only one scene still belongs under its canonical type root; namespaced subfolders such as `src/objects/stage-one/` or `content/animations/stage-one/` are allowed because every developer and tool still knows which root to search. Scene classes own composition and lifecycle. Object classes own their state and behavior. Systems own shared rules. UI classes own presentation and input widgets. `main.ts` only creates and mounts the game.
+**No scene-local `objects/`, `animations/`, `audio/`, `ui/`, or asset folders.** A resource used by only one scene still belongs under its canonical type root; namespaced subfolders such as `src/content/objects/stage-one/` are allowed. A sheet image and its frame metadata both live under `src/content/spritesheets/`; a sound file and its cue data both live under `src/content/audio/`. Scene classes own composition and lifecycle. Object classes own their state and behavior. Systems own shared rules. UI classes own presentation and input widgets. `main.ts` only creates and mounts the game.
 
-The proposed `maverick.project.json` is the single index of stable scene, object, sprite-sheet, animation, sound, font, and UI IDs and their canonical paths. Resource files hold their detailed data; the index points to them. Existing `SceneSerializer` v1 scene JSON and TileMap JSON should remain importable; the index is a discovery layer, not a second scene format. The editor, sprite-sheet tool, audio tool, CLI, and AI workflows must create/update resources through the same project service, update the index and generated runtime registrations, and report duplicate IDs or broken references. A developer should create a scene or object in a tool without opening `MyGame.ts` to add imports or searching the repository for a registration site. The exact index schema and generated-code contract require an ADR before implementation; this tree is the proposed ownership rule, not a claim that these formats exist today.
+The accepted [ADR-0009](adr/0009-managed-project-format.md) defines `maverick.project.json` as the single index of stable scene, object, sprite-sheet, animation, sound, font, and UI IDs and their exact source paths under `src/content/`. Resource files hold their detailed data; the index points to them without hiding a code/data/binary mapping. Existing `SceneSerializer` v1 scene JSON and TileMap JSON should remain importable; the index is a discovery layer, not a second scene format. The project CLI and future editor/media/AI tools must create/update resources through the same project service, update the index and generated runtime registrations, and report duplicate IDs or broken references. A developer should eventually create a scene or object in a visual tool without opening `MyGame.ts` to add imports or searching the repository for a registration site. Editor implementation is deferred, but the project service and formats must support that workflow.
 
-The official starter should generate working examples in each relevant folder, a README explaining ownership and naming, and a `check:project` script. **First-party games and the generated starter must run that check in CI.** The checker must reject misplaced managed resources, duplicate IDs, missing indexed files, invalid cross-references, and stale generated registrations with actionable diagnostics. It may allow optional categories to be empty and namespaced folders inside their canonical type root. Circus may use a temporary migration mode for its current `src/main.js` and `assets/` locations; the migration must end with the canonical layout and a strict check. Third-party projects that only import the runtime are not subject to the checker. Decide the exact CLI/package name, index schema, and migration window in an ADR before implementation. No runtime filesystem checks or new runtime dependency are proposed.
+The official starter should generate working examples in each relevant folder, a README explaining ownership and naming, a `check:project` script, and a web build that emits `dist/index.html` with bundled JavaScript and processed media. **First-party games and the generated starter must run that check in CI.** The checker must reject misplaced managed resources, duplicate IDs, missing indexed files, invalid cross-references, and stale generated registrations with actionable diagnostics. It may allow optional categories to be empty and namespaced folders inside their canonical type root. A separate, previewable migration command handles Circus's current `src/main.js` and `assets/` locations; the final checker has no migration exception. Circus migration ends with all authored resources under `src/content/` and a strict check. Third-party projects that only import the runtime are not subject to the checker. No runtime filesystem checks or new runtime dependency are proposed.
 
 AI developer review rules complement the structural check: keep `main.ts` free of gameplay logic; keep scenes responsible for composition and lifecycle; put movement, scoring, spawning, and presentation in named objects/systems/UI classes; use the project index and resource files for asset IDs and frame geometry; give each class one reason to change. Structural validation can prove paths and references exist, while code review and tests must check these responsibilities.
 
@@ -85,11 +74,11 @@ AI developer review rules complement the structural check: keep `main.ts` free o
 
 ## Acceptance criteria for implementation work
 
-- [ ] AC-1: A freshly generated OOP project builds and runs with one canonical root for scenes, objects, systems, animations, UI, sprite sheets, audio, fonts, and tests (verification: generated-project install/typecheck/build/browser smoke).
-- [ ] AC-2: All authoring tools create a scene, object, animation, sprite sheet, or sound through the same project index and generated registration path; each resource is discoverable by ID and type without searching arbitrary directories (verification: editor/CLI round-trip fixtures).
+- [ ] AC-1: A freshly generated OOP project places each resource type's code, data, and binary files together under `src/content/<type>/`, with no `public/assets/` or separate `content/` authoring root; its build emits a runnable `dist/index.html` with bundled JavaScript and working media URLs (verification: generated-project install/typecheck/build/browser smoke from `dist/`, including a relative base path).
+- [ ] AC-2: The first project CLI creates/updates indexed resources and generated registrations through one validated operation path; each resource is discoverable by ID and type without searching arbitrary directories. Future editor tools must reuse the same operation contract (verification now: CLI round-trip fixtures; editor round-trip is deferred to MAV-029/035).
 - [ ] AC-3: The project checker rejects misplaced resources, duplicate IDs, missing indexed files, broken references, and stale registrations; it accepts optional empty categories and namespaced folders only under the correct type root (verification: CLI fixture tests).
 - [ ] AC-4: Existing consumers with custom layouts continue to import `maverick`, and existing `SceneSerializer` v1/TileMap JSON remains importable without a new runtime restriction (verification: packed consumer, editor round-trip, and compatibility tests).
-- [ ] AC-5: Circus is reorganized into the canonical roots without changing its five-stage play, saved scores, controls, audio behavior, asset availability, or frame output (verification: tests plus complete browser playthrough and visual comparison).
+- [ ] AC-5: Circus is reorganized under `src/content/` without changing its five-stage play, saved scores, controls, audio behavior, asset availability, or frame output; `examples/circus/package.json` provides local `dev`, `build`, and `preview` commands, and `npm run build` from that directory emits a self-contained `dist/index.html` and game canvas that run independently of source paths (verification: tests plus complete browser playthrough and visual comparison from the built output).
 - [ ] AC-6: A movement pilot compares existing manual integration with engine kinematics using the same deterministic input and collision cases; no new controller API is declared working until that evidence is reviewed.
 - [ ] AC-7: An animation pilot removes duplicate obstacle frame clocks where `AnimationPlayer` fits, with frame/loop/pause tests.
 - [ ] AC-8: Circus's checked-in browser bundle is generated or checked automatically from the current engine build (verification: deliberate stale-bundle failure in CI).
@@ -100,15 +89,15 @@ AI developer review rules complement the structural check: keep `main.ts` free o
 - **Recommended:** Template, indexed project service, authoring tools, and required project checker enforce canonical type roots for managed games. This fits ADR-0002's OOP API and keeps runtime-only consumers compatible.
 - **Alternative, docs only:** Lower maintenance, but cannot stop large AI-generated projects from collapsing into one scene file.
 - **Alternative, runtime folder enforcement:** Not meaningful in a browser module runtime and would couple game execution to authoring layout. Reject for this proposal.
-- **Open decisions for owner/ADR:** Project index schema/version and ID rules; tool transaction and generated-registration behavior; checker CLI location; migration window for existing games; whether a controller helper belongs in core or an optional module after the movement pilot. A decision to mandate the layout for all runtime-only third-party consumers would change compatibility and needs separate approval.
+- **Settled for managed projects:** ADR-0009 fixes the v1 index shape and IDs, shared operation/recovery contract, strict checker, opt-in migration, and build output. The checker CLI package location is an implementation choice for MAV-028. Whether a controller helper belongs in core or an optional module remains open until the movement pilot. Mandating the layout for runtime-only third-party consumers would change compatibility and needs separate approval.
 
 ## Work order for AI developers
 
-1. Start [MAV-026](engineering/tasks/MAV-026.md) browser/bundle baseline, [MAV-027](engineering/tasks/MAV-027.md) proposed ADR, and [MAV-034](engineering/tasks/MAV-034.md) performance baseline now. They have disjoint writer ownership or explicit coordination points.
-2. Accept the MAV-027 ADR before [MAV-028](engineering/tasks/MAV-028.md) changes the starter, project service, or checker.
-3. Complete [MAV-029](engineering/tasks/MAV-029.md) scene/object editor integration, then [MAV-035](engineering/tasks/MAV-035.md) media authoring, using the same project index and serialized editor writers.
-4. Migrate Circus under [MAV-030](engineering/tasks/MAV-030.md) after the browser, tool, and performance baselines. Preserve behavior in small steps.
-5. Run [MAV-031](engineering/tasks/MAV-031.md) movement and [MAV-032](engineering/tasks/MAV-032.md) animation pilots, then [MAV-033](engineering/tasks/MAV-033.md) loading/showcase work. Add only APIs justified by evidence, and update `docs/FEATURES.md` only for verified delivered behavior.
+1. Finish [MAV-026](engineering/tasks/MAV-026.md) browser/bundle baseline and continue [MAV-034](engineering/tasks/MAV-034.md) performance baseline when a browser runner is available. [MAV-027](engineering/tasks/MAV-027.md) and ADR-0009 have owner decisions.
+2. Implement [MAV-028](engineering/tasks/MAV-028.md): project service, index, starter, checker, migration command, and web build. The generated starter must build and run from `dist/` without editor tooling.
+3. Migrate Circus under [MAV-030](engineering/tasks/MAV-030.md) after the behavior baseline and MAV-028. Running the documented build from the Circus directory must produce a playable browser distribution. Performance measurement is independent of this structural migration.
+4. Run [MAV-031](engineering/tasks/MAV-031.md) movement and [MAV-032](engineering/tasks/MAV-032.md) animation pilots, then [MAV-033](engineering/tasks/MAV-033.md) loading/showcase work. Add only APIs justified by evidence, and update `docs/FEATURES.md` only for verified delivered behavior.
+5. Defer [MAV-029](engineering/tasks/MAV-029.md) scene/object editor integration and [MAV-035](engineering/tasks/MAV-035.md) media authoring. Their later editors must use the same project paths and operations; Circus does not wait for them.
 
 ## Verification plan and risks
 

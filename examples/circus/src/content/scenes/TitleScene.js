@@ -1,10 +1,11 @@
-import { Scene, UIButton } from '../../maverick.esm.js';
-import { W } from '../constants.js';
+import { Scene, UIButton } from '../../../maverick.esm.js';
+import { W } from '../systems/constants.js';
 
 export class TitleScene extends Scene {
-  constructor(game) {
-    super(game.Logger, { id: 'title' });
-    this.game = game;
+  constructor(gameOrLogger) {
+    const isGame = gameOrLogger && typeof gameOrLogger === 'object' && 'Logger' in gameOrLogger;
+    super(isGame ? gameOrLogger.Logger : gameOrLogger, { id: 'title' });
+    this.game = isGame ? gameOrLogger : null;
     this.blink = 0;
     this.top10 = [];
     this.starting = false;
@@ -24,7 +25,8 @@ export class TitleScene extends Scene {
     this.game.restartRun();
   }
 
-  onEnter() {
+  onEnter(game) {
+    if (game) this.game = game;
     this.game.Sounds.stopMusic();
     this.blink = 0;
     this.starting = false;

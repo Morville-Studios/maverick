@@ -1,10 +1,11 @@
-import { Scene, UIButton, UITextInput } from '../../maverick.esm.js';
-import { W } from '../constants.js';
+import { Scene, UIButton, UITextInput } from '../../../maverick.esm.js';
+import { W } from '../systems/constants.js';
 
 export class GameOverScene extends Scene {
-  constructor(game) {
-    super(game.Logger, { id: 'gameover' });
-    this.game = game;
+  constructor(gameOrLogger) {
+    const isGame = gameOrLogger && typeof gameOrLogger === 'object' && 'Logger' in gameOrLogger;
+    super(isGame ? gameOrLogger.Logger : gameOrLogger, { id: 'gameover' });
+    this.game = isGame ? gameOrLogger : null;
     this.timer = 5.0;
     this.enteringName = false;
     this.returning = false;
@@ -40,10 +41,11 @@ export class GameOverScene extends Scene {
     this.game.Scenes.switchTo('title', this.game, { type: 'fade', duration: 0.4 });
   }
 
-  onEnter() {
+  onEnter(game) {
+    if (game) this.game = game;
     this.game.Sounds.stopMusic();
     this.game.Input.clearAll();
-    const won = this.game.store.get('lives', 0) > 0;
+    const won = Boolean(this.game.store.get('runWon', false)) && this.game.areAllStagesCompleted();
     const finalScore = Math.floor(this.game.store.get('score', 0));
     this.enteringName = this.game.qualifiesTop10(finalScore);
     this.returning = false;
@@ -61,7 +63,7 @@ export class GameOverScene extends Scene {
       this.game.UI.add(this.nameInput);
       this.game.UI.setFocus(this.nameInput);
     } else {
-      this.game.onStatus?.(won ? 'All 5 stages cleared! Did not make Top 10.' : 'GAME OVER — Did not make Top 10.');
+      this.game.onStatus?.(won ? 'Congratulations! All 5 stages cleared! Did not make Top 10.' : 'GAME OVER — Did not make Top 10.');
     }
   }
 
@@ -93,15 +95,18 @@ export class GameOverScene extends Scene {
       ctx.restore();
     };
 
-    const won = this.game.store.get('lives', 0) > 0;
+    const won = Boolean(this.game.store.get('runWon', false)) && this.game.areAllStagesCompleted();
     const finalScore = Math.floor(this.game.store.get('score', 0));
     vp.drawRect(18, 68, 220, 128, '#000000', won ? '#fbbf24' : '#ef4444', 2);
-    drawCentered(won ? 'ALL 5 STAGES CLEAR!' : 'GAME OVER', 80, {
+    drawCentered(won ? 'CONGRATULATIONS!' : 'GAME OVER', 76, {
       size: '13px',
       weight: 'bold',
       color: won ? '#fde047' : '#f87171',
     });
-    drawCentered(`SCORE: ${finalScore}`, 102, { size: '11px', color: '#f8fafc' });
+    if (won) {
+      drawCentered('ALL 5 STAGES CLEAR!', 92, { size: '9px', weight: 'bold', color: '#38bdf8' });
+    }
+    drawCentered(`SCORE: ${finalScore}`, won ? 105 : 102, { size: '11px', color: '#f8fafc' });
 
     if (this.enteringName) {
       drawCentered('TOP 10! ENTER NAME (10 MAX):', 124, { size: '9px', weight: 'bold', color: '#38bdf8' });

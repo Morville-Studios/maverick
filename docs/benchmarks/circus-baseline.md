@@ -1,8 +1,8 @@
 # Circus performance baseline — capture blocked
 
-Task: [MAV-034](../engineering/tasks/MAV-034.md)  
-Date: 2026-11-29 (Asia/Manila)  
-Checkout: `master` at `4eaf646991744967d8d0a59f8cfb4a60587b2780`  
+Task: [MAV-034](../engineering/tasks/MAV-034.md)
+Date: 2026-11-29 (Asia/Manila)
+Checkout: `master` at `4eaf646991744967d8d0a59f8cfb4a60587b2780`
 Status: No browser performance result. This is a static workload inventory and a reproducibility blocker, not a benchmark.
 
 ## Intended comparison

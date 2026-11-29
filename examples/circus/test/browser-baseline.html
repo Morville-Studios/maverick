@@ -15,7 +15,7 @@
   <div id="root"></div>
   <pre id="result">Running Circus browser baseline…</pre>
   <script type="module">
-    import { CircusGame } from './src/main.js';
+    import { CircusGame } from './src/game/CircusGame.js';
 
     const checks = [];
     const failures = [];
@@ -60,8 +60,10 @@
           check(stage.anim.CurrentFrame === 'perf_0', 'lion remains on idle frame');
           const before = stage.player.x;
           key(canvas, 'keydown', 'ArrowRight');
+          game.Input.update();
           stage.handleRunUpdate(1 / 60, stage.player);
           key(canvas, 'keyup', 'ArrowRight');
+          game.Input.update();
           check(stage.player.x > before && stage.anim.CurrentClipId === 'run', 'right input moves lion and resumes run clip');
           stage.crowdAnim.update(0.5);
           check(stage.crowdAnim.CurrentFrame === 'crowd_1', 'loaded crowd advances to second frame');
@@ -91,7 +93,10 @@
       game.Sounds.unlock = async () => {};
       await game.restartRun();
       game.Scenes.update(game, 0.4);
-      check(game.Scenes.Current?.Id === 'stage1' && game.store.get('score') === 0 && game.store.get('lives') === 3, 'restart begins a fresh Stage 1 run');
+      check(game.Scenes.Current?.Id === 'stage-select' && game.store.get('score') === 0 && game.store.get('lives') === 3, 'restart opens stage-select with fresh score and lives');
+      await game.startStage(1, false);
+      game.Scenes.update(game, 0.4);
+      check(game.Scenes.Current?.Id === 'stage1' && game.store.get('score') === 0 && game.store.get('lives') === 3, 'selecting Stage 1 begins a fresh Stage 1 run');
       game.unmount();
     } catch (error) {
       failures.push(`${error.stack || error}`);

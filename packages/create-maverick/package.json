@@ -3,7 +3,8 @@
   "version": "0.8.0",
   "description": "Scaffold a new Maverick Game Engine™ TypeScript 2D / 2.5D browser game",
   "bin": {
-    "create-maverick": "./bin/create-maverick.js"
+    "create-maverick": "./bin/create-maverick.js",
+    "maverick-project": "./bin/maverick-project.js"
   },
   "license": "MIT",
   "author": "Morville Studios",

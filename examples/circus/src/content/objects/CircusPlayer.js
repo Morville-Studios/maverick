@@ -1,9 +1,10 @@
-import { GameElement } from '../../maverick.esm.js';
+import { GameElement } from '../../../maverick.esm.js';
 
 /** Scene-owned performer; stages keep their distinct movement rules. */
 export class CircusPlayer extends GameElement {
-  constructor(game, x, y) {
-    super(game.Logger, { name: 'charlie', pos: { x, y } });
+  constructor(gameOrLogger, x, y) {
+    const logger = gameOrLogger && typeof gameOrLogger === 'object' && 'Logger' in gameOrLogger ? gameOrLogger.Logger : gameOrLogger;
+    super(logger, { name: 'charlie', pos: { x, y } });
     this.vx = 0;
     this.vy = 0;
     this.onFloor = true;

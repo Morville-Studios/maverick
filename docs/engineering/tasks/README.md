@@ -12,14 +12,15 @@ The current Circus delegation order and worker boundaries are in [the 2026-11-29
 - [MAV-022: Improve Stage 4 springboard visibility](MAV-022.md) — in review; quality gates passed, final Stage 4 visual check pending.
 - [MAV-023: Hold the Stage 1 lion still when idle](MAV-023.md) — in review; animation regression passed, browser visual check pending.
 - [MAV-024: Show the focused canvas text caret](MAV-024.md) — in review; engine regression and bundle parity passed, browser visual check pending.
-- [MAV-025: Document Circus-driven engine and project workflow gaps](MAV-025.md) — verified documentation; proposed OOP scaffold/checker and engine-gap acceptance criteria await architecture review.
-- [MAV-026: Circus browser baseline and bundle parity](MAV-026.md) — ready; QA/tooling handoff.
-- [MAV-027: Draft managed project format ADR](MAV-027.md) — in review; proposed ADR-0009 awaits owner decision before dependent implementation.
-- [MAV-034: Establish the Circus performance baseline](MAV-034.md) — ready; performance handoff.
-- [MAV-028: Managed project index, starter, and checker](MAV-028.md) — proposed; depends on accepted ADR.
-- [MAV-029: Editor-managed scenes and game objects](MAV-029.md) — proposed; depends on project service.
-- [MAV-035: Editor-managed sprite sheets, animations, and audio](MAV-035.md) — proposed; depends on scene/object editor integration.
-- [MAV-030: Migrate Circus to canonical OOP layout](MAV-030.md) — proposed; depends on baseline and authoring tools.
+- [MAV-025: Document Circus-driven engine and project workflow gaps](MAV-025.md) — verified documentation; project-format architecture is accepted in ADR-0009, while scaffold/checker and engine-gap acceptance work remains.
+- [MAV-026: Circus browser baseline and bundle parity](MAV-026.md) — in progress; bundle parity verified, browser fixture awaiting a working runner.
+- [MAV-027: Draft managed project format ADR](MAV-027.md) — verified; ADR-0009 accepted with owner decisions and delegated recovery/migration choices.
+- [MAV-034: Establish the Circus performance baseline](MAV-034.md) — blocked locally on browser capture; static facts and next run documented.
+- [MAV-028: Managed project index, starter, and checker](MAV-028.md) — in progress; starter/checker fixtures pass locally, migration and full build verification remain.
+- [MAV-029: Editor-managed scenes and game objects](MAV-029.md) — proposed and deferred; does not block Circus.
+- [MAV-035: Editor-managed sprite sheets, animations, and audio](MAV-035.md) — proposed and deferred; does not block Circus.
+- [MAV-030: Migrate Circus to canonical OOP layout](MAV-030.md) — proposed; depends on MAV-026 browser baseline and MAV-028, not editors or performance measurement.
+- [MAV-036: Circus stage selection and completion flow](MAV-036.md) — ready; QA-requested per-run selector, disabled completed stages, and win after five distinct clears.
 - [MAV-031: Test Maverick kinematics against Circus](MAV-031.md) — proposed; depends on Circus migration.
 - [MAV-032: Test engine sprite animation on Circus obstacles](MAV-032.md) — proposed; depends on Circus migration.
 - [MAV-033: Improve Circus loading and natural feature showcase](MAV-033.md) — proposed; depends on Circus migration and performance baseline.

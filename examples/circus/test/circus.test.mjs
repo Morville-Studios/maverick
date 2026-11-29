@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import { GameElement } from '../maverick.esm.js';
-import { CircusGame } from '../src/main.js';
+import { CircusGame } from '../src/game/CircusGame.js';
 
 const originalImage = globalThis.Image;
 
@@ -25,7 +25,7 @@ test('All Circus sprite sheets retain their 4x raster crop dimensions', () => {
     walker: [384, 96], wave: [192, 96],
   };
   for (const [name, expected] of Object.entries(dimensions)) {
-    const png = readFileSync(new URL(`../assets/sprites/${name}.png`, import.meta.url));
+    const png = readFileSync(new URL(`../src/content/spritesheets/${name}.png`, import.meta.url));
     assert.equal(png.subarray(1, 4).toString(), 'PNG', name);
     assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], expected, name);
   }
@@ -81,7 +81,8 @@ test('Performer is a scene element drawn through registered quarter-scale sprite
   const game = new CircusGame();
   await game.initialize();
   game.onReady();
-  const stage = game.Scenes.get('stage1');
+  game.Scenes.switchTo('stage1', game);
+  const stage = game.Scenes.Current;
   assert.ok(stage.Elements.has('charlie'));
   assert.ok(stage.player instanceof GameElement);
   assert.equal(game.Sprites.getSprite('perf_0').scale, 0.25);
@@ -97,7 +98,8 @@ test('Crowd animation loops across two registered 128 by 48 tiles', async () => 
   const game = new CircusGame();
   await game.initialize();
   game.onReady();
-  const stage = game.Scenes.get('stage1');
+  game.Scenes.switchTo('stage1', game);
+  const stage = game.Scenes.Current;
   const draws = [];
   const ctx = { drawImage: (...args) => draws.push(args) };
   const drawTile = () => stage.crowdLayer.onDrawTile(ctx, 8, 3, 128, 48);
@@ -148,4 +150,143 @@ test('Stage 1 lion stays on an idle frame until horizontal movement resumes', as
   stage.player.x = 16;
   stage.handleRunUpdate(0.125, stage.player);
   assert.equal(stage.anim.CurrentClipId, 'idle');
+});
+
+
+test('MAV-036: stage select allows choosing Stage 5 first, out-of-order clears, and disables completed stages', async () => {
+  const game = new CircusGame();
+  await game.initialize();
+  game.onReady();
+  game.Sounds.unlock = async () => {};
+
+  // Title Start opens stage-select (does not launch Stage 1 automatically)
+  game.restartRun();
+  game.Scenes.update(game, 0.4);
+  assert.equal(game.Scenes.Current.Id, 'stage-select');
+  for (let n = 1; n <= 5; n++) {
+    assert.equal(game.UI.get(`circus-stage-${n}`).enabled, true);
+  }
+
+  // Choose Stage 5 first
+  assert.equal(await game.Scenes.Current.chooseStage(5), true);
+  game.Scenes.update(game, 0.4);
+  assert.equal(game.Scenes.Current.Id, 'stage5');
+  assert.equal(game.store.get('stage'), 5);
+
+  // Clear Stage 5 -> awards bonus once, marks Stage 5 complete, returns to stage-select
+  const stage5 = game.Scenes.Current;
+  stage5.fsm.setState('clear');
+  stage5.fsm.update(2.1);
+  const scoreAfter5 = game.store.get('score');
+  assert.ok(scoreAfter5 > 4900 && scoreAfter5 <= 5000);
+  // Repeated clear update cannot mark or score twice
+  stage5.fsm.update(0.5);
+  assert.equal(game.store.get('score'), scoreAfter5);
+  assert.equal(game.isStageCompleted(5), true);
+  assert.equal(game.isStageCompleted(1), false);
+  game.Scenes.update(game, 0.4);
+  assert.equal(game.Scenes.Current.Id, 'stage-select');
+
+  // Completed Stage 5 is disabled for pointer, keyboard, and direct startStage
+  const btn5 = game.UI.get('circus-stage-5');
+  assert.equal(btn5.enabled, false);
+  assert.match(btn5.label, /\[DONE\]/);
+  assert.equal(game.UI.handlePointerDown(btn5.bounds.x + 10, btn5.bounds.y + 5), false);
+  assert.equal(await game.startStage(5), false);
+  assert.equal(await game.Scenes.Current.chooseStage(5), false);
+
+  // Keyboard navigation skips completed Stage 5
+  const selectScene = game.Scenes.Current;
+  selectScene.selectedIndex = 3; // Stage 4
+  selectScene.handleKeyDown('ArrowDown');
+  assert.equal(selectScene.selectedIndex, 0); // Wrapped to Stage 1, skipping Stage 5
+
+  // Out-of-order clear of Stage 2 preserves score and lives
+  game.store.set('lives', 2);
+  assert.equal(await selectScene.chooseStage(2), true);
+  game.Scenes.update(game, 0.4);
+  assert.equal(game.Scenes.Current.Id, 'stage2');
+  const stage2 = game.Scenes.Current;
+  stage2.fsm.setState('clear');
+  stage2.fsm.update(2.1);
+  assert.ok(game.store.get('score') > scoreAfter5 + 4900);
+  assert.equal(game.store.get('lives'), 2);
+  assert.equal(game.isStageCompleted(2), true);
+});
+
+test('MAV-036: zero-lives loss stays a loss even after partial clears; 5 distinct clears trigger win; new run resets completion but keeps high score', async () => {
+  const game = new CircusGame();
+  await game.initialize();
+  game.onReady();
+  game.Sounds.unlock = async () => {};
+
+  // Partial completion + zero-lives loss -> Game Over as loss (runWon = false)
+  game.restartRun();
+  game.Scenes.update(game, 0.4);
+  game.completeStage(1);
+  game.completeStage(3);
+  game.store.set('lives', 0);
+  game.store.set('score', 2500);
+  game.Scenes.switchTo('gameover', game);
+  assert.equal(game.Scenes.Current.Id, 'gameover');
+  assert.equal(game.store.get('runWon'), false);
+  assert.equal(game.areAllStagesCompleted(), false);
+
+  // Fresh run resets completion, score, lives, bonus, and preserves saved Top 10 / hiScore
+  game.saveTop10Entry('ACE', 12000);
+  game.restartRun();
+  game.Scenes.update(game, 0.4);
+  assert.equal(game.Scenes.Current.Id, 'stage-select');
+  assert.equal(game.store.get('score'), 0);
+  assert.equal(game.store.get('lives'), 3);
+  assert.equal(game.store.get('bonus'), 5000);
+  assert.equal(game.store.get('runWon'), false);
+  assert.equal(game.store.get('hiScore'), 12000);
+  for (let n = 1; n <= 5; n++) assert.equal(game.isStageCompleted(n), false);
+
+  // Clearing all 5 distinct stages in arbitrary order -> Game Over as win
+  for (const n of [5, 3, 1, 4]) {
+    assert.equal(game.completeStage(n), true);
+    assert.equal(game.areAllStagesCompleted(), false);
+  }
+  await game.startStage(2, false);
+  game.Scenes.update(game, 0.4);
+  const stage2 = game.Scenes.Current;
+  stage2.fsm.setState('clear');
+  stage2.fsm.update(2.1);
+  assert.equal(game.areAllStagesCompleted(), true);
+  assert.equal(game.store.get('runWon'), true);
+  game.Scenes.update(game, 0.6);
+  assert.equal(game.Scenes.Current.Id, 'gameover');
+});
+
+
+test('MAV-036: failed or rejected startStage leaves StageSelectScene usable without unhandled rejection', async () => {
+  const game = new CircusGame();
+  await game.initialize();
+  game.onReady();
+
+  game.restartRun();
+  game.Scenes.update(game, 0.4);
+  const selectScene = game.Scenes.Current;
+  assert.equal(selectScene.Id, 'stage-select');
+
+  // Simulate rejected startStage (e.g. Sounds.unlock failure)
+  game.Sounds.unlock = async () => { throw new Error('Audio unlock blocked'); };
+  assert.equal(await selectScene.chooseStage(3), false);
+  assert.equal(selectScene.entering, false);
+  assert.equal(game.Scenes.Current.Id, 'stage-select');
+
+  // Simulate startStage resolving false
+  const origStart = game.startStage.bind(game);
+  game.startStage = async () => false;
+  assert.equal(await selectScene.chooseStage(3), false);
+  assert.equal(selectScene.entering, false);
+
+  // Selector remains usable when startStage succeeds
+  game.startStage = origStart;
+  game.Sounds.unlock = async () => {};
+  assert.equal(await selectScene.chooseStage(3), true);
+  game.Scenes.update(game, 0.4);
+  assert.equal(game.Scenes.Current.Id, 'stage3');
 });

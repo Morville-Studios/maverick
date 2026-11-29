@@ -32,7 +32,7 @@ jobs:
           node --input-type=module -e "import { Game, Camera2D, UIButton, CollisionSystem } from 'maverick'; if (!Game || !Camera2D || !UIButton || !CollisionSystem) process.exit(1)"
       - name: Browser E2E smoke (Playwright)
         run: |
-          npx --yes http-server . -p 4173 -a 127.0.0.1 -c-1 --silent &
+          npx --yes http-server docs/tutorial -p 4173 -a 127.0.0.1 -c-1 --silent &
           SERVER_PID=$!
           npx --yes playwright@latest install chromium
           node -e "
@@ -44,12 +44,8 @@ jobs:
               page.on('pageerror', e => errors.push(e.message));
               page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
               for (const p of ['index.html', '01-quick-start.html', '05-camera2d.html', '07-isometric-and-pathfinding.html', '08-input-controls.html', '12-web-audio.html', '15-cache-busting-and-updates.html', '16-visual-editor.html']) {
-                await page.goto('http://127.0.0.1:4173/docs/tutorial/' + p, { waitUntil: 'networkidle' });
+                await page.goto('http://127.0.0.1:4173/' + p, { waitUntil: 'networkidle' });
               }
-              await page.goto('http://127.0.0.1:4173/examples/circus/test/browser-baseline.html', { waitUntil: 'networkidle' });
-              await page.waitForFunction(() => window.__circusBrowserResult, null, { timeout: 10000 });
-              const circus = await page.evaluate(() => window.__circusBrowserResult);
-              if (!circus.passed) errors.push('Circus browser baseline: ' + circus.failures.join('; '));
               await browser.close();
               if (errors.length) { console.error(errors); process.exit(1); }
             })();

@@ -1,5 +1,5 @@
-import { GOAL_X, GRAVITY } from '../constants.js';
-import { BaseStageScene } from './BaseStageScene.js';
+import { GOAL_X, GRAVITY } from '../systems/constants.js';
+import { BaseStageScene } from '../systems/BaseStageScene.js';
 
 export class Stage4HorseScene extends BaseStageScene {
   constructor(game) {

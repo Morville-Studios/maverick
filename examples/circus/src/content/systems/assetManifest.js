@@ -1,0 +1,35 @@
+export function createCircusManifest() {
+  return {
+    version: '0.8.31',
+    images: {
+      logo: new URL('../spritesheets/logo.png', import.meta.url).href,
+      performer: new URL('../spritesheets/performer.png', import.meta.url).href,
+      lionOnly: new URL('../spritesheets/lion_only.png', import.meta.url).href,
+      walker: new URL('../spritesheets/walker.png', import.meta.url).href,
+      trapeze: new URL('../spritesheets/trapeze.png', import.meta.url).href,
+      monkey: new URL('../spritesheets/monkey.png', import.meta.url).href,
+      monkeyPink: new URL('../spritesheets/monkey_pink.png', import.meta.url).href,
+      obstacles: new URL('../spritesheets/obstacles.png', import.meta.url).href,
+      pedestal: new URL('../spritesheets/pedestal.png', import.meta.url).href,
+      hoop: new URL('../spritesheets/hoop.png', import.meta.url).href,
+      hoopSmall: new URL('../spritesheets/hoop_small.png', import.meta.url).href,
+      bag: new URL('../spritesheets/bag.png', import.meta.url).href,
+      spring: new URL('../spritesheets/spring.png', import.meta.url).href,
+      crowd: new URL('../spritesheets/crowd.png', import.meta.url).href,
+      ball: new URL('../spritesheets/ball.png', import.meta.url).href,
+      horse: new URL('../spritesheets/horse.png', import.meta.url).href,
+      horseOnly: new URL('../spritesheets/horse_only.png', import.meta.url).href,
+      wave: new URL('../spritesheets/wave.png', import.meta.url).href,
+    },
+    sounds: {
+      bgm: new URL('../audio/bgm.wav', import.meta.url).href,
+      bgm_stage2: new URL('../audio/bgm_stage2.wav', import.meta.url).href,
+      bgm_stage5: new URL('../audio/bgm_stage5.wav', import.meta.url).href,
+      jump: new URL('../audio/jump.wav', import.meta.url).href,
+      score: new URL('../audio/score.wav', import.meta.url).href,
+      hurt: new URL('../audio/hurt.wav', import.meta.url).href,
+      clear: new URL('../audio/clear.wav', import.meta.url).href,
+      gameover: new URL('../audio/gameover.wav', import.meta.url).href,
+    },
+  };
+}

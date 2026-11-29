@@ -5,14 +5,15 @@ import {
   ParallaxLayer,
   Scene,
   StateMachine,
-} from '../../maverick.esm.js';
-import { GOAL_X, GRAVITY, H, SPRITE_SCALE, W } from '../constants.js';
-import { CircusPlayer } from './CircusPlayer.js';
+} from '../../../maverick.esm.js';
+import { GOAL_X, GRAVITY, H, SPRITE_SCALE, W } from './constants.js';
+import { CircusPlayer } from '../objects/CircusPlayer.js';
 
 export class BaseStageScene extends Scene {
-  constructor(game, { id, stageNum, bgmKey, title, grassY = 172, groundY = 204, playerH = 24 }) {
-    super(game.Logger, { id });
-    this.game = game;
+  constructor(gameOrLogger, { id, stageNum, bgmKey, title, grassY = 172, groundY = 204, playerH = 24 }) {
+    const isGame = gameOrLogger && typeof gameOrLogger === 'object' && 'Logger' in gameOrLogger;
+    super(isGame ? gameOrLogger.Logger : gameOrLogger, { id });
+    this.game = isGame ? gameOrLogger : null;
     this.stageNum = stageNum;
     this.bgmKey = bgmKey;
     this.stageTitle = title;
@@ -55,7 +56,7 @@ export class BaseStageScene extends Scene {
     this.anim = new AnimationPlayer();
     this.setupAnimations(this.anim);
 
-    this.player = new CircusPlayer(game, 40, groundY - playerH);
+    this.player = new CircusPlayer(gameOrLogger, 40, groundY - playerH);
     this.Elements.add(this.player);
 
     this.flameClock = 0;
@@ -135,17 +136,25 @@ export class BaseStageScene extends Scene {
           }
           if (p.timer <= 0 && !p.clearedOnce) {
             p.clearedOnce = true;
-            if (this.stageNum < 5) {
-              this.game.startStage(this.stageNum + 1, false);
-            } else {
-              this.game.Scenes.switchTo('gameover', this.game, { type: 'iris', duration: 0.5 });
+            const remBonus = this.game.store.get('bonus', 0);
+            if (remBonus > 0 && !this.game.isStageCompleted(this.stageNum)) {
+              this.game.store.set('bonus', 0);
+              this.game.addScore(remBonus);
+            }
+            if (this.game.completeStage(this.stageNum)) {
+              if (this.game.areAllStagesCompleted()) {
+                this.game.Scenes.switchTo('gameover', this.game, { type: 'iris', duration: 0.5 });
+              } else {
+                this.game.Scenes.switchTo('stage-select', this.game, { type: 'fade', duration: 0.35 });
+              }
             }
           }
         },
       });
   }
 
-  onEnter() {
+  onEnter(game) {
+    if (game) this.game = game;
     this.crowdAnim.play('cheer', true);
     this.game.store.set('stage', this.stageNum);
     this.player.x = 40;

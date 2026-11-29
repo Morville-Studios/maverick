@@ -1,5 +1,5 @@
-import { W } from '../constants.js';
-import { BaseStageScene } from './BaseStageScene.js';
+import { W } from '../systems/constants.js';
+import { BaseStageScene } from '../systems/BaseStageScene.js';
 
 export class Stage1LionScene extends BaseStageScene {
   constructor(game) {
