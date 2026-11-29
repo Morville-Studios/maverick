@@ -6,6 +6,7 @@
     "outDir": ".tmp-test",
     "rootDir": ".",
     "strict": true,
+    "declaration": true,
     "esModuleInterop": true,
     "skipLibCheck": true
   },

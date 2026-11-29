@@ -6,6 +6,7 @@ The current Circus delegation order and worker boundaries are in [the 2026-11-29
 
 ## Current records
 
+- [MAV-037: Specify the exact Yie Ar Kung-Fu Maverick recreation](MAV-037.md) — architect work in progress; game-first brief and core flow documented, with remaining combat, bonus, two-player, sprite, and music rules still to close before Gemini's exact implementation.
 - [MAV-019: Repair Circus showcase integration](MAV-019.md) — verified locally; browser title screen smoke checked.
 - [MAV-020: Redraw Circus sprites from staged pixel-art references](MAV-020.md) — verified locally; image geometry and title/Stage 1/4/5 browser captures passed.
 - [MAV-021: Clarify and animate the Circus audience](MAV-021.md) — in review; two-frame animation and image geometry passed, final browser capture pending manual review.
