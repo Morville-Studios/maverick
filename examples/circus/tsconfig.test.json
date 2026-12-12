@@ -4,12 +4,14 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "baseUrl": ".",
+    "noEmit": true,
     "paths": {
       "maverick": ["../../.tmp-test/src/index.d.ts"]
     },
     "skipLibCheck": true
   },
   "files": [
+    "src/maverick-assets.d.ts",
     "src/generated/registerProject.ts"
   ]
 }

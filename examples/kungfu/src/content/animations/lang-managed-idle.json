@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "lang-managed-idle",
+  "sheet": "lang-managed",
+  "frames": [
+    "pose-0",
+    "pose-1"
+  ],
+  "fps": 8,
+  "loop": true
+}

@@ -33,12 +33,15 @@ export interface TileMapConfig {
   chunkSize?: number;
   /** Mapping from numeric/string tile IDs in layer data to registered sprite/source IDs in `SpriteManager`. */
   tilePalette?: Record<string, string>;
+  /** World-pixel anchor of cell (0,0); orthogonal top-left or isometric top vertex. */
+  origin?: DrawPositions;
 }
 
 /** Grid-based 2D/isometric tilemap with chunked offscreen caching. */
 export class TileMap {
   private _config: Required<Pick<TileMapConfig, 'columns' | 'rows' | 'tileWidth' | 'tileHeight' | 'orientation' | 'chunkSize'>> & {
     tilePalette: Record<string, string>;
+    origin: DrawPositions;
   };
   private _layers: Map<string, TileLayer> = new Map();
   private _dirtyChunks: Set<string> = new Set();
@@ -57,6 +60,7 @@ export class TileMap {
       orientation: config.orientation ?? 'orthogonal',
       chunkSize: Math.max(1, config.chunkSize ?? 16),
       tilePalette: { ...(config.tilePalette ?? {}) },
+      origin: { x: config.origin?.x ?? 0, y: config.origin?.y ?? 0 },
     };
   }
 
@@ -122,14 +126,15 @@ export class TileMap {
    */
   tileToWorld(col: number, row: number): DrawPositions {
     if (this._config.orientation === 'isometric') {
-      return worldToIso(col, row, 0, {
+      const projected = worldToIso(col, row, 0, {
         tileWidth: this._config.tileWidth,
         tileHeight: this._config.tileHeight,
       });
+      return { x: projected.x + this._config.origin.x, y: projected.y + this._config.origin.y };
     }
     return {
-      x: col * this._config.tileWidth,
-      y: row * this._config.tileHeight,
+      x: this._config.origin.x + col * this._config.tileWidth,
+      y: this._config.origin.y + row * this._config.tileHeight,
     };
   }
 
@@ -138,15 +143,15 @@ export class TileMap {
    */
   worldToTile(worldX: number, worldY: number): DrawPositions {
     if (this._config.orientation === 'isometric') {
-      const w = isoToWorld(worldX, worldY, {
+      const w = isoToWorld(worldX - this._config.origin.x, worldY - this._config.origin.y, {
         tileWidth: this._config.tileWidth,
         tileHeight: this._config.tileHeight,
       });
       return { x: Math.floor(w.x), y: Math.floor(w.y) };
     }
     return {
-      x: Math.floor(worldX / this._config.tileWidth),
-      y: Math.floor(worldY / this._config.tileHeight),
+      x: Math.floor((worldX - this._config.origin.x) / this._config.tileWidth),
+      y: Math.floor((worldY - this._config.origin.y) / this._config.tileHeight),
     };
   }
 
@@ -257,8 +262,8 @@ export class TileMap {
 
     for (let cy = 0; cy < chunksY; cy += 1) {
       for (let cx = 0; cx < chunksX; cx += 1) {
-        const worldX = cx * chunkPixelW;
-        const worldY = cy * chunkPixelH;
+        const worldX = this._config.origin.x + cx * chunkPixelW;
+        const worldY = this._config.origin.y + cy * chunkPixelH;
         if (
           camera &&
           !camera.isVisible({ x: worldX, y: worldY, width: chunkPixelW, height: chunkPixelH })

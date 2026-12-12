@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "id": "ball-managed",
+  "image": {
+    "width": 384,
+    "height": 96
+  },
+  "renderScale": 0.25,
+  "frames": [
+    {
+      "id": "frame-0",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 96,
+        "height": 96
+      },
+      "pivot": {
+        "x": 0,
+        "y": 0
+      },
+      "regions": [
+        {
+          "id": "body",
+          "role": "body",
+          "x": 0,
+          "y": 0,
+          "width": 96,
+          "height": 96
+        }
+      ]
+    },
+    {
+      "id": "frame-1",
+      "rect": {
+        "x": 96,
+        "y": 0,
+        "width": 96,
+        "height": 96
+      },
+      "pivot": {
+        "x": 0,
+        "y": 0
+      },
+      "regions": [
+        {
+          "id": "body",
+          "role": "body",
+          "x": 0,
+          "y": 0,
+          "width": 96,
+          "height": 96
+        }
+      ]
+    },
+    {
+      "id": "frame-2",
+      "rect": {
+        "x": 192,
+        "y": 0,
+        "width": 96,
+        "height": 96
+      },
+      "pivot": {
+        "x": 0,
+        "y": 0
+      },
+      "regions": [
+        {
+          "id": "body",
+          "role": "body",
+          "x": 0,
+          "y": 0,
+          "width": 96,
+          "height": 96
+        }
+      ]
+    },
+    {
+      "id": "frame-3",
+      "rect": {
+        "x": 288,
+        "y": 0,
+        "width": 96,
+        "height": 96
+      },
+      "pivot": {
+        "x": 0,
+        "y": 0
+      },
+      "regions": [
+        {
+          "id": "body",
+          "role": "body",
+          "x": 0,
+          "y": 0,
+          "width": 96,
+          "height": 96
+        }
+      ]
+    }
+  ]
+}

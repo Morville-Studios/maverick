@@ -1,0 +1,83 @@
+{
+  "version": 1,
+  "id": "stage3",
+  "depthSort": false,
+  "elements": [
+    {
+      "name": "start-ball",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 40,
+        "y": 180
+      },
+      "size": {
+        "width": 24,
+        "height": 24,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "ball",
+        "vx": -22,
+        "scored": true
+      }
+    },
+    {
+      "name": "ball-1",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 150,
+        "y": 180
+      },
+      "size": {
+        "width": 24,
+        "height": 24,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "ball",
+        "vx": -42,
+        "scored": false
+      }
+    },
+    {
+      "name": "ball-2",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 270,
+        "y": 180
+      },
+      "size": {
+        "width": 24,
+        "height": 24,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "ball",
+        "vx": -42,
+        "scored": false
+      }
+    },
+    {
+      "name": "ball-3",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 390,
+        "y": 180
+      },
+      "size": {
+        "width": 24,
+        "height": 24,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "ball",
+        "vx": -42,
+        "scored": false
+      }
+    }
+  ]
+}

@@ -5,7 +5,6 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "extract:assets": "node tools/extract-assets.mjs",
     "generate:project": "node tools/project.cjs generate",
     "check:project": "node tools/project.cjs check",
     "revision:project": "node tools/project.cjs revision",

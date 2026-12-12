@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "id": "ball-managed-cycle",
+  "sheet": "ball-managed",
+  "frames": [
+    "frame-0",
+    "frame-1",
+    "frame-2",
+    "frame-3"
+  ],
+  "fps": 8,
+  "loop": true
+}

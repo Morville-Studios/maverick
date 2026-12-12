@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Maverick Game Engine™ — Visual Scene &amp; TileMap Editor</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span>Maverick Scene Editor</span>
+      <span class="badge">v0.8.0</span>
+    </div>
+    <div class="toolbar">
+      <a href="./new-project.html">New Project</a>
+      <a href="./sprite-studio.html">Sprite Studio</a>
+      <a href="./map-studio.html">Map Studio</a>
+      <a href="./object-studio.html">Object Studio</a>
+      <a href="./audio-studio.html">Audio Studio</a>
+      <a href="./font-studio.html">Font Studio</a>
+      <a href="./ui-studio.html">UI Studio</a>
+      <a href="./code-studio.html">Code Studio</a>
+      <a href="./behavior-studio.html">Behavior Studio</a>
+      <button type="button" id="btn-undo">Undo</button>
+      <button type="button" id="btn-redo">Redo</button>
+      <button type="button" class="primary" id="btn-play">▶ Play Scene</button>
+      <button type="button" id="btn-pause" style="display:none;">⏸ Pause</button>
+      <button type="button" id="btn-step" style="display:none;">⏭ Step</button>
+      <button type="button" class="amber" id="btn-export">Export JSON</button>
+      <button type="button" id="btn-import">Import JSON</button>
+    </div>
+  </header>
+
+  <div class="workspace">
+    <aside class="sidebar">
+      <div class="panel-title">Managed Project</div>
+      <div class="toolbar">
+        <button type="button" id="btn-open-project">Open Project Folder</button>
+        <a href="./project-browser.html">Browse Resources</a>
+        <button type="button" id="btn-save-bundle" disabled>Export Save Bundle</button>
+        <button type="button" id="btn-save-local" disabled>Save to Project</button>
+        <button type="button" data-ide-check="check" disabled>Check</button>
+        <button type="button" data-ide-check="typecheck" disabled>Typecheck</button>
+        <button type="button" data-ide-check="test" disabled>Tests</button>
+        <button type="button" data-ide-check="build" disabled>Build</button>
+        <button type="button" id="btn-new-scene">New Scene</button>
+        <button type="button" id="btn-new-object">New Object</button>
+        <button type="button" id="btn-new-visual-object">New Visual Object</button>
+        <button type="button" id="btn-startup-scene">Set Startup</button>
+        <button type="button" id="btn-duplicate-scene">Duplicate Scene</button>
+        <button type="button" id="btn-move-scene">Move Scene File</button>
+        <button type="button" id="btn-delete-scene">Delete Scene</button>
+        <button type="button" id="btn-duplicate-object">Duplicate Object</button>
+        <button type="button" id="btn-move-object">Rename Object File</button>
+        <button type="button" id="btn-delete-object">Delete Object</button>
+      </div>
+      <div class="field">Project <span id="project-name">Standalone scene</span></div>
+      <div class="field">Scene <select id="project-scenes" disabled><option value="">No project open</option></select></div>
+      <div class="field">Source <span id="project-scene-path">—</span></div>
+      <div class="field">Map <select id="project-map" disabled><option value="">No map</option></select></div>
+      <div class="field">Scene UI layout <select id="project-ui" disabled><option value="">No scene UI</option></select></div>
+      <div class="toolbar"><button type="button" id="btn-ui-attach" disabled>Attach UI to Scene</button></div>
+      <div class="toolbar"><button type="button" id="btn-map-attach" disabled>Export Map Attachment</button><label><input id="snap-map" type="checkbox"> Snap objects to map cells</label></div>
+      <p class="project-help">Save directly when this project's local development server provides checked IDE operations. For older projects, export a bundle and apply it with <code>npm run apply:project -- path/to/bundle.json</code>.</p>
+      <pre id="ide-check-output" class="project-help" aria-live="polite"></pre>
+
+      <div class="panel-title">Tool Mode</div>
+      <div class="toolbar">
+        <button type="button" class="primary" id="mode-select">Select / Move</button>
+        <button type="button" id="mode-tile">Paint Sample Tiles</button>
+      </div>
+      <div id="tile-palette" style="display:none; gap:6px; flex-wrap:wrap;">
+        <button type="button" class="primary" data-tile="1">Grass (1)</button>
+        <button type="button" data-tile="2">Stone (2)</button>
+        <button type="button" data-tile="0">Erase (0)</button>
+      </div>
+
+      <div class="panel-title">Add Prefab</div>
+      <div class="toolbar"><select id="managed-object" disabled><option value="">Indexed objects</option></select><button type="button" id="add-managed-object" disabled>+ Object</button></div>
+      <div class="toolbar">
+        <button type="button" id="add-hero">+ Hero</button>
+        <button type="button" id="add-npc">+ NPC</button>
+        <button type="button" id="add-platform">+ Platform</button>
+      </div>
+
+      <div class="panel-title">Scene Hierarchy</div>
+      <div class="project-help" id="selection-count">1 selected · Ctrl/⌘ or Shift to select more</div>
+      <ul class="list" id="hierarchy" role="listbox" aria-multiselectable="true"></ul>
+      <div class="toolbar"><button type="button" id="btn-lock">Lock Selected</button><button type="button" id="btn-hide">Hide Selected</button></div>
+      <div class="project-help">Lock and hide affect the editor only. The built game still owns object visibility through its code and state.</div>
+      <div class="panel-title">Align Selection</div>
+      <div class="toolbar alignment-tools">
+        <button type="button" data-align="x-start" title="Align left edges">Left</button>
+        <button type="button" data-align="x-center" title="Align horizontal centers">Center X</button>
+        <button type="button" data-align="x-end" title="Align right edges">Right</button>
+        <button type="button" data-align="y-start" title="Align top edges">Top</button>
+        <button type="button" data-align="y-center" title="Align vertical centers">Center Y</button>
+        <button type="button" data-align="y-end" title="Align bottom edges">Bottom</button>
+      </div>
+      <button type="button" id="btn-delete">Delete Selected</button>
+    </aside>
+
+    <main class="stage-wrap">
+      <canvas id="stage" width="640" height="384"></canvas>
+      <div id="play-root" style="display:none;"></div>
+      <div class="status" id="editor-status">Edit mode: click or drag elements on the canvas.</div>
+    </main>
+
+    <aside class="inspector">
+      <div class="panel-title">Element Inspector</div>
+      <div id="inspector-fields">
+        <div class="field">Name <input id="ins-name" type="text" /></div>
+        <div class="field">Type <input id="ins-type" type="text" readonly /></div>
+        <div class="field">Sprite frame <select id="ins-sprite"><option value="">Color rectangle</option></select></div>
+        <div class="field">Sprite scale <input id="ins-sprite-scale" type="number" min="0.01" step="0.1" value="1" /></div>
+        <div class="field"><label><input id="ins-physics" type="checkbox" /> 2D body physics</label></div>
+        <div class="row2"><div class="field">Gravity Y (px/s²) <input id="ins-gravity" type="number" step="10" value="800" /></div><div class="field">Friction X (px/s²) <input id="ins-friction" type="number" min="0" step="10" value="0" /></div></div>
+        <div class="row2"><div class="field">Max X speed (px/s) <input id="ins-maxspeed" type="number" min="0" step="10" value="200" /></div><div class="field">Solid mask <input id="ins-solid-mask" type="number" min="0" max="4294967295" step="1" value="4294967295" /></div></div>
+        <div class="field">Parent <select id="ins-parent"><option value="">No parent</option></select></div>
+        <div class="row2">
+          <div class="field">Local X <input id="ins-x" type="number" /></div>
+          <div class="field">Local Y <input id="ins-y" type="number" /></div>
+        </div>
+        <div class="row2">
+          <div class="field">Grid col <input id="ins-col" type="number" min="0" /></div>
+          <div class="field">Grid row <input id="ins-row" type="number" min="0" /></div>
+        </div>
+        <div class="field">Footprint quarter-turn <select id="ins-turn"><option value="0">0°</option><option value="1">90°</option><option value="2">180°</option><option value="3">270°</option></select></div>
+        <div id="ins-coordinates" class="field">Select an object to inspect its world anchor and preview canvas position.</div>
+        <div class="row2">
+          <div class="field">Width <input id="ins-w" type="number" /></div>
+          <div class="field">Height <input id="ins-h" type="number" /></div>
+        </div>
+        <div class="row2">
+          <div class="field">zIndex <input id="ins-z" type="number" /></div>
+          <div class="field">Alpha <input id="ins-alpha" type="number" step="0.1" min="0" max="1" /></div>
+        </div>
+        <div class="field">Color <input id="ins-color" type="color" value="#00d4ff" /></div>
+      </div>
+
+      <div class="panel-title">SceneSerializer JSON</div>
+      <textarea id="json-box" rows="10" spellcheck="false"></textarea>
+      <div class="panel-title">Live Play Inspector</div>
+      <pre id="play-inspector" class="project-help" aria-live="polite">Start Play to inspect the active scene.</pre>
+    </aside>
+  </div>
+
+  <script>window.__MAVERICK_HOSTED_PROJECT_ID__ = __MAVERICK_PROJECT_ID__;</script>
+  <script type="module" src="./editor.js"></script>
+</body>
+</html>

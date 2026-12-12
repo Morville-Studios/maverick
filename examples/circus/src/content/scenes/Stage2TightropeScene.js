@@ -1,5 +1,9 @@
 import { GOAL_X, GRAVITY, W } from '../systems/constants.js';
 import { BaseStageScene } from '../systems/BaseStageScene.js';
+import stageLayout from './stage2.scene.json' with { type: 'json' };
+
+const MONKEY_SPAWN = stageLayout.elements.find((item) => item.state.kind === 'monkey-spawn');
+if (!MONKEY_SPAWN) throw new Error('Managed Stage 2 is missing its monkey spawn.');
 
 export class Stage2TightropeScene extends BaseStageScene {
   constructor(game) {
@@ -23,13 +27,13 @@ export class Stage2TightropeScene extends BaseStageScene {
   onActiveUpdate(dt) {
     this.spawnTimer -= dt;
     if (this.spawnTimer <= 0 && this.player.x < GOAL_X - 180) {
-      this.spawnTimer = 1.7;
+      this.spawnTimer = MONKEY_SPAWN.state.interval;
       const o = this.obsPool.acquire();
       if (o) {
         this.spawnCount += 1;
         const pattern = this.spawnCount % 3;
-        o.x = this.cam.x + W / 2 + 24;
-        o.y = this.groundY - 22;
+        o.x = this.cam.x + W / 2 + MONKEY_SPAWN.pos.x;
+        o.y = MONKEY_SPAWN.pos.y;
         o.vx = -65;
         o.vy = 0;
         o.kind = 'monkey';
@@ -40,8 +44,8 @@ export class Stage2TightropeScene extends BaseStageScene {
         if (pattern === 1) {
           const o2 = this.obsPool.acquire();
           if (o2) {
-            o2.x = o.x + 24;
-            o2.y = this.groundY - 22;
+            o2.x = o.x + MONKEY_SPAWN.state.spacing;
+            o2.y = MONKEY_SPAWN.pos.y;
             o2.vx = -65;
             o2.vy = 0;
             o2.kind = 'monkey';
@@ -52,8 +56,8 @@ export class Stage2TightropeScene extends BaseStageScene {
         } else if (pattern === 2) {
           const pink = this.obsPool.acquire();
           if (pink) {
-            pink.x = o.x - 24;
-            pink.y = this.groundY - 22;
+            pink.x = o.x - MONKEY_SPAWN.state.spacing;
+            pink.y = MONKEY_SPAWN.pos.y;
             pink.vx = -82;
             pink.vy = -225;
             pink.kind = 'monkey';

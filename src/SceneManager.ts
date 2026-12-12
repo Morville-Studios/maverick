@@ -27,7 +27,7 @@ interface ActiveTransition {
 
 /** Manages registered scenes and handles transitions between active scenes. */
 export class SceneManager {
-  private _scenes: { [id: string]: Scene } = {};
+  private _scenes: { [id: string]: Scene } = Object.create(null);
   private _current: Scene | null = null;
   private _activeGame: Game | null = null;
   private _logger: GameLog;
@@ -93,11 +93,13 @@ export class SceneManager {
     if (this._current?.Id === id) {
       const exitGame = game ?? this._activeGame;
       if (exitGame) {
-        this._current.onExit(exitGame);
+        try { this._current.onExit(exitGame); }
+        finally { this._current.deactivateVisualBehaviors(); }
       }
       this._current = null;
       this._activeGame = null;
     }
+    this._scenes[id].disposeVisualBehaviors();
     delete this._scenes[id];
     return true;
   }
@@ -126,11 +128,13 @@ export class SceneManager {
 
     this._transition = null;
     if (this._current) {
-      this._current.onExit(game);
+      try { this._current.onExit(game); }
+      finally { this._current.deactivateVisualBehaviors(); }
     }
     this._current = next;
     this._activeGame = game;
     this._current.onEnter(game);
+    if (this._current === next) next.activateVisualBehaviors();
     this._logger.info(`Switched to Scene '${id}'.`);
     return next;
   }
@@ -143,12 +147,14 @@ export class SceneManager {
       if (tr.phase === 'out' && tr.elapsed >= tr.halfDuration) {
         const overflow = tr.elapsed - tr.halfDuration;
         if (this._current) {
-          this._current.onExit(tr.game);
+          try { this._current.onExit(tr.game); }
+          finally { this._current.deactivateVisualBehaviors(); }
         }
         const next = this.get(tr.targetId);
         this._current = next;
         this._activeGame = tr.game;
         this._current.onEnter(tr.game);
+        if (this._current === next) next.activateVisualBehaviors();
         this._logger.info(`Switched to Scene '${tr.targetId}'.`);
         tr.phase = 'in';
         tr.elapsed = overflow;
@@ -159,6 +165,18 @@ export class SceneManager {
     }
     this._current?.onUpdate(game, timeDelta);
   }
+
+  /** @internal Fixed-step visual rules run even when a game overrides onUpdate. */
+  updateVisualBehaviors(timeDelta: number): void { this._current?.tickVisualBehaviors(timeDelta); }
+
+  /** @internal Samples current-scene contacts after authored movement. */
+  captureVisualContacts(): void { this._current?.captureVisualContacts(); }
+
+  /** @internal Game termination stops rule queues even when Scene.onExit is not called. */
+  deactivateVisualBehaviors(): void { this._current?.deactivateVisualBehaviors(); }
+
+  /** @internal A restarted game reactivates its retained current scene once. */
+  activateVisualBehaviors(): void { this._current?.activateVisualBehaviors(); }
 
   /** Draws the currently active scene and any active transition overlay. */
   draw(game: Game, timeDelta = 0) {

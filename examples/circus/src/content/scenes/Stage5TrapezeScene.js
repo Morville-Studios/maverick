@@ -1,5 +1,6 @@
 import { GOAL_X, GRAVITY, H } from '../systems/constants.js';
 import { BaseStageScene } from '../systems/BaseStageScene.js';
+import stageLayout from './stage5.scene.json' with { type: 'json' };
 
 export class Stage5TrapezeScene extends BaseStageScene {
   constructor(game) {
@@ -12,12 +13,14 @@ export class Stage5TrapezeScene extends BaseStageScene {
       groundY: 204,
       playerH: 24,
     });
-    this.ropes = Array.from({ length: 20 }, (_, i) => ({
-      anchorX: 110 + i * 155,
-      anchorY: 42,
-      len: 108,
-      swingT: i * 0.9,
-      amp: 0.62,
+    this.ropes = stageLayout.elements.filter((item) => item.state.kind === 'rope').map(({ pos, state }) => ({
+      anchorX: pos.x,
+      anchorY: pos.y,
+      len: state.length,
+      swingT: state.phase,
+      amp: state.amplitude,
+      initialPhase: state.phase,
+      initialAmplitude: state.amplitude,
       cooldown: 0,
     }));
     this.ropeIdx = 0;
@@ -31,9 +34,9 @@ export class Stage5TrapezeScene extends BaseStageScene {
 
   onStageEnter() {
     this.ropeIdx = 0;
-    this.ropes.forEach((rp, i) => {
-      rp.swingT = i * 0.9;
-      rp.amp = 0.62;
+    this.ropes.forEach((rp) => {
+      rp.swingT = rp.initialPhase;
+      rp.amp = rp.initialAmplitude;
       rp.cooldown = 0;
     });
   }

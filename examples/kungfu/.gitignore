@@ -4,4 +4,3 @@ dist/
 src/generated/registerProject.js
 .maverick-transaction/
 .maverick-lock/
-src/content/audio/*.wav

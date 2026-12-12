@@ -69,4 +69,15 @@ export class GameFontManager {
     }
     return this._fonts[id];
   }
+
+  /** Whether a named font configuration is registered. */
+  has(id: string): boolean { return Boolean(this._fonts[id]); }
+
+  /** Removes a named configuration; the built-in `default` font is retained. */
+  remove(id: string): boolean {
+    if (id === 'default') return false;
+    const existed = this.has(id);
+    delete this._fonts[id];
+    return existed;
+  }
 }

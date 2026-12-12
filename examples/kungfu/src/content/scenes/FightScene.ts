@@ -4,6 +4,17 @@ import { FighterElement } from '../objects/FighterElement.js';
 import { ProjectileElement } from '../objects/ProjectileElement.js';
 import { CombatSimulation, type CombatInput } from '../systems/CombatRules.js';
 import { GROUND_Y, H, MAX_DAMAGE, OPPONENTS, W, combatPx } from '../systems/constants.js';
+import { getManagedSheet, getManagedSound, getManagedUILayout } from '../../generated/registerProject.js';
+import arenaLayout from './managed-arena-preview.scene.json';
+
+const arenaMarker = (name: string) => {
+  const marker = arenaLayout.elements.find(item => item.name === name);
+  if (!marker) throw new Error(`Missing managed arena marker: ${name}`);
+  return marker;
+};
+const LEE_SPAWN = arenaMarker('lee-spawn');
+const OPPONENT_SPAWN = arenaMarker('opponent-spawn');
+const ARENA_BOUNDS = arenaMarker('arena-bounds');
 
 export class FightScene extends Scene {
   private game: KungFuGame | null = null;
@@ -21,8 +32,8 @@ export class FightScene extends Scene {
     super(isGame ? gameOrLogger.Logger : gameOrLogger, { id: 'fight' });
     this.game = isGame ? gameOrLogger : null;
     const logger = isGame ? gameOrLogger.Logger : gameOrLogger;
-    this.leeEl = new FighterElement(logger, 'lee', 64, GROUND_Y);
-    this.oppEl = new FighterElement(logger, 'opponent', 168, GROUND_Y);
+    this.leeEl = new FighterElement(logger, 'lee', LEE_SPAWN.pos.x, LEE_SPAWN.pos.y);
+    this.oppEl = new FighterElement(logger, 'opponent', OPPONENT_SPAWN.pos.x, OPPONENT_SPAWN.pos.y);
     this.projEl = new ProjectileElement(logger, 'projectile');
     this.Elements.add(this.leeEl);
     this.Elements.add(this.oppEl);
@@ -47,6 +58,10 @@ export class FightScene extends Scene {
       isBonusStage: run.isBonusStage,
       level: run.level,
       loop: run.loop,
+      arena: { minX: ARENA_BOUNDS.pos.x, maxX: ARENA_BOUNDS.pos.x + ARENA_BOUNDS.size.width,
+        leeStartX: LEE_SPAWN.pos.x, opponentStartX: OPPONENT_SPAWN.pos.x },
+      contactSheets: { lee: getManagedSheet('lee-managed'),
+        opponent: getManagedSheet(`${(OPPONENTS[run.opponentIndex]?.spriteId ?? 'opp_wang').slice(4)}-managed`) },
     });
     this.paused = false;
     this.resultDelay = 0;
@@ -118,7 +133,7 @@ export class FightScene extends Scene {
     for (const ev of events) {
       if (ev.type === 'attack') {
         if (ev.actor === 'lee') {
-          this.game.Sounds.play('sfx-attack', { bus: 'sfx', volume: 0.55 }).catch(() => {});
+          this.game.Sounds.play('managed-attack', { bus: 'sfx', volume: getManagedSound('managed-attack').volume }).catch(() => {});
         }
       } else if (ev.type === 'jump') {
         this.game.Sounds.play('sfx-jump', { bus: 'sfx', volume: 0.55 }).catch(() => {});
@@ -207,18 +222,23 @@ export class FightScene extends Scene {
     vp.endCamera();
 
     if (this.sim.phase === 'won' || this.sim.phase === 'lost' || this.paused) {
+      const pauseLayout = getManagedUILayout('managed-pause');
+      const overlay = pauseLayout.nodes.find(node => node.id === 'overlay');
+      const heading = pauseLayout.nodes.find(node => node.id === 'heading');
+      if (!overlay || !heading) throw new Error('Managed pause layout is missing its overlay or heading.');
+      const box = overlay.bounds;
       ctx.save();
       ctx.fillStyle = 'rgba(0,0,0,0.65)';
-      ctx.fillRect(56, 98, 144, 34);
+      ctx.fillRect(box.x, box.y, box.width, box.height);
       ctx.strokeStyle = '#f59e0b';
       ctx.lineWidth = 2;
-      ctx.strokeRect(56, 98, 144, 34);
+      ctx.strokeRect(box.x, box.y, box.width, box.height);
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.font = 'bold 11px monospace';
       ctx.fillStyle = this.sim.phase === 'lost' ? '#f87171' : '#fde047';
-      const label = this.paused ? 'PAUSED' : this.sim.phase === 'won' ? 'STAGE CLEAR!' : 'LEE DOWN!';
-      ctx.fillText(label, W / 2, 115);
+      const label = this.paused ? heading.text ?? '' : this.sim.phase === 'won' ? 'STAGE CLEAR!' : 'LEE DOWN!';
+      ctx.fillText(label, box.x + box.width / 2, box.y + box.height / 2);
       ctx.restore();
     }
   }
@@ -290,7 +310,7 @@ export class FightScene extends Scene {
     ctx.fillStyle = '#f8fafc';
     ctx.fillText(`L:${run.lives}`, 226, 10);
 
-    // 9-cell damage bars (matching ROM $DA93-$DAF0)
+    // Discrete damage bars match the nine-hit knockout rule.
     ctx.fillStyle = '#f8fafc';
     ctx.fillText('LEE', 12, 28);
     ctx.fillText(oppName, 140, 28);

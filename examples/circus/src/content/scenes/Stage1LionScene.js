@@ -1,5 +1,6 @@
 import { W } from '../systems/constants.js';
 import { BaseStageScene } from '../systems/BaseStageScene.js';
+import stageLayout from './stage1.scene.json' with { type: 'json' };
 
 export class Stage1LionScene extends BaseStageScene {
   constructor(game) {
@@ -27,11 +28,11 @@ export class Stage1LionScene extends BaseStageScene {
   }
 
   onStageEnter() {
-    [310, 620, 930, 1240, 1550, 1860, 2170, 2480, 2790, 3020].forEach((px) => {
+    stageLayout.elements.filter((item) => item.type === 'managed-stage-hazard' && item.state.kind === 'pot').forEach(({ pos }) => {
       const pot = this.obsPool.acquire();
       if (pot) {
-        pot.x = px;
-        pot.y = this.groundY - 32;
+        pot.x = pos.x;
+        pot.y = pos.y;
         pot.vx = 0;
         pot.kind = 'pot';
         pot.scored = false;

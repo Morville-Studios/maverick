@@ -11,21 +11,9 @@ import {
   type RunProgress,
 } from '../content/systems/CombatRules.js';
 import { FIGHTER_SCALE, H, SPRITE_SCALE, W } from '../content/systems/constants.js';
-import { registerProject } from '../generated/registerProject.js';
+import { getManagedSheet, registerProject } from '../generated/registerProject.js';
 
-// Physical x coordinate of each pose's torso/stance pivot within its 224 px cell.
-// GameViewport flips sprites around the element position, so using the same
-// pivot for both directions keeps the visible fighter on its combat position.
-const BODY_PIVOTS = {
-  lee: [102, 110, 130, 145, 75, 100, 110, 150, 105, 92, 92],
-  wang: [145, 145, 155, 155, 100, 100, 124, 100, 116],
-  tao: [150, 130, 130, 125, 125, 95, 95, 115, 115],
-  chen: [112, 100, 105, 150, 105, 105, 88, 85, 115],
-  lang: [144, 104, 100, 100, 100, 102, 102, 122, 122],
-  mu: [130, 135, 130, 95, 95, 105, 105, 115, 115],
-} as const;
-
-type OpponentSheet = Exclude<keyof typeof BODY_PIVOTS, 'lee'>;
+type OpponentSheet = 'wang' | 'tao' | 'chen' | 'lang' | 'mu';
 
 export interface Top10Entry {
   name: string;
@@ -127,32 +115,34 @@ export class KungFuGame extends Game {
   private registerSprites(): void {
     const cell = 56 * SPRITE_SCALE;
     const scale = FIGHTER_SCALE / SPRITE_SCALE;
-    for (let pose = 0; pose < 11; pose++) {
+    const leeSheet = getManagedSheet('lee-managed');
+    for (let pose = 0; pose < leeSheet.frames.length; pose++) {
+      const frame = leeSheet.frames[pose];
       this.Sprites.addSprite(`lee_${pose}`, 'lee', {
-        source: 'lee',
-        spriteCoordinates: { x: pose * cell, y: 0, width: cell, height: cell },
-        renderOffset: { x: -BODY_PIVOTS.lee[pose] * scale, y: -192 * scale },
-        scale,
+        source: 'lee', spriteCoordinates: frame.rect,
+        renderOffset: { x: -frame.pivot.x * leeSheet.renderScale, y: -frame.pivot.y * leeSheet.renderScale },
+        scale: leeSheet.renderScale,
       });
     }
 
     const registerOpp = (sourceId: OpponentSheet, prefix: string, hasProj?: string) => {
+      const sheet = getManagedSheet(`${sourceId}-managed`);
       for (let pose = 0; pose < 9; pose++) {
+        const frame = sheet.frames[pose];
         this.Sprites.addSprite(`${prefix}_${pose}`, sourceId, {
           source: sourceId,
-          spriteCoordinates: { x: pose * cell, y: 0, width: cell, height: cell },
-          renderOffset: { x: -BODY_PIVOTS[sourceId][pose] * scale, y: -192 * scale },
-          scale,
+          spriteCoordinates: frame.rect,
+          renderOffset: { x: -frame.pivot.x * sheet.renderScale, y: -frame.pivot.y * sheet.renderScale },
+          scale: sheet.renderScale,
         });
       }
       if (hasProj) {
+        const frame = sheet.frames[9];
         this.Sprites.addSprite(hasProj, sourceId, {
           source: sourceId,
-          spriteCoordinates: { x: 9 * cell, y: 0, width: cell, height: cell },
-          renderOffset: sourceId === 'chen'
-            ? { x: -112 * scale, y: -112 * scale }
-            : { x: -96 * scale, y: -96 * scale },
-          scale,
+          spriteCoordinates: frame.rect,
+          renderOffset: { x: -frame.pivot.x * sheet.renderScale, y: -frame.pivot.y * sheet.renderScale },
+          scale: sheet.renderScale,
         });
       }
     };
@@ -187,7 +177,6 @@ export class KungFuGame extends Game {
     this.Input.bindAction('down', ['ArrowDown', 's', 'S']);
     this.Input.bindAction('kick', ['z', 'Z', 'k', 'K']);
     this.Input.bindAction('punch', ['x', 'X', 'j', 'J']);
-    this.Input.bindAction('select', ['Tab']);
     this.Input.bindAction('start', ['Enter', ' ']);
 
     registerProject(this);
@@ -202,7 +191,6 @@ export class KungFuGame extends Game {
     await this.Sounds.unlock().catch(() => {});
     const level = this.run.level;
     this.run = { ...createInitialRunProgress(this.run.hiScore), level };
-    // ROM $C2A8 decrements life counter upon entering first fight (3 -> 2)
     this.run = { ...this.run, lives: this.run.lives - 1 };
     this.Scenes.switchTo('fight', this, { type: 'fade', duration: 0.3 });
   }
@@ -214,7 +202,6 @@ export class KungFuGame extends Game {
 
   handleFightWin(): void {
     this.run = advanceProgressionOnWin(this.run);
-    // Entering next fight decrements life counter ($C2A8 after $C350 increment -> net preserved)
     this.run = { ...this.run, lives: Math.max(0, this.run.lives - 1) };
     this.Scenes.switchTo('fight', this, { type: 'fade', duration: 0.35 });
   }

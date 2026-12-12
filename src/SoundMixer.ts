@@ -48,6 +48,7 @@ interface BusState {
 export class SoundMixer {
   private logger: GameLog;
   private sources: { [key: string]: string };
+  private sourceRegistrations: { [key: string]: object };
   private sourceStates: { [key: string]: SoundLoadState };
   private buffers: { [key: string]: AudioBuffer };
   private channels: SoundChannel[];
@@ -68,6 +69,7 @@ export class SoundMixer {
   constructor(logger: GameLog, channelCount = 10) {
     this.logger = logger;
     this.sources = {};
+    this.sourceRegistrations = {};
     this.sourceStates = {};
     this.buffers = {};
     this.channels = [];
@@ -193,6 +195,11 @@ export class SoundMixer {
     return this.sourceStates[id] ?? 'idle';
   }
 
+  /** Stable identity of a registered source, or null if absent. Useful to reconcile generated registrations. */
+  getSourceRegistration(id: string): object | null {
+    return this.sourceRegistrations[id] ?? null;
+  }
+
   private getNextAvailableChannel() {
     const index = this.channels.findIndex((c) => c.Status === 'ready');
     if (index < 0) throw new Error('Too much audio playing at once');
@@ -225,6 +232,7 @@ export class SoundMixer {
     const param = options.cacheBustParam ?? this.cacheBustParam;
     const resolvedPath = appendCacheBust(path, token, param);
     this.sources[id] = resolvedPath;
+    this.sourceRegistrations[id] = Object.freeze({ url: resolvedPath });
     this.sourceStates[id] = 'idle';
     this.logger.debug(`Added sound '${id}' with source '${resolvedPath}'`);
   }
@@ -517,10 +525,24 @@ export class SoundMixer {
     this.audioCtx = null;
   }
 
+  /** Recreates the Web Audio context after disposal, preserving registered assets and bus settings. */
+  reopen() {
+    if (this.audioCtx) return;
+    const settings = Object.entries(this.buses).map(([id, bus]) => ({ id, volume: bus.volume, muted: bus.muted }));
+    this.audioCtx = this.createAudioContext();
+    if (!this.audioCtx) return;
+    this.buses = {};
+    for (const { id, volume, muted } of settings.sort((a, b) => Number(b.id === 'master') - Number(a.id === 'master'))) {
+      this.initBus(id, volume);
+      this.setBusMuted(id, muted);
+    }
+  }
+
   /** Unloads a registered sound source and its decoded `AudioBuffer`. */
   unload(id: string): boolean {
     const existed = Boolean(this.sources[id]);
     delete this.sources[id];
+    delete this.sourceRegistrations[id];
     delete this.sourceStates[id];
     delete this.buffers[id];
     return existed;
@@ -530,6 +552,7 @@ export class SoundMixer {
   unloadAll() {
     this.stopAll();
     this.sources = {};
+    this.sourceRegistrations = {};
     this.sourceStates = {};
     this.buffers = {};
   }

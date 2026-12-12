@@ -1,0 +1,26 @@
+{
+  "version": 1,
+  "id": "stage2",
+  "depthSort": false,
+  "elements": [
+    {
+      "name": "monkey-spawn",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 24,
+        "y": 110
+      },
+      "size": {
+        "width": 24,
+        "height": 24,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "monkey-spawn",
+        "interval": 1.7,
+        "spacing": 24
+      }
+    }
+  ]
+}

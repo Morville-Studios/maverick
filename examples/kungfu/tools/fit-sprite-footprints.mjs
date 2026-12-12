@@ -3,7 +3,7 @@ import { mkdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Pack replacement illustrations into the gameplay footprints of the ROM art.
+// Pack replacement illustrations into the game's authored pose footprints.
 // Coordinates are physical pixels in the 4x (224 px) sprite cell. Keep these
 // bounds stable when changing illustrations: CombatRules uses logical pixels.
 export const footprints = {

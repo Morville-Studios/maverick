@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "id": "managed-title",
+  "referenceSize": {
+    "width": 256,
+    "height": 240
+  },
+  "nodes": [
+    {
+      "id": "start",
+      "type": "button",
+      "bounds": {
+        "x": 64,
+        "y": 161,
+        "width": 128,
+        "height": 15
+      },
+      "text": "PRESS START",
+      "command": "start-run"
+    },
+    {
+      "id": "normal",
+      "type": "button",
+      "bounds": {
+        "x": 75,
+        "y": 146,
+        "width": 56,
+        "height": 12
+      },
+      "text": "NORMAL",
+      "command": "normal-difficulty"
+    },
+    {
+      "id": "hard",
+      "type": "button",
+      "bounds": {
+        "x": 135,
+        "y": 146,
+        "width": 56,
+        "height": 12
+      },
+      "text": "HARD",
+      "command": "hard-difficulty"
+    },
+    {
+      "id": "difficulty",
+      "type": "label",
+      "bounds": {
+        "x": 17,
+        "y": 148,
+        "width": 50,
+        "height": 10
+      },
+      "text": "DIFFICULTY"
+    }
+  ]
+}

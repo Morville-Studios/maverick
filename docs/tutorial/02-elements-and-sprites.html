@@ -198,7 +198,32 @@ anim.play('walk');
 anim.update(dt);
 this.Config.sprite = anim.CurrentFrame ?? this.Config.sprite;</code></pre>
 
-      <h2>4. Parent Hierarchy (Attaching Things Together)</h2>
+      <h2>4. Managed Frames and Per-Frame Regions</h2>
+      <p>A frame region is a rectangle attached to one picture in the flipbook. A <code>body</code> region can take part in ordinary collision checks; <code>hit</code> and <code>hurt</code> regions describe attack reach and vulnerability without becoming movement walls. The sheet's pivot is the pin that holds each differently sized picture at the same world position.</p>
+      <p><strong>Without It vs. Why Maverick Built It:</strong> Changing only the picture leaves a punch's collision rectangle behind. <code>FrameAnimationController</code> advances the picture and its regions in one fixed update. Game code still decides what contact means.</p>
+      <pre><code>import { FrameAnimationController, frameRegionsOverlap } from 'maverick';
+import { getManagedSheet, getManagedClip } from '../generated/registerProject';
+
+// In your GameElement constructor:
+this.frames = new FrameAnimationController(this, getManagedSheet('fighter'), [getManagedClip('fighter-attack')]);
+this.frames.play('fighter-attack');
+
+// At the start of onUpdate(game, dt), before movement/contact queries:
+this.frames.update(dt);
+const touched = frameRegionsOverlap(this.frames.WorldRegions, target.frames.WorldRegions, 'hit', 'hurt');
+// Your game decides whether touched causes damage, sound, or a score change.
+// Dispose the controller when its element is permanently removed.</code></pre>
+      <p><code>spriteScale</code> multiplies the sheet's <code>renderScale</code> for one element. Flip X/Y mirrors its regions around the pivot. Regions use world-space rectangles; rotation is rejected until rotated collision has its own contract. The managed project checker requires PNG dimensions and crops to match the indexed image. Existing manually registered sprites still work.</p>
+      <p>If your fixed-step combat simulation stores positions without a <code>GameElement</code>, use <code>frameRegionToWorldAt({ x, y }, sheet, frame, region, { flipX })</code>. It applies the same pivot, flip and scale transform as <code>frameRegionToWorld(element, ...)</code>. Choose the current frame and role region before testing contact; an idle frame with no <code>hit</code> region cannot strike.</p>
+      <p>In <a href="./editor/sprite-studio.html">Sprite Studio</a>, <strong>Slice uniform grid</strong> appends complete frames from a regular sheet using frame size, margins and gaps. IDs follow <code>prefix-row-column</code> so earlier frame IDs and their collision regions stay intact. Set pivots and regions after slicing, then export and apply the save bundle.</p>
+      <div class="demo-box">
+        <div class="demo-header"><div class="demo-title"><span class="demo-dot"></span> Live Proof of Concept — frame and contact regions</div>
+          <div class="demo-controls"><button type="button" class="demo-btn primary" id="frame-step">Step Frame</button><button type="button" class="demo-btn" id="frame-flip">Flip X</button></div></div>
+        <div class="demo-canvas-wrap" id="frame-game-root"></div>
+        <div class="demo-status" id="frame-demo-log">Preparing managed frames...</div>
+      </div>
+
+      <h2>5. Parent Hierarchy (Attaching Things Together)</h2>
       <p>
         Imagine a knight holding a shield, or a floating pet following your hero. Without parent-child links,
         you'd have to manually copy the hero's coordinates to the pet every single frame.
@@ -416,6 +441,50 @@ this.Config.sprite = anim.CurrentFrame ?? this.Config.sprite;</code></pre>
     flipBtn.addEventListener('click', () => {
       if (game.hero) game.hero.Config.flipX = !game.hero.Config.flipX;
     });
+  </script>
+  <script type="module">
+    import { Game, GameElement, FrameAnimationController, frameRegionsOverlap } from './maverick.esm.js';
+    const sheet = { schemaVersion: 1, id: 'demo-fighter', image: { width: 64, height: 32 }, renderScale: 2, frames: [
+      { id: 'idle', rect: { x: 0, y: 0, width: 32, height: 32 }, pivot: { x: 16, y: 28 }, regions: [
+        { id: 'body', role: 'body', x: 8, y: 5, width: 16, height: 25 }, { id: 'hurt', role: 'hurt', x: 7, y: 4, width: 18, height: 26 }] },
+      { id: 'attack', rect: { x: 32, y: 0, width: 32, height: 32 }, pivot: { x: 16, y: 28 }, regions: [
+        { id: 'body', role: 'body', x: 8, y: 5, width: 16, height: 25 }, { id: 'hit', role: 'hit', x: 29, y: 8, width: 20, height: 12 }] },
+    ] };
+    const targetHurt = [{ id: 'target', role: 'hurt', frameId: 'target', x: 245, y: 58, width: 28, height: 56 }];
+    const log = document.getElementById('frame-demo-log');
+    class Fighter extends GameElement {
+      constructor(logger) { super(logger, { name: 'fighter', pos: { x: 180, y: 114 }, spriteScale: 1 }); this.frames = new FrameAnimationController(this, sheet, [{ id: 'step', frames: ['demo-fighter/idle', 'demo-fighter/attack'], fps: 2, loop: true }]); this.frames.play('step'); }
+      onUpdate() {}
+      onDraw(game) {
+        game.Viewport.drawElement(this);
+        const context = game.Viewport.Canvas.getContext('2d');
+        for (const region of this.frames.WorldRegions) {
+          context.strokeStyle = { body: '#22c55e', hurt: '#38bdf8', hit: '#f87171' }[region.role];
+          context.lineWidth = 2; context.strokeRect(region.x, region.y, region.width, region.height);
+        }
+      }
+    }
+    class FrameDemo extends Game {
+      async onReady() {
+        const image = document.createElement('canvas'); image.width = 64; image.height = 32;
+        const c = image.getContext('2d'); c.fillStyle = '#fb5555'; c.fillRect(0, 0, 32, 32); c.fillStyle = '#22d3ee'; c.fillRect(32, 0, 32, 32);
+        this.Sprites.addSource('demo-fighter', image.toDataURL()); await this.Sprites.preload('demo-fighter');
+        for (const frame of sheet.frames) this.Sprites.addSprite(`demo-fighter/${frame.id}`, 'demo-fighter', { source: 'demo-fighter', spriteCoordinates: frame.rect, renderOffset: { x: -frame.pivot.x * 2, y: -frame.pivot.y * 2 }, scale: 2 });
+        this.fighter = new Fighter(this.Logger); this.Elements.add(this.fighter); this.report();
+      }
+      report() { const actor = this.fighter; if (!actor) return; log.textContent = `Frame: ${actor.frames.CurrentFrameId} · body: ${actor.Config.collisions.Boxes.length} · hit touches hurt: ${frameRegionsOverlap(actor.frames.WorldRegions, targetHurt, 'hit', 'hurt')}`; }
+      onUpdate(dt) { this.Elements.update(this, dt); }
+      onDraw(dt) {
+        this.Viewport.clear(); const c = this.Viewport.Canvas.getContext('2d');
+        c.fillStyle = '#1e293b'; c.fillRect(245, 58, 28, 56);
+        c.strokeStyle = '#38bdf8'; c.lineWidth = 2; c.strokeRect(245, 58, 28, 56);
+        this.Elements.redrawSorted(this, dt);
+      }
+    }
+    const demo = new FrameDemo({ name: 'FrameRegionDemo', viewport: { width: 560, height: 200, bgColor: '#0f172a' } });
+    demo.mount(document.getElementById('frame-game-root'));
+    document.getElementById('frame-step').onclick = () => { if (!demo.fighter) return; demo.fighter.frames.update(0.5); demo.report(); };
+    document.getElementById('frame-flip').onclick = () => { if (!demo.fighter) return; demo.fighter.Config.flipX = !demo.fighter.Config.flipX; demo.fighter.frames.update(0); demo.report(); };
   </script>
 </body>
 </html>

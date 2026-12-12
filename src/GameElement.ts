@@ -1,6 +1,7 @@
 import { CollisionSets } from './CollisionSets';
 import { Game } from './Game';
 import { GameLog } from './GameLog';
+import type { KinematicConfig } from './CollisionSystem';
 
 /** Configuration options for constructing a `GameElement`. */
 export interface GameElementConfig {
@@ -10,8 +11,14 @@ export interface GameElementConfig {
   type?: string;
   /** Optional parent element name for logical grouping/hierarchy. */
   parent?: string;
+  /** Visual behavior program IDs attached to this authored scene instance. */
+  behaviorIds?: string[];
+  /** Opt-in 2D kinematics for a Maverick-owned visual object in a managed scene. */
+  visualPhysics?: KinematicConfig;
   /** Registered sprite ID or source ID drawn by `GameViewport.drawElement`. */
   sprite?: string;
+  /** Opt-in multiplier for managed frame sprite drawing and authored regions (default `1`). */
+  spriteScale?: number;
   /** Optional collision set; a new empty `CollisionSets` is created if omitted. */
   collisions?: CollisionSets;
   /** Reserved animation metadata. */
@@ -30,11 +37,14 @@ export interface GameElementConfig {
   flipY?: boolean;
   /** Draw opacity multiplier in `0..1` (defaults to `1`). */
   alpha?: number;
+  /** Authored map-cell placement; pixels in `pos` are resolved from the attached map. */
+  gridPlacement?: { col: number; row: number; quarterTurns: 0 | 1 | 2 | 3 };
 }
 
 const DEFAULT_CONFIG: GameElementConfig = {
   name: 'Unnamed Element',
   sprite: '',
+  spriteScale: 1,
   pos: { x: 0, y: 0 },
   size: { width: 10, height: 10, scale: 1 },
   zIndex: 0,

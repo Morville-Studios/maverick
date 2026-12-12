@@ -413,10 +413,7 @@ export class GameViewport {
    */
   drawElement(element: GameElement, pos?: DrawPositions) {
     const ctx = this.Canvas2DContext;
-    const drawPos = pos ?? {
-      x: element.Config.pos?.x ?? 0,
-      y: element.Config.pos?.y ?? 0,
-    };
+    const drawPos = pos ?? element.getWorldPosition();
 
     const rotation = element.Config.rotation ?? 0;
     const flipX = element.Config.flipX ?? false;
@@ -446,9 +443,10 @@ export class GameViewport {
         const image = this._sprites.getSource(sprite.source);
         if (image) {
           const { x: sx, y: sy, width: sw, height: sh } = sprite.spriteCoordinates;
-          const scale = sprite.scale ?? 1;
-          const dx = targetX + sprite.renderOffset.x;
-          const dy = targetY + sprite.renderOffset.y;
+          const spriteScale = element.Config.spriteScale ?? 1;
+          const scale = (sprite.scale ?? 1) * spriteScale;
+          const dx = targetX + sprite.renderOffset.x * spriteScale;
+          const dy = targetY + sprite.renderOffset.y * spriteScale;
           ctx.drawImage(image, sx, sy, sw, sh, dx, dy, sw * scale, sh * scale);
         }
       } else {

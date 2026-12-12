@@ -130,3 +130,33 @@ test('SceneSerializer round-trips scenes and migrates v0 schema', () => {
     /Unsupported scene schema version/
   );
 });
+
+test('authored scene hydration validates before registration and keeps failures atomic', () => {
+  const logger = new GameLog('authored', GameLogLevels.warn);
+  const prefabs = new PrefabRegistry();
+  prefabs.register('constructor', (log, config, state) => new Actor(log, config, state));
+  const scene = new Scene(logger, { id: 'level' });
+  const item = (name: string, parent?: string) => ({ name, type: 'constructor', parent,
+    pos: { x: 1, y: 2 }, size: { width: 10, height: 10, scale: 1 }, zIndex: 0 });
+  const data = { version: 1, id: 'level', depthSort: true, elements: [item('constructor')] };
+  SceneSerializer.populate(scene, data, prefabs);
+  assert.equal(scene.Elements.has('constructor'), true);
+  assert.equal(scene.Config.depthSort, true);
+  assert.throws(() => SceneSerializer.populate(scene, data, prefabs), /duplicate element/);
+  const scripted = new Scene(logger, { id: 'level' });
+  scripted.Elements.add(new Actor(logger, { name: 'constructor', type: 'constructor' }));
+  assert.throws(() => SceneSerializer.populate(scripted, data, prefabs), /duplicate element/);
+  assert.equal(scripted.Elements.All.length, 1);
+  assert.throws(() => SceneSerializer.populate(new Scene(logger, { id: 'level' }),
+    { ...data, elements: [item('child', 'missing')] }, prefabs), /missing parent/);
+  assert.throws(() => SceneSerializer.populate(new Scene(logger, { id: 'level' }),
+    { ...data, elements: [item('a', 'b'), item('b', 'a')] }, prefabs), /cyclic parent/);
+  assert.throws(() => SceneSerializer.populate(new Scene(logger, { id: 'level' }),
+    { ...data, version: 0 }, prefabs), /v1/);
+  const failing = new PrefabRegistry();
+  failing.register('constructor', () => { throw new Error('factory failed'); });
+  const empty = new Scene(logger, { id: 'level' });
+  assert.throws(() => SceneSerializer.populate(empty, data, failing), /factory failed/);
+  assert.equal(empty.Elements.All.length, 0);
+  assert.equal(empty.Config.depthSort, false);
+});

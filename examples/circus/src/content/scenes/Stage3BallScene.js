@@ -1,5 +1,9 @@
 import { GOAL_X, GRAVITY, W } from '../systems/constants.js';
 import { BaseStageScene } from '../systems/BaseStageScene.js';
+import stageLayout from './stage3.scene.json' with { type: 'json' };
+
+const START_BALL = stageLayout.elements.find((item) => item.name === 'start-ball');
+if (!START_BALL) throw new Error('Managed Stage 3 is missing its start ball.');
 
 export class Stage3BallScene extends BaseStageScene {
   constructor(game) {
@@ -29,22 +33,22 @@ export class Stage3BallScene extends BaseStageScene {
     this.ridingBall = null;
     const startBall = this.obsPool.acquire();
     if (startBall) {
-      startBall.x = 40;
-      startBall.y = this.groundY - 24;
-      startBall.vx = -22;
+      startBall.x = START_BALL.pos.x;
+      startBall.y = START_BALL.pos.y;
+      startBall.vx = START_BALL.state.vx;
       startBall.kind = 'ball';
       startBall.scored = true;
       this.ridingBall = startBall;
       p.y = startBall.y - 22;
     }
-    [150, 270, 390].forEach((bx) => {
+    stageLayout.elements.filter((item) => item.name !== 'start-ball' && item.state.kind === 'ball').forEach(({ pos, state }) => {
       const b = this.obsPool.acquire();
       if (b) {
-        b.x = bx;
-        b.y = this.groundY - 24;
-        b.vx = -42;
+        b.x = pos.x;
+        b.y = pos.y;
+        b.vx = state.vx;
         b.kind = 'ball';
-        b.scored = false;
+        b.scored = state.scored;
       }
     });
   }

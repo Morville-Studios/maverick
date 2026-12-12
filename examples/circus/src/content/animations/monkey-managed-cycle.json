@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "monkey-managed-cycle",
+  "sheet": "monkey-managed",
+  "frames": [
+    "frame-0",
+    "frame-1",
+    "frame-2"
+  ],
+  "fps": 8,
+  "loop": true
+}

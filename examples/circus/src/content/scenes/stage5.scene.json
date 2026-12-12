@@ -1,0 +1,407 @@
+{
+  "version": 1,
+  "id": "stage5",
+  "depthSort": false,
+  "elements": [
+    {
+      "name": "rope-1",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 110,
+        "y": 42
+      },
+      "size": {
+        "width": 24,
+        "height": 108,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "rope",
+        "length": 108,
+        "phase": 0,
+        "amplitude": 0.62
+      }
+    },
+    {
+      "name": "rope-2",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 265,
+        "y": 42
+      },
+      "size": {
+        "width": 24,
+        "height": 108,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "rope",
+        "length": 108,
+        "phase": 0.9,
+        "amplitude": 0.62
+      }
+    },
+    {
+      "name": "rope-3",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 420,
+        "y": 42
+      },
+      "size": {
+        "width": 24,
+        "height": 108,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "rope",
+        "length": 108,
+        "phase": 1.8,
+        "amplitude": 0.62
+      }
+    },
+    {
+      "name": "rope-4",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 575,
+        "y": 42
+      },
+      "size": {
+        "width": 24,
+        "height": 108,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "rope",
+        "length": 108,
+        "phase": 2.7,
+        "amplitude": 0.62
+      }
+    },
+    {
+      "name": "rope-5",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 730,
+        "y": 42
+      },
+      "size": {
+        "width": 24,
+        "height": 108,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "rope",
+        "length": 108,
+        "phase": 3.6,
+        "amplitude": 0.62
+      }
+    },
+    {
+      "name": "rope-6",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 885,
+        "y": 42
+      },
+      "size": {
+        "width": 24,
+        "height": 108,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "rope",
+        "length": 108,
+        "phase": 4.5,
+        "amplitude": 0.62
+      }
+    },
+    {
+      "name": "rope-7",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 1040,
+        "y": 42
+      },
+      "size": {
+        "width": 24,
+        "height": 108,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "rope",
+        "length": 108,
+        "phase": 5.4,
+        "amplitude": 0.62
+      }
+    },
+    {
+      "name": "rope-8",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 1195,
+        "y": 42
+      },
+      "size": {
+        "width": 24,
+        "height": 108,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "rope",
+        "length": 108,
+        "phase": 6.3,
+        "amplitude": 0.62
+      }
+    },
+    {
+      "name": "rope-9",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 1350,
+        "y": 42
+      },
+      "size": {
+        "width": 24,
+        "height": 108,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "rope",
+        "length": 108,
+        "phase": 7.2,
+        "amplitude": 0.62
+      }
+    },
+    {
+      "name": "rope-10",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 1505,
+        "y": 42
+      },
+      "size": {
+        "width": 24,
+        "height": 108,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "rope",
+        "length": 108,
+        "phase": 8.1,
+        "amplitude": 0.62
+      }
+    },
+    {
+      "name": "rope-11",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 1660,
+        "y": 42
+      },
+      "size": {
+        "width": 24,
+        "height": 108,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "rope",
+        "length": 108,
+        "phase": 9,
+        "amplitude": 0.62
+      }
+    },
+    {
+      "name": "rope-12",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 1815,
+        "y": 42
+      },
+      "size": {
+        "width": 24,
+        "height": 108,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "rope",
+        "length": 108,
+        "phase": 9.9,
+        "amplitude": 0.62
+      }
+    },
+    {
+      "name": "rope-13",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 1970,
+        "y": 42
+      },
+      "size": {
+        "width": 24,
+        "height": 108,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "rope",
+        "length": 108,
+        "phase": 10.8,
+        "amplitude": 0.62
+      }
+    },
+    {
+      "name": "rope-14",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 2125,
+        "y": 42
+      },
+      "size": {
+        "width": 24,
+        "height": 108,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "rope",
+        "length": 108,
+        "phase": 11.700000000000001,
+        "amplitude": 0.62
+      }
+    },
+    {
+      "name": "rope-15",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 2280,
+        "y": 42
+      },
+      "size": {
+        "width": 24,
+        "height": 108,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "rope",
+        "length": 108,
+        "phase": 12.6,
+        "amplitude": 0.62
+      }
+    },
+    {
+      "name": "rope-16",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 2435,
+        "y": 42
+      },
+      "size": {
+        "width": 24,
+        "height": 108,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "rope",
+        "length": 108,
+        "phase": 13.5,
+        "amplitude": 0.62
+      }
+    },
+    {
+      "name": "rope-17",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 2590,
+        "y": 42
+      },
+      "size": {
+        "width": 24,
+        "height": 108,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "rope",
+        "length": 108,
+        "phase": 14.4,
+        "amplitude": 0.62
+      }
+    },
+    {
+      "name": "rope-18",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 2745,
+        "y": 42
+      },
+      "size": {
+        "width": 24,
+        "height": 108,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "rope",
+        "length": 108,
+        "phase": 15.3,
+        "amplitude": 0.62
+      }
+    },
+    {
+      "name": "rope-19",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 2900,
+        "y": 42
+      },
+      "size": {
+        "width": 24,
+        "height": 108,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "rope",
+        "length": 108,
+        "phase": 16.2,
+        "amplitude": 0.62
+      }
+    },
+    {
+      "name": "rope-20",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 3055,
+        "y": 42
+      },
+      "size": {
+        "width": 24,
+        "height": 108,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "rope",
+        "length": 108,
+        "phase": 17.1,
+        "amplitude": 0.62
+      }
+    }
+  ]
+}

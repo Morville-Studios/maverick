@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>18. Visual Behavior Rules — Maverick Game Engine™ | Morville Studios</title>
+  <meta name="description" content="Run data-only visual behavior rules on Maverick's fixed game step and extend them with typed TypeScript actions." />
+  <meta name="keywords" content="Maverick Game Engine, visual behavior, TypeScript game rules, 2D game engine" />
+  <meta name="author" content="Morville Studios" />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://maverick.morvillestudios.com/18-visual-behavior.html" />
+  <link rel="icon" type="image/png" sizes="64x64" href="./favicon.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <meta property="og:type" content="article" />
+  <meta property="og:site_name" content="Maverick Game Engine™" />
+  <meta property="og:title" content="18. Visual Behavior Rules — Maverick Game Engine™" />
+  <meta property="og:description" content="Run data-only game rules on Maverick's fixed step and extend them with typed TypeScript actions." />
+  <meta property="og:url" content="https://maverick.morvillestudios.com/18-visual-behavior.html" />
+  <meta property="og:image" content="https://maverick.morvillestudios.com/logo.png" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="18. Visual Behavior Rules — Maverick Game Engine™" />
+  <meta name="twitter:description" content="Data-only event, condition and action rules with typed TypeScript extensions." />
+  <meta name="twitter:image" content="https://maverick.morvillestudios.com/logo.png" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"TechArticle","headline":"18. Visual Behavior Rules — Maverick Game Engine™","description":"Run data-only visual behavior rules on Maverick's fixed game step and extend them with typed TypeScript actions.","url":"https://maverick.morvillestudios.com/18-visual-behavior.html","author":{"@type":"Organization","name":"Morville Studios","url":"https://morvillestudios.com"},"publisher":{"@type":"Organization","name":"Morville Studios","url":"https://morvillestudios.com"}}
+  </script>
+</head>
+<body>
+  <header class="site-header"><div class="header-inner">
+    <a class="brand-link" href="./index.html" aria-label="Maverick Game Engine™ Home"><img class="brand-logo" src="./logo.png" alt="Maverick Game Engine™" /></a>
+    <nav class="header-nav" aria-label="Primary"><a href="./index.html">Home</a><a href="./index.html#features">Features</a><a class="active" href="./01-quick-start.html">Tutorials</a><a href="./examples.html">Examples</a><a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub</a><a class="header-cta" href="./01-quick-start.html">Start Building →</a></nav>
+  </div></header>
+  <div class="layout">
+    <aside class="sidebar"><span class="version-pill">v0.8.0 Wiki</span>
+      <div class="nav-group"><div class="nav-label">Beginner</div><ul class="nav-list">
+        <li><a href="./01-quick-start.html">1. Overview &amp; Quick Start</a></li><li><a href="./02-elements-and-sprites.html">2. Elements &amp; Sprites</a></li><li><a href="./03-scenes.html">3. Scenes &amp; SceneManager</a></li><li><a href="./04-prefabs-and-json.html">4. Prefabs &amp; Level JSON</a></li>
+      </ul></div>
+      <div class="nav-group"><div class="nav-label">Intermediate</div><ul class="nav-list">
+        <li><a href="./05-camera2d.html">5. Camera2D</a></li><li><a href="./06-tilemaps.html">6. Orthogonal TileMaps</a></li><li><a href="./07-isometric-and-pathfinding.html">7. 2.5D Isometric &amp; A*</a></li><li><a href="./08-input-controls.html">8. Input Controls</a></li><li><a href="./09-collisions-and-physics.html">9. Collisions &amp; Physics</a></li>
+      </ul></div>
+      <div class="nav-group"><div class="nav-label">Advanced</div><ul class="nav-list">
+        <li><a href="./10-canvas-ui.html">10. Canvas UI</a></li><li><a href="./11-dialog-and-i18n.html">11. Dialog &amp; Localization</a></li><li><a href="./12-web-audio.html">12. Web Audio</a></li><li><a href="./13-lighting-and-particles.html">13. Lighting &amp; Particles</a></li><li><a href="./14-save-system.html">14. Save Slots</a></li><li><a href="./15-cache-busting-and-updates.html">15. Cache Busting</a></li><li><a href="./16-visual-editor.html">16. Visual Scene Editor</a></li><li><a href="./17-gameplay-primitives.html">17. Gameplay Primitives</a></li><li><a class="active" href="./18-visual-behavior.html">18. Visual Behavior Rules</a></li>
+      </ul></div>
+    </aside>
+    <main class="content">
+      <span class="badge advanced">Advanced • Lesson 18</span>
+      <h1>Visual Behavior Rules</h1>
+      <p class="lead">A behavior program is a recipe card: an event starts a rule, conditions decide whether it applies, and actions run in order. Maverick evaluates the card during its existing fixed simulation step.</p>
+      <p>Maverick queues visual signals on the game step and clears them when a scene exits. An opt-in managed project format and <a href="./editor/behavior-studio.html">Behavior Studio</a> author rules as forms and connected event, condition and action paths. Managed frame contacts, score variables, save slots and scene-owned UI are available in the current schema v6 workflow.</p>
+
+      <h2>Event → condition → action</h2>
+      <p>A <strong>signal</strong> is a named message, such as <code>coin-collected</code>. A <strong>fixed step</strong> is one small, regular piece of game time. Calling <code>emit</code> queues the signal; rules process it on the next step, so one signal cannot interrupt a rule halfway through.</p>
+      <pre><code class="language-ts">import { Game, Scene, VisualBehaviorRunner, type VisualBehaviorProgram } from 'maverick';
+
+const rules: VisualBehaviorProgram = {
+  schemaVersion: 1, id: 'score-rules',
+  variables: [{ id: 'score', type: 'number', initial: 0, scope: 'save' }],
+  rules: [{ id: 'collect', event: { kind: 'signal', id: 'coin-collected' },
+    conditions: [], actions: [{ kind: 'add', variable: 'score', value: 10 }] }],
+};
+const runner = new VisualBehaviorRunner(rules);
+const scene = new Scene(game.Logger, { id: 'level' }); // game is your Game instance
+scene.addVisualBehavior(runner);
+game.Scenes.add(scene);
+game.Scenes.switchTo('level', game);
+runner.emit('coin-collected'); // the next fixed step adds 10</code></pre>
+      <div class="demo-box"><h3>Try the queued score rule</h3><div id="visual-score-canvas"></div><div class="demo-controls"><button id="visual-score-add">Collect coin</button></div><p class="demo-status" id="visual-score-status">Score: 0</p></div>
+      <p>Call <code>runner.snapshot()</code> to get declared <code>save</code> variables, then store that payload through your game's save workflow. <code>restore(snapshot)</code> checks the program ID and variable types before applying it. Scene variables reset on entry; save variables survive it.</p>
+
+      <h2>Typed custom action</h2>
+      <p>A TypeScript extension is like a labeled tool in the recipe box. It declares its parameters before a visual rule can use it. Maverick rejects a missing action or a wrong parameter type when the runner is created. The extension below changes a color; a game can use the same boundary for a custom algorithm.</p>
+      <pre><code class="language-ts">import { VisualBehaviorRunner, type VisualBehaviorProgram, type VisualExtension } from 'maverick';
+
+const tint: VisualExtension = {
+  parameters: { color: 'string' },
+  run(context, args) { context.set('color', args.color); },
+};
+const program: VisualBehaviorProgram = {
+  schemaVersion: 1, id: 'paint-rule',
+  variables: [{ id: 'color', type: 'string', initial: 'blue', scope: 'scene' }],
+  requiredExtensions: [{ id: 'tint', parameters: { color: 'string' } }],
+  rules: [{ id: 'paint', event: { kind: 'signal', id: 'paint' }, conditions: [],
+    actions: [{ kind: 'extension', id: 'tint', args: { color: 'orange' } }] }],
+};
+const runner = new VisualBehaviorRunner(program, { tint });
+runner.enter();
+runner.emit('paint');
+runner.tick(1 / 60); // color is now orange</code></pre>
+      <div class="demo-box"><h3>Try the typed extension</h3><div id="visual-tint-canvas"></div><div class="demo-controls"><button id="visual-tint-change">Change color</button></div><p class="demo-status" id="visual-tint-status">Color: blue</p></div>
+      <p>Use <code>Scene.addVisualBehavior()</code> before or after scene activation. Scene changes and game termination deactivate attached runners. Removing a scene disposes them. The runner also reads named input actions after input is updated on each fixed step.</p>
+
+      <h2>Move a visual object with input</h2>
+      <p>A <strong>visual object</strong> is a scene actor drawn by Maverick from saved data, like a sticker placed on a stage. A v6 managed project can create one with <strong>New Visual Object</strong> in the Scene Editor, place it in a scene, and choose a sprite frame in the inspector. <code>ManagedVisualElement</code> draws that sprite or a color rectangle when no sprite is selected. The <code>move-object</code> action changes the named actor's local position by a speed in logical pixels per second; it does not test walls or map walkability.</p>
+      <pre><code class="language-ts">import { ManagedVisualElement, Scene, VisualBehaviorRunner, createVisualSceneHost } from 'maverick';
+
+game.Input.bindAction('right', ['ArrowRight', 'd']);
+const scene = new Scene(game.Logger, { id: 'level' });
+scene.Elements.add(new ManagedVisualElement(game.Logger, {
+  name: 'hero', type: 'visual-hero', pos: { x: 32, y: 28 },
+  size: { width: 28, height: 28, scale: 1 },
+}));
+scene.addVisualBehavior(new VisualBehaviorRunner({
+  schemaVersion: 1, id: 'move-rules', variables: [],
+  rules: [{ id: 'walk', event: { kind: 'input', action: 'right', phase: 'pressed' },
+    conditions: [], actions: [{ kind: 'move-object', object: 'hero', vx: 120, vy: 0 }] }],
+}, {}, createVisualSceneHost(game, scene)));
+game.Scenes.add(scene);
+game.Scenes.switchTo('level', game);</code></pre>
+      <div class="demo-box"><h3>Try fixed-step movement</h3><div id="visual-move-canvas"></div><div class="demo-controls"><button id="visual-move-focus">Focus game</button><button id="visual-move-reset">Reset actor</button></div><p class="demo-status" id="visual-move-status">Focus the game, then hold Right Arrow or D.</p></div>
+      <p>For a managed cue, <code>{ kind: 'play-sound', sound: 'jump' }</code> plays an indexed sound. <code>{ kind: 'switch-scene', scene: 'next' }</code> changes to an indexed scene. Behavior Studio exposes both actions and checks those references before saving. A missing input binding fails when the runner is constructed. These actions do not add collision or pause-menu behavior.</p>
+
+      <h2>Make a visual title menu</h2>
+      <p>A managed UI layout is a saved list of buttons and other widgets. A data-only v6 scene can attach one layout in Scene Editor. <code>ManagedVisualScene</code> mounts it when the scene becomes active and removes its widgets when the scene ends. A button's command becomes a queued signal for the scene's visual rules. The rule below changes scenes on the next fixed step. A scripted scene still owns its own UI setup.</p>
+      <pre><code class="language-ts">import { ManagedVisualScene, Scene, VisualBehaviorRunner, createVisualSceneHost } from 'maverick';
+
+const title = new ManagedVisualScene(game.Logger, 'title', game, {
+  schemaVersion: 1, id: 'title-ui', nodes: [
+    { id: 'start', type: 'button', text: 'Start', command: 'start',
+      bounds: { x: 40, y: 20, width: 120, height: 40 } },
+  ],
+}, ['title-rules']);
+title.addVisualBehavior(new VisualBehaviorRunner({
+  schemaVersion: 1, id: 'title-rules', variables: [],
+  rules: [{ id: 'begin', event: { kind: 'signal', id: 'start' }, conditions: [],
+    actions: [{ kind: 'switch-scene', scene: 'level' }] }],
+}, {}, createVisualSceneHost(game, title)));
+game.Scenes.add(title);
+game.Scenes.add(new Scene(game.Logger, { id: 'level' }));
+game.Scenes.switchTo('title', game);</code></pre>
+      <div class="demo-box"><h3>Try the title button</h3><div id="visual-menu-canvas"></div><div class="demo-controls"><button id="visual-menu-reset">Return to title</button></div><p class="demo-status" id="visual-menu-status">Click Start inside the game canvas.</p></div>
+
+      <h2>React to a sprite-frame contact</h2>
+      <p>A frame region is a rectangle tied to one picture in a sprite sheet, like a cookie cutter laid over one flipbook page. A <code>hit</code> region can touch a <code>hurt</code> region only while that frame is selected. Maverick samples these regions after movement and runs the matching <code>enter</code>, <code>stay</code> or <code>exit</code> rule on the next fixed update.</p>
+      <pre><code class="language-ts">const rules = {
+  schemaVersion: 1, id: 'combat', variables: [{ id: 'score', type: 'number', initial: 0, scope: 'save' }],
+  rules: [
+    { id: 'attack', event: { kind: 'signal', id: 'attack' }, conditions: [],
+      actions: [{ kind: 'set-sprite', object: 'hero', frame: 'hero/attack' }] },
+    { id: 'hit', event: { kind: 'contact', left: 'hero', right: 'target',
+        leftRole: 'hit', rightRole: 'hurt', phase: 'enter' }, conditions: [],
+      actions: [{ kind: 'add', variable: 'score', value: 10 }] },
+  ],
+};
+scene.addVisualBehavior(new VisualBehaviorRunner(rules, {},
+  createVisualSceneHost(game, scene, undefined, [heroSheet, targetSheet])));</code></pre>
+      <div class="demo-box"><h3>Try an attack frame</h3><div id="visual-contact-canvas"></div><div class="demo-controls"><button id="visual-contact-attack">Attack</button><button id="visual-contact-reset">Reset frame</button></div><p class="demo-status" id="visual-contact-status">Idle frame has no hit region.</p></div>
+
+      <h2>Play a managed animation from a rule</h2>
+      <p>A clip is a flipbook schedule: it lists frame IDs, how many frames to show each second, and whether to loop. <code>play-animation</code> starts that schedule on a visual object. Its selected frame and body region advance together during Maverick's fixed update; pausing the game pauses the clip.</p>
+      <pre><code class="language-ts">const clip = { id: 'attack', frames: ['hero/idle', 'hero/attack'], fps: 8, loop: false };
+const rules = { schemaVersion: 1, id: 'attack-rules', variables: [], rules: [
+  { id: 'attack', event: { kind: 'signal', id: 'attack' }, conditions: [],
+    actions: [{ kind: 'play-animation', object: 'hero', clip: 'attack', restart: true }] },
+] };
+scene.addVisualBehavior(new VisualBehaviorRunner(rules, {},
+  createVisualSceneHost(game, scene, undefined, [heroSheet], undefined, undefined, [clip])));</code></pre>
+      <div class="demo-box"><h3>Try clip playback</h3><div id="visual-animation-canvas"></div><div class="demo-controls"><button id="visual-animation-play">Play attack</button><button id="visual-animation-pause">Pause / Resume</button></div><p class="demo-status" id="visual-animation-status">Press Play attack to advance the frame.</p></div>
+
+      <h2>Give a visual actor gravity and a jump</h2>
+      <p>A <code>body</code> region is the solid outline used by 2D movement, like the hard cardboard backing of a sprite. Enable 2D body physics on the actor in Scene Editor, give it a frame with a body region, and give the floor its own body region. Maverick's existing kinematic collision system then moves the actor and reports when it lands. A jump rule only fires while that body is on a floor.</p>
+      <pre><code class="language-ts">actor.configureManagedFrames([actorSheet, floorSheet]);
+floor.configureManagedFrames([actorSheet, floorSheet]);
+scene.addVisualPhysics('actor', { gravityY: 500, maxSpeedX: 100 });
+const rules = { schemaVersion: 1, id: 'platform-rules', variables: [], rules: [
+  { id: 'walk', event: { kind: 'input', action: 'right', phase: 'pressed' }, conditions: [],
+    actions: [{ kind: 'set-velocity', object: 'actor', axis: 'x', value: 60 }] },
+  { id: 'jump', event: { kind: 'input', action: 'jump', phase: 'just-pressed' }, conditions: [],
+    actions: [{ kind: 'jump-object', object: 'actor', speed: 200 }] },
+] };
+scene.addVisualBehavior(new VisualBehaviorRunner(rules, {},
+  createVisualSceneHost(game, scene, undefined, [actorSheet, floorSheet])));</code></pre>
+      <div class="demo-box"><h3>Try the visual body</h3><div id="visual-physics-canvas"></div><div class="demo-controls"><button id="visual-physics-jump">Jump</button><button id="visual-physics-walk">Walk right</button><button id="visual-physics-stop">Stop</button></div><p class="demo-status" id="visual-physics-status">The actor falls onto the authored floor.</p></div>
+
+      <h2>Build cooldowns with visual timers</h2>
+      <p>A timer is a kitchen countdown owned by one rule program. It advances only on Maverick's fixed game updates. A repeating timer can drive periodic behavior; a timer that starts only after an action can enforce a cooldown. Each object attachment receives its own countdown, and scene exit cancels it.</p>
+      <pre><code class="language-ts">const rules = { schemaVersion: 1, id: 'cooldown',
+  variables: [{ id: 'ready', type: 'boolean', initial: true, scope: 'scene' }],
+  rules: [
+    { id: 'strike', event: { kind: 'signal', id: 'strike' },
+      conditions: [{ variable: 'ready', operator: 'eq', value: true }],
+      actions: [{ kind: 'set', variable: 'ready', value: false },
+        { kind: 'start-timer', timer: 'recover', restart: true }] },
+    { id: 'recover', event: { kind: 'timer', id: 'recover', seconds: 1,
+      repeat: false, autostart: false }, conditions: [],
+      actions: [{ kind: 'set', variable: 'ready', value: true }] },
+  ],
+};</code></pre>
+      <div class="demo-box"><h3>Try the cooldown</h3><div id="visual-timer-canvas"></div><div class="demo-controls"><button id="visual-timer-strike">Strike</button><button id="visual-timer-pause">Pause / Resume</button></div><p class="demo-status" id="visual-timer-status">Press Strike to begin the countdown.</p></div>
+
+      <h2>Show and save a visual score</h2>
+      <p>A bound label is a scoreboard: its text prefix stays in the layout while the number comes from a declared rule variable. A named save slot stores only variables marked <code>save</code>; scene variables reset when the scene reopens. The generated project keeps slots separate by project, scene and rule program.</p>
+      <pre><code class="language-ts">const layout = { schemaVersion: 1, id: 'hud', nodes: [
+  { id: 'score', type: 'label', text: 'Score: ', variableBinding: 'rules.score',
+    bounds: { x: 16, y: 16, width: 140, height: 28 } },
+  { id: 'save', type: 'button', text: 'Save', command: 'save-score',
+    bounds: { x: 16, y: 52, width: 80, height: 30 } },
+] };
+const rules = { schemaVersion: 1, id: 'rules',
+  variables: [{ id: 'score', type: 'number', initial: 0, scope: 'save' }],
+  rules: [{ id: 'save-score', event: { kind: 'signal', id: 'save-score' },
+    conditions: [], actions: [{ kind: 'save-state', slot: 'slot-1' }] }],
+};
+const scene = new ManagedVisualScene(game.Logger, 'level', game, layout, ['rules']);
+scene.addVisualBehavior(new VisualBehaviorRunner(rules, {},
+  createVisualSceneHost(game, scene, undefined, [], new SaveManager('my-game'))));</code></pre>
+      <div class="demo-box"><h3>Try the score HUD</h3><div id="visual-save-canvas"></div><div class="demo-controls"><button id="visual-save-add">Add 10</button><button id="visual-save-write">Save</button><button id="visual-save-load">Load</button></div><p class="demo-status" id="visual-save-status">Add points, save, add more, then load.</p></div>
+
+      <h2>Attach one rule to several objects</h2>
+      <p>An object attachment is like giving each actor its own copy of the same instruction card. The <code>self</code> reference points to the particular actor holding that card. Its variables and contact history stay separate from another actor's copy. Removing the actor disposes its rule runner.</p>
+      <pre><code class="language-ts">const actorRules = { schemaVersion: 1, id: 'actor-rules',
+  variables: [{ id: 'count', type: 'number', initial: 0, scope: 'scene' }],
+  rules: [{ id: 'select', event: { kind: 'signal', id: 'select' }, conditions: [],
+    actions: [{ kind: 'add', variable: 'count', value: 1 },
+      { kind: 'set-sprite', object: 'self', frame: 'actor/active' }] }],
+};
+for (const name of ['first', 'second']) {
+  scene.addObjectVisualBehavior(name, new VisualBehaviorRunner(actorRules, {},
+    createVisualSceneHost(game, scene, undefined, [], undefined, name)));
+}</code></pre>
+      <div class="demo-box"><h3>Try independent actors</h3><div id="visual-object-canvas"></div><div class="demo-controls"><button id="visual-object-first">Select first</button><button id="visual-object-second">Select second</button></div><p class="demo-status" id="visual-object-status">Each actor has its own count.</p></div>
+
+      <h2>Save rules in a managed project</h2>
+      <p>Project schema v6 indexes a <code>behavior</code> JSON file and attaches its stable ID to a scene. Upgrade a v5 project explicitly, open the folder in <a href="./editor/behavior-studio.html">Behavior Studio</a>, create variables and rules, choose a scene, and save. The project checker validates the rule data before the generated registration imports it. A custom action also needs a matching TypeScript handler at registration time.</p>
+      <pre><code class="language-ts">import { Game } from 'maverick';
+import { registerProject, getStartupSceneId } from '../generated/registerProject';
+
+class MyGame extends Game {
+  onReady(): void {
+    registerProject(this, {
+      tint: { parameters: { color: 'string' }, run(context, args) { context.set('color', args.color); } },
+    });
+    this.Scenes.switchTo(getStartupSceneId(), this);
+  }
+}</code></pre>
+      <p>Run <code>npm run dev</code> in the generated project to use direct checked Save and Check/Typecheck/Build controls. Older projects can export an operation bundle and apply it with <code>npm run apply:project</code>. Behavior Studio authors contact, timers, movement, jump, sprite, animation and save/load rules with forms and a rule graph; drag a condition or action onto another of the same kind to change its execution order. The graph highlights matching rules during local trace. It attaches programs to scenes or named objects. Scene Editor enables visual 2D body physics, and UI Studio binds a label to a variable. General collision-system events and timeline editing remain in development.</p>
+    </main>
+  </div>
+  <footer class="site-footer"><div class="footer-inner"><div class="footer-grid"><div><img class="brand-logo" src="./logo.png" alt="Maverick Game Engine™" /><p>Build 2D and isometric 2.5D browser games with Maverick Game Engine™.</p></div><div><h4>Learn</h4><ul><li><a href="./index.html">Tutorial Wiki</a></li><li><a href="./17-gameplay-primitives.html">Previous lesson</a></li><li><a href="./examples.html">Examples</a></li></ul></div><div><h4>Resources</h4><ul><li><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">Official Site</a></li><li><a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a></li><li><a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub Repository</a></li></ul></div></div><div class="footer-bottom"><span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.8.0 • MIT License</span><span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span></div></div></footer>
+  <script type="module">
+    import { Game, Scene, VisualBehaviorRunner, ManagedVisualElement, ManagedVisualScene, SaveManager, createVisualSceneHost } from './maverick.esm.js';
+    function mountDemo(container, status, program, extensions, label) {
+      class DemoGame extends Game {
+        onReady() {
+          if (!this.Scenes.has('demo')) {
+            const scene = new Scene(this.Logger, { id: 'demo' });
+            scene.addVisualBehavior(new VisualBehaviorRunner(program, extensions));
+            this.Scenes.add(scene);
+          }
+          this.Scenes.switchTo('demo', this);
+        }
+        onDisengaged() {}
+        onDraw() {
+          this.Viewport.clear();
+          const ctx = this.Viewport.Canvas2DContext;
+          const runner = this.Scenes.Current.getVisualBehavior(program.id);
+          ctx.save();
+          ctx.fillStyle = program.id === 'score-demo' ? '#fbbf24' : runner.get('color');
+          ctx.fillRect(16, 18, 48, 48);
+          ctx.fillStyle = '#e2e8f0'; ctx.font = '16px monospace';
+          ctx.fillText(label + ': ' + runner.get(program.id === 'score-demo' ? 'score' : 'color'), 80, 48);
+          ctx.restore();
+          status.textContent = label + ': ' + runner.get(program.id === 'score-demo' ? 'score' : 'color');
+        }
+      }
+      const game = new DemoGame({ name: program.id, viewport: { width: 350, height: 84, fps: 60, bgColor: '#0b1625', showFocusIndicator: false } });
+      game.mount(container);
+      return game.Scenes.Current.getVisualBehavior(program.id);
+    }
+    const score = mountDemo(document.getElementById('visual-score-canvas'), document.getElementById('visual-score-status'), {
+      schemaVersion: 1, id: 'score-demo', variables: [{ id: 'score', type: 'number', initial: 0, scope: 'save' }],
+      rules: [{ id: 'collect', event: { kind: 'signal', id: 'coin-collected' }, conditions: [], actions: [{ kind: 'add', variable: 'score', value: 10 }] }],
+    }, {}, 'Score');
+    document.getElementById('visual-score-add').onclick = () => score.emit('coin-collected');
+    const tint = mountDemo(document.getElementById('visual-tint-canvas'), document.getElementById('visual-tint-status'), {
+      schemaVersion: 1, id: 'tint-demo', variables: [{ id: 'color', type: 'string', initial: 'blue', scope: 'scene' }],
+      rules: [{ id: 'paint', event: { kind: 'signal', id: 'paint' }, conditions: [], actions: [{ kind: 'extension', id: 'tint', args: { color: 'orange' } }] }],
+    }, { tint: { parameters: { color: 'string' }, run(context, args) { context.set('color', args.color); } } }, 'Color');
+    document.getElementById('visual-tint-change').onclick = () => tint.emit('paint');
+    class MovementDemo extends Game {
+      onReady() {
+        this.Input.bindAction('right', ['ArrowRight', 'd', 'D']);
+        const scene = new Scene(this.Logger, { id: 'movement-demo' });
+        scene.Elements.add(new ManagedVisualElement(this.Logger, { name: 'hero', type: 'visual-hero',
+          pos: { x: 30, y: 28 }, size: { width: 28, height: 28, scale: 1 } }, { color: '#38bdf8' }));
+        scene.addVisualBehavior(new VisualBehaviorRunner({ schemaVersion: 1, id: 'movement-rules', variables: [],
+          rules: [{ id: 'walk', event: { kind: 'input', action: 'right', phase: 'pressed' }, conditions: [],
+            actions: [{ kind: 'move-object', object: 'hero', vx: 120, vy: 0 }] }] }, {}, createVisualSceneHost(this, scene)));
+        this.Scenes.add(scene); this.Scenes.switchTo(scene.Id, this);
+      }
+      onDisengaged() {}
+      onDraw() {
+        this.Viewport.clear(); super.onDraw();
+        const pos = this.Scenes.Current.Elements.get('hero').Config.pos;
+        document.getElementById('visual-move-status').textContent = `Actor x: ${pos.x.toFixed(0)}. Hold Right Arrow or D.`;
+      }
+    }
+    const movement = new MovementDemo({ name: 'visual-movement', viewport: { width: 350, height: 84, fps: 60,
+      bgColor: '#0b1625', showFocusIndicator: true } });
+    movement.mount(document.getElementById('visual-move-canvas'));
+    document.getElementById('visual-move-focus').onclick = () => movement.Viewport.Canvas.focus();
+    document.getElementById('visual-move-reset').onclick = () => { movement.Scenes.Current.Elements.get('hero').Config.pos.x = 30; };
+    class MenuDemo extends Game {
+      onReady() {
+        const title = new ManagedVisualScene(this.Logger, 'title', this, { schemaVersion: 1, id: 'title-ui', nodes: [
+          { id: 'start', type: 'button', text: 'Start', command: 'start', bounds: { x: 40, y: 20, width: 120, height: 40 } },
+        ] }, ['title-rules']);
+        title.addVisualBehavior(new VisualBehaviorRunner({ schemaVersion: 1, id: 'title-rules', variables: [],
+          rules: [{ id: 'begin', event: { kind: 'signal', id: 'start' }, conditions: [],
+            actions: [{ kind: 'switch-scene', scene: 'level' }] }] }, {}, createVisualSceneHost(this, title)));
+        const level = new Scene(this.Logger, { id: 'level' });
+        level.Elements.add(new ManagedVisualElement(this.Logger, { name: 'player', type: 'visual-player',
+          pos: { x: 200, y: 28 }, size: { width: 28, height: 28, scale: 1 } }, { color: '#fbbf24' }));
+        this.Scenes.add(title); this.Scenes.add(level); this.Scenes.switchTo('title', this);
+      }
+      onDisengaged() {}
+      onDraw(deltaSeconds, perf) {
+        this.Viewport.clear(); super.onDraw(deltaSeconds, perf);
+        document.getElementById('visual-menu-status').textContent = this.Scenes.Current.Id === 'title'
+          ? 'Click Start inside the game canvas.' : 'Level active. Return to title to try again.';
+      }
+    }
+    const menu = new MenuDemo({ name: 'visual-menu', viewport: { width: 350, height: 84, fps: 60,
+      bgColor: '#0b1625', showFocusIndicator: false } });
+    menu.mount(document.getElementById('visual-menu-canvas'));
+    document.getElementById('visual-menu-reset').onclick = () => menu.Scenes.switchTo('title', menu);
+    const heroSheet = { schemaVersion: 1, id: 'hero', image: { width: 48, height: 24 }, renderScale: 1,
+      frames: [
+        { id: 'idle', rect: { x: 0, y: 0, width: 24, height: 24 }, pivot: { x: 0, y: 0 }, regions: [] },
+        { id: 'attack', rect: { x: 24, y: 0, width: 24, height: 24 }, pivot: { x: 0, y: 0 },
+          regions: [{ id: 'sword', role: 'hit', x: 0, y: 0, width: 24, height: 24 }] },
+      ] };
+    const targetSheet = { schemaVersion: 1, id: 'target', image: { width: 24, height: 24 }, renderScale: 1,
+      frames: [{ id: 'idle', rect: { x: 0, y: 0, width: 24, height: 24 }, pivot: { x: 0, y: 0 },
+        regions: [{ id: 'body', role: 'hurt', x: 0, y: 0, width: 24, height: 24 }] }] };
+    class ContactDemo extends Game {
+      onReady() {
+        const scene = new Scene(this.Logger, { id: 'contact-demo' });
+        const hero = new ManagedVisualElement(this.Logger, { name: 'hero', type: 'hero', sprite: 'hero/idle',
+          pos: { x: 30, y: 28 }, size: { width: 24, height: 24, scale: 1 } });
+        const target = new ManagedVisualElement(this.Logger, { name: 'target', type: 'target', sprite: 'target/idle',
+          pos: { x: 50, y: 28 }, size: { width: 24, height: 24, scale: 1 } });
+        hero.onDraw = game => game.Viewport.drawRect(30, 28, 24, 24, hero.Config.sprite === 'hero/attack' ? '#fbbf24' : '#38bdf8');
+        target.onDraw = game => game.Viewport.drawRect(50, 28, 24, 24, '#f87171');
+        scene.Elements.add(hero); scene.Elements.add(target);
+        scene.addVisualBehavior(new VisualBehaviorRunner({ schemaVersion: 1, id: 'contact-rules',
+          variables: [{ id: 'score', type: 'number', initial: 0, scope: 'save' }], rules: [
+            { id: 'attack', event: { kind: 'signal', id: 'attack' }, conditions: [],
+              actions: [{ kind: 'set-sprite', object: 'hero', frame: 'hero/attack' }] },
+            { id: 'idle', event: { kind: 'signal', id: 'idle' }, conditions: [],
+              actions: [{ kind: 'set-sprite', object: 'hero', frame: 'hero/idle' }] },
+            { id: 'hit', event: { kind: 'contact', left: 'hero', right: 'target', leftRole: 'hit',
+              rightRole: 'hurt', phase: 'enter' }, conditions: [], actions: [{ kind: 'add', variable: 'score', value: 10 }] },
+          ] }, {}, createVisualSceneHost(this, scene, undefined, [heroSheet, targetSheet])));
+        this.Scenes.add(scene); this.Scenes.switchTo(scene.Id, this);
+      }
+      onDisengaged() {}
+      onDraw(deltaSeconds, perf) {
+        this.Viewport.clear(); super.onDraw(deltaSeconds, perf);
+        const rules = this.Scenes.Current.getVisualBehavior('contact-rules');
+        document.getElementById('visual-contact-status').textContent = `Hits: ${rules.get('score') / 10}. Attack, reset, then attack again.`;
+      }
+    }
+    const contactGame = new ContactDemo({ name: 'visual-contact', viewport: { width: 350, height: 84, fps: 60,
+      bgColor: '#0b1625', showFocusIndicator: false } });
+    contactGame.mount(document.getElementById('visual-contact-canvas'));
+    const contactRules = contactGame.Scenes.Current.getVisualBehavior('contact-rules');
+    document.getElementById('visual-contact-attack').onclick = () => contactRules.emit('attack');
+    document.getElementById('visual-contact-reset').onclick = () => contactRules.emit('idle');
+
+    let animationPaused = false;
+    class AnimationDemo extends Game {
+      onReady() {
+        const scene = new Scene(this.Logger, { id: 'animation-demo' });
+        const hero = new ManagedVisualElement(this.Logger, { name: 'hero', type: 'actor', sprite: 'hero/idle',
+          pos: { x: 32, y: 27 }, size: { width: 24, height: 24, scale: 1 } });
+        hero.onDraw = game => game.Viewport.drawRect(32, 27, 24, 24,
+          hero.Config.sprite === 'hero/attack' ? '#fbbf24' : '#38bdf8');
+        scene.Elements.add(hero);
+        scene.addVisualBehavior(new VisualBehaviorRunner({ schemaVersion: 1, id: 'animation-rules', variables: [], rules: [
+          { id: 'attack', event: { kind: 'signal', id: 'attack' }, conditions: [],
+            actions: [{ kind: 'play-animation', object: 'hero', clip: 'demo-attack', restart: true }] },
+        ] }, {}, createVisualSceneHost(this, scene, undefined, [heroSheet], undefined, undefined,
+          [{ id: 'demo-attack', frames: ['hero/idle', 'hero/attack'], fps: 2, loop: false }])));
+        this.Scenes.add(scene); this.Scenes.switchTo(scene.Id, this);
+      }
+      onDisengaged() {}
+      onDraw(deltaSeconds, perf) {
+        this.Viewport.clear(); super.onDraw(deltaSeconds, perf);
+        document.getElementById('visual-animation-status').textContent =
+          `Current frame: ${this.Scenes.Current.Elements.get('hero').Config.sprite}; ${animationPaused ? 'paused' : 'playing'}.`;
+      }
+    }
+    const animationGame = new AnimationDemo({ name: 'visual-animation', viewport: { width: 350, height: 84, fps: 60,
+      bgColor: '#0b1625', showFocusIndicator: false } });
+    animationGame.mount(document.getElementById('visual-animation-canvas'));
+    document.getElementById('visual-animation-play').onclick = () =>
+      animationGame.Scenes.Current.getVisualBehavior('animation-rules').emit('attack');
+    document.getElementById('visual-animation-pause').onclick = () => {
+      animationPaused = !animationPaused; animationGame.pause();
+      document.getElementById('visual-animation-status').textContent =
+        `Current frame: ${animationGame.Scenes.Current.Elements.get('hero').Config.sprite}; ${animationPaused ? 'paused' : 'playing'}.`;
+    };
+
+    class PhysicsDemo extends Game {
+      onReady() {
+        const scene = new Scene(this.Logger, { id: 'physics-demo' });
+        const actor = new ManagedVisualElement(this.Logger, { name: 'actor', type: 'actor', sprite: 'actor/idle',
+          pos: { x: 20, y: 10 }, size: { width: 20, height: 20, scale: 1 } });
+        const floor = new ManagedVisualElement(this.Logger, { name: 'floor', type: 'floor', sprite: 'floor/solid',
+          pos: { x: 0, y: 70 }, size: { width: 300, height: 10, scale: 1 } });
+        actor.onDraw = game => game.Viewport.drawRect(actor.Config.pos.x, actor.Config.pos.y, 20, 20, '#38bdf8');
+        floor.onDraw = game => game.Viewport.drawRect(0, 70, 300, 10, '#fbbf24');
+        scene.Elements.add(actor); scene.Elements.add(floor);
+        const sheets = [
+          { schemaVersion: 1, id: 'actor', image: { width: 20, height: 20 }, renderScale: 1, frames: [
+            { id: 'idle', rect: { x: 0, y: 0, width: 20, height: 20 }, pivot: { x: 0, y: 0 },
+              regions: [{ id: 'body', role: 'body', x: 0, y: 0, width: 20, height: 20 }] },
+          ] },
+          { schemaVersion: 1, id: 'floor', image: { width: 300, height: 10 }, renderScale: 1, frames: [
+            { id: 'solid', rect: { x: 0, y: 0, width: 300, height: 10 }, pivot: { x: 0, y: 0 },
+              regions: [{ id: 'body', role: 'body', x: 0, y: 0, width: 300, height: 10 }] },
+          ] },
+        ];
+        actor.configureManagedFrames(sheets); floor.configureManagedFrames(sheets);
+        scene.addVisualPhysics('actor', { gravityY: 500, maxSpeedX: 100 });
+        scene.addVisualBehavior(new VisualBehaviorRunner({ schemaVersion: 1, id: 'physics-rules', variables: [], rules: [
+          { id: 'jump', event: { kind: 'signal', id: 'jump' }, conditions: [],
+            actions: [{ kind: 'jump-object', object: 'actor', speed: 200 }] },
+          { id: 'walk', event: { kind: 'signal', id: 'walk' }, conditions: [],
+            actions: [{ kind: 'set-velocity', object: 'actor', axis: 'x', value: 60 }] },
+          { id: 'stop', event: { kind: 'signal', id: 'stop' }, conditions: [],
+            actions: [{ kind: 'set-velocity', object: 'actor', axis: 'x', value: 0 }] },
+        ] }, {}, createVisualSceneHost(this, scene, undefined, sheets)));
+        this.Scenes.add(scene); this.Scenes.switchTo(scene.Id, this);
+      }
+      onDisengaged() {}
+      onDraw(deltaSeconds, perf) {
+        this.Viewport.clear(); super.onDraw(deltaSeconds, perf);
+        const scene = this.Scenes.Current;
+        document.getElementById('visual-physics-status').textContent =
+          `Actor y: ${scene.Elements.get('actor').Config.pos.y.toFixed(1)}; ${scene.getVisualPhysics('actor').onFloor ? 'on floor' : 'in air'}.`;
+      }
+    }
+    const physicsGame = new PhysicsDemo({ name: 'visual-physics', viewport: { width: 350, height: 96, fps: 60,
+      bgColor: '#0b1625', showFocusIndicator: false } });
+    physicsGame.mount(document.getElementById('visual-physics-canvas'));
+    const physicsRules = physicsGame.Scenes.Current.getVisualBehavior('physics-rules');
+    document.getElementById('visual-physics-jump').onclick = () => physicsRules.emit('jump');
+    document.getElementById('visual-physics-walk').onclick = () => physicsRules.emit('walk');
+    document.getElementById('visual-physics-stop').onclick = () => physicsRules.emit('stop');
+
+    let timerPaused = false;
+    class TimerDemo extends Game {
+      onReady() {
+        const scene = new Scene(this.Logger, { id: 'timer-demo' });
+        scene.addVisualBehavior(new VisualBehaviorRunner({ schemaVersion: 1, id: 'timer-rules',
+          variables: [
+            { id: 'ready', type: 'boolean', initial: true, scope: 'scene' },
+            { id: 'strikes', type: 'number', initial: 0, scope: 'scene' },
+          ], rules: [
+            { id: 'strike', event: { kind: 'signal', id: 'strike' },
+              conditions: [{ variable: 'ready', operator: 'eq', value: true }], actions: [
+                { kind: 'set', variable: 'ready', value: false },
+                { kind: 'add', variable: 'strikes', value: 1 },
+                { kind: 'start-timer', timer: 'recover', restart: true },
+              ] },
+            { id: 'recover', event: { kind: 'timer', id: 'recover', seconds: 1, repeat: false, autostart: false },
+              conditions: [], actions: [{ kind: 'set', variable: 'ready', value: true }] },
+          ] }));
+        this.Scenes.add(scene); this.Scenes.switchTo(scene.Id, this);
+      }
+      onDisengaged() {}
+      onDraw() {
+        this.Viewport.clear();
+        const rules = this.Scenes.Current.getVisualBehavior('timer-rules');
+        this.Viewport.drawRect(20, 20, 40, 40, rules.get('ready') ? '#22c55e' : '#f87171');
+        document.getElementById('visual-timer-status').textContent =
+          `Strikes: ${rules.get('strikes')}; ${rules.get('ready') ? 'ready' : 'recovering'}${timerPaused ? ' (paused)' : ''}.`;
+      }
+    }
+    const timerGame = new TimerDemo({ name: 'visual-timer', viewport: { width: 350, height: 84, fps: 60,
+      bgColor: '#0b1625', showFocusIndicator: false } });
+    timerGame.mount(document.getElementById('visual-timer-canvas'));
+    document.getElementById('visual-timer-strike').onclick = () => timerGame.Scenes.Current.getVisualBehavior('timer-rules').emit('strike');
+    document.getElementById('visual-timer-pause').onclick = () => {
+      timerPaused = !timerPaused; timerGame.pause();
+      document.getElementById('visual-timer-status').textContent = timerPaused
+        ? document.getElementById('visual-timer-status').textContent + ' (paused)' : 'Resumed countdown.';
+    };
+
+    class SaveDemo extends Game {
+      onReady() {
+        const scene = new ManagedVisualScene(this.Logger, 'save-demo', this, { schemaVersion: 1, id: 'save-hud', nodes: [
+          { id: 'score', type: 'label', text: 'Score: ', variableBinding: 'save-rules.score', bounds: { x: 12, y: 10, width: 180, height: 30 } },
+          { id: 'add', type: 'button', text: 'Add 10', command: 'add', bounds: { x: 12, y: 48, width: 90, height: 30 } },
+          { id: 'save', type: 'button', text: 'Save', command: 'save', bounds: { x: 110, y: 48, width: 90, height: 30 } },
+          { id: 'load', type: 'button', text: 'Load', command: 'load', bounds: { x: 208, y: 48, width: 90, height: 30 } },
+        ] }, ['save-rules']);
+        scene.addVisualBehavior(new VisualBehaviorRunner({ schemaVersion: 1, id: 'save-rules',
+          variables: [{ id: 'score', type: 'number', initial: 0, scope: 'save' }], rules: [
+            { id: 'add', event: { kind: 'signal', id: 'add' }, conditions: [], actions: [{ kind: 'add', variable: 'score', value: 10 }] },
+            { id: 'save', event: { kind: 'signal', id: 'save' }, conditions: [], actions: [{ kind: 'save-state', slot: 'slot-1' }] },
+            { id: 'load', event: { kind: 'signal', id: 'load' }, conditions: [], actions: [{ kind: 'load-state', slot: 'slot-1' }] },
+          ] }, {}, createVisualSceneHost(this, scene, undefined, [], new SaveManager('visual-tutorial'))));
+        this.Scenes.add(scene); this.Scenes.switchTo(scene.Id, this);
+      }
+      onDisengaged() {}
+      onDraw(deltaSeconds, perf) {
+        this.Viewport.clear(); super.onDraw(deltaSeconds, perf);
+        document.getElementById('visual-save-status').textContent =
+          `Score: ${this.Scenes.Current.getVisualBehavior('save-rules').get('score')}. Add, save, add again, then load.`;
+      }
+    }
+    const saveGame = new SaveDemo({ name: 'visual-save', viewport: { width: 350, height: 92, fps: 60,
+      bgColor: '#0b1625', showFocusIndicator: false } });
+    saveGame.mount(document.getElementById('visual-save-canvas'));
+    const saveRules = saveGame.Scenes.Current.getVisualBehavior('save-rules');
+    document.getElementById('visual-save-add').onclick = () => saveRules.emit('add');
+    document.getElementById('visual-save-write').onclick = () => saveRules.emit('save');
+    document.getElementById('visual-save-load').onclick = () => saveRules.emit('load');
+    class ObjectDemo extends Game {
+      onReady() {
+        const scene = new Scene(this.Logger, { id: 'object-demo' });
+        const rules = { schemaVersion: 1, id: 'actor-rules',
+          variables: [{ id: 'count', type: 'number', initial: 0, scope: 'scene' }], rules: [
+            { id: 'select', event: { kind: 'signal', id: 'select' }, conditions: [], actions: [
+              { kind: 'add', variable: 'count', value: 1 }, { kind: 'set-sprite', object: 'self', frame: 'actor/active' },
+            ] },
+          ] };
+        for (const [name, x] of [['first', 35], ['second', 110]]) {
+          const actor = new ManagedVisualElement(this.Logger, { name, type: 'actor', pos: { x, y: 25 },
+            size: { width: 32, height: 32, scale: 1 } });
+          actor.onDraw = game => game.Viewport.drawRect(x, 25, 32, 32,
+            actor.Config.sprite === 'actor/active' ? '#fbbf24' : '#38bdf8');
+          scene.Elements.add(actor);
+          scene.addObjectVisualBehavior(name, new VisualBehaviorRunner(rules, {},
+            createVisualSceneHost(this, scene, undefined, [], undefined, name)));
+        }
+        this.Scenes.add(scene); this.Scenes.switchTo(scene.Id, this);
+      }
+      onDisengaged() {}
+      onDraw(deltaSeconds, perf) {
+        this.Viewport.clear(); super.onDraw(deltaSeconds, perf);
+        const scene = this.Scenes.Current;
+        document.getElementById('visual-object-status').textContent =
+          `First: ${scene.getObjectVisualBehavior('first', 'actor-rules').get('count')}; second: ${scene.getObjectVisualBehavior('second', 'actor-rules').get('count')}.`;
+      }
+    }
+    const objectGame = new ObjectDemo({ name: 'visual-objects', viewport: { width: 350, height: 84, fps: 60,
+      bgColor: '#0b1625', showFocusIndicator: false } });
+    objectGame.mount(document.getElementById('visual-object-canvas'));
+    document.getElementById('visual-object-first').onclick = () =>
+      objectGame.Scenes.Current.getObjectVisualBehavior('first', 'actor-rules').emit('select');
+    document.getElementById('visual-object-second').onclick = () =>
+      objectGame.Scenes.Current.getObjectVisualBehavior('second', 'actor-rules').emit('select');
+  </script>
+</body>
+</html>

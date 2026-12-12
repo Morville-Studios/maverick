@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Maverick Project Browser</title>
+  <link rel="stylesheet" href="./styles.css">
+  <style>
+    body { overflow: auto; height: auto; min-height: 100vh; }
+    main { width: min(1120px,100%); margin: 0 auto; padding: 24px; }
+    .browser-actions { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin:18px 0; }
+    input, select { color:var(--text); background:var(--surface); border:1px solid var(--border); border-radius:7px; padding:8px; }
+    input { min-width:min(320px,80vw); }
+    #resources { display:grid; gap:10px; }
+    .resource { background:var(--panel); border:1px solid var(--border); border-radius:9px; padding:14px; }
+    .resource h2 { font-size:1rem; margin:0 0 8px; }
+    .resource p { margin:5px 0; color:var(--muted); font-size:.88rem; overflow-wrap:anywhere; }
+    .resource code { color:var(--text); }
+    #status { color:var(--muted); }
+    #status.error { color:#fca5a5; }
+  </style>
+</head>
+<body>
+  <header class="topbar"><div class="brand">Maverick <span class="badge">Project Browser</span></div><a href="./index.html">Scene Editor</a></header>
+  <main>
+    <h1>Project resources</h1>
+    <p>Inspect indexed source paths and references from managed scene, map and animation data. TypeScript references are not scanned, so an empty “Used by” list does not mean a resource is safe to delete.</p>
+    <div class="browser-actions">
+      <button type="button" class="primary" id="open-folder">Open Project Folder</button>
+      <input id="search" type="search" placeholder="Filter by ID, kind or path" aria-label="Filter resources" disabled>
+      <select id="kind" aria-label="Resource kind" disabled><option value="">All kinds</option></select>
+    </div>
+    <p id="status" role="status">Open a managed project folder to inspect its resources.</p>
+    <div id="resources"></div>
+  </main>
+  <script type="module" src="./project-browser.js"></script>
+</body>
+</html>

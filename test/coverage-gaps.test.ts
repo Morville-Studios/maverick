@@ -25,6 +25,14 @@ test('GameFontManager validates duplicate and missing font IDs', () => {
   assert.equal(fonts.get('default').family, 'Arial');
   fonts.add('hud', { family: 'monospace', size: '16px', color: '#0f0' });
   assert.equal(fonts.get('hud').size, '16px');
+  const token = fonts.get('hud');
+  assert.equal(fonts.has('hud'), true);
+  assert.equal(fonts.remove('hud'), true);
+  assert.equal(fonts.has('hud'), false);
+  assert.equal(fonts.remove('default'), false);
+  assert.equal(fonts.has('default'), true);
+  fonts.add('hud', { family: 'monospace' });
+  assert.notEqual(fonts.get('hud'), token);
 
   assert.throws(() => fonts.add('hud'), /already set/);
   assert.throws(() => fonts.get('missing'), /not set/);

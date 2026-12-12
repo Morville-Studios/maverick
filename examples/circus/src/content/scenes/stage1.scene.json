@@ -1,0 +1,177 @@
+{
+  "version": 1,
+  "id": "stage1",
+  "depthSort": false,
+  "elements": [
+    {
+      "name": "pot-1",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 310,
+        "y": 172
+      },
+      "size": {
+        "width": 24,
+        "height": 32,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "pot"
+      }
+    },
+    {
+      "name": "pot-2",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 620,
+        "y": 172
+      },
+      "size": {
+        "width": 24,
+        "height": 32,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "pot"
+      }
+    },
+    {
+      "name": "pot-3",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 930,
+        "y": 172
+      },
+      "size": {
+        "width": 24,
+        "height": 32,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "pot"
+      }
+    },
+    {
+      "name": "pot-4",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 1240,
+        "y": 172
+      },
+      "size": {
+        "width": 24,
+        "height": 32,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "pot"
+      }
+    },
+    {
+      "name": "pot-5",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 1550,
+        "y": 172
+      },
+      "size": {
+        "width": 24,
+        "height": 32,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "pot"
+      }
+    },
+    {
+      "name": "pot-6",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 1860,
+        "y": 172
+      },
+      "size": {
+        "width": 24,
+        "height": 32,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "pot"
+      }
+    },
+    {
+      "name": "pot-7",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 2170,
+        "y": 172
+      },
+      "size": {
+        "width": 24,
+        "height": 32,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "pot"
+      }
+    },
+    {
+      "name": "pot-8",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 2480,
+        "y": 172
+      },
+      "size": {
+        "width": 24,
+        "height": 32,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "pot"
+      }
+    },
+    {
+      "name": "pot-9",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 2790,
+        "y": 172
+      },
+      "size": {
+        "width": 24,
+        "height": 32,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "pot"
+      }
+    },
+    {
+      "name": "pot-10",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 3020,
+        "y": 172
+      },
+      "size": {
+        "width": 24,
+        "height": 32,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "pot"
+      }
+    }
+  ]
+}

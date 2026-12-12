@@ -1,5 +1,6 @@
 import { Game } from 'maverick';
-import { registerProject } from '../generated/registerProject';
+import { getStartupSceneId, registerProject } from '../generated/registerProject';
+import { configureInput } from './InputPreset';
 
 export class MyGame extends Game {
   constructor() {
@@ -7,8 +8,9 @@ export class MyGame extends Game {
   }
 
   onReady(): void {
+    configureInput(this);
     registerProject(this);
-    this.Scenes.switchTo('starter', this);
+    this.Scenes.switchTo(getStartupSceneId(), this);
   }
 
   onDisengaged(): void {}

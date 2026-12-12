@@ -3,6 +3,10 @@ import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import authoredArena from '../src/content/scenes/managed-arena-preview.scene.json' with { type: 'json' };
+import leeFrames from '../src/content/spritesheets/lee-managed.frames.json' with { type: 'json' };
+import wangFrames from '../src/content/spritesheets/wang-managed.frames.json' with { type: 'json' };
+import taoFrames from '../src/content/spritesheets/tao-managed.frames.json' with { type: 'json' };
 import {
   CombatSimulation,
   advanceProgressionOnWin,
@@ -30,6 +34,10 @@ before(async () => {
     platform: 'node',
     outfile,
     external: ['maverick'],
+    plugins: [{ name: 'managed-asset-url', setup(bundler) {
+      bundler.onResolve({ filter: /\?url$/ }, args => ({ path: args.path, namespace: 'managed-asset-url' }));
+      bundler.onLoad({ filter: /.*/, namespace: 'managed-asset-url' }, args => ({ contents: `export default ${JSON.stringify(args.path)};`, loader: 'js' }));
+    } }],
   });
   ({ KungFuGame } = await import(`file:///${outfile.replace(/\\/g, '/')}`));
 });
@@ -46,6 +54,21 @@ test('Modern Kung Fu sheets preserve every registered 4x frame and backdrop size
     const png = readFileSync(fileURLToPath(new URL(`../src/content/spritesheets/${name}.png`, import.meta.url)));
     assert.equal(png.subarray(1, 4).toString(), 'PNG', `${name} is a PNG`);
     assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], dimensions, `${name} dimensions`);
+  }
+});
+
+test('the managed project ships playable local PCM audio for every sound resource', () => {
+  const project = JSON.parse(readFileSync(fileURLToPath(new URL('../maverick.project.json', import.meta.url)), 'utf8'));
+  const sounds = project.resources.filter((resource) => resource.kind === 'sound');
+  assert.equal(sounds.length, 12);
+  for (const sound of sounds) {
+    const wav = readFileSync(fileURLToPath(new URL(`../${sound.asset}`, import.meta.url)));
+    assert.equal(wav.toString('ascii', 0, 4), 'RIFF', `${sound.id} is WAV`);
+    assert.equal(wav.toString('ascii', 8, 12), 'WAVE', `${sound.id} is WAV`);
+    assert.equal(wav.readUInt16LE(20), 1, `${sound.id} is PCM`);
+    assert.equal(wav.readUInt16LE(22), 1, `${sound.id} is mono`);
+    assert.equal(wav.readUInt32LE(24), 22_050, `${sound.id} uses the expected sample rate`);
+    assert.ok(wav.length > 44, `${sound.id} contains samples`);
   }
 });
 
@@ -127,6 +150,56 @@ test('1.5x Lee attack and projectile contact edges are symmetric', () => {
   assert.equal(projectileHit(100, 191 - combatPx(28), true), 0, 'crouch ducks under high projectile');
 });
 
+test('authored frame regions set Lee contact reach on both sides and remove idle phantom hits', () => {
+  const strike = (sheet, facing, pose, opponentX) => {
+    const sim = new CombatSimulation({ opponentIndex: 0, isBonusStage: false, level: 0, loop: 0,
+      contactSheets: { lee: sheet, opponent: wangFrames } });
+    sim.lee.x = 100;
+    sim.lee.facing = facing;
+    sim.lee.pose = pose;
+    sim.lee.actionCode = 0x10;
+    sim.opponent.x = opponentX;
+    sim.checkLeeAttackHit([]);
+    return sim.opponent.damage;
+  };
+  assert.equal(strike(leeFrames, 1, 2, 151), 1);
+  assert.equal(strike(leeFrames, 1, 2, 151.1), 0);
+  assert.equal(strike(leeFrames, -1, 2, 49), 1);
+  assert.equal(strike(leeFrames, -1, 2, 48.9), 0);
+  assert.equal(strike(leeFrames, 1, 0, 130), 0, 'idle has no authored hit region');
+  const shorter = structuredClone(leeFrames);
+  shorter.frames[2].regions.find(region => region.role === 'hit').width = 40;
+  assert.equal(strike(shorter, 1, 2, 145), 0, 'shorter authored reach changes contact');
+});
+
+test('authored opponent hit regions preserve Wang reach and reject idle-frame melee contact', () => {
+  const wangStrike = (pose, distance) => {
+    const sim = new CombatSimulation({ opponentIndex: 0, isBonusStage: false, level: 0, loop: 0,
+      contactSheets: { lee: leeFrames, opponent: wangFrames } });
+    sim.phase = 'active';
+    sim.lee.x = 100;
+    sim.opponent.x = 100 + distance;
+    sim.oppAttackTimer = 9;
+    sim.oppStrikePose = pose;
+    sim.step({});
+    return sim.lee.damage;
+  };
+  assert.ok(wangStrike(4, combatPx(44)) > 0);
+  assert.equal(wangStrike(4, combatPx(44) + 0.1), 0);
+  assert.ok(wangStrike(6, combatPx(28)) > 0);
+  assert.equal(wangStrike(6, combatPx(28) + 0.1), 0);
+
+  const idleThrow = new CombatSimulation({ opponentIndex: 1, isBonusStage: false, level: 0, loop: 0,
+    contactSheets: { lee: leeFrames, opponent: taoFrames } });
+  idleThrow.phase = 'active';
+  idleThrow.lee.x = 100;
+  idleThrow.opponent.x = 120;
+  idleThrow.opponent.pose = 0;
+  idleThrow.oppAttackTimer = 9;
+  idleThrow.step({});
+  assert.equal(idleThrow.lee.damage, 0, 'idle pose has no authored hit window');
+});
+
 test('opponent distance bands and stance spacing expand with fighter scale', () => {
   const sim = new CombatSimulation({ opponentIndex: 0, isBonusStage: false, level: 0, loop: 0 });
   assert.equal(sim.computeDistanceBand(combatPx(36) - 0.1), 1);
@@ -150,7 +223,7 @@ test('CombatRules: Lee attack lock lasts 20 ticks and simultaneous punch+kick is
   const sim = new CombatSimulation({ opponentIndex: 0, isBonusStage: false, level: 0, loop: 0 });
   sim.phase = 'active';
 
-  // Simultaneous punch + kick does not trigger an attack (ROM $D3D7)
+  // Simultaneous punch and kick do not trigger an attack.
   const bothEvents = sim.step({ punchJustPressed: true, kickJustPressed: true });
   assert.equal(bothEvents.some((e) => e.type === 'attack'), false);
   assert.equal(sim.lee.actionTimer, 0);
@@ -167,7 +240,7 @@ test('CombatRules: Lee attack lock lasts 20 ticks and simultaneous punch+kick is
   assert.equal(sim.lee.actionTimer, 19);
 });
 
-test('CombatRules: Lee jump follows ROM $D1D9 trajectory and returns to GROUND_Y', () => {
+test('CombatRules: Lee jump follows its authored trajectory and returns to GROUND_Y', () => {
   const sim = new CombatSimulation({ opponentIndex: 0, isBonusStage: false, level: 0, loop: 0 });
   sim.phase = 'active';
   const startY = sim.lee.y;
@@ -260,6 +333,65 @@ test('CombatRules: high attack misses low projectile, cornered opponent dashes o
   assert.ok(mu.oppDashTimer > 0 && mu.opponent.pose === 8, 'Mu triggers super dash pose 8');
 });
 
+test('CombatRules: a hit opponent uses open retreat space instead of jumping into centered Lee', () => {
+  for (const opponentX of [90, 166]) {
+    const sim = new CombatSimulation({ opponentIndex: 0, isBonusStage: false, level: 0, loop: 0 });
+    sim.phase = 'active';
+    sim.lee.x = 128;
+    sim.opponent.x = opponentX;
+    sim.opponent.stunTimer = 1;
+    const events = sim.step({});
+    assert.equal(events.some((event) => event.type === 'jump'), false);
+    const direction = Math.sign(opponentX - sim.lee.x);
+    sim.step({});
+    assert.equal(Math.sign(sim.opponent.x - opponentX), direction, 'retreat moves away from Lee');
+    for (let tick = 1; tick < 14; tick++) sim.step({});
+    assert.ok(sim.opponent.x >= 35 && sim.opponent.x <= 222, 'retreat stays inside arena');
+    assert.ok(Math.abs(sim.opponent.x - sim.lee.x) > Math.abs(opponentX - sim.lee.x));
+  }
+
+  const midfield = new CombatSimulation({ opponentIndex: 0, isBonusStage: false, level: 0, loop: 0 });
+  midfield.phase = 'active';
+  midfield.lee.x = 128;
+  midfield.opponent.x = 196;
+  midfield.oppCooldown = 5;
+  const midfieldEvents = midfield.step({});
+  assert.equal(midfieldEvents.some((event) => event.type === 'jump'), false, 'midfield Lee is not close corner pressure');
+  assert.equal(midfield.opponent.y, midfield.lee.y, 'opponent remains grounded');
+
+  const shortRetreat = new CombatSimulation({ opponentIndex: 0, isBonusStage: false, level: 0, loop: 0 });
+  shortRetreat.phase = 'active';
+  shortRetreat.lee.x = 128;
+  shortRetreat.opponent.x = 198; // Exactly 24 logical pixels remain behind.
+  shortRetreat.opponent.stunTimer = 1;
+  assert.equal(shortRetreat.step({}).some((event) => event.type === 'jump'), false);
+  for (let tick = 0; tick < 6; tick++) shortRetreat.step({});
+  assert.ok(shortRetreat.opponent.x > 198 && shortRetreat.opponent.x < 222, 'short retreat stops before the boundary');
+
+  const noSpace = new CombatSimulation({ opponentIndex: 0, isBonusStage: false, level: 0, loop: 0 });
+  noSpace.phase = 'active';
+  noSpace.lee.x = 128;
+  noSpace.opponent.x = 199; // Less than 24 pixels remain, but Lee is far away.
+  noSpace.opponent.stunTimer = 1;
+  assert.equal(noSpace.step({}).some((event) => event.type === 'jump'), false);
+  assert.equal(noSpace.opponent.y, noSpace.lee.y, 'distant Lee does not trigger an airborne escape');
+});
+
+test('CombatRules: stationary center kicks cannot farm repeated corner jumps', () => {
+  const sim = new CombatSimulation({ opponentIndex: 0, isBonusStage: false, level: 0, loop: 0 });
+  sim.phase = 'active';
+  sim.lee.x = 128;
+  sim.opponent.x = 166;
+  sim.opponent.stunTimer = 1;
+  let opponentJumps = 0;
+  for (let tick = 0; tick < 240 && sim.phase === 'active'; tick++) {
+    const events = sim.step({ kickJustPressed: sim.lee.actionTimer === 0 && sim.lee.stunTimer === 0 });
+    opponentJumps += events.filter((event) => event.type === 'jump' && event.actor === 'opponent').length;
+  }
+  assert.equal(opponentJumps, 0, 'midfield pressure does not trigger corner escape jumps');
+  assert.ok(sim.opponent.damage < 9, 'repeating kicks from a fixed center position does not defeat the opponent');
+});
+
 test('CombatRules: Tao fires high/low fireballs, Chen extends hammer chain, and Lang retreats while throwing ninja stars', () => {
   // Tao (1) high & low fireballs
   const tao = new CombatSimulation({ opponentIndex: 1, isBonusStage: false, level: 0, loop: 0 });
@@ -346,7 +478,7 @@ test('CombatSimulation: 9 hits KO opponent and Bonus stage clears on target coll
   bonus.step({});
   assert.equal(bonus.projectile.active, true);
   bonus.projectile.x = bonus.lee.x;
-  bonus.projectile.y = bonus.lee.y - 18;
+  bonus.projectile.y = bonus.lee.y - combatPx(18);
   const bEvents = bonus.step({});
   assert.equal(bonus.phase, 'won');
   assert.equal(bEvents.some((e) => e.type === 'bonus-clear'), true);
@@ -362,7 +494,6 @@ test('KungFuGame: title start, 3-loss game over, and Top 10 save', async () => {
   await game.startNewRun();
   game.Scenes.update(game, 0.4);
   assert.equal(game.Scenes.Current?.Id, 'fight');
-  // Entered first fight with 2 lives remaining (3 -> 2 per ROM $C2A8)
   assert.equal(game.getRun().lives, 2);
 
   game.addScore(1500);
@@ -425,26 +556,51 @@ test('CombatRules & FightScene: low-HP alarm fires below 25% life and pause mute
   assert.equal(game.Sounds.isBusMuted('music'), false);
 });
 
-test('Title level selection and FightScene use one engine update per combat tick', async () => {
+test('Title difficulty buttons and arrow key select the combat mode passed to FightScene', async () => {
   const game = new KungFuGame();
   await game.initialize();
   game.onReady();
   const title = game.Scenes.Current;
   assert.equal(game.getSelectedLevel(), 0);
-  game.Input.setKeyState('Tab', true);
+  assert.equal(game.UI.handlePointerDown(160, 151), true, 'Hard is a visible clickable option');
+  game.UI.handlePointerUp(160, 151);
+  assert.equal(game.getSelectedLevel(), 1);
+  assert.equal(game.UI.handlePointerDown(100, 151), true, 'Normal is a visible clickable option');
+  game.UI.handlePointerUp(100, 151);
+  assert.equal(game.getSelectedLevel(), 0);
+  game.Input.setKeyState('ArrowRight', true);
   game.Input.update();
   title.onUpdate(game, 1 / 60);
   assert.equal(game.getSelectedLevel(), 1);
-  game.Input.setKeyState('Tab', false);
+  game.Input.setKeyState('ArrowRight', false);
   game.Input.update();
 
-  await game.startNewRun();
+  await title.startRun();
   game.Scenes.update(game, 0.4);
   const fight = game.Scenes.Current;
   assert.equal(fight.getSimulation().level, 1);
   const before = fight.getSimulation().tick;
   fight.onUpdate(game, 1 / 60);
   assert.equal(fight.getSimulation().tick, before + 1);
+});
+
+test('FightScene starts its simulation from the authored arena markers and bounds', async () => {
+  const game = new KungFuGame();
+  await game.initialize();
+  game.onReady();
+  await game.Scenes.Current.startRun();
+  game.Scenes.update(game, 0.4);
+  const simulation = game.Scenes.Current.getSimulation();
+  const marker = name => authoredArena.elements.find(item => item.name === name);
+  const bounds = marker('arena-bounds');
+  assert.equal(simulation.minX, bounds.pos.x);
+  assert.equal(simulation.maxX, bounds.pos.x + bounds.size.width);
+  assert.equal(simulation.lee.x, marker('lee-spawn').pos.x);
+  assert.equal(simulation.opponent.x, marker('opponent-spawn').pos.x);
+
+  const custom = new CombatSimulation({ opponentIndex: 0, isBonusStage: false, level: 0, loop: 0,
+    arena: { minX: 40, maxX: 210, leeStartX: 70, opponentStartX: 170 } });
+  assert.deepEqual([custom.minX, custom.maxX, custom.lee.x, custom.opponent.x], [40, 210, 70, 170]);
 });
 
 test('CombatRules: loop damage scales (2 -> 3 -> 4), opponents keep distance, and near-cornered opponents always dash out', () => {

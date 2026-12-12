@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "id": "managed-title",
+  "referenceSize": {
+    "width": 256,
+    "height": 240
+  },
+  "nodes": [
+    {
+      "id": "start",
+      "type": "button",
+      "bounds": {
+        "x": 28,
+        "y": 201,
+        "width": 200,
+        "height": 18
+      },
+      "text": "START / RESTART",
+      "command": "start-run"
+    }
+  ]
+}

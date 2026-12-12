@@ -1,0 +1,279 @@
+{
+  "version": 1,
+  "id": "stage4",
+  "depthSort": false,
+  "elements": [
+    {
+      "name": "spring-1",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 240,
+        "y": 156
+      },
+      "size": {
+        "width": 32,
+        "height": 16,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "spring"
+      }
+    },
+    {
+      "name": "spring-2",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 460,
+        "y": 156
+      },
+      "size": {
+        "width": 32,
+        "height": 16,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "spring"
+      }
+    },
+    {
+      "name": "spring-3",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 545,
+        "y": 156
+      },
+      "size": {
+        "width": 32,
+        "height": 16,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "spring"
+      }
+    },
+    {
+      "name": "spring-4",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 760,
+        "y": 142
+      },
+      "size": {
+        "width": 64,
+        "height": 16,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "spring"
+      }
+    },
+    {
+      "name": "spring-5",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 980,
+        "y": 156
+      },
+      "size": {
+        "width": 64,
+        "height": 16,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "spring"
+      }
+    },
+    {
+      "name": "spring-6",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 1180,
+        "y": 156
+      },
+      "size": {
+        "width": 32,
+        "height": 16,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "spring"
+      }
+    },
+    {
+      "name": "spring-7",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 1265,
+        "y": 142
+      },
+      "size": {
+        "width": 32,
+        "height": 16,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "spring"
+      }
+    },
+    {
+      "name": "spring-8",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 1460,
+        "y": 156
+      },
+      "size": {
+        "width": 64,
+        "height": 16,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "spring"
+      }
+    },
+    {
+      "name": "spring-9",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 1700,
+        "y": 156
+      },
+      "size": {
+        "width": 32,
+        "height": 16,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "spring"
+      }
+    },
+    {
+      "name": "spring-10",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 1785,
+        "y": 156
+      },
+      "size": {
+        "width": 32,
+        "height": 16,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "spring"
+      }
+    },
+    {
+      "name": "spring-11",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 2020,
+        "y": 142
+      },
+      "size": {
+        "width": 64,
+        "height": 16,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "spring"
+      }
+    },
+    {
+      "name": "spring-12",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 2260,
+        "y": 156
+      },
+      "size": {
+        "width": 64,
+        "height": 16,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "spring"
+      }
+    },
+    {
+      "name": "spring-13",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 2480,
+        "y": 156
+      },
+      "size": {
+        "width": 32,
+        "height": 16,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "spring"
+      }
+    },
+    {
+      "name": "spring-14",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 2565,
+        "y": 142
+      },
+      "size": {
+        "width": 32,
+        "height": 16,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "spring"
+      }
+    },
+    {
+      "name": "spring-15",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 2780,
+        "y": 156
+      },
+      "size": {
+        "width": 64,
+        "height": 16,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "spring"
+      }
+    },
+    {
+      "name": "spring-16",
+      "type": "managed-stage-hazard",
+      "pos": {
+        "x": 2980,
+        "y": 156
+      },
+      "size": {
+        "width": 32,
+        "height": 16,
+        "scale": 1
+      },
+      "zIndex": 0,
+      "state": {
+        "kind": "spring"
+      }
+    }
+  ]
+}

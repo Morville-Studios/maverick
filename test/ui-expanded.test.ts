@@ -9,10 +9,69 @@ import {
   UICheckbox,
   UILabel,
   UIManager,
+  UIPanel,
+  UIButton,
+  UIStack,
   UIScrollView,
   UISlider,
   UITextInput,
 } from '../src';
+
+test('Canvas UI Tab traversal skips noninteractive and unavailable widgets', () => {
+  const ui = new UIManager();
+  const bounds = { x: 0, y: 0, width: 40, height: 20 };
+  const first = new UIButton({ id: 'first', bounds, label: 'First' });
+  const disabled = new UIButton({ id: 'disabled', bounds, label: 'Disabled', enabled: false });
+  const stack = new UIStack({ id: 'stack', bounds });
+  let clicks = 0;
+  const nested = new UIButton({ id: 'nested', bounds, label: 'Nested', onClick: () => { clicks += 1; } });
+  stack.addChild(nested);
+  ui.add(new UIPanel({ id: 'panel', bounds }));
+  ui.add(first);
+  ui.add(disabled);
+  ui.add(stack);
+  assert.equal(ui.handleKeyDown('Tab'), true);
+  assert.equal(first.isFocused, true);
+  assert.equal(ui.handleKeyDown('Tab'), true);
+  assert.equal(nested.isFocused, true);
+  assert.equal(first.isFocused, false);
+  assert.equal(ui.handleKeyDown('Tab', true), true);
+  assert.equal(first.isFocused, true);
+  first.visible = false;
+  assert.equal(ui.handleKeyDown('Tab'), true);
+  assert.equal(nested.isFocused, true);
+  ui.remove('stack');
+  assert.equal(nested.isFocused, false);
+  ui.add(stack);
+  ui.setFocus(nested);
+  stack.visible = false;
+  assert.equal(ui.handleKeyDown('Enter'), false);
+  assert.equal(clicks, 0);
+  assert.equal(nested.isFocused, false);
+  assert.equal(ui.handleKeyDown('Tab'), false);
+  ui.remove('stack');
+  assert.equal(ui.handleKeyDown('Tab'), false);
+});
+
+test('Canvas UI orders keyboard focus by explicit order with stable ties', () => {
+  const ui = new UIManager();
+  const bounds = { x: 0, y: 0, width: 40, height: 20 };
+  const implicit = new UIButton({ id: 'implicit', bounds, label: 'Implicit' });
+  const second = new UIButton({ id: 'second', bounds, label: 'Second', focusOrder: 2 });
+  const first = new UIButton({ id: 'first', bounds, label: 'First', focusOrder: 1 });
+  const tied = new UIButton({ id: 'tied', bounds, label: 'Tied', focusOrder: 2 });
+  for (const node of [implicit, second, first, tied]) ui.add(node);
+  for (const node of [first, second, tied, implicit, first]) {
+    assert.equal(ui.handleKeyDown('Tab'), true);
+    assert.equal(node.isFocused, true);
+  }
+  assert.equal(ui.handleKeyDown('Tab', true), true);
+  assert.equal(implicit.isFocused, true);
+  second.enabled = false;
+  ui.setFocus(first);
+  assert.equal(ui.handleKeyDown('Tab'), true);
+  assert.equal(tied.isFocused, true);
+});
 
 test('MAV-008: UISlider, UICheckbox, and UITextInput handle pointer and keyboard input', () => {
   const ui = new UIManager();

@@ -12,7 +12,7 @@ export interface AnimationClip {
 
 /** Deterministic frame-based sprite animation state machine. */
 export class AnimationPlayer {
-  private _clips: { [id: string]: AnimationClip } = {};
+  private _clips: { [id: string]: AnimationClip } = Object.create(null);
   private _currentClipId: string | null = null;
   private _frameIndex = 0;
   private _elapsed = 0;

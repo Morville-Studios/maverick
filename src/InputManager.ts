@@ -38,6 +38,9 @@ export class InputManager {
     this._bindings.set(action, [...bindings]);
   }
 
+  /** Returns whether a named action has been bound before gameplay starts. */
+  hasAction(action: string): boolean { return this._bindings.has(action); }
+
   /** Removes all bindings for `action`. */
   unbindAction(action: string) {
     this._bindings.delete(action);

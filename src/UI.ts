@@ -17,6 +17,8 @@ export interface UINodeConfig {
   enabled?: boolean;
   /** Draw and hit-test priority (higher draws on top and receives input first; default `0`). */
   zIndex?: number;
+  /** Optional keyboard traversal order. Ordered widgets precede widgets without a value. */
+  focusOrder?: number;
   /** When true, pointer events on this node suppress gameplay mouse callbacks (default `true`). */
   consumePointer?: boolean;
   /** Optional accessibility label announced when this widget receives focus. */
@@ -35,6 +37,7 @@ export abstract class UINode {
   enabled: boolean;
   /** Draw and hit-test priority. */
   zIndex: number;
+  focusOrder?: number;
   /** Whether pointer events handled by this node are consumed before reaching gameplay. */
   consumePointer: boolean;
   /** Optional accessible label for screen-reader bridges. */
@@ -56,6 +59,7 @@ export abstract class UINode {
     this.visible = config.visible ?? true;
     this.enabled = config.enabled ?? true;
     this.zIndex = config.zIndex ?? 0;
+    this.focusOrder = config.focusOrder;
     this.consumePointer = config.consumePointer ?? true;
     this.ariaLabel = config.ariaLabel;
   }
@@ -354,6 +358,9 @@ export class UIManager {
   private _nodes: Map<string, UINode> = new Map();
   private _focusedNode: UINode | null = null;
 
+  /** Whether a root widget with this ID is registered. */
+  has(id: string): boolean { return this._nodes.has(id); }
+
   /** Registers a `UINode` by its `id`. Throws if `id` is already registered. */
   add(node: UINode) {
     if (this._nodes.has(node.id)) {
@@ -375,14 +382,15 @@ export class UIManager {
   remove(id: string): boolean {
     const existing = this._nodes.get(id);
     if (!existing) return false;
-    if (this._focusedNode === existing) {
-      this._focusedNode = null;
-    }
+    const ownsFocus = (node: UINode): boolean => node === this._focusedNode ||
+      (node instanceof UIStack && node.Children.some(ownsFocus));
+    if (ownsFocus(existing)) this.setFocus(null);
     return this._nodes.delete(id);
   }
 
   /** Removes all UI nodes and clears focus. */
   clear() {
+    if (this._focusedNode) this._focusedNode.isFocused = false;
     this._nodes.clear();
     this._focusedNode = null;
   }
@@ -473,11 +481,34 @@ export class UIManager {
     return consumed;
   }
 
-  /** Forwards a key-down event to the currently focused UI node. Returns `true` if handled. */
-  handleKeyDown(key: string): boolean {
-    if (this._focusedNode && this._focusedNode.visible && this._focusedNode.enabled) {
-      return Boolean(this._focusedNode.onKeyDown?.(key));
+  /** Moves focus through visible, enabled keyboard widgets in registration order. */
+  focusNext(reverse = false): boolean {
+    const candidates: UINode[] = [];
+    const collect = (node: UINode) => {
+      if (!node.visible || !node.enabled) return;
+      if (node.onKeyDown) candidates.push(node);
+      if (node instanceof UIStack) for (const child of node.Children) collect(child);
+    };
+    for (const node of Array.from(this._nodes.values())) collect(node);
+    candidates.sort((a, b) => (a.focusOrder ?? Number.MAX_SAFE_INTEGER) - (b.focusOrder ?? Number.MAX_SAFE_INTEGER));
+    if (!candidates.length) {
+      this.setFocus(null);
+      return false;
     }
+    const current = candidates.indexOf(this._focusedNode as UINode);
+    const next = current < 0 ? (reverse ? candidates.length - 1 : 0)
+      : (current + (reverse ? -1 : 1) + candidates.length) % candidates.length;
+    this.setFocus(candidates[next]);
+    return true;
+  }
+
+  /** Forwards a key-down event to UI; Tab cycles keyboard widgets. Returns `true` if handled. */
+  handleKeyDown(key: string, shiftKey = false): boolean {
+    if (key === 'Tab') return this.focusNext(shiftKey);
+    const available = (node: UINode): boolean => node.visible && node.enabled &&
+      (node === this._focusedNode || (node instanceof UIStack && node.Children.some(available)));
+    if (this._focusedNode && !Array.from(this._nodes.values()).some(available)) this.setFocus(null);
+    if (this._focusedNode) return Boolean(this._focusedNode.onKeyDown?.(key));
     return false;
   }
 

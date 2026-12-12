@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "lee-managed-attack",
+  "sheet": "lee-managed",
+  "frames": [
+    "pose-4"
+  ],
+  "fps": 8,
+  "loop": false
+}

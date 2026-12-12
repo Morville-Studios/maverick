@@ -17,7 +17,7 @@ export const JUMP_Y_DELTAS: readonly number[] = [
   1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 5, 5, 5, 5, 0,
 ];
 
-/** ROM $E47E six distance thresholds per opponent index (0..4). */
+/** Six combat distance thresholds per opponent index (0..4). */
 export const OPPONENT_DISTANCE_BANDS: readonly (readonly number[])[] = [
   [0x0e, 0x24, 0x30, 0x48, 0x50, 0x70], // 0: WANG
   [0x0a, 0x14, 0x2c, 0x40, 0x50, 0x70], // 1: TAO
@@ -26,7 +26,7 @@ export const OPPONENT_DISTANCE_BANDS: readonly (readonly number[])[] = [
   [0x15, 0x20, 0x38, 0x45, 0x60, 0x70], // 4: MU
 ];
 
-/** ROM $E73E LEVEL 1 / LEVEL 2 difficulty threshold table. */
+/** LEVEL 1 / LEVEL 2 difficulty threshold table. */
 export const LEVEL_THRESHOLD_TABLE: readonly number[] = [
   4, 3, 2, 3, 1, 1, 2, 1, 2, 1, 1, 1,
 ];
@@ -36,16 +36,14 @@ export interface OpponentDef {
   readonly name: string;
   readonly arena: 'arena1' | 'arena2';
   readonly spriteId: string;
-  readonly altSpriteId: string;
-  readonly projectileKind: 'none' | 'fireball' | 'chain' | 'shuriken';
   readonly moveSpeed: number;
   readonly attackCooldown: number;
 }
 
 export const OPPONENTS: readonly OpponentDef[] = [
-  { index: 0, name: 'WANG', arena: 'arena1', spriteId: 'opp_wang', altSpriteId: 'opp_wang_atk', projectileKind: 'none', moveSpeed: 0.9, attackCooldown: 46 },
-  { index: 1, name: 'TAO', arena: 'arena1', spriteId: 'opp_tao', altSpriteId: 'opp_tao_atk', projectileKind: 'fireball', moveSpeed: 0.85, attackCooldown: 52 },
-  { index: 2, name: 'CHEN', arena: 'arena1', spriteId: 'opp_chen', altSpriteId: 'opp_chen_atk', projectileKind: 'chain', moveSpeed: 0.95, attackCooldown: 44 },
-  { index: 3, name: 'LANG', arena: 'arena2', spriteId: 'opp_lang', altSpriteId: 'opp_lang_atk', projectileKind: 'shuriken', moveSpeed: 1.15, attackCooldown: 40 },
-  { index: 4, name: 'MU', arena: 'arena2', spriteId: 'opp_mu', altSpriteId: 'opp_mu_atk', projectileKind: 'none', moveSpeed: 1.2, attackCooldown: 34 },
+  { index: 0, name: 'WANG', arena: 'arena1', spriteId: 'opp_wang', moveSpeed: 0.9, attackCooldown: 46 },
+  { index: 1, name: 'TAO', arena: 'arena1', spriteId: 'opp_tao', moveSpeed: 0.85, attackCooldown: 52 },
+  { index: 2, name: 'CHEN', arena: 'arena1', spriteId: 'opp_chen', moveSpeed: 0.95, attackCooldown: 44 },
+  { index: 3, name: 'LANG', arena: 'arena2', spriteId: 'opp_lang', moveSpeed: 1.15, attackCooldown: 40 },
+  { index: 4, name: 'MU', arena: 'arena2', spriteId: 'opp_mu', moveSpeed: 1.2, attackCooldown: 34 },
 ];

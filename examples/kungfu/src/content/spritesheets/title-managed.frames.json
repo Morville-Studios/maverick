@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "id": "title-managed",
+  "image": {
+    "width": 1024,
+    "height": 960
+  },
+  "renderScale": 1,
+  "frames": [
+    {
+      "id": "full",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 1024,
+        "height": 960
+      },
+      "pivot": {
+        "x": 0,
+        "y": 0
+      },
+      "regions": []
+    }
+  ]
+}

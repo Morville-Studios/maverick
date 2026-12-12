@@ -1,33 +1,300 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 5,
   "projectId": "kungfu",
   "resources": [
-    { "kind": "scene", "id": "title", "script": "src/content/scenes/TitleScene.ts", "export": "TitleScene" },
-    { "kind": "scene", "id": "fight", "script": "src/content/scenes/FightScene.ts", "export": "FightScene" },
-    { "kind": "scene", "id": "gameover", "script": "src/content/scenes/GameOverScene.ts", "export": "GameOverScene" },
-    { "kind": "object", "id": "fighter", "script": "src/content/objects/FighterElement.ts", "export": "FighterElement" },
-    { "kind": "object", "id": "projectile", "script": "src/content/objects/ProjectileElement.ts", "export": "ProjectileElement" },
-    { "kind": "spritesheet", "id": "lee", "asset": "src/content/spritesheets/lee.png" },
-    { "kind": "spritesheet", "id": "wang", "asset": "src/content/spritesheets/wang.png" },
-    { "kind": "spritesheet", "id": "tao", "asset": "src/content/spritesheets/tao.png" },
-    { "kind": "spritesheet", "id": "chen", "asset": "src/content/spritesheets/chen.png" },
-    { "kind": "spritesheet", "id": "lang", "asset": "src/content/spritesheets/lang.png" },
-    { "kind": "spritesheet", "id": "mu", "asset": "src/content/spritesheets/mu.png" },
-    { "kind": "spritesheet", "id": "bonus-objects", "asset": "src/content/spritesheets/bonus_objects.png" },
-    { "kind": "spritesheet", "id": "title", "asset": "src/content/spritesheets/title.png" },
-    { "kind": "spritesheet", "id": "arena1", "asset": "src/content/spritesheets/arena1.png" },
-    { "kind": "spritesheet", "id": "arena2", "asset": "src/content/spritesheets/arena2.png" },
-    { "kind": "spritesheet", "id": "bonus", "asset": "src/content/spritesheets/bonus.png" },
-    { "kind": "sound", "id": "bgm-fight", "asset": "src/content/audio/bgm-fight.wav" },
-    { "kind": "sound", "id": "bgm-title", "asset": "src/content/audio/bgm-title.wav" },
-    { "kind": "sound", "id": "sfx-attack", "asset": "src/content/audio/sfx-attack.wav" },
-    { "kind": "sound", "id": "sfx-bonus", "asset": "src/content/audio/sfx-bonus.wav" },
-    { "kind": "sound", "id": "sfx-bonus-hit", "asset": "src/content/audio/sfx-bonus-hit.wav" },
-    { "kind": "sound", "id": "sfx-hit", "asset": "src/content/audio/sfx-hit.wav" },
-    { "kind": "sound", "id": "sfx-hurt", "asset": "src/content/audio/sfx-hurt.wav" },
-    { "kind": "sound", "id": "sfx-jump", "asset": "src/content/audio/sfx-jump.wav" },
-    { "kind": "sound", "id": "sfx-ko", "asset": "src/content/audio/sfx-ko.wav" },
-    { "kind": "sound", "id": "sfx-pause", "asset": "src/content/audio/sfx-pause.wav" },
-    { "kind": "sound", "id": "sfx-win", "asset": "src/content/audio/sfx-win.wav" }
-  ]
+    {
+      "kind": "scene",
+      "id": "title",
+      "script": "src/content/scenes/TitleScene.ts",
+      "export": "TitleScene"
+    },
+    {
+      "kind": "scene",
+      "id": "fight",
+      "script": "src/content/scenes/FightScene.ts",
+      "export": "FightScene"
+    },
+    {
+      "kind": "scene",
+      "id": "gameover",
+      "script": "src/content/scenes/GameOverScene.ts",
+      "export": "GameOverScene"
+    },
+    {
+      "kind": "object",
+      "id": "fighter",
+      "script": "src/content/objects/FighterElement.ts",
+      "export": "FighterElement",
+      "factory": false
+    },
+    {
+      "kind": "object",
+      "id": "projectile",
+      "script": "src/content/objects/ProjectileElement.ts",
+      "export": "ProjectileElement",
+      "factory": false
+    },
+    {
+      "kind": "spritesheet",
+      "id": "lee",
+      "asset": "src/content/spritesheets/lee.png"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "wang",
+      "asset": "src/content/spritesheets/wang.png"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "tao",
+      "asset": "src/content/spritesheets/tao.png"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "chen",
+      "asset": "src/content/spritesheets/chen.png"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "lang",
+      "asset": "src/content/spritesheets/lang.png"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "mu",
+      "asset": "src/content/spritesheets/mu.png"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "bonus-objects",
+      "asset": "src/content/spritesheets/bonus_objects.png"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "title",
+      "asset": "src/content/spritesheets/title.png"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "arena1",
+      "asset": "src/content/spritesheets/arena1.png"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "arena2",
+      "asset": "src/content/spritesheets/arena2.png"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "bonus",
+      "asset": "src/content/spritesheets/bonus.png"
+    },
+    {
+      "kind": "sound",
+      "id": "bgm-fight",
+      "asset": "src/content/audio/bgm-fight.wav"
+    },
+    {
+      "kind": "sound",
+      "id": "bgm-title",
+      "asset": "src/content/audio/bgm-title.wav"
+    },
+    {
+      "kind": "sound",
+      "id": "sfx-attack",
+      "asset": "src/content/audio/sfx-attack.wav"
+    },
+    {
+      "kind": "sound",
+      "id": "sfx-bonus",
+      "asset": "src/content/audio/sfx-bonus.wav"
+    },
+    {
+      "kind": "sound",
+      "id": "sfx-bonus-hit",
+      "asset": "src/content/audio/sfx-bonus-hit.wav"
+    },
+    {
+      "kind": "sound",
+      "id": "sfx-hit",
+      "asset": "src/content/audio/sfx-hit.wav"
+    },
+    {
+      "kind": "sound",
+      "id": "sfx-hurt",
+      "asset": "src/content/audio/sfx-hurt.wav"
+    },
+    {
+      "kind": "sound",
+      "id": "sfx-jump",
+      "asset": "src/content/audio/sfx-jump.wav"
+    },
+    {
+      "kind": "sound",
+      "id": "sfx-ko",
+      "asset": "src/content/audio/sfx-ko.wav"
+    },
+    {
+      "kind": "sound",
+      "id": "sfx-pause",
+      "asset": "src/content/audio/sfx-pause.wav"
+    },
+    {
+      "kind": "sound",
+      "id": "sfx-win",
+      "asset": "src/content/audio/sfx-win.wav"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "title-managed",
+      "format": "maverick-frames-v1",
+      "data": "src/content/spritesheets/title-managed.frames.json",
+      "asset": "src/content/spritesheets/title-managed.png"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "lee-managed",
+      "format": "maverick-frames-v1",
+      "data": "src/content/spritesheets/lee-managed.frames.json",
+      "asset": "src/content/spritesheets/lee-managed.png"
+    },
+    {
+      "kind": "animation",
+      "id": "lee-managed-idle",
+      "format": "maverick-clip-v1",
+      "data": "src/content/animations/lee-managed-idle.json"
+    },
+    {
+      "kind": "animation",
+      "id": "lee-managed-attack",
+      "format": "maverick-clip-v1",
+      "data": "src/content/animations/lee-managed-attack.json"
+    },
+    {
+      "kind": "sound",
+      "id": "managed-attack",
+      "format": "maverick-sound-v1",
+      "data": "src/content/audio/managed-attack.sound.json",
+      "asset": "src/content/audio/managed-attack.wav"
+    },
+    {
+      "kind": "ui",
+      "id": "managed-pause",
+      "format": "maverick-ui-v1",
+      "data": "src/content/ui/managed-pause.ui.json"
+    },
+    {
+      "kind": "object",
+      "id": "managed-opponent",
+      "script": "src/content/objects/ManagedOpponent.ts",
+      "export": "createManagedOpponent"
+    },
+    {
+      "kind": "scene",
+      "id": "managed-arena-preview",
+      "data": "src/content/scenes/managed-arena-preview.scene.json"
+    },
+    {
+      "kind": "ui",
+      "id": "managed-title",
+      "format": "maverick-ui-v1",
+      "data": "src/content/ui/managed-title.ui.json"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "wang-managed",
+      "format": "maverick-frames-v1",
+      "data": "src/content/spritesheets/wang-managed.frames.json",
+      "asset": "src/content/spritesheets/wang-managed.png"
+    },
+    {
+      "kind": "animation",
+      "id": "wang-managed-idle",
+      "format": "maverick-clip-v1",
+      "data": "src/content/animations/wang-managed-idle.json"
+    },
+    {
+      "kind": "animation",
+      "id": "wang-managed-attack",
+      "format": "maverick-clip-v1",
+      "data": "src/content/animations/wang-managed-attack.json"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "tao-managed",
+      "format": "maverick-frames-v1",
+      "data": "src/content/spritesheets/tao-managed.frames.json",
+      "asset": "src/content/spritesheets/tao-managed.png"
+    },
+    {
+      "kind": "animation",
+      "id": "tao-managed-idle",
+      "format": "maverick-clip-v1",
+      "data": "src/content/animations/tao-managed-idle.json"
+    },
+    {
+      "kind": "animation",
+      "id": "tao-managed-attack",
+      "format": "maverick-clip-v1",
+      "data": "src/content/animations/tao-managed-attack.json"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "chen-managed",
+      "format": "maverick-frames-v1",
+      "data": "src/content/spritesheets/chen-managed.frames.json",
+      "asset": "src/content/spritesheets/chen-managed.png"
+    },
+    {
+      "kind": "animation",
+      "id": "chen-managed-idle",
+      "format": "maverick-clip-v1",
+      "data": "src/content/animations/chen-managed-idle.json"
+    },
+    {
+      "kind": "animation",
+      "id": "chen-managed-attack",
+      "format": "maverick-clip-v1",
+      "data": "src/content/animations/chen-managed-attack.json"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "lang-managed",
+      "format": "maverick-frames-v1",
+      "data": "src/content/spritesheets/lang-managed.frames.json",
+      "asset": "src/content/spritesheets/lang-managed.png"
+    },
+    {
+      "kind": "animation",
+      "id": "lang-managed-idle",
+      "format": "maverick-clip-v1",
+      "data": "src/content/animations/lang-managed-idle.json"
+    },
+    {
+      "kind": "animation",
+      "id": "lang-managed-attack",
+      "format": "maverick-clip-v1",
+      "data": "src/content/animations/lang-managed-attack.json"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "mu-managed",
+      "format": "maverick-frames-v1",
+      "data": "src/content/spritesheets/mu-managed.frames.json",
+      "asset": "src/content/spritesheets/mu-managed.png"
+    },
+    {
+      "kind": "animation",
+      "id": "mu-managed-idle",
+      "format": "maverick-clip-v1",
+      "data": "src/content/animations/mu-managed-idle.json"
+    },
+    {
+      "kind": "animation",
+      "id": "mu-managed-attack",
+      "format": "maverick-clip-v1",
+      "data": "src/content/animations/mu-managed-attack.json"
+    }
+  ],
+  "startupSceneId": "title"
 }

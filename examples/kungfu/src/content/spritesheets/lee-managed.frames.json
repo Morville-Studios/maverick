@@ -1,0 +1,400 @@
+{
+  "schemaVersion": 1,
+  "id": "lee-managed",
+  "image": {
+    "width": 2464,
+    "height": 224
+  },
+  "renderScale": 0.375,
+  "frames": [
+    {
+      "id": "pose-0",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 224,
+        "height": 224
+      },
+      "pivot": {
+        "x": 102,
+        "y": 192
+      },
+      "regions": [
+        {
+          "id": "body",
+          "role": "body",
+          "x": 60,
+          "y": 20,
+          "width": 100,
+          "height": 180
+        },
+        {
+          "id": "hurt",
+          "role": "hurt",
+          "x": 54,
+          "y": 16,
+          "width": 112,
+          "height": 188
+        }
+      ]
+    },
+    {
+      "id": "pose-1",
+      "rect": {
+        "x": 224,
+        "y": 0,
+        "width": 224,
+        "height": 224
+      },
+      "pivot": {
+        "x": 110,
+        "y": 192
+      },
+      "regions": [
+        {
+          "id": "body",
+          "role": "body",
+          "x": 60,
+          "y": 20,
+          "width": 100,
+          "height": 180
+        },
+        {
+          "id": "hurt",
+          "role": "hurt",
+          "x": 54,
+          "y": 16,
+          "width": 112,
+          "height": 188
+        }
+      ]
+    },
+    {
+      "id": "pose-2",
+      "rect": {
+        "x": 448,
+        "y": 0,
+        "width": 224,
+        "height": 224
+      },
+      "pivot": {
+        "x": 130,
+        "y": 192
+      },
+      "regions": [
+        {
+          "id": "body",
+          "role": "body",
+          "x": 60,
+          "y": 20,
+          "width": 100,
+          "height": 180
+        },
+        {
+          "id": "hurt",
+          "role": "hurt",
+          "x": 54,
+          "y": 16,
+          "width": 112,
+          "height": 188
+        },
+        {
+          "id": "hit",
+          "role": "hit",
+          "x": 146,
+          "y": 64,
+          "width": 72,
+          "height": 64
+        }
+      ]
+    },
+    {
+      "id": "pose-3",
+      "rect": {
+        "x": 672,
+        "y": 0,
+        "width": 224,
+        "height": 224
+      },
+      "pivot": {
+        "x": 145,
+        "y": 192
+      },
+      "regions": [
+        {
+          "id": "body",
+          "role": "body",
+          "x": 60,
+          "y": 20,
+          "width": 100,
+          "height": 180
+        },
+        {
+          "id": "hurt",
+          "role": "hurt",
+          "x": 54,
+          "y": 16,
+          "width": 112,
+          "height": 188
+        },
+        {
+          "id": "hit",
+          "role": "hit",
+          "x": 161,
+          "y": 64,
+          "width": 72,
+          "height": 64
+        }
+      ]
+    },
+    {
+      "id": "pose-4",
+      "rect": {
+        "x": 896,
+        "y": 0,
+        "width": 224,
+        "height": 224
+      },
+      "pivot": {
+        "x": 75,
+        "y": 192
+      },
+      "regions": [
+        {
+          "id": "body",
+          "role": "body",
+          "x": 60,
+          "y": 20,
+          "width": 100,
+          "height": 180
+        },
+        {
+          "id": "hurt",
+          "role": "hurt",
+          "x": 54,
+          "y": 16,
+          "width": 112,
+          "height": 188
+        }
+      ]
+    },
+    {
+      "id": "pose-5",
+      "rect": {
+        "x": 1120,
+        "y": 0,
+        "width": 224,
+        "height": 224
+      },
+      "pivot": {
+        "x": 100,
+        "y": 192
+      },
+      "regions": [
+        {
+          "id": "body",
+          "role": "body",
+          "x": 60,
+          "y": 20,
+          "width": 100,
+          "height": 180
+        },
+        {
+          "id": "hurt",
+          "role": "hurt",
+          "x": 54,
+          "y": 16,
+          "width": 112,
+          "height": 188
+        },
+        {
+          "id": "hit",
+          "role": "hit",
+          "x": 116,
+          "y": 64,
+          "width": 96,
+          "height": 64
+        }
+      ]
+    },
+    {
+      "id": "pose-6",
+      "rect": {
+        "x": 1344,
+        "y": 0,
+        "width": 224,
+        "height": 224
+      },
+      "pivot": {
+        "x": 110,
+        "y": 192
+      },
+      "regions": [
+        {
+          "id": "body",
+          "role": "body",
+          "x": 60,
+          "y": 20,
+          "width": 100,
+          "height": 180
+        },
+        {
+          "id": "hurt",
+          "role": "hurt",
+          "x": 54,
+          "y": 16,
+          "width": 112,
+          "height": 188
+        },
+        {
+          "id": "hit",
+          "role": "hit",
+          "x": 126,
+          "y": 120,
+          "width": 96,
+          "height": 64
+        }
+      ]
+    },
+    {
+      "id": "pose-7",
+      "rect": {
+        "x": 1568,
+        "y": 0,
+        "width": 224,
+        "height": 224
+      },
+      "pivot": {
+        "x": 150,
+        "y": 192
+      },
+      "regions": [
+        {
+          "id": "body",
+          "role": "body",
+          "x": 60,
+          "y": 20,
+          "width": 100,
+          "height": 180
+        },
+        {
+          "id": "hurt",
+          "role": "hurt",
+          "x": 54,
+          "y": 16,
+          "width": 112,
+          "height": 188
+        },
+        {
+          "id": "hit",
+          "role": "hit",
+          "x": 166,
+          "y": 64,
+          "width": 96,
+          "height": 64
+        }
+      ]
+    },
+    {
+      "id": "pose-8",
+      "rect": {
+        "x": 1792,
+        "y": 0,
+        "width": 224,
+        "height": 224
+      },
+      "pivot": {
+        "x": 105,
+        "y": 192
+      },
+      "regions": [
+        {
+          "id": "body",
+          "role": "body",
+          "x": 60,
+          "y": 20,
+          "width": 100,
+          "height": 180
+        },
+        {
+          "id": "hurt",
+          "role": "hurt",
+          "x": 54,
+          "y": 16,
+          "width": 112,
+          "height": 188
+        },
+        {
+          "id": "hit",
+          "role": "hit",
+          "x": 121,
+          "y": 120,
+          "width": 72,
+          "height": 64
+        }
+      ]
+    },
+    {
+      "id": "pose-9",
+      "rect": {
+        "x": 2016,
+        "y": 0,
+        "width": 224,
+        "height": 224
+      },
+      "pivot": {
+        "x": 92,
+        "y": 192
+      },
+      "regions": [
+        {
+          "id": "body",
+          "role": "body",
+          "x": 60,
+          "y": 20,
+          "width": 100,
+          "height": 180
+        },
+        {
+          "id": "hurt",
+          "role": "hurt",
+          "x": 54,
+          "y": 16,
+          "width": 112,
+          "height": 188
+        }
+      ]
+    },
+    {
+      "id": "pose-10",
+      "rect": {
+        "x": 2240,
+        "y": 0,
+        "width": 224,
+        "height": 224
+      },
+      "pivot": {
+        "x": 92,
+        "y": 192
+      },
+      "regions": [
+        {
+          "id": "body",
+          "role": "body",
+          "x": 60,
+          "y": 20,
+          "width": 100,
+          "height": 180
+        },
+        {
+          "id": "hurt",
+          "role": "hurt",
+          "x": 54,
+          "y": 16,
+          "width": 112,
+          "height": 188
+        }
+      ]
+    }
+  ]
+}

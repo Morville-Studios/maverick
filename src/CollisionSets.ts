@@ -39,6 +39,7 @@ function circleIntersectsAABB(cx: number, cy: number, r: number, box: CollisionB
 /** Collection of `CollisionBox` instances attached to a `GameElement` with bitmask layer/mask filtering. */
 export class CollisionSets {
   private boxes: CollisionBox[];
+  private ownedBoxes = new Map<symbol, CollisionBox[]>();
   private isActive: boolean;
   /** Bitmask representing which collision layer(s) this element belongs to (default `1`). */
   layer: number;
@@ -81,6 +82,21 @@ export class CollisionSets {
    */
   addBox(cbox: CollisionBox) {
     this.boxes.push(cbox);
+  }
+
+  /** Replaces only boxes installed by `owner`, preserving script boxes, other owners and callbacks. */
+  replaceOwnedBoxes(owner: symbol, next: readonly CollisionBox[]): void {
+    const previous = this.ownedBoxes.get(owner) ?? [];
+    for (const box of next) {
+      if (this.boxes.includes(box) && !previous.includes(box)) throw new Error('Collision box is already owned by another source.');
+    }
+    for (const box of previous) {
+      const index = this.boxes.indexOf(box);
+      if (index >= 0) this.boxes.splice(index, 1);
+    }
+    this.boxes.push(...next);
+    if (next.length) this.ownedBoxes.set(owner, [...next]);
+    else this.ownedBoxes.delete(owner);
   }
 
   /** Returns `true` if `this` and `other` have compatible `layer`/`mask` bitmasks. */

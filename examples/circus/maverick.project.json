@@ -1,41 +1,337 @@
 {
-  "schemaVersion": 1,
+  "schemaVersion": 5,
   "projectId": "circus",
   "resources": [
-    { "kind": "scene", "id": "title", "script": "src/content/scenes/TitleScene.js", "export": "TitleScene" },
-    { "kind": "scene", "id": "stage-select", "script": "src/content/scenes/StageSelectScene.js", "export": "StageSelectScene" },
-    { "kind": "scene", "id": "stage1", "script": "src/content/scenes/Stage1LionScene.js", "export": "Stage1LionScene" },
-    { "kind": "scene", "id": "stage2", "script": "src/content/scenes/Stage2TightropeScene.js", "export": "Stage2TightropeScene" },
-    { "kind": "scene", "id": "stage3", "script": "src/content/scenes/Stage3BallScene.js", "export": "Stage3BallScene" },
-    { "kind": "scene", "id": "stage4", "script": "src/content/scenes/Stage4HorseScene.js", "export": "Stage4HorseScene" },
-    { "kind": "scene", "id": "stage5", "script": "src/content/scenes/Stage5TrapezeScene.js", "export": "Stage5TrapezeScene" },
-    { "kind": "scene", "id": "gameover", "script": "src/content/scenes/GameOverScene.js", "export": "GameOverScene" },
-    { "kind": "object", "id": "charlie", "script": "src/content/objects/CircusPlayer.js", "export": "CircusPlayer" },
-    { "kind": "spritesheet", "id": "bag", "asset": "src/content/spritesheets/bag.png" },
-    { "kind": "spritesheet", "id": "ball", "asset": "src/content/spritesheets/ball.png" },
-    { "kind": "spritesheet", "id": "crowd", "asset": "src/content/spritesheets/crowd.png" },
-    { "kind": "spritesheet", "id": "hoop", "asset": "src/content/spritesheets/hoop.png" },
-    { "kind": "spritesheet", "id": "hoop-small", "asset": "src/content/spritesheets/hoop_small.png" },
-    { "kind": "spritesheet", "id": "horse", "asset": "src/content/spritesheets/horse.png" },
-    { "kind": "spritesheet", "id": "horse-only", "asset": "src/content/spritesheets/horse_only.png" },
-    { "kind": "spritesheet", "id": "lion-only", "asset": "src/content/spritesheets/lion_only.png" },
-    { "kind": "spritesheet", "id": "logo", "asset": "src/content/spritesheets/logo.png" },
-    { "kind": "spritesheet", "id": "monkey", "asset": "src/content/spritesheets/monkey.png" },
-    { "kind": "spritesheet", "id": "monkey-pink", "asset": "src/content/spritesheets/monkey_pink.png" },
-    { "kind": "spritesheet", "id": "obstacles", "asset": "src/content/spritesheets/obstacles.png" },
-    { "kind": "spritesheet", "id": "pedestal", "asset": "src/content/spritesheets/pedestal.png" },
-    { "kind": "spritesheet", "id": "performer", "asset": "src/content/spritesheets/performer.png" },
-    { "kind": "spritesheet", "id": "spring", "asset": "src/content/spritesheets/spring.png" },
-    { "kind": "spritesheet", "id": "trapeze", "asset": "src/content/spritesheets/trapeze.png" },
-    { "kind": "spritesheet", "id": "walker", "asset": "src/content/spritesheets/walker.png" },
-    { "kind": "spritesheet", "id": "wave", "asset": "src/content/spritesheets/wave.png" },
-    { "kind": "sound", "id": "bgm", "asset": "src/content/audio/bgm.wav" },
-    { "kind": "sound", "id": "bgm-stage2", "asset": "src/content/audio/bgm_stage2.wav" },
-    { "kind": "sound", "id": "bgm-stage5", "asset": "src/content/audio/bgm_stage5.wav" },
-    { "kind": "sound", "id": "clear", "asset": "src/content/audio/clear.wav" },
-    { "kind": "sound", "id": "gameover", "asset": "src/content/audio/gameover.wav" },
-    { "kind": "sound", "id": "hurt", "asset": "src/content/audio/hurt.wav" },
-    { "kind": "sound", "id": "jump", "asset": "src/content/audio/jump.wav" },
-    { "kind": "sound", "id": "score", "asset": "src/content/audio/score.wav" }
-  ]
+    {
+      "kind": "scene",
+      "id": "title",
+      "script": "src/content/scenes/TitleScene.js",
+      "export": "TitleScene"
+    },
+    {
+      "kind": "scene",
+      "id": "stage-select",
+      "script": "src/content/scenes/StageSelectScene.js",
+      "export": "StageSelectScene"
+    },
+    {
+      "kind": "scene",
+      "id": "stage1",
+      "script": "src/content/scenes/Stage1LionScene.js",
+      "export": "Stage1LionScene",
+      "data": "src/content/scenes/stage1.scene.json"
+    },
+    {
+      "kind": "scene",
+      "id": "stage2",
+      "script": "src/content/scenes/Stage2TightropeScene.js",
+      "export": "Stage2TightropeScene",
+      "data": "src/content/scenes/stage2.scene.json"
+    },
+    {
+      "kind": "scene",
+      "id": "stage3",
+      "script": "src/content/scenes/Stage3BallScene.js",
+      "export": "Stage3BallScene",
+      "data": "src/content/scenes/stage3.scene.json"
+    },
+    {
+      "kind": "scene",
+      "id": "stage4",
+      "script": "src/content/scenes/Stage4HorseScene.js",
+      "export": "Stage4HorseScene",
+      "data": "src/content/scenes/stage4.scene.json"
+    },
+    {
+      "kind": "scene",
+      "id": "stage5",
+      "script": "src/content/scenes/Stage5TrapezeScene.js",
+      "export": "Stage5TrapezeScene",
+      "data": "src/content/scenes/stage5.scene.json"
+    },
+    {
+      "kind": "scene",
+      "id": "gameover",
+      "script": "src/content/scenes/GameOverScene.js",
+      "export": "GameOverScene"
+    },
+    {
+      "kind": "object",
+      "id": "charlie",
+      "script": "src/content/objects/CircusPlayer.js",
+      "export": "CircusPlayer",
+      "factory": false
+    },
+    {
+      "kind": "spritesheet",
+      "id": "bag",
+      "asset": "src/content/spritesheets/bag.png"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "ball",
+      "asset": "src/content/spritesheets/ball.png"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "crowd",
+      "asset": "src/content/spritesheets/crowd.png"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "hoop",
+      "asset": "src/content/spritesheets/hoop.png"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "hoop-small",
+      "asset": "src/content/spritesheets/hoop_small.png"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "horse",
+      "asset": "src/content/spritesheets/horse.png"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "horse-only",
+      "asset": "src/content/spritesheets/horse_only.png"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "lion-only",
+      "asset": "src/content/spritesheets/lion_only.png"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "logo",
+      "asset": "src/content/spritesheets/logo.png"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "monkey",
+      "asset": "src/content/spritesheets/monkey.png"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "monkey-pink",
+      "asset": "src/content/spritesheets/monkey_pink.png"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "obstacles",
+      "asset": "src/content/spritesheets/obstacles.png"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "pedestal",
+      "asset": "src/content/spritesheets/pedestal.png"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "performer",
+      "asset": "src/content/spritesheets/performer.png"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "spring",
+      "asset": "src/content/spritesheets/spring.png"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "trapeze",
+      "asset": "src/content/spritesheets/trapeze.png"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "walker",
+      "asset": "src/content/spritesheets/walker.png"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "wave",
+      "asset": "src/content/spritesheets/wave.png"
+    },
+    {
+      "kind": "sound",
+      "id": "bgm",
+      "asset": "src/content/audio/bgm.wav"
+    },
+    {
+      "kind": "sound",
+      "id": "bgm-stage2",
+      "asset": "src/content/audio/bgm_stage2.wav"
+    },
+    {
+      "kind": "sound",
+      "id": "bgm-stage5",
+      "asset": "src/content/audio/bgm_stage5.wav"
+    },
+    {
+      "kind": "sound",
+      "id": "clear",
+      "asset": "src/content/audio/clear.wav"
+    },
+    {
+      "kind": "sound",
+      "id": "gameover",
+      "asset": "src/content/audio/gameover.wav"
+    },
+    {
+      "kind": "sound",
+      "id": "hurt",
+      "asset": "src/content/audio/hurt.wav"
+    },
+    {
+      "kind": "sound",
+      "id": "jump",
+      "asset": "src/content/audio/jump.wav"
+    },
+    {
+      "kind": "sound",
+      "id": "score",
+      "asset": "src/content/audio/score.wav"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "logo-managed",
+      "format": "maverick-frames-v1",
+      "data": "src/content/spritesheets/logo-managed.frames.json",
+      "asset": "src/content/spritesheets/logo-managed.png"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "performer-managed",
+      "format": "maverick-frames-v1",
+      "data": "src/content/spritesheets/performer-managed.frames.json",
+      "asset": "src/content/spritesheets/performer-managed.png"
+    },
+    {
+      "kind": "animation",
+      "id": "performer-managed-idle",
+      "format": "maverick-clip-v1",
+      "data": "src/content/animations/performer-managed-idle.json"
+    },
+    {
+      "kind": "animation",
+      "id": "performer-managed-attack",
+      "format": "maverick-clip-v1",
+      "data": "src/content/animations/performer-managed-attack.json"
+    },
+    {
+      "kind": "sound",
+      "id": "managed-stage-clear",
+      "format": "maverick-sound-v1",
+      "data": "src/content/audio/managed-stage-clear.sound.json",
+      "asset": "src/content/audio/managed-stage-clear.wav"
+    },
+    {
+      "kind": "ui",
+      "id": "managed-stage-select",
+      "format": "maverick-ui-v1",
+      "data": "src/content/ui/managed-stage-select.ui.json"
+    },
+    {
+      "kind": "object",
+      "id": "managed-stage-hazard",
+      "script": "src/content/objects/ManagedStageHazard.ts",
+      "export": "createManagedStageHazard"
+    },
+    {
+      "kind": "scene",
+      "id": "managed-stage-preview",
+      "data": "src/content/scenes/managed-stage-preview.scene.json"
+    },
+    {
+      "kind": "ui",
+      "id": "managed-title",
+      "format": "maverick-ui-v1",
+      "data": "src/content/ui/managed-title.ui.json"
+    },
+    {
+      "kind": "ui",
+      "id": "managed-results",
+      "format": "maverick-ui-v1",
+      "data": "src/content/ui/managed-results.ui.json"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "crowd-managed",
+      "format": "maverick-frames-v1",
+      "data": "src/content/spritesheets/crowd-managed.frames.json",
+      "asset": "src/content/spritesheets/crowd-managed.png"
+    },
+    {
+      "kind": "animation",
+      "id": "crowd-managed-cycle",
+      "format": "maverick-clip-v1",
+      "data": "src/content/animations/crowd-managed-cycle.json"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "walker-managed",
+      "format": "maverick-frames-v1",
+      "data": "src/content/spritesheets/walker-managed.frames.json",
+      "asset": "src/content/spritesheets/walker-managed.png"
+    },
+    {
+      "kind": "animation",
+      "id": "walker-managed-cycle",
+      "format": "maverick-clip-v1",
+      "data": "src/content/animations/walker-managed-cycle.json"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "ball-managed",
+      "format": "maverick-frames-v1",
+      "data": "src/content/spritesheets/ball-managed.frames.json",
+      "asset": "src/content/spritesheets/ball-managed.png"
+    },
+    {
+      "kind": "animation",
+      "id": "ball-managed-cycle",
+      "format": "maverick-clip-v1",
+      "data": "src/content/animations/ball-managed-cycle.json"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "horse-managed",
+      "format": "maverick-frames-v1",
+      "data": "src/content/spritesheets/horse-managed.frames.json",
+      "asset": "src/content/spritesheets/horse-managed.png"
+    },
+    {
+      "kind": "animation",
+      "id": "horse-managed-cycle",
+      "format": "maverick-clip-v1",
+      "data": "src/content/animations/horse-managed-cycle.json"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "monkey-managed",
+      "format": "maverick-frames-v1",
+      "data": "src/content/spritesheets/monkey-managed.frames.json",
+      "asset": "src/content/spritesheets/monkey-managed.png"
+    },
+    {
+      "kind": "animation",
+      "id": "monkey-managed-cycle",
+      "format": "maverick-clip-v1",
+      "data": "src/content/animations/monkey-managed-cycle.json"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "trapeze-managed",
+      "format": "maverick-frames-v1",
+      "data": "src/content/spritesheets/trapeze-managed.frames.json",
+      "asset": "src/content/spritesheets/trapeze-managed.png"
+    },
+    {
+      "kind": "animation",
+      "id": "trapeze-managed-cycle",
+      "format": "maverick-clip-v1",
+      "data": "src/content/animations/trapeze-managed-cycle.json"
+    }
+  ],
+  "startupSceneId": "title"
 }

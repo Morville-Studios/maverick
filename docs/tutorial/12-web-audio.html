@@ -95,6 +95,13 @@
 
       <h2>1. Audio Buses &amp; User-Gesture Unlock</h2>
       <p>Browsers block audio until the player clicks or presses a key. <code>SoundMixer</code> automatically unlocks the <code>AudioContext</code> on the first gesture and routes playback through independent <code>master</code>, <code>sfx</code>, and <code>music</code> gain buses.</p>
+      <p>When a hosted editor stops a game, <code>game.unmount()</code> stops playback and closes its browser audio context. Mounting that same game again creates a fresh context while keeping its registered sound IDs and bus volume settings. Think of it as turning off a mixing desk between rehearsals, then switching it back on with the same channel labels. The live audio canvas below exercises the same Game and SoundMixer path.</p>
+      <pre><code>import { MyGame } from './src/game/MyGame';
+const gameContainer = document.getElementById('game-root')!;
+const game = new MyGame();
+game.mount(gameContainer);
+game.unmount(); // closes audio and removes the game canvas
+game.mount(gameContainer); // registered cues and bus settings remain available</code></pre>
       <pre><code>this.Sounds.addSource('coin', './assets/coin.wav');
 await this.Sounds.preload('coin');
 this.Sounds.setBusVolume('sfx', 0.8);
@@ -124,6 +131,17 @@ await this.Sounds.play('coin', { bus: 'sfx' });</code></pre>
         </div>
         <div class="demo-status" id="log-spatial">Click Left, Center, or Right to hear 2D stereo panning relative to the listener!</div>
       </div>
+      <h2>3. Author a Managed Sound Cue</h2>
+      <p>Think of Audio Studio as a labeled sound shelf: the WAV is the recording, while the cue says whether it is an effect or music and how loudly it should play. Without a managed cue, each game script must remember a file URL and its playback settings. Open <a href="./editor/audio-studio.html">Audio Studio</a> with a schema v3 project, import a PCM WAV, set a stable cue ID, preview it after a click, and export an operation bundle. Apply the bundle from the game folder and reopen the project. The first importer accepts mono or stereo, 8 or 16-bit PCM WAV; it does not edit waveforms or import compressed formats.</p>
+      <pre><code>import { getManagedSound } from './generated/registerProject';
+
+// In a player-click handler, after registerProject(game):
+const cue = getManagedSound('jump');
+await game.Sounds.play(cue.id, {
+  bus: cue.role, volume: cue.volume, loop: cue.loop,
+});
+// For a music cue, call game.Sounds.playMusic(cue.id, { volume: cue.volume, loop: cue.loop }).</code></pre>
+      <div class="demo-box"><div class="demo-header"><div class="demo-title"><span class="demo-dot"></span> Audio Studio — import, preview and export a cue</div><div class="demo-controls"><a class="demo-btn primary" href="./editor/audio-studio.html" target="_blank" rel="noopener">Open Audio Studio ↗</a></div></div><iframe src="./editor/audio-studio.html" title="Maverick Audio Studio" style="width:100%;height:620px;border:0;border-radius:8px;background:#070b12;display:block"></iframe><div class="demo-status">Use the live canvas chime above to hear the same SoundMixer playback path. A managed project folder is required to export a cue bundle.</div></div>
       <div class="pager">
         <a href="./11-dialog-and-i18n.html">← Previous: 11. RPG Dialog & Localization</a>
         <a href="./13-lighting-and-particles.html">Next: 13. 2D Lighting & Particles →</a>

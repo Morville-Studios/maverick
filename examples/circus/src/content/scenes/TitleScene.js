@@ -1,5 +1,7 @@
 import { Scene, UIButton } from '../../../maverick.esm.js';
 import { W } from '../systems/constants.js';
+import logoSheet from '../spritesheets/logo-managed.frames.json' with { type: 'json' };
+import titleLayout from '../ui/managed-title.ui.json' with { type: 'json' };
 
 export class TitleScene extends Scene {
   constructor(gameOrLogger) {
@@ -11,8 +13,8 @@ export class TitleScene extends Scene {
     this.starting = false;
     this.startButton = new UIButton({
       id: 'circus-start',
-      bounds: { x: 28, y: 201, width: 200, height: 18 },
-      label: 'START / RESTART',
+      bounds: titleLayout.nodes[0].bounds,
+      label: titleLayout.nodes[0].text,
       font: { family: 'monospace', size: '10px', weight: 'bold' },
       ariaLabel: 'Start Circus game',
       onClick: () => this.startRun(),
@@ -61,9 +63,11 @@ export class TitleScene extends Scene {
       ctx.restore();
     };
 
+    const logoFrame = logoSheet.frames[0];
     const logo = this.game.Sprites.getSource('logo');
     if (logo) {
-      ctx.drawImage(logo, 16, 4, 224, 63);
+      const crop = logoFrame.rect;
+      ctx.drawImage(logo, crop.x, crop.y, crop.width, crop.height, 16, 4, 224, 63);
     } else {
       vp.drawRect(18, 12, 220, 30, '#7f1d1d', '#fbbf24', 2);
       drawCentered('CIRCUS CHARLIE', 19, { size: '14px', weight: 'bold', color: '#fde047' });

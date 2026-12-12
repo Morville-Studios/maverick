@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "managed-results",
+  "referenceSize": {
+    "width": 256,
+    "height": 240
+  },
+  "nodes": [
+    {
+      "id": "name",
+      "type": "text-input",
+      "bounds": {
+        "x": 52,
+        "y": 138,
+        "width": 152,
+        "height": 22
+      },
+      "command": "save-name",
+      "maxLength": 10
+    },
+    {
+      "id": "continue",
+      "type": "button",
+      "bounds": {
+        "x": 47,
+        "y": 168,
+        "width": 162,
+        "height": 20
+      },
+      "text": "CONTINUE",
+      "command": "continue"
+    }
+  ]
+}

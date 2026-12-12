@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { createRequire } from 'node:module';
+
+const pilot = process.argv[2];
+if (!['circus', 'kungfu'].includes(pilot)) throw new Error('Pass circus or kungfu.');
+const repo = path.resolve('.');
+const source = path.join(repo, 'examples', pilot);
+const root = path.join(fs.mkdtempSync(path.join(repo, '.artifacts', `ide-packed-${pilot}-`)), 'game');
+fs.mkdirSync(root, { recursive: true });
+for (const name of ['src', 'index.html', 'package.json', 'tsconfig.json', 'maverick.project.json']) {
+  fs.cpSync(path.join(source, name), path.join(root, name), { recursive: true });
+}
+if (pilot === 'circus') {
+  for (const name of ['maverick.esm.js', 'maverick.esm.d.ts']) fs.copyFileSync(path.join(source, name), path.join(root, name));
+}
+fs.mkdirSync(path.join(root, 'tools'), { recursive: true });
+fs.copyFileSync(path.join(repo, 'packages/create-maverick/lib/project.cjs'), path.join(root, 'tools/project.cjs'));
+const require = createRequire(import.meta.url);
+const { validate } = require('../../packages/create-maverick/lib/project.cjs');
+const checked = validate(root);
+assert.equal(checked.index.schemaVersion, 5);
+console.log(JSON.stringify({ pilot, root, resources: checked.index.resources.length }, null, 2));

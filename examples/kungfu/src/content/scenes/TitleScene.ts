@@ -1,6 +1,13 @@
 import { Scene, UIButton, type Game, type GameLog } from 'maverick';
 import type { KungFuGame } from '../../game/KungFuGame';
 import { H, W } from '../systems/constants.js';
+import { getManagedUILayout } from '../../generated/registerProject.js';
+
+const titleNode = (id: string) => {
+  const node = getManagedUILayout('managed-title').nodes.find(item => item.id === id);
+  if (!node) throw new Error(`Missing managed title node: ${id}`);
+  return node;
+};
 
 export class TitleScene extends Scene {
   private game: KungFuGame | null = null;
@@ -8,6 +15,8 @@ export class TitleScene extends Scene {
   private starting = false;
 
   private readonly startButton: UIButton;
+  private readonly normalButton: UIButton;
+  private readonly hardButton: UIButton;
 
   constructor(gameOrLogger: KungFuGame | GameLog) {
     const isGame = typeof gameOrLogger === 'object' && 'Logger' in gameOrLogger;
@@ -16,12 +25,48 @@ export class TitleScene extends Scene {
 
     this.startButton = new UIButton({
       id: 'kungfu-start',
-      bounds: { x: 64, y: 158, width: 128, height: 18 },
-      label: 'PRESS START',
+      bounds: titleNode('start').bounds,
+      label: titleNode('start').text ?? '',
       font: { family: 'monospace', size: '10px', weight: 'bold' },
       colors: { normal: '#7f1d1d', hover: '#b91c1c', pressed: '#991b1b', border: '#f59e0b', text: '#fde047' },
       onClick: () => { void this.startRun(); },
     });
+    const difficultyColors = { normal: '#1e293b', hover: '#334155', pressed: '#0f172a', border: '#64748b', text: '#cbd5e1' };
+    this.normalButton = new UIButton({
+      id: 'kungfu-normal',
+      bounds: titleNode('normal').bounds,
+      label: titleNode('normal').text ?? '',
+      font: { family: 'monospace', size: '8px', weight: 'bold' },
+      colors: difficultyColors,
+      onClick: () => this.chooseDifficulty(0),
+    });
+    this.hardButton = new UIButton({
+      id: 'kungfu-hard',
+      bounds: titleNode('hard').bounds,
+      label: titleNode('hard').text ?? '',
+      font: { family: 'monospace', size: '8px', weight: 'bold' },
+      colors: difficultyColors,
+      onClick: () => this.chooseDifficulty(1),
+    });
+  }
+
+  private chooseDifficulty(level: 0 | 1): void {
+    if (!this.game) return;
+    this.game.setSelectedLevel(level);
+    this.updateDifficultyButtons();
+    this.game.UI.setFocus(this.startButton);
+  }
+
+  private updateDifficultyButtons(): void {
+    const selected = this.game?.getSelectedLevel() ?? 0;
+    for (const [button, level, name] of [[this.normalButton, 0, titleNode('normal').text ?? ''], [this.hardButton, 1, titleNode('hard').text ?? '']] as const) {
+      const active = selected === level;
+      button.label = active ? `>${name}` : name;
+      button.colors.normal = active ? '#92400e' : '#1e293b';
+      button.colors.hover = active ? '#b45309' : '#334155';
+      button.colors.border = active ? '#fbbf24' : '#64748b';
+      button.colors.text = active ? '#fef08a' : '#cbd5e1';
+    }
   }
 
   async startRun(): Promise<void> {
@@ -42,6 +87,9 @@ export class TitleScene extends Scene {
     this.game.Sounds.stopMusic();
     this.game.Input.clearAll();
     this.game.setSelectedLevel(0);
+    this.updateDifficultyButtons();
+    this.game.UI.add(this.normalButton);
+    this.game.UI.add(this.hardButton);
     this.game.UI.add(this.startButton);
     this.game.UI.setFocus(this.startButton);
     this.game.onStatus?.('Title ready — Press Enter/Space to start.');
@@ -49,15 +97,16 @@ export class TitleScene extends Scene {
 
   onExit(): void {
     if (!this.game) return;
+    this.game.UI.remove(this.normalButton.id);
+    this.game.UI.remove(this.hardButton.id);
     this.game.UI.remove(this.startButton.id);
   }
 
   onUpdate(_g: KungFuGame, dt: number): void {
     if (!this.game) return;
     this.blink += dt;
-    if (this.game.Input.isActionJustPressed('select')) {
-      this.game.setSelectedLevel(this.game.getSelectedLevel() === 0 ? 1 : 0);
-    }
+    if (this.game.Input.isActionJustPressed('left')) this.chooseDifficulty(0);
+    if (this.game.Input.isActionJustPressed('right')) this.chooseDifficulty(1);
     if (this.game.Input.isActionJustPressed('start')) {
       void this.startRun();
     }
@@ -69,9 +118,11 @@ export class TitleScene extends Scene {
     const ctx = vp.Canvas2DContext;
     vp.clear();
 
-    const bg = this.game.Sprites.getSource('title');
+    const titleFrame = this.game.Sprites.getSprite('title-managed/full');
+    const bg = this.game.Sprites.getSource(titleFrame.source);
     if (bg) {
-      ctx.drawImage(bg, 0, 0, W, H);
+      const crop = titleFrame.spriteCoordinates;
+      ctx.drawImage(bg, crop.x, crop.y, crop.width, crop.height, 0, 0, W, H);
     }
 
     ctx.save();
@@ -80,9 +131,11 @@ export class TitleScene extends Scene {
     ctx.font = 'bold 9px monospace';
     ctx.fillStyle = '#fde047';
     ctx.fillText(`HI-SCORE  ${String(this.game.getHiScore()).padStart(6, '0')}`, W / 2, 133);
-    ctx.font = 'bold 9px monospace';
+    ctx.font = 'bold 8px monospace';
     ctx.fillStyle = '#38bdf8';
-    ctx.fillText(`LEVEL ${this.game.getSelectedLevel() + 1}  (TAB TO CHANGE)`, W / 2, 148);
+    ctx.textAlign = 'left';
+    const difficulty = titleNode('difficulty');
+    ctx.fillText(difficulty.text ?? '', difficulty.bounds.x, difficulty.bounds.y);
     ctx.restore();
 
     this.game.UI.draw(vp);

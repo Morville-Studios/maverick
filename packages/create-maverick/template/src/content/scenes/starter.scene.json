@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "id": "starter",
+  "depthSort": false,
+  "elements": [
+    {
+      "name": "marker",
+      "type": "marker",
+      "pos": { "x": 320, "y": 180 },
+      "size": { "width": 36, "height": 36, "scale": 1 },
+      "zIndex": 0,
+      "state": {}
+    }
+  ]
+}

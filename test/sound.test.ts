@@ -7,7 +7,14 @@ test('SoundMixer handles non-DOM environment and validates sources', async () =>
   const mixer = new SoundMixer(logger, 2);
 
   mixer.addSource('hit', 'hit.wav');
+  const first = mixer.getSourceRegistration('hit');
+  assert.ok(first);
   assert.throws(() => mixer.addSource('hit', 'hit2.wav'), /already exists/);
+  assert.equal(mixer.getSourceRegistration('hit'), first);
+  assert.equal(mixer.unload('hit'), true);
+  assert.equal(mixer.getSourceRegistration('hit'), null);
+  mixer.addSource('hit', 'hit.wav');
+  assert.notEqual(mixer.getSourceRegistration('hit'), first);
   await assert.rejects(() => mixer.play('missing'), /does not exist/);
 
   const played = await mixer.play('hit');
@@ -63,5 +70,39 @@ test('SoundMixer stopAll returns channels to ready and failed play does not exha
   } finally {
     (globalThis as any).window = prevWindow;
     (globalThis as any).Audio = prevAudio;
+  }
+});
+
+test('SoundMixer dispose and reopen close audio contexts without losing registrations or bus settings', () => {
+  const previousWindow = (globalThis as any).window;
+  const contexts: Array<{ state: string; closed: boolean }> = [];
+  class FakeContext {
+    state = 'running';
+    closed = false;
+    currentTime = 0;
+    destination = {};
+    constructor() { contexts.push(this); }
+    createGain() { return { gain: { value: 1, setValueAtTime(value: number) { this.value = value; } }, connect() {} }; }
+    async suspend() { this.state = 'suspended'; }
+    async close() { this.state = 'closed'; this.closed = true; }
+  }
+  (globalThis as any).window = { AudioContext: FakeContext };
+  try {
+    const mixer = new SoundMixer(new GameLog('audio-reopen', GameLogLevels.warn), 0);
+    mixer.addSource('cue', 'cue.wav');
+    const registration = mixer.getSourceRegistration('cue');
+    mixer.setBusVolume('music', 0.25);
+    mixer.setBusMuted('sfx', true);
+    mixer.dispose();
+    assert.equal(contexts[0].closed, true);
+    mixer.reopen();
+    assert.equal(contexts.length, 2);
+    assert.equal(mixer.getSourceRegistration('cue'), registration);
+    assert.equal(mixer.getBusVolume('music'), 0.25);
+    assert.equal(mixer.isBusMuted('sfx'), true);
+    mixer.dispose();
+    assert.equal(contexts[1].closed, true);
+  } finally {
+    (globalThis as any).window = previousWindow;
   }
 });

@@ -1,5 +1,6 @@
 import { GOAL_X, GRAVITY } from '../systems/constants.js';
 import { BaseStageScene } from '../systems/BaseStageScene.js';
+import stageLayout from './stage4.scene.json' with { type: 'json' };
 
 export class Stage4HorseScene extends BaseStageScene {
   constructor(game) {
@@ -37,29 +38,12 @@ export class Stage4HorseScene extends BaseStageScene {
     this.ridingHorse = true;
     this.bounceChain = 0;
 
-    [
-      { x: 240, y: this.groundY - 48, w: 32 },
-      { x: 460, y: this.groundY - 48, w: 32 },
-      { x: 545, y: this.groundY - 48, w: 32 },
-      { x: 760, y: this.groundY - 62, w: 64 },
-      { x: 980, y: this.groundY - 48, w: 64 },
-      { x: 1180, y: this.groundY - 48, w: 32 },
-      { x: 1265, y: this.groundY - 62, w: 32 },
-      { x: 1460, y: this.groundY - 48, w: 64 },
-      { x: 1700, y: this.groundY - 48, w: 32 },
-      { x: 1785, y: this.groundY - 48, w: 32 },
-      { x: 2020, y: this.groundY - 62, w: 64 },
-      { x: 2260, y: this.groundY - 48, w: 64 },
-      { x: 2480, y: this.groundY - 48, w: 32 },
-      { x: 2565, y: this.groundY - 62, w: 32 },
-      { x: 2780, y: this.groundY - 48, w: 64 },
-      { x: 2980, y: this.groundY - 48, w: 32 },
-    ].forEach((cfg) => {
+    stageLayout.elements.filter((item) => item.state.kind === 'spring').forEach(({ pos, size }) => {
       const sb = this.obsPool.acquire();
       if (sb) {
-        sb.x = cfg.x;
-        sb.y = cfg.y;
-        sb.w = cfg.w;
+        sb.x = pos.x;
+        sb.y = pos.y;
+        sb.w = size.width;
         sb.vx = 0;
         sb.kind = 'spring';
         sb.scored = false;

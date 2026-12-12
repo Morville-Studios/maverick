@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "performer-managed-attack",
+  "sheet": "performer-managed",
+  "frames": [
+    "pose-1"
+  ],
+  "fps": 8,
+  "loop": false
+}

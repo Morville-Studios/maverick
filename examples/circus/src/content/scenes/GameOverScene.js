@@ -1,5 +1,13 @@
 import { Scene, UIButton, UITextInput } from '../../../maverick.esm.js';
 import { W } from '../systems/constants.js';
+import resultsLayout from '../ui/managed-results.ui.json' with { type: 'json' };
+import clearCue from '../audio/managed-stage-clear.sound.json' with { type: 'json' };
+
+const resultsNode = (id) => {
+  const node = resultsLayout.nodes.find((item) => item.id === id);
+  if (!node) throw new Error(`Missing managed results node: ${id}`);
+  return node;
+};
 
 export class GameOverScene extends Scene {
   constructor(gameOrLogger) {
@@ -11,16 +19,16 @@ export class GameOverScene extends Scene {
     this.returning = false;
     this.nameInput = new UITextInput({
       id: 'circus-name',
-      bounds: { x: 52, y: 138, width: 152, height: 22 },
-      maxLength: 10,
+      bounds: resultsNode('name').bounds,
+      maxLength: resultsNode('name').maxLength,
       ariaLabel: 'High score name',
       onChange: (value) => { this.nameInput.value = value.toUpperCase().replace(/[^A-Z0-9 _-]/g, ''); },
       onSubmit: () => this.submitName(),
     });
     this.continueButton = new UIButton({
       id: 'circus-continue',
-      bounds: { x: 47, y: 168, width: 162, height: 20 },
-      label: 'CONTINUE',
+      bounds: resultsNode('continue').bounds,
+      label: resultsNode('continue').text,
       font: { family: 'monospace', size: '9px', weight: 'bold' },
       onClick: () => this.leave(),
     });
@@ -51,11 +59,11 @@ export class GameOverScene extends Scene {
     this.returning = false;
     this.nameInput.value = '';
     this.timer = 5.0;
-    this.continueButton.label = this.enteringName ? 'SAVE SCORE' : 'CONTINUE';
+    this.continueButton.label = this.enteringName ? 'SAVE SCORE' : resultsNode('continue').text;
     this.game.UI.add(this.continueButton);
 
     if (won) {
-      this.game.Sounds.play('clear', { bus: 'sfx', volume: 0.8 }).catch(() => {});
+      this.game.Sounds.play('clear', { bus: 'sfx', volume: clearCue.volume }).catch(() => {});
     }
 
     if (this.enteringName) {

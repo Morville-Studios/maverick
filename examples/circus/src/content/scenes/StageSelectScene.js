@@ -1,13 +1,16 @@
 import { Scene, UIButton } from '../../../maverick.esm.js';
 import { W } from '../systems/constants.js';
+import stageSelectLayout from '../ui/managed-stage-select.ui.json' with { type: 'json' };
 
-const STAGE_ITEMS = [
-  { num: 1, title: 'STAGE 1: LION & HOOPS' },
-  { num: 2, title: 'STAGE 2: TIGHTROPE' },
-  { num: 3, title: 'STAGE 3: ROLLING BALL' },
-  { num: 4, title: 'STAGE 4: VAULTING HORSE' },
-  { num: 5, title: 'STAGE 5: TRAPEZE' },
-];
+const stageNode = (id) => {
+  const node = stageSelectLayout.nodes.find((item) => item.id === id);
+  if (!node) throw new Error(`Missing managed stage-select node: ${id}`);
+  return node;
+};
+const STAGE_ITEMS = [1, 2, 3, 4, 5].map((num) => {
+  const node = stageNode(`stage-${num}`);
+  return { num, title: node.text, bounds: node.bounds };
+});
 
 export class StageSelectScene extends Scene {
   constructor(gameOrLogger) {
@@ -18,7 +21,7 @@ export class StageSelectScene extends Scene {
     this.selectedIndex = 0;
     this.stageButtons = STAGE_ITEMS.map((item, idx) => new UIButton({
       id: `circus-stage-${item.num}`,
-      bounds: { x: 24, y: 74 + idx * 28, width: 208, height: 22 },
+      bounds: item.bounds,
       label: item.title,
       font: { family: 'monospace', size: '9px', weight: 'bold' },
       colors: {
@@ -156,7 +159,8 @@ export class StageSelectScene extends Scene {
     ctx.textBaseline = 'top';
     ctx.font = 'bold 12px monospace';
     ctx.fillStyle = '#fde047';
-    ctx.fillText('SELECT STAGE', W / 2, 44);
+    const heading = stageNode('heading');
+    ctx.fillText(heading.text, W / 2, heading.bounds.y);
     ctx.font = '9px monospace';
     ctx.fillStyle = '#94a3b8';
     const completedCount = STAGE_ITEMS.filter((item) => this.game.isStageCompleted(item.num)).length;

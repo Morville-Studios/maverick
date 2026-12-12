@@ -81,10 +81,10 @@ export class SpriteManager {
    * @param logger - Game logger instance.
    */
   constructor(logger: GameLog) {
-    this.sources = {};
-    this.sprites = {};
+    this.sources = Object.create(null);
+    this.sprites = Object.create(null);
     this._logger = logger;
-    this._loadPromises = {};
+    this._loadPromises = Object.create(null);
   }
 
   /**
@@ -169,6 +169,11 @@ export class SpriteManager {
     return null;
   }
 
+  /** Returns whether a source ID is registered, regardless of load state. */
+  hasSource(id: string): boolean {
+    return Boolean(this.sources[id]);
+  }
+
   /**
    * Returns the current loading state (`'idle' | 'loading' | 'ready' | 'error'`) for `id`.
    * @param id - Registered source ID.
@@ -232,6 +237,13 @@ export class SpriteManager {
     return this.sprites[id];
   }
 
+  /** Removes a named sprite definition without unloading its shared source image. */
+  removeSprite(id: string): boolean {
+    if (!this.sprites[id]) return false;
+    delete this.sprites[id];
+    return true;
+  }
+
   /**
    * Unloads a registered image source and removes any sprites referencing it.
    * @returns `true` if `sourceId` existed and was unloaded.
@@ -241,6 +253,7 @@ export class SpriteManager {
       return false;
     }
     delete this.sources[sourceId];
+    delete this._loadPromises[sourceId];
     const spriteKeys = Object.keys(this.sprites);
     for (let i = 0; i < spriteKeys.length; i += 1) {
       const k = spriteKeys[i];
@@ -254,7 +267,8 @@ export class SpriteManager {
 
   /** Unloads all registered image sources and sprite definitions. */
   unloadAll() {
-    this.sources = {};
-    this.sprites = {};
+    this.sources = Object.create(null);
+    this.sprites = Object.create(null);
+    this._loadPromises = Object.create(null);
   }
 }

@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "id": "managed-pause",
+  "referenceSize": {
+    "width": 256,
+    "height": 240
+  },
+  "nodes": [
+    {
+      "id": "overlay",
+      "type": "panel",
+      "bounds": {
+        "x": 56,
+        "y": 98,
+        "width": 144,
+        "height": 34
+      }
+    },
+    {
+      "id": "heading",
+      "type": "label",
+      "bounds": {
+        "x": 56,
+        "y": 98,
+        "width": 144,
+        "height": 34
+      },
+      "text": "PAUSED"
+    }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "crowd-managed-cycle",
+  "sheet": "crowd-managed",
+  "frames": [
+    "frame-0",
+    "frame-1"
+  ],
+  "fps": 2,
+  "loop": true
+}

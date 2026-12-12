@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "id": "chen-managed-idle",
+  "sheet": "chen-managed",
+  "frames": [
+    "pose-0",
+    "pose-1"
+  ],
+  "fps": 8,
+  "loop": true
+}

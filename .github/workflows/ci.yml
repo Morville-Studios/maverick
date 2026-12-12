@@ -22,6 +22,11 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: npm run verify:ide-journey
+      - run: npm run verify:ide-wizard
+      - run: npm run verify:ide-frame
+      - run: npm run verify:ide-map
+      - run: npm run verify:ide-menu
       - run: npm run check:circus-bundle
       - name: Packed consumer check
         run: |

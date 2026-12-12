@@ -6,8 +6,15 @@ import {
   UIProgressBar,
 } from '../../maverick.esm.js';
 import { createCircusManifest } from '../content/systems/assetManifest.js';
-import { H, SPRITE_SCALE, W } from '../content/systems/constants.js';
+import { H, W } from '../content/systems/constants.js';
 import { registerProject } from '../generated/registerProject.js';
+import performerSheet from '../content/spritesheets/performer-managed.frames.json' with { type: 'json' };
+import crowdSheet from '../content/spritesheets/crowd-managed.frames.json' with { type: 'json' };
+import walkerSheet from '../content/spritesheets/walker-managed.frames.json' with { type: 'json' };
+import ballSheet from '../content/spritesheets/ball-managed.frames.json' with { type: 'json' };
+import horseSheet from '../content/spritesheets/horse-managed.frames.json' with { type: 'json' };
+import monkeySheet from '../content/spritesheets/monkey-managed.frames.json' with { type: 'json' };
+import trapezeSheet from '../content/spritesheets/trapeze-managed.frames.json' with { type: 'json' };
 
 export class CircusGame extends Game {
   constructor(onStatus) {
@@ -109,57 +116,21 @@ export class CircusGame extends Game {
   }
 
   registerSprites() {
-    const S = SPRITE_SCALE;
-    for (let i = 0; i < 2; i++) {
-      this.Sprites.addSprite(`crowd_${i}`, 'crowd', {
-        source: 'crowd',
-        spriteCoordinates: { x: i * 128 * S, y: 0, width: 128 * S, height: 48 * S },
-        renderOffset: { x: 0, y: 0 },
-        scale: 1 / S,
-      });
-    }
-    for (let i = 0; i < 4; i++) {
-      this.Sprites.addSprite(`perf_${i}`, 'performer', {
-        source: 'performer',
-        spriteCoordinates: { x: i * 32 * S, y: 0, width: 32 * S, height: 40 * S },
-        renderOffset: { x: 0, y: -8 },
-        scale: 1 / S,
-      });
-      this.Sprites.addSprite(`walk_${i}`, 'walker', {
-        source: 'walker',
-        spriteCoordinates: { x: i * 24 * S, y: 0, width: 24 * S, height: 24 * S },
-        renderOffset: { x: 0, y: 0 },
-        scale: 1 / S,
-      });
-      this.Sprites.addSprite(`ball_${i}`, 'ball', {
-        source: 'ball',
-        spriteCoordinates: { x: i * 24 * S, y: 0, width: 24 * S, height: 24 * S },
-        renderOffset: { x: 0, y: 0 },
-        scale: 1 / S,
-      });
-      this.Sprites.addSprite(`horse_${i}`, 'horse', {
-        source: 'horse',
-        spriteCoordinates: { x: i * 48 * S, y: 0, width: 48 * S, height: 48 * S },
-        renderOffset: { x: -8, y: -16 },
-        scale: 1 / S,
-      });
-    }
-    for (let i = 0; i < 3; i++) {
-      this.Sprites.addSprite(`monkey_${i}`, 'monkey', {
-        source: 'monkey',
-        spriteCoordinates: { x: i * 24 * S, y: 0, width: 24 * S, height: 24 * S },
-        renderOffset: { x: 0, y: 0 },
-        scale: 1 / S,
-      });
-    }
-    for (let i = 0; i < 5; i++) {
-      this.Sprites.addSprite(`trap_${i}`, 'trapeze', {
-        source: 'trapeze',
-        spriteCoordinates: { x: i * 24 * S, y: 0, width: 24 * S, height: 24 * S },
-        renderOffset: { x: 0, y: 0 },
-        scale: 1 / S,
-      });
-    }
+    const registerFrames = (sheet, source, prefix) => {
+      sheet.frames.forEach((frame, i) => this.Sprites.addSprite(`${prefix}_${i}`, source, {
+        source,
+        spriteCoordinates: frame.rect,
+        renderOffset: { x: -frame.pivot.x * sheet.renderScale, y: -frame.pivot.y * sheet.renderScale },
+        scale: sheet.renderScale,
+      }));
+    };
+    registerFrames(crowdSheet, 'crowd', 'crowd');
+    registerFrames(performerSheet, 'performer', 'perf');
+    registerFrames(walkerSheet, 'walker', 'walk');
+    registerFrames(ballSheet, 'ball', 'ball');
+    registerFrames(horseSheet, 'horse', 'horse');
+    registerFrames(monkeySheet, 'monkey', 'monkey');
+    registerFrames(trapezeSheet, 'trapeze', 'trap');
   }
 
   addScore(pts) {

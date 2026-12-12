@@ -13,7 +13,7 @@ export class GameElementManager {
    * @param logger - Game logger instance.
    */
   constructor(logger: GameLog) {
-    this._elements = {};
+    this._elements = Object.create(null);
     this._elementIndex = [];
     this._logger = logger;
   }
@@ -76,7 +76,7 @@ export class GameElementManager {
     for (let i = 0; i < this._elementIndex.length; i += 1) {
       this._elementIndex[i].setWorldPositionResolver(null);
     }
-    this._elements = {};
+    this._elements = Object.create(null);
     this._elementIndex = [];
     this._logger.debug('Cleared all GameElements from manager.');
   }

@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "id": "crowd-managed",
+  "image": {
+    "width": 1024,
+    "height": 192
+  },
+  "renderScale": 0.25,
+  "frames": [
+    {
+      "id": "frame-0",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 512,
+        "height": 192
+      },
+      "pivot": {
+        "x": 0,
+        "y": 0
+      },
+      "regions": [
+        {
+          "id": "body",
+          "role": "body",
+          "x": 0,
+          "y": 0,
+          "width": 512,
+          "height": 192
+        }
+      ]
+    },
+    {
+      "id": "frame-1",
+      "rect": {
+        "x": 512,
+        "y": 0,
+        "width": 512,
+        "height": 192
+      },
+      "pivot": {
+        "x": 0,
+        "y": 0
+      },
+      "regions": [
+        {
+          "id": "body",
+          "role": "body",
+          "x": 0,
+          "y": 0,
+          "width": 512,
+          "height": 192
+        }
+      ]
+    }
+  ]
+}

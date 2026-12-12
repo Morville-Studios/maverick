@@ -214,6 +214,7 @@ export abstract class Game {
     try {
       this.start();
     } catch (error) {
+      this._scenes.deactivateVisualBehaviors();
       this.cleanupMountResources();
       throw error;
     }
@@ -234,6 +235,7 @@ export abstract class Game {
     }
     this._pressedKeys.clear();
     this._input.clearAll();
+    this._sounds.dispose();
     this._viewport.detachCanvas();
     if (this._ownsCanvas && this._mountedCanvas?.parentNode) {
       this._mountedCanvas.parentNode.removeChild(this._mountedCanvas);
@@ -250,6 +252,7 @@ export abstract class Game {
     this.stopLoop();
     this._timers.clear();
     this._tweens.clear();
+    this._sounds.reopen();
     this._accumulator = 0;
     this._frameCounter = 0;
     this._fpsElapsed = 0;
@@ -259,6 +262,7 @@ export abstract class Game {
     try {
       this.onReady();
     } catch (error) {
+      this._scenes.deactivateVisualBehaviors();
       if (this._cleanupVisibility) {
         this._cleanupVisibility();
         this._cleanupVisibility = null;
@@ -271,6 +275,7 @@ export abstract class Game {
     if (startupGeneration !== this._loopGeneration) {
       return;
     }
+    this._scenes.activateVisualBehaviors();
     this._isPaused = false;
     this._isRunning = true;
     this.startGameLoop();
@@ -311,6 +316,7 @@ export abstract class Game {
     this._input.clearAll();
     this._timers.clear();
     this._tweens.clear();
+    this._scenes.deactivateVisualBehaviors();
     if (stopAudio) {
       this._sounds.stopAll();
     }
@@ -344,8 +350,16 @@ export abstract class Game {
       if (this.isStepInterrupted(runGeneration)) {
         return steps;
       }
+      this._scenes.updateVisualBehaviors(fixedStep);
+      if (this.isStepInterrupted(runGeneration)) {
+        return steps;
+      }
       this.onUpdate(fixedStep);
       steps += 1;
+      if (this.isStepInterrupted(runGeneration)) {
+        return steps;
+      }
+      this._scenes.captureVisualContacts();
       if (this.isStepInterrupted(runGeneration)) {
         return steps;
       }
@@ -586,7 +600,8 @@ export abstract class Game {
     const onKeyDown = (e: KeyboardEvent) => {
       void this._sounds.unlock();
       this._pressedKeys.add(e.key);
-      if (this._ui.handleKeyDown(e.key)) {
+      if (this._ui.handleKeyDown(e.key, e.shiftKey)) {
+        if (e.key === 'Tab') e.preventDefault();
         return;
       }
       this._input.setKeyState(e.key, true);

@@ -82,6 +82,9 @@ button.amber { background: rgba(255, 140, 26, 0.16); border-color: var(--amber);
   font-size: 0.85rem;
 }
 .list li.active { border-color: var(--cyan); color: var(--cyan); }
+.list li.hidden-object { opacity: 0.58; }
+.alignment-tools button { flex: 1 1 65px; }
+button:disabled { opacity: 0.5; cursor: not-allowed; }
 .stage-wrap {
   display: flex;
   flex-direction: column;
@@ -109,3 +112,6 @@ button.amber { background: rgba(255, 140, 26, 0.16); border-color: var(--amber);
 }
 .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .status { font-family: monospace; font-size: 0.78rem; color: var(--muted); }
+.project-help { color: #94a3b8; font-size: 12px; line-height: 1.4; overflow-wrap: anywhere; }
+#project-scene-path, #project-name { overflow-wrap: anywhere; }
+#project-scenes { width: 100%; min-width: 0; }

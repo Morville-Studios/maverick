@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "chen-managed-attack",
+  "sheet": "chen-managed",
+  "frames": [
+    "pose-2",
+    "pose-4",
+    "pose-6"
+  ],
+  "fps": 12,
+  "loop": false
+}

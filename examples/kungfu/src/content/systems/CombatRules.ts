@@ -11,6 +11,12 @@ import {
   OPPONENTS,
   combatPx,
 } from './constants.js';
+import { frameRegionToWorldAt, type FrameSheet } from 'maverick';
+
+const RETREAT_SPEED = 3.8;
+const MAX_RETREAT_TICKS = 14;
+const MIN_RETREAT_SPACE = combatPx(16);
+const CORNER_PRESSURE_DISTANCE = combatPx(36);
 
 export interface CombatInput {
   left?: boolean;
@@ -82,8 +88,8 @@ export function createInitialRunProgress(hiScore = 0): RunProgress {
 }
 
 /**
- * Advances run progression after a fight/bonus win, matching ROM $C350-$C3A8:
- * Wang(0) -> Tao(1) -> Chen(2) -> Bonus($64=1) -> Lang(3) -> Mu(4) -> wrap to Wang(0) + loop++.
+ * Advances the six-stage roster after a win:
+ * Wang -> Tao -> Chen -> Bonus -> Lang -> Mu -> Wang with a harder loop.
  */
 export function advanceProgressionOnWin(run: RunProgress): RunProgress {
   const next = { ...run, lives: run.lives + 1, stage: run.stage + 1 };
@@ -124,13 +130,15 @@ export function awardPoints(run: RunProgress, points: number): { run: RunProgres
 }
 
 /**
- * Deterministic 60Hz simulation retaining the ROM's frame-based timing while
- * adapting combat distances to the sample's enlarged modern fighter art:
- * - Lee 20-tick attack lock ($B5 = 0x14), jump trajectory ($D1D9), ground/air bounds
- * - Opponent distance bands ($E47E) + LEVEL 1/2 decision table ($E73E)
+ * Deterministic 60Hz simulation for the game's combat rules:
+ * - Lee's 20-tick attack lock, jump trajectory and ground/air bounds
+ * - Opponent distance bands and LEVEL 1/2 decision table
  * - 9-damage KO threshold for both fighters, and bonus stage target mode
  */
 export class CombatSimulation {
+  readonly minX: number;
+  readonly maxX: number;
+  readonly contactSheets?: { lee: FrameSheet; opponent: FrameSheet };
   readonly lee: FighterState;
   readonly opponent: FighterState;
   readonly projectile: ProjectileState;
@@ -160,13 +168,19 @@ export class CombatSimulation {
   lowHpAlarmTimer = 0;
   private rng = 0x5a;
 
-  constructor(options: { opponentIndex: number; isBonusStage: boolean; level: 0 | 1; loop: number }) {
+  constructor(options: { opponentIndex: number; isBonusStage: boolean; level: 0 | 1; loop: number;
+    arena?: { minX: number; maxX: number; leeStartX: number; opponentStartX: number };
+    contactSheets?: { lee: FrameSheet; opponent: FrameSheet } }) {
+    this.minX = options.arena?.minX ?? MIN_X;
+    this.maxX = options.arena?.maxX ?? MAX_X;
+    this.contactSheets = options.contactSheets;
+    if (!Number.isFinite(this.minX) || !Number.isFinite(this.maxX) || this.minX >= this.maxX) throw new Error('Invalid combat arena bounds.');
     this.opponentIndex = options.opponentIndex;
     this.isBonusStage = options.isBonusStage;
     this.level = options.level;
     this.loop = options.loop;
     this.lee = {
-      x: this.isBonusStage ? 128 : 64,
+      x: this.isBonusStage ? 128 : options.arena?.leeStartX ?? 64,
       y: GROUND_Y,
       facing: 1,
       pose: 0,
@@ -179,7 +193,7 @@ export class CombatSimulation {
       attackHitApplied: false,
     };
     this.opponent = {
-      x: this.isBonusStage ? 128 : 168,
+      x: this.isBonusStage ? 128 : options.arena?.opponentStartX ?? 168,
       y: GROUND_Y,
       facing: -1,
       pose: 0,
@@ -300,7 +314,7 @@ export class CombatSimulation {
       }
     }
 
-    // Attack lock ($B5 = 20 ticks)
+    // A new attack starts after the current 20-tick action finishes.
     if (l.actionTimer > 0) {
       l.actionTimer -= 1;
       if (l.actionTimer === 3) {
@@ -317,11 +331,11 @@ export class CombatSimulation {
       return;
     }
 
-    // ROM $D3D7: pressing both A and B together does not start either attack
+    // Ignore ambiguous simultaneous punch and kick input.
     const punch = Boolean(input.punchJustPressed);
     const kick = Boolean(input.kickJustPressed);
     if (punch !== kick) {
-      l.actionTimer = 20; // 0x14
+      l.actionTimer = 20;
       l.attackHitApplied = false;
       if (l.jumpIdx >= 0) {
         l.actionCode = kick ? 0x28 : 0x18;
@@ -350,10 +364,10 @@ export class CombatSimulation {
       if (input.down) {
         l.pose = 4;
       } else if (input.left) {
-        l.x = Math.max(MIN_X, l.x - 1);
+        l.x = Math.max(this.minX, l.x - 1);
         l.pose = (l.x & 4) ? 1 : 0;
       } else if (input.right) {
-        l.x = Math.min(MAX_X, l.x + 1);
+        l.x = Math.min(this.maxX, l.x + 1);
         l.pose = (l.x & 4) ? 1 : 0;
       } else {
         l.pose = 0;
@@ -364,10 +378,20 @@ export class CombatSimulation {
   private checkLeeAttackHit(events: CombatEvent[]): void {
     const l = this.lee;
     const reach = combatPx((l.actionCode & 0xf0) === 0x20 ? 28 : 22);
-    const hitX1 = l.facing === 1 ? l.x + combatPx(4) : l.x - reach;
-    const hitX2 = l.facing === 1 ? l.x + reach : l.x - combatPx(4);
+    let hitX1 = l.facing === 1 ? l.x + combatPx(4) : l.x - reach;
+    let hitX2 = l.facing === 1 ? l.x + reach : l.x - combatPx(4);
     const isLowAttack = l.pose === 6 || l.pose === 8;
-    const hitY = isLowAttack ? l.y - combatPx(10) : l.y - combatPx(24);
+    let hitY = isLowAttack ? l.y - combatPx(10) : l.y - combatPx(24);
+    if (this.contactSheets) {
+      const sheet = this.contactSheets.lee;
+      const frame = sheet.frames[l.pose];
+      const region = frame?.regions.find(item => item.role === 'hit' && item.enabled !== false);
+      if (!frame || !region) return;
+      const box = frameRegionToWorldAt({ x: l.x, y: l.y }, sheet, frame, region, { flipX: l.facing < 0 });
+      hitX1 = box.x;
+      hitX2 = box.x + box.width;
+      hitY = box.y + box.height / 2;
+    }
 
     if (this.isBonusStage) {
       if (this.projectile.active && Math.abs(this.projectile.x - (hitX1 + hitX2) / 2) <= combatPx(20) && Math.abs(this.projectile.y - hitY) <= combatPx(10)) {
@@ -400,11 +424,21 @@ export class CombatSimulation {
     }
 
     const o = this.opponent;
-    if (o.x + combatPx(12) >= hitX1 && o.x - combatPx(12) <= hitX2 && Math.abs(l.y - o.y) <= combatPx(30)) {
+    let hurtX1 = o.x - combatPx(12), hurtX2 = o.x + combatPx(12);
+    if (this.contactSheets) {
+      const sheet = this.contactSheets.opponent;
+      const frame = sheet.frames[o.pose];
+      const region = frame?.regions.find(item => item.role === 'hurt' && item.enabled !== false);
+      if (!frame || !region) return;
+      const box = frameRegionToWorldAt({ x: o.x, y: o.y }, sheet, frame, region, { flipX: o.facing < 0 });
+      hurtX1 = box.x;
+      hurtX2 = box.x + box.width;
+    }
+    if (hurtX2 >= hitX1 && hurtX1 <= hitX2 && Math.abs(l.y - o.y) <= combatPx(30)) {
       l.attackHitApplied = true;
       o.damage = Math.min(MAX_DAMAGE, o.damage + 1);
       o.stunTimer = 14;
-      o.x = Math.max(MIN_X, Math.min(MAX_X, o.x + l.facing * combatPx(8)));
+      o.x = Math.max(this.minX, Math.min(this.maxX, o.x + l.facing * combatPx(8)));
       this.triggerImpact((l.x + o.x) / 2, hitY, 6);
       const pts = (l.actionCode & 0xf0) === 0x20 ? 200 : 100;
       events.push({ type: 'hit', target: 'opponent', points: pts });
@@ -436,18 +470,21 @@ export class CombatSimulation {
       this.oppDashTimer = 0;
       if (o.y < GROUND_Y) o.y = Math.min(GROUND_Y, o.y + 4);
       if (o.stunTimer === 0 && o.damage < MAX_DAMAGE) {
-        const spaceBehind = o.facing === -1 ? MAX_X - o.x : o.x - MIN_X;
-        if (spaceBehind >= combatPx(52)) {
+        const spaceBehind = o.facing === -1 ? this.maxX - o.x : o.x - this.minX;
+        const leeIsClose = Math.abs(o.x - l.x) < CORNER_PRESSURE_DISTANCE;
+        if (spaceBehind >= MIN_RETREAT_SPACE) {
           this.oppDashMode = 'retreat';
-          this.oppDashDuration = 14;
-          this.oppDashTimer = 14;
-          this.oppDashVx = -o.facing * 3.8;
-        } else {
+          this.oppDashDuration = Math.min(MAX_RETREAT_TICKS, Math.floor(spaceBehind / RETREAT_SPEED));
+          this.oppDashTimer = this.oppDashDuration;
+          this.oppDashVx = -o.facing * RETREAT_SPEED;
+        } else if (leeIsClose) {
           this.oppDashMode = 'jump';
           this.oppDashDuration = 18;
           this.oppDashTimer = 18;
           this.oppDashVx = o.facing * 4.2;
           events.push({ type: 'jump', actor: 'opponent' });
+        } else {
+          o.pose = 0;
         }
         o.attackHitApplied = false;
       }
@@ -457,7 +494,7 @@ export class CombatSimulation {
     // Active corner-escape jump, post-hit retreat rush, or Mu's super dash
     if (this.oppDashTimer > 0) {
       this.oppDashTimer -= 1;
-      o.x = Math.max(MIN_X, Math.min(MAX_X, o.x + this.oppDashVx));
+      o.x = Math.max(this.minX, Math.min(this.maxX, o.x + this.oppDashVx));
       const t = this.oppDashDuration - this.oppDashTimer;
       if (this.oppDashMode === 'super') {
         o.y = GROUND_Y - (t < 9 ? 10 : 4);
@@ -526,8 +563,18 @@ export class CombatSimulation {
       }
       if (this.oppAttackTimer === 8 && !o.attackHitApplied) {
         const reach = combatPx(this.opponentIndex === 0 && this.oppStrikePose === 4 ? 44 : 28);
-        const dx = Math.abs(o.x - l.x);
-        if (dx <= reach && Math.abs(o.y - l.y) <= combatPx(26)) {
+        let inReach = Math.abs(o.x - l.x) <= reach;
+        if (this.contactSheets) {
+          const sheet = this.contactSheets.opponent;
+          const frame = sheet.frames[o.pose];
+          const region = frame?.regions.find(item => item.role === 'hit' && item.enabled !== false);
+          inReach = false;
+          if (frame && region) {
+            const box = frameRegionToWorldAt({ x: o.x, y: o.y }, sheet, frame, region, { flipX: o.facing < 0 });
+            inReach = l.x >= box.x && l.x <= box.x + box.width;
+          }
+        }
+        if (inReach && Math.abs(o.y - l.y) <= combatPx(26)) {
           o.attackHitApplied = true;
           this.applyDamageToLee(events);
           return;
@@ -548,14 +595,13 @@ export class CombatSimulation {
     const threshold = LEVEL_THRESHOLD_TABLE[tableIdx] ?? 1;
     const roll = this.nextRandByte();
 
-    // Corner escape: if near-cornered with Lee pressing close, always dash toward the opposite side
-    const inLeftCorner = o.x <= MIN_X + combatPx(28) && l.x > o.x;
-    const inRightCorner = o.x >= MAX_X - combatPx(28) && l.x < o.x;
-    if ((inLeftCorner || inRightCorner) && dx < combatPx(68)) {
+    // Jump past Lee only when there is too little room behind and Lee is pressing close.
+    const spaceBehind = o.facing === -1 ? this.maxX - o.x : o.x - this.minX;
+    if (spaceBehind < MIN_RETREAT_SPACE && dx < CORNER_PRESSURE_DISTANCE) {
       this.oppDashMode = 'jump';
       this.oppDashDuration = 18;
       this.oppDashTimer = 18;
-      this.oppDashVx = inLeftCorner ? 4.2 : -4.2;
+      this.oppDashVx = o.facing * 4.2;
       o.attackHitApplied = false;
       this.oppCooldown = 26;
       events.push({ type: 'jump', actor: 'opponent' });
@@ -579,7 +625,7 @@ export class CombatSimulation {
     if (this.opponentIndex === 3) {
       if (dx < combatPx(68)) {
         const away = -o.facing;
-        o.x = Math.max(MIN_X, Math.min(MAX_X, o.x + away * 1.45));
+        o.x = Math.max(this.minX, Math.min(this.maxX, o.x + away * 1.45));
         o.pose = (this.tick >> 3) & 1;
         if (this.oppCooldown > 0) this.oppCooldown -= 1;
         return;
@@ -657,7 +703,7 @@ export class CombatSimulation {
       this.oppCooldown = Math.max(16, def.attackCooldown - this.level * 8 - this.loop * 3);
       events.push({ type: 'attack', actor: 'opponent' });
     } else {
-      o.x = Math.max(MIN_X, Math.min(MAX_X, o.x + o.facing * def.moveSpeed * 1.4));
+      o.x = Math.max(this.minX, Math.min(this.maxX, o.x + o.facing * def.moveSpeed * 1.4));
       o.pose = (this.tick >> 3) & 1;
       this.oppCooldown = 2;
     }
@@ -684,10 +730,10 @@ export class CombatSimulation {
   private stepMaintainSpacing(dx: number, minDist: number, maxDist: number, speed: number): void {
     const o = this.opponent;
     if (dx < minDist) {
-      o.x = Math.max(MIN_X, Math.min(MAX_X, o.x - o.facing * speed));
+      o.x = Math.max(this.minX, Math.min(this.maxX, o.x - o.facing * speed));
       o.pose = (this.tick >> 3) & 1;
     } else if (dx > maxDist) {
-      o.x = Math.max(MIN_X, Math.min(MAX_X, o.x + o.facing * speed));
+      o.x = Math.max(this.minX, Math.min(this.maxX, o.x + o.facing * speed));
       o.pose = (this.tick >> 3) & 1;
     } else {
       o.pose = 0;
@@ -724,7 +770,7 @@ export class CombatSimulation {
       if (this.projectile.x < 12 || this.projectile.x > 244) {
         this.projectile.active = false;
       } else if (Math.abs(this.projectile.x - this.lee.x) <= combatPx(12) && Math.abs(this.projectile.y - (this.lee.y - combatPx(18))) <= combatPx(16)) {
-        // Bonus collision exit path (matching $DE9E-$DEB0 / $D5AA-$D611 observed in trace)
+        // A target that reaches Lee clears the bonus stage.
         this.projectile.active = false;
         this.phase = 'won';
         events.push({ type: 'bonus-clear', points: 800 });

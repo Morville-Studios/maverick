@@ -1,0 +1,7 @@
+{
+  "schemaVersion": 1,
+  "id": "managed-attack",
+  "role": "sfx",
+  "volume": 0.55,
+  "loop": false
+}
