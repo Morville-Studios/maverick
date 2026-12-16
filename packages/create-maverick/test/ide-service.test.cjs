@@ -36,7 +36,7 @@ test('development IDE service applies checked local edits and rejects cross-orig
   plugin.configureServer({ config: { root }, middlewares: { use(fn) { middleware = fn; } } });
   const server = http.createServer((request, response) => middleware(request, response, () => { response.writeHead(404); response.end(); }));
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  t.after(() => server.close());
+  t.after(() => { server.closeAllConnections(); server.close(); });
   const origin = `http://127.0.0.1:${server.address().port}`;
   const request = (route, input, source = origin) => fetch(origin + route, { method: 'POST', headers: { Origin: source, Host: new URL(origin).host,
     'X-Maverick-Ide': '1', 'Content-Type': 'application/json' }, body: JSON.stringify(input) });
@@ -120,7 +120,7 @@ test('IDE export builds with the project base and ZIPs only checked web output',
   maverickIdeService().configureServer({ config: { root }, middlewares: { use(fn) { middleware = fn; } } });
   const server = http.createServer((request, response) => middleware(request, response, () => response.writeHead(404).end()));
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-  t.after(() => server.close());
+  t.after(() => { server.closeAllConnections(); server.close(); });
   const origin = `http://127.0.0.1:${server.address().port}`;
   const request = (source, kind = 'web') => fetch(origin + '/__maverick/ide/export', { method: 'POST', headers: {
     Origin: source, 'X-Maverick-Ide': '1', 'Content-Type': 'application/json',

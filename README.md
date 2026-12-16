@@ -27,6 +27,19 @@ npm run build
 
 The published package is `maverick`. Its export map exposes both `maverick` (`.`) and `maverick/dist`. Run `npm test` for the unit test suite (`node --test`).
 
+## Start a visual 2D game
+
+Create a project in the [New Project wizard](docs/tutorial/editor/new-project.html) with **Visual 2D game**, or use the local CLI:
+
+```sh
+node packages/create-maverick/bin/create-maverick.js my-game --template visual-game
+cd my-game
+npm install
+npm run dev
+```
+
+Open `/tools/editor/index.html` on the development server. The starter includes a title, playable stage and results scene, managed objects and sprite frames, a sound cue, UI layouts and visual rules for movement, jump, attack contact, score, save/load and scene transition. Use Scene, Sprite, Audio, UI and Behavior Studio to edit them, then use **Export Web ZIP** in the editor. Game-specific TypeScript is optional; the starter's TypeScript wires up Maverick and input.
+
 ## Minimal example
 
 This example uses text so it does not depend on external image loading. Run it in a browser environment.

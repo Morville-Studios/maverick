@@ -28,6 +28,8 @@ backups.set(checkerPath, fs.readFileSync(checkerPath));
 fs.copyFileSync(path.join(repo, 'packages/create-maverick/lib/project.cjs'), checkerPath);
 const originalMapPath = path.join(project, 'src/content/maps/orth-world.map.json');
 const originalMap = fs.readFileSync(originalMapPath);
+const stampedScenePath = path.join(project, 'src/content/scenes/orth-scene.scene.json');
+const originalStampedScene = fs.readFileSync(stampedScenePath);
 const generatedPath = path.join(project, 'src/generated/registerProject.ts');
 const originalGenerated = fs.readFileSync(generatedPath);
 const projectChecker = createRequire(import.meta.url)('../../packages/create-maverick/lib/project.cjs');
@@ -160,6 +162,31 @@ try {
   const saved = JSON.parse(fs.readFileSync(originalMapPath, 'utf8'));
   assert.deepEqual(saved.layers[0].data, ['ground', 'ground', 'solid', 'ground', 'solid', 'solid']);
   assert.equal(saved.terrainRules[0].id, 'terrain-test');
+  const stamp = await evaluate(`(async () => {
+    const wait = async needle => { for (let i = 0; i < 100 && !document.getElementById('status').textContent.includes(needle); i++) await new Promise(resolve => setTimeout(resolve, 100)); };
+    const scenes = document.getElementById('scenes'); scenes.value = 'orth-scene'; scenes.dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise(resolve => setTimeout(resolve, 200));
+    document.getElementById('stamp-object').value = 'marker';
+    document.getElementById('stamp').click();
+    const canvas = document.getElementById('canvas'), bounds = canvas.getBoundingClientRect();
+    const point = { clientX: bounds.left + 112 * bounds.width / canvas.width, clientY: bounds.top + 56 * bounds.height / canvas.height, pointerId: 1, bubbles: true };
+    const capture = canvas.setPointerCapture; canvas.setPointerCapture = () => {};
+    canvas.dispatchEvent(new PointerEvent('pointerdown', point)); canvas.dispatchEvent(new PointerEvent('pointerup', point)); canvas.setPointerCapture = capture;
+    const staged = document.getElementById('status').textContent, stampedFrame = canvas.toDataURL();
+    document.getElementById('undo-stamp').click(); const undoneFrame = canvas.toDataURL();
+    document.getElementById('redo-stamp').click(); const redoneFrame = canvas.toDataURL();
+    document.getElementById('save-stamps').click(); await wait('Saved object stamps');
+    const saved = document.getElementById('status').textContent;
+    scenes.value = 'orth-scene'; scenes.dispatchEvent(new Event('change', { bubbles: true }));
+    await new Promise(resolve => setTimeout(resolve, 250));
+    return { staged, undoChanged: stampedFrame !== undoneFrame, redoRestored: stampedFrame === redoneFrame, saved, reopened: document.getElementById('stamp-scene').textContent };
+  })()`);
+  assert.match(stamp.staged, /Staged .* in orth-scene/, JSON.stringify(stamp));
+  assert.equal(stamp.undoChanged, true, JSON.stringify(stamp));
+  assert.equal(stamp.redoRestored, true, JSON.stringify(stamp));
+  assert.match(stamp.saved, /Saved object stamps in orth-scene/, JSON.stringify(stamp));
+  assert.match(stamp.reopened, /2 objects/, JSON.stringify(stamp));
+  assert.equal(JSON.parse(fs.readFileSync(stampedScenePath, 'utf8')).elements.length, 2);
   await send('Page.navigate', { url: `${origin}/tools/editor/index.html` });
   await new Promise(resolve => setTimeout(resolve, 700));
   const play = await evaluate(`(async () => {
@@ -237,9 +264,10 @@ try {
   assert.equal(savedLdtk.columns, 2);
   validate(project);
   assert.deepEqual(exceptions, []);
-  console.log(JSON.stringify({ origin, result, play, ldtk, sourceBackup: path.join(downloads, 'orth-world.original.tmj'), exceptions }));
+  console.log(JSON.stringify({ origin, result, stamp, play, ldtk, sourceBackup: path.join(downloads, 'orth-world.original.tmj'), exceptions }));
 } finally {
   fs.writeFileSync(originalMapPath, originalMap);
+  fs.writeFileSync(stampedScenePath, originalStampedScene);
   fs.writeFileSync(generatedPath, originalGenerated);
   for (const [target, bytes] of backups) if (bytes) fs.writeFileSync(target, bytes); else fs.unlinkSync(target);
   socket.close(); browser.kill(); server.httpServer.closeAllConnections();

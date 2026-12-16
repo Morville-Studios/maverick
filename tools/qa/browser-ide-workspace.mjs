@@ -6,6 +6,7 @@ import { pathToFileURL, fileURLToPath } from 'node:url';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const root = path.resolve(repo, process.argv[2] ?? '.artifacts/ide-workspace-qa');
+const exportOnly = process.argv.includes('--export-only');
 if (!root.startsWith(path.join(repo, '.artifacts') + path.sep) || !fs.existsSync(path.join(root, 'maverick.project.json'))) throw new Error('Pass a generated project in .artifacts.');
 const files = [];
 function collect(directory, prefix = '') {
@@ -88,7 +89,26 @@ try {
       export: !document.getElementById('btn-export-web').disabled,
       status: document.getElementById('editor-status').textContent };
   })()`);
-  assert.equal(opened.project, 'ide-workspace-qa', JSON.stringify(opened));
+  assert.equal(opened.project, exportOnly ? JSON.parse(fs.readFileSync(path.join(root, 'maverick.project.json'), 'utf8')).projectId : 'ide-workspace-qa', JSON.stringify(opened));
+  if (exportOnly) {
+    assert.equal(opened.export, true, JSON.stringify(opened));
+    const exported = await evaluate(`(async () => {
+      document.getElementById('btn-export-web').click();
+      for (let i = 0; i < 300; i++) {
+        const output = document.getElementById('ide-check-output').textContent;
+        if (output.includes('exported as a ZIP') || output.includes('error')) break;
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+      return document.getElementById('ide-check-output').textContent;
+    })()`);
+    assert.match(exported, /exported as a ZIP/);
+    const zip = path.join(downloads, `${opened.project}-web.zip`);
+    for (let i = 0; i < 100 && !fs.existsSync(zip); i++) await new Promise(resolve => setTimeout(resolve, 100));
+    assert.ok(fs.existsSync(zip), 'Browser did not download the exported ZIP');
+    assert.equal(fs.readFileSync(zip).readUInt32LE(0), 0x04034b50);
+    assert.deepEqual(exceptions, []);
+    console.log(JSON.stringify({ opened, exported, zip, exceptions }));
+  } else {
   assert.equal(opened.x, '320');
   assert.equal(opened.save, true); assert.equal(opened.export, true);
   const saved = await evaluate(`(async () => {
@@ -180,6 +200,7 @@ try {
   assert.match(recovered.output, /recovery complete/i);
   assert.deepEqual(exceptions, []);
   console.log(JSON.stringify({ origin, opened, saved, hierarchy, reopenedHierarchy, exported, zip, diagnostic, recovered, exceptions }));
+  }
 } finally {
   socket.close(); browser.kill(); server.httpServer.closeAllConnections();
   await Promise.race([server.close(), new Promise(resolve => setTimeout(resolve, 2000))]);
