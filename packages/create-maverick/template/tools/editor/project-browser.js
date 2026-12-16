@@ -33,7 +33,7 @@ document.getElementById('open-folder').addEventListener('click', async () => {
     resources = next;
     kind.replaceChildren(new Option('All kinds', ''));
     for (const value of [...new Set(resources.map(item => item.kind))].sort()) kind.add(new Option(value, value));
-    search.value = ''; search.disabled = false; kind.disabled = false;
+    search.value = new URL(location.href).searchParams.get('path') ?? ''; search.disabled = false; kind.disabled = false;
     status.classList.remove('error');
     status.textContent = `${project.index.projectId} · schema v${project.index.schemaVersion} · ${resources.length} resources. Read only; validate changes with check:project.`;
     render();

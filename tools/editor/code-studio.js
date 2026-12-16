@@ -1,8 +1,10 @@
 import { openCodeProject, readCodeSource, createCodeSaveBundle, createSystemScriptBundle } from './code-project.mjs';
-import { saveIdeOrExport, showIdeGates } from './ide-service.mjs';
+import { resolveIdeDefinition, wireIdeInputSignal, saveIdeOrExport, showIdeGates } from './ide-service.mjs';
 
 const $ = id => document.getElementById(id);
 let project = null, selected = '', dirty = false;
+const drafts = new Map(), navigation = [];
+const wiringPrograms = new Map();
 function status(message, error = false) { $('status').textContent = message; $('status').classList.toggle('error', error); }
 function setDirty() { dirty = true; document.title = '* Maverick Code Studio'; }
 function download(bundle) {
@@ -13,15 +15,63 @@ function download(bundle) {
 function discardAllowed() { return !dirty || window.confirm('Discard unsaved TypeScript edits?'); }
 async function selectSource(relative) {
   const { source } = await readCodeSource(project, relative);
-  selected = relative; $('source').value = source; $('source').disabled = false; $('export').disabled = false;
-  $('path').textContent = relative; dirty = false; document.title = 'Maverick Code Studio';
+  selected = relative; $('source').value = drafts.get(relative) ?? source; $('source').disabled = false; $('export').disabled = false; $('definition').disabled = false;
+  $('path').textContent = relative; dirty = drafts.has(relative); document.title = dirty ? '* Maverick Code Studio' : 'Maverick Code Studio';
   status(`Opened ${relative}. Save a checked bundle after editing.`);
+  await renderWiring();
+}
+async function textAt(relative) {
+  let handle = project.directory;
+  const parts = relative.split('/');
+  for (const part of parts.slice(0, -1)) handle = await handle.getDirectoryHandle(part);
+  return (await (await handle.getFileHandle(parts.at(-1))).getFile()).text();
+}
+async function renderWiring() {
+  const scene = project?.index.resources.find(item => item.kind === 'scene' && item.script === selected && (item.behaviorIds ?? []).length);
+  $('signal-wiring').hidden = !scene;
+  if (!scene) return;
+  $('wire-behavior').replaceChildren(); wiringPrograms.clear();
+  for (const id of scene.behaviorIds) {
+    const resource = project.index.resources.find(item => item.kind === 'behavior' && item.id === id);
+    if (!resource) continue;
+    const program = JSON.parse(await textAt(resource.data));
+    wiringPrograms.set(id, program);
+    $('wire-behavior').add(new Option(id, id));
+  }
+  $('wire-action').replaceChildren();
+  const preset = await textAt('src/game/InputPreset.ts');
+  const actions = [...preset.matchAll(/\.bindAction\(\s*['"]([a-z][a-z0-9-]*)['"]/g)].map(match => match[1]);
+  for (const action of new Set(actions)) $('wire-action').add(new Option(action, action));
+  refreshSignals();
+}
+function refreshSignals() {
+  $('wire-signal').replaceChildren();
+  const program = wiringPrograms.get($('wire-behavior').value);
+  for (const id of new Set(program?.rules.filter(rule => rule.event?.kind === 'signal').map(rule => rule.event.id) ?? [])) $('wire-signal').add(new Option(id, id));
+  $('wire-insert').disabled = !$('wire-signal').value || !$('wire-action').value;
+}
+function moveCursor(position) {
+  const at = Math.max(0, Math.min(Number(position) || 0, $('source').value.length));
+  $('source').focus(); $('source').setSelectionRange(at, at);
+  const line = $('source').value.slice(0, at).split('\n').length;
+  const rowHeight = Number.parseFloat(getComputedStyle($('source')).lineHeight) || 20;
+  $('source').scrollTop = Math.max(0, (line - 4) * rowHeight);
+}
+async function navigateDefinition() {
+  if (!project || !selected) throw new Error('Open an authored source file first.');
+  const original = { path: selected, position: $('source').selectionStart };
+  const result = await resolveIdeDefinition(project, selected, $('source').value, original.position);
+  if (!result.found) { status(result.reason); return; }
+  navigation.push(original); $('back').disabled = false;
+  if (result.path !== selected) { $('files').value = result.path; await selectSource(result.path); }
+  moveCursor(result.position);
+  status(`Definition: ${result.path}:${result.line}:${result.column}.`);
 }
 $('open').onclick = async () => { try {
   if (!discardAllowed()) return;
   if (!window.showDirectoryPicker) throw new Error('Folder access requires localhost or HTTPS in a supported browser.');
   const directory = await window.showDirectoryPicker({ mode: 'read' });
-  project = await openCodeProject(directory); selected = ''; dirty = false;
+  project = await openCodeProject(directory); selected = ''; dirty = false; drafts.clear(); navigation.length = 0; $('back').disabled = true; $('definition').disabled = true; $('signal-wiring').hidden = true;
   await showIdeGates(project);
   $('new-system').disabled = false;
   $('diagnostics').disabled = false; $('diagnostic-list').replaceChildren();
@@ -30,6 +80,16 @@ $('open').onclick = async () => { try {
   $('source').value = ''; $('source').disabled = true; $('export').disabled = true;
   $('path').textContent = 'No file selected.';
   status(`Opened ${project.index.projectId}: ${project.codePaths.length} authored TypeScript files.`);
+  const requested = new URL(location.href).searchParams.get('path');
+  if (requested && project.codePaths.includes(requested)) {
+    $('files').value = requested; await selectSource(requested);
+    const line = Number(new URL(location.href).searchParams.get('line'));
+    if (Number.isSafeInteger(line) && line > 0) {
+      let position = 0; for (let i = 1; i < line; i++) { const next = $('source').value.indexOf('\n', position); if (next < 0) break; position = next + 1; }
+      moveCursor(position);
+    }
+  }
+  else if (requested) status(`Opened project, but ${requested} is not an authored TypeScript file.`, true);
 } catch (error) { if (error?.name !== 'AbortError') status(error.message, true); } };
 $('diagnostics').onclick = async () => { try {
   if (!project) throw new Error('Open a managed project folder first.');
@@ -41,6 +101,18 @@ $('diagnostics').onclick = async () => { try {
   for (const entry of report.entries) {
     const item = document.createElement('li');
     item.textContent = `${entry.stage}: ${entry.resourceId} · ${entry.path}${entry.line ? `:${entry.line}:${entry.column}` : ''} — ${entry.message}`;
+    if (project.codePaths.includes(entry.path)) {
+      const jump = document.createElement('button'); jump.type = 'button'; jump.textContent = 'Open source';
+      jump.onclick = async () => { try {
+        if (!discardAllowed()) return;
+        $('files').value = entry.path; await selectSource(entry.path);
+        if (Number.isSafeInteger(entry.line) && entry.line > 0) {
+          let position = 0; for (let i = 1; i < entry.line; i++) { const next = $('source').value.indexOf('\n', position); if (next < 0) break; position = next + 1; }
+          moveCursor(position + Math.max(0, (entry.column ?? 1) - 1));
+        }
+      } catch (error) { status(error.message, true); } };
+      item.append(' ', jump);
+    }
     $('diagnostic-list').append(item);
   }
   status(report.entries.length ? `Loaded ${report.entries.length} project diagnostics.` : 'Project check, TypeScript and build passed.');
@@ -63,12 +135,29 @@ $('files').onchange = async () => { try {
   if (!discardAllowed()) { $('files').value = selected; return; }
   await selectSource($('files').value);
 } catch (error) { status(error.message, true); } };
-$('source').oninput = () => { if (selected) setDirty(); };
+$('source').oninput = () => { if (selected) { drafts.set(selected, $('source').value); setDirty(); } };
+$('wire-behavior').onchange = refreshSignals;
+$('wire-insert').onclick = async () => { try {
+  if (!selected || !$('wire-signal').value || !$('wire-action').value) throw new Error('Select a scene, signal event and input action first.');
+  const result = await wireIdeInputSignal(project, selected, $('source').value, $('wire-behavior').value, $('wire-signal').value, $('wire-action').value);
+  if (!result.inserted) { status('This input-to-signal hook is already present.'); return; }
+  $('source').value = result.source; drafts.set(selected, result.source); setDirty();
+  status(`Staged ${$('wire-action').value} → ${$('wire-signal').value} in ${selected}. Review and save the script.`);
+} catch (error) { status(error.message, true); } };
+$('definition').onclick = () => { navigateDefinition().catch(error => status(error.message, true)); };
+$('back').onclick = async () => { try {
+  const previous = navigation.pop(); if (!previous) return;
+  $('back').disabled = navigation.length === 0;
+  if (previous.path !== selected) { $('files').value = previous.path; await selectSource(previous.path); }
+  moveCursor(previous.position);
+  status(`Returned to ${previous.path}.`);
+} catch (error) { status(error.message, true); } };
+$('source').addEventListener('keydown', event => { if (event.key === 'F12') { event.preventDefault(); navigateDefinition().catch(error => status(error.message, true)); } });
 $('export').onclick = async () => { try {
   if (!selected) throw new Error('Select an authored TypeScript file first.');
   const bundle = createCodeSaveBundle(project, selected, $('source').value);
   const saved = await saveIdeOrExport(project, bundle, () => download(bundle));
-  if (saved) { const path = selected; project = await openCodeProject(project.directory); await selectSource(path); status(`Saved ${path} to project.`); }
+  if (saved) { const path = selected; drafts.delete(path); project = await openCodeProject(project.directory); await selectSource(path); status(`Saved ${path} to project.`); }
   else status(`Downloaded checked save bundle for ${selected}. Apply it and reopen the project.`);
 } catch (error) { status(error.message, true); } };
 window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });

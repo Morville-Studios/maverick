@@ -133,6 +133,15 @@ export class Scene {
   /** Returns an attached rule runner, or undefined when the scene has no such behavior. */
   getVisualBehavior(id: string): VisualBehaviorRunner | undefined { return this._visualBehaviors.get(id); }
 
+  /** Queues a named cue for scene rules and, when supplied, rules attached to one exact object. */
+  emitVisualSignal(signal: string, ownerObject?: string): void {
+    if (!this._visualBehaviorsActive) return;
+    for (const runner of Array.from(this._visualBehaviors.values())) runner.emit(signal);
+    if (!ownerObject) return;
+    this.pruneObjectVisualBehaviors();
+    for (const { runner } of Array.from(this._objectVisualBehaviors.get(ownerObject)?.values() ?? [])) runner.emit(signal);
+  }
+
   /** Attaches a rule program to the exact named object instance currently in this scene. */
   addObjectVisualBehavior(name: string, runner: VisualBehaviorRunner): void {
     const element = this._elements.get(name);
@@ -302,6 +311,38 @@ export class Scene {
   /** Terrain plus explicit solid footprint cells. Physics boxes remain independent. */
   isCellTraversable(col: number, row: number, excludeElementName?: string): boolean {
     return !!this._map?.isWalkable(col, row) && !this.occupantsAt(col, row).some(item => item.solid && item.name !== excludeElementName);
+  }
+
+  /** Move an indexed footprint by whole cells and keep its drawn anchor in sync. */
+  tryMoveGridObject(name: string, dc: number, dr: number): boolean {
+    const element = this._elements.get(name), placement = element.Config.gridPlacement;
+    const definition = this._objectDefinitions.get(element.Config.type ?? '');
+    if (!this._map || !placement || !definition || !Number.isSafeInteger(dc) || !Number.isSafeInteger(dr)) {
+      throw new Error(`Grid movement needs a mapped, placed object and integer cell offset: ${name}`);
+    }
+    const next = { col: placement.col + dc, row: placement.row + dr, quarterTurns: placement.quarterTurns };
+    if (occupiedFootprintCells(next, definition.footprint, next.quarterTurns)
+      .some(cell => !this.isCellTraversable(cell.col, cell.row, name))) return false;
+    element.Config.gridPlacement = next;
+    element.Config.pos = this._map.groundAnchor(next.col, next.row);
+    return true;
+  }
+
+  /** Check an actor footprint against a nearby interaction-enabled footprint. */
+  canInteractGrid(actorName: string, targetName: string): boolean {
+    if (!this._map) throw new Error('Grid interaction needs a mapped scene.');
+    const actor = this._elements.get(actorName), target = this._elements.get(targetName);
+    const actorPlacement = actor.Config.gridPlacement, targetPlacement = target.Config.gridPlacement;
+    const actorDefinition = this._objectDefinitions.get(actor.Config.type ?? '');
+    const targetDefinition = this._objectDefinitions.get(target.Config.type ?? '');
+    if (!actorPlacement || !targetPlacement || !actorDefinition || !targetDefinition) {
+      throw new Error(`Grid interaction needs placed managed objects: ${actorName}, ${targetName}`);
+    }
+    const actorCells = occupiedFootprintCells(actorPlacement, actorDefinition.footprint, actorPlacement.quarterTurns);
+    const targetCells = occupiedFootprintCells(targetPlacement, targetDefinition.footprint, targetPlacement.quarterTurns)
+      .filter(cell => cell.interaction);
+    return actorCells.some(actorCell => targetCells.some(targetCell =>
+      Math.abs(actorCell.col - targetCell.col) + Math.abs(actorCell.row - targetCell.row) <= 1));
   }
 
   /** Called when `SceneManager.switchTo` activates this scene. */

@@ -32,7 +32,17 @@ try {
     'X-Maverick-Ide': '1', 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: 'build' }) });
   assert.equal(check.status, 200, JSON.stringify(await check.clone().json()));
   assert.equal((await check.json()).kind, 'build');
-  console.log(`Vite IDE service check/build passed at ${origin}`);
+  const exportHeaders = { Origin: origin, 'X-Maverick-Ide': '1', 'Content-Type': 'application/json' };
+  const denied = await fetch(origin + '/__maverick/ide/export', { method: 'POST', headers: { ...exportHeaders, Origin: 'https://foreign.example' }, body: JSON.stringify({ kind: 'web' }) });
+  assert.equal(denied.status, 403);
+  const exported = await fetch(origin + '/__maverick/ide/export', { method: 'POST', headers: exportHeaders, body: JSON.stringify({ kind: 'web' }) });
+  assert.equal(exported.status, 200, JSON.stringify(await exported.clone().json().catch(() => ({}))));
+  assert.match(exported.headers.get('content-type'), /application\/zip/);
+  const bytes = Buffer.from(await exported.arrayBuffer());
+  assert.equal(bytes.readUInt32LE(0), 0x04034b50);
+  const archive = path.join(repo, '.artifacts', `${data.projectId}-web.zip`);
+  fs.writeFileSync(archive, bytes);
+  console.log(`Vite IDE service check/build/export passed at ${origin}; ${archive}`);
 } finally {
   server.httpServer.closeAllConnections();
   await Promise.race([server.close(), new Promise(resolve => setTimeout(resolve, 2000))]);

@@ -77,6 +77,25 @@ test('visual behavior rejects signal cycles and stops work on leave/dispose', ()
   assert.equal(runner.IsDisposed, true);
 });
 
+test('visual exit rules run once before scene state clears and cannot start another transition', () => {
+  const saves: VisualBehaviorSnapshot[] = [];
+  const data: VisualBehaviorProgram = { schemaVersion: 1, id: 'exit-state',
+    variables: [{ id: 'visits', type: 'number', initial: 0, scope: 'save' }], rules: [
+      { id: 'leave', event: { kind: 'exit' }, conditions: [], actions: [
+        { kind: 'add', variable: 'visits', value: 1 }, { kind: 'save-state', slot: 'slot-1' },
+      ] },
+    ] };
+  const runner = new VisualBehaviorRunner(data, {}, { saveState(_slot, snapshot) { saves.push(snapshot); } });
+  runner.enter(); runner.tick(0); runner.leave(); runner.leave();
+  assert.equal(runner.get('visits'), 1); assert.equal(saves.length, 1);
+  assert.equal(saves[0].variables.visits, 1);
+  runner.enter(); runner.leave(); assert.equal(runner.get('visits'), 2);
+  runner.dispose(); assert.equal(saves.length, 2);
+  assert.throws(() => new VisualBehaviorRunner({ ...data, rules: [
+    { id: 'bad', event: { kind: 'exit' }, conditions: [], actions: [{ kind: 'switch-scene', scene: 'next' }] },
+  ] }), /exit cannot switch scenes/);
+});
+
 test('signals emitted by a rule run on the next fixed tick', () => {
   const data: VisualBehaviorProgram = { schemaVersion: 1, id: 'deferred',
     variables: [{ id: 'count', type: 'number', initial: 0, scope: 'scene' }],
@@ -91,6 +110,65 @@ test('signals emitted by a rule run on the next fixed tick', () => {
   assert.equal(runner.get('count'), 0);
   runner.tick(1 / 60);
   assert.equal(runner.get('count'), 1);
+});
+
+test('visual grid actions step an actor and defer a successful interaction signal', () => {
+  const calls: string[] = [];
+  const data: VisualBehaviorProgram = { schemaVersion: 1, id: 'market',
+    variables: [{ id: 'supplies', type: 'number', initial: 0, scope: 'save' }], rules: [
+      { id: 'step', event: { kind: 'signal', id: 'go-east' }, conditions: [],
+        actions: [{ kind: 'move-grid-object', object: 'hero', dc: 1, dr: 0 }] },
+      { id: 'shop', event: { kind: 'signal', id: 'visit' }, conditions: [],
+        actions: [{ kind: 'interact-grid', actor: 'hero', target: 'shop', signal: 'collected' }] },
+      { id: 'award', event: { kind: 'signal', id: 'collected' }, conditions: [],
+        actions: [{ kind: 'add', variable: 'supplies', value: 1 }] },
+    ] };
+  let near = false;
+  const runner = new VisualBehaviorRunner(data, {}, {
+    moveGridObject(name, dc, dr) { calls.push(`${name}:${dc},${dr}`); near = true; return true; },
+    interactGrid(actor, target) { calls.push(`${actor}->${target}`); return near; },
+  });
+  runner.enter(); runner.tick(0);
+  runner.emit('visit'); runner.tick(1 / 60); runner.tick(1 / 60);
+  assert.equal(runner.get('supplies'), 0, 'distant interaction has no award');
+  runner.emit('go-east'); runner.tick(1 / 60);
+  runner.emit('visit'); runner.tick(1 / 60);
+  assert.equal(runner.get('supplies'), 0, 'interaction signal waits for the next step');
+  runner.tick(1 / 60); assert.equal(runner.get('supplies'), 1);
+  assert.deepEqual(calls, ['hero->shop', 'hero:1,0', 'hero->shop']);
+  assert.throws(() => new VisualBehaviorRunner({ ...data, rules: [
+    { ...data.rules[0], actions: [{ kind: 'move-grid-object', object: 'hero', dc: 1, dr: 1 }] },
+  ] }, {}, { moveGridObject() { return true; } }), /one cardinal cell/);
+});
+
+test('visual timeline samples fixed-step object tracks, defers cues and stops on exit', () => {
+  const values: number[] = [];
+  const data: VisualBehaviorProgram = { schemaVersion: 1, id: 'cutscene',
+    variables: [{ id: 'phase', type: 'string', initial: 'idle', scope: 'scene' }],
+    timelines: [{ id: 'walk-in', duration: 1, loop: false,
+      tracks: [{ object: 'hero', property: 'x', keyframes: [{ time: 0, value: 0 }, { time: 1, value: 100 }] }],
+      cues: [{ time: 0.5, signal: 'halfway' }] }],
+    rules: [
+      { id: 'start', event: { kind: 'enter' }, conditions: [], actions: [{ kind: 'play-timeline', timeline: 'walk-in' }] },
+      { id: 'half', event: { kind: 'signal', id: 'halfway' }, conditions: [], actions: [{ kind: 'set', variable: 'phase', value: 'ready' }] },
+      { id: 'halt', event: { kind: 'signal', id: 'halt' }, conditions: [], actions: [{ kind: 'stop-timeline', timeline: 'walk-in' }] },
+    ] };
+  const runner = new VisualBehaviorRunner(data, {}, { setTimelineProperty(name, property, value) {
+    assert.equal(name, 'hero'); assert.equal(property, 'x'); values.push(value);
+  } });
+  runner.enter(); runner.tick(0);
+  runner.tick(0.25); assert.equal(values.at(-1), 25);
+  runner.tick(0.25); assert.equal(values.at(-1), 50);
+  assert.equal(runner.get('phase'), 'idle', 'cue signal runs on the next tick');
+  runner.tick(0); assert.equal(runner.get('phase'), 'ready');
+  runner.emit('halt'); runner.tick(0);
+  runner.tick(0.25); assert.equal(values.at(-1), 50);
+  runner.leave(); runner.tick(1); assert.equal(values.at(-1), 50);
+  runner.enter(); runner.tick(0); runner.tick(0.5); assert.equal(values.at(-1), 50);
+  assert.equal(runner.get('phase'), 'idle');
+  const invalid = structuredClone(data);
+  invalid.timelines![0].tracks[0].keyframes[1].time = 0;
+  assert.throws(() => new VisualBehaviorRunner(invalid, {}, { setTimelineProperty() {} }), /invalid keyframe/);
 });
 
 test('visual behavior rejects invalid values and unknown extensions before executing', () => {

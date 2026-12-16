@@ -1,6 +1,6 @@
 import { openBehaviorProject, readManagedBehavior, createBehaviorBundle } from './behavior-project.mjs';
 import { VisualBehaviorRunner } from 'maverick';
-import { applyIdeBundle, runIdeCheck, detectIdeService } from './ide-service.mjs';
+import { applyIdeBundle, runIdeCheck, runIdeRecover, detectIdeService, downloadIdeWebExport, showIdeError } from './ide-service.mjs';
 import { behaviorNodeLabel, moveBehaviorNode } from './behavior-graph.mjs';
 
 const $ = id => document.getElementById(id);
@@ -11,6 +11,7 @@ let previewEffects = [];
 let previewSaves = new Map();
 let history = [], future = [];
 let activeRuleId = '';
+let playTraceChannel = null;
 function status(message, error = false) { $('status').textContent = message; $('status').classList.toggle('error', error); }
 function element(tag, text, className) { const node = document.createElement(tag); if (text !== undefined) node.textContent = text; if (className) node.className = className; return node; }
 function button(text, handler) { const node = element('button', text); node.type = 'button'; node.onclick = handler; return node; }
@@ -29,6 +30,18 @@ function parse(raw, type) {
   return raw;
 }
 function stopTrace() { runner?.dispose(); runner = null; activeRuleId = ''; $('trace').textContent = 'No simulation.'; document.querySelectorAll('.graph-rule.matched').forEach(node => node.classList.remove('matched')); }
+function connectPlayTrace() {
+  playTraceChannel?.close(); playTraceChannel = null;
+  if (!project || typeof BroadcastChannel !== 'function') return;
+  playTraceChannel = new BroadcastChannel(`maverick-play-trace:${project.index.projectId}`);
+  playTraceChannel.onmessage = ({ data }) => {
+    if (!program || data?.projectId !== project.index.projectId || data.behaviorId !== program.id || typeof data.ruleId !== 'string') return;
+    activeRuleId = data.ruleId;
+    document.querySelectorAll('.graph-rule').forEach(node => node.classList.toggle('matched', node.dataset.ruleId === data.ruleId));
+    $('trace').textContent = `Hosted Play matched ${data.ruleId} (${data.eventKind}).`;
+  };
+}
+window.addEventListener('beforeunload', () => playTraceChannel?.close());
 function mutate(change) {
   if (!program) throw new Error('Open or create a behavior first.');
   const before = JSON.stringify(program);
@@ -92,6 +105,66 @@ function extensions() {
       program.requiredExtensions.splice(index, 1);
     })));
     $('extensions').append(card);
+  }
+}
+function parseKeyframes(value) {
+  const frames = value.split(',').map(part => {
+    const [time, number, extra] = part.trim().split(':');
+    if (extra !== undefined || time === undefined || number === undefined || !time.trim() || !number.trim() || !Number.isFinite(Number(time)) || !Number.isFinite(Number(number))) throw new Error('Use time:value pairs separated by commas.');
+    return { time: Number(time), value: Number(number) };
+  });
+  if (!frames.length) throw new Error('Add at least one keyframe.');
+  return frames;
+}
+function timelines() {
+  const host = $('timelines'); host.replaceChildren();
+  for (const [index, timeline] of (program?.timelines ?? []).entries()) {
+    const card = element('section', undefined, 'card');
+    card.append(field('Timeline ID', timeline.id, value => mutate(() => {
+      if (!ID.test(value) || program.timelines.some((item, i) => i !== index && item.id === value)) throw new Error('Timeline ID must be unique lowercase text.');
+      const old = timeline.id; timeline.id = value;
+      for (const rule of program.rules) for (const action of rule.actions) if ((action.kind === 'play-timeline' || action.kind === 'stop-timeline') && action.timeline === old) action.timeline = value;
+    })));
+    card.append(field('Duration (seconds)', timeline.duration, value => mutate(() => { timeline.duration = Number(value); })));
+    card.append(field('Loop', String(timeline.loop), value => mutate(() => { timeline.loop = value === 'true'; }), ['false', 'true']));
+    const ruler = element('div', undefined, 'timeline-ruler');
+    for (const track of timeline.tracks) for (const frame of track.keyframes) {
+      const marker = element('span', `${track.object}.${track.property} ${frame.value}`, 'timeline-marker');
+      marker.style.left = `${Math.max(2, Math.min(98, frame.time / timeline.duration * 100))}%`; marker.title = `${frame.time}s`;
+      ruler.append(marker);
+    }
+    for (const cue of timeline.cues) {
+      const marker = element('span', cue.signal, 'timeline-marker cue');
+      marker.style.left = `${Math.max(2, Math.min(98, cue.time / timeline.duration * 100))}%`; marker.title = `${cue.time}s cue`;
+      ruler.append(marker);
+    }
+    card.append(ruler);
+    for (const [trackIndex, track] of timeline.tracks.entries()) {
+      const trackCard = element('div', undefined, 'timeline-track-card');
+      trackCard.append(field('Object name or self', track.object, value => mutate(() => { track.object = value; })));
+      trackCard.append(field('Property', track.property, value => mutate(() => { track.property = value; }), ['x', 'y', 'alpha', 'rotation', 'scale']));
+      trackCard.append(field('Keyframes (time:value, ...)', track.keyframes.map(frame => `${frame.time}:${frame.value}`).join(', '), value => mutate(() => { track.keyframes = parseKeyframes(value); })));
+      trackCard.append(button('Remove track', () => mutate(() => { timeline.tracks.splice(trackIndex, 1); })));
+      card.append(trackCard);
+    }
+    card.append(button('Add track', () => mutate(() => {
+      const object = $('objects').value || project.sceneData.get($('scenes').value)?.elements[0]?.name || 'hero';
+      timeline.tracks.push({ object, property: 'x', keyframes: [{ time: 0, value: 0 }, { time: timeline.duration, value: 100 }] });
+    })));
+    for (const [cueIndex, cue] of timeline.cues.entries()) {
+      const cueCard = element('div', undefined, 'timeline-track-card');
+      cueCard.append(field('Cue time (seconds)', cue.time, value => mutate(() => { cue.time = Number(value); })));
+      cueCard.append(field('Cue signal', cue.signal, value => mutate(() => { cue.signal = value; })));
+      cueCard.append(button('Remove cue', () => mutate(() => { timeline.cues.splice(cueIndex, 1); })));
+      card.append(cueCard);
+    }
+    card.append(button('Add cue', () => mutate(() => { timeline.cues.push({ time: timeline.duration / 2, signal: 'new-signal' }); })));
+    card.append(button('Duplicate timeline', () => mutate(() => { const copy = structuredClone(timeline); copy.id = newId('timeline', new Set(program.timelines.map(item => item.id))); program.timelines.splice(index + 1, 0, copy); })));
+    card.append(button('Remove timeline', () => mutate(() => {
+      if (program.rules.some(rule => rule.actions.some(action => (action.kind === 'play-timeline' || action.kind === 'stop-timeline') && action.timeline === timeline.id))) throw new Error('Remove rule actions using this timeline first.');
+      program.timelines.splice(index, 1);
+    })));
+    host.append(card);
   }
 }
 function rules() {
@@ -162,6 +235,9 @@ function actionDefault(kind) {
   if (kind === 'add') return { kind, variable: program.variables.find(item => item.type === 'number')?.id ?? '', value: 1 };
   if (kind === 'emit') return { kind, signal: 'new-signal' };
   if (kind === 'move-object') return { kind, object: 'hero', vx: 100, vy: 0 };
+  if (kind === 'move-grid-object') return { kind, object: $('objects').value || project.sceneData.get($('scenes').value)?.elements[0]?.name || 'hero', dc: 1, dr: 0 };
+  if (kind === 'interact-grid') return { kind, actor: project.sceneData.get($('scenes').value)?.elements[0]?.name || 'hero',
+    target: project.sceneData.get($('scenes').value)?.elements[1]?.name || '', signal: 'interacted' };
   if (kind === 'switch-scene') return { kind, scene: project.index.resources.find(item => item.kind === 'scene')?.id ?? '' };
   if (kind === 'play-sound') return { kind, sound: project.index.resources.find(item => item.kind === 'sound' && item.format === 'maverick-sound-v1')?.id ?? '' };
   if (kind === 'set-sprite') return { kind, object: 'hero', frame: 'sheet/frame' };
@@ -170,6 +246,8 @@ function actionDefault(kind) {
   if (kind === 'jump-object') return { kind, object: $('objects').value || 'hero', speed: 300 };
   if (kind === 'start-timer') return { kind, timer: program.rules.find(rule => rule.event.kind === 'timer')?.event.id ?? 'timer-1', restart: false };
   if (kind === 'stop-timer') return { kind, timer: program.rules.find(rule => rule.event.kind === 'timer')?.event.id ?? 'timer-1' };
+  if (kind === 'play-timeline') return { kind, timeline: program.timelines?.[0]?.id ?? '', restart: true };
+  if (kind === 'stop-timeline') return { kind, timeline: program.timelines?.[0]?.id ?? '' };
   if (kind === 'save-state' || kind === 'load-state') return { kind, slot: 'slot-1' };
   const extension = program.requiredExtensions[0];
   return { kind: 'extension', id: extension?.id ?? '', args: Object.fromEntries(Object.entries(extension?.parameters ?? {}).map(([name, type]) => [name, type === 'number' ? 0 : type === 'boolean' ? false : ''])) };
@@ -181,7 +259,7 @@ function inspector() {
     if (!ID.test(value) || program.rules.some((item, i) => i !== selected && item.id === value)) throw new Error('Rule ID must be unique lowercase text.');
     rule.id = value;
   })));
-  host.append(field('Event', rule.event.kind, value => mutate(() => { rule.event = value === 'signal' ? { kind: value, id: 'new-signal' } : value === 'input' ? { kind: value, action: 'confirm', phase: 'just-pressed' } : value === 'contact' ? { kind: value, left: 'hero', right: 'target', leftRole: 'hit', rightRole: 'hurt', phase: 'enter' } : value === 'timer' ? { kind: value, id: newId('timer', new Set(program.rules.filter(item => item.event.kind === 'timer').map(item => item.event.id))), seconds: 1, repeat: false, autostart: true } : { kind: value }; }), ['enter', 'tick', 'input', 'signal', 'contact', 'timer']));
+  host.append(field('Event', rule.event.kind, value => mutate(() => { rule.event = value === 'signal' ? { kind: value, id: 'new-signal' } : value === 'input' ? { kind: value, action: 'confirm', phase: 'just-pressed' } : value === 'contact' ? { kind: value, left: 'hero', right: 'target', leftRole: 'hit', rightRole: 'hurt', phase: 'enter' } : value === 'timer' ? { kind: value, id: newId('timer', new Set(program.rules.filter(item => item.event.kind === 'timer').map(item => item.event.id))), seconds: 1, repeat: false, autostart: true } : { kind: value }; }), ['enter', 'exit', 'tick', 'input', 'signal', 'contact', 'timer']));
   if (rule.event.kind === 'signal') host.append(field('Signal ID', rule.event.id, value => mutate(() => { rule.event.id = value; })));
   if (rule.event.kind === 'input') {
     host.append(field('Input action (from InputPreset or code)', rule.event.action, value => mutate(() => { rule.event.action = value; })));
@@ -225,7 +303,7 @@ function inspector() {
   for (const [index, action] of rule.actions.entries()) {
     const card = element('div', undefined, 'card');
     card.dataset.nodeKind = 'action'; card.dataset.nodeIndex = String(index);
-    card.append(field('Action', action.kind, value => mutate(() => { rule.actions[index] = actionDefault(value); }), ['set', 'add', 'emit', 'move-object', 'set-velocity', 'jump-object', 'start-timer', 'stop-timer', 'switch-scene', 'play-sound', 'set-sprite', 'play-animation', 'save-state', 'load-state', 'extension']));
+    card.append(field('Action', action.kind, value => mutate(() => { rule.actions[index] = actionDefault(value); }), ['set', 'add', 'emit', 'move-object', 'move-grid-object', 'interact-grid', 'set-velocity', 'jump-object', 'start-timer', 'stop-timer', 'play-timeline', 'stop-timeline', 'switch-scene', 'play-sound', 'set-sprite', 'play-animation', 'save-state', 'load-state', 'extension']));
     if (action.kind === 'set' || action.kind === 'add') {
       const choices = program.variables.filter(item => action.kind !== 'add' || item.type === 'number').map(item => item.id);
       card.append(field('Variable', action.variable, value => mutate(() => { action.variable = value; action.value = action.kind === 'add' ? 1 : program.variables.find(item => item.id === value)?.initial ?? 0; }), choices));
@@ -236,6 +314,17 @@ function inspector() {
       card.append(field('Speed X, pixels/second', action.vx, value => mutate(() => { action.vx = Number(value); })));
       card.append(field('Speed Y, pixels/second', action.vy, value => mutate(() => { action.vy = Number(value); })));
     } else if (action.kind === 'switch-scene') card.append(field('Destination scene', action.scene, value => mutate(() => { action.scene = value; }), project.index.resources.filter(item => item.kind === 'scene').map(item => item.id)));
+    else if (action.kind === 'move-grid-object') {
+      card.append(field('Placed object', action.object, value => mutate(() => { action.object = value; }), project.sceneData.get($('scenes').value)?.elements.map(item => item.name) ?? []));
+      card.append(field('Column step (-1, 0, 1)', action.dc, value => mutate(() => { action.dc = Number(value); }), ['-1', '0', '1']));
+      card.append(field('Row step (-1, 0, 1)', action.dr, value => mutate(() => { action.dr = Number(value); }), ['-1', '0', '1']));
+    }
+    else if (action.kind === 'interact-grid') {
+      const objects = project.sceneData.get($('scenes').value)?.elements.map(item => item.name) ?? [];
+      card.append(field('Actor', action.actor, value => mutate(() => { action.actor = value; }), objects));
+      card.append(field('Interaction target', action.target, value => mutate(() => { action.target = value; }), objects));
+      card.append(field('Success signal', action.signal, value => mutate(() => { action.signal = value; })));
+    }
     else if (action.kind === 'play-sound') card.append(field('Managed sound', action.sound, value => mutate(() => { action.sound = value; }), project.index.resources.filter(item => item.kind === 'sound' && item.format === 'maverick-sound-v1').map(item => item.id)));
     else if (action.kind === 'set-sprite') {
       card.append(field('Scene object name', action.object, value => mutate(() => { action.object = value; })));
@@ -258,6 +347,10 @@ function inspector() {
     else if (action.kind === 'start-timer' || action.kind === 'stop-timer') {
       card.append(field('Timer', action.timer, value => mutate(() => { action.timer = value; }), program.rules.filter(item => item.event.kind === 'timer').map(item => item.event.id)));
       if (action.kind === 'start-timer') card.append(field('Restart countdown', String(action.restart ?? false), value => mutate(() => { action.restart = value === 'true'; }), ['false', 'true']));
+    }
+    else if (action.kind === 'play-timeline' || action.kind === 'stop-timeline') {
+      card.append(field('Object timeline', action.timeline, value => mutate(() => { action.timeline = value; }), (program.timelines ?? []).map(item => item.id)));
+      if (action.kind === 'play-timeline') card.append(field('Restart from beginning', String(action.restart ?? true), value => mutate(() => { action.restart = value === 'true'; }), ['true', 'false']));
     }
     else if (action.kind === 'save-state' || action.kind === 'load-state') card.append(field('Save slot', action.slot, value => mutate(() => { action.slot = value; })));
     else {
@@ -291,7 +384,7 @@ function render() {
   $('behavior-id').disabled = Boolean(existing);
   $('source').textContent = program ? `Source: src/content/behaviors/${program.id}.behavior.json` : 'Source: —';
   $('undo').disabled = history.length === 0; $('redo').disabled = future.length === 0;
-  variables(); extensions(); rules(); inspector(); graph();
+  variables(); extensions(); timelines(); rules(); inspector(); graph();
 }
 function renderObjects(preferred = '') {
   $('objects').replaceChildren(new Option('Scene rules', ''));
@@ -308,11 +401,14 @@ function previewHost() { return {
     isActionJustReleased: action => previewInput?.action === action && previewInput.phase === 'just-released',
   },
   moveObject: (name, dx, dy) => previewEffects.push(`Move ${name} by (${dx.toFixed(2)}, ${dy.toFixed(2)}) pixels`),
+  moveGridObject: (name, dc, dr) => { previewEffects.push(`Grid step ${name} by (${dc}, ${dr}) cells`); return true; },
+  interactGrid: (actor, target) => { previewEffects.push(`Interact ${actor} with ${target} if adjacent`); return $('trace-contact').checked; },
   switchScene: id => previewEffects.push(`Switch to scene ${id}`),
   playSound: id => previewEffects.push(`Play sound ${id}`),
   setSprite: (name, frame) => previewEffects.push(`Set ${name} sprite to ${frame}`),
   playAnimation: (name, clip, restart) => previewEffects.push(`Play ${clip} on ${name}${restart ? ' from start' : ''}`),
   setVelocity: (name, axis, value) => previewEffects.push(`Set ${name} velocity ${axis} to ${value} px/s`),
+  setTimelineProperty: (name, property, value) => previewEffects.push(`Timeline ${name}.${property} = ${value.toFixed(2)}`),
   jumpObject: (name, speed) => { previewEffects.push(`Jump ${name} at ${speed} px/s if grounded`); return true; },
   contact: () => $('trace-contact').checked,
   saveState: (slot, snapshot) => { previewSaves.set(`${snapshot.programId}/${slot}`, structuredClone(snapshot)); previewEffects.push(`Saved ${slot}`); },
@@ -324,8 +420,10 @@ $('open').onclick = async () => { try {
   if (!discard()) return;
   if (!window.showDirectoryPicker) throw new Error('Folder access requires localhost or HTTPS in a supported browser.');
   project = await openBehaviorProject(await window.showDirectoryPicker({ mode: 'read' }));
-  program = null; selected = -1; dirty = false; history = []; future = []; stopTrace(); render(); status(`Opened ${project.index.projectId}.`);
+  program = null; selected = -1; dirty = false; history = []; future = []; stopTrace(); connectPlayTrace(); render(); status(`Opened ${project.index.projectId}.`);
   $('save-local').disabled = !await detectIdeService(project);
+  $('export-web').disabled = $('save-local').disabled;
+  $('recover').disabled = $('save-local').disabled;
 } catch (error) { if (error?.name !== 'AbortError') status(error.message, true); } };
 $('behaviors').onchange = async () => { try {
   if (!discard()) { render(); return; }
@@ -347,12 +445,20 @@ $('new').onclick = () => { try {
   if (!discard()) return;
   const id = window.prompt('New behavior ID:'); if (id === null) return;
   if (!ID.test(id) || project.index.resources.some(item => item.kind === 'behavior' && item.id === id)) throw new Error('Choose a new lowercase behavior ID.');
-  program = { schemaVersion: 1, id, variables: [], requiredExtensions: [], rules: [] };
+  program = { schemaVersion: 1, id, variables: [], requiredExtensions: [], timelines: [], rules: [] };
   selected = -1; dirty = true; history = []; future = []; stopTrace(); render(); status(`New behavior ${id}. Add variables and rules, then export a checked save.`);
 } catch (error) { status(error.message, true); } };
 $('behavior-id').onchange = () => { try { mutate(() => { const id = $('behavior-id').value.trim(); if (!ID.test(id) || project.index.resources.some(item => item.kind === 'behavior' && item.id === id)) throw new Error('Choose a new lowercase behavior ID.'); program.id = id; }); } catch (error) { status(error.message, true); } };
 $('add-variable').onclick = () => { try { mutate(() => { program.variables.push({ id: newId('variable', new Set(program.variables.map(item => item.id))), type: 'number', initial: 0, scope: 'scene' }); }); } catch (error) { status(error.message, true); } };
 $('add-extension').onclick = () => { try { mutate(() => { program.requiredExtensions.push({ id: newId('custom-action', new Set(program.requiredExtensions.map(item => item.id))), parameters: {} }); }); } catch (error) { status(error.message, true); } };
+$('add-timeline').onclick = () => { try { mutate(() => {
+  const id = newId('timeline', new Set((program.timelines ?? []).map(item => item.id)));
+  const object = $('objects').value || project.sceneData.get($('scenes').value)?.elements[0]?.name;
+  if (!object) throw new Error('Choose a scene with an object before adding a timeline.');
+  (program.timelines ??= []).push({ id, duration: 1, loop: false, tracks: [
+    { object, property: 'x', keyframes: [{ time: 0, value: 0 }, { time: 1, value: 100 }] },
+  ], cues: [] });
+}); } catch (error) { status(error.message, true); } };
 $('add-rule').onclick = () => { try { mutate(() => { program.rules.push({ id: newId('rule', new Set(program.rules.map(item => item.id))), event: { kind: 'tick' }, conditions: [], actions: [] }); selected = program.rules.length - 1; }); } catch (error) { status(error.message, true); } };
 $('undo').onclick = () => { if (!history.length) return; future.push(JSON.stringify(program)); program = JSON.parse(history.pop()); selected = Math.min(selected, program.rules.length - 1); stopTrace(); render(); };
 $('redo').onclick = () => { if (!future.length) return; history.push(JSON.stringify(program)); program = JSON.parse(future.pop()); selected = Math.min(selected, program.rules.length - 1); stopTrace(); render(); };
@@ -382,7 +488,20 @@ for (const control of document.querySelectorAll('[data-check]')) control.onclick
   const result = await runIdeCheck(project, kind);
   $('checks').textContent = result.output || `${kind} passed.`;
   status(`${kind} completed for ${project.index.projectId}.`);
-} catch (error) { $('checks').textContent = error.message; status(error.message, true); } };
+} catch (error) { showIdeError($('checks'), error); status(error.message, true); } };
+$('export-web').onclick = async () => { try {
+  if (!project) throw new Error('Open a project first.');
+  $('checks').textContent = 'Checking, building and exporting web game…';
+  await downloadIdeWebExport(project);
+  $('checks').textContent = 'Checked web build exported as a ZIP.';
+  status(`Exported ${project.index.projectId} for web hosting.`);
+} catch (error) { showIdeError($('checks'), error); status(error.message, true); } };
+$('recover').onclick = async () => { try {
+  if (!project) throw new Error('Open a project first.');
+  const result = await runIdeRecover(project);
+  $('checks').textContent = `${result.output}\nReopen the project folder to refresh the editor.`;
+  status(`Recovered ${project.index.projectId}. Reopen the project folder.`);
+} catch (error) { showIdeError($('checks'), error); status(error.message, true); } };
 $('simulate').onclick = () => { try {
   if (!program) throw new Error('Open or create a behavior first.');
   stopTrace(); runner = new VisualBehaviorRunner(program, stubs(), previewHost());

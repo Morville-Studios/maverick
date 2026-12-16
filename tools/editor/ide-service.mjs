@@ -2,8 +2,20 @@ const base = '/__maverick/ide';
 function fail(message) { throw new Error(message); }
 async function responseJson(response) {
   const data = await response.json().catch(() => ({}));
-  if (!response.ok) fail(data.error ?? `IDE service returned HTTP ${response.status}.`);
+  if (!response.ok) { const error = new Error(data.error ?? `IDE service returned HTTP ${response.status}.`); error.diagnostics = data.diagnostics ?? []; throw error; }
   return data;
+}
+/** Renders service diagnostics as source/resource links without inserting HTML. */
+export function showIdeError(output, error) {
+  output.replaceChildren(document.createTextNode(error.message ?? String(error)));
+  for (const entry of error.diagnostics ?? []) {
+    if (typeof entry.path !== 'string' || !entry.path.startsWith('src/')) continue;
+    const link = document.createElement('a');
+    const code = /\.tsx?$/.test(entry.path);
+    link.href = `${code ? './code-studio.html' : './project-browser.html'}?path=${encodeURIComponent(entry.path)}${code && Number.isSafeInteger(entry.line) && entry.line > 0 ? `&line=${entry.line}` : ''}`;
+    link.textContent = `\nOpen ${entry.path}${entry.line ? `:${entry.line}` : ''} (${entry.resourceId})`;
+    output.append(link);
+  }
 }
 
 /** Returns false for older projects that still use operation-bundle export. */
@@ -41,6 +53,33 @@ export async function runIdeCheck(project, kind) {
   if (!await detectIdeService(project)) fail('This project has no local IDE check service. Run the project commands from its terminal.');
   return post('check', { kind });
 }
+/** Resolves a cursor position through this project's TypeScript service without exposing file contents. */
+export async function resolveIdeDefinition(project, path, source, position) {
+  if (!await detectIdeService(project)) fail('Go to Definition requires this project\'s local development server.');
+  return post('definition', { projectId: project.index.projectId, path, source, position });
+}
+/** Prepares a checked scene input-to-visual-signal hook in memory for Code Studio review. */
+export async function wireIdeInputSignal(project, path, source, behaviorId, signalId, inputAction) {
+  if (!await detectIdeService(project)) fail('Input wiring requires this project\'s local development server.');
+  return post('wire-input', { projectId: project.index.projectId, path, source, behaviorId, signalId, inputAction });
+}
+/** Recovers an interrupted checked transaction in the matching local project. */
+export async function runIdeRecover(project) {
+  const status = await responseJson(await fetch(`${base}/status`, { cache: 'no-store' }));
+  if (!status.available || status.projectId !== project.index.projectId) fail('The local IDE service is not running this project.');
+  return post('recover', { kind: 'project' });
+}
+/** Builds the checked project and downloads only its web dist as a ZIP. */
+export async function downloadIdeWebExport(project) {
+  if (!await detectIdeService(project)) fail('This project has no local IDE export service. Build and copy dist from its terminal.');
+  const response = await fetch(`${base}/export`, { method: 'POST', credentials: 'same-origin',
+    headers: { 'Content-Type': 'application/json', 'X-Maverick-Ide': '1' }, body: JSON.stringify({ kind: 'web' }) });
+  if (!response.ok) { const data = await response.json().catch(() => ({})); const error = new Error(data.error ?? `Web export failed (HTTP ${response.status}).`); error.diagnostics = data.diagnostics ?? []; throw error; }
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement('a'); link.href = url; link.download = `${project.index.projectId}-web.zip`;
+  document.body.append(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
 /** Mounts the same project checks beside any studio's save control. */
 export async function showIdeGates(project) {
   let host = document.getElementById('ide-gates');
@@ -52,14 +91,18 @@ export async function showIdeGates(project) {
   output.id = 'ide-gate-output'; output.setAttribute('aria-live', 'polite');
   output.style.whiteSpace = 'pre-wrap'; output.style.maxHeight = '14rem'; output.style.overflow = 'auto';
   if (!output.isConnected) (document.querySelector('main') ?? document.body).append(output);
-  for (const kind of ['check', 'typecheck', 'test', 'build']) {
+  for (const kind of ['check', 'typecheck', 'test', 'build', 'export', 'recover']) {
     const button = document.createElement('button');
-    button.type = 'button'; button.textContent = kind === 'typecheck' ? 'Typecheck' : kind[0].toUpperCase() + kind.slice(1);
+    button.type = 'button'; button.textContent = kind === 'typecheck' ? 'Typecheck' : kind === 'export' ? 'Export web ZIP' : kind[0].toUpperCase() + kind.slice(1);
     button.onclick = async () => {
       for (const control of host.querySelectorAll('button')) control.disabled = true;
       output.textContent = `Running ${kind}…`;
-      try { const result = await runIdeCheck(project, kind); output.textContent = result.output || `${kind} passed.`; }
-      catch (error) { output.textContent = error.message ?? String(error); }
+      try {
+        if (kind === 'export') { await downloadIdeWebExport(project); output.textContent = 'Checked web build exported as a ZIP.'; }
+        else if (kind === 'recover') { const result = await runIdeRecover(project); output.textContent = `${result.output}\nReopen the project folder to refresh the editor.`; }
+        else { const result = await runIdeCheck(project, kind); output.textContent = result.output || `${kind} passed.`; }
+      }
+      catch (error) { showIdeError(output, error); }
       finally { for (const control of host.querySelectorAll('button')) control.disabled = false; }
     };
     host.append(button);

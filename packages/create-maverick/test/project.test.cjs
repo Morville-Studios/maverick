@@ -174,6 +174,26 @@ test('managed PCM sound validates before write and generates registration', t =>
   assert.throws(() => applyOperation(root, bundle), /Project index changed/);
 });
 
+test('managed sound cue accepts routing defaults and rejects invalid spatial or music metadata', t => {
+  const root = project(t);
+  const cue = { schemaVersion: 1, id: 'market', role: 'sfx', volume: 0.8, loop: false, bus: 'ambience',
+    spatial: { source: { x: 128, y: 64 }, maxDistance: 600, panRange: 300 } };
+  for (const [change, expected] of [
+    [data => { data.bus = 'master'; }, /invalid SFX bus/],
+    [data => { data.spatial.source.x = Infinity; }, /invalid spatial source/],
+    [data => { data.spatial.maxDistance = 0; }, /invalid spatial source/],
+    [data => { data.crossfadeSeconds = 1; }, /invalid music crossfade/],
+  ]) {
+    const invalid = structuredClone(cue); change(invalid);
+    assert.throws(() => applyOperation(root, managedSoundBundle(root, invalid)), expected);
+  }
+  assert.equal(fs.existsSync(path.join(root, 'src/content/audio/market.sound.json')), false);
+  applyOperation(root, managedSoundBundle(root, cue));
+  const checked = validate(root);
+  assert.match(checked.generated, /export type ManagedSoundCue/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, 'src/content/audio/market.sound.json'))), cue);
+});
+
 function managedMediaBundle(root, sheet, clip, png = makePng()) {
   const index = structuredClone(validate(root).index);
   const sheetPath = 'src/content/spritesheets/fighter.frames.json';
@@ -196,6 +216,52 @@ function sampleManagedMedia() {
     clip: { schemaVersion: 1, id: 'fighter-attack', sheet: 'fighter', frames: ['idle', 'attack'], fps: 8, loop: false },
   };
 }
+
+test('advanced managed UI validates scroll, dialog and indexed nine-slice before checked save', t => {
+  const root = project(t);
+  while (validate(root).index.schemaVersion < 4) applyOperation(root, planUpgrade(root), { upgrade: true });
+  const { sheet, clip } = sampleManagedMedia();
+  applyOperation(root, managedMediaBundle(root, sheet, clip));
+  const layout = { schemaVersion: 1, id: 'advanced', nodes: [
+    { id: 'skin', type: 'panel', bounds: { x: 0, y: 0, width: 180, height: 120 }, nineSlice: { frame: 'fighter/idle', border: 8 } },
+    { id: 'list', type: 'scroll', bounds: { x: 10, y: 10, width: 100, height: 60 }, contentHeight: 160, children: ['item'] },
+    { id: 'item', type: 'button', bounds: { x: 12, y: 100, width: 80, height: 24 }, text: 'Pick', command: 'pick' },
+    { id: 'story', type: 'dialog', bounds: { x: 10, y: 130, width: 220, height: 90 }, text: 'Hello', speaker: 'Guide', choices: [{ label: 'Yes', command: 'yes' }] },
+  ] };
+  for (const [change, expected] of [
+    [data => { data.nodes[0].nineSlice.frame = 'fighter/missing'; }, /unknown nine-slice frame/],
+    [data => { data.nodes[0].nineSlice.border = 17; }, /border exceeds center/],
+    [data => { data.nodes[1].children = ['missing']; }, /scroll child/],
+    [data => { data.nodes[3].choices[0].command = 'Bad'; }, /invalid dialog/],
+  ]) {
+    const invalid = structuredClone(layout); change(invalid);
+    assert.throws(() => applyOperation(root, managedUiBundle(root, invalid)), expected);
+    assert.equal(fs.existsSync(path.join(root, 'src/content/ui/advanced.ui.json')), false);
+  }
+  applyOperation(root, managedUiBundle(root, layout));
+  assert.equal(validate(root).index.resources.some(item => item.kind === 'ui' && item.id === 'advanced'), true);
+});
+
+test('directional clips, event windows and region filters validate before checked media save', t => {
+  const root = project(t);
+  const { sheet, clip } = sampleManagedMedia();
+  sheet.frames[1].regions[1].layer = 4;
+  sheet.frames[1].regions[1].mask = 2;
+  clip.directions = { west: ['attack', 'idle'] };
+  clip.events = [{ id: 'strike', startFrame: 1, endFrame: 1 }];
+  const invalidDirection = structuredClone(clip); invalidDirection.directions.west = ['missing'];
+  assert.throws(() => applyOperation(root, managedMediaBundle(root, sheet, invalidDirection)), /missing frame/);
+  const invalidWindow = structuredClone(clip); invalidWindow.events[0].endFrame = 2;
+  assert.throws(() => applyOperation(root, managedMediaBundle(root, sheet, invalidWindow)), /invalid event window/);
+  const invalidMask = structuredClone(sheet); invalidMask.frames[1].regions[1].mask = -1;
+  assert.throws(() => applyOperation(root, managedMediaBundle(root, invalidMask, clip)), /invalid or duplicate region/);
+  assert.equal(fs.existsSync(path.join(root, 'src/content/animations/fighter-attack.json')), false);
+  applyOperation(root, managedMediaBundle(root, sheet, clip));
+  const checked = validate(root);
+  assert.match(checked.generated, /data\.directions/);
+  assert.match(checked.generated, /events: data\.events/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root, 'src/content/animations/fighter-attack.json'), 'utf8')).events, clip.events);
+});
 
 function mapBundle(root, mapData) {
   const index = structuredClone(validate(root).index);
@@ -350,15 +416,20 @@ test('v6 visual object has a checked data-only factory and can be placed in a sc
     expectedFiles: { [scenePath]: crypto.createHash('sha256').update(spriteBefore).digest('hex') }, index: validate(root).index,
     writes: [{ path: scenePath, contentBase64: Buffer.from(JSON.stringify(missingSpriteScene)).toString('base64') }], deletes: [] }), /unknown managed sprite frame/);
   assert.deepEqual(fs.readFileSync(path.join(root, scenePath)), spriteBefore);
-  applyOperation(root, managedSoundBundle(root, { schemaVersion: 1, id: 'jump', role: 'sfx', volume: 0.8, loop: false }));
+  applyOperation(root, managedSoundBundle(root, { schemaVersion: 1, id: 'jump', role: 'sfx', volume: 0.8, loop: false,
+    bus: 'effects', spatial: { source: { x: 24, y: 48 }, maxDistance: 500, panRange: 250 } }));
   const behaviorPath = 'src/content/behaviors/walk.behavior.json';
-  const behavior = { schemaVersion: 1, id: 'walk', variables: [], requiredExtensions: [], rules: [
+  const behavior = { schemaVersion: 1, id: 'walk', variables: [], requiredExtensions: [],
+    timelines: [{ id: 'dash', duration: 1, loop: false,
+      tracks: [{ object: 'hero', property: 'x', keyframes: [{ time: 0, value: 24 }, { time: 1, value: 120 }] }],
+      cues: [{ time: 0.5, signal: 'idle' }] }], rules: [
     { id: 'step', event: { kind: 'input', action: 'right', phase: 'pressed' }, conditions: [], actions: [
       { kind: 'move-object', object: 'hero', vx: 120, vy: 0 },
     ] },
     { id: 'jump', event: { kind: 'input', action: 'jump', phase: 'just-pressed' }, conditions: [], actions: [
       { kind: 'play-sound', sound: 'jump' }, { kind: 'switch-scene', scene: 'starter' },
     ] },
+    { id: 'dash', event: { kind: 'signal', id: 'dash' }, conditions: [], actions: [{ kind: 'play-timeline', timeline: 'dash' }] },
   ] };
   const behaviorIndex = structuredClone(validate(root).index);
   behaviorIndex.resources.push({ kind: 'behavior', id: 'walk', format: 'maverick-behavior-v1', data: behaviorPath });
@@ -369,6 +440,8 @@ test('v6 visual object has a checked data-only factory and can be placed in a sc
     [data => { data.rules[0].actions[0].object = 'missing'; }, /unknown object instance missing/],
     [data => { data.rules[1].actions[0].sound = 'missing'; }, /unknown managed sound missing/],
     [data => { data.rules[1].actions[1].scene = 'missing'; }, /unknown destination scene missing/],
+    [data => { data.timelines[0].tracks[0].object = 'missing'; }, /unknown object instance missing/],
+    [data => { data.rules[2].actions[0].timeline = 'missing'; }, /unknown or invalid timeline missing/],
   ]) {
     const invalidBehavior = structuredClone(behavior); change(invalidBehavior);
     assert.throws(() => applyOperation(root, behaviorBundle(invalidBehavior)), expected);
@@ -376,6 +449,9 @@ test('v6 visual object has a checked data-only factory and can be placed in a sc
   }
   applyOperation(root, behaviorBundle(behavior));
   assert.match(validate(root).generated, /createVisualSceneHost\(game, scene/);
+  assert.match(validate(root).generated, /playSpatial\(id, cue.spatial.source/);
+  assert.match(validate(root).generated, /crossfadeMusic\(id, cue.crossfadeSeconds/);
+  assert.match(validate(root).generated, /game\.Sounds\.preload\(id\)\.then/);
   const invalid = structuredClone(validate(root).index);
   invalid.resources.find(item => item.id === 'visual-hero').script = 'src/content/objects/Hero.ts';
   assert.throws(() => applyOperation(root, { schemaVersion: 2, expectedRevision: revision(root), expectedFiles: {}, index: invalid, writes: [], deletes: [] }), /visual objects require v6 managed data/);

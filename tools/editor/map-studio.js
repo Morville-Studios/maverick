@@ -3,6 +3,8 @@ import { openMapProject, readManagedMap, createMapSaveBundle, selectSceneMapBund
 import { readSpriteSheet } from './sprite-project.mjs';
 import { readManagedScene, readManagedObjectDefinition } from './managed-project.mjs';
 import { saveIdeOrExport, showIdeGates } from './ide-service.mjs';
+import { validateTerrainRules, paintTerrain, eraseTerrain, normalizeTerrain } from './map-terrain.mjs';
+import { importTiledMap, importLDtkMap, roundTripTiledMap, roundTripLDtkMap } from './map-import.mjs';
 
 const $ = id => document.getElementById(id);
 const canvas = $('canvas'), ctx = canvas.getContext('2d');
@@ -29,6 +31,49 @@ function download(value, name) {
   const link = document.createElement('a'); link.href = url; link.download = name; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 function runtime() { return data ? new ManagedTileMap(data) : null; }
+function syncTerrain() {
+  const selected = $('terrain-rules').value;
+  options($('terrain-rules'), (data.terrainRules ?? []).map(rule => ({ value: rule.id, label: rule.id })), (data.terrainRules ?? []).some(rule => rule.id === selected) ? selected : undefined);
+  const base = $('terrain-base').value;
+  options($('terrain-base'), data.palette.map(tile => ({ value: tile.id, label: tile.id })), data.palette.some(tile => tile.id === base) ? base : undefined);
+  const rule = (data.terrainRules ?? []).find(item => item.id === $('terrain-rules').value);
+  const host = $('terrain-variants'); host.replaceChildren();
+  if (!rule) { host.textContent = 'Add a rule to edit its 16 neighbor masks.'; return; }
+  for (let mask = 0; mask < 16; mask++) {
+    const label = document.createElement('label'); label.textContent = `Mask ${mask}`;
+    const select = document.createElement('select');
+    options(select, data.palette.map(tile => ({ value: tile.id, label: tile.id })), rule.variants[String(mask)]);
+    select.onchange = () => { try { const candidate = structuredClone(data); candidate.terrainRules.find(item => item.id === rule.id).variants[String(mask)] = select.value;
+      validateTerrainRules(candidate); snapshot(); data = candidate; changed(); } catch (error) { select.value = rule.variants[String(mask)]; handle(error); } };
+    label.append(select); host.append(label);
+  }
+}
+function externalTileIds(source, format) {
+  const values = [];
+  if (format === 'tiled') for (const layer of source.layers ?? []) if (layer?.type === 'tilelayer' && Array.isArray(layer.data)) values.push(...layer.data);
+  if (format === 'ldtk') {
+    const level = Array.isArray(source.levels) ? source.levels.length === 1 ? source.levels[0] : null : source;
+    for (const layer of level?.layerInstances ?? []) {
+      const tiles = Array.isArray(layer.gridTiles) && layer.gridTiles.length ? layer.gridTiles : layer.autoLayerTiles;
+      if (Array.isArray(tiles) && tiles.length) values.push(...tiles.map(tile => tile.t + 1));
+      else if (Array.isArray(layer.intGridCsv)) values.push(...layer.intGridCsv);
+    }
+  }
+  return [...new Set(values.filter(value => Number.isSafeInteger(value) && value > 0))].sort((a, b) => a - b);
+}
+async function renderExternalMapping() {
+  const host = $('import-ids'); host.replaceChildren();
+  const file = $('import-file').files?.[0]; if (!file || !data) return;
+  const source = JSON.parse(await file.text());
+  const ids = externalTileIds(source, $('import-format').value);
+  for (const sourceId of ids) {
+    const label = document.createElement('label'); label.textContent = `Source tile ${sourceId}`;
+    const select = document.createElement('select'); select.dataset.sourceTile = String(sourceId);
+    options(select, [{ value: '', label: 'Choose palette tile' }, ...data.palette.map(tile => ({ value: tile.id, label: tile.id }))], '');
+    label.append(select); host.append(label);
+  }
+  status(`Found ${ids.length} source tile IDs. Map each to a Maverick palette tile before staging.`);
+}
 function sync() {
   if (!data) return;
   $('map-id').value = data.id; $('orientation').value = data.orientation;
@@ -45,6 +90,7 @@ function sync() {
   $('layer-pass').disabled = data.schemaVersion !== 2; $('layer-pass').value = layer?.pass ?? 'ground';
   options($('palette'), data.palette.map((tile, i) => ({ value: String(i), label: `${tile.id} → ${tile.sprite}${tile.solid ? ' • solid' : ''}` })), String(tileIndex));
   const tile = currentTile(); $('solid').checked = tile?.solid ?? false; $('frames').value = tile?.sprite ?? '';
+  syncTerrain();
   $('map-meta').textContent = project?.index.resources.find(item => item.kind === 'map' && item.id === data.id)?.data ?? `New map ${data.id}; apply its bundle before scene attachment.`;
   $('stamp-scene').textContent = stagedScene ? `Staging ${stagedScene.id}${sceneDirty ? ' • unsaved' : ''}` : 'Select an attached scene to stamp objects.';
   draw();
@@ -86,6 +132,7 @@ function fill(col, row, replacement) {
     layer.data[offset] = replacement;
     todo.push([x - 1, y], [x + 1, y], [x, y - 1], [x, y + 1]);
   }
+  if ((data.terrainRules ?? []).length) data = normalizeTerrain(data, layerIndex);
   changed();
 }
 function paint(event) {
@@ -113,11 +160,25 @@ function paint(event) {
     if (data.elevationSteps[offset] !== height) { data.elevationSteps[offset] = height; changed(); }
     return;
   }
+  if (mode === 'terrain-brush') {
+    const selected = $('terrain-rules').value;
+    const next = paintTerrain(data, layerIndex, selected, col, row);
+    if (JSON.stringify(next.layers[layerIndex].data) !== JSON.stringify(data.layers[layerIndex].data)) { data = next; changed(); }
+    return;
+  }
+  if (mode === 'erase' && (data.terrainRules ?? []).length) {
+    data = eraseTerrain(data, layerIndex, col, row); changed(); return;
+  }
   const replacement = mode === 'erase' ? null : currentTile()?.id;
   if (replacement === undefined) return status('Select a palette tile before painting.', true);
   if (mode === 'fill') return fill(col, row, replacement);
   const offset = row * data.columns + col;
-  if (currentLayer().data[offset] !== replacement) { currentLayer().data[offset] = replacement; changed(); }
+  if (currentLayer().data[offset] !== replacement) {
+    if ((data.terrainRules ?? []).length) data = eraseTerrain(data, layerIndex, col, row);
+    currentLayer().data[offset] = replacement;
+    if ((data.terrainRules ?? []).length) data = normalizeTerrain(data, layerIndex);
+    changed();
+  }
 }
 function colorFor(id) {
   let hash = 0; for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
@@ -268,6 +329,7 @@ function resize(nextColumns, nextRows) {
     layer.data = next;
   }
   data.columns = nextColumns; data.rows = nextRows;
+  if ((data.terrainRules ?? []).length) for (let i = 0; i < data.layers.length; i++) data = normalizeTerrain(data, i);
 }
 for (const id of ['orientation','columns','rows','tile-width','tile-height','origin-x','origin-y']) $(id).onchange = () => { if (!data) return; const cols = number('columns'), rows = number('rows');
   if (!Number.isInteger(cols) || !Number.isInteger(rows) || cols < 1 || rows < 1 || cols * rows > 1000000 || !Number.isInteger(number('tile-width')) || number('tile-width') < 1 || !Number.isInteger(number('tile-height')) || number('tile-height') < 1) return status('Use positive integer map and tile dimensions (up to one million cells).', true);
@@ -294,14 +356,66 @@ $('add-tile').onclick = () => { if (!data) return; const sprite = $('frames').va
   if (asset.frame.pivot.x !== 0 || asset.frame.pivot.y !== 0 || asset.frame.rect.width * asset.scale !== data.tileWidth || asset.frame.rect.height * asset.scale !== data.tileHeight) return status('Tile frame needs top-left pivot and a rendered size matching this map tile.', true);
   const id = prompt('Stable tile ID:'); if (!id) return; if (!validId(id) || data.palette.some(item => item.id === id)) return status('Choose a unique lowercase tile ID.', true);
   snapshot(); data.palette.push({ id, sprite, solid: false }); tileIndex = data.palette.length - 1; sync(); changed(); };
-$('remove-tile').onclick = () => { const tile = currentTile(); if (!tile) return; snapshot(); for (const layer of data.layers) layer.data = layer.data.map(id => id === tile.id ? null : id); data.palette.splice(tileIndex, 1); tileIndex = data.palette.length ? 0 : -1; sync(); changed(); };
+$('remove-tile').onclick = () => { const tile = currentTile(); if (!tile) return;
+  if ((data.terrainRules ?? []).some(rule => Object.values(rule.variants).includes(tile.id))) return status(`Remove terrain rules using ${tile.id} before deleting it.`, true);
+  snapshot(); for (const layer of data.layers) layer.data = layer.data.map(id => id === tile.id ? null : id); data.palette.splice(tileIndex, 1); tileIndex = data.palette.length ? 0 : -1; sync(); changed(); };
 for (const id of ['solid','frames']) $(id).onchange = () => { const tile = currentTile(); if (!tile) return; snapshot(); tile.solid = $('solid').checked; tile.sprite = $('frames').value; sync(); changed(); };
-for (const id of ['paint','erase','fill','height-brush','stamp']) $(id).onclick = () => { mode = id; for (const key of ['paint','erase','fill','height-brush','stamp']) $(key).classList.toggle('active', key === id); };
+for (const id of ['paint','erase','fill','height-brush','stamp','terrain-brush']) $(id).onclick = () => { mode = id; for (const key of ['paint','erase','fill','height-brush','stamp','terrain-brush']) $(key).classList.toggle('active', key === id); };
 $('undo').onclick = () => { if (!history.length || !data) return; future.push(structuredClone(data)); data = history.pop(); layerIndex = Math.min(layerIndex, data.layers.length - 1); tileIndex = Math.min(tileIndex, data.palette.length - 1); sync(); changed(); };
 $('redo').onclick = () => { if (!future.length || !data) return; history.push(structuredClone(data)); data = future.pop(); sync(); changed(); };
 $('undo-stamp').onclick = () => { if (!sceneHistory.length || !stagedScene) return; sceneFuture.push(structuredClone(stagedScene)); stagedScene = sceneHistory.pop(); sceneChanged(); };
 $('redo-stamp').onclick = () => { if (!sceneFuture.length || !stagedScene) return; sceneHistory.push(structuredClone(stagedScene)); stagedScene = sceneFuture.pop(); sceneChanged(); };
 $('zoom').oninput = draw;
+$('terrain-rules').onchange = syncTerrain;
+$('add-terrain').onclick = () => { try {
+  if (!data?.palette.length) throw new Error('Add a palette tile before creating terrain rules.');
+  const ruleId = prompt('Stable terrain rule ID (lowercase):'); if (ruleId === null) return;
+  if (!validId(ruleId) || (data.terrainRules ?? []).some(rule => rule.id === ruleId)) throw new Error('Choose a unique lowercase terrain rule ID.');
+  const base = $('terrain-base').value;
+  if (!data.palette.some(tile => tile.id === base)) throw new Error('Choose a base palette tile.');
+  const candidate = structuredClone(data); candidate.terrainRules ??= [];
+  candidate.terrainRules.push({ id: ruleId, variants: Object.fromEntries(Array.from({ length: 16 }, (_, mask) => [String(mask), base])) });
+  validateTerrainRules(candidate); snapshot(); data = candidate; sync(); $('terrain-rules').value = ruleId; syncTerrain(); changed();
+} catch (error) { handle(error); } };
+$('remove-terrain').onclick = () => { if (!data) return; const selected = $('terrain-rules').value;
+  if (!(data.terrainRules ?? []).some(rule => rule.id === selected)) return;
+  snapshot(); data.terrainRules = data.terrainRules.filter(rule => rule.id !== selected); sync(); changed();
+};
+$('import-file').onchange = () => renderExternalMapping().catch(handle);
+$('import-format').onchange = () => renderExternalMapping().catch(handle);
+function externalMapping() {
+  const mapping = Object.fromEntries([...$('import-ids').querySelectorAll('select[data-source-tile]')].map(select => [select.dataset.sourceTile, select.value]));
+  const override = $('import-mapping').value.trim(); if (override) {
+    const extra = JSON.parse(override); if (!extra || typeof extra !== 'object' || Array.isArray(extra)) throw new Error('Advanced mapping must be a JSON object.');
+    Object.assign(mapping, extra);
+  }
+  return mapping;
+}
+$('import-map').onclick = async () => { try {
+  if (!project || !data) throw new Error('Open a managed map with palette tiles first.');
+  const file = $('import-file').files?.[0]; if (!file) throw new Error('Choose a TMJ or LDtk JSON file.');
+  const raw = await file.text(); let source;
+  try { source = JSON.parse(raw); } catch (error) { throw new Error(`Source JSON is invalid: ${error.message}`); }
+  const mapping = externalMapping();
+  const format = $('import-format').value;
+  const result = format === 'tiled' ? importTiledMap(data, source, mapping) : importLDtkMap(data, source, mapping);
+  validateTerrainRules(result.map);
+  const backup = URL.createObjectURL(new Blob([raw], { type: 'application/json' }));
+  const link = document.createElement('a'); link.href = backup; link.download = `${data.id}.original.${format === 'tiled' ? 'tmj' : 'ldtk.json'}`;
+  link.click(); setTimeout(() => URL.revokeObjectURL(backup), 1000);
+  snapshot(); data = result.map; layerIndex = 0; tileIndex = data.palette.length ? 0 : -1;
+  stagedScene = null; sceneDirty = false; sceneHistory = []; sceneFuture = [];
+  sync(); changed(); status(`Staged ${format.toUpperCase()} map; original source downloaded. ${result.warnings.join(' ') || 'Save Map to apply the checked import.'}`);
+} catch (error) { handle(error); } };
+$('roundtrip-map').onclick = async () => { try {
+  if (!data) throw new Error('Open a managed map before exporting edited source.');
+  const file = $('import-file').files?.[0]; if (!file) throw new Error('Select the original TMJ or LDtk JSON source for round-trip export.');
+  const source = JSON.parse(await file.text()), mapping = externalMapping();
+  const format = $('import-format').value;
+  const result = format === 'tiled' ? roundTripTiledMap(data, source, mapping) : roundTripLDtkMap(data, source, mapping);
+  download(result, `${data.id}.edited.${format === 'tiled' ? 'tmj' : 'ldtk.json'}`);
+  status(`Exported edited ${format.toUpperCase()} source. Review source-only layers before using it in ${format === 'tiled' ? 'Tiled' : 'LDtk'}.`);
+} catch (error) { handle(error); } };
 canvas.onpointerdown = event => { if (!data) return; if (event.shiftKey) { const p = point(event); drag = { pan: true, x: p.px, y: p.py, start: { ...pan } }; }
   else { if (mode !== 'stamp') snapshot(); drag = { pan: false, lastCell: null }; try { paint(event); } catch (error) { handle(error); } } canvas.setPointerCapture(event.pointerId); };
 canvas.onpointermove = event => { showCoordinates(event); if (!drag) return; if (drag.pan) { const p = point(event), zoom = number('zoom'); pan.x = drag.start.x + (p.px - drag.x) / zoom; pan.y = drag.start.y + (p.py - drag.y) / zoom; draw(); }

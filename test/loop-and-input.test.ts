@@ -1,6 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, GameKeyEvent, GameMouseEvent, SystemPerformance } from '../src';
+import { Game, GameKeyEvent, GameMouseEvent, SystemPerformance, InputManager } from '../src';
+
+test('InputManager reports bound action state and edges for editor diagnostics', () => {
+  const input = new InputManager();
+  input.bindAction('jump', ['Space']);
+  input.bindAction('pause', ['Escape']);
+  input.update();
+  assert.deepEqual(input.getActionStates(), [
+    { action: 'jump', pressed: false, justPressed: false, justReleased: false },
+    { action: 'pause', pressed: false, justPressed: false, justReleased: false },
+  ]);
+  input.setKeyState('Space', true);
+  input.update();
+  assert.deepEqual(input.getActionStates()[0], { action: 'jump', pressed: true, justPressed: true, justReleased: false });
+  input.update();
+  assert.equal(input.getActionStates()[0].justPressed, false);
+  input.setKeyState('Space', false);
+  input.update();
+  assert.deepEqual(input.getActionStates()[0], { action: 'jump', pressed: false, justPressed: false, justReleased: true });
+});
 
 class StepGame extends Game {
   updates: number[] = [];

@@ -1,3 +1,10 @@
+/** Inclusive frame-index window for a named animation cue. */
+export interface AnimationEventWindow {
+  id: string;
+  startFrame: number;
+  endFrame: number;
+}
+
 /** Definition of a frame-based sprite animation clip. */
 export interface AnimationClip {
   /** Unique clip identifier (e.g. `'idle'`, `'walk'`, `'attack'`). */
@@ -8,6 +15,10 @@ export interface AnimationClip {
   fps: number;
   /** Whether the clip loops after reaching the last frame (default `true`). */
   loop?: boolean;
+  /** Additional named directions; `frames` remains the default direction. */
+  directions?: Record<string, string[]>;
+  /** Cues active across inclusive frame windows; each fires on entering its start frame. */
+  events?: AnimationEventWindow[];
 }
 
 /** Deterministic frame-based sprite animation state machine. */
@@ -17,9 +28,12 @@ export class AnimationPlayer {
   private _frameIndex = 0;
   private _elapsed = 0;
   private _isPlaying = false;
+  private _direction = 'default';
 
   /** Optional callback invoked when a non-looping clip finishes its final frame. */
   onComplete?: (clipId: string) => void;
+  /** Invoked when playback enters an event's start frame, including restart and loop entry. */
+  onEvent?: (clipId: string, event: AnimationEventWindow, direction: string) => void;
 
   /**
    * Registers an `AnimationClip`.
@@ -30,11 +44,20 @@ export class AnimationPlayer {
     if (this._clips[clip.id]) {
       throw new Error(`Animation clip '${clip.id}' is already registered.`);
     }
-    if (!clip.frames.length) {
+    if (!clip.frames.length || clip.directions && Object.values(clip.directions).some(frames => !frames.length)) {
       throw new Error(`Animation clip '${clip.id}' must contain at least one frame.`);
     }
-    if (clip.fps <= 0) {
+    if (!Number.isFinite(clip.fps) || clip.fps <= 0) {
       throw new Error(`Animation clip '${clip.id}' fps must be greater than 0.`);
+    }
+    for (const [direction, frames] of Object.entries(clip.directions ?? {})) {
+      if (!/^[a-z][a-z0-9-]*$/.test(direction) || direction === 'default' || !Array.isArray(frames) || !frames.length) throw new Error(`Animation clip '${clip.id}' has invalid direction '${direction}'.`);
+    }
+    const lengths = [clip.frames.length, ...Object.values(clip.directions ?? {}).map(frames => frames.length)];
+    const eventIds = new Set<string>();
+    for (const event of clip.events ?? []) {
+      if (!/^[a-z][a-z0-9-]*$/.test(event.id) || eventIds.has(event.id) || !Number.isInteger(event.startFrame) || !Number.isInteger(event.endFrame) || event.startFrame < 0 || event.endFrame < event.startFrame || lengths.some(length => event.endFrame >= length)) throw new Error(`Animation clip '${clip.id}' has invalid event window '${event.id}'.`);
+      eventIds.add(event.id);
     }
     this._clips[clip.id] = { loop: true, ...clip };
   }
@@ -45,16 +68,26 @@ export class AnimationPlayer {
    * @param restart - If true, resets to frame `0` even if `id` is already active.
    * @throws Error if `id` is not registered.
    */
-  play(id: string, restart = false) {
+  play(id: string, restart = false, direction = 'default') {
     if (!this._clips[id]) {
       throw new Error(`Animation clip '${id}' does not exist.`);
     }
-    if (this._currentClipId !== id || restart) {
+    if (direction !== 'default' && !this._clips[id].directions?.[direction]) throw new Error(`Animation clip '${id}' has no direction '${direction}'.`);
+    if (this._currentClipId !== id || restart || this._direction !== direction) {
       this._currentClipId = id;
+      this._direction = direction;
       this._frameIndex = 0;
       this._elapsed = 0;
+      this._isPlaying = true;
+      this.emitFrameEvents();
     }
     this._isPlaying = true;
+  }
+
+  /** Switches the active clip to a named direction and restarts at its first frame. */
+  setDirection(direction: string): void {
+    if (!this._currentClipId) throw new Error('Play a clip before selecting a direction.');
+    this.play(this._currentClipId, true, direction);
   }
 
   /** Pauses playback while preserving the current clip and frame index. */
@@ -72,12 +105,20 @@ export class AnimationPlayer {
     return this._frameIndex;
   }
 
+  get CurrentDirection(): string { return this._direction; }
+
+  /** Event windows containing the current frame, even when playback is paused. */
+  get ActiveEvents(): readonly AnimationEventWindow[] {
+    if (!this._currentClipId) return [];
+    return (this._clips[this._currentClipId].events ?? []).filter(event => this._frameIndex >= event.startFrame && this._frameIndex <= event.endFrame);
+  }
+
   /** Sprite ID of the active frame, or `null` if no clip is active. */
   get CurrentFrame(): string | null {
     if (!this._currentClipId) {
       return null;
     }
-    return this._clips[this._currentClipId].frames[this._frameIndex] ?? null;
+    return this.activeFrames(this._clips[this._currentClipId])[this._frameIndex] ?? null;
   }
 
   /** True while the player is actively advancing frames. */
@@ -94,15 +135,18 @@ export class AnimationPlayer {
       return;
     }
     const clip = this._clips[this._currentClipId];
+    const frames = this.activeFrames(clip);
     const frameDuration = 1 / clip.fps;
     this._elapsed += timeDelta;
 
     while (this._elapsed >= frameDuration) {
       this._elapsed -= frameDuration;
-      if (this._frameIndex + 1 < clip.frames.length) {
+      if (this._frameIndex + 1 < frames.length) {
         this._frameIndex += 1;
+        this.emitFrameEvents();
       } else if (clip.loop !== false) {
         this._frameIndex = 0;
+        this.emitFrameEvents();
       } else {
         this._isPlaying = false;
         this._elapsed = 0;
@@ -110,6 +154,14 @@ export class AnimationPlayer {
         break;
       }
     }
+  }
+
+  private activeFrames(clip: AnimationClip): string[] { return this._direction === 'default' ? clip.frames : clip.directions![this._direction]; }
+
+  private emitFrameEvents(): void {
+    if (!this._currentClipId) return;
+    const clip = this._clips[this._currentClipId];
+    for (const event of clip.events ?? []) if (event.startFrame === this._frameIndex) this.onEvent?.(clip.id, event, this._direction);
   }
 }
 

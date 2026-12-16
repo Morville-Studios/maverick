@@ -527,6 +527,8 @@ export interface NineSliceConfig {
   image: HTMLImageElement;
   /** Border inset in source/destination pixels. */
   border: number;
+  /** Optional atlas frame within the image. */
+  source?: { x: number; y: number; width: number; height: number };
 }
 
 /** Draws a nine-slice stretched panel without distorting corners. */
@@ -536,8 +538,10 @@ export function drawNineSlice(
   bounds: UIRect
 ) {
   const { image, border } = slice;
-  const sw = image.width;
-  const sh = image.height;
+  const sx = slice.source?.x ?? 0;
+  const sy = slice.source?.y ?? 0;
+  const sw = slice.source?.width ?? image.width;
+  const sh = slice.source?.height ?? image.height;
   const b = Math.max(1, Math.min(border, Math.floor(sw / 2), Math.floor(sh / 2)));
   const db = Math.min(b, Math.floor(bounds.width / 2), Math.floor(bounds.height / 2));
   const midSW = Math.max(0, sw - b * 2);
@@ -547,22 +551,22 @@ export function drawNineSlice(
   const { x, y, width, height } = bounds;
 
   // Corners
-  ctx.drawImage(image, 0, 0, b, b, x, y, db, db);
-  ctx.drawImage(image, sw - b, 0, b, b, x + width - db, y, db, db);
-  ctx.drawImage(image, 0, sh - b, b, b, x, y + height - db, db, db);
-  ctx.drawImage(image, sw - b, sh - b, b, b, x + width - db, y + height - db, db, db);
+  ctx.drawImage(image, sx, sy, b, b, x, y, db, db);
+  ctx.drawImage(image, sx + sw - b, sy, b, b, x + width - db, y, db, db);
+  ctx.drawImage(image, sx, sy + sh - b, b, b, x, y + height - db, db, db);
+  ctx.drawImage(image, sx + sw - b, sy + sh - b, b, b, x + width - db, y + height - db, db, db);
   // Edges
   if (midDW > 0) {
-    ctx.drawImage(image, b, 0, midSW, b, x + db, y, midDW, db);
-    ctx.drawImage(image, b, sh - b, midSW, b, x + db, y + height - db, midDW, db);
+    ctx.drawImage(image, sx + b, sy, midSW, b, x + db, y, midDW, db);
+    ctx.drawImage(image, sx + b, sy + sh - b, midSW, b, x + db, y + height - db, midDW, db);
   }
   if (midDH > 0) {
-    ctx.drawImage(image, 0, b, b, midSH, x, y + db, db, midDH);
-    ctx.drawImage(image, sw - b, b, b, midSH, x + width - db, y + db, db, midDH);
+    ctx.drawImage(image, sx, sy + b, b, midSH, x, y + db, db, midDH);
+    ctx.drawImage(image, sx + sw - b, sy + b, b, midSH, x + width - db, y + db, db, midDH);
   }
   // Center
   if (midDW > 0 && midDH > 0) {
-    ctx.drawImage(image, b, b, midSW, midSH, x + db, y + db, midDW, midDH);
+    ctx.drawImage(image, sx + b, sy + b, midSW, midSH, x + db, y + db, midDW, midDH);
   }
 }
 

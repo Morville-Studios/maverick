@@ -109,6 +109,10 @@ function validateManagedSound(root, item, options) {
   const data = parseManagedJson(root, item, options), bytes = candidateBytes(root, item.asset, options);
   if (!data || !bytes) return null;
   if (data.schemaVersion !== 1 || data.id !== item.id || !['sfx', 'music'].includes(data.role) || !Number.isFinite(data.volume) || data.volume < 0 || data.volume > 1 || typeof data.loop !== 'boolean') fail(`${label}: invalid cue metadata in ${item.data}`);
+  if (data.bus !== undefined && (data.role !== 'sfx' || typeof data.bus !== 'string' || !/^[a-z][a-z0-9-]*$/.test(data.bus) || data.bus === 'master')) fail(`${label}: invalid SFX bus`);
+  if (data.crossfadeSeconds !== undefined && (data.role !== 'music' || !Number.isFinite(data.crossfadeSeconds) || data.crossfadeSeconds < 0 || data.crossfadeSeconds > 30)) fail(`${label}: invalid music crossfade`);
+  const spatial = data.spatial;
+  if (spatial !== undefined && (data.role !== 'sfx' || !spatial || !spatial.source || !Number.isFinite(spatial.source.x) || !Number.isFinite(spatial.source.y) || !Number.isFinite(spatial.maxDistance) || spatial.maxDistance <= 0 || spatial.panRange !== undefined && (!Number.isFinite(spatial.panRange) || spatial.panRange <= 0))) fail(`${label}: invalid spatial source`);
   validatePcmWav(bytes, `${label}:${item.asset}`);
   return data;
 }
@@ -137,7 +141,7 @@ function validateManagedFont(root, item, options) {
   return data;
 }
 
-function validateManagedUI(root, item, options, fontIds) {
+function validateManagedUI(root, item, options, fontIds, sheetData) {
   const label = `ui:${item.id}`;
   if (!item.data || item.script || item.asset || !item.data.endsWith('.ui.json')) fail(`${label}: managed UI requires a .ui.json data file only`);
   const data = parseManagedJson(root, item, options);
@@ -145,8 +149,8 @@ function validateManagedUI(root, item, options, fontIds) {
   if (data.schemaVersion !== 1 || data.id !== item.id || !Array.isArray(data.nodes) || !data.nodes.length) fail(`${label}: invalid layout identity or nodes in ${item.data}`);
   if (data.referenceSize !== undefined && (!data.referenceSize || ![data.referenceSize.width, data.referenceSize.height].every(Number.isFinite) || data.referenceSize.width <= 0 || data.referenceSize.height <= 0)) fail(`${label}: invalid referenceSize`);
   const ids = new Set();
-  const kinds = new Set(['panel', 'label', 'button', 'progress', 'slider', 'checkbox', 'text-input']);
-  const interactive = new Set(['button', 'slider', 'checkbox', 'text-input']);
+  const kinds = new Set(['panel', 'label', 'button', 'progress', 'slider', 'checkbox', 'text-input', 'scroll', 'dialog']);
+  const interactive = new Set(['button', 'slider', 'checkbox', 'text-input', 'scroll', 'dialog']);
   for (const node of data.nodes) {
     const at = `${label}:${String(node?.id)}`;
     if (!node || typeof node.id !== 'string' || !/^[a-z][a-z0-9-]*$/.test(node.id) || ids.has(node.id) || !kinds.has(node.type)) fail(`${at}: invalid or duplicate widget ID/type in ${item.data}`);
@@ -168,15 +172,33 @@ function validateManagedUI(root, item, options, fontIds) {
     if (node.variableBinding !== undefined && (node.type !== 'label' || typeof node.variableBinding !== 'string' || !/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(node.variableBinding) || node.text === undefined)) fail(`${at}: invalid visual variable binding`);
     if (node.textKey !== undefined && (typeof node.textKey !== 'string' || !/^[a-z][a-z0-9.-]*$/.test(node.textKey))) fail(`${at}: invalid localization key`);
     if (node.text !== undefined && node.textKey !== undefined) fail(`${at}: use text or textKey, not both`);
-    if (node.fontId !== undefined && (typeof node.fontId !== 'string' || !fontIds.has(node.fontId) || !['label', 'button'].includes(node.type))) fail(`${at}: unknown font ${String(node.fontId)}`);
+    if (node.fontId !== undefined && (typeof node.fontId !== 'string' || !fontIds.has(node.fontId) || !['label', 'button', 'dialog'].includes(node.type))) fail(`${at}: unknown font ${String(node.fontId)}`);
     if (node.color !== undefined && (typeof node.color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(node.color) || !['panel', 'progress'].includes(node.type))) fail(`${at}: invalid color`);
-    if (interactive.has(node.type) && (typeof node.command !== 'string' || !/^[a-z][a-z0-9-]*$/.test(node.command))) fail(`${at}: interactive widget requires a command ID`);
-    if (!interactive.has(node.type) && node.command !== undefined) fail(`${at}: command is not supported`);
-    if (['label', 'button'].includes(node.type) && node.text === undefined && node.textKey === undefined) fail(`${at}: text or textKey is required`);
+    if (['button', 'slider', 'checkbox', 'text-input'].includes(node.type) && (typeof node.command !== 'string' || !/^[a-z][a-z0-9-]*$/.test(node.command))) fail(`${at}: interactive widget requires a command ID`);
+    if (!['button', 'slider', 'checkbox', 'text-input', 'dialog'].includes(node.type) && node.command !== undefined) fail(`${at}: command is not supported`);
+    if (node.type === 'dialog' && node.command !== undefined && (typeof node.command !== 'string' || !/^[a-z][a-z0-9-]*$/.test(node.command))) fail(`${at}: invalid dialog command`);
+    if (['label', 'button', 'dialog'].includes(node.type) && node.text === undefined && node.textKey === undefined) fail(`${at}: text or textKey is required`);
     if (node.type === 'slider' && ((node.min !== undefined && !Number.isFinite(node.min)) || (node.max !== undefined && !Number.isFinite(node.max)) || (node.step !== undefined && (!Number.isFinite(node.step) || node.step < 0)) || (node.value !== undefined && (typeof node.value !== 'number' || !Number.isFinite(node.value))) || (node.min ?? 0) >= (node.max ?? 1))) fail(`${at}: invalid slider range`);
     if (node.type === 'progress' && node.value !== undefined && (typeof node.value !== 'number' || !Number.isFinite(node.value) || node.value < 0 || node.value > 1)) fail(`${at}: progress value must be 0..1`);
     if (node.type === 'checkbox' && node.checked !== undefined && typeof node.checked !== 'boolean') fail(`${at}: invalid checked flag`);
     if (node.type === 'text-input' && ((node.value !== undefined && typeof node.value !== 'string') || (node.placeholder !== undefined && typeof node.placeholder !== 'string') || (node.maxLength !== undefined && (!Number.isInteger(node.maxLength) || node.maxLength < 1 || node.maxLength > 1024)))) fail(`${at}: invalid text input`);
+    if (node.type === 'scroll' && (!Array.isArray(node.children) || !node.children.length || node.children.some(id => typeof id !== 'string' || !/^[a-z][a-z0-9-]*$/.test(id)) || !Number.isFinite(node.contentHeight) || node.contentHeight < rect.height)) fail(`${at}: invalid scroll children or contentHeight`);
+    if (node.type !== 'scroll' && (node.children !== undefined || node.contentHeight !== undefined)) fail(`${at}: scroll fields require a scroll widget`);
+    if (node.type === 'dialog' && ((node.speaker !== undefined && typeof node.speaker !== 'string') || (node.charsPerSecond !== undefined && (!Number.isFinite(node.charsPerSecond) || node.charsPerSecond <= 0)) || !Array.isArray(node.choices) || node.choices.length > 6 || node.choices.some(choice => !choice || typeof choice.label !== 'string' || !choice.label.trim() || typeof choice.command !== 'string' || !/^[a-z][a-z0-9-]*$/.test(choice.command)) || (!node.choices.length && !node.command))) fail(`${at}: invalid dialog choices or reveal speed`);
+    if (node.type !== 'dialog' && (node.speaker !== undefined || node.charsPerSecond !== undefined || node.choices !== undefined)) fail(`${at}: dialog fields require a dialog widget`);
+    if (node.nineSlice !== undefined) {
+      if (node.type !== 'panel' || !node.nineSlice || typeof node.nineSlice.frame !== 'string' || !/^[a-z][a-z0-9-]*\/[a-z][a-z0-9-]*$/.test(node.nineSlice.frame) || !Number.isSafeInteger(node.nineSlice.border) || node.nineSlice.border < 1) fail(`${at}: invalid nine-slice metadata`);
+      const [sheet, frame] = node.nineSlice.frame.split('/');
+      const found = sheetData.get(sheet)?.frames?.find(value => value.id === frame);
+      if (sheetData.has(sheet) && (!found || node.nineSlice.border * 2 >= Math.min(found.rect.width, found.rect.height))) fail(`${at}: unknown nine-slice frame or border exceeds center`);
+      if (!sheetData.has(sheet)) fail(`${at}: unknown nine-slice sheet ${sheet}`);
+    }
+  }
+  const owners = new Set();
+  for (const node of data.nodes) if (node.type === 'scroll') for (const childId of node.children) {
+    const child = data.nodes.find(candidate => candidate.id === childId);
+    if (!child || child.type === 'scroll' || childId === node.id || owners.has(childId)) fail(`${label}:${node.id}: invalid or multiply owned scroll child ${childId}`);
+    owners.add(childId);
   }
   return data;
 }
@@ -198,7 +220,7 @@ function validateManagedSheet(root, item, options) {
     if (!frame.pivot || !Number.isFinite(frame.pivot.x) || !Number.isFinite(frame.pivot.y) || !Array.isArray(frame.regions)) fail(`${label}:${frame.id}: invalid pivot or regions`);
     const regionIds = new Set();
     for (const region of frame.regions) {
-      if (!region || typeof region.id !== 'string' || !/^[a-z][a-z0-9-]*$/.test(region.id) || regionIds.has(region.id) || !['body', 'hurt', 'hit', 'trigger', 'interaction'].includes(region.role) || !Number.isFinite(region.x) || !Number.isFinite(region.y) || !Number.isFinite(region.width) || !Number.isFinite(region.height) || region.width <= 0 || region.height <= 0 || (region.enabled !== undefined && typeof region.enabled !== 'boolean')) fail(`${label}:${frame.id}: invalid or duplicate region ${String(region?.id)}`);
+      if (!region || typeof region.id !== 'string' || !/^[a-z][a-z0-9-]*$/.test(region.id) || regionIds.has(region.id) || !['body', 'hurt', 'hit', 'trigger', 'interaction'].includes(region.role) || !Number.isFinite(region.x) || !Number.isFinite(region.y) || !Number.isFinite(region.width) || !Number.isFinite(region.height) || region.width <= 0 || region.height <= 0 || (region.enabled !== undefined && typeof region.enabled !== 'boolean') || (region.layer !== undefined && (!Number.isInteger(region.layer) || region.layer < 0 || region.layer > 0xffffffff)) || (region.mask !== undefined && (!Number.isInteger(region.mask) || region.mask < 0 || region.mask > 0xffffffff))) fail(`${label}:${frame.id}: invalid or duplicate region ${String(region?.id)}`);
       regionIds.add(region.id);
     }
   }
@@ -239,6 +261,22 @@ function validateManagedMap(root, item, options, sheetData) {
         const frame = managed.frames.find(frame => frame.id === tile.sprite.slice(separator + 1));
         if (!frame) fail(`${label}: palette tile ${tile.id} references missing frame ${tile.sprite}`);
         if (frame.pivot.x !== 0 || frame.pivot.y !== 0 || frame.rect.width * managed.renderScale !== data.tileWidth || frame.rect.height * managed.renderScale !== data.tileHeight) fail(`${label}: palette tile ${tile.id} must use a top-left pivot and match tile image size`);
+      }
+    }
+  }
+  if (data.terrainRules !== undefined) {
+    if (!Array.isArray(data.terrainRules)) fail(`${label}: terrainRules must be a list`);
+    const names = new Set(), owners = new Map();
+    for (const rule of data.terrainRules) {
+      if (!validId(rule?.id) || names.has(rule.id)) fail(`${label}: invalid or duplicate terrain rule ${String(rule?.id)}`);
+      names.add(rule.id);
+      if (!rule.variants || typeof rule.variants !== 'object' || Array.isArray(rule.variants) || Object.keys(rule.variants).length !== 16) fail(`${label}: terrain ${rule.id} requires all 16 neighbor masks`);
+      for (let mask = 0; mask < 16; mask++) {
+        const tile = rule.variants[String(mask)];
+        if (!palette.has(tile)) fail(`${label}: terrain ${rule.id} mask ${mask} references an unknown palette tile`);
+        const previous = owners.get(tile);
+        if (previous && previous !== rule.id) fail(`${label}: terrain palette tile ${tile} belongs to both ${previous} and ${rule.id}`);
+        owners.set(tile, rule.id);
       }
     }
   }
@@ -288,7 +326,7 @@ function validateManagedBehavior(root, item, options) {
   const valueType = value => typeof value === 'number' && Number.isFinite(value) ? 'number' :
     typeof value === 'string' ? 'string' : typeof value === 'boolean' ? 'boolean' : null;
   if (data.schemaVersion !== 1 || data.id !== item.id || !Array.isArray(data.variables) || !Array.isArray(data.rules) || !Array.isArray(data.requiredExtensions)) fail(`${label}: invalid behavior program in ${item.data}`);
-  const variables = new Map(), extensions = new Map(), rules = new Set(), edges = new Map(), timers = new Set();
+  const variables = new Map(), extensions = new Map(), rules = new Set(), edges = new Map(), timers = new Set(), timelines = new Set();
   for (const variable of data.variables) {
     if (!stable(variable?.id) || variables.has(variable.id) || !['string', 'number', 'boolean'].includes(variable.type) ||
         !['scene', 'save'].includes(variable.scope) || valueType(variable.initial) !== variable.type) fail(`${label}: invalid or duplicate variable ${String(variable?.id)}`);
@@ -299,6 +337,27 @@ function validateManagedBehavior(root, item, options) {
     for (const [name, type] of Object.entries(extension.parameters)) if (!stable(name) || !['string', 'number', 'boolean'].includes(type)) fail(`${label}: invalid extension parameter ${extension.id}.${name}`);
     extensions.set(extension.id, extension.parameters);
   }
+  if (data.timelines !== undefined && !Array.isArray(data.timelines)) fail(`${label}: timelines must be an array`);
+  for (const timeline of data.timelines ?? []) {
+    if (!stable(timeline?.id) || timelines.has(timeline.id) || !Number.isFinite(timeline.duration) || timeline.duration <= 0 || timeline.duration > 3600 ||
+        typeof timeline.loop !== 'boolean' || !Array.isArray(timeline.tracks) || !Array.isArray(timeline.cues) ||
+        !timeline.tracks.length && !timeline.cues.length || timeline.tracks.length > 64 || timeline.cues.length > 128) fail(`${label}: invalid timeline ${String(timeline?.id)}`);
+    timelines.add(timeline.id);
+    const targets = new Set();
+    for (const track of timeline.tracks) {
+      const key = `${track?.object}/${track?.property}`;
+      if (!stable(track?.object) || !['x', 'y', 'alpha', 'rotation', 'scale'].includes(track.property) || targets.has(key) ||
+          !Array.isArray(track.keyframes) || !track.keyframes.length || track.keyframes.length > 128) fail(`${label}/${timeline.id}: invalid or duplicate track ${key}`);
+      targets.add(key);
+      let previous = -1;
+      for (const frame of track.keyframes) {
+        if (!Number.isFinite(frame?.time) || !Number.isFinite(frame?.value) || frame.time < 0 || frame.time > timeline.duration || frame.time <= previous ||
+            previous < 0 && frame.time !== 0 || track.property === 'alpha' && (frame.value < 0 || frame.value > 1) || track.property === 'scale' && frame.value <= 0) fail(`${label}/${timeline.id}: invalid keyframe for ${key}`);
+        previous = frame.time;
+      }
+    }
+    for (const cue of timeline.cues) if (!Number.isFinite(cue?.time) || cue.time < 0 || cue.time > timeline.duration || !stable(cue.signal)) fail(`${label}/${timeline.id}: invalid cue`);
+  }
   for (const rule of data.rules) if (rule?.event?.kind === 'timer') {
     const event = rule.event;
     if (!stable(event.id) || timers.has(event.id) || !Number.isFinite(event.seconds) || event.seconds <= 0 ||
@@ -306,7 +365,7 @@ function validateManagedBehavior(root, item, options) {
     timers.add(event.id);
   }
   for (const rule of data.rules) {
-    if (!stable(rule?.id) || rules.has(rule.id) || !rule.event || !['enter', 'tick', 'signal', 'input', 'contact', 'timer'].includes(rule.event.kind) ||
+    if (!stable(rule?.id) || rules.has(rule.id) || !rule.event || !['enter', 'exit', 'tick', 'signal', 'input', 'contact', 'timer'].includes(rule.event.kind) ||
         (rule.event.kind === 'signal' && !stable(rule.event.id)) ||
         (rule.event.kind === 'input' && (!stable(rule.event.action) || !['pressed', 'just-pressed', 'just-released'].includes(rule.event.phase))) ||
         (rule.event.kind === 'contact' && (!stable(rule.event.left) || !stable(rule.event.right) || rule.event.left === rule.event.right ||
@@ -332,7 +391,17 @@ function validateManagedBehavior(root, item, options) {
         }
       } else if (action?.kind === 'move-object') {
         if (!stable(action.object) || !Number.isFinite(action.vx) || !Number.isFinite(action.vy)) fail(`${label}/${rule.id}: invalid move-object action`);
+      } else if (action?.kind === 'move-grid-object') {
+        if (!stable(action.object) || !Number.isSafeInteger(action.dc) || !Number.isSafeInteger(action.dr) ||
+            Math.abs(action.dc) + Math.abs(action.dr) !== 1) fail(`${label}/${rule.id}: invalid move-grid-object action`);
+      } else if (action?.kind === 'interact-grid') {
+        if (!stable(action.actor) || !stable(action.target) || !stable(action.signal)) fail(`${label}/${rule.id}: invalid interact-grid action`);
+        if (rule.event.kind === 'signal') {
+          const targets = edges.get(rule.event.id) ?? new Set();
+          targets.add(action.signal); edges.set(rule.event.id, targets);
+        }
       } else if (action?.kind === 'switch-scene') {
+        if (rule.event.kind === 'exit') fail(`${label}/${rule.id}: exit cannot switch scenes`);
         if (!stable(action.scene)) fail(`${label}/${rule.id}: invalid switch-scene action`);
       } else if (action?.kind === 'play-sound') {
         if (!stable(action.sound)) fail(`${label}/${rule.id}: invalid play-sound action`);
@@ -350,6 +419,8 @@ function validateManagedBehavior(root, item, options) {
         if (!stable(action.timer) || !timers.has(action.timer)) fail(`${label}/${rule.id}: invalid stop-timer action`);
       } else if (action?.kind === 'save-state' || action?.kind === 'load-state') {
         if (!stable(action.slot)) fail(`${label}/${rule.id}: invalid save slot`);
+      } else if (action?.kind === 'play-timeline' || action?.kind === 'stop-timeline') {
+        if (!stable(action.timeline) || !timelines.has(action.timeline) || action.kind === 'play-timeline' && action.restart !== undefined && typeof action.restart !== 'boolean') fail(`${label}/${rule.id}: unknown or invalid timeline ${String(action.timeline)}`);
       } else if (action?.kind === 'extension') {
         const parameters = extensions.get(action.id);
         if (!parameters || !action.args || typeof action.args !== 'object' || Array.isArray(action.args) ||
@@ -457,7 +528,7 @@ function renderGeneratedV2(index) {
     sheets.forEach((item, i) => lines.push(`    case ${JSON.stringify(item.id)}: return sheetData${i} as unknown as FrameSheet;`));
     lines.push('    default: throw new Error(`Unknown managed sheet: ${id}`);', '  }', '}', '');
     lines.push('export function getManagedClip(id: string): AnimationClip {', '  switch (id) {');
-    clips.forEach((item, i) => lines.push(`    case ${JSON.stringify(item.id)}: return { id: ${JSON.stringify(item.id)}, frames: clipData${i}.frames.map(frame => clipData${i}.sheet + '/' + frame), fps: clipData${i}.fps, loop: (clipData${i} as { loop?: boolean }).loop ?? true };`));
+    clips.forEach((item, i) => lines.push(`    case ${JSON.stringify(item.id)}: { const data = clipData${i} as unknown as { sheet: string; frames: string[]; fps: number; loop?: boolean; directions?: Record<string, string[]>; events?: { id: string; startFrame: number; endFrame: number }[] }; return { id: ${JSON.stringify(item.id)}, frames: data.frames.map(frame => data.sheet + '/' + frame), fps: data.fps, loop: data.loop ?? true, directions: data.directions ? Object.fromEntries(Object.entries(data.directions).map(([direction, frames]) => [direction, frames.map(frame => data.sheet + '/' + frame)])) : undefined, events: data.events }; }`));
     lines.push('    default: throw new Error(`Unknown managed clip: ${id}`);', '  }', '}', '');
   }
   if (maps.length) {
@@ -478,8 +549,9 @@ function renderGeneratedV2(index) {
   }
   if (sounds.length) {
     lines.push('const ownedSounds = new WeakMap<Game, Map<string, object>>();', '');
-    lines.push("export function getManagedSound(id: string): { id: string; role: 'sfx' | 'music'; volume: number; loop: boolean } {", '  switch (id) {');
-    sounds.forEach((item, i) => lines.push(`    case ${JSON.stringify(item.id)}: return soundData${i} as { id: string; role: 'sfx' | 'music'; volume: number; loop: boolean };`));
+    lines.push("export type ManagedSoundCue = { id: string; role: 'sfx' | 'music'; volume: number; loop: boolean; bus?: string; crossfadeSeconds?: number; spatial?: { source: { x: number; y: number }; maxDistance: number; panRange?: number } };", '');
+    lines.push('export function getManagedSound(id: string): ManagedSoundCue {', '  switch (id) {');
+    sounds.forEach((item, i) => lines.push(`    case ${JSON.stringify(item.id)}: return soundData${i} as ManagedSoundCue;`));
     lines.push('    default: throw new Error(`Unknown managed sound: ${id}`);', '  }', '}', '');
   }
   if (fonts.length) {
@@ -526,7 +598,12 @@ function renderGeneratedV2(index) {
         : `    const scene = new Scene(game.Logger, { id: ${id} });`,
       `    if (scene.Id !== ${id}) throw new Error(${JSON.stringify(`Scene ID mismatch for ${item.id}: `)} + scene.Id);`);
     if (item.mapId) lines.push(`    if (scene.Map) throw new Error(${JSON.stringify(`Scene ${item.id} already owns a map; remove its scripted map before attaching the managed map.`)});`, `    scene.setMap(new ManagedTileMap(getManagedMapData(${JSON.stringify(item.mapId)})));`);
-    const soundHost = sounds.length ? `id => { const cue = getManagedSound(id); const pending = cue.role === 'music' ? game.Sounds.playMusic(id, { volume: cue.volume, loop: cue.loop }) : game.Sounds.play(id, { volume: cue.volume, loop: cue.loop }); void pending.catch(error => game.Logger.warn(\`Visual sound \${id}: \${String(error)}\`)); }` : 'undefined';
+    const soundHost = sounds.length ? `id => { const cue = getManagedSound(id); const pending = game.Sounds.preload(id).then(() => cue.role === 'music'
+      ? cue.crossfadeSeconds ? game.Sounds.crossfadeMusic(id, cue.crossfadeSeconds, { volume: cue.volume, loop: cue.loop }) : game.Sounds.playMusic(id, { volume: cue.volume, loop: cue.loop })
+      : cue.spatial ? game.Sounds.playSpatial(id, cue.spatial.source, scene.Camera ? { x: scene.Camera.x, y: scene.Camera.y } : { x: (game.Viewport.Config.width ?? 360) / 2, y: (game.Viewport.Config.height ?? 270) / 2 },
+          { volume: cue.volume, loop: cue.loop, bus: cue.bus ?? 'sfx', maxDistance: cue.spatial.maxDistance, panRange: cue.spatial.panRange })
+        : game.Sounds.play(id, { volume: cue.volume, loop: cue.loop, bus: cue.bus ?? 'sfx' }));
+      void pending.catch(error => game.Logger.warn(\`Visual sound \${id}: \${String(error)}\`)); }` : 'undefined';
     const frameHost = `[${sheets.map(sheet => `getManagedSheet(${JSON.stringify(sheet.id)})`).join(', ')}]`;
     const clipHost = `[${clips.map(clip => `getManagedClip(${JSON.stringify(clip.id)})`).join(', ')}]`;
     for (const behaviorId of item.behaviorIds ?? []) {
@@ -750,7 +827,7 @@ function validateIndex(root, index, options = {}) {
         }
         const signals = new Set((item.behaviorIds ?? []).flatMap(id => (programs.get(id)?.rules ?? [])
           .filter(rule => rule.event.kind === 'signal').map(rule => rule.event.id)));
-        for (const node of layout?.nodes ?? []) if (node.command && !signals.has(node.command)) fail(`scene:${item.id}: UI command ${node.command} has no visual signal rule`);
+        for (const node of layout?.nodes ?? []) for (const command of [node.command, ...(node.choices ?? []).map(choice => choice.command)]) if (command && !signals.has(command)) fail(`scene:${item.id}: UI command ${command} has no visual signal rule`);
       }
       const attachments = [
         ...(item.behaviorIds ?? []).map(id => ({ id, owner: null })),
@@ -758,9 +835,30 @@ function validateIndex(root, index, options = {}) {
       ];
       for (const { id, owner } of attachments) {
         if (!behaviorIds.has(id)) fail(`scene:${item.id}${owner ? `/object:${owner}` : ''}: unknown behavior ${id}`);
+        for (const timeline of programs.get(id)?.timelines ?? []) for (const track of timeline.tracks) {
+          const target = track.object === 'self' && owner ? owner : track.object;
+          if (track.object === 'self' && !owner || !sceneData?.elements?.some(element => element.name === target)) fail(`scene:${item.id}/behavior:${id}/timeline:${timeline.id}: unknown object instance ${track.object}`);
+        }
         for (const rule of programs.get(id)?.rules ?? []) for (const action of rule.actions) {
-          if (!owner && (action.kind === 'move-object' || action.kind === 'set-sprite' || action.kind === 'play-animation' || action.kind === 'set-velocity' || action.kind === 'jump-object') && action.object === 'self') fail(`scene:${item.id}/behavior:${id}: self requires an object attachment`);
+          if (!owner && (action.kind === 'move-object' || action.kind === 'move-grid-object' || action.kind === 'set-sprite' || action.kind === 'play-animation' || action.kind === 'set-velocity' || action.kind === 'jump-object') && action.object === 'self') fail(`scene:${item.id}/behavior:${id}: self requires an object attachment`);
           if (action.kind === 'move-object' && !sceneData?.elements?.some(element => element.name === (action.object === 'self' && owner ? owner : action.object))) fail(`scene:${item.id}/behavior:${id}: unknown object instance ${action.object}`);
+          if (action.kind === 'move-grid-object' || action.kind === 'interact-grid') {
+            if (!item.mapId) fail(`scene:${item.id}/behavior:${id}: grid action needs an indexed map`);
+            const names = action.kind === 'move-grid-object' ? [action.object] : [action.actor, action.target];
+            for (const name of names) {
+              if (name === 'self' && !owner) fail(`scene:${item.id}/behavior:${id}: self requires an object attachment`);
+              const resolved = name === 'self' && owner ? owner : name;
+              const element = sceneData?.elements?.find(element => element.name === resolved);
+              if (!element?.gridPlacement) fail(`scene:${item.id}/behavior:${id}: grid target ${name} needs a grid placement`);
+            }
+            if (action.kind === 'interact-grid') {
+              const targetName = action.target === 'self' && owner ? owner : action.target;
+              const target = sceneData.elements.find(element => element.name === targetName);
+              const definition = index.resources.find(resource => resource.kind === 'object' && resource.id === target.type);
+              const data = definition?.format === 'maverick-object-v1' && parseManagedJson(root, definition, options);
+              if (data && !data.footprint?.some(cell => cell.interaction)) fail(`scene:${item.id}/behavior:${id}: grid target ${action.target} has no interaction footprint`);
+            }
+          }
           if (action.kind === 'play-animation') {
             const element = sceneData?.elements?.find(element => element.name === (action.object === 'self' && owner ? owner : action.object));
             if (!element || !index.resources.some(resource => resource.kind === 'object' && resource.id === element.type && resource.visualFactory)) fail(`scene:${item.id}/behavior:${id}: animation target ${action.object} needs a visual object`);
@@ -849,7 +947,7 @@ function validateIndex(root, index, options = {}) {
   if (index.schemaVersion >= 5) for (const item of index.resources) if (item.kind === 'object' && item.format === 'maverick-object-v1') validateManagedObject(root, item, options);
   if (index.schemaVersion >= 4) {
     const fontIds = new Set(['default', ...index.resources.filter(item => item.kind === 'font' && item.format === 'maverick-font-v1').map(item => item.id)]);
-    for (const item of index.resources) if (item.kind === 'ui' && item.format === 'maverick-ui-v1') validateManagedUI(root, item, options, fontIds);
+    for (const item of index.resources) if (item.kind === 'ui' && item.format === 'maverick-ui-v1') validateManagedUI(root, item, options, fontIds, managedSheetData);
   }
   for (const item of index.resources) {
     if (item.kind === 'animation' && item.format === 'maverick-clip-v1') {
@@ -858,6 +956,19 @@ function validateIndex(root, index, options = {}) {
       if (!data) continue;
       if (data.schemaVersion !== 1 || data.id !== item.id || typeof data.sheet !== 'string' || !managedSheets.has(data.sheet) || !Array.isArray(data.frames) || data.frames.length === 0 || !Number.isFinite(data.fps) || data.fps <= 0 || (data.loop !== undefined && typeof data.loop !== 'boolean')) fail(`animation:${item.id}: invalid clip metadata or sheet reference in ${item.data}`);
       for (const frameId of data.frames) if (managedSheets.get(data.sheet) && !managedSheets.get(data.sheet).has(frameId)) fail(`animation:${item.id}: missing frame ${String(frameId)} in sheet ${data.sheet}`);
+      const directions = data.directions ?? {};
+      if (!directions || typeof directions !== 'object' || Array.isArray(directions)) fail(`animation:${item.id}: invalid directional frame sets`);
+      for (const [direction, frames] of Object.entries(directions)) {
+        if (!/^[a-z][a-z0-9-]*$/.test(direction) || direction === 'default' || !Array.isArray(frames) || frames.length === 0) fail(`animation:${item.id}: invalid direction ${direction}`);
+        for (const frameId of frames) if (managedSheets.get(data.sheet) && !managedSheets.get(data.sheet).has(frameId)) fail(`animation:${item.id}: missing frame ${String(frameId)} in direction ${direction}`);
+      }
+      if (data.events !== undefined && !Array.isArray(data.events)) fail(`animation:${item.id}: invalid event windows`);
+      const eventIds = new Set();
+      const lengths = [data.frames.length, ...Object.values(directions).map(frames => frames.length)];
+      for (const event of data.events ?? []) {
+        if (!event || typeof event.id !== 'string' || !/^[a-z][a-z0-9-]*$/.test(event.id) || eventIds.has(event.id) || !Number.isInteger(event.startFrame) || !Number.isInteger(event.endFrame) || event.startFrame < 0 || event.endFrame < event.startFrame || lengths.some(length => event.endFrame >= length)) fail(`animation:${item.id}: invalid event window ${String(event?.id)}`);
+        eventIds.add(event.id);
+      }
     }
     if (item.kind === 'scene' && item.data && index.schemaVersion >= 2) {
       const scene = parseManagedJson(root, item, options);

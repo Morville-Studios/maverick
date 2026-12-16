@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { CollisionBox, FrameAnimationController, frameRegionToWorld, frameRegionToWorldAt, frameRegionsOverlap, GameElement, GameLog, GameLogLevels, Game, GameElementManager, type FrameSheet } from '../src';
+import { AnimationPlayer, CollisionBox, FrameAnimationController, frameRegionToWorld, frameRegionToWorldAt, frameRegionsOverlap, GameElement, GameLog, GameLogLevels, Game, GameElementManager, type FrameSheet } from '../src';
 
 class Actor extends GameElement {
   onUpdate(_game: Game, _dt: number): void {}
@@ -66,4 +66,35 @@ test('frame regions flip around pivot, use parent world position, and reject rot
   assert.equal(frameRegionsOverlap([world], target, 'hit', 'hurt', 1, 1, 2, 2), false);
   child.Config.rotation = 0.1;
   assert.throws(() => frameRegionToWorld(child, sheet, sheet.frames[1], region), /rotation/);
+});
+
+test('directional clips fire start-frame cues across restarts and large fixed steps', () => {
+  const player = new AnimationPlayer();
+  const cues: string[] = [];
+  player.onEvent = (_clip, event, direction) => cues.push(`${direction}:${event.id}`);
+  player.addClip({ id: 'walk', frames: ['fighter/idle', 'fighter/attack'], fps: 10, loop: true,
+    directions: { west: ['fighter/attack', 'fighter/idle'] },
+    events: [{ id: 'step', startFrame: 0, endFrame: 1 }, { id: 'strike', startFrame: 1, endFrame: 1 }] });
+  player.play('walk');
+  assert.equal(player.CurrentFrame, 'fighter/idle');
+  assert.deepEqual(player.ActiveEvents.map(event => event.id), ['step']);
+  player.update(0.31);
+  assert.equal(player.CurrentFrame, 'fighter/attack');
+  assert.deepEqual(cues, ['default:step', 'default:strike', 'default:step', 'default:strike']);
+  player.setDirection('west');
+  assert.equal(player.CurrentFrame, 'fighter/attack');
+  assert.equal(player.CurrentDirection, 'west');
+  player.update(0.1);
+  assert.equal(player.CurrentFrame, 'fighter/idle');
+  assert.deepEqual(cues.slice(-2), ['west:step', 'west:strike']);
+  assert.throws(() => player.setDirection('north'), /no direction/);
+  assert.throws(() => player.addClip({ id: 'bad', frames: ['frame'], fps: 10, directions: { west: ['frame'] }, events: [{ id: 'late', startFrame: 0, endFrame: 2 }] }), /invalid event window/);
+});
+
+test('frame region layer and mask override element policy only for managed contacts', () => {
+  const region = frameRegionToWorldAt({ x: 0, y: 0 }, sheet, sheet.frames[1], { ...sheet.frames[1].regions[1], layer: 4, mask: 2 });
+  const target = [{ ...region, role: 'hurt' as const, layer: 2, mask: 4 }];
+  assert.equal(frameRegionsOverlap([region], target, 'hit', 'hurt', 1, 0, 1, 0), true);
+  assert.equal(frameRegionsOverlap([region], [{ ...target[0], mask: 1 }], 'hit', 'hurt'), false);
+  assert.equal(frameRegionsOverlap([region], [{ ...target[0], layer: 8 }], 'hit', 'hurt'), false);
 });

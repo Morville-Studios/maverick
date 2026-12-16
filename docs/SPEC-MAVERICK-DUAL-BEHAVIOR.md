@@ -1,6 +1,6 @@
 # SPEC-MAVERICK-DUAL-BEHAVIOR: Visual and TypeScript game rules
 
-Status: Product requirement approved by owner on 2026-12-10; [ADR-0017](adr/0017-dual-visual-and-typescript-behavior.md) accepted for additive implementation; runtime, schema v6 and first form editor in progress. Acceptance criteria remain open.
+Status: Product requirement approved by owner on 2026-12-10; [ADR-0017](adr/0017-dual-visual-and-typescript-behavior.md), [ADR-0023](adr/0023-visual-behavior-timelines.md), [ADR-0024](adr/0024-visual-grid-actions.md) and [ADR-0025](adr/0025-visual-scene-exit.md) accepted for additive implementation. Named timelines and visual combat/isometric management pass focused packed browser gameplay; the complete fresh-project creator journey remains open.
 Related: [IDE spec AC-9](SPEC-MAVERICK-IDE.md), [managed project ADR-0009](adr/0009-managed-project-format.md), [IDE delivery record](engineering/IDE-DELIVERY.md).
 
 ## Problem and observable outcome
@@ -12,7 +12,7 @@ A creator can build, preview, debug and export a representative browser game by 
 ## Current behavior and boundary
 
 - `Game`, `Scene`, `GameElement`, `StateMachine`, `InputManager`, collision, UI, sound, timers and `SaveManager` provide runtime primitives. Code Studio edits authored TypeScript/JavaScript source using checked operation bundles. The first additive `VisualBehaviorRunner` slice now validates and runs attached data-only rules in `Game.step`, with typed extension handlers and save snapshots.
-- Scene, object, UI and asset studios author managed data. Opt-in project schema v6 indexes behavior resources and attaches them to scenes or object instances; Behavior Studio forms and an ordered rule graph edit the same checked resource, with typed TypeScript action declarations. Input, managed frame contact, fixed-step timers, movement, sprite, clip animation, 2D kinematic land/jump, scene, sound and save/load slices pass local checks. A packed mixed TypeScript/visual project builds. Broader gameplay actions/events, timeline editing and complete browser visual-only creator workflow are still missing.
+- Scene, object, UI and asset studios author managed data. Opt-in project schema v6 indexes behavior resources and attaches them to scenes or object instances; Behavior Studio forms, ordered rule graph and named object timeline editor edit the same checked resource, with typed TypeScript action declarations. Input, managed frame contact, fixed-step timers, object timelines, grid step/adjacency interaction, movement, sprite, clip animation, 2D kinematic land/jump, scene, sound and save/load slices pass local checks. A packed mixed TypeScript/visual project builds; packed visual combat/pause and isometric management gameplay pass Chromium. The complete browser visual-only creator journey through every Studio and export is still missing.
 - This work stays in Maverick. It does not modify Ekonomiya or copy its editor, data or rules. Farming, markets, fighting and scoring are game rules built on generic Maverick operations, not new engine-specific simulation types.
 
 ## Required creator workflows

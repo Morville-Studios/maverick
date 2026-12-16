@@ -1,6 +1,36 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Game, UIButton, UILabel, mountManagedUI, resolveManagedUIBounds, validateManagedUILayout, type ManagedUILayoutData } from '../src';
+import { Game, UIButton, UIDialogBox, UILabel, UIScrollView, mountManagedUI, resolveManagedUIBounds, validateManagedUILayout, type ManagedUILayoutData } from '../src';
+
+test('managed scroll and dialog route translated pointer and choice commands', () => {
+  const game = new UiGame({ name: 'ui-advanced' });
+  const calls: string[] = [];
+  const layout: ManagedUILayoutData = { schemaVersion: 1, id: 'advanced', nodes: [
+    { id: 'scroll', type: 'scroll', bounds: { x: 0, y: 0, width: 100, height: 80 }, contentHeight: 160, children: ['item'] },
+    { id: 'item', type: 'button', bounds: { x: 8, y: 90, width: 80, height: 30 }, text: 'Item', command: 'choose' },
+    { id: 'dialog', type: 'dialog', bounds: { x: 120, y: 0, width: 180, height: 100 }, text: 'Hello', speaker: 'Guide',
+      charsPerSecond: 1000, choices: [{ label: 'Yes', command: 'yes' }] },
+  ] };
+  const handle = mountManagedUI(game, layout, { commands: { choose: () => calls.push('choose'), yes: () => calls.push('yes') } });
+  assert.equal(game.UI.has('advanced/item'), false, 'scroll children are not separate root draws');
+  const scroll = handle.nodes.get('scroll') as UIScrollView;
+  game.UI.setFocus(scroll);
+  assert.equal(game.UI.handleKeyDown('PageDown'), true);
+  assert.equal(scroll.ScrollY, 64);
+  assert.equal(game.UI.handlePointerDown(30, 40), true);
+  assert.equal(game.UI.handlePointerUp(30, 40), true);
+  assert.deepEqual(calls, ['choose']);
+  const dialog = handle.nodes.get('dialog') as UIDialogBox;
+  handle.update(1);
+  assert.equal(dialog.VisibleText, 'Hello');
+  game.UI.setFocus(dialog);
+  assert.equal(game.UI.handleKeyDown('Enter'), true);
+  assert.deepEqual(calls, ['choose', 'yes']);
+  handle.dispose();
+  assert.equal(game.UI.has('advanced/scroll'), false);
+  assert.equal(game.UI.has('advanced/dialog'), false);
+  assert.throws(() => validateManagedUILayout({ ...layout, nodes: layout.nodes.map(node => node.id === 'scroll' ? { ...node, children: ['missing'] } : node) }), /scroll child/);
+});
 
 class UiGame extends Game {
   onReady(): void {}

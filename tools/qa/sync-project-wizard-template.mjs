@@ -15,13 +15,14 @@ fs.mkdirSync(artifacts, { recursive: true });
 const root = path.join(fs.mkdtempSync(path.join(artifacts, 'wizard-sync-')), 'wizard-template');
 execFileSync(process.execPath, [path.join(repo, 'packages/create-maverick/bin/create-maverick.js'), root, '--project-id', 'wizard-template'], { cwd: repo, stdio: 'pipe' });
 const files = [], directories = [];
+const binary = relative => /\.(?:png|wav)$/.test(relative);
 function walk(dir, relative = '') {
   for (const entry of fs.readdirSync(dir, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
     const next = relative ? `${relative}/${entry.name}` : entry.name;
     if (entry.isDirectory()) { directories.push(next); walk(path.join(dir, entry.name), next); }
     else if (next !== 'tools/editor/new-project-template.json') {
       const bytes = fs.readFileSync(path.join(dir, entry.name));
-      files.push(next.endsWith('.png') ? { path: next, base64: bytes.toString('base64') } : { path: next, text: bytes.toString('utf8') });
+      files.push(binary(next) ? { path: next, base64: bytes.toString('base64') } : { path: next, text: bytes.toString('utf8') });
     }
   }
 }
@@ -35,14 +36,14 @@ function listFiles(dir, relative = '', result = new Map()) {
   return result;
 }
 const base = listFiles(root), variants = {};
-for (const template of ['starter', 'blank', 'platformer', 'top-down', 'isometric']) for (const startupScene of ['starter', 'title']) {
+for (const template of ['starter', 'blank', 'platformer', 'top-down', 'isometric', 'visual-game']) for (const startupScene of ['starter', 'title']) {
   if (template === 'starter' && startupScene === 'starter') continue;
   const variantRoot = path.join(fs.mkdtempSync(path.join(artifacts, `wizard-${template}-${startupScene}-`)), 'wizard-template');
   execFileSync(process.execPath, [path.join(repo, 'packages/create-maverick/bin/create-maverick.js'), variantRoot,
     '--project-id', 'wizard-template', '--template', template, '--startup-scene', startupScene], { cwd: repo, stdio: 'pipe' });
   const variant = listFiles(variantRoot), writes = [];
   for (const [relative, bytes] of variant) if (!base.get(relative)?.equals(bytes)) {
-    writes.push(relative.endsWith('.png') ? { path: relative, base64: bytes.toString('base64') } : { path: relative, text: bytes.toString('utf8') });
+    writes.push(binary(relative) ? { path: relative, base64: bytes.toString('base64') } : { path: relative, text: bytes.toString('utf8') });
   }
   const deletes = [...base.keys()].filter(relative => !variant.has(relative));
   variants[`${template}:${startupScene}`] = { writes: writes.sort((a, b) => a.path.localeCompare(b.path)), deletes: deletes.sort() };

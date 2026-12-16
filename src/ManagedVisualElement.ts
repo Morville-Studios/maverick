@@ -7,6 +7,8 @@ import { CollisionBox } from './CollisionBox';
 
 /** Maverick-owned scene object for projects whose objects are authored entirely as data. */
 export class ManagedVisualElement extends GameElement {
+  /** Scene-owned bridge for named animation cues; no listener is installed by the element. */
+  onAnimationEvent?: (id: string) => void;
   private animation: FrameAnimationController | null = null;
   private readonly staticBodyOwner = Symbol('managed-static-body');
   private frameSheets = new Map<string, FrameSheet>();
@@ -28,16 +30,17 @@ export class ManagedVisualElement extends GameElement {
   }
 
   /** Starts a checked managed clip and applies its first frame and body regions. */
-  playManagedAnimation(sheet: FrameSheet, clip: AnimationClip, restart = false): void {
+  playManagedAnimation(sheet: FrameSheet, clip: AnimationClip, restart = false, direction = 'default'): void {
     if (this.animation?.Sheet.id === sheet.id && this.animation.Player.CurrentClipId === clip.id) {
-      this.animation.play(clip.id, restart);
+      this.animation.play(clip.id, restart, direction);
       return;
     }
     this.animation?.dispose();
     this.Config.collisions?.replaceOwnedBoxes(this.staticBodyOwner, []);
     this.staticFrameKey = null;
     this.animation = new FrameAnimationController(this, sheet, [clip]);
-    this.animation.play(clip.id);
+    this.animation.onEvent = (_clipId, cue) => this.onAnimationEvent?.(cue.id);
+    this.animation.play(clip.id, false, direction);
     this.Config.collisions!.Active = true;
   }
 

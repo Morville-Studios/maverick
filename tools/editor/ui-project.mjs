@@ -24,10 +24,19 @@ function checkLayout(layout) {
   for (const node of layout.nodes) {
     if (!validId(node?.id) || ids.has(node.id)) fail(`Duplicate or invalid UI widget ID: ${String(node?.id)}`);
     ids.add(node.id);
-    if (!['panel','label','button','progress','slider','checkbox','text-input'].includes(node.type)) fail(`UI widget ${node.id}: unsupported type`);
+    if (!['panel','label','button','progress','slider','checkbox','text-input','scroll','dialog'].includes(node.type)) fail(`UI widget ${node.id}: unsupported type`);
     const b = node.bounds;
     if (!b || ![b.x,b.y,b.width,b.height].every(Number.isFinite) || b.width <= 0 || b.height <= 0) fail(`UI widget ${node.id}: invalid bounds`);
     if (['button','slider','checkbox','text-input'].includes(node.type) && !validId(node.command)) fail(`UI widget ${node.id}: command ID required`);
+    if (node.type === 'scroll' && (!Array.isArray(node.children) || !node.children.length || node.children.some(id => !validId(id)) || !Number.isFinite(node.contentHeight) || node.contentHeight < b.height)) fail(`UI widget ${node.id}: invalid scroll children or height`);
+    if (node.type === 'dialog' && ((node.text === undefined && node.textKey === undefined) || !Array.isArray(node.choices) || node.choices.some(choice => !choice?.label || !validId(choice.command)) || (!node.command && !node.choices.length))) fail(`UI widget ${node.id}: invalid dialog text or choices`);
+    if (node.nineSlice !== undefined && (node.type !== 'panel' || !/^[a-z][a-z0-9-]*\/[a-z][a-z0-9-]*$/.test(node.nineSlice?.frame) || !Number.isSafeInteger(node.nineSlice.border) || node.nineSlice.border < 1)) fail(`UI widget ${node.id}: invalid nine-slice frame or border`);
+  }
+  const owners = new Set();
+  for (const node of layout.nodes) if (node.type === 'scroll') for (const id of node.children) {
+    const child = layout.nodes.find(candidate => candidate.id === id);
+    if (!child || child.type === 'scroll' || id === node.id || owners.has(id)) fail(`UI widget ${node.id}: invalid or multiply owned scroll child ${id}`);
+    owners.add(id);
   }
 }
 export async function openUiProject(directory) {

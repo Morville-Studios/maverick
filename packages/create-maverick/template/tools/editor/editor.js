@@ -11,8 +11,8 @@ import {
 import { openManagedProject, readManagedScene, readManagedObjectDefinition, createSceneOperation, createManagedSceneOperation, createManagedObjectOperation, createVisualObjectOperation, selectStartupSceneOperation, duplicateManagedSceneOperation, moveManagedSceneDataOperation, duplicateManagedObjectOperation, moveManagedObjectScriptOperation, deleteManagedResourceOperation } from './managed-project.mjs';
 import { readManagedMap, selectSceneMapBundle } from './map-project.mjs';
 import { readSpriteSheet } from './sprite-project.mjs';
-import { hierarchyRows, editorView, setEditorFlag, reparentElements, translateElements, alignElements, removeElements } from './scene-hierarchy.mjs';
-import { applyIdeBundle, detectIdeService, runIdeCheck } from './ide-service.mjs';
+import { hierarchyRows, editorView, setEditorFlag, reparentElements, translateElements, resizeElement, setInstanceState, alignElements, removeElements } from './scene-hierarchy.mjs';
+import { applyIdeBundle, detectIdeService, runIdeCheck, runIdeRecover, downloadIdeWebExport, showIdeError } from './ide-service.mjs';
 
 const TILE_SIZE = 32;
 const COLS = 20;
@@ -59,16 +59,23 @@ let dragOffset = { x: 0, y: 0 };
 let dragOrigin = null;
 let dragScene = null;
 let dragNames = [];
+let dragHandle = null;
 let activePlayGame = null;
 let playInspectorTimer = null;
 let playTrace = [];
 let playTraceRestorers = [];
+let playTraceChannel = null;
+let playDebugCanvas = null;
+let playDrawMs = null;
+let restorePlayDraw = null;
 function detachPlayTrace() {
   for (const restore of playTraceRestorers.splice(0)) restore();
+  playTraceChannel?.close(); playTraceChannel = null;
   playTrace = [];
 }
 function attachPlayTrace(game, project) {
   detachPlayTrace();
+  if (typeof BroadcastChannel === 'function') playTraceChannel = new BroadcastChannel(`maverick-play-trace:${project.index.projectId}`);
   const attached = new Set();
   const behaviorIds = project.index.resources.filter(item => item.kind === 'behavior').map(item => item.id);
   const watch = (runner, label) => {
@@ -79,6 +86,7 @@ function attachPlayTrace(game, project) {
       previous?.(ruleId, event);
       playTrace.push(`${label}/${ruleId} ← ${event.kind}${event.kind === 'input' ? ':' + event.action + ':' + event.phase : event.kind === 'signal' ? ':' + event.id : ''}`);
       if (playTrace.length > 20) playTrace.shift();
+      playTraceChannel?.postMessage({ projectId: project.index.projectId, behaviorId: label.split('/').at(-1), ruleId, eventKind: event.kind });
       renderPlayInspector();
     };
     playTraceRestorers.push(() => { if (!runner.IsDisposed) runner.onTrace = previous; });
@@ -92,11 +100,60 @@ function attachPlayTrace(game, project) {
     }
   }
 }
+function renderCollisionOverlay(game) {
+  const source = game.Viewport.Canvas;
+  if (!source || !document.getElementById('play-collisions').checked) {
+    playDebugCanvas?.remove(); playDebugCanvas = null;
+    return;
+  }
+  if (!playDebugCanvas) {
+    playDebugCanvas = document.createElement('canvas');
+    playDebugCanvas.id = 'play-collision-overlay';
+    Object.assign(playDebugCanvas.style, { position: 'absolute', pointerEvents: 'none', background: 'transparent', border: '0', borderRadius: '0', maxWidth: 'none', height: 'auto', zIndex: '10' });
+    playRoot.style.position = 'relative';
+    playRoot.appendChild(playDebugCanvas);
+  }
+  const width = game.Viewport.Config.width, height = game.Viewport.Config.height;
+  if (playDebugCanvas.width !== width || playDebugCanvas.height !== height) { playDebugCanvas.width = width; playDebugCanvas.height = height; }
+  const rootBox = playRoot.getBoundingClientRect(), sourceBox = source.getBoundingClientRect();
+  Object.assign(playDebugCanvas.style, { left: `${sourceBox.left - rootBox.left}px`, top: `${sourceBox.top - rootBox.top}px`, width: `${sourceBox.width}px`, height: `${sourceBox.height}px` });
+  const ctx = playDebugCanvas.getContext('2d');
+  ctx.clearRect(0, 0, width, height);
+  const scene = game.Scenes.Current;
+  const camera = scene?.Camera;
+  const elements = scene?.Elements.All ?? game.Elements.All;
+  let count = 0;
+  for (const element of elements) {
+    const collision = element.Config.collisions;
+    if (!collision?.Active) continue;
+    for (const box of collision.Boxes) {
+      if (++count > 500) return;
+      const corners = [{ x: box.XPos, y: box.YPos }, { x: box.X2Pos, y: box.YPos }, { x: box.X2Pos, y: box.Y2Pos }, { x: box.XPos, y: box.Y2Pos }]
+        .map(point => camera ? camera.worldToScreen(point) : point);
+      ctx.beginPath(); ctx.moveTo(corners[0].x, corners[0].y);
+      for (const corner of corners.slice(1)) ctx.lineTo(corner.x, corner.y);
+      ctx.closePath(); ctx.fillStyle = 'rgba(239,68,68,.18)'; ctx.fill();
+      ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 2; ctx.stroke();
+    }
+  }
+}
+function attachPlayDraw(game) {
+  restorePlayDraw?.();
+  const original = game.onDraw;
+  game.onDraw = function (...args) { const start = performance.now(); try { return original.apply(this, args); } finally { playDrawMs = performance.now() - start; } };
+  restorePlayDraw = () => { game.onDraw = original; playDrawMs = null; };
+}
 function renderPlayInspector() {
   const output = document.getElementById('play-inspector');
   const game = activePlayGame, current = game?.Scenes.Current;
   if (!game) { output.textContent = 'Start Play to inspect the active scene.'; return; }
   const lines = [`Game: ${game.Config.name}`, `Scene: ${current?.Id ?? 'none'}`, `Input focus: ${game.IsFocused ? 'yes' : 'no'}`];
+  if (current?.Map) lines.push(`Map: ${current.Map.Id} ${current.Map.Columns}×${current.Map.Rows}`);
+  if (playDrawMs !== null) lines.push(`Last draw: ${playDrawMs.toFixed(2)} ms`);
+  const heap = performance.memory?.usedJSHeapSize;
+  lines.push(`JS heap: ${Number.isFinite(heap) ? (heap / 1048576).toFixed(1) + ' MiB' : 'unavailable in this browser'}`);
+  const actions = game.Input.getActionStates();
+  lines.push(`Input actions: ${actions.length ? actions.map(item => `${item.action}=${item.pressed ? 'held' : 'up'}${item.justPressed ? '↑' : item.justReleased ? '↓' : ''}`).join(', ') : 'none bound'}`);
   const camera = current?.Camera;
   if (camera) lines.push(`Camera: (${camera.x.toFixed(1)}, ${camera.y.toFixed(1)}) zoom ${camera.zoom.toFixed(2)} rotation ${camera.rotation.toFixed(2)}`);
   const elements = current?.Elements.All ?? game.Elements.All;
@@ -111,14 +168,18 @@ function renderPlayInspector() {
   if (elements.length > 100) lines.push(`… ${elements.length - 100} more objects`);
   if (playTrace.length) lines.push('Recent behavior rules:', ...playTrace);
   output.textContent = lines.join('\n');
+  renderCollisionOverlay(game);
 }
 function startPlayInspector() {
   clearInterval(playInspectorTimer);
+  attachPlayDraw(activePlayGame);
   renderPlayInspector();
   playInspectorTimer = setInterval(renderPlayInspector, 200);
 }
 function stopPlayInspector() {
   clearInterval(playInspectorTimer); playInspectorTimer = null;
+  restorePlayDraw?.(); restorePlayDraw = null;
+  playDebugCanvas?.remove(); playDebugCanvas = null;
   renderPlayInspector();
 }
 
@@ -263,6 +324,8 @@ document.getElementById('btn-open-project').addEventListener('click', async () =
     await selectManagedScene(project.scenes[0].id, project);
     const directSave = await detectIdeService(project);
     saveLocalBtn.disabled = !directSave;
+    document.getElementById('btn-export-web').disabled = !directSave;
+    document.getElementById('btn-recover').disabled = !directSave;
     for (const control of document.querySelectorAll('[data-ide-check]')) control.disabled = !directSave;
     projectScenesEl.replaceChildren();
     for (const item of project.scenes) {
@@ -334,7 +397,26 @@ for (const control of document.querySelectorAll('[data-ide-check]')) control.add
     const result = await runIdeCheck(managedProject, control.dataset.ideCheck);
     output.textContent = result.output || `${control.dataset.ideCheck} passed.`;
     statusEl.textContent = `${control.dataset.ideCheck} completed for ${managedProject.index.projectId}.`;
-  } catch (error) { output.textContent = error.message; showProjectError(error); }
+  } catch (error) { showIdeError(output, error); showProjectError(error); }
+});
+document.getElementById('btn-export-web').addEventListener('click', async () => {
+  const output = document.getElementById('ide-check-output');
+  try {
+    if (!managedProject) throw new Error('Open a managed project first.');
+    output.textContent = 'Checking, building and exporting web game…';
+    await downloadIdeWebExport(managedProject);
+    output.textContent = 'Checked web build exported as a ZIP.';
+    statusEl.textContent = `Exported ${managedProject.index.projectId} for web hosting.`;
+  } catch (error) { showIdeError(output, error); showProjectError(error); }
+});
+document.getElementById('btn-recover').addEventListener('click', async () => {
+  const output = document.getElementById('ide-check-output');
+  try {
+    if (!managedProject) throw new Error('Open a managed project first.');
+    const result = await runIdeRecover(managedProject);
+    output.textContent = `${result.output}\nReopen the project folder to refresh the editor.`;
+    statusEl.textContent = `Recovered ${managedProject.index.projectId}. Reopen the project folder.`;
+  } catch (error) { showIdeError(output, error); showProjectError(error); }
 });
 
 document.getElementById('btn-new-scene').addEventListener('click', () => {
@@ -563,7 +645,14 @@ function syncUI() {
   document.getElementById('ins-h').value = sel ? Math.round(sel.Config.size.height) : '';
   document.getElementById('ins-z').value = sel ? sel.Config.zIndex : 0;
   document.getElementById('ins-alpha').value = sel ? (sel.Config.alpha ?? 1) : 1;
-  document.getElementById('ins-color').value = sel?.State.color ?? '#00d4ff';
+  const isVisualPrefab = Boolean(sel && managedProject?.index.resources.some(item => item.kind === 'object' && item.id === sel.Config.type && item.visualFactory));
+  document.getElementById('ins-color').value = sel?.State.color ?? (isVisualPrefab ? '#38bdf8' : '#00d4ff');
+  const resource = sel && managedProject?.index.resources.find(item => item.kind === 'object' && item.id === sel.Config.type);
+  document.getElementById('prefab-origin').textContent = sel
+    ? `Factory: ${sel.Config.type}${resource?.visualFactory ? ' (Maverick visual, default state {})' : resource ? ' (scripted defaults in TypeScript)' : ' (editor sample)'}. The JSON below belongs only to ${sel.Config.name}.`
+    : 'Select an object to inspect its factory and instance overrides.';
+  document.getElementById('ins-state').value = sel ? JSON.stringify(sel.State, null, 2) : '{}';
+  document.getElementById('ins-state').disabled = document.getElementById('btn-reset-state').disabled = !sel || locked;
 
   jsonBox.value = JSON.stringify(data, null, 2);
   drawEditor();
@@ -623,18 +712,30 @@ function drawEditor() {
       ctx.drawImage(image, frame.rect.x, frame.rect.y, frame.rect.width, frame.rect.height,
         x - frame.pivot.x * scale, y - frame.pivot.y * scale, frame.rect.width * scale, frame.rect.height * scale);
     } else {
-      ctx.fillStyle = el.State.color || '#00d4ff';
-      ctx.fillRect(x, y, width, height);
+      const visualPrefab = managedProject?.index.resources.some(item => item.kind === 'object' && item.id === el.Config.type && item.visualFactory);
+      ctx.fillStyle = el.State.color || (visualPrefab ? '#38bdf8' : '#00d4ff');
+      ctx.fillRect(x, y, width * el.Config.size.scale, height * el.Config.size.scale);
     }
     if (selectedNames.has(el.Config.name)) {
       ctx.strokeStyle = '#ff8c1a';
       ctx.lineWidth = 2;
-      ctx.strokeRect(x - 2, y - 2, width + 4, height + 4);
+      const scaledWidth = width * el.Config.size.scale, scaledHeight = height * el.Config.size.scale;
+      ctx.strokeRect(x - 2, y - 2, scaledWidth + 4, scaledHeight + 4);
+      if (selectedNames.size === 1 && !view.locked.has(el.Config.name) && !el.Config.gridPlacement) {
+        ctx.fillStyle = '#ff8c1a';
+        for (const corner of ['nw', 'ne', 'sw', 'se']) {
+          const hx = x + (corner.includes('e') ? scaledWidth : 0);
+          const hy = y + (corner.includes('s') ? scaledHeight : 0);
+          ctx.fillRect(hx - 5, hy - 5, 10, 10);
+          ctx.strokeStyle = '#07111e'; ctx.lineWidth = 1;
+          ctx.strokeRect(hx - 5, hy - 5, 10, 10);
+        }
+      }
     }
     if (view.locked.has(el.Config.name)) {
       ctx.strokeStyle = '#94a3b8';
       ctx.setLineDash([4, 3]);
-      ctx.strokeRect(x - 4, y - 4, width + 8, height + 8);
+      ctx.strokeRect(x - 4, y - 4, width * el.Config.size.scale + 8, height * el.Config.size.scale + 8);
     }
     ctx.fillStyle = '#f8fafc';
     ctx.font = '10px sans-serif';
@@ -649,6 +750,21 @@ function canvasCoords(ev) {
     x: ((ev.clientX - rect.left) / rect.width) * canvas.width,
     y: ((ev.clientY - rect.top) / rect.height) * canvas.height,
   };
+}
+
+function selectedResizeHandle(point, view) {
+  if (selectedNames.size !== 1 || !selectedName || !scene.Elements.has(selectedName) || view.locked.has(selectedName)) return null;
+  const element = scene.Elements.get(selectedName);
+  if (element.Config.gridPlacement) return null;
+  const world = scene.Elements.getWorldPosition(element);
+  const width = element.Config.size.width * element.Config.size.scale;
+  const height = element.Config.size.height * element.Config.size.scale;
+  for (const corner of ['nw', 'ne', 'sw', 'se']) {
+    const x = world.x + (corner.includes('e') ? width : 0);
+    const y = world.y + (corner.includes('s') ? height : 0);
+    if (Math.abs(point.x - x) <= 7 && Math.abs(point.y - y) <= 7) return corner;
+  }
+  return null;
 }
 
 function snappedPosition(pos) {
@@ -687,11 +803,18 @@ canvas.addEventListener('mousedown', (ev) => {
     return;
   }
   const view = editorView(SceneSerializer.serialize(scene));
+  const handle = selectedResizeHandle(pt, view);
+  if (handle) {
+    snapshot(); dragging = true; dragHandle = handle; dragOrigin = pt;
+    dragScene = SceneSerializer.serialize(scene); dragNames = [selectedName];
+    canvas.style.cursor = `${handle}-resize`;
+    return;
+  }
   const hit = [...scene.Elements.All].reverse().find((el) => {
     if (view.hidden.has(el.Config.name)) return false;
     const { x, y } = scene.Elements.getWorldPosition(el);
     const { width, height } = el.Config.size;
-    return pt.x >= x && pt.x <= x + width && pt.y >= y && pt.y <= y + height;
+    return pt.x >= x && pt.x <= x + width * el.Config.size.scale && pt.y >= y && pt.y <= y + height * el.Config.size.scale;
   });
   if (hit) {
     if (ev.ctrlKey || ev.metaKey || ev.shiftKey) { chooseHierarchy(hit.Config.name, ev); return; }
@@ -715,10 +838,20 @@ canvas.addEventListener('mousedown', (ev) => {
 });
 
 canvas.addEventListener('mousemove', (ev) => {
-  if (!dragging) return;
   const pt = canvasCoords(ev);
+  if (!dragging) {
+    const handle = toolMode === 'select' ? selectedResizeHandle(pt, editorView(SceneSerializer.serialize(scene))) : null;
+    canvas.style.cursor = handle ? `${handle}-resize` : 'default';
+    return;
+  }
   if (toolMode === 'tile') {
     paintAt(pt);
+    return;
+  }
+  if (dragHandle && dragScene) {
+    const dx = Math.round(pt.x - dragOrigin.x), dy = Math.round(pt.y - dragOrigin.y);
+    scene = hydrateEditorScene(resizeElement(dragScene, selectedName, dragHandle, dx, dy));
+    syncUI();
     return;
   }
   if (dragNames.length && selectedName && scene.Elements.has(selectedName)) {
@@ -735,7 +868,7 @@ canvas.addEventListener('mousemove', (ev) => {
   }
 });
 
-window.addEventListener('mouseup', () => { dragging = false; dragScene = null; dragOrigin = null; dragNames = []; });
+window.addEventListener('mouseup', () => { dragging = false; dragScene = null; dragOrigin = null; dragNames = []; dragHandle = null; canvas.style.cursor = 'default'; });
 
 function paintAt(pt) {
   const c = Math.floor(pt.x / TILE_SIZE);
@@ -764,6 +897,21 @@ function paintAt(pt) {
     el.State.color = document.getElementById('ins-color').value;
     syncUI();
   });
+});
+
+document.getElementById('ins-state').addEventListener('change', event => {
+  try {
+    requireEditableSelection();
+    const state = JSON.parse(event.target.value);
+    applySceneData(setInstanceState(SceneSerializer.serialize(scene), selectedName, state), `Updated ${selectedName}'s instance state overrides.`);
+  } catch (error) { showProjectError(error); syncUI(); }
+});
+
+document.getElementById('btn-reset-state').addEventListener('click', () => {
+  try {
+    requireEditableSelection();
+    applySceneData(setInstanceState(SceneSerializer.serialize(scene), selectedName, {}), `Reset ${selectedName}'s instance state overrides to factory defaults.`);
+  } catch (error) { showProjectError(error); syncUI(); }
 });
 
 for (const id of ['ins-sprite', 'ins-sprite-scale']) document.getElementById(id).addEventListener('change', () => {

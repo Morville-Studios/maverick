@@ -1,9 +1,9 @@
 import type { Game } from './Game';
-import { UIButton, UICheckbox, UILabel, UIPanel, UIProgressBar, UISlider, UITextInput, type UINode } from './UI';
+import { UIButton, UICheckbox, UIDialogBox, UILabel, UIPanel, UIProgressBar, UIScrollView, UISlider, UITextInput, drawNineSlice, type UINode } from './UI';
 
 export type ManagedUIValue = string | number | boolean | undefined;
 export type ManagedUICommand = (value: ManagedUIValue, nodeId: string) => void;
-export type ManagedUINodeType = 'panel' | 'label' | 'button' | 'progress' | 'slider' | 'checkbox' | 'text-input';
+export type ManagedUINodeType = 'panel' | 'label' | 'button' | 'progress' | 'slider' | 'checkbox' | 'text-input' | 'scroll' | 'dialog';
 export interface ManagedUIAnchors {
   horizontal?: 'left' | 'center' | 'right' | 'stretch';
   vertical?: 'top' | 'center' | 'bottom' | 'stretch';
@@ -33,6 +33,13 @@ export interface ManagedUINodeData {
   checked?: boolean;
   placeholder?: string;
   maxLength?: number;
+  /** Child IDs in this layout, drawn and hit-tested inside a scroll viewport. */
+  children?: string[];
+  contentHeight?: number;
+  speaker?: string;
+  charsPerSecond?: number;
+  choices?: { label: string; command: string }[];
+  nineSlice?: { frame: string; border: number };
 }
 
 export interface ManagedUILayoutData {
@@ -49,8 +56,8 @@ export interface ManagedUIBindings {
 
 const idPattern = /^[a-z][a-z0-9-]*$/;
 const keyPattern = /^[a-z][a-z0-9.-]*$/;
-const widgetTypes = new Set<ManagedUINodeType>(['panel', 'label', 'button', 'progress', 'slider', 'checkbox', 'text-input']);
-const interactive = new Set<ManagedUINodeType>(['button', 'slider', 'checkbox', 'text-input']);
+const widgetTypes = new Set<ManagedUINodeType>(['panel', 'label', 'button', 'progress', 'slider', 'checkbox', 'text-input', 'scroll', 'dialog']);
+const interactive = new Set<ManagedUINodeType>(['button', 'slider', 'checkbox', 'text-input', 'scroll', 'dialog']);
 
 /** Validates a versioned layout without executing authored strings. */
 export function validateManagedUILayout(value: unknown): ManagedUILayoutData {
@@ -81,15 +88,27 @@ export function validateManagedUILayout(value: unknown): ManagedUILayoutData {
     if (node.variableBinding !== undefined && (node.type !== 'label' || typeof node.variableBinding !== 'string' || !/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(node.variableBinding) || node.text === undefined)) throw new Error(`${label}: variableBinding needs a label text prefix and behavior.variable ID`);
     if (node.textKey !== undefined && (typeof node.textKey !== 'string' || !keyPattern.test(node.textKey))) throw new Error(`${label}: invalid localization key`);
     if (node.text !== undefined && node.textKey !== undefined) throw new Error(`${label}: use text or textKey, not both`);
-    if (node.fontId !== undefined && (typeof node.fontId !== 'string' || !idPattern.test(node.fontId) || !['label', 'button'].includes(node.type))) throw new Error(`${label}: invalid font ID`);
+    if (node.fontId !== undefined && (typeof node.fontId !== 'string' || !idPattern.test(node.fontId) || !['label', 'button', 'dialog'].includes(node.type))) throw new Error(`${label}: invalid font ID`);
     if (node.color !== undefined && (typeof node.color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(node.color) || !['panel', 'progress'].includes(node.type))) throw new Error(`${label}: invalid color`);
-    if (interactive.has(node.type) && (typeof node.command !== 'string' || !idPattern.test(node.command))) throw new Error(`${label}: interactive widget requires a command ID`);
-    if (!interactive.has(node.type) && node.command !== undefined) throw new Error(`${label}: command is not supported on ${node.type}`);
-    if (['label', 'button'].includes(node.type) && node.text === undefined && node.textKey === undefined) throw new Error(`${label}: text or textKey is required`);
+    if (['button', 'slider', 'checkbox', 'text-input'].includes(node.type) && (typeof node.command !== 'string' || !idPattern.test(node.command))) throw new Error(`${label}: interactive widget requires a command ID`);
+    if (!['button', 'slider', 'checkbox', 'text-input', 'dialog'].includes(node.type) && node.command !== undefined) throw new Error(`${label}: command is not supported on ${node.type}`);
+    if (node.type === 'dialog' && node.command !== undefined && (typeof node.command !== 'string' || !idPattern.test(node.command))) throw new Error(`${label}: invalid dialog advance command`);
+    if (['label', 'button', 'dialog'].includes(node.type) && node.text === undefined && node.textKey === undefined) throw new Error(`${label}: text or textKey is required`);
     if (node.type === 'slider' && ((node.min !== undefined && !Number.isFinite(node.min)) || (node.max !== undefined && !Number.isFinite(node.max)) || (node.step !== undefined && (!Number.isFinite(node.step) || node.step < 0)) || (node.value !== undefined && (typeof node.value !== 'number' || !Number.isFinite(node.value))) || (node.min ?? 0) >= (node.max ?? 1))) throw new Error(`${label}: invalid slider range`);
     if (node.type === 'progress' && (node.value !== undefined && (typeof node.value !== 'number' || !Number.isFinite(node.value) || node.value < 0 || node.value > 1))) throw new Error(`${label}: progress value must be 0..1`);
     if (node.type === 'checkbox' && node.checked !== undefined && typeof node.checked !== 'boolean') throw new Error(`${label}: invalid checked flag`);
     if (node.type === 'text-input' && ((node.value !== undefined && typeof node.value !== 'string') || (node.placeholder !== undefined && typeof node.placeholder !== 'string') || (node.maxLength !== undefined && (!Number.isInteger(node.maxLength) || node.maxLength < 1 || node.maxLength > 1024)))) throw new Error(`${label}: invalid text input`);
+    if (node.type === 'scroll' && (!Array.isArray(node.children) || node.children.length === 0 || node.children.some(id => typeof id !== 'string' || !idPattern.test(id)) || !Number.isFinite(node.contentHeight) || node.contentHeight! < rect.height)) throw new Error(`${label}: scroll needs child IDs and contentHeight at least its height`);
+    if (node.type !== 'scroll' && (node.children !== undefined || node.contentHeight !== undefined)) throw new Error(`${label}: scroll fields require a scroll widget`);
+    if (node.type === 'dialog' && ((node.speaker !== undefined && typeof node.speaker !== 'string') || (node.charsPerSecond !== undefined && (!Number.isFinite(node.charsPerSecond) || node.charsPerSecond <= 0)) || !Array.isArray(node.choices) || node.choices.length > 6 || node.choices.some(choice => !choice || typeof choice.label !== 'string' || !choice.label.trim() || typeof choice.command !== 'string' || !idPattern.test(choice.command)) || (!node.choices.length && !node.command))) throw new Error(`${label}: dialog needs valid choices or an advance command`);
+    if (node.type !== 'dialog' && (node.speaker !== undefined || node.charsPerSecond !== undefined || node.choices !== undefined)) throw new Error(`${label}: dialog fields require a dialog widget`);
+    if (node.nineSlice !== undefined && (node.type !== 'panel' || !node.nineSlice || typeof node.nineSlice.frame !== 'string' || !/^[a-z][a-z0-9-]*\/[a-z][a-z0-9-]*$/.test(node.nineSlice.frame) || !Number.isSafeInteger(node.nineSlice.border) || node.nineSlice.border < 1)) throw new Error(`${label}: invalid nine-slice frame or border`);
+  }
+  const childOwners = new Set<string>();
+  for (const node of data.nodes) if (node.type === 'scroll') for (const id of node.children!) {
+    const child = data.nodes.find(candidate => candidate.id === id);
+    if (!child || child.type === 'scroll' || id === node.id || childOwners.has(id)) throw new Error(`ui:${data.id}:${node.id}: invalid or multiply owned scroll child ${id}`);
+    childOwners.add(id);
   }
   return data;
 }
@@ -123,7 +142,7 @@ export function resolveManagedUIBounds(source: unknown, target: { width: number;
 }
 
 /** Mounts one layout into game.UI and returns an identity-safe disposal handle. */
-export function mountManagedUI(game: Game, source: unknown, bindings: ManagedUIBindings): { nodes: ReadonlyMap<string, UINode>; dispose(): void } {
+export function mountManagedUI(game: Game, source: unknown, bindings: ManagedUIBindings): { nodes: ReadonlyMap<string, UINode>; update(dt: number): void; dispose(): void } {
   const layout = validateManagedUILayout(source);
   const bounds = resolveValidatedBounds(layout, { width: game.Viewport.Config.width ?? 360, height: game.Viewport.Config.height ?? 270 });
   if (!bindings || !bindings.commands || typeof bindings.commands !== 'object') throw new Error(`ui:${layout.id}: command bindings are required`);
@@ -133,8 +152,14 @@ export function mountManagedUI(game: Game, source: unknown, bindings: ManagedUIB
     const id = `${layout.id}/${item.id}`;
     if (game.UI.has(id)) throw new Error(`${label}: widget ID already registered`);
     if (item.command && typeof bindings.commands[item.command] !== 'function') throw new Error(`${label}: missing command ${item.command}`);
+    for (const choice of item.choices ?? []) if (typeof bindings.commands[choice.command] !== 'function') throw new Error(`${label}: missing choice command ${choice.command}`);
     if (item.textKey && typeof bindings.resolveText !== 'function') throw new Error(`${label}: missing text resolver for ${item.textKey}`);
     if (item.fontId && !game.Fonts.has(item.fontId)) throw new Error(`${label}: unknown font ${item.fontId}`);
+    if (item.nineSlice) {
+      if (!game.Sprites.hasSprite(item.nineSlice.frame)) throw new Error(`${label}: unknown nine-slice frame ${item.nineSlice.frame}`);
+      const frame = game.Sprites.getSprite(item.nineSlice.frame).spriteCoordinates;
+      if (item.nineSlice.border * 2 >= Math.min(frame.width, frame.height)) throw new Error(`${label}: nine-slice border exceeds frame center`);
+    }
   }
   const caption = (item: ManagedUINodeData) => item.textKey ? bindings.resolveText!(item.textKey) : item.text ?? '';
   for (const item of layout.nodes) {
@@ -144,27 +169,86 @@ export function mountManagedUI(game: Game, source: unknown, bindings: ManagedUIB
     const font = item.fontId ? game.Fonts.get(item.fontId) : undefined;
     let node: UINode;
     switch (item.type) {
-      case 'panel': node = new UIPanel({ ...base, consumePointer: false, backgroundColor: item.color }); break;
+      case 'panel': {
+        if (!item.nineSlice) node = new UIPanel({ ...base, consumePointer: false, backgroundColor: item.color });
+        else {
+          const skin = item.nineSlice;
+          node = new class extends UIPanel {
+            override draw(viewport: import('./GameViewport').GameViewport): void {
+              if (!this.visible) return;
+              const frame = game.Sprites.getSprite(skin.frame);
+              const image = game.Sprites.getSource(frame.source);
+              if (!image) { super.draw(viewport); return; }
+              drawNineSlice(viewport.Canvas2DContext, { image, border: skin.border, source: frame.spriteCoordinates }, this.bounds);
+            }
+          }({ ...base, consumePointer: false, backgroundColor: item.color });
+        }
+        break;
+      }
       case 'label': node = new UILabel({ ...base, text: caption(item), font }); break;
       case 'button': node = new UIButton({ ...base, label: caption(item), font, onClick: () => run(undefined) }); break;
       case 'progress': node = new UIProgressBar({ ...base, value: item.value as number | undefined, fillColor: item.color }); break;
       case 'slider': node = new UISlider({ ...base, min: item.min, max: item.max, step: item.step, value: item.value as number | undefined, onChange: run }); break;
       case 'checkbox': node = new UICheckbox({ ...base, label: caption(item), checked: item.checked, onChange: run }); break;
       case 'text-input': node = new UITextInput({ ...base, value: item.value as string | undefined, placeholder: item.placeholder, maxLength: item.maxLength, onChange: run }); break;
+      case 'scroll': node = new UIScrollView({ ...base, consumePointer: true, contentHeight: item.contentHeight }); break;
+      case 'dialog': {
+        const dialog = new UIDialogBox({ ...base, charsPerSecond: item.charsPerSecond, font,
+          onAdvance: item.command ? () => run(undefined) : undefined });
+        dialog.show(caption(item), item.speaker ?? '', item.choices!.map(choice => ({ label: choice.label,
+          onSelect: () => bindings.commands[choice.command](undefined, item.id) })));
+        node = dialog;
+        break;
+      }
     }
     nodes.set(item.id, node);
   }
+  const childIds = new Set(layout.nodes.filter(item => item.type === 'scroll').flatMap(item => item.children ?? []));
+  for (const item of layout.nodes) if (item.type === 'scroll') {
+    const scroll = nodes.get(item.id) as UIScrollView;
+    const children = item.children!.map(id => nodes.get(id)!);
+    for (const child of children) scroll.addChild(child);
+    let down: UINode | null = null, lastY = 0, moved = false, selected = -1;
+    const interactiveChildren = children.filter(child => child.consumePointer && child.enabled && child.visible);
+    const hit = (x: number, y: number) => children.slice().reverse().find(child => child.visible && child.enabled && child.containsPoint(x, y + scroll.ScrollY)) ?? null;
+    scroll.onPointerDown = (x, y) => { lastY = y; moved = false; down = hit(x, y); down?.onPointerDown?.(x, y + scroll.ScrollY); };
+    scroll.onPointerMove = (x, y) => { if (scroll.isPressed) {
+      if (Math.abs(y - lastY) > 2) moved = true;
+      if (moved) scroll.scrollBy(lastY - y);
+      lastY = y;
+    } else hit(x, y)?.onPointerMove?.(x, y + scroll.ScrollY); };
+    scroll.onPointerUp = (x, y) => { const target = hit(x, y);
+      if (!moved && target && target === down) { target.onPointerUp?.(x, y + scroll.ScrollY); target.onClick?.(); }
+      down = null; moved = false;
+    };
+    scroll.onKeyDown = key => {
+      if (key === 'PageDown' || key === 'PageUp') { scroll.scrollBy((key === 'PageDown' ? 1 : -1) * scroll.bounds.height * 0.8); return true; }
+      if ((key === 'ArrowDown' || key === 'ArrowUp') && interactiveChildren.length) {
+        selected = (selected + (key === 'ArrowDown' ? 1 : -1) + interactiveChildren.length) % interactiveChildren.length;
+        const child = interactiveChildren[selected];
+        if (child.bounds.y < scroll.bounds.y + scroll.ScrollY) scroll.scrollTo(child.bounds.y - scroll.bounds.y);
+        if (child.bounds.y + child.bounds.height > scroll.bounds.y + scroll.ScrollY + scroll.bounds.height) scroll.scrollTo(child.bounds.y + child.bounds.height - scroll.bounds.y - scroll.bounds.height);
+        return true;
+      }
+      if ((key === 'Enter' || key === ' ') && selected >= 0) {
+        const child = interactiveChildren[selected];
+        if (!child.onKeyDown?.(key)) child.onClick?.();
+        return true;
+      }
+      return false;
+    };
+  }
   const added: string[] = [];
   try {
-    for (const node of Array.from(nodes.values())) { game.UI.add(node); added.push(node.id); }
+    for (const [id, node] of Array.from(nodes)) if (!childIds.has(id)) { game.UI.add(node); added.push(node.id); }
   } catch (error) {
     for (const id of added.reverse()) game.UI.remove(id);
     throw error;
   }
   let disposed = false;
-  return { nodes, dispose() {
+  return { nodes, update(dt) { for (const node of Array.from(nodes.values())) if (node instanceof UIDialogBox) node.update(dt); }, dispose() {
     if (disposed) return;
     disposed = true;
-    for (const node of Array.from(nodes.values())) if (game.UI.has(node.id) && game.UI.get(node.id) === node) game.UI.remove(node.id);
+    for (const [id, node] of Array.from(nodes)) if (!childIds.has(id) && game.UI.has(node.id) && game.UI.get(node.id) === node) game.UI.remove(node.id);
   } };
 }

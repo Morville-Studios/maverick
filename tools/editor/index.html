@@ -44,6 +44,8 @@
         <button type="button" data-ide-check="typecheck" disabled>Typecheck</button>
         <button type="button" data-ide-check="test" disabled>Tests</button>
         <button type="button" data-ide-check="build" disabled>Build</button>
+        <button type="button" id="btn-export-web" disabled>Export web ZIP</button>
+        <button type="button" id="btn-recover" disabled>Recover Project</button>
         <button type="button" id="btn-new-scene">New Scene</button>
         <button type="button" id="btn-new-object">New Object</button>
         <button type="button" id="btn-new-visual-object">New Visual Object</button>
@@ -139,9 +141,15 @@
         <div class="field">Color <input id="ins-color" type="color" value="#00d4ff" /></div>
       </div>
 
+      <div class="panel-title">Prefab instance</div>
+      <p id="prefab-origin" class="project-help">Select an object to inspect its factory and instance overrides.</p>
+      <div class="field">State overrides (JSON scalar properties)<textarea id="ins-state" rows="5" spellcheck="false" disabled>{}</textarea></div>
+      <button type="button" id="btn-reset-state" disabled>Reset instance state</button>
+
       <div class="panel-title">SceneSerializer JSON</div>
       <textarea id="json-box" rows="10" spellcheck="false"></textarea>
       <div class="panel-title">Live Play Inspector</div>
+      <label class="project-help"><input id="play-collisions" type="checkbox"> Show collision boxes in Play</label>
       <pre id="play-inspector" class="project-help" aria-live="polite">Start Play to inspect the active scene.</pre>
     </aside>
   </div>

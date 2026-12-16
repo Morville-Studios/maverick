@@ -1,5 +1,6 @@
 import { openManagedProject, createSceneOperation } from './managed-project.mjs';
 import { ManagedTileMap } from './maverick.esm.js';
+import { validateTerrainRules } from './map-terrain.mjs';
 
 const MAP_ROOT = 'src/content/maps/';
 const idPattern = /^[a-z][a-z0-9-]*$/;
@@ -44,6 +45,7 @@ export async function readManagedMap(project, id) {
 
 export function createMapSaveBundle(project, data) {
   requireV3(project);
+  validateTerrainRules(data);
   if (!data || !idPattern.test(data.id)) fail(`Invalid map ID: ${String(data?.id)}`);
   if (![1, 2].includes(data.schemaVersion) || (data.schemaVersion === 2 && project.index.schemaVersion < 5)) fail('Raised maps require an upgraded project schema v5.');
   const format = data.schemaVersion === 2 ? 'maverick-map-v2' : 'maverick-map-v1';

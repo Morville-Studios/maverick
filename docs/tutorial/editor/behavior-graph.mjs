@@ -29,7 +29,10 @@ export function behaviorNodeLabel(node) {
   if (action.kind === 'play-sound') return `sound: ${action.sound}`;
   if (action.kind === 'set-sprite') return `sprite: ${action.object} → ${action.frame}`;
   if (action.kind === 'play-animation') return `clip: ${action.object} → ${action.clip}`;
+  if (action.kind === 'move-grid-object') return `grid step: ${action.object} (${action.dc}, ${action.dr})`;
+  if (action.kind === 'interact-grid') return `interact: ${action.actor} → ${action.target}`;
   if (action.kind === 'start-timer' || action.kind === 'stop-timer') return `${action.kind}: ${action.timer}`;
+  if (action.kind === 'play-timeline' || action.kind === 'stop-timeline') return `${action.kind}: ${action.timeline}`;
   if (action.kind === 'save-state' || action.kind === 'load-state') return `${action.kind}: ${action.slot}`;
   return action.kind;
 }

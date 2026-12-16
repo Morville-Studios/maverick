@@ -181,6 +181,7 @@ test('MAV-008: UIScrollView clamps scroll and clips drawing; drawNineSlice draws
   const viewport = new GameViewport(sprites, logger, { width: 320, height: 200 });
   let clips = 0;
   let drawImageCalls = 0;
+  const firstSources: number[][] = [];
   viewport.attachCanvas({
     width: 0,
     height: 0,
@@ -196,7 +197,7 @@ test('MAV-008: UIScrollView clamps scroll and clips drawing; drawNineSlice draws
       clip: () => { clips += 1; },
       translate: () => {},
       fillText: () => {},
-      drawImage: () => { drawImageCalls += 1; },
+      drawImage: (...args: number[]) => { drawImageCalls += 1; firstSources.push(args.slice(1, 5)); },
     }),
   } as any);
 
@@ -216,4 +217,8 @@ test('MAV-008: UIScrollView clamps scroll and clips drawing; drawNineSlice draws
 
   drawNineSlice(viewport.Canvas2DContext, { image: { width: 30, height: 30 } as any, border: 6 }, { x: 0, y: 0, width: 100, height: 60 });
   assert.equal(drawImageCalls, 9);
+  drawNineSlice(viewport.Canvas2DContext, { image: { width: 64, height: 32 } as any, border: 4,
+    source: { x: 32, y: 0, width: 32, height: 32 } }, { x: 0, y: 0, width: 100, height: 60 });
+  assert.equal(drawImageCalls, 18);
+  assert.deepEqual(firstSources[9], [32, 0, 4, 4]);
 });

@@ -36,6 +36,8 @@ export function createVisualSceneHost(
       const pos = element.Config.pos ?? { x: 0, y: 0 };
       element.Config.pos = { x: pos.x + dx, y: pos.y + dy };
     },
+    moveGridObject(name, dc, dr) { return scene.tryMoveGridObject(resolve(name), dc, dr); },
+    interactGrid(actor, target) { return scene.canInteractGrid(resolve(actor), resolve(target)); },
     switchScene(id) { game.Scenes.switchTo(id, game); },
     playSound: playSound ?? (id => { void game.Sounds.play(id).catch(error => game.Logger.warn(`Visual sound ${id}: ${String(error)}`)); }),
     setSprite(name, frame) {
@@ -43,15 +45,28 @@ export function createVisualSceneHost(
       if (element instanceof ManagedVisualElement) element.setManagedFrame(frame);
       else element.Config.sprite = frame;
     },
-    playAnimation(name, clipId, restart) {
+    playAnimation(name, clipId, restart, direction) {
       const element = scene.Elements.get(resolve(name));
       const clip = animations.get(clipId);
       const sheet = clip && sheets.get(clip.frames[0]?.split('/')[0]);
       if (!(element instanceof ManagedVisualElement) || !clip || !sheet) throw new Error(`Visual animation ${name}: unavailable managed clip ${clipId}`);
-      element.playManagedAnimation(sheet, clip, restart);
+      element.onAnimationEvent = id => scene.emitVisualSignal(id, element.Config.name);
+      element.playManagedAnimation(sheet, clip, restart, direction);
     },
     setVelocity(name, axis, value) { scene.setVisualVelocity(resolve(name), axis === 'x' ? value : undefined, axis === 'y' ? value : undefined); },
     jumpObject(name, speed) { return scene.jumpVisualObject(resolve(name), speed); },
+    setTimelineProperty(name, property, value) {
+      const resolved = resolve(name);
+      if (!scene.Elements.has(resolved)) return; // The target may have been removed during a running scene.
+      const config = scene.Elements.get(resolved).Config;
+      if (property === 'x' || property === 'y') {
+        config.pos ??= { x: 0, y: 0 };
+        config.pos[property] = value;
+      } else if (property === 'scale') {
+        config.size ??= { width: 10, height: 10, scale: 1 };
+        config.size.scale = value;
+      } else config[property] = value;
+    },
     contact(left, right, leftRole: FrameRegion['role'], rightRole: FrameRegion['role']) {
       const a = scene.Elements.get(resolve(left)), b = scene.Elements.get(resolve(right));
       return frameRegionsOverlap(worldRegions(left), worldRegions(right), leftRole, rightRole,

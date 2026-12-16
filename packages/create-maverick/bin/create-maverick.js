@@ -33,8 +33,8 @@ for (const key of ['width', 'height']) {
 if (options.projectId !== null && !/^[a-z][a-z0-9-]*$/.test(options.projectId)) {
   console.error('Project ID must begin with a lowercase letter and use only lowercase letters, digits or hyphens.'); process.exit(1);
 }
-if (!['starter', 'blank', 'platformer', 'top-down', 'isometric'].includes(options.template)) {
-  console.error('Template must be starter, blank, platformer, top-down or isometric.'); process.exit(1);
+if (!['starter', 'blank', 'platformer', 'top-down', 'isometric', 'visual-game'].includes(options.template)) {
+  console.error('Template must be starter, blank, platformer, top-down, isometric or visual-game.'); process.exit(1);
 }
 if (!['canvas2d', 'webgl2'].includes(options.renderer)) {
   console.error('Renderer must be canvas2d or webgl2.'); process.exit(1);
@@ -65,7 +65,10 @@ function copyTemplate(directory, relative = '') {
   for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
     const next = path.join(relative, entry.name);
     if (entry.isDirectory()) copyTemplate(path.join(directory, entry.name), next);
-    else if (options.template === 'starter' || !['src/content/objects/Marker.ts', 'src/content/spritesheets/marker.json', 'src/content/spritesheets/marker.png'].includes(next.replace(/\\/g, '/'))) write(next, fs.readFileSync(path.join(directory, entry.name)));
+    else if (options.template === 'starter' || ![
+      'src/content/objects/Marker.ts', 'src/content/spritesheets/marker.json', 'src/content/spritesheets/marker.png',
+      ...(options.template === 'visual-game' ? ['src/content/scenes/StarterScene.ts'] : []),
+    ].includes(next.replace(/\\/g, '/'))) write(next, fs.readFileSync(path.join(directory, entry.name)));
   }
 }
 
@@ -89,17 +92,19 @@ if (options.template === 'isometric') {
     { kind: 'map', id: 'ground', format: 'maverick-map-v1', data: 'src/content/maps/ground.map.json' },
   );
 }
+const visualTemplate = options.template === 'visual-game' ? require('../lib/starter-scenes/visual-game.cjs').visualGameTemplate() : null;
+if (visualTemplate) { project.schemaVersion = 6; project.resources = visualTemplate.resources; }
 
 const gameSource = fs.readFileSync(path.join(__dirname, '../template/src/game/MyGame.ts'), 'utf8');
 const defaultViewport = 'width: 640, height: 360';
 if (!gameSource.includes(defaultViewport)) throw new Error('Starter viewport template changed; update create-maverick settings replacement.');
 copyTemplate(path.join(__dirname, '../template'));
-if (options.template !== 'starter') {
+if (options.template !== 'starter' && !visualTemplate) {
   const source = fs.readFileSync(path.join(__dirname, '../lib/starter-scenes', `${options.template}.ts`), 'utf8');
   write('src/content/scenes/StarterScene.ts', source);
   write('src/content/scenes/starter.scene.json', json({ version: 1, id: 'starter', depthSort: false, elements: [] }));
 }
-if (options.startupScene === 'title') {
+if (options.startupScene === 'title' && !visualTemplate) {
   write('src/content/scenes/TitleScene.ts', fs.readFileSync(path.join(__dirname, '../lib/starter-scenes/title.ts'), 'utf8'));
   write('src/content/scenes/title.scene.json', json({ version: 1, id: 'title', depthSort: false, elements: [] }));
 }
@@ -117,6 +122,7 @@ if (options.template === 'isometric') {
     palette: [{ id: 'grass', sprite: 'ground/grass', solid: false }, { id: 'stone', sprite: 'ground/stone', solid: true }],
     layers: [{ id: 'ground', visible: true, alpha: 1, collisionEnabled: true, data: ground }] }));
 }
+if (visualTemplate) for (const [relative, bytes] of visualTemplate.files) write(relative, bytes);
 write('src/game/MyGame.ts', gameSource.replace(defaultViewport, `width: ${options.width}, height: ${options.height}${options.renderer === 'webgl2' ? ", renderer: 'webgl2'" : ''}`));
 if (options.inputPreset !== 'keyboard') {
   const inputSource = fs.readFileSync(path.join(__dirname, '../template/src/game/InputPreset.ts'), 'utf8');
@@ -155,6 +161,12 @@ Run \`npm install\`, then \`npm run dev\` for local play. Run \`npm run build\` 
 
 The source of truth is \`maverick.project.json\` (schema v4). Code, data, and media for each resource type live together under \`src/content/<type>/\`. \`src/game/\` owns global composition; \`src/generated/\` is generated and must not be edited. \`startupSceneId\` selects the first scene to play. Run \`npm run check:project\` before building. Project operation bundles can be applied with \`npm run apply:project -- path/to/bundle.json\`; obtain the current revision with \`npm run revision:project\`. After an interrupted write, run \`npm run recover:project\`. While \`npm run dev\` is running, open \`/tools/editor/\` on the same Vite origin. The New Project page at \`/tools/editor/new-project.html\` can create another managed project in an empty user-granted folder. This hosted editor can open indexed scenes, export transactional scene/object/startup/map operations, and play saved scenes through this game's real classes. Open \`/tools/editor/sprite-studio.html\` to import PNG sprite frames and author per-frame regions and clips. Open \`/tools/editor/map-studio.html\` to paint managed orthogonal and isometric ground maps, then attach one to a scene. Open \`/tools/editor/audio-studio.html\` to import and preview PCM WAV cues. Open \`/tools/editor/font-studio.html\` to import TrueType fonts and named text styles. Open \`/tools/editor/ui-studio.html\` to author Canvas UI layouts and export checked bundles. Open /tools/editor/code-studio.html to edit authored TypeScript and create system scripts through checked bundles. Apply and reopen bundles before playing edits. Run npm run diagnose:project and click Load Diagnostics in Code Studio to inspect source-path failures.
 `);
+
+if (visualTemplate) {
+  const readme = fs.readFileSync(path.join(targetDir, 'README.md'), 'utf8');
+  write('README.md', readme.replace('schema v4', 'schema v6') +
+    '\nThis visual game starter uses managed scenes, sprites, audio, UI and behavior rules. Open the Studios from the editor to change its title, stage, collisions, score and scene transition. The only TypeScript files are project composition and input bindings; gameplay rules live in checked behavior resources.\n');
+}
 
 console.log(`Created Maverick project in ${targetDir}`);
 console.log(`Next steps:\n  cd ${targetName}\n  npm install\n  npm run dev\n  npm run build`);

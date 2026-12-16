@@ -23,6 +23,11 @@ export class ManagedVisualScene extends Scene {
           for (const id of this.behaviorIds) this.getVisualBehavior(id)?.emit(node.command!);
         };
       }
+      for (const node of this.layout.nodes) for (const choice of node.choices ?? []) {
+        commands[choice.command] = () => {
+          for (const id of this.behaviorIds) this.getVisualBehavior(id)?.emit(choice.command);
+        };
+      }
       this.mountedUi = mountManagedUI(this.game, this.layout, { commands });
     } catch (error) {
       super.deactivateVisualBehaviors();
@@ -34,6 +39,11 @@ export class ManagedVisualScene extends Scene {
     this.mountedUi?.dispose();
     this.mountedUi = null;
     super.deactivateVisualBehaviors();
+  }
+
+  override onUpdate(game: Game, deltaSeconds: number): void {
+    super.onUpdate(game, deltaSeconds);
+    this.mountedUi?.update(deltaSeconds);
   }
 
   override onDraw(game: Game, deltaSeconds: number): void {

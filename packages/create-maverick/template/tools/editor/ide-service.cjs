@@ -3,6 +3,9 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
+const { webExportZip } = require('./ide-export.cjs');
+const { resolveDefinition } = require('./ide-definition.cjs');
+const { wireInputSignal } = require('./ide-code-wiring.cjs');
 
 const MAX_BODY = 64 * 1024 * 1024;
 const MAX_OUTPUT = 2 * 1024 * 1024;
@@ -33,6 +36,14 @@ function runNode(root, script, args = []) {
   const output = execFileSync(process.execPath, [script, ...args], { cwd: root, encoding: 'utf8', timeout: 120000, maxBuffer: MAX_OUTPUT, stdio: ['ignore', 'pipe', 'pipe'] });
   return output.trim();
 }
+function buildBase(root) {
+  const packageData = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const match = /(?:^|\s)vite build --base=(\S+)(?:\s|$)/.exec(packageData.scripts?.build ?? '');
+  const value = match?.[1];
+  if (!value || !/^(?:\.\/|\/(?:[a-zA-Z0-9._~-]+\/)*)$/.test(value) ||
+      value.startsWith('/') && value.split('/').some(part => part === '.' || part === '..')) throw new Error('Project build has no valid Maverick hosting base.');
+  return value;
+}
 function runGate(root, kind, project) {
   if (kind === 'check') {
     if (fs.existsSync(path.join(root, '.maverick-transaction'))) throw new Error('Incomplete project transaction; run recover:project.');
@@ -43,7 +54,7 @@ function runGate(root, kind, project) {
   if (kind === 'build') {
     runGate(root, 'check', project);
     const types = runGate(root, 'typecheck', project);
-    const built = runNode(root, path.join(root, 'node_modules/vite/bin/vite.js'), ['build', '--base=./']);
+    const built = runNode(root, path.join(root, 'node_modules/vite/bin/vite.js'), ['build', `--base=${buildBase(root)}`]);
     return [types, built].filter(Boolean).join('\n');
   }
   if (kind === 'test') {
@@ -75,8 +86,9 @@ function maverickIdeService() {
         }
         if (request.method !== 'POST') return send(response, 405, { error: 'Method not allowed.' });
         if (!sameOrigin(request) || !/^application\/json(?:;|$)/i.test(request.headers['content-type'] ?? '')) return send(response, 403, { error: 'Same-origin IDE request required.' });
+        let localIndex = null, stage = 'validation';
         try {
-          const localIndex = JSON.parse(fs.readFileSync(path.join(root, 'maverick.project.json'), 'utf8'));
+          localIndex = JSON.parse(fs.readFileSync(path.join(root, 'maverick.project.json'), 'utf8'));
           if (pathname === '/__maverick/ide/apply') {
             const bundle = await body(request);
             if (bundle?.index?.projectId !== localIndex.projectId) throw new Error('Operation belongs to a different Maverick project.');
@@ -85,12 +97,42 @@ function maverickIdeService() {
           if (pathname === '/__maverick/ide/check') {
             const input = await body(request);
             if (!['check', 'typecheck', 'test', 'build'].includes(input?.kind)) throw new Error('Unknown IDE check.');
+            stage = input.kind === 'typecheck' ? 'typecheck' : input.kind === 'check' ? 'validation' : 'build';
             return send(response, 200, { projectId: localIndex.projectId, kind: input.kind, output: runGate(root, input.kind, project) });
+          }
+          if (pathname === '/__maverick/ide/definition') {
+            const input = await body(request);
+            return send(response, 200, resolveDefinition(root, localIndex, input));
+          }
+          if (pathname === '/__maverick/ide/wire-input') {
+            const input = await body(request);
+            return send(response, 200, wireInputSignal(root, localIndex, input));
+          }
+          if (pathname === '/__maverick/ide/export') {
+            stage = 'build';
+            const input = await body(request);
+            if (input?.kind !== 'web') throw new Error('Unknown IDE export.');
+            runGate(root, 'build', project);
+            const bytes = webExportZip(root);
+            response.writeHead(200, { 'Content-Type': 'application/zip', 'Content-Disposition': `attachment; filename="${localIndex.projectId}-web.zip"`,
+              'Content-Length': bytes.length, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' });
+            response.end(bytes);
+            return;
+          }
+          if (pathname === '/__maverick/ide/recover') {
+            const input = await body(request);
+            if (input?.kind !== 'project') throw new Error('Unknown IDE recovery request.');
+            const output = runNode(root, path.join(root, 'tools/project.cjs'), ['recover']);
+            return send(response, 200, { projectId: localIndex.projectId, output, revision: project.revision(root) });
           }
           return send(response, 404, { error: 'Unknown IDE endpoint.' });
         } catch (error) {
           const output = [error.stdout, error.stderr, error.message].filter(Boolean).join('\n').slice(0, MAX_OUTPUT);
-          return send(response, /changed|revision|stale/i.test(output) ? 409 : 422, { error: output });
+          const diagnostics = [];
+          if (localIndex) {
+            try { diagnostics.push(project.diagnosticEntry(localIndex, stage, output)); } catch { /* Keep the primary failure. */ }
+          }
+          return send(response, /changed|revision|stale/i.test(output) ? 409 : 422, { error: output, diagnostics });
         }
       });
     },

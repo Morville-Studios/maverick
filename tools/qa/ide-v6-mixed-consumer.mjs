@@ -52,4 +52,9 @@ fs.writeFileSync(scenePath, sceneSource.replace("constructor(logger: GameLog) { 
     game.Viewport.drawText('Score: ' + this.getVisualBehavior('mixed-rules')?.get('score'),
       { x: 20, y: 60 }, { family: 'sans-serif', size: '16px', color: '#ffffff' });`));
 validate(root);
+const mainPath = path.join(root, 'src/main.ts');
+const mainSource = fs.readFileSync(mainPath, 'utf8');
+assert.match(mainSource, /if \(root\) new MyGame\(\)\.mount\(root\);/);
+fs.writeFileSync(mainPath, mainSource.replace('if (root) new MyGame().mount(root);',
+  "if (root) { const game = new MyGame(); (window as unknown as { __qaGame: MyGame }).__qaGame = game; game.mount(root); }"));
 console.log(root);

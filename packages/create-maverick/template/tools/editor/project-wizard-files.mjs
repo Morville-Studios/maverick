@@ -24,7 +24,7 @@ export function renderWizardProject(manifest, options) {
   if (!idPattern.test(projectName) || !idPattern.test(projectId)) fail('Project name and ID must start with a lowercase letter and contain only lowercase letters, digits or hyphens.');
   if (![width, height].every(value => Number.isSafeInteger(value) && value >= 64 && value <= 4096)) fail('Logical width and height must be whole pixels from 64 to 4096.');
   if (manifest?.schemaVersion !== 1 || manifest.baseName !== 'wizard-template' || manifest.baseId !== 'wizard-template' || !Array.isArray(manifest.files) || !Array.isArray(manifest.directories)) fail('Unsupported project wizard template.');
-  if (!['starter', 'blank', 'platformer', 'top-down', 'isometric'].includes(template)) fail('Unsupported project starter template.');
+  if (!['starter', 'blank', 'platformer', 'top-down', 'isometric', 'visual-game'].includes(template)) fail('Unsupported project starter template.');
   if (!['starter', 'title'].includes(startupScene)) fail('Unsupported startup scene.');
   if (!['canvas2d', 'webgl2'].includes(renderer)) fail('Unsupported renderer.');
   if (!['keyboard', 'keyboard-gamepad'].includes(inputPreset)) fail('Unsupported input preset.');
@@ -57,6 +57,8 @@ export function renderWizardProject(manifest, options) {
       const data = JSON.parse(content); data.name = projectName;
       data.scripts.build = requireReplacement(data.scripts.build, 'vite build --base=./', `vite build --base=${basePath}`, relative);
       content = json(data);
+    } else if (relative === 'src/generated/registerProject.ts' && template === 'visual-game') {
+      content = requireReplacement(content, JSON.stringify(manifest.baseId), JSON.stringify(projectId), relative);
     } else if (relative === 'src/game/MyGame.ts') {
       content = requireReplacement(content, 'width: 640, height: 360', `width: ${width}, height: ${height}${renderer === 'webgl2' ? ", renderer: 'webgl2'" : ''}`, relative);
     } else if (relative === 'src/game/InputPreset.ts' && inputPreset !== 'keyboard') {

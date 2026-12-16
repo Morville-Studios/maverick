@@ -73,7 +73,7 @@ test('project wizard manifest matches CLI scaffold and custom settings byte for 
 });
 
 test('wizard scene and startup choices match checked CLI projects', t => {
-  for (const template of ['starter', 'blank', 'platformer', 'top-down', 'isometric']) for (const startupScene of ['starter', 'title']) {
+  for (const template of ['starter', 'blank', 'platformer', 'top-down', 'isometric', 'visual-game']) for (const startupScene of ['starter', 'title']) {
     const projectName = `preset-${template}-${startupScene}`, root = path.join(temp(t), projectName);
     const advanced = template === 'isometric', width = advanced ? 960 : 640, height = advanced ? 540 : 360;
     const extra = advanced ? ['--renderer', 'webgl2', '--input-preset', 'keyboard-gamepad'] : [];

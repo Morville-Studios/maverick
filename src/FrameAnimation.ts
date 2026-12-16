@@ -11,6 +11,10 @@ export interface FrameRegion {
   width: number;
   height: number;
   enabled?: boolean;
+  /** Optional unsigned 32-bit frame-contact layer, overriding the element layer. */
+  layer?: number;
+  /** Optional unsigned 32-bit frame-contact mask, overriding the element mask. */
+  mask?: number;
 }
 
 /** A stable, nonuniform crop and its collision/interaction regions. */
@@ -71,11 +75,11 @@ export function frameRegionsOverlap(
   leftRole: FrameRegion['role'], rightRole: FrameRegion['role'],
   leftLayer = 1, leftMask = 0xffffffff, rightLayer = 1, rightMask = 0xffffffff
 ): boolean {
-  if ((leftLayer & rightMask) === 0 || (rightLayer & leftMask) === 0) return false;
   for (const a of left) {
     if (a.role !== leftRole || a.enabled === false) continue;
     for (const b of right) {
       if (b.role !== rightRole || b.enabled === false) continue;
+      if (((a.layer ?? leftLayer) & (b.mask ?? rightMask)) === 0 || ((b.layer ?? rightLayer) & (a.mask ?? leftMask)) === 0) continue;
       if (a.x <= b.x + b.width && a.x + a.width >= b.x && a.y <= b.y + b.height && a.y + a.height >= b.y) return true;
     }
   }
@@ -95,15 +99,15 @@ export class FrameAnimationController {
     this.initialSprite = element.Config.sprite;
     for (const frame of Sheet.frames) this.frames.set(`${Sheet.id}/${frame.id}`, frame);
     for (const clip of clips) {
-      if (clip.frames.some(id => !this.frames.has(id))) throw new Error(`Animation clip '${clip.id}' references a frame outside sheet '${Sheet.id}'.`);
+      if ([clip.frames, ...Object.values(clip.directions ?? {})].some(sequence => sequence.some(id => !this.frames.has(id)))) throw new Error(`Animation clip '${clip.id}' references a frame outside sheet '${Sheet.id}'.`);
       this.Player.addClip(clip);
     }
   }
 
   /** Selects a clip and its first frame immediately. */
-  play(id: string, restart = false): void {
+  play(id: string, restart = false, direction = 'default'): void {
     this.ensureActive();
-    this.Player.play(id, restart);
+    this.Player.play(id, restart, direction);
     this.syncFrame();
   }
 
@@ -116,6 +120,18 @@ export class FrameAnimationController {
 
   get CurrentFrameId(): string | null { return this.Player.CurrentFrame; }
   get FrameIndex(): number { return this.Player.FrameIndex; }
+  get CurrentDirection(): string { return this.Player.CurrentDirection; }
+  get ActiveEventIds(): string[] { return this.Player.ActiveEvents.map(event => event.id); }
+
+  /** Game-owned cue hook; called by the fixed-step player when a window begins. */
+  set onEvent(callback: AnimationPlayer['onEvent']) { this.Player.onEvent = callback; }
+
+  /** Selects a directional frame list and immediately updates the sprite and body regions. */
+  setDirection(direction: string): void {
+    this.ensureActive();
+    this.Player.setDirection(direction);
+    this.syncFrame();
+  }
 
   /** Current authored regions in world pixels; body and role regions remain distinct. */
   get WorldRegions(): WorldFrameRegion[] {

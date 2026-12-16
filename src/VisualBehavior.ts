@@ -1,4 +1,5 @@
 import type { FrameRegion } from './FrameAnimation';
+import { AnimationTimeline } from './SpriteAnimation';
 
 /** Scalar value allowed in a managed visual behavior. */
 export type VisualValue = string | number | boolean;
@@ -14,6 +15,7 @@ export interface VisualVariable {
 
 export type VisualEvent =
   | { kind: 'enter' }
+  | { kind: 'exit' }
   | { kind: 'tick' }
   | { kind: 'input'; action: string; phase: 'pressed' | 'just-pressed' | 'just-released' }
   | { kind: 'contact'; left: string; right: string; leftRole: FrameRegion['role']; rightRole: FrameRegion['role']; phase: 'enter' | 'stay' | 'exit' }
@@ -31,17 +33,30 @@ export type VisualAction =
   | { kind: 'add'; variable: string; value: number }
   | { kind: 'emit'; signal: string }
   | { kind: 'move-object'; object: string; vx: number; vy: number }
+  | { kind: 'move-grid-object'; object: string; dc: number; dr: number }
+  | { kind: 'interact-grid'; actor: string; target: string; signal: string }
   | { kind: 'switch-scene'; scene: string }
   | { kind: 'play-sound'; sound: string }
   | { kind: 'set-sprite'; object: string; frame: string }
-  | { kind: 'play-animation'; object: string; clip: string; restart?: boolean }
+  | { kind: 'play-animation'; object: string; clip: string; restart?: boolean; direction?: string }
   | { kind: 'set-velocity'; object: string; axis: 'x' | 'y'; value: number }
   | { kind: 'jump-object'; object: string; speed: number }
   | { kind: 'start-timer'; timer: string; restart?: boolean }
   | { kind: 'stop-timer'; timer: string }
   | { kind: 'save-state'; slot: string }
   | { kind: 'load-state'; slot: string }
+  | { kind: 'play-timeline'; timeline: string; restart?: boolean }
+  | { kind: 'stop-timeline'; timeline: string }
   | { kind: 'extension'; id: string; args: Record<string, VisualValue> };
+
+export type VisualTimelineProperty = 'x' | 'y' | 'alpha' | 'rotation' | 'scale';
+export interface VisualTimeline {
+  id: string;
+  duration: number;
+  loop: boolean;
+  tracks: Array<{ object: string; property: VisualTimelineProperty; keyframes: Array<{ time: number; value: number }> }>;
+  cues: Array<{ time: number; signal: string }>;
+}
 
 /** Small engine-owned boundary used by built-in gameplay actions; no DOM callbacks are installed. */
 export interface VisualBehaviorHost {
@@ -52,15 +67,18 @@ export interface VisualBehaviorHost {
     isActionJustReleased(action: string): boolean;
   };
   moveObject?(name: string, dx: number, dy: number): void;
+  moveGridObject?(name: string, dc: number, dr: number): boolean;
+  interactGrid?(actor: string, target: string): boolean;
   switchScene?(id: string): void;
   playSound?(id: string): void;
   setSprite?(name: string, frame: string): void;
-  playAnimation?(name: string, clip: string, restart: boolean): void;
+  playAnimation?(name: string, clip: string, restart: boolean, direction?: string): void;
   setVelocity?(name: string, axis: 'x' | 'y', value: number): void;
   jumpObject?(name: string, speed: number): boolean;
   contact?(left: string, right: string, leftRole: FrameRegion['role'], rightRole: FrameRegion['role']): boolean;
   saveState?(slot: string, snapshot: VisualBehaviorSnapshot): void;
   loadState?(slot: string, programId: string): VisualBehaviorSnapshot | null;
+  setTimelineProperty?(name: string, property: VisualTimelineProperty, value: number): void;
 }
 
 export interface VisualRule {
@@ -78,6 +96,7 @@ export interface VisualBehaviorProgram {
   rules: VisualRule[];
   /** Declarative custom-action contracts for project checking and editor inspectors. */
   requiredExtensions?: Array<{ id: string; parameters: Record<string, VisualValueType> }>;
+  timelines?: VisualTimeline[];
 }
 
 export interface VisualActionContext {
@@ -147,6 +166,34 @@ export function validateVisualBehavior(
     valueFor(variable, variable.initial, `${program.id} variable ${variable.id} initial value`);
     variables.set(variable.id, variable);
   }
+  const timelines = new Set<string>();
+  if (program.timelines !== undefined) {
+    if (!Array.isArray(program.timelines)) fail(`${program.id}: timelines must be an array`);
+    for (const timeline of program.timelines) {
+      id(timeline?.id, `${program.id} timeline ID`);
+      if (timelines.has(timeline.id) || !Number.isFinite(timeline.duration) || timeline.duration <= 0 || timeline.duration > 3600 ||
+          typeof timeline.loop !== 'boolean' || !Array.isArray(timeline.tracks) || !Array.isArray(timeline.cues) ||
+          !timeline.tracks.length && !timeline.cues.length || timeline.tracks.length > 64 || timeline.cues.length > 128) fail(`${program.id}: invalid timeline ${timeline.id}`);
+      timelines.add(timeline.id);
+      const targets = new Set<string>();
+      for (const track of timeline.tracks) {
+        id(track?.object, `${program.id}/${timeline.id} track object`);
+        const key = `${track.object}/${track.property}`;
+        if (!['x', 'y', 'alpha', 'rotation', 'scale'].includes(track.property) || targets.has(key) || !Array.isArray(track.keyframes) || !track.keyframes.length || track.keyframes.length > 128) fail(`${program.id}/${timeline.id}: invalid or duplicate track ${key}`);
+        targets.add(key);
+        let previous = -1;
+        for (const frame of track.keyframes) {
+          if (!Number.isFinite(frame?.time) || !Number.isFinite(frame?.value) || frame.time < 0 || frame.time > timeline.duration || frame.time <= previous ||
+              (previous < 0 && frame.time !== 0) || (track.property === 'alpha' && (frame.value < 0 || frame.value > 1)) || (track.property === 'scale' && frame.value <= 0)) fail(`${program.id}/${timeline.id}: invalid keyframe for ${key}`);
+          previous = frame.time;
+        }
+      }
+      for (const cue of timeline.cues) {
+        if (!Number.isFinite(cue?.time) || cue.time < 0 || cue.time > timeline.duration) fail(`${program.id}/${timeline.id}: invalid cue time`);
+        id(cue.signal, `${program.id}/${timeline.id} cue signal`);
+      }
+    }
+  }
   const ruleIds = new Set<string>();
   const signalEdges = new Map<string, Set<string>>();
   const timers = new Set<string>();
@@ -160,7 +207,7 @@ export function validateVisualBehavior(
     id(rule?.id, `${program.id} rule ID`);
     if (ruleIds.has(rule.id)) fail(`${program.id}: duplicate rule ${rule.id}`);
     ruleIds.add(rule.id);
-    if (!rule.event || !['enter', 'tick', 'signal', 'input', 'contact', 'timer'].includes(rule.event.kind)) fail(`${program.id}/${rule.id}: invalid event`);
+    if (!rule.event || !['enter', 'exit', 'tick', 'signal', 'input', 'contact', 'timer'].includes(rule.event.kind)) fail(`${program.id}/${rule.id}: invalid event`);
     if (rule.event.kind === 'signal') id(rule.event.id, `${program.id}/${rule.id} signal ID`);
     if (rule.event.kind === 'input') {
       id(rule.event.action, `${program.id}/${rule.id} input action`);
@@ -181,6 +228,7 @@ export function validateVisualBehavior(
       if (!['eq', 'ne'].includes(condition.operator) && variable.type !== 'number') fail(`${program.id}/${rule.id}: ordered comparison requires a number`);
     }
     for (const action of rule.actions) {
+      if (rule.event.kind === 'exit' && action?.kind === 'switch-scene') fail(`${program.id}/${rule.id}: exit cannot switch scenes`);
       if (action?.kind === 'set' || action?.kind === 'add') {
         const variable = variables.get(action.variable);
         if (!variable) fail(`${program.id}/${rule.id}: unknown action variable ${String(action.variable)}`);
@@ -196,6 +244,18 @@ export function validateVisualBehavior(
       } else if (action?.kind === 'move-object') {
         id(action.object, `${program.id}/${rule.id} object name`);
         if (!Number.isFinite(action.vx) || !Number.isFinite(action.vy)) fail(`${program.id}/${rule.id}: move-object needs finite speeds`);
+      } else if (action?.kind === 'move-grid-object') {
+        id(action.object, `${program.id}/${rule.id} grid object`);
+        if (!Number.isSafeInteger(action.dc) || !Number.isSafeInteger(action.dr) ||
+          Math.abs(action.dc) + Math.abs(action.dr) !== 1) fail(`${program.id}/${rule.id}: move-grid-object needs one cardinal cell`);
+      } else if (action?.kind === 'interact-grid') {
+        id(action.actor, `${program.id}/${rule.id} grid actor`);
+        id(action.target, `${program.id}/${rule.id} grid target`);
+        id(action.signal, `${program.id}/${rule.id} interaction signal`);
+        if (rule.event.kind === 'signal') {
+          const edges = signalEdges.get(rule.event.id) ?? new Set<string>();
+          edges.add(action.signal); signalEdges.set(rule.event.id, edges);
+        }
       } else if (action?.kind === 'switch-scene') {
         id(action.scene, `${program.id}/${rule.id} scene ID`);
       } else if (action?.kind === 'play-sound') {
@@ -221,6 +281,9 @@ export function validateVisualBehavior(
         if (!timers.has(action.timer)) fail(`${program.id}/${rule.id}: unknown timer ${action.timer}`);
       } else if (action?.kind === 'save-state' || action?.kind === 'load-state') {
         id(action.slot, `${program.id}/${rule.id} save slot`);
+      } else if (action?.kind === 'play-timeline' || action?.kind === 'stop-timeline') {
+        id(action.timeline, `${program.id}/${rule.id} timeline ID`);
+        if (!timelines.has(action.timeline) || action.kind === 'play-timeline' && action.restart !== undefined && typeof action.restart !== 'boolean') fail(`${program.id}/${rule.id}: unknown or invalid timeline ${action.timeline}`);
       } else if (action?.kind === 'extension') {
         id(action.id, `${program.id}/${rule.id} extension ID`);
         if (program.requiredExtensions !== undefined && !declaredExtensions.has(action.id)) fail(`${program.id}/${rule.id}: undeclared extension ${action.id}`);
@@ -257,6 +320,7 @@ export class VisualBehaviorRunner {
   private readonly queue: QueuedEvent[] = [];
   private readonly contactState = new Map<string, boolean>();
   private readonly timerState = new Map<string, { remaining: number; active: boolean }>();
+  private readonly timelineState = new Map<string, AnimationTimeline>();
   private active = false;
   private disposed = false;
   onTrace?: (ruleId: string, event: VisualEvent) => void;
@@ -267,6 +331,8 @@ export class VisualBehaviorRunner {
     for (const rule of program.rules) if (rule.event.kind === 'input' && host.input?.hasAction && !host.input.hasAction(rule.event.action)) fail(`${program.id}/${rule.id}: input action ${rule.event.action} is not bound`);
     for (const rule of program.rules) for (const action of rule.actions) {
       if (action.kind === 'move-object' && !host.moveObject) fail(`${program.id}: move-object needs a scene host`);
+      if (action.kind === 'move-grid-object' && !host.moveGridObject) fail(`${program.id}: move-grid-object needs a map host`);
+      if (action.kind === 'interact-grid' && !host.interactGrid) fail(`${program.id}: interact-grid needs a map host`);
       if (action.kind === 'switch-scene' && !host.switchScene) fail(`${program.id}: switch-scene needs a scene host`);
       if (action.kind === 'play-sound' && !host.playSound) fail(`${program.id}: play-sound needs an audio host`);
       if (action.kind === 'set-sprite' && !host.setSprite) fail(`${program.id}: set-sprite needs a scene host`);
@@ -277,6 +343,7 @@ export class VisualBehaviorRunner {
       if (action.kind === 'load-state' && !host.loadState) fail(`${program.id}: load-state needs a persistence host`);
     }
     if (program.rules.some(rule => rule.event.kind === 'contact') && !host.contact) fail(`${program.id}: contact rules need a frame-region host`);
+    if (program.timelines?.length && !host.setTimelineProperty) fail(`${program.id}: timelines need an object property host`);
     this.program = structuredClone(program);
     this.extensions = { ...extensions };
     this.host = host;
@@ -295,13 +362,27 @@ export class VisualBehaviorRunner {
     this.queue.length = 0;
     this.contactState.clear();
     this.timerState.clear();
+    this.timelineState.clear();
     for (const rule of this.program.rules) if (rule.event.kind === 'timer') this.timerState.set(rule.event.id,
       { remaining: rule.event.seconds, active: rule.event.autostart !== false });
     this.active = true;
     this.queue.push({ event: { kind: 'enter' }, deltaSeconds: 0 });
   }
 
-  leave(): void { this.active = false; this.queue.length = 0; this.contactState.clear(); this.timerState.clear(); }
+  leave(): void {
+    if (this.active) {
+      try {
+        const event: VisualEvent = { kind: 'exit' };
+        for (const rule of this.program.rules) if (rule.event.kind === 'exit' && rule.conditions.every(condition => this.check(condition))) {
+          this.onTrace?.(rule.id, event);
+          for (const action of rule.actions) this.run(action, 0);
+        }
+      } finally { this.clearActive(); }
+    } else this.clearActive();
+  }
+  private clearActive(): void { this.active = false; this.queue.length = 0; this.contactState.clear(); this.timerState.clear();
+    for (const timeline of Array.from(this.timelineState.values())) timeline.stop();
+    this.timelineState.clear(); }
   dispose(): void { this.leave(); this.disposed = true; this.onTrace = undefined; }
 
   get(variable: string): VisualValue {
@@ -319,7 +400,7 @@ export class VisualBehaviorRunner {
   emit(signal: string): void {
     id(signal, `${this.Id} signal ID`);
     if (this.active) {
-      if (this.queue.length >= MAX_EVENTS_PER_TICK) { this.leave(); fail(`${this.Id}: signal queue budget exceeded`); }
+      if (this.queue.length >= MAX_EVENTS_PER_TICK) { this.clearActive(); fail(`${this.Id}: signal queue budget exceeded`); }
       this.queue.push({ event: { kind: 'signal', id: signal }, deltaSeconds: 0 });
     }
   }
@@ -342,7 +423,7 @@ export class VisualBehaviorRunner {
       const event = { ...sample.event, phase };
       if (!this.program.rules.some(rule => rule.event.kind === 'contact' && rule.event.left === event.left && rule.event.right === event.right &&
         rule.event.leftRole === event.leftRole && rule.event.rightRole === event.rightRole && rule.event.phase === phase)) continue;
-      if (this.queue.length >= MAX_EVENTS_PER_TICK) { this.leave(); fail(`${this.Id}: contact queue budget exceeded`); }
+      if (this.queue.length >= MAX_EVENTS_PER_TICK) { this.clearActive(); fail(`${this.Id}: contact queue budget exceeded`); }
       this.queue.push({ event, deltaSeconds: 0 });
     }
   }
@@ -369,6 +450,7 @@ export class VisualBehaviorRunner {
     ready.push({ event: { kind: 'tick' }, deltaSeconds });
     let events = 0, actions = 0;
     try {
+      for (const timeline of Array.from(this.timelineState.values())) timeline.update(deltaSeconds);
       for (const current of ready) {
         if (!this.active) break;
         if (++events > MAX_EVENTS_PER_TICK) fail(`${this.Id}: event budget exceeded`);
@@ -391,7 +473,7 @@ export class VisualBehaviorRunner {
         }
       }
     } catch (error) {
-      this.leave();
+      this.clearActive();
       throw error;
     }
   }
@@ -422,15 +504,32 @@ export class VisualBehaviorRunner {
     }
   }
 
+  private getTimeline(id: string): AnimationTimeline {
+    const existing = this.timelineState.get(id);
+    if (existing) return existing;
+    const definition = this.program.timelines!.find(item => item.id === id)!;
+    const timeline = new AnimationTimeline(definition.duration, definition.loop);
+    for (const track of definition.tracks) {
+      const target: Record<string, number> = {};
+      Object.defineProperty(target, 'value', { set: (value: number) => this.host.setTimelineProperty!(track.object, track.property, value) });
+      timeline.addTrack({ target, property: 'value', keyframes: track.keyframes });
+    }
+    for (const cue of definition.cues) timeline.addCue(cue.time, () => this.emit(cue.signal));
+    this.timelineState.set(id, timeline);
+    return timeline;
+  }
+
   private run(action: VisualAction, deltaSeconds: number): void {
     if (action.kind === 'set') this.set(action.variable, action.value);
     else if (action.kind === 'add') this.set(action.variable, (this.get(action.variable) as number) + action.value);
     else if (action.kind === 'emit') this.emit(action.signal);
     else if (action.kind === 'move-object') this.host.moveObject!(action.object, action.vx * deltaSeconds, action.vy * deltaSeconds);
+    else if (action.kind === 'move-grid-object') this.host.moveGridObject!(action.object, action.dc, action.dr);
+    else if (action.kind === 'interact-grid') { if (this.host.interactGrid!(action.actor, action.target)) this.emit(action.signal); }
     else if (action.kind === 'switch-scene') this.host.switchScene!(action.scene);
     else if (action.kind === 'play-sound') this.host.playSound!(action.sound);
     else if (action.kind === 'set-sprite') this.host.setSprite!(action.object, action.frame);
-    else if (action.kind === 'play-animation') this.host.playAnimation!(action.object, action.clip, action.restart ?? false);
+    else if (action.kind === 'play-animation') this.host.playAnimation!(action.object, action.clip, action.restart ?? false, action.direction);
     else if (action.kind === 'set-velocity') this.host.setVelocity!(action.object, action.axis, action.value);
     else if (action.kind === 'jump-object') this.host.jumpObject!(action.object, action.speed);
     else if (action.kind === 'start-timer') {
@@ -441,6 +540,8 @@ export class VisualBehaviorRunner {
       }
     }
     else if (action.kind === 'stop-timer') this.timerState.get(action.timer)!.active = false;
+    else if (action.kind === 'play-timeline') this.getTimeline(action.timeline).play(action.restart ?? true);
+    else if (action.kind === 'stop-timeline') this.getTimeline(action.timeline).stop();
     else if (action.kind === 'save-state') this.host.saveState!(action.slot, this.snapshot());
     else if (action.kind === 'load-state') {
       const saved = this.host.loadState!(action.slot, this.Id);

@@ -63,6 +63,28 @@ test('raised scene pass interleaves actors by ground anchor and draws foreground
   assert.equal(order.at(-1), 'foreground');
 });
 
+test('grid steps keep visual anchors and footprint occupancy aligned for nearby interaction', () => {
+  const game = new TestGame({ name: 'grid-actions' });
+  const scene = new Scene(game.Logger, { id: 'market' });
+  scene.setMap(new ManagedTileMap({ schemaVersion: 1, id: 'market-map', orientation: 'isometric',
+    columns: 4, rows: 4, tileWidth: 64, tileHeight: 32, origin: { x: 160, y: 16 },
+    palette: [{ id: 'grass', sprite: 'grass', solid: false }],
+    layers: [{ id: 'ground', visible: true, alpha: 1, collisionEnabled: true, data: Array(16).fill('grass') }] }));
+  scene.registerObjectDefinition({ schemaVersion: 1, id: 'walker', footprint: [{ dx: 0, dy: 0, solid: true, interaction: false }] });
+  scene.registerObjectDefinition({ schemaVersion: 1, id: 'shop', footprint: [{ dx: 0, dy: 0, solid: true, interaction: true }] });
+  const add = (name: string, type: string, col: number, row: number) => scene.Elements.add(new Actor(game.Logger,
+    { name, type, pos: scene.Map!.groundAnchor(col, row), gridPlacement: { col, row, quarterTurns: 0 } }));
+  add('hero', 'walker', 0, 0); add('shop', 'shop', 2, 1); add('wall', 'walker', 2, 0);
+  assert.equal(scene.canInteractGrid('hero', 'shop'), false);
+  assert.equal(scene.tryMoveGridObject('hero', 1, 0), true);
+  assert.equal(scene.tryMoveGridObject('hero', 1, 0), false, 'solid footprint blocks the destination');
+  assert.deepEqual(scene.Elements.get('hero').Config.gridPlacement, { col: 1, row: 0, quarterTurns: 0 });
+  assert.deepEqual(scene.Elements.get('hero').Config.pos, scene.Map!.groundAnchor(1, 0));
+  assert.equal(scene.tryMoveGridObject('hero', 0, 1), true);
+  assert.equal(scene.canInteractGrid('hero', 'shop'), true);
+  assert.equal(scene.isCellTraversable(1, 1), false, 'occupancy moved with the actor');
+});
+
 test('scene camera transforms raised world pass and screen-to-surface picking', () => {
   const logger = new GameLog('raised-camera', GameLogLevels.warn);
   const scene = new Scene(logger, { id: 'camera' });

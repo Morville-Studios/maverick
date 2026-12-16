@@ -110,6 +110,38 @@ export function translateElements(data, names, dx, dy) {
   return next;
 }
 
+/** Resize one free-positioned instance from an on-canvas corner, in logical pixels. */
+export function resizeElement(data, name, corner, dx, dy) {
+  if (!['nw', 'ne', 'sw', 'se'].includes(corner) || !Number.isFinite(dx) || !Number.isFinite(dy)) throw new Error('Invalid resize handle or distance.');
+  const next = copy(data), element = elementsByName(next).get(name);
+  if (!element) throw new Error(`Unknown scene object '${name}'.`);
+  if (element.gridPlacement) throw new Error('Map-placed objects cannot be resized off-grid.');
+  const scale = element.size?.scale;
+  if (!Number.isFinite(scale) || scale <= 0) throw new Error('Object scale must be greater than zero.');
+  const oldWidth = element.size.width * scale, oldHeight = element.size.height * scale;
+  const left = corner.includes('w'), top = corner.includes('n');
+  const nextWidth = Math.max(4 * scale, oldWidth + (left ? -dx : dx));
+  const nextHeight = Math.max(4 * scale, oldHeight + (top ? -dy : dy));
+  if (left) element.pos.x += oldWidth - nextWidth;
+  if (top) element.pos.y += oldHeight - nextHeight;
+  element.size.width = nextWidth / scale;
+  element.size.height = nextHeight / scale;
+  return next;
+}
+
+/** Replace one instance's JSON scalar state without changing its reusable factory. */
+export function setInstanceState(data, name, state) {
+  if (!state || typeof state !== 'object' || Array.isArray(state)) throw new Error('Instance state must be a JSON object.');
+  for (const [key, value] of Object.entries(state)) {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(key) || ['__proto__', 'prototype', 'constructor'].includes(key)) throw new Error(`Invalid instance state key '${key}'.`);
+    if (!(value === null || typeof value === 'string' || typeof value === 'boolean' || (typeof value === 'number' && Number.isFinite(value)))) throw new Error(`Instance state '${key}' must be a finite number, string, boolean or null.`);
+  }
+  const next = copy(data), element = elementsByName(next).get(name);
+  if (!element) throw new Error(`Unknown scene object '${name}'.`);
+  element.state = { ...state };
+  return next;
+}
+
 /** Align world-space axis-aligned bounds of selected objects. */
 export function alignElements(data, names, axis, edge) {
   if (!['x', 'y'].includes(axis) || !['start', 'center', 'end'].includes(edge)) throw new Error('Unknown alignment mode.');

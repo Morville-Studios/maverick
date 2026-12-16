@@ -248,6 +248,7 @@ export class SoundMixer {
       if (!path) {
         throw new Error(`Sound source '${targetId}' does not exist`);
       }
+      if (this.buffers[targetId]) continue;
       if (!this.audioCtx || typeof fetch !== 'function') {
         this.sourceStates[targetId] = 'ready';
         continue;

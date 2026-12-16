@@ -7,7 +7,8 @@ import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
-import { hierarchyRows, editorView, setEditorFlag, reparentElements, translateElements, alignElements, removeElements } from '../scene-hierarchy.mjs';
+import { hierarchyRows, editorView, setEditorFlag, reparentElements, translateElements, resizeElement, setInstanceState, alignElements, removeElements } from '../scene-hierarchy.mjs';
+import { SceneSerializer, PrefabRegistry, GameElement, GameLog, GameLogLevels } from '../maverick.esm.js';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const require = createRequire(import.meta.url);
@@ -61,4 +62,53 @@ test('editor-only lock/hide metadata survives checked save and deleting a parent
   assert.deepEqual(removed.elements, []);
   assert.deepEqual([...editorView(removed).locked], []);
   assert.deepEqual([...editorView(removed).hidden], []);
+});
+
+test('corner resize preserves parent-local transform and rejects grid placement', () => {
+  const parented = reparentElements(scene(), ['child'], 'root');
+  const resized = resizeElement(parented, 'child', 'nw', 10, 5);
+  assert.deepEqual(resized.elements[1].pos, { x: 90, y: 35 });
+  assert.deepEqual(resized.elements[1].size, { width: 10, height: 15, scale: 1 });
+  assert.deepEqual(parented.elements[1].pos, { x: 80, y: 30 }, 'source scene stays unchanged');
+  const scaled = structuredClone(parented); scaled.elements[1].size.scale = 2;
+  const scaledResize = resizeElement(scaled, 'child', 'se', 20, 10);
+  assert.equal(scaledResize.elements[1].size.width, 30);
+  assert.equal(scaledResize.elements[1].size.height, 25);
+  assert.throws(() => resizeElement(parented, 'child', 'se', Number.NaN, 0), /Invalid resize/);
+  const placed = structuredClone(parented); placed.elements[1].gridPlacement = { col: 0, row: 0, quarterTurns: 0 };
+  assert.throws(() => resizeElement(placed, 'child', 'se', 10, 10), /Map-placed/);
+});
+
+test('prefab instances retain independent checked state overrides and reject unsafe values', t => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'maverick-instance-'));
+  t.after(() => { if (!path.resolve(tmp).startsWith(path.resolve(os.tmpdir()) + path.sep)) throw new Error('Unsafe cleanup path'); fs.rmSync(tmp, { recursive: true, force: true }); });
+  const root = path.join(tmp, 'instance-game');
+  execFileSync(process.execPath, [path.join(repo, 'packages/create-maverick/bin/create-maverick.js'), root], { cwd: repo });
+  const relative = 'src/content/scenes/starter.scene.json', file = path.join(root, relative);
+  const before = fs.readFileSync(file);
+  let data = JSON.parse(before.toString('utf8'));
+  data.elements.push({ ...structuredClone(data.elements[0]), name: 'marker-two', pos: { x: 100, y: 100 } });
+  const original = structuredClone(data);
+  data = setInstanceState(data, 'marker-two', { color: '#ff0000', health: 8, active: true });
+  assert.deepEqual(data.elements[0], original.elements[0]);
+  assert.deepEqual(data.elements[1].state, { color: '#ff0000', health: 8, active: true });
+  assert.throws(() => setInstanceState(data, 'marker-two', JSON.parse('{"__proto__":true}')), /Invalid/);
+  assert.throws(() => setInstanceState(data, 'marker-two', { health: Infinity }), /finite/);
+  const bundle = { schemaVersion: 2, expectedRevision: revision(root), expectedFiles: { [relative]: crypto.createHash('sha256').update(before).digest('hex') },
+    index: JSON.parse(fs.readFileSync(path.join(root, 'maverick.project.json'), 'utf8')),
+    writes: [{ path: relative, contentBase64: Buffer.from(JSON.stringify(data, null, 2) + '\n').toString('base64') }], deletes: [] };
+  applyOperation(root, bundle);
+  assert.equal(validate(root).index.startupSceneId, 'starter');
+  const reopened = JSON.parse(fs.readFileSync(file, 'utf8'));
+  assert.deepEqual(reopened.elements[1].state, data.elements[1].state);
+  assert.notDeepEqual(reopened.elements[0].state, reopened.elements[1].state);
+  class InstanceActor extends GameElement { onUpdate() {} onDraw() {} }
+  const prefabs = new PrefabRegistry();
+  prefabs.register('marker', (logger, config, state) => new InstanceActor(logger, config, state));
+  const runtime = SceneSerializer.deserialize(reopened, new GameLog('instance-qa', GameLogLevels.info), prefabs);
+  assert.equal(runtime.Elements.get('marker-two').State.health, 8);
+  assert.equal(runtime.Elements.get('marker-two').State.color, '#ff0000');
+  assert.notEqual(runtime.Elements.get('marker').State.health, 8);
+  const reset = setInstanceState(reopened, 'marker-two', {});
+  assert.deepEqual(reset.elements[1].state, {});
 });

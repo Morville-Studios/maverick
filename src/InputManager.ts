@@ -217,4 +217,14 @@ export class InputManager {
   isActionJustReleased(action: string): boolean {
     return !this._currActions.has(action) && this._prevActions.has(action);
   }
+
+  /** Read-only state of every bound action after the latest fixed simulation step. */
+  getActionStates(): ReadonlyArray<{ action: string; pressed: boolean; justPressed: boolean; justReleased: boolean }> {
+    return Array.from(this._bindings.keys(), action => ({
+      action,
+      pressed: this.isActionPressed(action),
+      justPressed: this.isActionJustPressed(action),
+      justReleased: this.isActionJustReleased(action),
+    }));
+  }
 }

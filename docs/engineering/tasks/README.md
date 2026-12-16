@@ -6,25 +6,34 @@ The current Circus delegation order and worker boundaries are in [the 2026-11-29
 
 ## Current records
 
-- [MAV-087: Behavior Studio ordered rule graph](MAV-087.md) — in progress; graph pipeline, drag ordering and trace highlight implemented; browser interaction pending.
-- [MAV-086: Mixed TypeScript and visual rule pilot](MAV-086.md) — in review; typed code/graph lifecycle and packed registration/build pass; browser Play/Stop pending.
+- [MAV-096: Visual object timelines and gameplay catalog](MAV-096.md) — timeline slice verified locally in checked Studio and packed built Chromium; complete visual creator pilots remain open.
+- [MAV-095: Advanced managed UI authoring](MAV-095.md) — verified locally; checked Studio save/reopen, runtime preview and packed built scroll/dialog/nine-slice pass Chromium.
+- [MAV-094: Managed audio routing, transitions and spatial cues](MAV-094.md) — verified locally; checked Audio Studio save/reopen and packed built Web Audio spatial cue pass Chromium.
+- [MAV-093: Hosted Play diagnostics](MAV-093.md) — verified locally; live collision/input/timing overlays and cross-tab graph trace pass Chromium and root gates.
+- [MAV-092: Code Studio navigation and event wiring](MAV-092.md) — verified locally; source navigation and checked input-to-visual-signal browser build/Play pass.
+- [MAV-091: Terrain rules and external map round-trip](MAV-091.md) — verified locally; TMJ/LDtk browser import/export, terrain undo/redo, hosted Play and root gates pass.
+- [MAV-090: Directional clips and frame event windows](MAV-090.md) — verified locally; checked browser save/reopen, packed playback cue and root gates pass.
+- [MAV-089: Scene transform handles and instance overrides](MAV-089.md) — verified locally; browser save/reopen/Play, focused tests and root gates pass.
+- [MAV-088: Complete single-workspace build and web export](MAV-088.md) — verified end to end; checked browser save/reopen, export and exported-game Play.
+- [MAV-087: Behavior Studio ordered rule graph](MAV-087.md) — verified end to end for graph controls, trace and checked browser save/reopen.
+- [MAV-086: Mixed TypeScript and visual rule pilot](MAV-086.md) — verified end to end; built browser Confirm awards score and hosted editor Play/Stop passes.
 - [MAV-085: Fixed-step visual timers and cooldown actions](MAV-085.md) — implemented locally; timer events and controls pass root/packed checks; browser Studio/Play remains.
 - [MAV-084: Visual 2D kinematics and jump](MAV-084.md) — implemented locally; frame-body land/jump and packed build pass; browser Studio/Play remains.
 - [MAV-083: Managed animation action for visual rules](MAV-083.md) — implemented locally; checked clips, fixed-step frames and packed build pass; browser Play remains.
 - [MAV-082: Object-instance visual behavior attachment](MAV-082.md) — implemented locally; v6 attachment, isolated lifecycle and packed build pass; browser Studio/Play remains.
 - [MAV-081: Visual score display and save/load actions](MAV-081.md) — implemented locally; bound HUD, named slots and packed data-only game build pass; browser Play remains.
 - [MAV-080: Frame-region visual contacts and sprite actions](MAV-080.md) — implemented locally; checked contacts, sprite actions and packed build pass; browser Play remains.
-- [MAV-079: Scene-owned visual menus and command signals](MAV-079.md) — in progress; data-only v6 scene UI attachment, menu command signals, runtime disposal and packed title-to-game build pass; browser interaction remains.
-- [MAV-078: Code-free managed objects and visual gameplay actions](MAV-078.md) — in progress; visual factory, input/move/scene/sound actions, sprite selection and packed pilot pass; browser interaction and broader VB-1 rules remain.
-- [MAV-077: Direct checked IDE save and build](MAV-077.md) — in progress; project-local dev service and all-studio save/gate controls pass HTTP, Vite and root tests; browser click-through remains.
+- [MAV-079: Scene-owned visual menus and command signals](MAV-079.md) — verified locally; packed browser title/HUD/pause scene commands and hosted Play/Stop pass.
+- [MAV-078: Code-free managed objects and visual gameplay actions](MAV-078.md) — verified locally as the first slice; broader VB-1 creator journey remains in MAV-072/MAV-096.
+- [MAV-077: Direct checked IDE save and build](MAV-077.md) — verified end to end; browser Scene/Behavior Studio save and diagnostic journey pass.
 - [MAV-076: Map object stamping](MAV-076.md) — in progress; checked attached-scene object stamps and focused tests pass; terrain rules/import remain.
-- [MAV-075: Scene hierarchy controls](MAV-075.md) — in progress; multi-selection, parenting, lock/hide, alignment and group movement pass focused tests; browser and prefab overrides remain.
-- [MAV-074: Project wizard starter templates](MAV-074.md) — in progress; four presets, renderer/input, title startup and indexed isometric ground map pass CLI/wizard parity; browser interaction remains.
+- [MAV-075: Scene hierarchy controls](MAV-075.md) — verified end to end; browser hierarchy interaction and checked save/reopen pass. Prefab overrides are separate work.
+- [MAV-074: Project wizard starter templates](MAV-074.md) — verified end to end; CLI/browser parity, four packed starters and built-game browser Play pass.
 - [MAV-073: Finish the pre-UAT creator workflow](MAV-073.md) — umbrella in progress; unified save/build, templates, scene/sprite/map/UI/audio/code/debug tools and dual behavior remain open.
 - [MAV-069: Settle dual behavior contract and fixtures](MAV-069.md) — in review; owner requires both modes and ADR-0017 is accepted for additive implementation; full fixtures remain.
 - [MAV-070: Implement behavior resources and runtime](MAV-070.md) — in progress; v6, input and first gameplay actions pass focused tests and a packed consumer; collision/scoring/save rules remain.
 - [MAV-071: Build visual behavior editor and debugger](MAV-071.md) — in progress; form editor, local trace, checked save and built Play rule log exist; graph/timeline and browser verification remain.
-- [MAV-072: Prove visual-only, code-first and mixed games](MAV-072.md) — proposed; depends on MAV-070/071.
+- [MAV-072: Prove visual-only, code-first and mixed games](MAV-072.md) — in progress; visual and mixed packed pilots exist, complete visual creator pilots remain open.
 
 - [MAV-068: Validate Circus and Kung Fu through managed authoring](MAV-068.md) — verified locally; checked authoring/reopen, packed builds, five-stage Circus completion and Kung Fu contact/browser checks passed.
 

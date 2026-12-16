@@ -21,6 +21,13 @@ function base64(bytes) {
 function checkCue(cue) {
   if (!cue || cue.schemaVersion !== 1 || !validId(cue.id) || !['sfx', 'music'].includes(cue.role) ||
       !Number.isFinite(cue.volume) || cue.volume < 0 || cue.volume > 1 || typeof cue.loop !== 'boolean') fail('Use a stable lowercase cue ID, role, volume in 0..1, and loop flag.');
+  if (cue.bus !== undefined && (cue.role !== 'sfx' || !validId(cue.bus) || cue.bus === 'master')) fail('SFX bus must be a lowercase ID other than master. Music uses the music bus.');
+  if (cue.crossfadeSeconds !== undefined && (cue.role !== 'music' || !Number.isFinite(cue.crossfadeSeconds) || cue.crossfadeSeconds < 0 || cue.crossfadeSeconds > 30)) fail('Music crossfade must be 0..30 seconds.');
+  const spatial = cue.spatial;
+  if (spatial !== undefined && (cue.role !== 'sfx' || !spatial || !spatial.source ||
+      !Number.isFinite(spatial.source.x) || !Number.isFinite(spatial.source.y) ||
+      !Number.isFinite(spatial.maxDistance) || spatial.maxDistance <= 0 ||
+      spatial.panRange !== undefined && (!Number.isFinite(spatial.panRange) || spatial.panRange <= 0))) fail('SFX spatial source needs finite world X/Y and positive max distance/pan range.');
 }
 /** Mirrors the CLI's restricted WAV contract for immediate feedback; CLI remains authoritative. */
 export function checkPcmWav(bytes) {
