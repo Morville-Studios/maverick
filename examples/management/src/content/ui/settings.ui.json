@@ -1,0 +1,8 @@
+{
+  "schemaVersion": 1, "id": "settings", "modal": true, "referenceSize": { "width": 640, "height": 360 },
+  "nodes": [
+    { "id": "panel", "type": "panel", "color": "#152435", "bounds": { "x": 160, "y": 60, "width": 320, "height": 240 }, "anchors": { "horizontal": "center", "vertical": "center" } },
+    { "id": "night", "type": "checkbox", "text": "Night lighting", "command": "night", "bounds": { "x": 190, "y": 110, "width": 240, "height": 30 }, "anchors": { "horizontal": "center", "vertical": "center" } },
+    { "id": "close", "type": "button", "text": "Close", "command": "close", "bounds": { "x": 220, "y": 240, "width": 180, "height": 32 }, "anchors": { "horizontal": "center", "vertical": "center" } }
+  ]
+}

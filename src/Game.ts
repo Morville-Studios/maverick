@@ -65,6 +65,8 @@ export interface GameConfig {
   logLevel?: GameLogLevels;
   /** When `true`, automatically resumes the loop when the tab returns to visible after a visibility-triggered pause. */
   autoResumeOnFocus?: boolean;
+  /** Optional container for native accessible controls of managed visual scenes. */
+  accessibilityHost?: HTMLElement;
 }
 
 /** Options when mounting a `Game` into a container element. */
@@ -99,6 +101,7 @@ export abstract class Game {
   private _scenes: SceneManager;
   private _ui: UIManager;
   private _input: InputManager;
+  private readonly _uiGamepadButtons = new Set<string>();
   private _timers: TimerManager;
   private _tweens: TweenManager;
   private _config: GameConfig;
@@ -141,8 +144,8 @@ export abstract class Game {
     this._viewport = new GameViewport(this._sprites, this._logger, config.viewport);
     this._elements = new GameElementManager(this._logger);
     this._scenes = new SceneManager(this._logger);
-    this._ui = new UIManager();
     this._input = new InputManager();
+    this._ui = new UIManager(active => { this._input.setSuppressed(active); if (active) this._pressedKeys.clear(); });
     this._timers = new TimerManager();
     this._tweens = new TweenManager();
     this._fonts = new GameFontManager(this._logger);
@@ -173,6 +176,9 @@ export abstract class Game {
   get IsLoopActive(): boolean {
     return this._isRunning && (this._rafId !== null || this._timeoutId !== null);
   }
+
+  /** Whether simulation updates are currently paused. */
+  get IsPaused(): boolean { return this._isPaused; }
 
   /** Returns true if the given keyboard key is currently pressed. */
   isKeyDown(key: string): boolean {
@@ -235,6 +241,7 @@ export abstract class Game {
     }
     this._pressedKeys.clear();
     this._input.clearAll();
+    this._uiGamepadButtons.clear();
     this._sounds.dispose();
     this._viewport.detachCanvas();
     if (this._ownsCanvas && this._mountedCanvas?.parentNode) {
@@ -314,6 +321,7 @@ export abstract class Game {
     }
     this._pressedKeys.clear();
     this._input.clearAll();
+    this._uiGamepadButtons.clear();
     this._timers.clear();
     this._tweens.clear();
     this._scenes.deactivateVisualBehaviors();
@@ -341,6 +349,7 @@ export abstract class Game {
     while (this._accumulator >= fixedStep && steps < MAX_SUBSTEPS_PER_FRAME) {
       this._accumulator -= fixedStep;
       this._input.pollGamepads();
+      this.pollModalGamepad();
       this._input.update();
       this._timers.update(fixedStep);
       if (this.isStepInterrupted(runGeneration)) {
@@ -405,6 +414,15 @@ export abstract class Game {
     return steps;
   }
 
+  /** Advance one requested interval while paused, then remain paused. */
+  stepOnce(deltaSeconds: number): number {
+    if (!this._isRunning || !this._isPaused) throw new Error('Single-step requires a running, paused game.');
+    const generation = this._loopGeneration;
+    this._isPaused = false;
+    try { return this.step(deltaSeconds); }
+    finally { if (this._isRunning && this._loopGeneration === generation) this._isPaused = true; }
+  }
+
   /** Whether the mounted `<canvas>` currently has keyboard focus. */
   get IsFocused(): boolean {
     return this._isFocused;
@@ -424,6 +442,24 @@ export abstract class Game {
 
   /** Action-mapped input manager (`bindAction`, `isActionJustPressed`, etc.). */
   get Input() { return this._input; }
+
+  private pollModalGamepad(): void {
+    if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return;
+    const current = new Set<string>();
+    for (const pad of Array.from(navigator.getGamepads() ?? [])) {
+      if (!pad) continue;
+      for (const button of [0, 12, 13, 14, 15]) {
+        const id = `${pad.index}:${button}`;
+        if (!pad.buttons[button]?.pressed) continue;
+        current.add(id);
+        if (this._ui.HasModal && !this._uiGamepadButtons.has(id)) {
+          if (button === 12 || button === 13) this._ui.focusNext(button === 12);
+          else this._ui.handleKeyDown(button === 0 ? 'Enter' : button === 14 ? 'ArrowLeft' : 'ArrowRight');
+        }
+      }
+    }
+    this._uiGamepadButtons.clear(); for (const id of Array.from(current)) this._uiGamepadButtons.add(id);
+  }
 
   /** Pause-aware simulation timer manager. */
   get Timers() { return this._timers; }
@@ -526,8 +562,11 @@ export abstract class Game {
   }
 
   private bindCanvasEvents(canvas: HTMLCanvasElement) {
+    let suppressNextClick = false;
+    let uiTouchId: number | null = null;
     const onClick = (e: MouseEvent) => {
       e.preventDefault();
+      if (suppressNextClick) { suppressNextClick = false; return; }
       const logical = this._viewport.clientToLogical(e.clientX, e.clientY);
       if (this._ui.handlePointerMove(logical.x, logical.y)) {
         return;
@@ -568,6 +607,7 @@ export abstract class Game {
 
     const onMouseDown = (e: MouseEvent) => {
       e.preventDefault();
+      suppressNextClick = this._ui.HasModal;
       if (typeof canvas.focus === 'function') {
         canvas.focus();
       }
@@ -586,6 +626,7 @@ export abstract class Game {
 
     const onMouseUp = (e: MouseEvent) => {
       e.preventDefault();
+      suppressNextClick ||= this._ui.HasModal;
       const ev = this.generateCanvasMouseEvent(e);
       this._input.setMouseButtonState(ev.button, false);
       if (this._ui.handlePointerUp(ev.x, ev.y)) {
@@ -599,6 +640,12 @@ export abstract class Game {
 
     const onKeyDown = (e: KeyboardEvent) => {
       void this._sounds.unlock();
+      if (this._ui.HasModal) {
+        this._input.setKeyState(e.key, true);
+        if (this._ui.handleKeyDown(e.key, e.shiftKey) && e.key === 'Tab') e.preventDefault();
+        return;
+      }
+      if (this._input.isKeyBlocked(e.key)) return;
       this._pressedKeys.add(e.key);
       if (this._ui.handleKeyDown(e.key, e.shiftKey)) {
         if (e.key === 'Tab') e.preventDefault();
@@ -621,7 +668,7 @@ export abstract class Game {
         this._input.setKeyState(lower, false);
         this._input.setKeyState(upper, false);
       }
-      if (this.onKeyUp) {
+      if (!this._ui.HasModal && this.onKeyUp) {
         this.onKeyUp(this.generateKeyEvent(e));
       }
     };
@@ -651,7 +698,9 @@ export abstract class Game {
       for (let i = 0; i < e.changedTouches.length; i += 1) {
         const t = e.changedTouches[i];
         const logical = this._viewport.clientToLogical(t.clientX, t.clientY);
-        if (i === 0 && this._ui.handlePointerDown(logical.x, logical.y)) {
+        if (uiTouchId === null && this._ui.handlePointerDown(logical.x, logical.y)) {
+          uiTouchId = t.identifier;
+          if (this._ui.HasModal) this._input.setTouchPoint(t.identifier, logical.x, logical.y, true);
           continue;
         }
         this._input.setTouchPoint(t.identifier, logical.x, logical.y, true);
@@ -663,8 +712,8 @@ export abstract class Game {
       for (let i = 0; i < e.changedTouches.length; i += 1) {
         const t = e.changedTouches[i];
         const logical = this._viewport.clientToLogical(t.clientX, t.clientY);
-        if (i === 0) this._ui.handlePointerMove(logical.x, logical.y);
-        this._input.setTouchPoint(t.identifier, logical.x, logical.y, true);
+        if (t.identifier === uiTouchId) this._ui.handlePointerMove(logical.x, logical.y);
+        else this._input.setTouchPoint(t.identifier, logical.x, logical.y, true);
       }
     };
 
@@ -674,7 +723,10 @@ export abstract class Game {
         const t = e.changedTouches[i];
         const logical = this._viewport.clientToLogical(t.clientX, t.clientY);
         this._input.setTouchPoint(t.identifier, logical.x, logical.y, false);
-        if (i === 0) this._ui.handlePointerUp(logical.x, logical.y);
+        if (t.identifier === uiTouchId) {
+          uiTouchId = null;
+          if (e.type === 'touchcancel') this._ui.cancelPointer(); else this._ui.handlePointerUp(logical.x, logical.y);
+        }
       }
     };
 

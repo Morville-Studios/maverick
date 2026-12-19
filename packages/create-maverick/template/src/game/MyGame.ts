@@ -4,7 +4,7 @@ import { configureInput } from './InputPreset';
 
 export class MyGame extends Game {
   constructor() {
-    super({ name: 'MyGame', viewport: { width: 640, height: 360, bgColor: '#0f172a' } });
+    super({ name: 'MyGame', viewport: { width: 640, height: 360, bgColor: '#0f172a' }, accessibilityHost: typeof document === 'undefined' ? undefined : document.getElementById('maverick-accessibility') ?? undefined });
   }
 
   onReady(): void {

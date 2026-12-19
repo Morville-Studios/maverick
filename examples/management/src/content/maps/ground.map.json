@@ -1,0 +1,71 @@
+{
+  "schemaVersion": 1,
+  "id": "ground",
+  "orientation": "isometric",
+  "columns": 6,
+  "rows": 6,
+  "tileWidth": 64,
+  "tileHeight": 32,
+  "origin": {
+    "x": 320,
+    "y": 100
+  },
+  "palette": [
+    {
+      "id": "grass",
+      "sprite": "ground/grass",
+      "solid": false
+    },
+    {
+      "id": "stone",
+      "sprite": "ground/stone",
+      "solid": true
+    }
+  ],
+  "layers": [
+    {
+      "id": "ground",
+      "visible": true,
+      "alpha": 1,
+      "collisionEnabled": true,
+      "data": [
+        "grass",
+        "grass",
+        "grass",
+        "grass",
+        "grass",
+        "grass",
+        "grass",
+        "grass",
+        "grass",
+        "grass",
+        "grass",
+        "grass",
+        "grass",
+        "grass",
+        "grass",
+        "grass",
+        "stone",
+        "grass",
+        "grass",
+        "grass",
+        "grass",
+        "grass",
+        "grass",
+        "grass",
+        "grass",
+        "grass",
+        "grass",
+        "grass",
+        "grass",
+        "grass",
+        "grass",
+        "grass",
+        "grass",
+        "grass",
+        "grass",
+        "grass"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "schemaVersion": 6,
+  "projectId": "management",
+  "startupSceneId": "title",
+  "resources": [
+    { "kind": "object", "id": "store", "visualFactory": true, "format": "maverick-object-v1", "data": "src/content/objects/store.object.json" },
+    {
+      "kind": "scene",
+      "id": "starter",
+      "data": "src/content/scenes/starter.scene.json",
+      "script": "src/content/scenes/StarterScene.ts",
+      "export": "StarterScene",
+      "mapId": "ground"
+    },
+    {
+      "kind": "scene",
+      "id": "title",
+      "data": "src/content/scenes/title.scene.json",
+      "script": "src/content/scenes/TitleScene.ts",
+      "export": "TitleScene"
+    },
+    {
+      "kind": "scene",
+      "id": "market",
+      "data": "src/content/scenes/market.scene.json",
+      "script": "src/content/scenes/MarketScene.ts",
+      "export": "MarketScene",
+      "mapId": "market"
+    },
+    {
+      "kind": "spritesheet",
+      "id": "ground",
+      "format": "maverick-frames-v1",
+      "data": "src/content/spritesheets/ground.frames.json",
+      "asset": "src/content/spritesheets/ground.png"
+    },
+    {
+      "kind": "map",
+      "id": "ground",
+      "format": "maverick-map-v1",
+      "data": "src/content/maps/ground.map.json"
+    },
+    {
+      "kind": "map",
+      "id": "market",
+      "format": "maverick-map-v1",
+      "data": "src/content/maps/market.map.json"
+    },
+    {
+      "kind": "ui",
+      "id": "title",
+      "format": "maverick-ui-v1",
+      "data": "src/content/ui/title.ui.json"
+    },
+    {
+      "kind": "ui",
+      "id": "hud",
+      "format": "maverick-ui-v1",
+      "data": "src/content/ui/hud.ui.json"
+    },
+    {
+      "kind": "ui",
+      "id": "hud-compact",
+      "format": "maverick-ui-v1",
+      "data": "src/content/ui/hud-compact.ui.json"
+    },
+    {
+      "kind": "ui",
+      "id": "inventory",
+      "format": "maverick-ui-v1",
+      "data": "src/content/ui/inventory.ui.json"
+    },
+    {
+      "kind": "ui",
+      "id": "settings",
+      "format": "maverick-ui-v1",
+      "data": "src/content/ui/settings.ui.json"
+    },
+    {
+      "kind": "ui",
+      "id": "saves",
+      "format": "maverick-ui-v1",
+      "data": "src/content/ui/saves.ui.json"
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 import type { Game } from './Game';
+import { mountManagedUIAccessibility } from './ManagedUIAccessibility';
 import { UIButton, UICheckbox, UIDialogBox, UILabel, UIPanel, UIProgressBar, UIScrollView, UISlider, UITextInput, drawNineSlice, type UINode } from './UI';
 
 export type ManagedUIValue = string | number | boolean | undefined;
@@ -45,6 +46,8 @@ export interface ManagedUINodeData {
 export interface ManagedUILayoutData {
   schemaVersion: 1;
   id: string;
+  /** Restrict input to this layout while it is mounted. */
+  modal?: boolean;
   referenceSize?: { width: number; height: number };
   nodes: ManagedUINodeData[];
 }
@@ -52,6 +55,8 @@ export interface ManagedUILayoutData {
 export interface ManagedUIBindings {
   commands: Record<string, ManagedUICommand>;
   resolveText?: (key: string) => string;
+  /** Optional browser host for native accessible controls. */
+  accessibilityHost?: HTMLElement;
 }
 
 const idPattern = /^[a-z][a-z0-9-]*$/;
@@ -66,6 +71,7 @@ export function validateManagedUILayout(value: unknown): ManagedUILayoutData {
     throw new Error('Managed UI layout requires schema v1, a lowercase ID and at least one node.');
   }
   if (data.referenceSize !== undefined && (!data.referenceSize || ![data.referenceSize.width, data.referenceSize.height].every(Number.isFinite) || data.referenceSize.width <= 0 || data.referenceSize.height <= 0)) throw new Error(`ui:${data.id}: invalid referenceSize`);
+  if (data.modal !== undefined && typeof data.modal !== 'boolean') throw new Error(`ui:${data.id}: invalid modal flag`);
   const ids = new Set<string>();
   for (const node of data.nodes) {
     const label = `ui:${data.id}:${String(node?.id)}`;
@@ -142,7 +148,7 @@ export function resolveManagedUIBounds(source: unknown, target: { width: number;
 }
 
 /** Mounts one layout into game.UI and returns an identity-safe disposal handle. */
-export function mountManagedUI(game: Game, source: unknown, bindings: ManagedUIBindings): { nodes: ReadonlyMap<string, UINode>; update(dt: number): void; dispose(): void } {
+export function mountManagedUI(game: Game, source: unknown, bindings: ManagedUIBindings): { nodes: ReadonlyMap<string, UINode>; reflow(target: { width: number; height: number }): void; update(dt: number): void; dispose(): void } {
   const layout = validateManagedUILayout(source);
   const bounds = resolveValidatedBounds(layout, { width: game.Viewport.Config.width ?? 360, height: game.Viewport.Config.height ?? 270 });
   if (!bindings || !bindings.commands || typeof bindings.commands !== 'object') throw new Error(`ui:${layout.id}: command bindings are required`);
@@ -245,10 +251,29 @@ export function mountManagedUI(game: Game, source: unknown, bindings: ManagedUIB
     for (const id of added.reverse()) game.UI.remove(id);
     throw error;
   }
+  const closeModal = layout.modal ? game.UI.pushModal(added.map(id => game.UI.get(id))) : undefined;
+  let accessibility: ReturnType<typeof mountManagedUIAccessibility> | undefined;
+  try { if (bindings.accessibilityHost) accessibility = mountManagedUIAccessibility(game, layout, { nodes }, bindings.accessibilityHost); }
+  catch (error) { closeModal?.(); for (const id of added.reverse()) game.UI.remove(id); throw error; }
   let disposed = false;
-  return { nodes, update(dt) { for (const node of Array.from(nodes.values())) if (node instanceof UIDialogBox) node.update(dt); }, dispose() {
+  const prepareReflow = (target: { width: number; height: number }) => {
+    const next = resolveValidatedBounds(layout, target);
+    return () => {
+      for (const [id, node] of Array.from(nodes)) node.bounds = next.get(id)!;
+      for (const node of Array.from(nodes.values())) if (node instanceof UIScrollView) node.scrollTo(node.ScrollY);
+      accessibility?.sync();
+    };
+  };
+  const unsubscribeResize = game.Viewport.onResize(prepareReflow);
+  return { nodes, reflow(target) {
+    if (disposed) throw new Error(`ui:${layout.id}: cannot reflow a disposed layout`);
+    prepareReflow(target)();
+  }, update(dt) { for (const node of Array.from(nodes.values())) if (node instanceof UIDialogBox) node.update(dt); accessibility?.sync(); }, dispose() {
     if (disposed) return;
     disposed = true;
+    unsubscribeResize();
+    accessibility?.dispose();
+    closeModal?.();
     for (const [id, node] of Array.from(nodes)) if (!childIds.has(id) && game.UI.has(node.id) && game.UI.get(node.id) === node) game.UI.remove(node.id);
   } };
 }

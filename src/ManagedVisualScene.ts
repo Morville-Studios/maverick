@@ -28,7 +28,7 @@ export class ManagedVisualScene extends Scene {
           for (const id of this.behaviorIds) this.getVisualBehavior(id)?.emit(choice.command);
         };
       }
-      this.mountedUi = mountManagedUI(this.game, this.layout, { commands });
+      this.mountedUi = mountManagedUI(this.game, this.layout, { commands, accessibilityHost: this.game.Config.accessibilityHost });
     } catch (error) {
       super.deactivateVisualBehaviors();
       throw error;

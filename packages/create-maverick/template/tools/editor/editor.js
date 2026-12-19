@@ -13,6 +13,10 @@ import { readManagedMap, selectSceneMapBundle } from './map-project.mjs';
 import { readSpriteSheet } from './sprite-project.mjs';
 import { hierarchyRows, editorView, setEditorFlag, reparentElements, translateElements, resizeElement, setInstanceState, alignElements, removeElements } from './scene-hierarchy.mjs';
 import { applyIdeBundle, detectIdeService, runIdeCheck, runIdeRecover, downloadIdeWebExport, showIdeError } from './ide-service.mjs';
+import { setSceneLight, removeSceneLight } from './scene-lighting.mjs';
+import { attachPlayProfiler } from './play-profiler.mjs';
+import { attachSceneBreakpoints } from './play-breakpoints.mjs';
+import { openBreakpointState } from './play-breakpoint-state.mjs';
 
 const TILE_SIZE = 32;
 const COLS = 20;
@@ -68,6 +72,29 @@ let playTraceChannel = null;
 let playDebugCanvas = null;
 let playDrawMs = null;
 let restorePlayDraw = null;
+let playProfiler = null;
+let restorePlayBreakpoints = null;
+let playStepping = false;
+let breakpointState = null;
+const playSourceLines = new Map();
+async function indexPlaySource(project, scenes) {
+  playSourceLines.clear();
+  for (const scene of scenes) {
+    const script = project?.index.resources.find(item => item.kind === 'scene' && item.id === scene.Id)?.script;
+    if (!script) continue;
+    try {
+      const parts = script.split('/'); let folder = project.directory;
+      for (const part of parts.slice(0, -1)) folder = await folder.getDirectoryHandle(part);
+      const source = await (await (await folder.getFileHandle(parts.at(-1))).getFile()).text();
+      const lines = source.split('\n');
+      for (const method of ['update', 'draw']) {
+        const name = method === 'update' ? 'onUpdate' : 'onDraw';
+        const line = lines.findIndex(value => new RegExp(`\\b${name}\\s*\\(`).test(value));
+        if (line >= 0) playSourceLines.set(`${scene.Id}:${method}`, line + 1);
+      }
+    } catch { /* Source links remain available without a line number. */ }
+  }
+}
 function detachPlayTrace() {
   for (const restore of playTraceRestorers.splice(0)) restore();
   playTraceChannel?.close(); playTraceChannel = null;
@@ -146,7 +173,7 @@ function attachPlayDraw(game) {
 function renderPlayInspector() {
   const output = document.getElementById('play-inspector');
   const game = activePlayGame, current = game?.Scenes.Current;
-  if (!game) { output.textContent = 'Start Play to inspect the active scene.'; return; }
+  if (!game) { output.textContent = 'Start Play to inspect the active scene.'; document.getElementById('play-profile').replaceChildren(); return; }
   const lines = [`Game: ${game.Config.name}`, `Scene: ${current?.Id ?? 'none'}`, `Input focus: ${game.IsFocused ? 'yes' : 'no'}`];
   if (current?.Map) lines.push(`Map: ${current.Map.Id} ${current.Map.Columns}×${current.Map.Rows}`);
   if (playDrawMs !== null) lines.push(`Last draw: ${playDrawMs.toFixed(2)} ms`);
@@ -168,20 +195,42 @@ function renderPlayInspector() {
   if (elements.length > 100) lines.push(`… ${elements.length - 100} more objects`);
   if (playTrace.length) lines.push('Recent behavior rules:', ...playTrace);
   output.textContent = lines.join('\n');
+  const profile = document.getElementById('play-profile'); profile.replaceChildren();
+  for (const item of playProfiler?.report() ?? []) {
+    const row = document.createElement('div'); row.textContent = `${item.label}: avg ${item.average.toFixed(2)} ms, max ${item.maximum.toFixed(2)} ms (${item.count} samples)`;
+    const match = /^scene:([^ ]+) /.exec(item.label);
+    const script = match && managedProject?.index.resources.find(resource => resource.kind === 'scene' && resource.id === match[1])?.script;
+    if (script) { const link = document.createElement('a'); const method = item.label.endsWith(' update') ? 'update' : 'draw'; const line = playSourceLines.get(`${match[1]}:${method}`); link.href = `./code-studio.html?path=${encodeURIComponent(script)}${line ? `&line=${line}` : ''}`; link.textContent = ' Open source'; row.append(link); }
+    profile.append(row);
+  }
   renderCollisionOverlay(game);
 }
 function startPlayInspector() {
   clearInterval(playInspectorTimer);
   attachPlayDraw(activePlayGame);
+  const scenes = (managedProject?.index.resources ?? []).filter(item => item.kind === 'scene' && activePlayGame.Scenes.has(item.id)).map(item => activePlayGame.Scenes.get(item.id));
+  if (!scenes.length && activePlayGame.Scenes.Current) scenes.push(activePlayGame.Scenes.Current);
+  void indexPlaySource(managedProject, scenes);
+  const breakSelect = document.getElementById('play-break-scene'), selectedBreak = breakSelect.value;
+  breakSelect.replaceChildren(new Option('No breakpoint', ''));
+  for (const candidate of scenes) breakSelect.add(new Option(`After ${candidate.Id} update`, candidate.Id));
+  if (scenes.some(candidate => candidate.Id === selectedBreak)) breakSelect.value = selectedBreak;
+  playProfiler = attachPlayProfiler(activePlayGame, scenes);
+  restorePlayBreakpoints = attachSceneBreakpoints(activePlayGame, scenes,
+    id => !playStepping && !playPaused && document.getElementById('play-break-scene').value === id,
+    id => { if (!activePlayGame.IsPaused) activePlayGame.pause(); playPaused = true; pauseBtn.textContent = '▶ Resume'; statusEl.textContent = `Paused after scene ${id} update.`; renderPlayInspector(); });
   renderPlayInspector();
   playInspectorTimer = setInterval(renderPlayInspector, 200);
 }
 function stopPlayInspector() {
   clearInterval(playInspectorTimer); playInspectorTimer = null;
+  restorePlayBreakpoints?.(); restorePlayBreakpoints = null;
+  playProfiler?.dispose(); playProfiler = null;
   restorePlayDraw?.(); restorePlayDraw = null;
   playDebugCanvas?.remove(); playDebugCanvas = null;
   renderPlayInspector();
 }
+document.getElementById('reset-play-profile').addEventListener('click', () => { playProfiler?.reset(); renderPlayInspector(); });
 
 const undoStack = [];
 const redoStack = [];
@@ -266,6 +315,7 @@ async function selectManagedScene(id, project = managedProject) {
   scene = nextScene;
   managedSceneId = id;
   managedBaseline = JSON.stringify(SceneSerializer.serialize(scene));
+  refreshLightingFields();
   selectedName = scene.Elements.All[0]?.Config.name ?? '';
   selectedNames = new Set(selectedName ? [selectedName] : []);
   selectionAnchor = selectedName;
@@ -313,6 +363,33 @@ uiAttachBtn.addEventListener('click', () => {
   } catch (error) { showProjectError(error); }
 });
 
+function refreshLightingFields() {
+  const data = scene.Config.metadata?.maverickLighting;
+  if (data?.format !== 'maverick-lighting-v1' || !Array.isArray(data.lights)) { document.getElementById('light-ambient-color').value = '#050814'; document.getElementById('light-ambient-alpha').value = 0.65; return; }
+  document.getElementById('light-ambient-color').value = data.ambientColor;
+  document.getElementById('light-ambient-alpha').value = data.ambientAlpha;
+  const light = data.lights.find(item => item.id === document.getElementById('light-id').value) ?? data.lights[0];
+  if (!light) return;
+  for (const [field, value] of Object.entries({ id: light.id, x: light.x, y: light.y, radius: light.radius, color: light.color ?? '#ffd17a', intensity: light.intensity ?? 1 })) document.getElementById(`light-${field}`).value = value;
+}
+document.getElementById('light-id').addEventListener('change', () => {
+  const id = document.getElementById('light-id').value;
+  const data = scene.Config.metadata?.maverickLighting;
+  if (data?.format === 'maverick-lighting-v1' && Array.isArray(data.lights) && data.lights.some(light => light.id === id)) refreshLightingFields();
+});
+document.getElementById('light-save').addEventListener('click', () => {
+  try {
+    const value = id => document.getElementById(id).value;
+    const settings = { ambientColor: value('light-ambient-color'), ambientAlpha: Number(value('light-ambient-alpha')) };
+    const light = { id: value('light-id'), x: Number(value('light-x')), y: Number(value('light-y')), radius: Number(value('light-radius')), color: value('light-color'), intensity: Number(value('light-intensity')) };
+    applySceneData(setSceneLight(SceneSerializer.serialize(scene), settings, light), `Updated light ${light.id}. Save the scene to apply it.`);
+  } catch (error) { showProjectError(error); }
+});
+document.getElementById('light-remove').addEventListener('click', () => {
+  try { const id = document.getElementById('light-id').value; applySceneData(removeSceneLight(SceneSerializer.serialize(scene), id), `Removed light ${id}. Save the scene to apply it.`); }
+  catch (error) { showProjectError(error); }
+});
+
 document.getElementById('btn-open-project').addEventListener('click', async () => {
   try {
     if (activePlayGame) throw new Error('Stop Play Scene before opening another project.');
@@ -334,6 +411,9 @@ document.getElementById('btn-open-project').addEventListener('click', async () =
       option.textContent = `${item.id} — ${item.path}`;
       projectScenesEl.appendChild(option);
     }
+    const breaks = document.getElementById('play-break-scene'); breaks.replaceChildren(new Option('No breakpoint', ''));
+    for (const item of project.scenes) breaks.add(new Option(`After ${item.id} update`, item.id));
+    breakpointState?.close(); breakpointState = openBreakpointState(project.index.projectId, id => { breaks.value = id; }); breaks.value = breakpointState.value;
     projectScenesEl.disabled = false;
     projectScenesEl.value = project.scenes[0].id;
     managedObjectEl.replaceChildren();
@@ -350,6 +430,7 @@ document.getElementById('btn-open-project').addEventListener('click', async () =
     if (error.name !== 'AbortError') showProjectError(error);
   }
 });
+document.getElementById('play-break-scene').addEventListener('change', event => { breakpointState?.set(event.target.value); });
 
 projectScenesEl.addEventListener('change', async () => {
   try {
@@ -696,6 +777,11 @@ function drawEditor() {
       ctx.strokeRect(c * TILE_SIZE, r * TILE_SIZE, TILE_SIZE, TILE_SIZE);
     }
   }
+  }
+  const lighting = scene.Config.metadata?.maverickLighting;
+  for (const light of lighting?.format === 'maverick-lighting-v1' && Array.isArray(lighting.lights) ? lighting.lights : []) {
+    if (!light || ![light.x, light.y, light.radius].every(Number.isFinite) || light.radius <= 0) continue;
+    ctx.save(); ctx.strokeStyle = light.color ?? '#ffd17a'; ctx.setLineDash([5, 4]); ctx.beginPath(); ctx.arc(light.x, light.y, light.radius, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]); ctx.fillStyle = ctx.strokeStyle; ctx.fillText(light.id, light.x + 5, light.y); ctx.restore();
   }
   const view = editorView(SceneSerializer.serialize(scene));
   const sorted = [...scene.Elements.All].sort((a, b) => (a.Config.zIndex ?? 0) - (b.Config.zIndex ?? 0));
@@ -1093,9 +1179,11 @@ stepBtn.addEventListener('click', () => {
     playPaused = true;
   }
   pauseBtn.textContent = '▶ Resume';
-  activePlayGame.step(1 / 60);
+  playStepping = true;
+  try { activePlayGame.stepOnce(1 / Math.max(1, activePlayGame.Viewport.Config.fps ?? 60)); }
+  finally { playStepping = false; }
   renderPlayInspector();
-  statusEl.textContent = 'Stepped 1 fixed frame (16.67ms).';
+  statusEl.textContent = 'Stepped 1 fixed frame.';
 });
 
 playBtn.addEventListener('click', async () => {

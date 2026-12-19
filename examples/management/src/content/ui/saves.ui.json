@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1, "id": "saves", "modal": true, "referenceSize": { "width": 640, "height": 360 },
+  "nodes": [
+    { "id": "panel", "type": "panel", "color": "#152435", "bounds": { "x": 130, "y": 30, "width": 380, "height": 300 }, "anchors": { "horizontal": "center", "vertical": "center" } },
+    { "id": "slot1", "type": "button", "text": "Slot 1", "command": "slot-1", "bounds": { "x": 170, "y": 50, "width": 300, "height": 32 }, "anchors": { "horizontal": "center", "vertical": "center" } },
+    { "id": "slot2", "type": "button", "text": "Slot 2", "command": "slot-2", "bounds": { "x": 170, "y": 90, "width": 300, "height": 32 }, "anchors": { "horizontal": "center", "vertical": "center" } },
+    { "id": "slot3", "type": "button", "text": "Slot 3", "command": "slot-3", "bounds": { "x": 170, "y": 130, "width": 300, "height": 32 }, "anchors": { "horizontal": "center", "vertical": "center" } },
+    { "id": "slot4", "type": "button", "text": "Slot 4", "command": "slot-4", "bounds": { "x": 170, "y": 170, "width": 300, "height": 32 }, "anchors": { "horizontal": "center", "vertical": "center" } },
+    { "id": "slot5", "type": "button", "text": "Slot 5", "command": "slot-5", "bounds": { "x": 170, "y": 210, "width": 300, "height": 32 }, "anchors": { "horizontal": "center", "vertical": "center" } },
+    { "id": "status", "type": "label", "text": "Choose a slot", "bounds": { "x": 170, "y": 245, "width": 300, "height": 22 }, "anchors": { "horizontal": "center", "vertical": "center" } },
+    { "id": "close", "type": "button", "text": "Close", "command": "close", "bounds": { "x": 220, "y": 270, "width": 180, "height": 32 }, "anchors": { "horizontal": "center", "vertical": "center" } }
+  ]
+}

@@ -61,6 +61,21 @@ test('Game.step executes fixed timesteps with bounded catch-up', () => {
   }
 });
 
+test('single-step advances one fixed update while the game stays paused', () => {
+  const game = new StepGame({ name: 'SingleStep', viewport: { fps: 60 } });
+  game.start();
+  try {
+    assert.throws(() => game.stepOnce(1 / 60), /paused/);
+    game.pause();
+    assert.equal(game.step(1 / 60), 0);
+    assert.equal(game.stepOnce(1 / 60), 1);
+    assert.equal(game.updates.length, 1);
+    assert.equal(game.step(1 / 60), 0);
+    assert.equal(game.stepOnce(1 / 60), 1);
+    assert.equal(game.updates.length, 2);
+  } finally { game.terminate(); }
+});
+
 test('Game scales CSS mouse coordinates to logical viewport coordinates and tracks keyboard', () => {
   const listeners: Record<string, Function[]> = {};
   const fakeCanvas = {

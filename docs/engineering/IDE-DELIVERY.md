@@ -1,10 +1,10 @@
 # Maverick IDE delivery gates
 
-This records the [SPEC-MAVERICK-IDE](../SPEC-MAVERICK-IDE.md) acceptance checks. All nine feature gates now have local implementation and browser evidence. The repository CI check must be rerun after its clean-checkout test fix before full UAT. Ekonomiya remains untouched until Maverick's tools are ready for adoption.
+This records the [SPEC-MAVERICK-IDE](../SPEC-MAVERICK-IDE.md) acceptance checks. AC-1–AC-9 are **representative local pilots**, not completion of every creator workflow promised by that specification. The remaining feature work is listed below. Ekonomiya remains untouched until Maverick's tools are ready for adoption.
 
-## Full UAT readiness: Pending CI rerun (2026-12-16)
+## Full UAT readiness: No-go; feature work remains (2026-12-17)
 
-The feature gaps below have local evidence. The linked GitHub Actions Node 22 job failed at `npm test` because the clean checkout lacked a built `dist` and an ignored Circus registration module. The test preparation now builds both; local clean-checkout verification is recorded in [MAV-096](tasks/MAV-096.md). A new CI run is still needed before costly developer/QA UAT.
+The bullets below record what the representative pilots prove. They do not close the full IDE plan. The linked GitHub Actions Node 22 job also failed at `npm test` because the clean checkout lacked a built `dist` and an ignored Circus registration module. The test preparation now builds both and passes in a clean local copy; a new CI run is still needed.
 
 - **Sprite/animation and collision authoring:** directional clips, event windows and per-frame collision layer/mask pass checked browser save/reopen/play. Named object timelines now pass checked browser add/undo/redo/trace/save/reopen and a packed built game advances a track and dispatches a timed cue.
 - **Map authoring:** terrain rules, Tiled/LDtk import and supported tile-layer round trips pass browser paint/undo/redo/save/reopen, edited-source export, and the imported TMJ map in hosted Play. Map Studio also stamps an indexed scene object with preview undo/redo, checked save/reopen and hosted Play at its ground anchor. External features outside Maverick's tile subset remain in the supplied original file; changed geometry and raised elevation cannot be exported back.
@@ -12,9 +12,21 @@ The feature gaps below have local evidence. The linked GitHub Actions Node 22 jo
 - **Play/debug:** collision boxes, bound input states, draw timing, optional heap use and cross-tab Behavior Studio rule highlighting now pass a Chromium hosted Play/Stop journey. Extended profiling and breakpoint controls remain future work outside this pre-UAT gap list.
 - **Dual behavior authoring:** the fixed-step rule runner, opt-in schema v6 managed behavior resources, scene and object-instance attachment, TypeScript extension registration, visual object factory and Behavior Studio forms exist. The Studio projects each rule as an event/condition/action graph with drag ordering and local trace highlight; browser graph add/undo/redo/trace/save/reopen passes. Named object timelines and timed signal cues pass browser authoring and packed built Play. Visual grid step and adjacency interaction actions preserve map placement and queue signals. Scene exit rules save state once before cleanup and cannot start another transition. Input, managed frame-contact and fixed-step timer events, sprite/clip/movement/2D jump/timer/scene/audio/save actions, scene-owned UI commands and bound score labels pass focused tests. Packed visual-only combat/pause and isometric management pilots pass built Chromium gameplay, and the mixed code/visual browser pilot awards score through a typed extension. A fresh browser wizard visual game was edited in Scene, Sprite, Audio, UI and Behavior Studio, exported as a checked web ZIP and played from that ZIP at `/games/demo/`; scoring, audio, save and results transition passed with no browser exceptions. See [dual behavior specification](../SPEC-MAVERICK-DUAL-BEHAVIOR.md).
 
-The visual-versus-code product choice is resolved: both are required. ADR-0017 is accepted for implementation under the owner's direction. These are feature-readiness gaps, separate from release, deployment or final UAT execution.
+### Remaining IDE plan deliverables
+
+| Deliverable | Current evidence | Completion gate |
+| --- | --- | --- |
+| Production UI and accessibility | UI Studio authors menus, widgets, anchors, dialogs and localization, and representative input flows pass browser pilots. Dynamic reflow, modal input policy and screen-reader semantics are explicitly still future work in [FEATURES.md](../FEATURES.md). | A Maverick-native multi-screen management UI demonstrates responsive layout, focus/modal behavior and accessible interaction across the agreed browser/input matrix. Decide whether canvas UI is sufficient or an official Maverick DOM adapter is needed before implementation. |
+| Full code and debugging workspace | Code Studio has source navigation, checked edits and diagnostics. Hosted Play has pause/step, collision and timing overlays and rule-level trace. Syntax highlighting/richer editing, breakpoints and extended profiling remain open in [FEATURES.md](../FEATURES.md). | A code-first developer can edit, navigate, debug and profile a complete representative game inside Maverick, with source-linked errors and repeatable Play/Stop. |
+| Ekonomiya-scale Maverick capability proof | Generic isometric elevation, footprints, interactions and saves pass focused pilots. The spec still calls for evaluating click-to-move, lighting authoring, multi-screen UI, five-slot save semantics and a connected world under Maverick contracts. | Build and author a Maverick-owned representative multi-map management game with those generic needs and verified UI, save, navigation and lifecycle behavior. This proof stays in Maverick; Ekonomiya migration and editor retirement come later. |
+
+Additional verification before full UAT: browser font decode/preview, native folder picker, physical gamepad or agreed device substitutes, cross-browser/accessibility checks, and a new green GitHub CI run. These are checks, not evidence that the feature rows above are complete.
+
+The visual-versus-code product choice is resolved: both are required. ADR-0017 is accepted under the owner's direction.
 
 **Closed deliverable: project creation.** The CLI and browser wizard offer blank, platformer, top-down and isometric starters, Canvas 2D/WebGL2, keyboard/gamepad, optional title startup, an indexed isometric ground map and validated build bases. CLI/browser byte parity and packed builds for all four starters pass. A headless Chromium journey created and reopened the project, exercised folder-access fallback, built the browser-created files and played the hosted title-to-isometric game. See [MAV-074](tasks/MAV-074.md). This is no longer a feature gap.
+
+**Closed deliverable: managed asset import and management.** Project Browser imports PNG, PCM WAV and TrueType assets with provenance, displays file facts and known managed references, and moves asset files through checked operations while retaining resource IDs. A fresh visual game imported, moved and reopened all three formats in Chromium and built with a packed Maverick dependency. See [MAV-097](tasks/MAV-097.md).
 
 **Closed deliverable: one-workspace save/build/export.** Generated projects expose checked save, check, typecheck, configured tests, build, recovery and downloadable web ZIP controls. Browser UI save/reopen/export and TypeScript diagnostic-link journeys passed, and the exported game played in Chromium. The service also built and exported a project configured for `/games/demo/`, and an interrupted transaction was restored in tests. See [MAV-088](tasks/MAV-088.md). This is no longer a feature gap.
 
@@ -28,15 +40,15 @@ The visual-versus-code product choice is resolved: both are required. ADR-0017 i
 
 **Closed deliverable: Code Studio navigation and source wiring.** Go to Definition, Back, diagnostics navigation and an inspector action that wires an input to a visual signal passed a browser save/build and built-game score journey. See [MAV-092](tasks/MAV-092.md).
 
-**Closed deliverable: ordered behavior graph.** A generated v6 project's Behavior Studio displayed an indexed rule graph, added an action, undid/redid it, highlighted a matched rule from a signal, and saved/reopened the checked resource in Chromium. See [MAV-087](tasks/MAV-087.md). The broader visual behavior creator workflow remains open.
+**Closed deliverable: ordered behavior graph.** A generated v6 project's Behavior Studio displayed an indexed rule graph, added an action, undid/redid it, highlighted a matched rule from a signal, and saved/reopened the checked resource in Chromium. See [MAV-087](tasks/MAV-087.md). The broader code/debug workspace in the table above remains open.
 
 **Closed deliverable: managed audio cue routing.** Chromium saved and reopened a bus-routed spatial cue and a music crossfade through Audio Studio. A packed v6 visual-only game played the spatial cue from decoded Web Audio in a built Chromium page. See [MAV-094](tasks/MAV-094.md).
 
 **Closed deliverable: advanced managed UI authoring.** Chromium created, checked-saved, reopened and previewed a scroll view, dialog and nine-slice panel in UI Studio. A packed v6 visual game rendered the authored frame border, scrolled the content and advanced the dialog choice into play. See [MAV-095](tasks/MAV-095.md).
 
-**Closed slice: named visual timelines.** Behavior Studio added, undid/redid, traced, checked-saved and reopened a fixed-step object timeline in Chromium. A fresh packed v6 visual game moved its hero and dispatched a timed score cue in a built Chromium page. This closes the timeline subtask, while AC-9 still needs complete creator pilots. See [MAV-096](tasks/MAV-096.md).
+**Closed slice: named visual timelines.** Behavior Studio added, undid/redid, traced, checked-saved and reopened a fixed-step object timeline in Chromium. A fresh packed v6 visual game moved its hero and dispatched a timed score cue in a built Chromium page. See [MAV-096](tasks/MAV-096.md).
 
-**Closed slice: visual combat and isometric management patterns.** A packed visual-only game passed built Chromium attack-window contact damage, score, cooldown, AI phase, pause/resume, grid movement with matching map anchor, adjacency interaction, inventory timer, once-only exit save and scene transition. Behavior Studio displayed and checked-reopened both grid actions and an exit-save rule. This proves gameplay capability but not the full fresh-project visual authoring/export journey. See [MAV-096](tasks/MAV-096.md).
+**Closed slice: visual combat and isometric management patterns.** A packed visual-only game passed built Chromium attack-window contact damage, score, cooldown, AI phase, pause/resume, grid movement with matching map anchor, adjacency interaction, inventory timer, once-only exit save and scene transition. Behavior Studio displayed and checked-reopened both grid actions and an exit-save rule. The fresh-project visual authoring/export journey also passes; the larger management capability proof in the table above remains open. See [MAV-096](tasks/MAV-096.md).
 
 The implementation checklist and handover for these gaps is [MAV-073](tasks/MAV-073.md); the current visual gameplay and menu slices are [MAV-078](tasks/MAV-078.md) and [MAV-079](tasks/MAV-079.md).
 
@@ -54,9 +66,8 @@ The implementation checklist and handover for these gaps is [MAV-073](tasks/MAV-
 
 ## Work order
 
-1. AC-1 is the completed first milestone. Keep its CLI/wizard journeys and browser smoke as regression gates while completing later work.
-2. Finish resource lifecycle and authoring paths needed by AC-2, AC-3 and AC-4. Use the same generated project fixture so formats and tools meet at their boundaries.
-3. Build a complete playable menu-to-game flow for AC-5, then integrate the TypeScript workspace, Play/Stop diagnostics and export controls required by AC-8.
-4. Validate Circus and Kung Fu under AC-6, rerun compatibility under AC-7, and close only gates with recorded evidence.
+1. Implement responsive accessible Maverick-owned UI and modal behavior, then verify a multi-screen management UI.
+2. Complete the code/debug workspace and a representative code-first authoring journey.
+3. Build the Maverick-native multi-map management pilot, run the remaining device/browser checks and rerun CI before full UAT.
 
 The task ledger records implementation work. This page is the release-level status; it does not mark a gate complete from a unit test or a single tool preview.

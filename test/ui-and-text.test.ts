@@ -90,6 +90,7 @@ test('Game.UI consumes pointer events on UIButton and suppresses gameplay mouse 
   try {
     let buttonClicks = 0;
     let gameplayDowns = 0;
+    let gameplayClicks = 0;
 
     class UIGame extends Game {
       onReady(): void {
@@ -110,6 +111,7 @@ test('Game.UI consumes pointer events on UIButton and suppresses gameplay mouse 
       onMouseDown(): void {
         gameplayDowns += 1;
       }
+      onMouseClick(): void { gameplayClicks += 1; }
     }
 
     const game = new UIGame({ name: 'UIGame', viewport: { width: 360, height: 270, dpr: 1 } });
@@ -139,6 +141,28 @@ test('Game.UI consumes pointer events on UIButton and suppresses gameplay mouse 
     // Keyboard activation while focused
     listeners['keydown'][0]({ key: 'Enter', code: 'Enter', repeat: false, ctrlKey: false, altKey: false, metaKey: false, shiftKey: false });
     assert.equal(buttonClicks, 2);
+
+    // A modal that closes on release must not leak the browser's following click.
+    const button = game.UI.get('startBtn') as UIButton;
+    button.enabled = true;
+    const closeModal = game.UI.pushModal([button]);
+    button.onClick = () => closeModal();
+    listeners['mousedown'][0](makeMouse(50, 25));
+    listeners['mouseup'][0](makeMouse(50, 25));
+    listeners['click'][0](makeMouse(50, 25));
+    assert.equal(gameplayClicks, 0);
+
+    let touchClicks = 0; button.onClick = () => touchClicks++;
+    const touch = { identifier: 7, clientX: 50, clientY: 25 };
+    const touchEvent = (type: string) => ({ type, changedTouches: [touch], preventDefault: () => {} });
+    listeners['touchstart'][0](touchEvent('touchstart'));
+    listeners['touchmove'][0](touchEvent('touchmove'));
+    assert.equal(game.Input.ActiveTouches.length, 0);
+    listeners['touchcancel'][0](touchEvent('touchcancel'));
+    assert.equal(touchClicks, 0);
+    listeners['touchstart'][0](touchEvent('touchstart'));
+    listeners['touchend'][0](touchEvent('touchend'));
+    assert.equal(touchClicks, 1);
 
     // Click outside button (250, 200) -> passes through to gameplay
     listeners['mousedown'][0](makeMouse(250, 200));

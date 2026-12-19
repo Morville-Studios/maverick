@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "id": "ground",
+  "image": {
+    "width": 128,
+    "height": 32
+  },
+  "renderScale": 1,
+  "frames": [
+    {
+      "id": "grass",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "width": 64,
+        "height": 32
+      },
+      "pivot": {
+        "x": 0,
+        "y": 0
+      },
+      "regions": []
+    },
+    {
+      "id": "stone",
+      "rect": {
+        "x": 64,
+        "y": 0,
+        "width": 64,
+        "height": 32
+      },
+      "pivot": {
+        "x": 0,
+        "y": 0
+      },
+      "regions": []
+    }
+  ]
+}

@@ -30,6 +30,8 @@ export * from './ManagedTileMap';
 export * from './TimersAndTweens';
 export * from './UI';
 export * from './ManagedUILayout';
+export * from './ManagedUIAccessibility';
+export * from './ManagedLighting';
 export * from './VisualBehavior';
 export * from './ManagedVisualElement';
 export * from './ManagedVisualScene';

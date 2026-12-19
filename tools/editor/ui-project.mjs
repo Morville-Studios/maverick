@@ -20,6 +20,7 @@ function base64(bytes) {
 }
 function checkLayout(layout) {
   if (layout?.schemaVersion !== 1 || !validId(layout.id) || !Array.isArray(layout.nodes) || !layout.nodes.length) fail('UI layout needs a lowercase ID and at least one widget.');
+  if (layout.modal !== undefined && typeof layout.modal !== 'boolean') fail('UI layout modal must be true or false.');
   const ids = new Set();
   for (const node of layout.nodes) {
     if (!validId(node?.id) || ids.has(node.id)) fail(`Duplicate or invalid UI widget ID: ${String(node?.id)}`);

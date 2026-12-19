@@ -67,7 +67,7 @@
       <p class="project-help">Save directly when this project's local development server provides checked IDE operations. For older projects, export a bundle and apply it with <code>npm run apply:project -- path/to/bundle.json</code>.</p>
       <pre id="ide-check-output" class="project-help" aria-live="polite"></pre>
 
-      <div class="panel-title">Tool Mode</div>
+      <div class="panel-title">Scene Lighting</div><div class="field">Ambient color <input id="light-ambient-color" value="#050814"></div><div class="field">Ambient opacity <input id="light-ambient-alpha" type="number" min="0" max="1" step="0.05" value="0.65"></div><div class="field">Light ID <input id="light-id" value="lantern"></div><div class="field">X <input id="light-x" type="number" value="320"> Y <input id="light-y" type="number" value="150"></div><div class="field">Radius <input id="light-radius" type="number" min="1" value="100"></div><div class="field">Color <input id="light-color" value="#ffd17a"> Intensity <input id="light-intensity" type="number" min="0" max="1" step="0.1" value="1"></div><div class="toolbar"><button id="light-save" type="button">Add / update light</button><button id="light-remove" type="button">Remove light</button></div><p class="project-help">Enter a light ID to update or remove it. Save the scene to apply lighting.</p><div class="panel-title">Tool Mode</div>
       <div class="toolbar">
         <button type="button" class="primary" id="mode-select">Select / Move</button>
         <button type="button" id="mode-tile">Paint Sample Tiles</button>
@@ -105,7 +105,7 @@
 
     <main class="stage-wrap">
       <canvas id="stage" width="640" height="384"></canvas>
-      <div id="play-root" style="display:none;"></div>
+      <div id="play-root" style="display:none;"><div id="maverick-accessibility" aria-label="Play accessibility controls"></div></div>
       <div class="status" id="editor-status">Edit mode: click or drag elements on the canvas.</div>
     </main>
 
@@ -150,11 +150,10 @@
       <textarea id="json-box" rows="10" spellcheck="false"></textarea>
       <div class="panel-title">Live Play Inspector</div>
       <label class="project-help"><input id="play-collisions" type="checkbox"> Show collision boxes in Play</label>
-      <pre id="play-inspector" class="project-help" aria-live="polite">Start Play to inspect the active scene.</pre>
+      <pre id="play-inspector" class="project-help" aria-live="polite">Start Play to inspect the active scene.</pre><div class="panel-title">Scene update breakpoint</div><label>Pause after scene update <select id="play-break-scene"><option value="">No breakpoint</option></select></label><div class="panel-title">Play profiler</div><button type="button" id="reset-play-profile">Reset samples</button><div id="play-profile" class="project-help"></div>
     </aside>
   </div>
 
-  <script>window.__MAVERICK_HOSTED_PROJECT_ID__ = __MAVERICK_PROJECT_ID__;</script>
-  <script type="module" src="./editor.js"></script>
+  <script>window.__MAVERICK_HOSTED_PROJECT_ID__ = __MAVERICK_PROJECT_ID__;</script><script type="module" src="./editor.js"></script>
 </body>
 </html>

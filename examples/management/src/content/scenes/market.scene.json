@@ -1,0 +1,43 @@
+{
+  "version": 2,
+  "id": "market",
+  "depthSort": false,
+  "elements": [
+    {
+      "size": {
+        "scale": 1,
+        "width": 20,
+        "height": 24
+      },
+      "zIndex": 1,
+      "gridPlacement": {
+        "quarterTurns": 0,
+        "row": 3,
+        "col": 3
+      },
+      "name": "store",
+      "type": "store",
+      "pos": {
+        "x": 320,
+        "y": 212
+      }
+    }
+  ],
+  "metadata": {
+    "maverickLighting": {
+      "ambientAlpha": 0.65,
+      "lights": [
+        {
+          "y": 150,
+          "id": "lantern",
+          "intensity": 1,
+          "x": 320,
+          "radius": 100,
+          "color": "#ffd17a"
+        }
+      ],
+      "ambientColor": "#050814",
+      "format": "maverick-lighting-v1"
+    }
+  }
+}

@@ -28,6 +28,28 @@ export class InputManager {
   private _touches: Map<number, TouchPoint> = new Map();
   private _prevActions: Set<string> = new Set();
   private _currActions: Set<string> = new Set();
+  private _suppressed = false;
+  private _blockedKeys = new Set<string>();
+  private _blockedMouse = new Set<GameMouseButtons>();
+  private _blockedGamepad = new Set<string>();
+  private _blockedAxes = new Set<string>();
+  private _blockedTouches = new Set<number>();
+  /** Whether a key must be released before it can become gameplay input again. */
+  isKeyBlocked(key: string): boolean { return this._suppressed || this._blockedKeys.has(key); }
+
+  /** Suppress gameplay input until modal ownership ends; held controls require release. */
+  setSuppressed(suppressed: boolean): void {
+    if (suppressed === this._suppressed) return;
+    if (suppressed) {
+      for (const key of Array.from(this._keysDown)) this._blockedKeys.add(key);
+      for (const button of Array.from(this._mouseDown)) this._blockedMouse.add(button);
+      for (const [index, buttons] of Array.from(this._gamepadDown)) for (const button of Array.from(buttons)) this._blockedGamepad.add(`${index}:${button}`);
+      for (const id of Array.from(this._touches.keys())) this._blockedTouches.add(id);
+      this._keysDown.clear(); this._mouseDown.clear(); this._gamepadDown.clear(); this._touches.clear();
+      this._prevActions.clear(); this._currActions.clear();
+    }
+    this._suppressed = suppressed;
+  }
 
   /**
    * Binds a named gameplay action (e.g. `'jump'`, `'confirm'`) to one or more keys or mouse buttons.
@@ -48,6 +70,9 @@ export class InputManager {
 
   /** Updates raw keyboard state (called automatically by `Game`). */
   setKeyState(key: string, pressed: boolean) {
+    if (!pressed) this._blockedKeys.delete(key);
+    if (pressed && this._suppressed) this._blockedKeys.add(key);
+    if (pressed && (this._suppressed || this._blockedKeys.has(key))) return;
     if (pressed) {
       this._keysDown.add(key);
     } else {
@@ -57,6 +82,9 @@ export class InputManager {
 
   /** Updates raw mouse button state (called automatically by `Game`). */
   setMouseButtonState(button: GameMouseButtons, pressed: boolean) {
+    if (!pressed) this._blockedMouse.delete(button);
+    if (pressed && this._suppressed) this._blockedMouse.add(button);
+    if (pressed && (this._suppressed || this._blockedMouse.has(button))) return;
     if (pressed) {
       this._mouseDown.add(button);
     } else {
@@ -66,6 +94,10 @@ export class InputManager {
 
   /** Updates raw gamepad button state (called automatically by `pollGamepads()` or tests). */
   setGamepadButtonState(button: number, pressed: boolean, gamepadIndex = 0) {
+    const key = `${gamepadIndex}:${button}`;
+    if (!pressed) this._blockedGamepad.delete(key);
+    if (pressed && this._suppressed) this._blockedGamepad.add(key);
+    if (pressed && (this._suppressed || this._blockedGamepad.has(key))) return;
     let buttons = this._gamepadDown.get(gamepadIndex);
     if (!buttons) {
       buttons = new Set();
@@ -91,6 +123,9 @@ export class InputManager {
       for (let b = 0; b < pad.buttons.length; b += 1) {
         this.setGamepadButtonState(b, Boolean(pad.buttons[b]?.pressed), pad.index ?? i);
       }
+      if (this._suppressed) for (let axis = 0; axis < pad.axes.length; axis++) {
+        if (Math.abs(pad.axes[axis]) >= 0.15) this._blockedAxes.add(`${pad.index ?? i}:${axis}`);
+      }
     }
   }
 
@@ -102,11 +137,18 @@ export class InputManager {
     const pads = navigator.getGamepads();
     const pad = pads?.[gamepadIndex];
     const value = pad?.axes?.[axisIndex] ?? 0;
+    const key = `${gamepadIndex}:${axisIndex}`;
+    if (Math.abs(value) < deadzone) this._blockedAxes.delete(key);
+    else if (this._suppressed) this._blockedAxes.add(key);
+    if (this._suppressed || this._blockedAxes.has(key)) return 0;
     return Math.abs(value) < deadzone ? 0 : value;
   }
 
   /** Updates or removes an active touch point in logical canvas coordinates. */
   setTouchPoint(id: number, x: number, y: number, active: boolean) {
+    if (!active) this._blockedTouches.delete(id);
+    if (this._suppressed && active) this._blockedTouches.add(id);
+    if (active && (this._suppressed || this._blockedTouches.has(id))) return;
     if (!active) {
       this._touches.delete(id);
       return;
@@ -160,6 +202,7 @@ export class InputManager {
     this._touches.clear();
     this._prevActions.clear();
     this._currActions.clear();
+    this._blockedKeys.clear(); this._blockedMouse.clear(); this._blockedGamepad.clear(); this._blockedAxes.clear(); this._blockedTouches.clear();
   }
 
   private evaluateAction(action: string): boolean {
@@ -193,6 +236,7 @@ export class InputManager {
    * Called once per fixed simulation step by `Game.step`.
    */
   update() {
+    if (this._suppressed) { this._prevActions.clear(); this._currActions.clear(); return; }
     this._prevActions = new Set(this._currActions);
     this._currActions.clear();
     const actions = Array.from(this._bindings.keys());

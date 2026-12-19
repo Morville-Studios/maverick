@@ -148,6 +148,7 @@ function validateManagedUI(root, item, options, fontIds, sheetData) {
   if (!data) return null;
   if (data.schemaVersion !== 1 || data.id !== item.id || !Array.isArray(data.nodes) || !data.nodes.length) fail(`${label}: invalid layout identity or nodes in ${item.data}`);
   if (data.referenceSize !== undefined && (!data.referenceSize || ![data.referenceSize.width, data.referenceSize.height].every(Number.isFinite) || data.referenceSize.width <= 0 || data.referenceSize.height <= 0)) fail(`${label}: invalid referenceSize`);
+  if (data.modal !== undefined && typeof data.modal !== 'boolean') fail(`${label}: invalid modal flag`);
   const ids = new Set();
   const kinds = new Set(['panel', 'label', 'button', 'progress', 'slider', 'checkbox', 'text-input', 'scroll', 'dialog']);
   const interactive = new Set(['button', 'slider', 'checkbox', 'text-input', 'scroll', 'dialog']);
@@ -708,6 +709,15 @@ function validateIndex(root, index, options = {}) {
     const key = `${item.kind}:${item.id.toLowerCase()}`;
     if (ids.has(key)) fail(`Duplicate resource ID ${key}`);
     ids.add(key);
+    if (item.provenance !== undefined) {
+      const note = item.provenance;
+      if (!['spritesheet', 'sound', 'font'].includes(item.kind) || !item.format ||
+          !note || typeof note !== 'object' || Array.isArray(note) ||
+          typeof note.originalName !== 'string' || !/^[^/\\\x00-\x1f]{1,200}$/.test(note.originalName) ||
+          typeof note.licenseNote !== 'string' || note.licenseNote.length > 500 || /[\x00-\x08\x0e-\x1f]/.test(note.licenseNote)) {
+        fail(`${key}: invalid asset provenance`);
+      }
+    }
     if (item.export !== undefined) {
       if (!item.script) fail(`${key}: export requires script`);
       if (!isValidTsIdentifier(item.export)) fail(`${key}: invalid export identifier ${String(item.export)}`);
@@ -742,6 +752,15 @@ function validateIndex(root, index, options = {}) {
         catch (error) { fail(`scene:${item.id}: invalid JSON in ${item.data}: ${error.message}`); }
         if (!scene || ![1, ...(index.schemaVersion >= 5 ? [2] : [])].includes(scene.version) || scene.id !== item.id || !Array.isArray(scene.elements)) {
           fail(`scene:${item.id}: ${item.data} must be SceneSerializer v1${index.schemaVersion >= 5 ? ' or v2' : ''} JSON with matching id and elements`);
+        }
+        const lighting = scene.metadata?.maverickLighting;
+        if (lighting?.format === 'maverick-lighting-v1') {
+          const ids = new Set();
+          if (!lighting || typeof lighting !== 'object' || !/^#[0-9a-f]{6}$/i.test(lighting.ambientColor) || !Number.isFinite(lighting.ambientAlpha) || lighting.ambientAlpha < 0 || lighting.ambientAlpha > 1 || !Array.isArray(lighting.lights) || lighting.lights.length > 64) fail(`scene:${item.id}: invalid managed lighting`);
+          for (const light of lighting.lights) {
+            if (!light || !/^[a-z][a-z0-9-]*$/.test(light.id) || ids.has(light.id) || !Number.isFinite(light.x) || !Number.isFinite(light.y) || !Number.isFinite(light.radius) || light.radius <= 0 || (light.color !== undefined && !/^#[0-9a-f]{6}$/i.test(light.color)) || (light.intensity !== undefined && (!Number.isFinite(light.intensity) || light.intensity < 0 || light.intensity > 1)) || (light.enabled !== undefined && typeof light.enabled !== 'boolean')) fail(`scene:${item.id}: invalid managed light ${String(light?.id)}`);
+            ids.add(light.id);
+          }
         }
         const visualUiId = scene.metadata?.visualUiLayoutId;
         if (visualUiId !== undefined && (index.schemaVersion < 6 || item.script || typeof visualUiId !== 'string' || !/^[a-z][a-z0-9-]*$/.test(visualUiId) || !index.resources.some(resource => resource.kind === 'ui' && resource.id === visualUiId && resource.format === 'maverick-ui-v1'))) fail(`scene:${item.id}: unknown or unsupported visual UI layout ${String(visualUiId)}`);
@@ -1245,7 +1264,8 @@ function planUpgrade(root, startupSceneId) {
     .replace('    registerProject(this);', '    configureInput(this);\n    registerProject(this);');
   const next = { ...index, schemaVersion: 2, startupSceneId: startup,
     resources: index.resources.map(item => item.kind === 'object' ? { ...item, factory: false } : item) };
-  const rewriteStarter = [knownStarter, knownStarterWithInput].includes(source?.replace(/\r\n/g, '\n'));
+  const accessibleStarter = knownStarterWithInput.replace("bgColor: '#0f172a' } });", "bgColor: '#0f172a' }, accessibilityHost: typeof document === 'undefined' ? undefined : document.getElementById('maverick-accessibility') ?? undefined });");
+  const rewriteStarter = [knownStarter, knownStarterWithInput, accessibleStarter].includes(source?.replace(/\r\n/g, '\n'));
   const expectedFiles = rewriteStarter ? { [gamePath]: crypto.createHash('sha256').update(source).digest('hex') } : {};
   const writes = rewriteStarter ? [{ path: gamePath, contentBase64: Buffer.from(source.replace(oldImport, "import { getStartupSceneId, registerProject } from '../generated/registerProject';")
     .replace(oldCall, 'this.Scenes.switchTo(getStartupSceneId(), this);')).toString('base64') }] : [];

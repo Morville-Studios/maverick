@@ -118,6 +118,7 @@ export class GameViewport {
   private _id: number;
   private _sprites: SpriteManager;
   private _dpr: number;
+  private _resizeParticipants = new Set<(target: { width: number; height: number }) => () => void>();
 
   /**
    * Creates a viewport bound to a `SpriteManager` and configuration.
@@ -159,6 +160,24 @@ export class GameViewport {
   /** Underlying `WebGL2Renderer` when `ActiveRenderer === 'webgl2'`, otherwise `null`. */
   get WebGL2(): WebGL2Renderer | null {
     return this._glRenderer;
+  }
+
+  /** Register a validation/commit pair for logical viewport changes. */
+  onResize(prepare: (target: { width: number; height: number }) => () => void): () => void {
+    this._resizeParticipants.add(prepare);
+    return () => this._resizeParticipants.delete(prepare);
+  }
+
+  /** Resize logical pixels and attached backing stores after all subscribers validate. */
+  resize(width: number, height: number): void {
+    if (![width, height].every(Number.isFinite) || width <= 0 || height <= 0) throw new Error('Viewport dimensions must be positive finite numbers.');
+    const commits = Array.from(this._resizeParticipants, prepare => prepare({ width, height }));
+    this._config.width = width; this._config.height = height;
+    if (this._canvas) { this._canvas.width = Math.round(width * this._dpr); this._canvas.height = Math.round(height * this._dpr); }
+    if (this._overlayCanvas) { this._overlayCanvas.width = Math.round(width * this._dpr); this._overlayCanvas.height = Math.round(height * this._dpr); }
+    this._glRenderer?.resize(width, height);
+    this._canvas2DCtx?.setTransform?.(this._dpr, 0, 0, this._dpr, 0, 0);
+    for (const commit of commits) commit();
   }
 
   /**

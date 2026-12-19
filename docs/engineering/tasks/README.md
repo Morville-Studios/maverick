@@ -6,6 +6,10 @@ The current Circus delegation order and worker boundaries are in [the 2026-11-29
 
 ## Current records
 
+- [MAV-100: Maverick-native management game proof](MAV-100.md) — in progress; connected world, navigation, lighting, UI and save slots.
+- [MAV-099: Code and debugging workspace](MAV-099.md) — in progress; source editing, debugging and profiling journey.
+- [MAV-098: Responsive and accessible managed UI](MAV-098.md) — in progress; explicit runtime reflow implemented, modal and accessibility contracts remain.
+- [MAV-097: Unified managed asset workflow](MAV-097.md) — completed locally; browser import, move and reopen plus fresh-project build pass.
 - [MAV-096: Visual object timelines and gameplay catalog](MAV-096.md) — AC-9 feature gate verified locally: fresh visual wizard project edited in five Studios, checked ZIP exported and played; CI rerun pending.
 - [MAV-095: Advanced managed UI authoring](MAV-095.md) — verified locally; checked Studio save/reopen, runtime preview and packed built scroll/dialog/nine-slice pass Chromium.
 - [MAV-094: Managed audio routing, transitions and spatial cues](MAV-094.md) — verified locally; checked Audio Studio save/reopen and packed built Web Audio spatial cue pass Chromium.
@@ -29,7 +33,7 @@ The current Circus delegation order and worker boundaries are in [the 2026-11-29
 - [MAV-076: Map object stamping](MAV-076.md) — verified locally; browser stamp/undo/redo/save/reopen and hosted Play pass.
 - [MAV-075: Scene hierarchy controls](MAV-075.md) — verified end to end; browser hierarchy interaction and checked save/reopen pass. Prefab overrides are separate work.
 - [MAV-074: Project wizard starter templates](MAV-074.md) — verified end to end; CLI/browser parity, five packed starters including visual-game and built-game browser Play pass.
-- [MAV-073: Finish the pre-UAT creator workflow](MAV-073.md) — feature slices verified locally; CI rerun pending before full UAT.
+- [MAV-073: Finish the pre-UAT creator workflow](MAV-073.md) — representative AC-1–AC-9 pilots pass locally; four bounded IDE workflow deliverables and CI rerun remain before full UAT.
 - [MAV-069: Settle dual behavior contract and fixtures](MAV-069.md) — contract verified locally through visual-only, mixed, combat and isometric fixtures.
 - [MAV-070: Implement behavior resources and runtime](MAV-070.md) — runtime contract verified locally through packed and browser gameplay.
 - [MAV-071: Build visual behavior editor and debugger](MAV-071.md) — ordered graph, timeline and hosted rule trace verified in Chromium.

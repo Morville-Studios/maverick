@@ -13,6 +13,7 @@ import { openObjectProject, readObjectFootprint, createObjectFootprintBundle } f
 import { openAudioProject, readManagedSound, createSoundSaveBundle, checkPcmWav } from '../audio-project.mjs';
 import { openFontProject, readManagedFont, createFontSaveBundle, checkTrueType } from '../font-project.mjs';
 import { inspectProjectResources } from '../project-browser.mjs';
+import { createAssetImportBundle, createAssetPathMoveBundle, inspectAssetFile } from '../asset-project.mjs';
 import { openUiProject, readManagedUILayout, createUILayoutBundle } from '../ui-project.mjs';
 import { createUiTemplate, UI_TEMPLATE_NAMES } from '../ui-templates.mjs';
 import { openCodeProject, readCodeSource, createCodeSaveBundle, createSystemScriptBundle } from '../code-project.mjs';
@@ -23,6 +24,73 @@ const { makePng } = require('../../../packages/create-maverick/test/png-fixture.
 const { makeWav } = require('../../../packages/create-maverick/test/wav-fixture.cjs');
 const { makeTtf } = require('../../../packages/create-maverick/test/ttf-fixture.cjs');
 globalThis.crypto ??= webcrypto;
+
+test('managed modal UI survives checked save and rejects invalid metadata', async t => {
+  const root = starter(t);
+  while (validate(root).index.schemaVersion < 4) applyOperation(root, planUpgrade(root), { upgrade: true });
+  let project = await openUiProject(directoryHandle(root));
+  const layout = { ...createUiTemplate('title', 'modal-screen'), modal: true };
+  applyOperation(root, createUILayoutBundle(project, layout));
+  project = await openUiProject(directoryHandle(root));
+  assert.equal((await readManagedUILayout(project, 'modal-screen')).layout.modal, true);
+  assert.throws(() => createUILayoutBundle(project, { ...layout, modal: 'yes' }), /modal/);
+  validate(root);
+});
+
+test('scene lighting checked save rejects invalid data without changing the scene', async t => {
+  const root = starter(t), project = await openManagedProject(directoryHandle(root));
+  const scene = await readManagedScene(project, 'starter');
+  scene.metadata = { ...scene.metadata, maverickLighting: { format: 'maverick-lighting-v1', ambientColor: '#050814', ambientAlpha: 0.6, lights: [{ id: 'lamp', x: 10, y: 20, radius: 30, color: '#ffeeaa', intensity: 1 }] } };
+  applyOperation(root, createSceneOperation(project, 'starter', scene));
+  const reopened = await openManagedProject(directoryHandle(root)), valid = await readManagedScene(reopened, 'starter');
+  const target = path.join(root, reopened.scenes.find(item => item.id === 'starter').path), before = fs.readFileSync(target);
+  valid.metadata.maverickLighting.lights[0].radius = -1;
+  assert.throws(() => applyOperation(root, createSceneOperation(reopened, 'starter', valid)), /invalid managed light/);
+  assert.deepEqual(fs.readFileSync(target), before);
+});
+
+test('managed assets import, reopen, move and reject stale operations', async t => {
+  const root = starter(t);
+  while (validate(root).index.schemaVersion < 6) applyOperation(root, planUpgrade(root), { upgrade: true });
+  for (const [kind, id, name, bytes, type] of [
+    ['spritesheet', 'hero', 'source.png', makePng(), 'image/png'],
+    ['sound', 'jump', 'source.wav', makeWav(), 'audio/wav'],
+    ['font', 'heading', 'source.ttf', makeTtf(), 'font/ttf'],
+  ]) {
+    let project = await openManagedProject(directoryHandle(root));
+    const file = { name, type, async arrayBuffer() { return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength); } };
+    applyOperation(root, await createAssetImportBundle(project, kind, id, file, 'In house'));
+    project = await openManagedProject(directoryHandle(root));
+    const resource = project.index.resources.find(item => item.kind === kind && item.id === id);
+    assert.deepEqual(resource.provenance, { originalName: name, licenseNote: 'In house' });
+    assert.ok((await inspectAssetFile(project, resource)).bytes > 0);
+    await assert.rejects(createAssetPathMoveBundle(project, kind, id, `../${name}`), /lowercase path/);
+    await assert.rejects(createAssetPathMoveBundle(project, kind, id, resource.asset.split('/').at(-1)), /different asset path/);
+    const move = await createAssetPathMoveBundle(project, kind, id, `archive/${name}`);
+    applyOperation(root, move);
+    assert.throws(() => applyOperation(root, move), /changed|revision/i);
+    assert.equal(validate(root).index.resources.find(item => item.kind === kind && item.id === id).asset.endsWith(`archive/${name}`), true);
+    assert.deepEqual(fs.readFileSync(path.join(root, path.dirname(resource.asset), 'archive', name)), bytes);
+  }
+});
+
+test('project browser reports managed behavior and UI asset references', async t => {
+  const root = starter(t);
+  const project = await openManagedProject(directoryHandle(root));
+  const add = (kind, id, format, data, contents) => {
+    const target = path.join(root, data); fs.mkdirSync(path.dirname(target), { recursive: true });
+    fs.writeFileSync(target, JSON.stringify(contents)); project.index.resources.push({ kind, id, format, data });
+  };
+  project.index.resources.push({ kind: 'sound', id: 'bell' }, { kind: 'font', id: 'body' }, { kind: 'spritesheet', id: 'art' }, { kind: 'animation', id: 'walk' });
+  add('behavior', 'rules', 'maverick-behavior-v1', 'src/content/behaviors/rules.json', { rules: [{ id: 'start', actions: [{ kind: 'play-sound', sound: 'bell' }, { kind: 'set-sprite', frame: 'art/idle' }, { kind: 'play-animation', clip: 'walk' }] }] });
+  add('ui', 'menu', 'maverick-ui-v1', 'src/content/ui/menu.json', { nodes: [{ id: 'label', fontId: 'body' }, { id: 'panel', nineSlice: { frame: 'art/panel' } }] });
+  const items = await inspectProjectResources(project);
+  const uses = (kind, id) => items.find(item => item.kind === kind && item.id === id).usedBy;
+  assert.deepEqual(uses('sound', 'bell'), ['behavior:rules/start']);
+  assert.deepEqual(uses('font', 'body'), ['ui:menu/label']);
+  assert.deepEqual(uses('animation', 'walk'), ['behavior:rules/start']);
+  assert.deepEqual(uses('spritesheet', 'art'), ['behavior:rules/start', 'ui:menu/panel']);
+});
 
 test('Code Studio lists authored TypeScript and JavaScript and exports checked source edits', async t => {
   const root = starter(t);
@@ -69,6 +137,7 @@ function directoryHandle(root) {
     async getDirectoryHandle(name) { return directoryHandle(path.join(root, name)); },
     async getFileHandle(name) {
       const target = path.join(root, name);
+      fs.statSync(target);
       return { async getFile() {
         return {
           name, type: name.endsWith('.png') ? 'image/png' : 'application/json',

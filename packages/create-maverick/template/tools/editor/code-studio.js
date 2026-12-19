@@ -1,12 +1,29 @@
 import { openCodeProject, readCodeSource, createCodeSaveBundle, createSystemScriptBundle } from './code-project.mjs';
 import { resolveIdeDefinition, wireIdeInputSignal, saveIdeOrExport, showIdeGates } from './ide-service.mjs';
+import { highlightTokens } from './code-highlight.mjs';
+import { openBreakpointState } from './play-breakpoint-state.mjs';
 
 const $ = id => document.getElementById(id);
 let project = null, selected = '', dirty = false;
+let breakpointState = null;
 const drafts = new Map(), navigation = [];
 const wiringPrograms = new Map();
+function renderHighlight() {
+  const target = $('source-highlight'); target.replaceChildren();
+  for (const token of highlightTokens($('source').value)) {
+    if (!token.kind) target.append(document.createTextNode(token.text));
+    else { const span = document.createElement('span'); span.className = token.kind; span.textContent = token.text; target.append(span); }
+  }
+  target.append(document.createTextNode('\n'));
+  target.scrollTop = $('source').scrollTop; target.scrollLeft = $('source').scrollLeft;
+}
 function status(message, error = false) { $('status').textContent = message; $('status').classList.toggle('error', error); }
 function setDirty() { dirty = true; document.title = '* Maverick Code Studio'; }
+function renderBreakpoint() {
+  const scene = project?.index.resources.find(item => item.kind === 'scene' && item.script === selected);
+  const button = $('scene-breakpoint'); button.disabled = !scene || !/\bonUpdate\s*\(/.test($('source').value);
+  button.textContent = scene && breakpointState?.value === scene.id ? 'Clear scene update breakpoint' : 'Break after scene update';
+}
 function download(bundle) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(bundle, null, 2) + '\n'], { type: 'application/json' }));
   const link = document.createElement('a'); link.href = url; link.download = `${selected.split('/').at(-1)}.code-bundle.json`; link.click();
@@ -16,6 +33,8 @@ function discardAllowed() { return !dirty || window.confirm('Discard unsaved Typ
 async function selectSource(relative) {
   const { source } = await readCodeSource(project, relative);
   selected = relative; $('source').value = drafts.get(relative) ?? source; $('source').disabled = false; $('export').disabled = false; $('definition').disabled = false;
+  renderHighlight();
+  renderBreakpoint();
   $('path').textContent = relative; dirty = drafts.has(relative); document.title = dirty ? '* Maverick Code Studio' : 'Maverick Code Studio';
   status(`Opened ${relative}. Save a checked bundle after editing.`);
   await renderWiring();
@@ -72,12 +91,14 @@ $('open').onclick = async () => { try {
   if (!window.showDirectoryPicker) throw new Error('Folder access requires localhost or HTTPS in a supported browser.');
   const directory = await window.showDirectoryPicker({ mode: 'read' });
   project = await openCodeProject(directory); selected = ''; dirty = false; drafts.clear(); navigation.length = 0; $('back').disabled = true; $('definition').disabled = true; $('signal-wiring').hidden = true;
+  breakpointState?.close(); breakpointState = openBreakpointState(project.index.projectId, renderBreakpoint); renderBreakpoint();
   await showIdeGates(project);
   $('new-system').disabled = false;
   $('diagnostics').disabled = false; $('diagnostic-list').replaceChildren();
   $('files').replaceChildren();
   for (const relative of project.codePaths) $('files').add(new Option(relative, relative));
   $('source').value = ''; $('source').disabled = true; $('export').disabled = true;
+  renderHighlight();
   $('path').textContent = 'No file selected.';
   status(`Opened ${project.index.projectId}: ${project.codePaths.length} authored TypeScript files.`);
   const requested = new URL(location.href).searchParams.get('path');
@@ -135,13 +156,20 @@ $('files').onchange = async () => { try {
   if (!discardAllowed()) { $('files').value = selected; return; }
   await selectSource($('files').value);
 } catch (error) { status(error.message, true); } };
-$('source').oninput = () => { if (selected) { drafts.set(selected, $('source').value); setDirty(); } };
+$('source').oninput = () => { renderHighlight(); renderBreakpoint(); if (selected) { drafts.set(selected, $('source').value); setDirty(); } };
+$('scene-breakpoint').onclick = () => {
+  const scene = project?.index.resources.find(item => item.kind === 'scene' && item.script === selected);
+  if (!scene || !breakpointState) return;
+  breakpointState.set(breakpointState.value === scene.id ? '' : scene.id);
+  status(breakpointState.value ? `Play will pause at the frame boundary after ${scene.id} updates.` : 'Scene update breakpoint cleared.');
+};
+$('source').onscroll = () => { $('source-highlight').scrollTop = $('source').scrollTop; $('source-highlight').scrollLeft = $('source').scrollLeft; };
 $('wire-behavior').onchange = refreshSignals;
 $('wire-insert').onclick = async () => { try {
   if (!selected || !$('wire-signal').value || !$('wire-action').value) throw new Error('Select a scene, signal event and input action first.');
   const result = await wireIdeInputSignal(project, selected, $('source').value, $('wire-behavior').value, $('wire-signal').value, $('wire-action').value);
   if (!result.inserted) { status('This input-to-signal hook is already present.'); return; }
-  $('source').value = result.source; drafts.set(selected, result.source); setDirty();
+  $('source').value = result.source; renderHighlight(); drafts.set(selected, result.source); setDirty();
   status(`Staged ${$('wire-action').value} → ${$('wire-signal').value} in ${selected}. Review and save the script.`);
 } catch (error) { status(error.message, true); } };
 $('definition').onclick = () => { navigateDefinition().catch(error => status(error.message, true)); };

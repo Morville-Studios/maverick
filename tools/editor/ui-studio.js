@@ -58,6 +58,7 @@ function render() {
     li.addEventListener('click', () => { selected = index; render(); }); $('nodes').append(li);
   });
   $('layout-id').value = layout?.id ?? '';
+  $('layout-modal').disabled = !layout; $('layout-modal').checked = Boolean(layout?.modal);
   $('layout-id').disabled = Boolean(project?.index.resources.some(item => item.kind === 'ui' && item.id === layout?.id));
   $('source-path').textContent = layout ? `Source: src/content/ui/${layout.id}.ui.json` : 'Source: —';
   renderInspector(); draw();
@@ -158,6 +159,7 @@ $('layout-id').onchange = () => { try {
   if (!idPattern.test(id) || project.index.resources.some(item => item.kind === 'ui' && item.id === id)) throw new Error('Choose a new lowercase UI layout ID.');
   layout.id = id; markDirty();
 } catch (error) { message(error.message, true); render(); } };
+$('layout-modal').onchange = () => { if (!layout) return; if ($('layout-modal').checked) layout.modal = true; else delete layout.modal; markDirty(); };
 $('add').onclick = () => { if (!layout) return message('Create or open a layout first.', true); const node = newNode($('new-type').value);
   if (node.type === 'scroll') { const child = newNode('label'); child.id = `${node.id}-content`; child.bounds = { x: node.bounds.x + 8, y: node.bounds.y + 8, width: node.bounds.width - 16, height: 300 }; child.text = 'Scroll content'; node.children = [child.id]; node.contentHeight = 320; layout.nodes.push(node, child); selected = layout.nodes.length - 2; }
   else { layout.nodes.push(node); selected = layout.nodes.length - 1; }
@@ -193,6 +195,7 @@ $('preview').onclick = async () => { try {
   if (![previewWidth, previewHeight].every(value => Number.isInteger(value) && value > 0 && value <= 4096)) throw new Error('Preview logical width and height must be integers from 1 to 4096.');
   stopPreview();
   const copy = structuredClone(layout);
+  const accessibilityHost = document.createElement('div'); accessibilityHost.setAttribute('aria-label', 'Accessible preview controls');
   const commandIds = new Set(copy.nodes.flatMap(node => [node.command, ...(node.choices ?? []).map(choice => choice.command)].filter(Boolean)));
   const commands = Object.fromEntries([...commandIds].map(command => [command, (value, id) => message(`Preview command ${command} from ${id}: ${String(value ?? 'activate')}`)]));
   const skins = new Map();
@@ -208,17 +211,27 @@ $('preview').onclick = async () => { try {
         this.Sprites.addSource(id, sheet.url);
         for (const frame of sheet.metadata.frames) this.Sprites.addSprite(`${id}/${frame.id}`, id, { source: id, spriteCoordinates: frame.rect, renderOffset: { x: 0, y: 0 }, scale: sheet.metadata.renderScale ?? 1 });
       }
-      this.handle = runtime.mountManagedUI(this, copy, { commands, resolveText: key => `[${key}]` });
+      this.handle = runtime.mountManagedUI(this, copy, { commands, resolveText: key => `[${key}]`, accessibilityHost });
     }
     onDisengaged() { this.handle?.dispose(); this.handle = null; }
     onUpdate(dt) { this.handle?.update(dt); }
     onDraw() { this.Viewport.clear(); this.UI.draw(this.Viewport); }
   }
-  previewGame = new Preview(); canvas.style.display = 'none'; $('preview-root').style.display = 'block';
+  $('preview-root').append(accessibilityHost); previewGame = new Preview(); canvas.style.display = 'none'; $('preview-root').style.display = 'block';
   $('preview-root').style.width = `${previewWidth}px`; $('preview-root').style.height = `${previewHeight}px`;
   previewGame.mount($('preview-root')); $('stop').disabled = false; $('preview').disabled = true;
   message(`Previewing ui:${copy.id} with Maverick. Commands are logged here; game rules are not run.`);
 } catch (error) { stopPreview(); for (const url of previewUrls) URL.revokeObjectURL(url); previewUrls = []; message(error.message, true); } };
 $('stop').onclick = () => { stopPreview(); message('Preview stopped.'); };
+for (const id of ['preview-width', 'preview-height']) $(id).addEventListener('change', () => {
+  if (!previewGame) return;
+  try {
+    const width = Number($('preview-width').value), height = Number($('preview-height').value);
+    if (![width, height].every(value => Number.isInteger(value) && value > 0 && value <= 4096)) throw new Error('Preview dimensions must be integers from 1 to 4096.');
+    previewGame.Viewport.resize(width, height);
+    $('preview-root').style.width = `${width}px`; $('preview-root').style.height = `${height}px`;
+    message(`Preview resized to ${width} × ${height}.`);
+  } catch (error) { message(error.message, true); }
+});
 window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
 render();
