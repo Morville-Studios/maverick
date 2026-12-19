@@ -1,0 +1,101 @@
+import {serve} from '../server.mjs'
+import {spawn} from 'node:child_process'
+import {setTimeout as wait} from 'node:timers/promises'
+import {resolve} from 'node:path'
+import fs from 'node:fs'
+import assert from 'node:assert/strict'
+const {server,url:base}=await serve()
+const profile=resolve('.artifacts','edge-'+Date.now())
+const timeout=setTimeout(()=>{edge.kill();process.exit(2)},180000)
+const edge=spawn(process.env.EDGE||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+ ['--headless','--no-first-run','--disable-background-timer-throttling','--disable-renderer-backgrounding',
+ '--enable-gpu','--window-size=900,850','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],
+ {windowsHide:true,stdio:'ignore'})
+let ws
+try{
+  const portFile=profile+'/DevToolsActivePort'
+  for(let i=0;i<100&&!fs.existsSync(portFile);i++)await wait(100)
+  const port=Number(fs.readFileSync(portFile,'utf8').split('\n')[0])
+  const tabs=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json()
+  ws=new WebSocket(tabs.find(t=>t.type==='page').webSocketDebuggerUrl)
+  await new Promise(r=>ws.onopen=r)
+  let seq=0
+  const send=(method,params={})=>new Promise((ok,fail)=>{
+    const id=++seq
+    const handler=e=>{
+      const msg=JSON.parse(e.data)
+      if(msg.id!==id)return
+      ws.removeEventListener('message',handler)
+      if(msg.error)fail(Error(msg.error.message))
+      else if(msg.result.exceptionDetails)fail(Error(msg.result.exceptionDetails.exception.description))
+      else ok(msg.result)
+    }
+    ws.addEventListener('message',handler)
+    ws.send(JSON.stringify({id,method,params}))
+  })
+  await send('Network.enable')
+  await send('Network.setCacheDisabled',{cacheDisabled:true})
+  const evaluate=async expression=>(await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true})).result.value
+  async function page(mode){
+    const url=base+mode
+    await send('Page.navigate',{url})
+    for(let i=0;i<100;i++){
+      await wait(50)
+      if(await evaluate('location.href==='+JSON.stringify(url)+'&&document.readyState==="complete"'))break
+    }
+
+  }
+  for(const mode of ['', '?game']){
+    await page(mode)
+    for(let i=0;i<100;i++){
+      if(await evaluate("document.querySelector('#stats')?.textContent.includes('ready')"))break
+      await wait(50)
+    }
+    const read=()=>evaluate("document.querySelector('#stats').textContent")
+    const first=await read()
+    assert.match(first,/ready/)
+    await wait(300)
+    assert.notEqual(first,await read())
+    await evaluate("document.querySelector('#play').click();const slider=document.querySelector('#time');slider.value='120';slider.dispatchEvent(new Event('input'))")
+    await wait(250)
+    assert.match(await read(),/Frame 120 /)
+    if (!mode) assert.equal(await evaluate("performance.getEntriesByType('resource').some(r=>r.name.endsWith('/engine.js'))"),false)
+    const hud=await evaluate("document.querySelector('#hud').getContext('2d').getImageData(22,26,1,1).data[3]")
+    assert.equal(hud,mode?255:0)
+    console.log(mode||'standalone',await read(),hud)
+    fs.writeFileSync('.artifacts/'+(mode?'game':'preview')+'.png',Buffer.from((await send('Page.captureScreenshot')).data,'base64'))
+    if(!mode)console.log(await evaluate("import('/probe.js').then(m=>m.verify())"))
+  }
+  if(process.argv.includes('--actors')){
+    for(const mode of ['?verify','?game&verify','?verify&studio']){
+      await page(mode)
+      for(let i=0;i<100&&!await evaluate('!!window.actorChecks');i++)await wait(50)
+      const results=await evaluate('window.actorChecks')
+      for(const id of ['rowan','amara']){
+        const {png,...summary}=results[id]
+        fs.writeFileSync('.artifacts/'+(mode.includes('game')?'game':mode.includes('studio')?'studio':'standalone')+'-'+id+'.png',Buffer.from(png,'base64'))
+        console.log(mode,id,summary)
+      }
+      console.log('blend',results.blending)
+      if(results.ms)console.log(mode,'median batched ms per animated frame',results.ms)
+    }
+    await page('?cast=both')
+    for(let i=0;i<150;i++){
+      if(await evaluate("document.querySelector('#stats').textContent.includes('102040 triangles')"))break
+      await wait(80)
+    }
+    assert.match(await evaluate("document.querySelector('#stats').textContent"),/102040 triangles/)
+    await evaluate("document.querySelector('#play').click();document.querySelector('#time').value=14;document.querySelector('#time').dispatchEvent(new Event('input'))")
+    await wait(300)
+    fs.writeFileSync('.artifacts/cast.png',Buffer.from((await send('Page.captureScreenshot')).data,'base64'))
+    await evaluate("document.querySelector('#bones').click();document.querySelector('#mix').value=85;document.querySelector('#mix').dispatchEvent(new Event('input'))")
+    await wait(250)
+    assert.match(await evaluate("document.querySelector('#stats').textContent"),/51 draws/)
+    fs.writeFileSync('.artifacts/bones.png',Buffer.from((await send('Page.captureScreenshot')).data,'base64'))
+  }
+} finally {
+  clearTimeout(timeout)
+  ws?.close()
+  edge.kill()
+  server.close()
+}

@@ -1,0 +1,31 @@
+{
+  "name": "@maverick/render3d",
+  "version": "0.1.0-alpha.3",
+  "private": true,
+  "type": "module",
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc --noEmit",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "test:browser": "npm run build && node test/browser.mjs",
+    "test:actors": "npm run build && node test/browser.mjs --actors",
+    "test:consumer": "node test/consume.mjs"
+  },
+  "dependencies": {
+    "three": "0.180.0"
+  },
+  "devDependencies": {
+    "@types/three": "0.180.0",
+    "typescript": "5.8.3"
+  }
+}

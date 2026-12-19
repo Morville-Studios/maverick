@@ -6,6 +6,20 @@ The current Circus delegation order and worker boundaries are in [the 2026-11-29
 
 ## Current records
 
+- [MAV-107 — Live wardrobe shader reuse](MAV-107.md)
+
+- [MAV-106 — 3D-3B studio materials](MAV-106.md) — measured locally on Rowan and Amara.
+
+- [MAV-105 — Avatarium renderer comparison](MAV-105.md) — verified locally against two editable characters.
+
+- [MAV-104 — 3D-2 animated GLBs](MAV-104.md) — verified locally with Avatarium in both hosts.
+
+- [MAV-103 — 3D-1 viewport and Circus refresh](MAV-103.md) — verified locally, private optional package.
+
+- [MAV-102 — 3D-0 renderer comparison](MAV-102.md) — Three.js selected in ADR-0027.
+
+- [MAV-101 — Shared 3D architecture and roadmap](MAV-101.md) — documentation review, runtime stages proposed.
+
 - [MAV-100: Maverick-native management game proof](MAV-100.md) — in progress; connected world, navigation, lighting, UI and save slots.
 - [MAV-099: Code and debugging workspace](MAV-099.md) — in progress; source editing, debugging and profiling journey.
 - [MAV-098: Responsive and accessible managed UI](MAV-098.md) — in progress; explicit runtime reflow implemented, modal and accessibility contracts remain.

@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maverick · 3D viewport</title>
+<style>
+* {box-sizing:border-box} body {background:#0e1521;color:#eef4fa;font:16px system-ui;margin:4vh auto;width:min(94vw,860px)}
+header,section {display:flex;align-items:center;flex-wrap:wrap;gap:14px}
+header {justify-content:space-between} h1 {font-size:1.35rem} a {color:#88e8dc}
+main {position:relative;aspect-ratio:16/9;border-radius:14px;background:#182437;overflow:hidden;margin:14px 0}
+canvas {position:absolute;inset:0;width:100%;height:100%}
+section {background:#1b293e;padding:14px;border-radius:12px}
+input {accent-color:#86e3d5} input[type=range] {flex:1;min-width:120px}
+button {background:#91ebdb;color:#0e1521;border:none;border-radius:6px;padding:8px 16px;font-weight:bold}
+output {color:#a7c6df;font-variant-numeric:tabular-nums}p {line-height:1.55}
+section+section {margin-top:8px} select{padding:6px;background:#101b2c;color:inherit;border:1px solid #697d92;border-radius:4px}
+[hidden]{display:none}
+</style>
+<header><h1>Maverick / 3D viewport</h1><a id="switch"></a></header>
+<main><canvas id="world" aria-label="3D preview"></canvas><canvas id="hud" hidden></canvas></main>
+<section><button id="play">Pause</button><input id="time" aria-label="Frame" type="range" min="0" max="239" value="0">
+<label><input id="ortho" type="checkbox"> Orthographic</label>
+<label><input id="shadows" type="checkbox" checked> Shadows</label></section>
+<section>
+<label>Scene <select id="cast"><option value="">Drone</option><option value="both">Rowan &amp; Amara</option><option value="rowan">Rowan</option><option value="amara">Amara</option></select></label>
+<label for="mix">Walk</label><input id="mix" aria-label="Run blend" type="range" min="0" max="100" value="35"><label for="mix">Run</label><output id="amount">35%</output>
+<label><input id="bones" type="checkbox"> Skeleton</label>
+<label><input id="rest" type="checkbox"> Rest pose</label>
+</section>
+<output id="loading" aria-live="polite"></output>
+<p id="description"></p><output id="stats"></output>
+<script type="importmap">{"imports":{"three/addons/":"/addons/","three":"/three.module.js","@maverick/render3d":"/dist/index.js"}}</script>
+<script type="module">
+import {createViewport} from '@maverick/render3d'
+import {sceneAt} from './stage.js'
+const el=id=>document.getElementById(id)
+const options=new URLSearchParams(location.search)
+const gameMode=options.has('game')
+const verification=options.has('verify')
+let selected='',verifyFrame
+function updateLink(){
+  const link=new URL(location.href)
+  if(gameMode)link.searchParams.delete('game')
+  else link.searchParams.set('game','')
+  if(selected)link.searchParams.set('cast',selected)
+  else link.searchParams.delete('cast')
+  el('switch').href=link
+}
+updateLink()
+el('switch').textContent=gameMode?'Open standalone preview':'Open game with 2D HUD'
+el('description').textContent=gameMode?'Maverick owns the clock. The 2D canvas shows the current frame above the 3D scene.':'Standalone preview. Scrub a 24 fps timeline to sample any frame. The scene follows the host clock.'
+let seconds=5,playing=true,view,game,raf
+const world=el('world')
+function advance(dt){if(playing)seconds=(seconds+dt)%10}
+const library=new Map(),libraryInfo=new Map()
+async function prepare(id){
+  if(!library.has(id)){
+    library.set(id,(async()=>{
+      const response=await fetch('/'+id+'.glb')
+      if(!response.ok)throw Error('Generate the local Avatarium fixtures first. See packages/render3d/README.md.')
+      const info=await view.loadGLB(id,await response.arrayBuffer())
+      libraryInfo.set(id,Object.fromEntries(info.clips.map(c=>[c.name,c.duration])))
+      return info
+    })().catch(e=>{library.delete(id);throw e}))
+  }
+  return library.get(id)
+}
+let request=0
+el('cast').onchange=async()=>{
+  const id=el('cast').value, token=++request
+  el('loading').textContent=id?'Loading Avatarium…':''
+  try{
+    if(id)await Promise.all((id==='both'?['rowan','amara']:[id]).map(prepare))
+    if(token!==request)return
+    selected=id
+    for (const key of ['bones','rest','mix']) el(key).disabled=!id
+    el('loading').textContent=''
+    updateLink()
+  }catch(e){
+    if(token===request){el('loading').textContent=e.message;el('cast').value=selected}
+  }
+}
+let weight=Number(el('mix').value)/100
+const offsets=new Map()
+const period=(times,w)=>times.walk*(1-w)+times.run*w
+el('mix').oninput=()=>{
+  const next=Number(el('mix').value)/100
+  const t=Math.floor(seconds*24)/24
+  for(const [id,times] of libraryInfo){
+    // Retain stride phase when changing cadence mid-step.
+    offsets.set(id,(offsets.get(id)||0)+t/period(times,weight)-t/period(times,next))
+  }
+  weight=next
+  el('amount').textContent=el('mix').value+'%'
+}
+function sample(t){
+  const ortho=el('ortho').checked,shadows=el('shadows').checked
+  if(!selected)return sceneAt(t,ortho,shadows)
+  const ids=selected==='both'?['rowan','amara']:[selected]
+  const camera={position:[0,1.24,4.1],target:[0,.95,0]}
+  return {
+    camera:ortho?{...camera,kind:'orthographic',height:2.32}:{...camera,kind:'perspective',fov:.55},
+    background:0x1d2b40,ambient:options.has('studio')?1:1.3,sun:{position:[3,5,5],intensity:options.has('studio')?1.88:2.55,shadows},
+    nodes:[{id:'floor',shape:'box',scale:[12,.1,7],position:[0,-.065,0],color:0x485b71}],
+    actors:ids.map((id,i)=>{
+      const times=libraryInfo.get(id)
+      const phase=t/period(times,weight)+(offsets.get(id)||0)+i*.4
+      return {id,asset:id,showSkeleton:el('bones').checked,position:[ids.length===1?0:i*1.3-.65,0,0],
+        rotation:[0,i?-.27:.27,0],
+        ...(el('rest').checked?{}:{
+          motion:{clip:'walk',seconds:phase*times.walk},
+          blend:{clip:'run',seconds:phase*times.run,weight}
+        })}
+    })
+  }
+}
+function draw(){
+  if(verification){verifyFrame?.();return}
+  const frame=Math.floor(seconds*24)
+  const info=view.sample(frame/24,sample)
+  el('time').value=frame
+  el('stats').textContent='Frame '+frame+' / 239 · '+info.status+' · '+info.draws+' draws · '+info.triangles+' triangles'
+}
+function resize(){if(verification)return;view.resize(world.clientWidth,world.clientHeight,devicePixelRatio)}
+function setup(){view=createViewport(world,{studio:options.has('studio')});resize()}
+el('play').onclick=()=>{playing=!playing;el('play').textContent=playing?'Pause':'Play'}
+el('time').oninput=()=>{if(playing)el('play').click();seconds=Number(el('time').value)/24}
+try {
+  if(gameMode){
+    const {Game}=await import('/engine.js')
+    class Preview extends Game {
+      onReady(){setup()}
+      onUpdate(dt){super.onUpdate(dt);advance(dt)}
+      onDraw(dt,perf){
+        super.onDraw(dt,perf)
+        draw()
+        const ctx=this.Viewport.Canvas2DContext
+        ctx.clearRect(0,0,960,540)
+        ctx.fillStyle='#91ebdb'
+        ctx.fillRect(20,20,8,24)
+        ctx.font='bold 18px monospace'
+        ctx.fillText('GAME  /  '+el('time').value,40,39)
+      }
+      onDisengaged(){view?.dispose()}
+    }
+    el('hud').hidden=false
+    game=new Preview({name:'Viewport',viewport:{width:960,height:540,dpr:1,bgColor:'transparent',showPerfStats:false,showFocusIndicator:false}})
+    game.mount(el('hud'))
+  } else {
+    setup()
+    let prev=performance.now()
+    function tick(now){advance(Math.max(0,now-prev)/1000);prev=now;draw();raf=requestAnimationFrame(tick)}
+    raf=requestAnimationFrame(tick)
+  }
+  if(verification){
+    view.resize(640,640)
+    window.actorChecks=import('/actor-test.js').then(m=>m.check(view,world,run=>new Promise((ok,fail)=>{
+      verifyFrame=()=>{verifyFrame=null;try{ok(run())}catch(e){fail(e)}}
+    })))
+  }else{
+    el('cast').value=options.has('cast')?(options.get('cast')||'both'):''
+    el('cast').onchange()
+  }
+  const observer=new ResizeObserver(resize)
+  observer.observe(world)
+  addEventListener('pagehide',()=>{observer.disconnect();cancelAnimationFrame(raf);game?.unmount();view.dispose()},{once:true})
+  addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
+} catch(e){el('stats').textContent=e.message;view?.dispose()}
+</script>
+</html>

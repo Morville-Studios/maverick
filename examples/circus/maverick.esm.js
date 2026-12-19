@@ -1403,6 +1403,7 @@ var GameViewport = /** @class */ (function () {
         this._glRenderer = null;
         this._activeRenderer = 'canvas2d';
         this._postProcess = { vignette: 0, glow: 0, tint: '#ffffff' };
+        this._resizeParticipants = new Set();
         this._id = Math.round(Math.random() * 1000);
         this._config = __assign(__assign({}, DEFAULT_CONFIG$4), config);
         this._canvas = null;
@@ -1452,6 +1453,35 @@ var GameViewport = /** @class */ (function () {
         enumerable: false,
         configurable: true
     });
+    /** Register a validation/commit pair for logical viewport changes. */
+    GameViewport.prototype.onResize = function (prepare) {
+        var _this = this;
+        this._resizeParticipants.add(prepare);
+        return function () { return _this._resizeParticipants.delete(prepare); };
+    };
+    /** Resize logical pixels and attached backing stores after all subscribers validate. */
+    GameViewport.prototype.resize = function (width, height) {
+        var _a, _b, _c;
+        if (![width, height].every(Number.isFinite) || width <= 0 || height <= 0)
+            throw new Error('Viewport dimensions must be positive finite numbers.');
+        var commits = Array.from(this._resizeParticipants, function (prepare) { return prepare({ width: width, height: height }); });
+        this._config.width = width;
+        this._config.height = height;
+        if (this._canvas) {
+            this._canvas.width = Math.round(width * this._dpr);
+            this._canvas.height = Math.round(height * this._dpr);
+        }
+        if (this._overlayCanvas) {
+            this._overlayCanvas.width = Math.round(width * this._dpr);
+            this._overlayCanvas.height = Math.round(height * this._dpr);
+        }
+        (_a = this._glRenderer) === null || _a === void 0 ? void 0 : _a.resize(width, height);
+        (_c = (_b = this._canvas2DCtx) === null || _b === void 0 ? void 0 : _b.setTransform) === null || _c === void 0 ? void 0 : _c.call(_b, this._dpr, 0, 0, this._dpr, 0, 0);
+        for (var _i = 0, commits_1 = commits; _i < commits_1.length; _i++) {
+            var commit = commits_1[_i];
+            commit();
+        }
+    };
     /**
      * Attaches a `<canvas>` element, sizes its backing store for DPR, and configures the rendering backend.
      * @param canvas - Target HTML canvas element.
@@ -3059,7 +3089,48 @@ var InputManager = /** @class */ (function () {
         this._touches = new Map();
         this._prevActions = new Set();
         this._currActions = new Set();
+        this._suppressed = false;
+        this._blockedKeys = new Set();
+        this._blockedMouse = new Set();
+        this._blockedGamepad = new Set();
+        this._blockedAxes = new Set();
+        this._blockedTouches = new Set();
     }
+    /** Whether a key must be released before it can become gameplay input again. */
+    InputManager.prototype.isKeyBlocked = function (key) { return this._suppressed || this._blockedKeys.has(key); };
+    /** Suppress gameplay input until modal ownership ends; held controls require release. */
+    InputManager.prototype.setSuppressed = function (suppressed) {
+        if (suppressed === this._suppressed)
+            return;
+        if (suppressed) {
+            for (var _i = 0, _a = Array.from(this._keysDown); _i < _a.length; _i++) {
+                var key = _a[_i];
+                this._blockedKeys.add(key);
+            }
+            for (var _b = 0, _c = Array.from(this._mouseDown); _b < _c.length; _b++) {
+                var button = _c[_b];
+                this._blockedMouse.add(button);
+            }
+            for (var _d = 0, _e = Array.from(this._gamepadDown); _d < _e.length; _d++) {
+                var _f = _e[_d], index = _f[0], buttons = _f[1];
+                for (var _g = 0, _h = Array.from(buttons); _g < _h.length; _g++) {
+                    var button = _h[_g];
+                    this._blockedGamepad.add("".concat(index, ":").concat(button));
+                }
+            }
+            for (var _j = 0, _k = Array.from(this._touches.keys()); _j < _k.length; _j++) {
+                var id = _k[_j];
+                this._blockedTouches.add(id);
+            }
+            this._keysDown.clear();
+            this._mouseDown.clear();
+            this._gamepadDown.clear();
+            this._touches.clear();
+            this._prevActions.clear();
+            this._currActions.clear();
+        }
+        this._suppressed = suppressed;
+    };
     /**
      * Binds a named gameplay action (e.g. `'jump'`, `'confirm'`) to one or more keys or mouse buttons.
      * @param action - Logical action name.
@@ -3076,6 +3147,12 @@ var InputManager = /** @class */ (function () {
     };
     /** Updates raw keyboard state (called automatically by `Game`). */
     InputManager.prototype.setKeyState = function (key, pressed) {
+        if (!pressed)
+            this._blockedKeys.delete(key);
+        if (pressed && this._suppressed)
+            this._blockedKeys.add(key);
+        if (pressed && (this._suppressed || this._blockedKeys.has(key)))
+            return;
         if (pressed) {
             this._keysDown.add(key);
         }
@@ -3085,6 +3162,12 @@ var InputManager = /** @class */ (function () {
     };
     /** Updates raw mouse button state (called automatically by `Game`). */
     InputManager.prototype.setMouseButtonState = function (button, pressed) {
+        if (!pressed)
+            this._blockedMouse.delete(button);
+        if (pressed && this._suppressed)
+            this._blockedMouse.add(button);
+        if (pressed && (this._suppressed || this._blockedMouse.has(button)))
+            return;
         if (pressed) {
             this._mouseDown.add(button);
         }
@@ -3095,6 +3178,13 @@ var InputManager = /** @class */ (function () {
     /** Updates raw gamepad button state (called automatically by `pollGamepads()` or tests). */
     InputManager.prototype.setGamepadButtonState = function (button, pressed, gamepadIndex) {
         if (gamepadIndex === void 0) { gamepadIndex = 0; }
+        var key = "".concat(gamepadIndex, ":").concat(button);
+        if (!pressed)
+            this._blockedGamepad.delete(key);
+        if (pressed && this._suppressed)
+            this._blockedGamepad.add(key);
+        if (pressed && (this._suppressed || this._blockedGamepad.has(key)))
+            return;
         var buttons = this._gamepadDown.get(gamepadIndex);
         if (!buttons) {
             buttons = new Set();
@@ -3109,7 +3199,7 @@ var InputManager = /** @class */ (function () {
     };
     /** Polls connected browser gamepads via `navigator.getGamepads()` when available. */
     InputManager.prototype.pollGamepads = function () {
-        var _a, _b;
+        var _a, _b, _c;
         if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
             return;
         }
@@ -3123,6 +3213,11 @@ var InputManager = /** @class */ (function () {
             for (var b = 0; b < pad.buttons.length; b += 1) {
                 this.setGamepadButtonState(b, Boolean((_a = pad.buttons[b]) === null || _a === void 0 ? void 0 : _a.pressed), (_b = pad.index) !== null && _b !== void 0 ? _b : i);
             }
+            if (this._suppressed)
+                for (var axis = 0; axis < pad.axes.length; axis++) {
+                    if (Math.abs(pad.axes[axis]) >= 0.15)
+                        this._blockedAxes.add("".concat((_c = pad.index) !== null && _c !== void 0 ? _c : i, ":").concat(axis));
+                }
         }
     };
     /** Reads an analog stick axis in `[-1, 1]` with deadzone filtering (returns `0` if unavailable). */
@@ -3136,10 +3231,23 @@ var InputManager = /** @class */ (function () {
         var pads = navigator.getGamepads();
         var pad = pads === null || pads === void 0 ? void 0 : pads[gamepadIndex];
         var value = (_b = (_a = pad === null || pad === void 0 ? void 0 : pad.axes) === null || _a === void 0 ? void 0 : _a[axisIndex]) !== null && _b !== void 0 ? _b : 0;
+        var key = "".concat(gamepadIndex, ":").concat(axisIndex);
+        if (Math.abs(value) < deadzone)
+            this._blockedAxes.delete(key);
+        else if (this._suppressed)
+            this._blockedAxes.add(key);
+        if (this._suppressed || this._blockedAxes.has(key))
+            return 0;
         return Math.abs(value) < deadzone ? 0 : value;
     };
     /** Updates or removes an active touch point in logical canvas coordinates. */
     InputManager.prototype.setTouchPoint = function (id, x, y, active) {
+        if (!active)
+            this._blockedTouches.delete(id);
+        if (this._suppressed && active)
+            this._blockedTouches.add(id);
+        if (active && (this._suppressed || this._blockedTouches.has(id)))
+            return;
         if (!active) {
             this._touches.delete(id);
             return;
@@ -3193,6 +3301,11 @@ var InputManager = /** @class */ (function () {
         this._touches.clear();
         this._prevActions.clear();
         this._currActions.clear();
+        this._blockedKeys.clear();
+        this._blockedMouse.clear();
+        this._blockedGamepad.clear();
+        this._blockedAxes.clear();
+        this._blockedTouches.clear();
     };
     InputManager.prototype.evaluateAction = function (action) {
         var _a, _b;
@@ -3232,6 +3345,11 @@ var InputManager = /** @class */ (function () {
      * Called once per fixed simulation step by `Game.step`.
      */
     InputManager.prototype.update = function () {
+        if (this._suppressed) {
+            this._prevActions.clear();
+            this._currActions.clear();
+            return;
+        }
         this._prevActions = new Set(this._currActions);
         this._currActions.clear();
         var actions = Array.from(this._bindings.keys());
@@ -3894,10 +4012,68 @@ var UIStack = /** @class */ (function (_super) {
 }(UINode));
 /** Manages retained Canvas UI nodes, z-ordered hit testing, focus, and pointer consumption. */
 var UIManager = /** @class */ (function () {
-    function UIManager() {
+    function UIManager(onModalChange) {
+        this.onModalChange = onModalChange;
         this._nodes = new Map();
         this._focusedNode = null;
+        this._modals = [];
     }
+    Object.defineProperty(UIManager.prototype, "HasModal", {
+        /** True while a modal UI scope owns input. */
+        get: function () { return this._modals.length > 0; },
+        enumerable: false,
+        configurable: true
+    });
+    /** Restricts UI input to registered root nodes until the returned scope is disposed. */
+    UIManager.prototype.pushModal = function (nodes) {
+        var _this = this;
+        var _a;
+        if (!nodes.length || nodes.some(function (node) { return _this._nodes.get(node.id) !== node; }))
+            throw new Error('Modal nodes must be registered UI roots.');
+        var scope = { nodes: new Set(nodes), previous: this._focusedNode };
+        for (var _i = 0, _b = this.getSortedNodesTopFirst(); _i < _b.length; _i++) {
+            var node = _b[_i];
+            node.isPressed = false;
+            node.isHovered = false;
+        }
+        this._modals.push(scope);
+        if (this._modals.length === 1)
+            (_a = this.onModalChange) === null || _a === void 0 ? void 0 : _a.call(this, true);
+        this.setFocus(null);
+        this.focusNext();
+        var closed = false;
+        return function () {
+            var _a;
+            if (closed)
+                return;
+            closed = true;
+            var index = _this._modals.indexOf(scope);
+            if (index < 0)
+                return;
+            var top = index === _this._modals.length - 1;
+            _this._modals.splice(index, 1);
+            if (!_this.HasModal)
+                (_a = _this.onModalChange) === null || _a === void 0 ? void 0 : _a.call(_this, false);
+            if (!top) {
+                var next = _this._modals[index];
+                if (next)
+                    next.previous = scope.previous;
+                return;
+            }
+            var available = _this.inputRoots().flatMap(function (root) { return _this.flatten(root); });
+            _this.setFocus(scope.previous && available.includes(scope.previous) && scope.previous.visible && scope.previous.enabled ? scope.previous : null);
+            if (!_this._focusedNode && _this.HasModal)
+                _this.focusNext();
+        };
+    };
+    UIManager.prototype.inputRoots = function () {
+        var scope = this._modals[this._modals.length - 1];
+        return Array.from(this._nodes.values()).filter(function (node) { return !scope || scope.nodes.has(node); });
+    };
+    UIManager.prototype.flatten = function (node) {
+        var _this = this;
+        return __spreadArray([node], ((node instanceof UIStack || node instanceof UIScrollView) ? node.Children.flatMap(function (child) { return _this.flatten(child); }) : []), true);
+    };
     /** Whether a root widget with this ID is registered. */
     UIManager.prototype.has = function (id) { return this._nodes.has(id); };
     /** Registers a `UINode` by its `id`. Throws if `id` is already registered. */
@@ -3922,20 +4098,28 @@ var UIManager = /** @class */ (function () {
         if (!existing)
             return false;
         var ownsFocus = function (node) { return node === _this._focusedNode ||
-            (node instanceof UIStack && node.Children.some(ownsFocus)); };
+            ((node instanceof UIStack || node instanceof UIScrollView) && node.Children.some(ownsFocus)); };
         if (ownsFocus(existing))
             this.setFocus(null);
         return this._nodes.delete(id);
     };
     /** Removes all UI nodes and clears focus. */
     UIManager.prototype.clear = function () {
+        var _a;
         if (this._focusedNode)
             this._focusedNode.isFocused = false;
         this._nodes.clear();
+        var hadModal = this.HasModal;
+        this._modals = [];
+        if (hadModal)
+            (_a = this.onModalChange) === null || _a === void 0 ? void 0 : _a.call(this, false);
         this._focusedNode = null;
     };
     /** Sets keyboard focus to `node` (or clears focus when `null`). */
     UIManager.prototype.setFocus = function (node) {
+        var _this = this;
+        if (node && this.HasModal && !this.inputRoots().some(function (root) { return _this.flatten(root).includes(node); }))
+            return;
         if (this._focusedNode && this._focusedNode !== node) {
             this._focusedNode.isFocused = false;
         }
@@ -3946,7 +4130,7 @@ var UIManager = /** @class */ (function () {
     };
     UIManager.prototype.getSortedNodesTopFirst = function () {
         var all = [];
-        var roots = Array.from(this._nodes.values());
+        var roots = this.inputRoots();
         var collect = function (node) {
             all.push(node);
             if (node instanceof UIStack) {
@@ -3965,6 +4149,7 @@ var UIManager = /** @class */ (function () {
     /** Updates hover states for pointer movement at logical `(x, y)`. Returns `true` if a node consumed the pointer. */
     UIManager.prototype.handlePointerMove = function (x, y) {
         var _a, _b, _c;
+        var hadModal = this.HasModal;
         var nodes = this.getSortedNodesTopFirst();
         var consumed = false;
         for (var _i = 0, nodes_1 = nodes; _i < nodes_1.length; _i++) {
@@ -3985,7 +4170,7 @@ var UIManager = /** @class */ (function () {
                 consumed = true;
             }
         }
-        return consumed;
+        return consumed || hadModal || this.HasModal;
     };
     /** Dispatches pointer-down at logical `(x, y)`. Returns `true` if consumed by an interactive UI node. */
     UIManager.prototype.handlePointerDown = function (x, y) {
@@ -4003,11 +4188,12 @@ var UIManager = /** @class */ (function () {
             }
         }
         this.setFocus(null);
-        return false;
+        return this.HasModal;
     };
     /** Dispatches pointer-up at logical `(x, y)`. Fires `onClick` if released over the pressed node. */
     UIManager.prototype.handlePointerUp = function (x, y) {
         var _a, _b;
+        var hadModal = this.HasModal;
         var nodes = this.getSortedNodesTopFirst();
         var consumed = false;
         for (var _i = 0, nodes_3 = nodes; _i < nodes_3.length; _i++) {
@@ -4022,8 +4208,13 @@ var UIManager = /** @class */ (function () {
                 }
             }
         }
-        return consumed;
+        return consumed || hadModal || this.HasModal;
     };
+    /** Cancel a pointer gesture without activating a widget. */
+    UIManager.prototype.cancelPointer = function () { for (var _i = 0, _a = this.getSortedNodesTopFirst(); _i < _a.length; _i++) {
+        var node = _a[_i];
+        node.isPressed = false;
+    } };
     /** Moves focus through visible, enabled keyboard widgets in registration order. */
     UIManager.prototype.focusNext = function (reverse) {
         if (reverse === void 0) { reverse = false; }
@@ -4039,14 +4230,14 @@ var UIManager = /** @class */ (function () {
                     collect(child);
                 }
         };
-        for (var _i = 0, _a = Array.from(this._nodes.values()); _i < _a.length; _i++) {
+        for (var _i = 0, _a = this.inputRoots(); _i < _a.length; _i++) {
             var node = _a[_i];
             collect(node);
         }
         candidates.sort(function (a, b) { var _a, _b; return ((_a = a.focusOrder) !== null && _a !== void 0 ? _a : Number.MAX_SAFE_INTEGER) - ((_b = b.focusOrder) !== null && _b !== void 0 ? _b : Number.MAX_SAFE_INTEGER); });
         if (!candidates.length) {
             this.setFocus(null);
-            return false;
+            return this.HasModal;
         }
         var current = candidates.indexOf(this._focusedNode);
         var next = current < 0 ? (reverse ? candidates.length - 1 : 0)
@@ -4059,15 +4250,16 @@ var UIManager = /** @class */ (function () {
         var _this = this;
         var _a, _b;
         if (shiftKey === void 0) { shiftKey = false; }
+        var hadModal = this.HasModal;
         if (key === 'Tab')
             return this.focusNext(shiftKey);
         var available = function (node) { return node.visible && node.enabled &&
-            (node === _this._focusedNode || (node instanceof UIStack && node.Children.some(available))); };
-        if (this._focusedNode && !Array.from(this._nodes.values()).some(available))
+            (node === _this._focusedNode || ((node instanceof UIStack || node instanceof UIScrollView) && node.Children.some(available))); };
+        if (this._focusedNode && !this.inputRoots().some(available))
             this.setFocus(null);
         if (this._focusedNode)
-            return Boolean((_b = (_a = this._focusedNode).onKeyDown) === null || _b === void 0 ? void 0 : _b.call(_a, key));
-        return false;
+            return Boolean((_b = (_a = this._focusedNode).onKeyDown) === null || _b === void 0 ? void 0 : _b.call(_a, key)) || hadModal || this.HasModal;
+        return hadModal || this.HasModal;
     };
     /** Draws all registered UI nodes ordered by `zIndex` ascending. */
     UIManager.prototype.draw = function (viewport) {
@@ -4613,7 +4805,9 @@ var Game = /** @class */ (function () {
     function Game(config, state) {
         if (config === void 0) { config = DEFAULT_CONFIG$1; }
         if (state === void 0) { state = {}; }
+        var _this = this;
         var _a;
+        this._uiGamepadButtons = new Set();
         this._isFocused = false;
         this._config = __assign(__assign({}, DEFAULT_CONFIG$1), config);
         this.instanceID = Math.round(Math.random() * 1000);
@@ -4624,8 +4818,9 @@ var Game = /** @class */ (function () {
         this._viewport = new GameViewport(this._sprites, this._logger, config.viewport);
         this._elements = new GameElementManager(this._logger);
         this._scenes = new SceneManager(this._logger);
-        this._ui = new UIManager();
         this._input = new InputManager();
+        this._ui = new UIManager(function (active) { _this._input.setSuppressed(active); if (active)
+            _this._pressedKeys.clear(); });
         this._timers = new TimerManager();
         this._tweens = new TweenManager();
         this._fonts = new GameFontManager(this._logger);
@@ -4650,6 +4845,12 @@ var Game = /** @class */ (function () {
         get: function () {
             return this._isRunning && (this._rafId !== null || this._timeoutId !== null);
         },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(Game.prototype, "IsPaused", {
+        /** Whether simulation updates are currently paused. */
+        get: function () { return this._isPaused; },
         enumerable: false,
         configurable: true
     });
@@ -4715,6 +4916,7 @@ var Game = /** @class */ (function () {
         }
         this._pressedKeys.clear();
         this._input.clearAll();
+        this._uiGamepadButtons.clear();
         this._sounds.dispose();
         this._viewport.detachCanvas();
         if (this._ownsCanvas && ((_a = this._mountedCanvas) === null || _a === void 0 ? void 0 : _a.parentNode)) {
@@ -4791,6 +4993,7 @@ var Game = /** @class */ (function () {
         }
         this._pressedKeys.clear();
         this._input.clearAll();
+        this._uiGamepadButtons.clear();
         this._timers.clear();
         this._tweens.clear();
         this._scenes.deactivateVisualBehaviors();
@@ -4817,6 +5020,7 @@ var Game = /** @class */ (function () {
         while (this._accumulator >= fixedStep && steps < MAX_SUBSTEPS_PER_FRAME) {
             this._accumulator -= fixedStep;
             this._input.pollGamepads();
+            this.pollModalGamepad();
             this._input.update();
             this._timers.update(fixedStep);
             if (this.isStepInterrupted(runGeneration)) {
@@ -4868,6 +5072,20 @@ var Game = /** @class */ (function () {
         this._viewport.flush();
         return steps;
     };
+    /** Advance one requested interval while paused, then remain paused. */
+    Game.prototype.stepOnce = function (deltaSeconds) {
+        if (!this._isRunning || !this._isPaused)
+            throw new Error('Single-step requires a running, paused game.');
+        var generation = this._loopGeneration;
+        this._isPaused = false;
+        try {
+            return this.step(deltaSeconds);
+        }
+        finally {
+            if (this._isRunning && this._loopGeneration === generation)
+                this._isPaused = true;
+        }
+    };
     Object.defineProperty(Game.prototype, "IsFocused", {
         /** Whether the mounted `<canvas>` currently has keyboard focus. */
         get: function () {
@@ -4906,6 +5124,35 @@ var Game = /** @class */ (function () {
         enumerable: false,
         configurable: true
     });
+    Game.prototype.pollModalGamepad = function () {
+        var _a, _b;
+        if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function')
+            return;
+        var current = new Set();
+        for (var _i = 0, _c = Array.from((_a = navigator.getGamepads()) !== null && _a !== void 0 ? _a : []); _i < _c.length; _i++) {
+            var pad = _c[_i];
+            if (!pad)
+                continue;
+            for (var _d = 0, _e = [0, 12, 13, 14, 15]; _d < _e.length; _d++) {
+                var button = _e[_d];
+                var id = "".concat(pad.index, ":").concat(button);
+                if (!((_b = pad.buttons[button]) === null || _b === void 0 ? void 0 : _b.pressed))
+                    continue;
+                current.add(id);
+                if (this._ui.HasModal && !this._uiGamepadButtons.has(id)) {
+                    if (button === 12 || button === 13)
+                        this._ui.focusNext(button === 12);
+                    else
+                        this._ui.handleKeyDown(button === 0 ? 'Enter' : button === 14 ? 'ArrowLeft' : 'ArrowRight');
+                }
+            }
+        }
+        this._uiGamepadButtons.clear();
+        for (var _f = 0, _g = Array.from(current); _f < _g.length; _f++) {
+            var id = _g[_f];
+            this._uiGamepadButtons.add(id);
+        }
+    };
     Object.defineProperty(Game.prototype, "Timers", {
         /** Pause-aware simulation timer manager. */
         get: function () { return this._timers; },
@@ -5033,8 +5280,14 @@ var Game = /** @class */ (function () {
     };
     Game.prototype.bindCanvasEvents = function (canvas) {
         var _this = this;
+        var suppressNextClick = false;
+        var uiTouchId = null;
         var onClick = function (e) {
             e.preventDefault();
+            if (suppressNextClick) {
+                suppressNextClick = false;
+                return;
+            }
             var logical = _this._viewport.clientToLogical(e.clientX, e.clientY);
             if (_this._ui.handlePointerMove(logical.x, logical.y)) {
                 return;
@@ -5069,6 +5322,7 @@ var Game = /** @class */ (function () {
         };
         var onMouseDown = function (e) {
             e.preventDefault();
+            suppressNextClick = _this._ui.HasModal;
             if (typeof canvas.focus === 'function') {
                 canvas.focus();
             }
@@ -5086,6 +5340,7 @@ var Game = /** @class */ (function () {
         };
         var onMouseUp = function (e) {
             e.preventDefault();
+            suppressNextClick || (suppressNextClick = _this._ui.HasModal);
             var ev = _this.generateCanvasMouseEvent(e);
             _this._input.setMouseButtonState(ev.button, false);
             if (_this._ui.handlePointerUp(ev.x, ev.y)) {
@@ -5098,6 +5353,14 @@ var Game = /** @class */ (function () {
         };
         var onKeyDown = function (e) {
             void _this._sounds.unlock();
+            if (_this._ui.HasModal) {
+                _this._input.setKeyState(e.key, true);
+                if (_this._ui.handleKeyDown(e.key, e.shiftKey) && e.key === 'Tab')
+                    e.preventDefault();
+                return;
+            }
+            if (_this._input.isKeyBlocked(e.key))
+                return;
             _this._pressedKeys.add(e.key);
             if (_this._ui.handleKeyDown(e.key, e.shiftKey)) {
                 if (e.key === 'Tab')
@@ -5120,7 +5383,7 @@ var Game = /** @class */ (function () {
                 _this._input.setKeyState(lower, false);
                 _this._input.setKeyState(upper, false);
             }
-            if (_this.onKeyUp) {
+            if (!_this._ui.HasModal && _this.onKeyUp) {
                 _this.onKeyUp(_this.generateKeyEvent(e));
             }
         };
@@ -5146,7 +5409,10 @@ var Game = /** @class */ (function () {
             for (var i = 0; i < e.changedTouches.length; i += 1) {
                 var t = e.changedTouches[i];
                 var logical = _this._viewport.clientToLogical(t.clientX, t.clientY);
-                if (i === 0 && _this._ui.handlePointerDown(logical.x, logical.y)) {
+                if (uiTouchId === null && _this._ui.handlePointerDown(logical.x, logical.y)) {
+                    uiTouchId = t.identifier;
+                    if (_this._ui.HasModal)
+                        _this._input.setTouchPoint(t.identifier, logical.x, logical.y, true);
                     continue;
                 }
                 _this._input.setTouchPoint(t.identifier, logical.x, logical.y, true);
@@ -5157,9 +5423,10 @@ var Game = /** @class */ (function () {
             for (var i = 0; i < e.changedTouches.length; i += 1) {
                 var t = e.changedTouches[i];
                 var logical = _this._viewport.clientToLogical(t.clientX, t.clientY);
-                if (i === 0)
+                if (t.identifier === uiTouchId)
                     _this._ui.handlePointerMove(logical.x, logical.y);
-                _this._input.setTouchPoint(t.identifier, logical.x, logical.y, true);
+                else
+                    _this._input.setTouchPoint(t.identifier, logical.x, logical.y, true);
             }
         };
         var onTouchEnd = function (e) {
@@ -5168,8 +5435,13 @@ var Game = /** @class */ (function () {
                 var t = e.changedTouches[i];
                 var logical = _this._viewport.clientToLogical(t.clientX, t.clientY);
                 _this._input.setTouchPoint(t.identifier, logical.x, logical.y, false);
-                if (i === 0)
-                    _this._ui.handlePointerUp(logical.x, logical.y);
+                if (t.identifier === uiTouchId) {
+                    uiTouchId = null;
+                    if (e.type === 'touchcancel')
+                        _this._ui.cancelPointer();
+                    else
+                        _this._ui.handlePointerUp(logical.x, logical.y);
+                }
             }
         };
         canvas.addEventListener('click', onClick);
@@ -8272,6 +8544,230 @@ var ManagedTileMap = /** @class */ (function () {
     return ManagedTileMap;
 }());
 
+var modalHosts = new WeakMap();
+function setHostModal(host, root, active) {
+    var state = modalHosts.get(host);
+    if (!state) {
+        state = { roots: [], original: new Map() };
+        modalHosts.set(host, state);
+    }
+    if (active)
+        state.roots.push(root);
+    else
+        state.roots = state.roots.filter(function (value) { return value !== root; });
+    for (var _i = 0, _a = Array.from(host.children); _i < _a.length; _i++) {
+        var child = _a[_i];
+        if (!state.original.has(child))
+            state.original.set(child, child.inert);
+        child.inert = state.roots.length ? child !== state.roots[state.roots.length - 1] : state.original.get(child);
+    }
+    if (!state.roots.length)
+        modalHosts.delete(host);
+}
+/** Connects a mounted managed layout to native browser controls for assistive technology. */
+function mountManagedUIAccessibility(game, layout, mounted, host) {
+    var _a, _b;
+    var document = host.ownerDocument;
+    var root = document.createElement('section');
+    root.setAttribute('aria-label', layout.id);
+    if (layout.modal) {
+        root.setAttribute('role', 'dialog');
+        root.setAttribute('aria-modal', 'true');
+    }
+    var elements = new Map();
+    var previouslyFocused = document.activeElement instanceof ((_b = (_a = document.defaultView) === null || _a === void 0 ? void 0 : _a.HTMLElement) !== null && _b !== void 0 ? _b : HTMLElement) ? document.activeElement : null;
+    var childIds = new Set(layout.nodes.filter(function (item) { return item.type === 'scroll'; }).flatMap(function (item) { var _a; return (_a = item.children) !== null && _a !== void 0 ? _a : []; }));
+    var make = function (id) {
+        var _a;
+        var item = layout.nodes.find(function (value) { return value.id === id; });
+        var node = mounted.nodes.get(id);
+        var element;
+        if (node instanceof UIButton) {
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.addEventListener('click', function () { var _a; if (node.enabled && node.visible)
+                (_a = node.onClick) === null || _a === void 0 ? void 0 : _a.call(node); });
+            element = button;
+        }
+        else if (node instanceof UICheckbox) {
+            var input_1 = document.createElement('input');
+            input_1.type = 'checkbox';
+            input_1.addEventListener('change', function () { if (node.enabled && node.visible && input_1.checked !== node.checked)
+                node.onClick(); });
+            element = input_1;
+        }
+        else if (node instanceof UISlider) {
+            var input_2 = document.createElement('input');
+            input_2.type = 'range';
+            input_2.addEventListener('input', function () { if (node.enabled && node.visible)
+                node.Value = Number(input_2.value); });
+            element = input_2;
+        }
+        else if (node instanceof UITextInput) {
+            var input_3 = document.createElement('input');
+            input_3.type = 'text';
+            input_3.addEventListener('input', function () { var _a; if (node.enabled && node.visible && node.value !== input_3.value) {
+                node.value = input_3.value.slice(0, node.maxLength);
+                (_a = node.onChange) === null || _a === void 0 ? void 0 : _a.call(node, node.value);
+            } });
+            element = input_3;
+        }
+        else if (node instanceof UIProgressBar)
+            element = document.createElement('progress');
+        else if (node instanceof UIDialogBox) {
+            var dialog_1 = document.createElement('div');
+            dialog_1.setAttribute('role', 'group');
+            var text = document.createElement('p');
+            text.dataset.dialogText = 'true';
+            dialog_1.append(text);
+            var advance = document.createElement('button');
+            advance.type = 'button';
+            advance.textContent = 'Continue';
+            advance.addEventListener('click', function () { if (node.visible && node.enabled)
+                node.skipOrAdvance(); });
+            dialog_1.append(advance);
+            node.choices.forEach(function (choice, index) { var button = document.createElement('button'); button.type = 'button'; button.textContent = choice.label; button.addEventListener('click', function () { if (node.visible && node.enabled)
+                node.selectChoice(index); }); dialog_1.append(button); });
+            element = dialog_1;
+        }
+        else if (node instanceof UILabel)
+            element = document.createElement('p');
+        else {
+            element = document.createElement('div');
+            if (node instanceof UIScrollView) {
+                element.setAttribute('role', 'region');
+                element.tabIndex = 0;
+                for (var _i = 0, _b = (_a = item.children) !== null && _a !== void 0 ? _a : []; _i < _b.length; _i++) {
+                    var child = _b[_i];
+                    element.append(make(child));
+                }
+            }
+        }
+        elements.set(id, element);
+        element.dataset.maverickNode = id;
+        if (item.focusOrder !== undefined && (node instanceof UIButton || node instanceof UICheckbox || node instanceof UISlider || node instanceof UITextInput || node instanceof UIScrollView))
+            element.tabIndex = item.focusOrder + 1;
+        element.addEventListener('focus', function () { return game.UI.setFocus(node); });
+        return element;
+    };
+    for (var _i = 0, _c = layout.nodes; _i < _c.length; _i++) {
+        var item = _c[_i];
+        if (!childIds.has(item.id))
+            root.append(make(item.id));
+    }
+    host.append(root);
+    if (layout.modal)
+        setHostModal(host, root, true);
+    else if (modalHosts.has(host)) {
+        modalHosts.get(host).original.set(root, root.inert);
+        root.inert = true;
+    }
+    var trapFocus = function (event) {
+        if (!layout.modal || event.key !== 'Tab')
+            return;
+        var candidates = Array.from(root.querySelectorAll('button:not([disabled]),input:not([disabled]),[tabindex]')).filter(function (element) { return element.tabIndex >= 0 && !element.hidden && !element.closest('[hidden]'); });
+        candidates.sort(function (a, b) { return (a.tabIndex > 0 ? a.tabIndex : Number.MAX_SAFE_INTEGER) - (b.tabIndex > 0 ? b.tabIndex : Number.MAX_SAFE_INTEGER); });
+        if (!candidates.length) {
+            event.preventDefault();
+            return;
+        }
+        var index = candidates.indexOf(document.activeElement);
+        var next = index < 0 ? (event.shiftKey ? candidates.length - 1 : 0) : (index + (event.shiftKey ? -1 : 1) + candidates.length) % candidates.length;
+        event.preventDefault();
+        candidates[next].focus();
+    };
+    root.addEventListener('keydown', trapFocus);
+    var disposed = false;
+    var sync = function () {
+        if (disposed)
+            return;
+        var _loop_1 = function (item) {
+            var node = mounted.nodes.get(item.id), element = elements.get(item.id);
+            element.hidden = !node.visible;
+            var name_1 = node.ariaLabel || (node instanceof UIButton || node instanceof UICheckbox ? node.label : node instanceof UILabel ? node.text : '') || item.text || item.id;
+            element.setAttribute('aria-label', name_1);
+            if (node instanceof UIButton || node instanceof UICheckbox || node instanceof UISlider || node instanceof UITextInput)
+                element.disabled = !node.enabled;
+            if (node instanceof UIButton)
+                element.textContent = node.label;
+            else if (node instanceof UILabel)
+                element.textContent = node.text;
+            else if (node instanceof UICheckbox)
+                element.checked = node.checked;
+            else if (node instanceof UISlider) {
+                var input = element;
+                input.min = String(node.min);
+                input.max = String(node.max);
+                input.step = node.step ? String(node.step) : 'any';
+                input.value = String(node.Value);
+            }
+            else if (node instanceof UITextInput) {
+                var input = element;
+                input.maxLength = node.maxLength;
+                input.placeholder = node.placeholder;
+                if (input.value !== node.value)
+                    input.value = node.value;
+            }
+            else if (node instanceof UIProgressBar) {
+                var progress = element;
+                progress.max = 1;
+                progress.value = node.Value;
+            }
+            else if (node instanceof UIDialogBox) {
+                var text = element.querySelector('[data-dialog-text]');
+                if (text)
+                    text.textContent = [node.speaker, node.VisibleText].filter(Boolean).join(': ');
+                var buttons = element.querySelectorAll('button');
+                var _loop_2 = function () {
+                    var index = buttons.length - 1, button = document.createElement('button');
+                    button.type = 'button';
+                    button.addEventListener('click', function () { if (node.visible && node.enabled)
+                        node.selectChoice(index); });
+                    element.append(button);
+                    buttons = element.querySelectorAll('button');
+                };
+                while (buttons.length < node.choices.length + 1) {
+                    _loop_2();
+                }
+                buttons.forEach(function (button, index) { button.disabled = !node.enabled || (index > 0 && node.IsTyping); if (index === 0)
+                    button.hidden = !node.IsTyping && node.choices.length > 0;
+                else {
+                    button.hidden = index > node.choices.length;
+                    if (node.choices[index - 1])
+                        button.textContent = node.choices[index - 1].label;
+                } });
+            }
+        };
+        for (var _i = 0, _a = layout.nodes; _i < _a.length; _i++) {
+            var item = _a[_i];
+            _loop_1(item);
+        }
+        if (root.contains(document.activeElement)) {
+            var focused = layout.nodes.find(function (item) { var _a; return (_a = mounted.nodes.get(item.id)) === null || _a === void 0 ? void 0 : _a.isFocused; });
+            var element = focused && elements.get(focused.id);
+            if (element && element !== document.activeElement && element.tabIndex >= 0 && !element.hidden)
+                element.focus();
+        }
+    };
+    var dispose = function () { if (!disposed) {
+        disposed = true;
+        root.removeEventListener('keydown', trapFocus);
+        root.remove();
+        if (layout.modal)
+            setHostModal(host, root, false);
+        if (layout.modal && (previouslyFocused === null || previouslyFocused === void 0 ? void 0 : previouslyFocused.isConnected) && !previouslyFocused.closest('[inert]'))
+            previouslyFocused.focus();
+    } };
+    try {
+        sync();
+    }
+    catch (error) {
+        dispose();
+        throw error;
+    }
+    return { sync: sync, dispose: dispose };
+}
+
 var idPattern = /^[a-z][a-z0-9-]*$/;
 var keyPattern = /^[a-z][a-z0-9.-]*$/;
 var widgetTypes = new Set(['panel', 'label', 'button', 'progress', 'slider', 'checkbox', 'text-input', 'scroll', 'dialog']);
@@ -8285,6 +8781,8 @@ function validateManagedUILayout(value) {
     }
     if (data.referenceSize !== undefined && (!data.referenceSize || ![data.referenceSize.width, data.referenceSize.height].every(Number.isFinite) || data.referenceSize.width <= 0 || data.referenceSize.height <= 0))
         throw new Error("ui:".concat(data.id, ": invalid referenceSize"));
+    if (data.modal !== undefined && typeof data.modal !== 'boolean')
+        throw new Error("ui:".concat(data.id, ": invalid modal flag"));
     var ids = new Set();
     for (var _i = 0, _c = data.nodes; _i < _c.length; _i++) {
         var node = _c[_i];
@@ -8512,8 +9010,8 @@ function mountManagedUI(game, source, bindings) {
         if (item.type === 'scroll') {
             var scroll_1 = nodes.get(item.id);
             var children_2 = item.children.map(function (id) { return nodes.get(id); });
-            for (var _s = 0, children_1 = children_2; _s < children_1.length; _s++) {
-                var child = children_1[_s];
+            for (var _u = 0, children_1 = children_2; _u < children_1.length; _u++) {
+                var child = children_1[_u];
                 scroll_1.addChild(child);
             }
             var down_1 = null, lastY_1 = 0, moved_1 = false, selected_1 = -1;
@@ -8588,21 +9086,82 @@ function mountManagedUI(game, source, bindings) {
         }
         throw error;
     }
+    var closeModal = layout.modal ? game.UI.pushModal(added.map(function (id) { return game.UI.get(id); })) : undefined;
+    var accessibility;
+    try {
+        if (bindings.accessibilityHost)
+            accessibility = mountManagedUIAccessibility(game, layout, { nodes: nodes }, bindings.accessibilityHost);
+    }
+    catch (error) {
+        closeModal === null || closeModal === void 0 ? void 0 : closeModal();
+        for (var _s = 0, _t = added.reverse(); _s < _t.length; _s++) {
+            var id = _t[_s];
+            game.UI.remove(id);
+        }
+        throw error;
+    }
     var disposed = false;
-    return { nodes: nodes, update: function (dt) { for (var _i = 0, _a = Array.from(nodes.values()); _i < _a.length; _i++) {
+    var prepareReflow = function (target) {
+        var next = resolveValidatedBounds(layout, target);
+        return function () {
+            for (var _i = 0, _a = Array.from(nodes); _i < _a.length; _i++) {
+                var _b = _a[_i], id = _b[0], node = _b[1];
+                node.bounds = next.get(id);
+            }
+            for (var _c = 0, _d = Array.from(nodes.values()); _c < _d.length; _c++) {
+                var node = _d[_c];
+                if (node instanceof UIScrollView)
+                    node.scrollTo(node.ScrollY);
+            }
+            accessibility === null || accessibility === void 0 ? void 0 : accessibility.sync();
+        };
+    };
+    var unsubscribeResize = game.Viewport.onResize(prepareReflow);
+    return { nodes: nodes, reflow: function (target) {
+            if (disposed)
+                throw new Error("ui:".concat(layout.id, ": cannot reflow a disposed layout"));
+            prepareReflow(target)();
+        }, update: function (dt) { for (var _i = 0, _a = Array.from(nodes.values()); _i < _a.length; _i++) {
             var node = _a[_i];
             if (node instanceof UIDialogBox)
                 node.update(dt);
-        } }, dispose: function () {
+        } accessibility === null || accessibility === void 0 ? void 0 : accessibility.sync(); }, dispose: function () {
             if (disposed)
                 return;
             disposed = true;
+            unsubscribeResize();
+            accessibility === null || accessibility === void 0 ? void 0 : accessibility.dispose();
+            closeModal === null || closeModal === void 0 ? void 0 : closeModal();
             for (var _i = 0, _a = Array.from(nodes); _i < _a.length; _i++) {
                 var _b = _a[_i], id = _b[0], node = _b[1];
                 if (!childIds.has(id) && game.UI.has(node.id) && game.UI.get(node.id) === node)
                     game.UI.remove(node.id);
             }
         } };
+}
+
+function validateManagedLighting(value) {
+    var data = value;
+    if (!data || typeof data !== 'object' || data.format !== 'maverick-lighting-v1' || !/^#[0-9a-f]{6}$/i.test(data.ambientColor) || !Number.isFinite(data.ambientAlpha) || data.ambientAlpha < 0 || data.ambientAlpha > 1 || !Array.isArray(data.lights) || data.lights.length > 64)
+        throw new Error('Invalid scene lighting.');
+    var ids = new Set();
+    for (var _i = 0, _a = data.lights; _i < _a.length; _i++) {
+        var light = _a[_i];
+        if (!light || !/^[a-z][a-z0-9-]*$/.test(light.id) || ids.has(light.id) || !Number.isFinite(light.x) || !Number.isFinite(light.y) || !Number.isFinite(light.radius) || light.radius <= 0 || (light.color !== undefined && !/^#[0-9a-f]{6}$/i.test(light.color)) || (light.intensity !== undefined && (!Number.isFinite(light.intensity) || light.intensity < 0 || light.intensity > 1)) || (light.enabled !== undefined && typeof light.enabled !== 'boolean'))
+            throw new Error("Invalid scene light ".concat(String(light === null || light === void 0 ? void 0 : light.id), "."));
+        ids.add(light.id);
+    }
+    return data;
+}
+/** Creates a lighting renderer without retaining mutable authored data. */
+function createManagedLighting(value) {
+    var data = validateManagedLighting(value);
+    var lighting = new Lighting2D({ ambientColor: data.ambientColor, ambientAlpha: data.ambientAlpha });
+    for (var _i = 0, _a = data.lights; _i < _a.length; _i++) {
+        var light = _a[_i];
+        lighting.addLight(__assign({}, light));
+    }
+    return lighting;
 }
 
 var ID = /^[a-z][a-z0-9-]*$/;
@@ -9325,7 +9884,7 @@ var ManagedVisualScene = /** @class */ (function (_super) {
                     _loop_2(choice);
                 }
             }
-            this.mountedUi = mountManagedUI(this.game, this.layout, { commands: commands });
+            this.mountedUi = mountManagedUI(this.game, this.layout, { commands: commands, accessibilityHost: this.game.Config.accessibilityHost });
         }
         catch (error) {
             _super.prototype.deactivateVisualBehaviors.call(this);
@@ -9443,5 +10002,5 @@ function createVisualSceneHost(game, scene, playSound, frameSheets, saves, owner
     };
 }
 
-export { AnimationPlayer, AnimationTimeline, AssetManifestLoader, Blackboard, Camera2D, CollisionBox, CollisionSets, CollisionSystem, DialogRunner, Easing, FrameAnimationController, Game, GameElement, GameElementManager, GameFontManager, GameLog, GameLogLevels, GameMouseButtons, GameViewport, GridPathfinder, InputManager, KinematicBody, Lighting2D, LocalizationManager, ManagedTileMap, ManagedVisualElement, ManagedVisualScene, ObjectPool, ParallaxLayer, ParticleEmitter, PrefabRegistry, SCENE_SCHEMA_VERSION, SaveManager, Scene, SceneManager, SceneSerializer, Signal, SoundChannel, SoundMixer, SpatialHash, SpriteManager, StateMachine, TileMap, TimerManager, TweenManager, UIButton, UICheckbox, UIDialogBox, UILabel, UIManager, UINode, UIPanel, UIProgressBar, UIScrollView, UISlider, UIStack, UITextInput, VersionChecker, VisualBehaviorRunner, WebGL2Renderer, appendCacheBust, boxesOverlap, createVisualSceneHost, drawNineSlice, frameRegionToWorld, frameRegionToWorldAt, frameRegionsOverlap, generateConfig, isoToWorld, mountManagedUI, parseCssColorRgba, resolveManagedUIBounds, validateManagedUILayout, validateVisualBehavior, worldToIso };
+export { AnimationPlayer, AnimationTimeline, AssetManifestLoader, Blackboard, Camera2D, CollisionBox, CollisionSets, CollisionSystem, DialogRunner, Easing, FrameAnimationController, Game, GameElement, GameElementManager, GameFontManager, GameLog, GameLogLevels, GameMouseButtons, GameViewport, GridPathfinder, InputManager, KinematicBody, Lighting2D, LocalizationManager, ManagedTileMap, ManagedVisualElement, ManagedVisualScene, ObjectPool, ParallaxLayer, ParticleEmitter, PrefabRegistry, SCENE_SCHEMA_VERSION, SaveManager, Scene, SceneManager, SceneSerializer, Signal, SoundChannel, SoundMixer, SpatialHash, SpriteManager, StateMachine, TileMap, TimerManager, TweenManager, UIButton, UICheckbox, UIDialogBox, UILabel, UIManager, UINode, UIPanel, UIProgressBar, UIScrollView, UISlider, UIStack, UITextInput, VersionChecker, VisualBehaviorRunner, WebGL2Renderer, appendCacheBust, boxesOverlap, createManagedLighting, createVisualSceneHost, drawNineSlice, frameRegionToWorld, frameRegionToWorldAt, frameRegionsOverlap, generateConfig, isoToWorld, mountManagedUI, mountManagedUIAccessibility, parseCssColorRgba, resolveManagedUIBounds, validateManagedLighting, validateManagedUILayout, validateVisualBehavior, worldToIso };
 //# sourceMappingURL=index.js.map

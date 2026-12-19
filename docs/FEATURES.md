@@ -1,5 +1,7 @@
 # Feature inventory: `0.8.0` source
 
+**Separate experimental package.** [@maverick/render3d](../packages/render3d/README.md) has a WebGL2 canvas, box and sphere hierarchies, orthographic and perspective cameras, PBR surface settings, directional shadows, explicit frame sampling and context recovery. [MAV-103](engineering/tasks/MAV-103.md) records the verification. This private ESM package is outside the root SDK. [3D-2](engineering/tasks/MAV-104.md) adds embedded skinned GLBs, independent actors, named joint inspection, a skeleton overlay and explicit walk/run blending. [3D-3](engineering/tasks/MAV-105.md) accepts live mesh buffers and skin matrices from Avatarium. [3D-3B](engineering/tasks/MAV-106.md) shares studio lighting and skin, eye, hair and fabric shading between live and exported characters.
+
 This is a code verified description of the repository at `0.8.0`. "Working" means an implementation exists and has passing relevant tests in `npm test`. The public surface is reexported by `src/index.ts`, while `package.json` exposes both `maverick` (`.`) and `maverick/dist`.
 
 | Area | Status | Current behavior and limits |

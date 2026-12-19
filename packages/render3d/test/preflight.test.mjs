@@ -1,0 +1,54 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {preflight} from '../dist/preflight.js'
+
+function fixture(edit=()=>{}){
+  const bin=new Uint8Array(36)
+  new DataView(bin.buffer).setFloat32(20,1,true)
+  const doc={
+    asset:{version:'2.0'},scenes:[{nodes:[0,1]}],
+    nodes:[{}, {mesh:0,skin:0}],
+    meshes:[{primitives:[{material:0,attributes:{POSITION:0,JOINTS_0:1,WEIGHTS_0:2}}]}],
+    skins:[{joints:[0]}], materials:[{}],
+    buffers:[{byteLength:36}],
+    bufferViews:[{buffer:0,byteLength:12},{buffer:0,byteOffset:12,byteLength:8},
+      {buffer:0,byteOffset:20,byteLength:16}],
+    accessors:[{componentType:5126,type:'VEC3',count:1,bufferView:0},
+      {componentType:5123,type:'VEC4',count:1,bufferView:1},
+      {componentType:5126,type:'VEC4',count:1,bufferView:2}]
+  }
+  edit(doc,bin)
+  const json=new TextEncoder().encode(JSON.stringify(doc))
+  const padded=Math.ceil(json.length/4)*4
+  const bytes=new Uint8Array(28+padded+bin.length)
+  const view=new DataView(bytes.buffer)
+  for(const [offset,value] of [[0,0x46546c67],[4,2],[8,bytes.length],[12,padded],
+    [16,0x4e4f534a],[20+padded,bin.length],[24+padded,0x004e4942]])view.setUint32(offset,value,true)
+  bytes.fill(32,20,20+padded)
+  bytes.set(json,20)
+  bytes.set(bin,28+padded)
+  return bytes.buffer
+}
+
+test('embedded GLB accepts a dense skin and rejects truncation or overrun',()=>{
+  preflight(fixture())
+  assert.throws(()=>preflight(fixture().slice(0,-1)),/size/)
+  assert.throws(()=>preflight(fixture(d=>d.accessors[1].count++)),/bounds/)
+})
+test('GLB rejects external resources, unavailable extensions and missing texture links',()=>{
+  assert.throws(()=>preflight(fixture(d=>d.buffers[0].uri='mesh.bin')),/external/)
+  assert.throws(()=>preflight(fixture(d=>d.images=[{uri:'photo.png'}])),/image/)
+  assert.throws(()=>preflight(fixture(d=>d.extensionsRequired=['unknown'])),/extensions/)
+  assert.throws(()=>preflight(fixture(d=>d.materials[0].normalTexture={index:0})),/normalTexture/)
+  assert.throws(()=>preflight(fixture(d=>d.textures=[{source:42}])),/texture image/)
+})
+test('GLB checks root hierarchy, skin membership and each packed palette lane',()=>{
+  assert.throws(()=>preflight(fixture(d=>d.nodes[0].children=[0])),/root|cyclic/)
+  assert.throws(()=>preflight(fixture(d=>d.skins[0].joints=[99])),/skin joint/)
+  assert.throws(()=>preflight(fixture((_,bin)=>bin[19]=1)),/JOINTS_0/)
+})
+
+test('weights cannot be NaN or leave a vertex unbound',()=>{
+  for (const w of [NaN,0,-1]) assert.throws(()=>preflight(fixture((_,bin)=>
+    new DataView(bin.buffer).setFloat32(20,w,true))),/skin weight/)
+})

@@ -2,6 +2,17 @@
 
 Status: **proposal**, prepared from the `0.3.12` source audit on 2026-11-27 and updated for `0.5.0` planning on 2026-11-28. This is an ordered backlog, not a claim that capabilities exist or a commitment to dates. Each milestone should finish with a playable browser sample and a package consumer check.
 
+## Shared 3D rendering track — proposed
+
+[3D-0](benchmarks/3d-0.md) and [3D-1](engineering/tasks/MAV-103.md) are verified locally. [ADR-0027](adr/0027-optional-render3d.md) selects Three.js for the [private renderer](../packages/render3d/README.md). [3D-2 animated GLBs](engineering/tasks/MAV-104.md) passed in the standalone preview and Game HUD. [3D-3](engineering/tasks/MAV-105.md) supports live Avatarium comparison. [3D-3B](engineering/tasks/MAV-106.md) measured studio material parity on two characters. Live editor performance and remaining preview modes need separate work before retiring the original. Cinemo timeline integration remains proposed.
+
+The owner requested a plan for an optional web 3D renderer alongside the ongoing 2D and isometric roadmap. [SPEC-3D](SPEC-3D.md) defines the proposed boundaries, alternatives and acceptance tests. [MAV-101](engineering/tasks/MAV-101.md) tracks planning. No public release is assigned.
+
+1. Baseline 2D, compare renderer candidates and record the approved architecture.
+2. Prove a standalone viewport and game integration with the same animated Avatarium asset.
+3. Validate Avatarium editing and Cinemo frame-accurate playback independently.
+4. Measure shared dynamics, cinematic replay and crowd scaling before retiring any reference implementation.
+
 ## 0.5.0 Release Plan (Proposed)
 
 Target: turn Maverick `0.4.0` from a solid core runtime into a complete 2D/2.5D web-game toolkit with physics movement, mobile touch, standard map imports, richer UI, lifecycle polish, and live browser E2E verification.

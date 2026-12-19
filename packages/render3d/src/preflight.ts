@@ -1,0 +1,152 @@
+/** Narrow, self-contained GLB 2 profile used by Avatarium. No external resource requests. */
+interface Document {
+  asset: { version: string }
+  extensionsRequired?: string[]
+  buffers: { uri?: string, byteLength: number }[]
+  bufferViews: { buffer: number, byteLength: number, byteOffset?: number, byteStride?: number }[]
+  accessors: { bufferView: number, type: string, componentType: number, count: number,
+    byteOffset?: number, sparse?: unknown, normalized?: boolean }[]
+  images?: { uri?: string, bufferView: number, mimeType: string }[]
+  textures?: { source: number, sampler?: number }[]
+  samplers?: unknown[]
+  materials?: Record<string, unknown>[]
+  meshes: { primitives: { attributes: Record<string, number>, indices?: number, material?: number }[] }[]
+  nodes: { children?: number[], mesh?: number, skin?: number }[]
+  skins?: { joints: number[], skeleton?: number, inverseBindMatrices?: number }[]
+  scene?: number
+  scenes: { nodes: number[] }[]
+  animations?: { samplers: { input: number, output: number }[],
+    channels: { sampler: number, target: { node: number } }[] }[]
+}
+
+function check(ok: unknown, feature: string): asserts ok {
+  if (!ok) throw new Error('Invalid or unsupported GLB ' + feature)
+}
+function natural(n: number) { return Number.isSafeInteger(n) && n >= 0 }
+function ref<T>(items: T[] | undefined, index: number, label: string): T {
+  check(Array.isArray(items) && natural(index) && index < items.length, label + ' index ' + index)
+  return items[index]
+}
+
+export function preflight(bytes: ArrayBuffer): void {
+  const data = new DataView(bytes)
+  const u32 = (i: number) => data.getUint32(i, true)
+  check(bytes.byteLength >= 32 && u32(0) === 0x46546c67 && u32(4) === 2, 'header')
+  check(u32(8) === bytes.byteLength, 'file size')
+  const bin = 28 + u32(12)
+  check(bin <= bytes.byteLength && bin % 4 === 0 && u32(16) === 0x4e4f534a, 'JSON chunk')
+  check(u32(bin - 4) === 0x004e4942 && bin + u32(bin - 8) === bytes.byteLength &&
+    bytes.byteLength % 4 === 0, 'binary chunk')
+  const doc: Document = JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(new Uint8Array(bytes,20,bin-28)))
+  check(doc?.asset?.version === '2.0', 'asset version')
+  check(!doc.extensionsRequired?.length, 'required extensions ' + doc.extensionsRequired)
+  check(doc.buffers?.length === 1 && doc.buffers[0].uri === undefined, 'external buffer')
+  const size = doc.buffers[0].byteLength
+  check(natural(size) && Math.ceil(size/4)*4 === bytes.byteLength-bin, 'buffer size')
+  for (const v of doc.bufferViews) {
+    const offset = v.byteOffset ?? 0
+    check(v.buffer === 0 && natural(offset) && natural(v.byteLength) && v.byteLength > 0 &&
+      offset + v.byteLength <= size, 'buffer view bounds')
+  }
+  const widths = new Map([[5120,1],[5121,1],[5122,2],[5123,2],[5125,4],[5126,4]])
+  const components = new Map([['SCALAR',1],['VEC2',2],['VEC3',3],['VEC4',4],['MAT4',16]])
+  const accessors = doc.accessors.map(a => {
+    const view = ref(doc.bufferViews,a.bufferView,'accessor buffer view')
+    const width = widths.get(a.componentType), count = components.get(a.type)
+    check(width && count && !a.sparse && natural(a.count) && a.count > 0, 'accessor layout')
+    const offset = a.byteOffset ?? 0, stride = view.byteStride ?? width*count
+    const start = bin + (view.byteOffset ?? 0) + offset
+    check(natural(offset) && start % width === 0 && natural(stride) && stride >= width*count &&
+      stride % width === 0 && offset + (a.count-1)*stride + width*count <= view.byteLength, 'accessor bounds')
+    return {...a,start,stride,width}
+  })
+  for (const img of doc.images ?? []) {
+    check(img.uri === undefined && ['image/png','image/jpeg'].includes(img.mimeType), 'external or unsupported image')
+    ref(doc.bufferViews,img.bufferView,'image buffer view')
+  }
+  for (const tex of doc.textures ?? []) {
+    ref(doc.images,tex.source,'texture image')
+    if (tex.sampler !== undefined) ref(doc.samplers,tex.sampler,'texture sampler')
+  }
+  for (const mat of doc.materials ?? []) {
+    for (const group of [mat,mat.pbrMetallicRoughness ?? {}]) {
+      for (const [key,info] of Object.entries(group)) {
+        if (key.endsWith('Texture')) ref(doc.textures,(info as {index:number})?.index,key)
+      }
+    }
+  }
+
+  check(doc.scenes.length === 1,'multiple scenes')
+  const parents = new Map<number,number>()
+  doc.nodes.forEach((n,i) => {
+    for (const child of n.children ?? []) {
+      ref(doc.nodes,child,'child')
+      check(!parents.has(child), 'multiple parents')
+      parents.set(child,i)
+    }
+  })
+  const visited = new Set<number>()
+  const visit = (i: number, depth: number) => {
+    ref(doc.nodes,i,'node')
+    check(depth < 256 && !visited.has(i),'cyclic or deep hierarchy')
+    visited.add(i)
+    for (const child of doc.nodes[i].children ?? []) visit(child,depth+1)
+  }
+  for (const root of ref(doc.scenes,doc.scene ?? 0,'scene').nodes) {
+    check(!parents.has(root),'scene root')
+    visit(root,0)
+  }
+  check(visited.size === doc.nodes.length,'detached or cyclic hierarchy')
+  for (const skin of doc.skins ?? []) {
+    check(skin.joints.length && new Set(skin.joints).size === skin.joints.length,'skin joints')
+    for (const joint of skin.joints) check(visited.has(joint),'skin joint node ' + joint)
+    if (skin.skeleton !== undefined) check(visited.has(skin.skeleton),'skeleton root')
+    if (skin.inverseBindMatrices !== undefined) {
+      const a = ref(accessors,skin.inverseBindMatrices,'bind matrices')
+      check(a.type === 'MAT4' && a.componentType === 5126 && a.count === skin.joints.length,'bind matrices')
+    }
+  }
+  for (const node of doc.nodes) {
+    const skin = node.skin === undefined ? undefined : ref(doc.skins,node.skin,'skin')
+    if (node.mesh === undefined) continue
+    for (const p of ref(doc.meshes,node.mesh,'mesh').primitives) {
+      if (p.material !== undefined) ref(doc.materials,p.material,'material')
+      if (p.indices !== undefined) ref(accessors,p.indices,'indices')
+      const vertices = ref(accessors,p.attributes.POSITION,'POSITION').count
+      for (const [attr,id] of Object.entries(p.attributes))
+        check(ref(accessors,id,attr).count === vertices,attr+' count')
+      if (!skin) continue
+      const joints = ref(accessors,p.attributes.JOINTS_0,'JOINTS_0')
+      const weights = ref(accessors,p.attributes.WEIGHTS_0,'WEIGHTS_0')
+      check(weights.type === 'VEC4' && joints.type === 'VEC4' && !joints.normalized &&
+        [5121,5123].includes(joints.componentType), 'joint layout')
+      const float = weights.componentType === 5126
+      check(float ? !weights.normalized : weights.normalized && [5121,5123].includes(weights.componentType),
+        'weight layout')
+      for (let i=0; i<vertices; i++) {
+        let total = 0
+        for (let k=0; k<4; k++) {
+          const offset = joints.start + i*joints.stride + k*joints.width
+          const bone = joints.width === 1 ? data.getUint8(offset) : data.getUint16(offset,true)
+          check(bone < skin.joints.length, 'JOINTS_0 palette index')
+          const lane = weights.start + i*weights.stride + k*weights.width
+          const weight = float ? data.getFloat32(lane,true) :
+            weights.width === 1 ? data.getUint8(lane)/255 : data.getUint16(lane,true)/65535
+          check(Number.isFinite(weight) && weight >= 0 && weight <= 1, 'skin weight')
+          total += weight
+        }
+        check(Math.abs(total-1) < 0.01, 'skin weight sum')
+      }
+    }
+  }
+  for (const clip of doc.animations ?? []) {
+    for (const s of clip.samplers) {
+      ref(accessors,s.input,'animation input')
+      ref(accessors,s.output,'animation output')
+    }
+    for (const ch of clip.channels) {
+      ref(clip.samplers,ch.sampler,'animation sampler')
+      check(visited.has(ch.target.node),'animation target')
+    }
+  }
+}

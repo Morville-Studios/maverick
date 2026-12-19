@@ -1,0 +1,253 @@
+import { applyStudio, feather, inferSurface } from './studio.js'
+import {
+  AnimationAction, AnimationMixer, Bone, Color, Group, LoadingManager, Material, Mesh,
+  MeshStandardMaterial, Object3D, Scene, Skeleton, SkeletonHelper, SkinnedMesh, Texture, Vector3
+} from 'three'
+import type { GLTF } from 'three/addons/loaders/GLTFLoader.js'
+import type { Actor3D, AssetInfo, Motion, Vec3 } from './scene.js'
+import { preflight } from './preflight.js'
+
+export class AssetError extends Error {
+  constructor(readonly assetId: string, reason: string, cause?: unknown) {
+    super('GLB ' + assetId + ': ' + reason, { cause })
+    this.name = 'AssetError'
+  }
+}
+
+function resources(root: Object3D) {
+  const materials = new Set<Material>(), textures = new Set<Texture>()
+  const meshes: Mesh[] = [], bones: Bone[] = []
+  const skins = new Set<Skeleton>()
+  root.traverse(o => {
+    if (o instanceof Bone) bones.push(o)
+    if (o instanceof SkinnedMesh) skins.add(o.skeleton)
+    if (o instanceof Mesh) {
+      meshes.push(o)
+      for (const m of Array.isArray(o.material) ? o.material : [o.material]) materials.add(m)
+    }
+  })
+  for (const material of materials) {
+    for (const v of Object.values(material)) if (v instanceof Texture) textures.add(v)
+  }
+  return { meshes, bones, skins, materials, textures }
+}
+
+function release(model: GLTF, close: boolean) {
+  for (const scene of model.scenes) {
+    const res = resources(scene)
+    for (const mesh of res.meshes) mesh.geometry.dispose()
+    for (const material of res.materials) material.dispose()
+    for (const skin of res.skins) skin.dispose()
+    for (const texture of res.textures) {
+      texture.dispose()
+      if (close) texture.image?.close?.()
+    }
+  }
+}
+
+interface Asset {
+  model: GLTF
+  info: AssetInfo
+  clone: (source: Object3D) => Object3D
+}
+
+function instantiate(asset: Asset, scene: Scene, studio: boolean) {
+  const root = asset.clone(asset.model.scene)
+  const parent = new Group()
+  parent.add(root)
+  const mixer = new AnimationMixer(root)
+  const actions = new Map<string, AnimationAction>()
+  const { meshes, bones, skins } = resources(root)
+  const colors = new Map<MeshStandardMaterial, Color>()
+  function copy(material: Material) {
+    const m = material.clone()
+    if (studio && m instanceof MeshStandardMaterial) applyStudio(m,inferSurface(m))
+    if (m instanceof MeshStandardMaterial) colors.set(m, m.color.clone())
+    return m
+  }
+  for (const mesh of meshes) {
+    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(copy) : copy(mesh.material)
+    // A rest-pose bounding sphere can incorrectly cull an animated limb.
+    if (mesh instanceof SkinnedMesh) mesh.frustumCulled = false
+    if (studio && mesh.material instanceof MeshStandardMaterial &&
+        mesh.material.alphaTest > 0 && inferSurface(mesh.material) === 'hair')
+      feather(mesh,mesh.material)
+  }
+  scene.add(parent)
+  let helper: SkeletonHelper | undefined
+  function apply(motion: Motion, weight: number) {
+    let action = actions.get(motion.clip)
+    if (!action) {
+      action = mixer.clipAction(asset.model.animations.find(c => c.name === motion.clip)!)
+      actions.set(motion.clip, action)
+    }
+    action.play()
+    action.paused = true
+    const d = action.getClip().duration
+    action.time = motion.loop === false ? Math.min(d, Math.max(0, motion.seconds)) :
+      ((motion.seconds % d) + d) % d
+    action.setEffectiveWeight(weight)
+  }
+  return {
+    asset,
+    update(actor: Actor3D) {
+      parent.position.set(...(actor.position ?? zero))
+      parent.rotation.set(...(actor.rotation ?? zero))
+      parent.scale.setScalar(actor.scale ?? 1)
+      if (actor.showSkeleton && !helper) {
+        helper = new SkeletonHelper(root)
+        helper.setColors(new Color(0x61ffdf), new Color(0xffc468))
+        helper.frustumCulled = false
+        helper.renderOrder = 100
+        scene.add(helper)
+      }
+      if (helper) helper.visible = !!actor.showSkeleton
+      for (const mesh of meshes) {
+        mesh.castShadow = actor.castShadow ?? true
+        mesh.receiveShadow = actor.receiveShadow ?? true
+      }
+      for (const [m, original] of colors) {
+        const tint = actor.colors?.[m.name]
+        if (typeof tint === 'number') m.color.setHex(tint)
+        else m.color.copy(original)
+      }
+      // Each sample is absolute. No accumulated mixer time or fade history.
+      for (const action of actions.values()) action.setEffectiveWeight(0)
+      if (actor.motion) apply(actor.motion, 1 - (actor.blend?.weight ?? 0))
+      if (actor.blend) apply(actor.blend, actor.blend.weight)
+      mixer.update(0)
+    },
+    joints(): Record<string, Vec3> {
+      parent.updateMatrixWorld(true)
+      return Object.fromEntries(bones.map(b => [b.name, new Vector3().setFromMatrixPosition(b.matrixWorld).toArray()]))
+    },
+    dispose() {
+      helper?.removeFromParent()
+      helper?.dispose()
+      parent.removeFromParent()
+      mixer.stopAllAction()
+      mixer.uncacheRoot(root)
+      for (const m of resources(root).materials) m.dispose()
+      for (const s of skins) s.dispose()
+    }
+  }
+}
+
+const zero = [0, 0, 0] as const
+export class Cast {
+  private readonly assets = new Map<string, Asset>()
+  private readonly pending = new Map<string, AbortController>()
+  private readonly actors = new Map<string, ReturnType<typeof instantiate>>()
+  constructor(private readonly scene: Scene, private readonly studio: boolean) {}
+
+  async load(id: string, bytes: ArrayBuffer, signal?: AbortSignal): Promise<AssetInfo> {
+    if (!id || this.pending.has(id) || this.assets.has(id)) throw new AssetError(id, 'missing or duplicate ID')
+    const controller = new AbortController()
+    this.pending.set(id, controller)
+    const abort = () => controller.abort()
+    signal?.addEventListener('abort', abort, { once: true })
+    let parsed: GLTF | undefined
+    try {
+      signal?.throwIfAborted()
+      const source = bytes.slice(0)
+      preflight(source)
+      const [{ GLTFLoader }, { clone }] = await Promise.all([
+        import('three/addons/loaders/GLTFLoader.js'), import('three/addons/utils/SkeletonUtils.js')
+      ])
+      controller.signal.throwIfAborted()
+      const manager = new LoadingManager()
+      let failed = false
+      manager.onError = () => { failed = true }
+      parsed = await new GLTFLoader(manager).parseAsync(source, '')
+      controller.signal.throwIfAborted()
+      if (failed) throw Error('texture decode failed')
+      const res = resources(parsed.scene)
+      if (!res.meshes.length) throw Error('empty scene')
+      const names = new Set<string>()
+      const clips = parsed.animations.map(c => {
+        if (!c.name || names.has(c.name) || !Number.isFinite(c.duration) || c.duration <= 0 || !c.validate())
+          throw Error('invalid animation ' + c.name)
+        names.add(c.name)
+        return Object.freeze({ name: c.name, duration: c.duration })
+      })
+      const info: AssetInfo = Object.freeze({
+        id, clips: Object.freeze(clips), textures: res.textures.size,
+        joints: Object.freeze(res.bones.map(b => b.name)),
+        materials: Object.freeze(Array.from(res.materials, m => m.name))
+      })
+      this.assets.set(id, { model: parsed, info, clone })
+      return info
+    } catch (error) {
+      if (parsed) release(parsed, true)
+      if (controller.signal.aborted || signal?.aborted) throw new DOMException('Cancelled GLB '+id, 'AbortError')
+      throw new AssetError(id, error instanceof Error ? error.message : 'decode failed', error)
+    } finally {
+      signal?.removeEventListener('abort', abort)
+      if (this.pending.get(id) === controller) this.pending.delete(id)
+    }
+  }
+
+  unload(id: string) {
+    this.pending.get(id)?.abort()
+    this.pending.delete(id)
+    const asset = this.assets.get(id)
+    if (!asset) return
+    for (const [key, actor] of this.actors) {
+      if (actor.asset === asset) {
+        actor.dispose()
+        this.actors.delete(key)
+      }
+    }
+    release(asset.model, true)
+    this.assets.delete(id)
+  }
+
+  sync(list: readonly Actor3D[]) {
+    const ids = new Set<string>()
+    for (const actor of list) {
+      const asset = this.assets.get(actor.asset)
+      if (!asset) throw new AssetError(actor.asset, 'not loaded')
+      if (!actor.id || ids.has(actor.id)) throw new RangeError('Duplicate or empty actor ID')
+      ids.add(actor.id)
+      if (actor.blend && (!actor.motion || actor.blend.clip === actor.motion.clip ||
+        !(actor.blend.weight >= 0 && actor.blend.weight <= 1))) throw new RangeError('Invalid crossfade')
+      for (const m of [actor.motion, actor.blend]) {
+        if (m && (!Number.isFinite(m.seconds) || !asset.info.clips.some(c => c.name === m.clip)))
+          throw new AssetError(actor.asset, 'invalid clip or seconds for ' + m.clip)
+      }
+      for (const [name, color] of Object.entries(actor.colors ?? {})) {
+        if (!asset.info.materials.includes(name) || !Number.isInteger(color) || color < 0 || color > 0xffffff)
+          throw new AssetError(actor.asset, 'invalid material override ' + name)
+      }
+    }
+    for (const [id, actor] of this.actors) {
+      if (!ids.has(id)) { actor.dispose(); this.actors.delete(id) }
+    }
+    for (const spec of list) {
+      const asset = this.assets.get(spec.asset)!
+      let actor = this.actors.get(spec.id)
+      if (actor?.asset !== asset) {
+        const next = instantiate(asset, this.scene, this.studio)
+        actor?.dispose()
+        this.actors.set(spec.id, next)
+        actor = next
+      }
+      actor.update(spec)
+    }
+  }
+
+  joints(id: string) {
+    const instance = this.actors.get(id)
+    if (!instance) throw new RangeError('Unknown actor ' + id)
+    return instance.joints()
+  }
+
+  reset(dispose: boolean) {
+    for (const controller of this.pending.values()) controller.abort()
+    this.pending.clear()
+    for (const actor of this.actors.values()) actor.dispose()
+    this.actors.clear()
+    for (const asset of this.assets.values()) release(asset.model, dispose)
+    if (dispose) this.assets.clear()
+  }
+}
