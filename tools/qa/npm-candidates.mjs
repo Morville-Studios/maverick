@@ -35,11 +35,19 @@ verify(revision)
 // npm checks published versions even during --dry-run. Use the same integrity
 // rules as publication, before running any publish command for this pair.
 if (!process.argv.includes('--local-only')) {
-  const pending = await missing(packages)
+  const event = process.env.MAVERICK_NPM_PLAN
+  const pending = await missing(packages, undefined, {skipPublishedPair: event === 'push'})
+  if (event && process.env.GITHUB_OUTPUT) {
+    fs.appendFileSync(process.env.GITHUB_OUTPUT, 'pending=' + (pending.length > 0) + '\n')
+    const summary = pending.length
+      ? 'Awaiting release checks for ' + pending.map(p => p.name+'@'+p.version).join(', ')
+      : 'Both versions already exist on npm. No deployment required.'
+    if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary+'\n')
+  }
   for (const {filename, tag} of pending) {
     npm(destination, 'publish', filename, '--dry-run', '--ignore-scripts', '--access=public', '--tag', tag, '--loglevel=error')
   }
-  console.log('Publication dry runs:', pending.length, 'Already published with matching integrity:', packages.length - pending.length)
+  console.log('Publication dry runs:', pending.length, 'Already published:', packages.length - pending.length)
 }
 
 async function render(dir) {

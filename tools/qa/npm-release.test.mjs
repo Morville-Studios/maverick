@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import {execFileSync} from 'node:child_process'
-import {candidates, missing} from './npm-release.mjs'
+import {assertReleaseEvent, candidates, missing} from './npm-release.mjs'
 
 const pair = [{name:'engine',integrity:'one'}, {name:'renderer',integrity:'two'}]
 const record = ({integrity}) => ({dist:{integrity}})
@@ -56,4 +56,28 @@ test('consumer checker accepts pinned fixture metadata and rejects local paths a
   installed.integrity='fixture'
   installed.resolved='file:../local.tgz'
   assert.throws(check)
+})
+
+test('master pushes and explicit releases are the only publish events', () => {
+  const env = {GITHUB_REF:'refs/heads/master', GITHUB_REPOSITORY:'Morville-Studios/maverick', GITHUB_EVENT_NAME:'push'}
+  assertReleaseEvent(env)
+  const manual = {...env,GITHUB_EVENT_NAME:'workflow_dispatch',MAVERICK_RELEASE:'publish-both'}
+  assertReleaseEvent(manual)
+  for (const change of [{GITHUB_REF:'refs/heads/feature'}, {GITHUB_REPOSITORY:'fork/maverick'},
+    {GITHUB_EVENT_NAME:'pull_request'}, {MAVERICK_RELEASE:'verify'}, {MAVERICK_RELEASE:''}]) {
+    assert.throws(()=>assertReleaseEvent({...manual,...change}))
+  }
+  assert.throws(()=>assertReleaseEvent({...env,GITHUB_REF:'refs/tags/master'}))
+})
+
+test('pushes skip published versions even during development but block inconsistent partial releases', async () => {
+  const push = {skipPublishedPair:true}
+  const changed = () => record({integrity:'changed'})
+  assert.deepEqual(await missing(pair,changed,push),[])
+  assert.deepEqual(await missing(pair,record,push),[])
+  assert.deepEqual(await missing(pair,()=>null,push),pair)
+  assert.deepEqual(await missing(pair,p=>p===pair[0]?record(p):null,push),[pair[1]])
+  await assert.rejects(missing(pair,p=>p===pair[0]?changed():null,push),/Immutable version differs/)
+  await assert.rejects(missing(pair,changed),/Immutable version differs/)
+  await assert.rejects(missing(pair,()=>{throw Error('offline')},push),/offline/)
 })

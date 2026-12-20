@@ -38,13 +38,18 @@ export function verify(revision) {
   return manifest.packages
 }
 
-export async function missing(packages, findVersion = lookup) {
+export async function missing(packages, findVersion = lookup, { skipPublishedPair = false } = {}) {
   const pending = []
+  const conflicts = []
   for (const pkg of packages) {
     const existing = await findVersion(pkg)
     if (!existing) pending.push(pkg)
-    else assert.equal(existing.dist.integrity,pkg.integrity,'Immutable version differs: '+pkg.name+'@'+pkg.version+'. Bump the version before publishing changed files.')
+    else if (existing.dist.integrity !== pkg.integrity) conflicts.push(pkg.name+'@'+pkg.version)
   }
+  // A normal development push can change files before the next version bump.
+  // As soon as either package needs publishing, require the entire pair to match.
+  if (skipPublishedPair && pending.length === 0) return []
+  assert.equal(conflicts.length, 0, 'Immutable version differs: '+conflicts.join(', ')+'. Bump the version before publishing changed files.')
   return pending
 }
 
@@ -55,12 +60,17 @@ async function lookup({name,version}) {
   return response.json()
 }
 
+export function assertReleaseEvent(env) {
+  assert.equal(env.GITHUB_REF,'refs/heads/master')
+  assert.equal(env.GITHUB_REPOSITORY,'Morville-Studios/maverick')
+  assert.ok(env.GITHUB_EVENT_NAME === 'push' ||
+    (env.GITHUB_EVENT_NAME === 'workflow_dispatch' && env.MAVERICK_RELEASE === 'publish-both'),
+    'Expected a master push or explicit publish-both dispatch')
+}
+
 if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   const packages = verify(process.env.GITHUB_SHA)
-  assert.equal(process.env.GITHUB_REF,'refs/heads/master')
-  assert.equal(process.env.GITHUB_EVENT_NAME,'workflow_dispatch')
-  assert.equal(process.env.GITHUB_REPOSITORY,'Morville-Studios/maverick')
-  assert.equal(process.env.MAVERICK_RELEASE,'publish-both')
+  assertReleaseEvent(process.env)
   const pending = await missing(packages)
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(),'npm-registry-'))
   const npm = (...args) => execFileSync('npm',[...args,'--ignore-scripts','--registry='+registry],{cwd,stdio:'inherit'})

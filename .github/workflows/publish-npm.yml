@@ -1,5 +1,7 @@
 name: Maverick npm pair
 on:
+  push:
+    branches: [master]
   workflow_dispatch:
     inputs:
       operation:
@@ -12,15 +14,18 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: maverick-npm
-  cancel-in-progress: false
-
 jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+
   prepare:
+    needs: ci
     runs-on: ubuntu-latest
     timeout-minutes: 25
     outputs:
+      pending: ${{ steps.candidates.outputs.pending }}
       manifest: ${{ steps.checksum.outputs.manifest }}
     steps:
       - uses: actions/checkout@v4
@@ -38,7 +43,10 @@ jobs:
       - run: npm run test:consumer --prefix packages/render3d
       - run: npm run audit:licenses
       - run: node tools/qa/sync-project-wizard-template.mjs --check
-      - run: npm run verify:npm
+      - id: candidates
+        env:
+          MAVERICK_NPM_PLAN: ${{ github.event_name }}
+        run: npm run verify:npm
       - id: checksum
         run: |
           echo "manifest=$(sha256sum .artifacts/npm/release.json | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
@@ -53,7 +61,15 @@ jobs:
           retention-days: 14
 
   publish:
-    if: github.ref == 'refs/heads/master' && github.repository == 'Morville-Studios/maverick' && inputs.operation == 'publish-both'
+    if: >-
+      github.ref == 'refs/heads/master' &&
+      github.repository == 'Morville-Studios/maverick' &&
+      needs.prepare.outputs.pending == 'true' &&
+      (github.event_name == 'push' ||
+       (github.event_name == 'workflow_dispatch' && inputs.operation == 'publish-both'))
+    concurrency:
+      group: maverick-npm
+      cancel-in-progress: false
     needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -73,6 +89,14 @@ jobs:
         with:
           name: npm-${{ github.sha }}
           path: .artifacts/npm
+      - name: Reject superseded releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/master" --jq .sha)" != "$GITHUB_SHA" ]]; then
+            echo "::error::Master has moved. Review the latest run before approving a release."
+            exit 1
+          fi
       - name: Check the reviewed pair and publish without rebuilding
         env:
           REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}
