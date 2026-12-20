@@ -12,6 +12,7 @@ const repo = process.env.MAVERICK_ROOT ?? path.resolve(here, '../..');
 const renderer = process.env.OFFICE_RENDERER ?? path.join(repo, 'packages/render3d');
 const fixtures = process.env.OFFICE_FIXTURES ?? path.join(repo, 'tools/benchmarks/3d-0/data');
 const routes = new Map([
+  ['/graphics.js', path.join(repo,'examples/spatial/graphics.js')],
   ['/', path.join(here, 'index.html')], ['/office.mjs', path.join(here, 'office.mjs')],
   ['/office-simulation.mjs', path.join(here, 'simulation.mjs')], ['/engine.js', path.join(repo, 'dist/esm/index.js')],
   ['/three.module.js', path.join(renderer, 'node_modules/three/build/three.module.js')],

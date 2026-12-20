@@ -6,6 +6,7 @@ import {resolve} from 'node:path'
 export async function serve(port=0){
   const root=process.env.MAVERICK_ROOT?pathToFileURL(resolve(process.env.MAVERICK_ROOT)+'/'):new URL('../../',import.meta.url)
   const routes=new Map([
+    ['/graphics.js',new URL('examples/spatial/graphics.js',root)],
     ['/','demo.html'],['/stage.js','stage.js'],['/probe.js','test/probe.js'],
     ['/office',new URL('examples/office3d/index.html',root)],
     ['/office.mjs',new URL('examples/office3d/office.mjs',root)],

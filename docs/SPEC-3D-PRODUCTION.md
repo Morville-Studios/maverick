@@ -29,6 +29,8 @@ See the companion [2D and 3D physics, hitboxes and layered viewports specificati
 
 ## Milestones, dependencies and acceptance
 
+For 3D-4A, 3D-7A–B, 3D-8A–B and 3D-9, see the proposed [cinematography review shots](CINEMATOGRAPHY.md). They distinguish current camera and lighting limits from host decisions and suggest visual checks alongside the gates below.
+
 Each row is a proposed engineering slice. Use the task ledger for status and split implementation into reviewed tasks before scheduling. The renderer team owns viewport changes, engine team owns optional simulation and asset modules, product teams own host adapters and fixtures, and QA owns independent evidence. Serialize changes to shared interfaces.
 
 | ID and prerequisites | Deliverable | Exit test |

@@ -1,0 +1,13 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Maverick · Camera study</title>
+<style>
+body{background:#10141c;color:#e9ebff;margin:3vw;font:16px system-ui}main{max-width:1200px;margin:auto}
+canvas{width:100%;display:block;border-radius:10px;background:#131c2b}header,footer{display:flex;align-items:center;gap:18px;flex-wrap:wrap;margin:18px 0}
+small{color:#82e8c8;letter-spacing:2px}h1{font-size:24px;margin:0 auto 0 0}button,select{background:#26354c;color:white;border:1px solid #667891;border-radius:8px;padding:9px;font:inherit}input{accent-color:#82e8c8;flex:1}output{font-variant-numeric:tabular-nums}
+</style></head>
+<body><main><small>CINEMO / INTEGRATION FIXTURE</small>
+<header><h1>One performance · Three cameras</h1>
+<label>Director <select id="shot"><option value="auto">Suggested cut</option><option value="wide">Wide</option><option value="close">Speaker</option><option value="reaction">Reaction</option><option value="split" selected>Split screen</option></select></label>
+<label><input type="checkbox" id="cel" checked> Cel reaction</label></header>
+<canvas width="1200" height="600"></canvas><footer><button id="play">Play</button><button id="restart">Restart</button><input aria-label="Frame" id="frame" type="range" min="0" max="144" value="84"><output id="status">Loading actors…</output></footer>
+<script type="module" src="./main.js"></script></main></body></html>

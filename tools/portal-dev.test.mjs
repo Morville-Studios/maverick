@@ -18,6 +18,9 @@ try {
   }
   const examples = await (await fetch(origin + '/examples')).text();
   assert.match(examples, /Maverick Office/); assert.match(examples, /href="\/office"/);
+  assert.match(examples, /id="vr-town"/);
+  assert.equal((await fetch(origin + '/town/')).status, 200);
+  assert.equal((await fetch(origin + '/cinema/')).status, 200);
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'maverick-portal-test-'));
   browser = spawn(edge, ['--headless=new', '--no-sandbox', '--disable-gpu-sandbox', '--no-proxy-server', '--remote-debugging-port=9235', `--user-data-dir=${profile}`, 'about:blank'], { windowsHide: true, stdio: 'ignore' });
   let targets;

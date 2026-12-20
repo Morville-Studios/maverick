@@ -1,0 +1,142 @@
+import fs from 'node:fs'
+import path from 'node:path'
+import os from 'node:os'
+import assert from 'node:assert/strict'
+import {spawn} from 'node:child_process'
+import {once} from 'node:events'
+import {setTimeout as sleep} from 'node:timers/promises'
+import {preview} from 'vite'
+import {output} from './build.mjs'
+
+const tls=process.env.TOWN_CERT && {cert:fs.readFileSync(process.env.TOWN_CERT),key:fs.readFileSync(process.env.TOWN_KEY)}
+const server=await preview({configFile:false,root:path.dirname(output),build:{outDir:output},preview:{host:'127.0.0.1',port:0,https:tls}})
+const origin=(tls?'https':'http')+'://127.0.0.1:'+server.httpServer.address().port
+const profile=fs.mkdtempSync(path.join(os.tmpdir(),'square-'))
+const browser=spawn(process.env.EDGE||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+  ['--headless=new','--no-first-run','--no-proxy-server','--disable-background-networking','--use-angle=swiftshader','--enable-unsafe-swiftshader','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore',windowsHide:true})
+let ws
+try {
+  const file=path.join(profile,'DevToolsActivePort')
+  for(let i=0;i<100&&!fs.existsSync(file);i++)await sleep(100)
+  const port=fs.readFileSync(file,'utf8').split('\n')[0].trim()
+  const tab=(await (await fetch('http://127.0.0.1:'+port+'/json/list')).json()).find(t=>t.type==='page')
+  ws=new WebSocket(tab.webSocketDebuggerUrl)
+  await once(ws,'open')
+  let n=0
+  const pending=new Map(),errors=[],requests=[]
+  ws.onmessage=({data})=>{
+    const {id,result,error,method,params}=JSON.parse(data)
+    if(method==='Runtime.exceptionThrown')errors.push(params.exceptionDetails.exception?.description)
+    if(method==='Runtime.consoleAPICalled'&&params.type==='error')console.log(params.args.map(x=>x.description||x.value))
+    if(method==='Network.requestWillBeSent')requests.push(params.request.url)
+    pending.get(id)?.(result,error)
+  }
+  function send(method,params={}){
+    return new Promise((ok,no)=>{
+      const id=++n,t=setTimeout(()=>no(Error(method+' timeout')),60000)
+      pending.set(id,(v,e)=>{clearTimeout(t);pending.delete(id);e?no(Error(e.message)):ok(v)})
+      ws.send(JSON.stringify({id,method,params}))
+    })
+  }
+  async function run(expression){
+    const {result,exceptionDetails}=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true})
+    if(exceptionDetails)throw Error(exceptionDetails.exception.description)
+    return result.value
+  }
+  async function wait(condition){
+    for(let i=0;i<90;i++){
+      if(errors.length)throw Error(errors.join('\n'))
+      if(await run(condition))return
+      await sleep(300)
+    }
+    throw Error(condition+' '+await run("document.body.innerText.slice(0,300)"))
+  }
+  for(const domain of ['Page','Network','Runtime'])await send(domain+'.enable')
+  if(tls)await send('Security.setIgnoreCertificateErrors',{ignore:true})
+  console.log((await send('Browser.getVersion')).product,origin)
+  await send('Emulation.setDeviceMetricsOverride',{width:1120,height:720,deviceScaleFactor:1,mobile:false})
+  async function visit(name,ready){
+    requests.length=0
+    await send('Page.navigate',{url:origin+'/'+name+'/?qa'})
+    await sleep(500)
+    await wait(ready)
+    await sleep(700)
+    if(['circus','kungfu','office'].includes(name)){
+      await wait("!!document.querySelector('dialog[aria-label=\"Graphics settings\"]')")
+      const applied=await run(`(()=>{
+        const d=document.querySelector('dialog[aria-label="Graphics settings"]'),controls=d.querySelectorAll('select')
+        d.previousElementSibling.click()
+        const b=[...controls].find(el=>el.parentElement.textContent.includes('Brightness'))
+        b.selectedIndex=2;b.dispatchEvent(new Event('change'))
+        const result=d.open&&[...document.querySelectorAll('canvas')].some(c=>c.style.filter.includes('115'))
+        for(const c of controls){
+          if(c===b)continue
+          c.selectedIndex=c.selectedIndex===0?1:0
+          c.dispatchEvent(new Event('change'))
+        }
+        const storage='maverick.graphics.'+location.pathname.split('/')[1]
+        const saved=JSON.parse(localStorage.getItem(storage))
+        d.querySelector('button').click();d.close()
+        const reset=JSON.parse(localStorage.getItem(storage))
+        return result&&saved.brightness===115&&reset.brightness===100&&
+          (controls.length===3?saved.scale===.65&&!saved.shadows&&reset.shadows&&reset.scale===1:
+          saved.filter==='auto'&&reset.filter==='pixelated')
+      })()`)
+      assert.equal(applied,true)
+    }
+    const {data}=await send('Page.captureScreenshot')
+    fs.writeFileSync(path.join(output,name+'.png'),Buffer.from(data,'base64'))
+    assert.deepEqual(errors,[])
+    if(process.argv.includes('--exports')){
+      const report=path.join(output,'inventory.json')
+      const inventory=JSON.parse(fs.readFileSync(report))
+      const files=inventory[name].files.map(f=>f.file)
+      const assets=requests.filter(u=>/^https?:/.test(u)&&u!==origin+'/favicon.ico').map(u=>{
+        const url=new URL(u)
+        assert.equal(url.origin,origin)
+        assert.ok(url.pathname.startsWith('/'+name+'/'),url.pathname)
+        const file=url.pathname.slice(name.length+2)||'index.html'
+        assert.ok(files.includes(file),file)
+        return file
+      })
+      if(['office','town'].includes(name))for(const f of ['amara.glb','rowan.glb'])assert.ok(assets.includes(f),name+' '+f)
+      inventory[name].requests=[...new Set(assets)]
+      fs.writeFileSync(report,JSON.stringify(inventory,null,2))
+    }
+    console.log(name,requests.filter(s=>s.startsWith(origin)).length,'requests')
+  }
+  if(process.argv.includes('--exports')){
+    for(const name of ['circus','kungfu'])await visit(name,"document.querySelector('#game-root canvas')?.width>0")
+    await visit('office',"document.querySelector('#status')?.textContent.includes('gold marker')")
+  }
+  if(process.argv.includes('--cinema')){
+    await visit('cinema',"document.querySelector('canvas')?.dataset.ready==='yes'")
+    const result=await run('probe()')
+    console.log(result)
+    assert.deepEqual(result,{order:true,look:true,seek:true,same:true,cut:'close',override:'reaction'})
+  }
+  if(!process.argv.includes('--cinema')){
+  await visit('town',"Number(document.querySelector('canvas')?.dataset.draws)>0")
+  assert(await run('isSecureContext'))
+  const clip={x:0,y:66,width:1120,height:526,scale:.65}
+  fs.writeFileSync(path.join(output,'gallery.png'),Buffer.from((await send('Page.captureScreenshot',{clip})).data,'base64'))
+  const fire=async(i,down=true)=>run(`(()=>{
+    const c=document.querySelector('canvas'),[clientX,clientY]=JSON.parse(c.dataset.points)[${i}]
+    const ev={clientX,clientY,pointerId:1}
+    c.setPointerCapture=()=>{}
+    c.onpointerdown(ev)
+    if(!${down})c.onpointerup(ev)
+    return document.querySelector('#note').textContent
+  })()`)
+  assert.equal(await fire(0,false),'Hello!')
+  await wait("document.querySelector('canvas').dataset.waving==='1'")
+  await send('Page.captureScreenshot').then(r=>fs.writeFileSync(path.join(output,'wave.png'),Buffer.from(r.data,'base64')))
+  assert.equal(await fire(1),'Release to drop')
+  await wait("document.querySelector('canvas').dataset.held==='true'")
+  await run("document.querySelector('canvas').onpointerup()")
+  await wait("document.querySelector('canvas').dataset.held==='false'")
+  assert.match(await fire(2,false),/Moved/)
+  await wait("document.querySelector('canvas').dataset.pad==='1'")
+  console.log('Desktop wave, pickup, release and teleport passed')
+  }
+}finally{ws?.close();browser.kill();await server.close()}

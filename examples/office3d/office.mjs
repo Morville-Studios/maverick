@@ -1,3 +1,5 @@
+import { graphics } from '/graphics.js';
+let quality={scale:1,shadows:true}, removeMenu;
 import { Game, Scene } from '/engine.js';
 import { createViewport } from '@morvillestudios/maverick-render3d';
 import { createOffice, DESKS, updateOffice } from '/office-simulation.mjs';
@@ -60,13 +62,13 @@ function actor(person, asset, id) {
 function frame() {
   const horizontal = Math.cos(camera.pitch) * camera.distance;
   return { camera: { kind: 'perspective', position: [Math.sin(camera.yaw) * horizontal, .35 + Math.sin(camera.pitch) * camera.distance, -.15 + Math.cos(camera.yaw) * horizontal], target: [0, .35, -.15], fov: .72 },
-    background: 0x202a36, ambient: 1, sun: { position: [3.3, 8, 4], intensity: 2, shadows: true },
+    background: 0x202a36, ambient: 1, sun: { position: [3.3, 8, 4], intensity: 2, shadows: quality.shadows },
     nodes: [...room, { id: 'player-marker', shape: 'sphere', position: [world.player.x, world.player.y + 2.05, world.player.z], scale: [.18, .18, .18], color: 0xffd26a, castShadow: false }],
     actors: [actor(world.player, 'rowan', 'player'), ...world.people.map(person => actor(person, person.asset, person.id))] };
 }
 function resize() {
   const rect = worldCanvas.getBoundingClientRect();
-  viewport.resize(rect.width, rect.height, Math.min(devicePixelRatio || 1, 2));
+  viewport.resize(rect.width, rect.height, Math.min(devicePixelRatio || 1, 2)*quality.scale);
 }
 
 const message = 'Welcome to the office. Tap the gold square on the monitor to score.';
@@ -199,6 +201,7 @@ class OfficeGame extends Game {
     this.Scenes.disposeLayers();
     releaseControls();
     observer?.disconnect();
+    removeMenu?.();
     viewport.dispose();
   }
 }
@@ -216,6 +219,8 @@ try {
   observer = new ResizeObserver(resize); observer.observe(worldCanvas);
   game = new OfficeGame({ name: 'Maverick Office', autoResumeOnFocus: true, viewport: { renderer:'external', width: 960, height: 640, dpr: 1, bgColor: 'transparent', showFocusIndicator: false } });
   game.mount(hud);
+  removeMenu=graphics({canvas:hud,key:'office',settings:['scale','shadows','brightness'],
+    onChange(value){quality=value;resize();}});
   status.textContent = flat ? 'Tap the gold square to score. Enter opens dialogue and Escape pauses.' : 'Click the office to focus. Move the character under the gold marker with WASD or arrows; hold Shift to run, press Space to jump. Scroll to zoom and drag with the right mouse button to rotate.';
   for (const button of document.querySelectorAll('[data-direction]')) {
     const direction = button.dataset.direction;

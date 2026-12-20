@@ -1,5 +1,7 @@
 # Feature inventory: `0.8.2` source
 
+[Spatial examples and tools](../examples/spatial/README.md) include a desktop and WebXR Town Square, a synchronized camera fixture, an optional graphics dialog, a game export audit and Windows packaging. These run outside the published SDK. [Local results and limits](engineering/tasks/MAV-113.md) include pending headset checks.
+
 **Separate experimental package.** [@morvillestudios/maverick-render3d](../packages/render3d/README.md) has a WebGL2 canvas, box and sphere hierarchies, orthographic and perspective cameras, PBR surface settings, directional shadows, explicit frame sampling and context recovery. [MAV-103](engineering/tasks/MAV-103.md) records the verification. This optional ESM package is outside the root SDK. [3D-2](engineering/tasks/MAV-104.md) adds embedded skinned GLBs, independent actors, named joint inspection, a skeleton overlay and explicit walk/run blending. [3D-3](engineering/tasks/MAV-105.md) accepts live mesh buffers and skin matrices from Avatarium. [3D-3B](engineering/tasks/MAV-106.md) shares studio lighting and skin, eye, hair and fabric shading between live and exported characters.
 
 [MAV-109](engineering/tasks/MAV-109.md) adds an engine-owned mount, live actor palettes and transforms, separate wardrobe groups, cel and clay styles and grayscale. The standalone package passes local browser and consumer checks. Avatarium host parity remains open.

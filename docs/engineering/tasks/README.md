@@ -8,7 +8,11 @@ The historical Circus delegation order and worker boundaries are in [the 2026-11
 
 ## Current records
 
-- [MAV-112 — Prepare both Morville Studios npm packages](MAV-112.md) — queued after the current 3D and Avatarium landing, before VR.
+- [MAV-114 — Cinematography direction for Cinemo](MAV-114.md) — documentation proposal for the existing post-audit Cinemo milestone. Implementation remains unscheduled.
+
+- [MAV-113 - Town Square and downstream checks](MAV-113.md) covers desktop verification, pending device runs, export evidence and the camera fixture.
+
+- [MAV-112 — Prepare both Morville Studios npm packages](MAV-112.md) — both registry archives verified. See MAV-113 for consumer evidence.
 
 - [MAV-111 — Unified Three.js rendering, layered SceneManager and physics](MAV-111.md) — layered Office and compatibility adapter implemented. Desktop evidence recorded. P1 is verified. Physical mobile qualification, P2 and P3 remain open.
 

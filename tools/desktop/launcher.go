@@ -1,0 +1,106 @@
+// Build through package.mjs, which supplies a single reviewed game under public.
+package main
+
+import (
+	"embed"
+	"fmt"
+	"io"
+	"io/fs"
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"time"
+)
+
+//go:embed public
+var game embed.FS
+var title string
+var port string
+
+func main() {
+	root, err := fs.Sub(game, "public")
+	if err != nil {
+		log.Fatal(err)
+	}
+	probe := len(os.Args) == 2 && os.Args[1] == "--probe"
+	if probe {
+		port = "0"
+	}
+	listener, err := net.Listen("tcp4", "127.0.0.1:"+port)
+	if err != nil {
+		log.Fatal(err)
+	}
+	address := listener.Addr().String()
+	origin := "http://" + address
+	files := http.FileServer(http.FS(root))
+	server := &http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Host != address || (r.Method != "GET" && r.Method != "HEAD") {
+			http.Error(w, "Forbidden", 403)
+			return
+		}
+		w.Header().Set("X-Content-Type-Options", "nosniff")
+		w.Header().Set("Cache-Control", "no-store")
+		if filepath.Ext(r.URL.Path) == ".js" {
+			w.Header().Set("Content-Type", "text/javascript")
+		}
+		files.ServeHTTP(w, r)
+	})}
+	go server.Serve(listener)
+	defer server.Close()
+	if probe {
+		client := http.Client{Timeout: 10 * time.Second}
+		err := fs.WalkDir(root, ".", func(name string, d fs.DirEntry, e error) error {
+			if e != nil || d.IsDir() {
+				return e
+			}
+			route := name
+			if name == "index.html" {
+				route = ""
+			}
+			res, e := client.Get(origin + "/" + route)
+			if e != nil {
+				return e
+			}
+			defer res.Body.Close()
+			n, e := io.Copy(io.Discard, res.Body)
+			if e != nil {
+				return e
+			}
+			info, e := d.Info()
+			if e != nil {
+				return e
+			}
+			if res.StatusCode != 200 || n != info.Size() {
+				return fmt.Errorf("invalid response for %s", name)
+			}
+			return nil
+		})
+		if err != nil {
+			log.Fatal(err)
+		}
+		fmt.Println(title, "embedded files passed")
+		return
+	}
+	profile, err := os.UserConfigDir()
+	if err != nil {
+		log.Fatal(err)
+	}
+	for _, key := range []string{"ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"} {
+		dir := os.Getenv(key)
+		if !filepath.IsAbs(dir) {
+			continue
+		}
+		edge := filepath.Join(dir, "Microsoft", "Edge", "Application", "msedge.exe")
+		if _, err := os.Stat(edge); err == nil {
+			cmd := exec.Command(edge, "--user-data-dir="+filepath.Join(profile, "Maverick", title), "--no-first-run", "--disable-background-mode", "--app="+origin+"/")
+			if err := cmd.Run(); err != nil {
+				log.Fatal(err)
+			}
+			return
+		}
+	}
+	log.Fatal("Microsoft Edge is required")
+}

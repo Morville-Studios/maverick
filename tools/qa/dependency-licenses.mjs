@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 
-const roots=['.','packages/render3d','examples/circus','examples/kungfu','tools/benchmarks/3d-0']
+const roots=['.','packages/render3d','examples/circus','examples/kungfu','examples/spatial','tools/benchmarks/3d-0']
 let missing=0
 for(const root of roots) {
   const lock=JSON.parse(readFileSync(path.join(root,'package-lock.json'),'utf8'))

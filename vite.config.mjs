@@ -13,8 +13,22 @@ const officeCard = `<article class="showcase-card" id="office-3d">
   <div class="demo-tags"><span class="demo-tag">Game loop</span><span class="demo-tag">Avatarium</span><span class="demo-tag">3D renderer</span></div>
   <div class="demo-actions"><a class="btn btn-primary" href="/office">Try It →</a></div></div></article>\n    `;
 
+const townCard = `<article class="showcase-card" id="vr-town">
+  <a class="showcase-thumb" href="/town/" aria-label="Preview VR Town Square"><img src="./examples/town-preview.png" alt="Three Avatarium walkers, a fountain and bright teleport rings" /></a>
+  <div class="showcase-body"><h2>VR Town Square <span class="demo-badge">VR headset</span></h2>
+  <p class="demo-desc">Visit a sunny plaza. Wave to three residents, teleport between blue rings and pick up a golden ball. Use a mouse or enter VR on a compatible headset.</p>
+  <div class="demo-tags"><span class="demo-tag">WebXR</span><span class="demo-tag">Desktop preview</span></div>
+  <div class="demo-actions"><a class="btn btn-primary" href="/town/">Try It →</a></div></div></article>\n    `;
+
+export function gallery(html) {
+  return html.replace('<article class="showcase-card" id="basic">', `${officeCard}${townCard}<article class="showcase-card" id="basic">`);
+}
+
 function localExamples() {
+  const building=new Map()
+
   const routes = new Map([
+    ['/graphics.js',[path.join(repo,'examples/spatial/graphics.js'),'text/javascript']],
     ['/office', [path.join(repo, 'examples/office3d/index.html'), 'text/html; charset=utf-8']],
     ['/office.mjs', [path.join(repo, 'examples/office3d/office.mjs'), 'text/javascript; charset=utf-8']],
     ['/office-simulation.mjs', [path.join(repo, 'examples/office3d/simulation.mjs'), 'text/javascript; charset=utf-8']],
@@ -37,11 +51,32 @@ function localExamples() {
         if (pathname === '/examples.html') {
           try {
             const html = await readFile(path.join(portal, 'examples.html'), 'utf8');
-            const page = html.replace('<article class="showcase-card" id="basic">', `${officeCard}<article class="showcase-card" id="basic">`);
+            const page = gallery(html);
             const transformed = await server.transformIndexHtml('/examples.html', page);
             response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
             response.end(request.method === 'HEAD' ? undefined : transformed);
           } catch (error) { next(error); }
+          return;
+        }
+        const demo = pathname.split('/')[1];
+        const spatial = demo === 'town' || demo === 'cinema';
+        if (spatial && pathname === '/'+demo) { response.writeHead(302, {Location:'/'+demo+'/'}); response.end(); return; }
+        if (spatial) {
+          const file = pathname.slice(demo.length+2) || 'index.html';
+          if (!/^(index\.html|(?:amara|rowan)\.glb|assets\/[\w.-]+\.js|LICENSE\.txt)$/.test(file)) return next();
+          try {
+            const {bundle,output} = await import('./examples/spatial/build.mjs');
+            if(!building.has(demo)) building.set(demo,bundle(demo).catch(error=>{building.delete(demo);throw error}));
+            await building.get(demo);
+            const data = await readFile(path.join(output,demo,file));
+            const type = {'.glb':'model/gltf-binary','.js':'text/javascript','.html':'text/html','.txt':'text/plain'}[path.extname(file)];
+            response.writeHead(200, {'Content-Type':type,'Cache-Control':'no-cache'});
+            response.end(request.method==='HEAD'?undefined:data);
+          } catch(error) {
+            console.error(error);
+            response.writeHead(503, {'Content-Type':'text/plain'});
+            response.end('Prepare Office GLBs and run npm --prefix examples/spatial run build:town. See examples/spatial/README.md.');
+          }
           return;
         }
         const route = routes.get(pathname);
@@ -60,4 +95,4 @@ function localExamples() {
   };
 }
 
-export default defineConfig({ root: portal, cacheDir: path.join(path.dirname(fileURLToPath(import.meta.url)), 'node_modules/.vite-portal'), plugins: [localExamples()], server: { host: '127.0.0.1', port: 5173, fs: { allow: [repo] } } });
+export default defineConfig({ root: portal, cacheDir: path.join(path.dirname(fileURLToPath(import.meta.url)), 'node_modules/.vite-portal'), plugins: [localExamples()], server: { https: process.env.TOWN_CERT && process.env.TOWN_KEY ? {cert:process.env.TOWN_CERT,key:process.env.TOWN_KEY} : undefined, host: '127.0.0.1', port: 5173, fs: { allow: [repo] } } });

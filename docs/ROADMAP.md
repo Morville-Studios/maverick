@@ -18,18 +18,18 @@ Status words refer to evidence, not intent: **implemented** requires working fun
 
 ## Delivery order
 
-**In flight — trusted publisher validation.** The 3D and Avatarium changes landed on master at `731f866`. [Release instructions](engineering/npm-release.md) cover the paired candidates. Keep the delivery order sequential.
+[Local verification](engineering/tasks/MAV-113.md) covers the npm pair, Town Square desktop interactions, four exports, the synchronized camera fixture and Windows packaging. Public hosting, physical headset results, Cinemo host integration and Steam client verification remain open.
 
 ### 1. Publish both npm packages
 
-The current task is a tested, versioned npm release of **both** the base engine and the optional Three.js renderer. Complete this step before starting VR implementation. Keep 3D optional so a 2D game can install and use the base engine alone.
+Both versioned packages are available from npm. Keep 3D optional so a 2D game can install and use the base engine alone.
 
-| Approved npm name | Current local manifest | Release evidence to record |
+| Approved npm name | Published version | Verification |
 | --- | --- | --- |
-| `@morvillestudios/maverick` | [`0.8.2`](../package.json) | Exact published version, npm record and base-only consumer test |
-| `@morvillestudios/maverick-render3d` | [`0.1.0-alpha.8`](../packages/render3d/package.json) | Exact published version, npm record, compatible base version and Avatarium load result |
+| `@morvillestudios/maverick` | [`0.8.2`](../package.json) | Registry integrity and base-only consumer passed |
+| `@morvillestudios/maverick-render3d` | [`0.1.0-alpha.8`](../packages/render3d/package.json) | Registry integrity, WebGL2 consumer and isolated Avatarium snapshot passed |
 
-[MAV-112](engineering/tasks/MAV-112.md) covers both package migrations, GitHub Actions verification and protected publishing. The owner manages the npm account and organization. The initial pair shipped as 0.8.1 and 0.1.0-alpha.7. The table lists follow-up candidates. Avatarium still needs to adopt registry-based module routing. Test packed consumers before publishing and repeat from the registry afterward. Record the source revision, package names, exact versions, integrity values, verification commands and results together.
+[MAV-112](engineering/tasks/MAV-112.md) covers both package migrations, GitHub Actions verification and protected publishing. The owner manages the npm account and organization. The initial pair shipped as 0.8.1 and 0.1.0-alpha.7. The table records the subsequent pair. See the [lockfile](../examples/spatial/package-lock.json) for integrity and [MAV-113](engineering/tasks/MAV-113.md) for the isolated Avatarium migration snapshot. Repeat against its eventual commit.
 
 **Acceptance.** Start from a clean Avatarium checkout on a machine or isolated runner with no sibling Maverick repository, no local dependency paths or links and no `MAVERICK_ROOT`. Install the exact published versions from npm. Check the lockfile and resolved module locations, launch Avatarium and render an existing actor through the pinned renderer. Record the checkout revision and load evidence. A base-only release or local archive test leaves this step open. Cinemo will use the same registry and version-pinning process.
 
@@ -119,6 +119,8 @@ These sections preserve the existing technical scope and evidence. The delivery 
 - **Exit:** independent editor and game consumers agree on pinned asset identity, pose, timings, shapes and supported profiles; failures and unsupported capabilities are explicit. Portability to Unity/Unreal requires separate verified importer fixtures.
 
 ### Cinematic production and playback
+
+Review the [cinematography wishlist and shot tests](CINEMATOGRAPHY.md) during Cinemo integration after VR and the packaging audit. Start with faces, practical lighting and contact shadows before lens effects. This proposal preserves the existing delivery order.
 
 - Deliver the planned camera, lighting, rendering and post-processing capabilities; deterministic sequence sampling, seeking and in-game cutscene playback; then offscreen output and pass capture. Cinemo retains authoring, queues and encoding.
 - Preserve the original 3D-4 conversation and 3D-5 in-game replay gates. Use two pinned characters, a walk-in, gesture, dialogue, reaction and mid-line camera cut; compare sequential playback, seeking and restart, and confirm skip restores gameplay input once. Test fixed-frame offline output, alpha/passes, backpressure and recovery as specified in [3D production](SPEC-3D-PRODUCTION.md).

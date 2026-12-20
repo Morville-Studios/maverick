@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>VR Town Square · Maverick</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#102531;color:#fcf6e8;font:15px/1.45 system-ui}canvas{width:100%;height:100%;display:block;touch-action:none}
+main{height:100dvh;display:grid;grid-template-rows:auto 1fr auto}header,footer{display:flex;flex-wrap:wrap;align-items:center;gap:.7rem 1rem;padding:12px 3vw}
+h1{font-size:clamp(17px,2.3vw,25px);margin:0 auto 0 0}button,a,select{color:inherit;font:inherit;font-weight:600}button,select{border:1px solid #799495;background:#183947;border-radius:12px;padding:8px 14px;cursor:pointer}button:enabled:hover{background:#2e5962}#enter:enabled{background:#ffc956;color:#152d39}button:disabled{opacity:.55;cursor:auto}
+section{position:relative;min-height:0;overflow:hidden}aside{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;text-align:center;background:#0d2636dc;border-radius:14px;padding:8px 15px;pointer-events:none}
+small{color:#b4ddd9}footer{font-size:14px}details{max-width:70ch}details[open]{position:absolute;inset:auto 3% 12% auto;background:#102531;padding:18px;max-width:min(95%,65ch);border-radius:15px;max-height:75%;overflow:auto}summary{cursor:pointer;color:#ffdc96}
+</style></head>
+<body><main><header><h1>VR Town Square</h1><small id="support">Desktop preview</small>
+<select id="quality" aria-label="VR quality"><option value=".8">Balanced · 80%</option><option value=".65">Light · 65%</option><option value="1">Full · 100%</option></select>
+<button id="enter" disabled>Enter VR</button></header>
+<section><canvas tabindex="0" aria-label="Town square"></canvas><aside id="note" role="status">Loading the square…</aside></section>
+<footer><button id="left" aria-label="Turn left">↶ 30°</button><button id="right" aria-label="Turn right">30° ↷</button>
+<span>Click a walker to wave · Select a blue ring to teleport · Hold the gold ball to carry</span>
+<details><summary>VR controls &amp; fit</summary>
+<p>Stand in a clear area. Center the headset, tighten the straps gently and adjust lens spacing using the headset controls. IPD means the distance between your pupils. Align the lenses for a clear, comfortable view.</p>
+<p>Point either controller and press the trigger, or pinch with tracked hands when available. Hold to carry the ball. Release to drop. Use the stick or turn buttons for snap turns. Face forward and use your headset’s recenter command to reset your view. Select EXIT or use the headset menu to leave VR.</p>
+<button id="report">Save frame timings</button></details></footer></main>
+<script type="module" src="./main.js"></script></body></html>
