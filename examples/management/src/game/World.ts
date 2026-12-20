@@ -1,4 +1,4 @@
-import { GridPathfinder, SaveManager, type GridCoord } from 'maverick';
+import { GridPathfinder, SaveManager, type GridCoord } from '@morvillestudios/maverick';
 
 export interface WorldSnapshot { map: 'starter' | 'market'; col: number; row: number; supplies: number; night: boolean }
 

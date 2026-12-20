@@ -1,4 +1,4 @@
-import { Scene, UIButton, type Game, type GameLog } from 'maverick';
+import { Scene, UIButton, type Game, type GameLog } from '@morvillestudios/maverick';
 import type { KungFuGame } from '../../game/KungFuGame';
 import { H, W } from '../systems/constants.js';
 import { getManagedUILayout } from '../../generated/registerProject.js';

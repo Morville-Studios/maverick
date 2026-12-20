@@ -1,5 +1,5 @@
 import { openBehaviorProject, readManagedBehavior, createBehaviorBundle } from './behavior-project.mjs';
-import { VisualBehaviorRunner } from 'maverick';
+import { VisualBehaviorRunner } from '@morvillestudios/maverick';
 import { applyIdeBundle, runIdeCheck, runIdeRecover, detectIdeService, downloadIdeWebExport, showIdeError } from './ide-service.mjs';
 import { behaviorNodeLabel, moveBehaviorNode } from './behavior-graph.mjs';
 

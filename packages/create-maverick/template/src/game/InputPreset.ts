@@ -1,4 +1,4 @@
-import type { Game } from 'maverick';
+import type { Game } from '@morvillestudios/maverick';
 
 /** Change these action bindings as the game grows. */
 export const inputPreset: 'keyboard' | 'keyboard-gamepad' = 'keyboard';

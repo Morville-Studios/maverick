@@ -37,7 +37,7 @@ function npm(args, cwd) {
   return execFileSync(process.execPath, [cli, ...args], { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] });
 }
 
-const fighterSource = `import { GameElement, FrameAnimationController, frameRegionsOverlap, type ElementFactory, type Game } from 'maverick';
+const fighterSource = `import { GameElement, FrameAnimationController, frameRegionsOverlap, type ElementFactory, type Game } from '@morvillestudios/maverick';
 import { getManagedSheet, getManagedClip } from '../../generated/registerProject';
 
 export const createFighter: ElementFactory = (logger, config, state) => new Fighter(logger, config, state);

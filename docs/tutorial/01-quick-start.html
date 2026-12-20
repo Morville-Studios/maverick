@@ -133,7 +133,8 @@
       </div>
 
       <h2>1. Install</h2>
-      <pre><code>npm install maverick</code></pre>
+      <p>After publication, install the exact engine version below. Before publication, use the <a href="https://github.com/Morville-Studios/maverick/blob/master/docs/engineering/npm-release.md">tested archives</a>.</p>
+      <pre><code>npm install --save-dev --save-exact @morvillestudios/maverick@0.8.1</code></pre>
 
       <h2>2. Your First Game &amp; The 4 Lifecycle Hooks</h2>
       <p>
@@ -147,7 +148,7 @@
         <li><code>onDisengaged()</code> — <strong>Curtain call:</strong> runs during <code>terminate()</code> or <code>unmount()</code>. Termination remains authoritative even if lifecycle code tries to restart the game.</li>
       </ul>
 
-      <pre><code>import { Game, type SystemPerformance } from 'maverick';
+      <pre><code>import { Game, type SystemPerformance } from '@morvillestudios/maverick';
 
 class HelloGame extends Game {
   onReady(): void {

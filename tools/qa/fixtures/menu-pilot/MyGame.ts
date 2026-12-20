@@ -1,4 +1,4 @@
-import { Game, LocalizationManager, SaveManager, UILabel, UIProgressBar, mountManagedUI, type ManagedUIValue } from 'maverick';
+import { Game, LocalizationManager, SaveManager, UILabel, UIProgressBar, mountManagedUI, type ManagedUIValue } from '@morvillestudios/maverick';
 import { getManagedUILayout, getStartupSceneId, registerProject } from '../generated/registerProject';
 
 type Screen = 'title' | 'playing' | 'pause' | 'settings' | 'save-load';

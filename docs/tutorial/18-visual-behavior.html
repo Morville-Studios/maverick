@@ -51,7 +51,7 @@
 
       <h2>Event → condition → action</h2>
       <p>A <strong>signal</strong> is a named message, such as <code>coin-collected</code>. A <strong>fixed step</strong> is one small, regular piece of game time. Calling <code>emit</code> queues the signal; rules process it on the next step, so one signal cannot interrupt a rule halfway through.</p>
-      <pre><code class="language-ts">import { Game, Scene, VisualBehaviorRunner, type VisualBehaviorProgram } from 'maverick';
+      <pre><code class="language-ts">import { Game, Scene, VisualBehaviorRunner, type VisualBehaviorProgram } from '@morvillestudios/maverick';
 
 const rules: VisualBehaviorProgram = {
   schemaVersion: 1, id: 'score-rules',
@@ -70,7 +70,7 @@ runner.emit('coin-collected'); // the next fixed step adds 10</code></pre>
 
       <h2>Typed custom action</h2>
       <p>A TypeScript extension is like a labeled tool in the recipe box. It declares its parameters before a visual rule can use it. Maverick rejects a missing action or a wrong parameter type when the runner is created. The extension below changes a color; a game can use the same boundary for a custom algorithm.</p>
-      <pre><code class="language-ts">import { VisualBehaviorRunner, type VisualBehaviorProgram, type VisualExtension } from 'maverick';
+      <pre><code class="language-ts">import { VisualBehaviorRunner, type VisualBehaviorProgram, type VisualExtension } from '@morvillestudios/maverick';
 
 const tint: VisualExtension = {
   parameters: { color: 'string' },
@@ -92,7 +92,7 @@ runner.tick(1 / 60); // color is now orange</code></pre>
 
       <h2>Move a visual object with input</h2>
       <p>A <strong>visual object</strong> is a scene actor drawn by Maverick from saved data, like a sticker placed on a stage. A v6 managed project can create one with <strong>New Visual Object</strong> in the Scene Editor, place it in a scene, and choose a sprite frame in the inspector. <code>ManagedVisualElement</code> draws that sprite or a color rectangle when no sprite is selected. The <code>move-object</code> action changes the named actor's local position by a speed in logical pixels per second; it does not test walls or map walkability.</p>
-      <pre><code class="language-ts">import { ManagedVisualElement, Scene, VisualBehaviorRunner, createVisualSceneHost } from 'maverick';
+      <pre><code class="language-ts">import { ManagedVisualElement, Scene, VisualBehaviorRunner, createVisualSceneHost } from '@morvillestudios/maverick';
 
 game.Input.bindAction('right', ['ArrowRight', 'd']);
 const scene = new Scene(game.Logger, { id: 'level' });
@@ -112,7 +112,7 @@ game.Scenes.switchTo('level', game);</code></pre>
 
       <h2>Make a visual title menu</h2>
       <p>A managed UI layout is a saved list of buttons and other widgets. A data-only v6 scene can attach one layout in Scene Editor. <code>ManagedVisualScene</code> mounts it when the scene becomes active and removes its widgets when the scene ends. A button's command becomes a queued signal for the scene's visual rules. The rule below changes scenes on the next fixed step. A scripted scene still owns its own UI setup.</p>
-      <pre><code class="language-ts">import { ManagedVisualScene, Scene, VisualBehaviorRunner, createVisualSceneHost } from 'maverick';
+      <pre><code class="language-ts">import { ManagedVisualScene, Scene, VisualBehaviorRunner, createVisualSceneHost } from '@morvillestudios/maverick';
 
 const title = new ManagedVisualScene(game.Logger, 'title', game, {
   schemaVersion: 1, id: 'title-ui', nodes: [
@@ -222,7 +222,7 @@ for (const name of ['first', 'second']) {
 
       <h2>Save rules in a managed project</h2>
       <p>Project schema v6 indexes a <code>behavior</code> JSON file and attaches its stable ID to a scene. Upgrade a v5 project explicitly, open the folder in <a href="./editor/behavior-studio.html">Behavior Studio</a>, create variables and rules, choose a scene, and save. The project checker validates the rule data before the generated registration imports it. A custom action also needs a matching TypeScript handler at registration time.</p>
-      <pre><code class="language-ts">import { Game } from 'maverick';
+      <pre><code class="language-ts">import { Game } from '@morvillestudios/maverick';
 import { registerProject, getStartupSceneId } from '../generated/registerProject';
 
 class MyGame extends Game {

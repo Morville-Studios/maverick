@@ -131,7 +131,7 @@
         separate from <code>State</code> (speed, HP) keeps your data tidy and easy to save later.
       </p>
 
-      <pre><code>import { Game, GameElement } from 'maverick';
+      <pre><code>import { Game, GameElement } from '@morvillestudios/maverick';
 
 class Player extends GameElement {
   onUpdate(_game: Game, timeDelta: number): void {
@@ -184,7 +184,7 @@ this.Sprites.addSprite('heroWalk1', 'sheet', {
         to flip. When a one-shot attack finishes, <code>onComplete</code> automatically switches you back to walking.
       </p>
 
-      <pre><code>import { AnimationPlayer } from 'maverick';
+      <pre><code>import { AnimationPlayer } from '@morvillestudios/maverick';
 
 const anim = new AnimationPlayer();
 anim.addClip({ id: 'walk', frames: ['heroWalk1', 'heroWalk2'], fps: 8, loop: true });
@@ -201,7 +201,7 @@ this.Config.sprite = anim.CurrentFrame ?? this.Config.sprite;</code></pre>
       <h2>4. Managed Frames and Per-Frame Regions</h2>
       <p>A frame region is a rectangle attached to one picture in the flipbook. A <code>body</code> region can take part in ordinary collision checks; <code>hit</code> and <code>hurt</code> regions describe attack reach and vulnerability without becoming movement walls. The sheet's pivot is the pin that holds each differently sized picture at the same world position.</p>
       <p><strong>Without It vs. Why Maverick Built It:</strong> Changing only the picture leaves a punch's collision rectangle behind. <code>FrameAnimationController</code> advances the picture and its regions in one fixed update. Game code still decides what contact means.</p>
-      <pre><code>import { FrameAnimationController, frameRegionsOverlap } from 'maverick';
+      <pre><code>import { FrameAnimationController, frameRegionsOverlap } from '@morvillestudios/maverick';
 import { getManagedSheet, getManagedClip } from '../generated/registerProject';
 
 // In your GameElement constructor:

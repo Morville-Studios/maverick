@@ -1,4 +1,4 @@
-import { Scene, type Game, type GameLog } from 'maverick';
+import { Scene, type Game, type GameLog } from '@morvillestudios/maverick';
 
 /** Small management sketch on a real indexed, editable isometric map. */
 export class StarterScene extends Scene {

@@ -55,13 +55,13 @@ export function renderWizardProject(manifest, options) {
       const data = JSON.parse(content); data.projectId = projectId; content = json(data);
     } else if (relative === 'package.json') {
       const data = JSON.parse(content); data.name = projectName;
-      if (renderer === 'three') data.dependencies = { maverick: 'file:vendor/maverick-0.8.0.tgz', '@maverick/render3d': 'file:vendor/maverick-render3d-0.1.0-alpha.6.tgz' };
+      if (renderer === 'three') data.devDependencies['@morvillestudios/maverick-render3d'] = '0.1.0-alpha.7';
       data.scripts.build = requireReplacement(data.scripts.build, 'vite build --base=./', `vite build --base=${basePath}`, relative);
       content = json(data);
     } else if (relative === 'src/generated/registerProject.ts' && template === 'visual-game') {
       content = requireReplacement(content, JSON.stringify(manifest.baseId), JSON.stringify(projectId), relative);
     } else if (relative === 'src/game/MyGame.ts') {
-      if (renderer === 'three') content = "import { createNative2D } from '@maverick/render3d';\n" + content;
+      if (renderer === 'three') content = "import { createNative2D } from '@morvillestudios/maverick-render3d';\n" + content;
       content = requireReplacement(content, 'width: 640, height: 360', `width: ${width}, height: ${height}${renderer === 'three' ? ", renderer: 'external', native2D: createNative2D" : renderer === 'webgl2' ? ", renderer: 'webgl2'" : ''}`, relative);
     } else if (relative === 'src/game/InputPreset.ts' && inputPreset !== 'keyboard') {
       content = requireReplacement(content, "= 'keyboard';", `= '${inputPreset}';`, relative);

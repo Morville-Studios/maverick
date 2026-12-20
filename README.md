@@ -2,11 +2,11 @@
 
 # Maverick Game Engine™
 
-**Maverick Game Engine™** (`maverick`, formerly `game-reactor`) by [Morville Studios](https://morvillestudios.com) is a TypeScript browser game engine for 2D, isometric 2.5D and 3D games. Its optional 3D package is experimental and uses Three.js. Official site & interactive tutorials: **[maverick.morvillestudios.com](https://maverick.morvillestudios.com)**.
+**Maverick Game Engine™** (`@morvillestudios/maverick`, formerly `game-reactor`) by [Morville Studios](https://morvillestudios.com) is a TypeScript browser game engine for 2D, isometric 2.5D and 3D games. Its optional 3D package is experimental and uses Three.js. Official site & interactive tutorials: **[maverick.morvillestudios.com](https://maverick.morvillestudios.com)**.
 
 It renders to an HTML `<canvas>` using an object-oriented `Game` and `GameElement` model without any UI framework dependency. The [feature inventory](docs/FEATURES.md) separates working behavior from partial APIs and planned capabilities.
 
-## Current capabilities (`v0.8.0`)
+## Current capabilities (`v0.8.1`)
 
 - **Core Runtime & Loop:** Subclass `Game`, mount to any `<canvas>` or container via `game.mount(...)`, and step deterministically with `game.step(dt)` or `requestAnimationFrame`.
 - **Scenes, Prefabs & Transitions:** `SceneManager` (`fade` / `wipe` / `iris` transitions), `PrefabRegistry`, and versioned `SceneSerializer`.
@@ -31,7 +31,17 @@ npm run dev
 
 Open the local portal at <http://127.0.0.1:5173/> and its demos at <http://127.0.0.1:5173/examples>. The local examples page also links to the 3D office demo; see [its setup instructions](examples/office3d/README.md) for the renderer and character fixtures.
 
-The published package is `maverick`. Its export map exposes both `maverick` (`.`) and `maverick/dist`. Run `npm test` for the unit test suite (`node --test`).
+### Install in a bundled project
+
+After publication, use the exact release pins below. Before publication, use the [candidate archives](https://github.com/Morville-Studios/maverick/blob/master/docs/engineering/npm-release.md).
+
+```sh
+npm install --save-dev --save-exact @morvillestudios/maverick@0.8.1
+# Only when using the optional Three.js renderer
+npm install --save-dev --save-exact @morvillestudios/maverick-render3d@0.1.0-alpha.7
+```
+
+The base supports ESM and CommonJS at both `@morvillestudios/maverick` and `@morvillestudios/maverick/dist`. The renderer is ESM only. Use runtime dependencies if your deployed app resolves these packages at runtime. Run `npm test` for the engine suite and `npm run verify:npm` to exercise both archives.
 
 ## Start a visual 2D game
 
@@ -51,7 +61,7 @@ Open `/tools/editor/index.html` on the development server. The starter includes 
 This example uses text so it does not depend on external image loading. Run it in a browser environment.
 
 ```ts
-import { Game, type SystemPerformance } from 'maverick';
+import { Game, type SystemPerformance } from '@morvillestudios/maverick';
 
 class HelloGame extends Game {
   constructor() {

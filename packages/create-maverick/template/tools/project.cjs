@@ -347,7 +347,7 @@ function renderGenerated(index) {
   const imports = scenes.map((item, i) => `import { ${item.export} as Scene${i} } from ${JSON.stringify('../' + item.script.slice(4).replace(/\.[cm]?tsx?$/, ''))};`);
   const lines = [
     '// Generated from maverick.project.json. Do not edit.',
-    scenes.length > 0 ? "import type { Game, Scene } from 'maverick';" : "import type { Game } from 'maverick';",
+    scenes.length > 0 ? "import type { Game, Scene } from '@morvillestudios/maverick';" : "import type { Game } from '@morvillestudios/maverick';",
     ...imports,
     '',
   ];
@@ -393,13 +393,13 @@ function renderGeneratedV2(index) {
   const hasMedia = sheets.length > 0 || clips.length > 0;
   const lines = [
     '// Generated from maverick.project.json. Do not edit.',
-    "import { Scene, SceneSerializer, PrefabRegistry } from 'maverick';",
-    "import type { Game, ElementFactory } from 'maverick';",
+    "import { Scene, SceneSerializer, PrefabRegistry } from '@morvillestudios/maverick';",
+    "import type { Game, ElementFactory } from '@morvillestudios/maverick';",
   ];
-  if (hasMedia) lines.push("import type { FrameSheet, AnimationClip } from 'maverick';");
-  if (maps.length) lines.push("import { ManagedTileMap } from 'maverick';", "import type { ManagedMapData } from 'maverick';");
-  if (layouts.length) lines.push("import type { ManagedUILayoutData } from 'maverick';");
-  if (behaviors.length) lines.push("import { VisualBehaviorRunner } from 'maverick';", "import type { VisualBehaviorProgram, VisualExtension } from 'maverick';");
+  if (hasMedia) lines.push("import type { FrameSheet, AnimationClip } from '@morvillestudios/maverick';");
+  if (maps.length) lines.push("import { ManagedTileMap } from '@morvillestudios/maverick';", "import type { ManagedMapData } from '@morvillestudios/maverick';");
+  if (layouts.length) lines.push("import type { ManagedUILayoutData } from '@morvillestudios/maverick';");
+  if (behaviors.length) lines.push("import { VisualBehaviorRunner } from '@morvillestudios/maverick';", "import type { VisualBehaviorProgram, VisualExtension } from '@morvillestudios/maverick';");
   scenes.forEach((item, i) => {
     if (item.script) lines.push(`import { ${item.export} as Scene${i} } from ${JSON.stringify('../' + item.script.slice(4).replace(/\.[cm]?tsx?$/, ''))};`);
     if (item.data) lines.push(`import sceneData${i} from ${JSON.stringify('../' + item.data.slice(4))};`);
@@ -487,7 +487,7 @@ function renderGeneratedV2(index) {
       lines.push(`    scene.addVisualBehavior(new VisualBehaviorRunner(behaviorData${behaviorIndex} as unknown as VisualBehaviorProgram, visualExtensions));`);
     }
     objects.forEach((object, j) => {
-      if (object.format === 'maverick-object-v1') lines.push(`    scene.registerObjectDefinition(objectData${j} as unknown as import('maverick').ManagedObjectDefinition);`);
+      if (object.format === 'maverick-object-v1') lines.push(`    scene.registerObjectDefinition(objectData${j} as unknown as import('@morvillestudios/maverick').ManagedObjectDefinition);`);
     });
     if (item.data) lines.push(`    SceneSerializer.populate(scene, sceneData${i}, prefabs);`);
     lines.push('    toAdd.push(scene);', '  }');
@@ -957,12 +957,12 @@ function planUpgrade(root, startupSceneId) {
   const source = fs.existsSync(path.join(root, gamePath)) ? fs.readFileSync(path.join(root, gamePath), 'utf8') : null;
   const oldImport = "import { registerProject } from '../generated/registerProject';";
   const oldCall = `this.Scenes.switchTo('${startup}', this);`;
-  const knownStarter = `import { Game } from 'maverick';\n${oldImport}\n\nexport class MyGame extends Game {\n  constructor() {\n    super({ name: 'MyGame', viewport: { width: 640, height: 360, bgColor: '#0f172a' } });\n  }\n\n  onReady(): void {\n    registerProject(this);\n    ${oldCall}\n  }\n\n  onDisengaged(): void {}\n}\n`;
+  const knownStarter = `import { Game } from '@morvillestudios/maverick';\n${oldImport}\n\nexport class MyGame extends Game {\n  constructor() {\n    super({ name: 'MyGame', viewport: { width: 640, height: 360, bgColor: '#0f172a' } });\n  }\n\n  onReady(): void {\n    registerProject(this);\n    ${oldCall}\n  }\n\n  onDisengaged(): void {}\n}\n`;
   const knownStarterWithInput = knownStarter.replace(`${oldImport}\n`, `${oldImport}\nimport { configureInput } from './InputPreset';\n`)
     .replace('    registerProject(this);', '    configureInput(this);\n    registerProject(this);');
   const next = { ...index, schemaVersion: 2, startupSceneId: startup,
     resources: index.resources.map(item => item.kind === 'object' ? { ...item, factory: false } : item) };
-  const rewriteStarter = [knownStarter, knownStarterWithInput].includes(source?.replace(/\r\n/g, '\n'));
+  const rewriteStarter = [knownStarter, knownStarterWithInput].includes(source?.replace(/\r\n/g, '\n').replace("from 'maverick'", "from '@morvillestudios/maverick'"));
   const expectedFiles = rewriteStarter ? { [gamePath]: crypto.createHash('sha256').update(source).digest('hex') } : {};
   const writes = rewriteStarter ? [{ path: gamePath, contentBase64: Buffer.from(source.replace(oldImport, "import { getStartupSceneId, registerProject } from '../generated/registerProject';")
     .replace(oldCall, 'this.Scenes.switchTo(getStartupSceneId(), this);')).toString('base64') }] : [];

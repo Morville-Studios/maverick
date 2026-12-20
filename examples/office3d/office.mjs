@@ -1,5 +1,5 @@
 import { Game, Scene } from '/engine.js';
-import { createViewport } from '@maverick/render3d';
+import { createViewport } from '@morvillestudios/maverick-render3d';
 import { createOffice, DESKS, updateOffice } from '/office-simulation.mjs';
 
 const worldCanvas = document.getElementById('hud');

@@ -1,6 +1,6 @@
-# @maverick/render3d
+# @morvillestudios/maverick-render3d
 
-Experimental private ESM package, 0.1.0-alpha.6. Three.js 0.180.0 powers the WebGL2 adapter. A standalone consumer supplies a host element or dedicated canvas and a scene. The package starts no scheduler and imports no Maverick game or IDE code. The root 2D package remains separate.
+Experimental ESM package, 0.1.0-alpha.7. Three.js 0.180.0 powers the WebGL2 adapter. A standalone consumer supplies a host element or dedicated canvas and a scene. The package starts no scheduler and imports no Maverick game or IDE code. The root 2D package remains separate.
 
 ## Avatarium stage integration
 
@@ -44,7 +44,7 @@ For player-controlled movement and several independently animated characters, op
 Run `npm pack` after building this directory, then install the resulting local tarball in the consuming project. The tarball contains the renderer and declarations. A bundler resolves its pinned Three.js dependency. The following browser TypeScript example assumes a dedicated canvas.
 
 ```ts
-import { createViewport, type Sample } from '@maverick/render3d'
+import { createViewport, type Sample } from '@morvillestudios/maverick-render3d'
 
 const view = createViewport(document.querySelector('canvas')!)
 view.resize(960, 540, 1)
@@ -96,7 +96,7 @@ async function preview(bytes: ArrayBuffer, signal: AbortSignal) {
 For larger workloads, `grid.findPathIncremental(start, goal, dynamic, nodesPerStep)` returns a generator. Call `next()` once per update until `done` is true, then use its path in `value`. Each call processes at most the specified number of queued search entries or path-reconstruction entries (default 128), plus initial validation and setup. The search snapshots positions and obstacle boxes on its first `next()`; discard and restart it when those inputs change. This is an operation limit, not a millisecond guarantee. `findPath` remains synchronous. `NavigationAgent3D` uses incremental planning, including blocked-goal and detour searches: its fourth constructor argument sets the per-update budget (default 128), and `step` reports `planning` while a route is pending. A changed goal cancels that search. Searches snapshot obstacles; the controller still checks current obstacles and replans if the resulting route is blocked. Total update cost also depends on agent count, obstacle processing and path output, so profile the intended workload.
 
 ```ts
-import { CharacterController3D, NavigationAgent3D, NavigationGrid3D } from '@maverick/render3d'
+import { CharacterController3D, NavigationAgent3D, NavigationGrid3D } from '@morvillestudios/maverick-render3d'
 
 const obstacles = [{ min: [-5, -1, -5] as const, max: [5, 0, 5] as const }]
 const grid = new NavigationGrid3D({ minX: -5, minZ: -5, maxX: 5, maxZ: 5,
@@ -146,9 +146,9 @@ For a world frame, append passes to `frame.overlays` in presentation order. Give
 
 ## Native 2D in alpha.6
 
-Build both packages with `npm run pack:native` in the Maverick checkout. The New Project wizard accepts both trusted archives in `.artifacts/native-kit` when you choose Three.js. With the CLI, pass `--renderer three` and copy both archives into the generated project's `vendor/` before running `npm install`. Keep those files with the source for other developers. The IDE web ZIP bundles the runtime and needs neither archive on the server.
+Choose Three.js in the wizard or pass --renderer three to the CLI. Both pin the engine and renderer as development dependencies. For a standalone viewport after publication, run npm install --save-dev --save-exact @morvillestudios/maverick-render3d@0.1.0-alpha.7.
 
-For a custom Game, import `createNative2D` from `@maverick/render3d` and set `viewport: { width: 640, height: 360, renderer: 'external', native2D: createNative2D }`. This requires WebGL2. The adapter preserves drawing between frames like Canvas 2D. Use `Viewport.clear()` to paint the configured background, or leave unused pixels transparent. Resize and unmount through Game. Use only one of native2D and present2D.
+For a custom Game, import `createNative2D` from `@morvillestudios/maverick-render3d` and set `viewport: { width: 640, height: 360, renderer: 'external', native2D: createNative2D }`. This requires WebGL2. The adapter preserves drawing between frames like Canvas 2D. Use `Viewport.clear()` to paint the configured background, or leave unused pixels transparent. Resize and unmount through Game. Use only one of native2D and present2D.
 
 The adapter records Maverick primitives in logical pixels. Cropped sprites, affine transforms, particles, full circles, clips, transitions and normal, additive and multiply blends use GPU batches. Labels, rounded controls and gradient strips use individual raster textures. Linear and nearest sampling can share a source. Lighting2D finishes the current pass so subsequent HUD items stay unlit. Vignette, tint and glow apply at flush. Direct ScreenPass callers can set effects with ambient and tint as RGB integers, darkness, glow and vignette in [0,1], and lights with logical x, y, radius, RGB color and intensity. Effects require an RGBA framebuffer.
 

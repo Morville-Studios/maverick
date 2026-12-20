@@ -42,7 +42,7 @@ function wireInputSignal(root, index, request, typescript) {
     return { source: source.slice(0, at) + `\n    ${call}` + source.slice(at), inserted: true };
   }
   const at = target.getEnd() - 1;
-  const block = `\n  onUpdate(game: import('maverick').Game, deltaSeconds: number): void {\n    super.onUpdate(game, deltaSeconds);\n    ${call}\n  }\n`;
+  const block = `\n  onUpdate(game: import('@morvillestudios/maverick').Game, deltaSeconds: number): void {\n    super.onUpdate(game, deltaSeconds);\n    ${call}\n  }\n`;
   return { source: source.slice(0, at) + block + source.slice(at), inserted: true };
 }
 

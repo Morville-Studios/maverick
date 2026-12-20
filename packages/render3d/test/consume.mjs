@@ -14,7 +14,7 @@ const example=readFileSync('README.md','utf8').replaceAll('\r\n','\n').split('``
 writeFileSync(resolve(temp,'package.json'),'{"private":true,"type":"module"}')
 writeFileSync(resolve(temp,'example.ts'),example)
 writeFileSync(resolve(temp,'mounted.ts'),`
-import {createNative2D, mountViewport, type ScreenPass, type MountedViewport3D} from '@maverick/render3d'
+import {createNative2D, mountViewport, type ScreenPass, type MountedViewport3D} from '@morvillestudios/maverick-render3d'
 const view: MountedViewport3D = mountViewport(document.body, {studio: true})
 view.canvas.addEventListener('pointerdown', event => console.log(event.clientX))
 view.resize(100, 60, 2)
@@ -29,6 +29,6 @@ native.dispose()
 run([npm,'install','--no-audit','--no-fund','--ignore-scripts','./'+tar.filename],temp)
 run([resolve('node_modules/typescript/bin/tsc'),'--strict','--noEmit','--target','es2022','--module','nodenext','example.ts','mounted.ts'],temp)
 const deps=JSON.parse(run([npm,'ls','--json','--all'],temp))
-assert.deepEqual(Object.keys(deps.dependencies['@maverick/render3d'].dependencies),['three'])
-run(['--input-type=module','-e',"import {createViewport,mountViewport} from '@maverick/render3d';if(typeof createViewport!=='function'||typeof mountViewport!=='function')throw Error()"],temp)
+assert.deepEqual(Object.keys(deps.dependencies['@morvillestudios/maverick-render3d'].dependencies),['three'])
+run(['--input-type=module','-e',"import {createViewport,mountViewport} from '@morvillestudios/maverick-render3d';if(typeof createViewport!=='function'||typeof mountViewport!=='function')throw Error()"],temp)
 console.log(tar.filename,tar.size,'bytes. Isolated ESM and TypeScript consumer passed.')

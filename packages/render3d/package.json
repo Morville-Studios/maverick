@@ -1,7 +1,6 @@
 {
-  "name": "@maverick/render3d",
-  "version": "0.1.0-alpha.6",
-  "private": true,
+  "name": "@morvillestudios/maverick-render3d",
+  "version": "0.1.0-alpha.7",
   "type": "module",
   "files": [
     "dist",
@@ -27,5 +26,18 @@
   "devDependencies": {
     "@types/three": "0.180.0",
     "typescript": "5.8.3"
+  },
+  "description": "Optional Three.js WebGL2 renderer for Maverick and standalone viewports",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Morville-Studios/maverick.git",
+    "directory": "packages/render3d"
+  },
+  "types": "./dist/index.d.ts",
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/",
+    "tag": "next"
   }
 }

@@ -33,7 +33,7 @@ before(async () => {
     format: 'esm',
     platform: 'node',
     outfile,
-    external: ['maverick'],
+    external: ['@morvillestudios/maverick'],
     plugins: [{ name: 'managed-asset-url', setup(bundler) {
       bundler.onResolve({ filter: /\?url$/ }, args => ({ path: args.path, namespace: 'managed-asset-url' }));
       bundler.onLoad({ filter: /.*/, namespace: 'managed-asset-url' }, args => ({ contents: `export default ${JSON.stringify(args.path)};`, loader: 'js' }));

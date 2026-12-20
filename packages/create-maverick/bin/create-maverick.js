@@ -123,7 +123,7 @@ if (options.template === 'isometric') {
     layers: [{ id: 'ground', visible: true, alpha: 1, collisionEnabled: true, data: ground }] }));
 }
 if (visualTemplate) for (const [relative, bytes] of visualTemplate.files) write(relative, bytes);
-write('src/game/MyGame.ts', (options.renderer === 'three' ? "import { createNative2D } from '@maverick/render3d';\n" : '') + gameSource.replace(defaultViewport, `width: ${options.width}, height: ${options.height}${options.renderer === 'three' ? ", renderer: 'external', native2D: createNative2D" : options.renderer === 'webgl2' ? ", renderer: 'webgl2'" : ''}`));
+write('src/game/MyGame.ts', (options.renderer === 'three' ? "import { createNative2D } from '@morvillestudios/maverick-render3d';\n" : '') + gameSource.replace(defaultViewport, `width: ${options.width}, height: ${options.height}${options.renderer === 'three' ? ", renderer: 'external', native2D: createNative2D" : options.renderer === 'webgl2' ? ", renderer: 'webgl2'" : ''}`));
 if (options.inputPreset !== 'keyboard') {
   const inputSource = fs.readFileSync(path.join(__dirname, '../template/src/game/InputPreset.ts'), 'utf8');
   write('src/game/InputPreset.ts', inputSource.replace("= 'keyboard';", `= '${options.inputPreset}';`));
@@ -146,8 +146,11 @@ write('package.json', json({
     build: `npm run check:project && tsc --noEmit && vite build --base=${options.basePath}`,
     preview: 'vite preview',
   },
-  dependencies: options.renderer === 'three' ? { maverick: 'file:vendor/maverick-0.8.0.tgz', '@maverick/render3d': 'file:vendor/maverick-render3d-0.1.0-alpha.6.tgz' } : { maverick: '^0.8.0' },
-  devDependencies: { typescript: '^5.0.4', vite: '^8.4.4' },
+  devDependencies: {
+    '@morvillestudios/maverick': '0.8.1',
+    typescript: '^5.0.4', vite: '^8.4.4',
+    ...(options.renderer === 'three' ? { '@morvillestudios/maverick-render3d': '0.1.0-alpha.7' } : {}),
+  },
 }));
 write('maverick.project.json', json(project));
 write('.gitignore', 'node_modules/\ndist/\n.artifacts/\n.maverick-transaction/\n.maverick-lock/\n');
@@ -170,5 +173,4 @@ if (visualTemplate) {
 }
 
 console.log(`Created Maverick project in ${targetDir}`);
-if (options.renderer === 'three') console.log('Copy both archives from npm run pack:native into the new project vendor/ folder before installing.');
 console.log(`Next steps:\n  cd ${targetName}\n  npm install\n  npm run dev\n  npm run build`);

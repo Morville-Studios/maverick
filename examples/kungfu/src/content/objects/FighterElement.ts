@@ -1,4 +1,4 @@
-import { GameElement, type Game, type GameLog } from 'maverick';
+import { GameElement, type Game, type GameLog } from '@morvillestudios/maverick';
 import { FIGHTER_SCALE } from '../systems/constants.js';
 
 export class FighterElement extends GameElement {

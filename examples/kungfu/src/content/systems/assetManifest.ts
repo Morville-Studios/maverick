@@ -1,4 +1,4 @@
-import type { AssetManifest } from 'maverick';
+import type { AssetManifest } from '@morvillestudios/maverick';
 
 export function createKungFuManifest(): AssetManifest {
   return {

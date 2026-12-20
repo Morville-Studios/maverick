@@ -7,7 +7,7 @@ import {
   GameLog,
   GameLogLevels,
   ManagedTileMap,
-} from 'maverick';
+} from '@morvillestudios/maverick';
 import { openManagedProject, readManagedScene, readManagedObjectDefinition, createSceneOperation, createManagedSceneOperation, createManagedObjectOperation, createVisualObjectOperation, selectStartupSceneOperation, duplicateManagedSceneOperation, moveManagedSceneDataOperation, duplicateManagedObjectOperation, moveManagedObjectScriptOperation, deleteManagedResourceOperation } from './managed-project.mjs';
 import { readManagedMap, selectSceneMapBundle } from './map-project.mjs';
 import { readSpriteSheet } from './sprite-project.mjs';

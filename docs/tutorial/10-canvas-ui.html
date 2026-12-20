@@ -102,7 +102,7 @@
       </div>
       <h2>2. Text Input (<code>UITextInput</code>)</h2>
       <p>A text caret is the small line showing where the next letter will appear, like a pencil tip on paper. Add a <code>UITextInput</code> to <code>game.UI</code>, then focus it to show the caret. Without a visible caret, players may not know whether the canvas is ready for typing.</p>
-      <pre><code>import { Game, UITextInput } from 'maverick';
+      <pre><code>import { Game, UITextInput } from '@morvillestudios/maverick';
 
 class NameGame extends Game {
   onReady() {
@@ -124,7 +124,7 @@ class NameGame extends Game {
       </div>
       <h2>3. Named Text Styles and Imported Fonts</h2>
       <p>A named font is like a reusable sign template: every menu heading can use the same size, color and face. Without it, screens repeat style values and drift apart. The <code>GameFontManager</code> stores styles by ID; <code>has(id)</code> checks whether one exists and <code>remove(id)</code> removes a custom style. The built-in <code>default</code> style remains available. The live canvas below switches between a custom heading style and the default.</p>
-      <pre><code>import { Game } from 'maverick';
+      <pre><code>import { Game } from '@morvillestudios/maverick';
 
 class MenuGame extends Game {
   onReady() {
@@ -150,7 +150,7 @@ new MyGame().mount(document.getElementById('game-root')!);
       <div class="demo-box"><div class="demo-header"><div class="demo-title"><span class="demo-dot"></span> Font Studio — import and preview a TTF</div><div class="demo-controls"><a class="demo-btn primary" href="./editor/font-studio.html" target="_blank" rel="noopener">Open Font Studio ↗</a></div></div><iframe src="./editor/font-studio.html" title="Maverick Font Studio" style="width:100%;height:620px;border:0;border-radius:8px;background:#070b12;display:block"></iframe><div class="demo-status">Open a schema v3 project folder to export a checked font bundle. The studio's own canvas previews the chosen file.</div></div>
       <h2>4. Managed Menu and HUD Layouts</h2>
       <p>A managed layout is versioned JSON under <code>src/content/ui/</code>. UI Studio places widgets on a canvas, lets you set keyboard focus order and horizontal/vertical anchors in the inspector, exports a checked bundle, and previews the real Maverick widgets at a chosen logical viewport size. An anchored layout declares a reference size. Left/top keep a fixed offset, center shifts by half the viewport difference, right/bottom shift by the full difference, and stretch grows the widget by that difference. Bounds resolve once when the screen mounts; CSS scaling does not change them. The game supplies command functions for interactive widgets; JSON never contains executable code. The returned handle removes the mounted widgets when the screen exits. Dynamic reflow and complete wired menu flows remain planned.</p>
-      <pre><code>import { mountManagedUI } from 'maverick';
+      <pre><code>import { mountManagedUI } from '@morvillestudios/maverick';
 import { getManagedUILayout } from '../generated/registerProject';
 
 // In a game or scene after registerProject(game):

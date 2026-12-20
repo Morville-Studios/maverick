@@ -398,7 +398,7 @@ test('v6 visual object has a checked data-only factory and can be placed in a sc
   index.resources.push({ kind: 'object', id: object.id, format: 'maverick-object-v1', data: visualPath, visualFactory: true });
   applyOperation(root, bundle(index));
   const checked = validate(root);
-  assert.match(checked.generated, /import \{ ManagedVisualElement \} from 'maverick'/);
+  assert.match(checked.generated, /import \{ ManagedVisualElement \} from '@morvillestudios\/maverick'/);
   assert.match(checked.generated, /prefabs.register\("visual-hero", \(logger, config, state\) => new ManagedVisualElement/);
   const scenePath = 'src/content/scenes/starter.scene.json';
   const sceneBytes = fs.readFileSync(path.join(root, scenePath));
@@ -658,7 +658,7 @@ test('generated starter has one indexed source tree and rejects stale registrati
   assert.equal(index.startupSceneId, 'starter');
   const hostedEditor = fs.readFileSync(path.join(root, 'tools/editor/index.html'), 'utf8');
   assert.match(hostedEditor, new RegExp(`__MAVERICK_HOSTED_PROJECT_ID__ = "${index.projectId}"`));
-  assert.match(fs.readFileSync(path.join(root, 'tools/editor/editor.js'), 'utf8'), /from 'maverick'/);
+  assert.match(fs.readFileSync(path.join(root, 'tools/editor/editor.js'), 'utf8'), /from '@morvillestudios\/maverick'/);
   assert.ok(fs.existsSync(path.join(root, 'src/content/spritesheets/marker.png')));
   assert.equal(fs.existsSync(path.join(root, 'public/assets')), false);
   const generated = path.join(root, 'src/generated/registerProject.ts');
@@ -889,7 +889,7 @@ test('generated managed media is idempotent, checks conflicts, and rolls back sy
   ] };
   const generated = renderGenerated(index).replace(/new URL\([^)]+import\.meta\.url\)\.href/g, '"fixture.png"');
   const registerProject = loadRegisterProject(generated, {
-    maverick: { Scene, PrefabRegistry, SceneSerializer },
+    '@morvillestudios/maverick': { Scene, PrefabRegistry, SceneSerializer },
     '../content/scenes/starter.scene.json': { default: { version: 1, id: 'starter', elements: [] } },
     '../content/spritesheets/fighter.frames.json': { default: sheet },
     '../content/animations/fighter-attack.json': { default: clip },
@@ -1058,7 +1058,7 @@ test('v2 generated registration hydrates before add and rolls back a later add f
     { kind: 'scene', id: 'beta', data: 'src/content/scenes/beta.json' },
   ] });
   const registerProject = loadRegisterProject(generated, {
-    maverick: { Scene, SceneSerializer, PrefabRegistry },
+    '@morvillestudios/maverick': { Scene, SceneSerializer, PrefabRegistry },
     '../content/scenes/alpha.json': { default: { version: 1, id: 'alpha', elements: [{ name: 'one' }] } },
     '../content/scenes/beta.json': { default: { version: 1, id: 'beta', elements: [{ name: 'two' }] } },
   });
@@ -1093,7 +1093,7 @@ test('v3 generated registration attaches one map per scene and rejects scripted 
     { kind: 'map', id: 'ground', format: 'maverick-map-v1', data: 'src/content/maps/ground.map.json' },
   ] });
   const registerProject = loadRegisterProject(generated, {
-    maverick: { Scene, ManagedTileMap, PrefabRegistry },
+    '@morvillestudios/maverick': { Scene, ManagedTileMap, PrefabRegistry },
     '../content/scenes/Courtyard': { Scene },
     '../content/maps/ground.map.json': { default: { schemaVersion: 1, id: 'ground' } },
   });
@@ -1109,7 +1109,7 @@ test('v3 generated registration attaches one map per scene and rejects scripted 
   assert.notEqual(scenes.get('courtyard').Map, first.Map);
   class OwnedScene extends Scene { constructor() { super(); this.Map = { Id: 'script-map' }; } }
   const conflicted = loadRegisterProject(generated, {
-    maverick: { Scene, ManagedTileMap, PrefabRegistry },
+    '@morvillestudios/maverick': { Scene, ManagedTileMap, PrefabRegistry },
     '../content/scenes/Courtyard': { Scene: OwnedScene },
     '../content/maps/ground.map.json': { default: { schemaVersion: 1, id: 'ground' } },
   });
@@ -1127,7 +1127,7 @@ test('v3 generated sound registration reconciles, rejects foreign IDs and rolls 
     { kind: 'sound', id: 'jump', format: 'maverick-sound-v1', data: 'src/content/audio/jump.sound.json', asset: 'src/content/audio/jump.wav' },
   ] });
   const registerProject = loadRegisterProject(generated, {
-    maverick: { Scene, PrefabRegistry, SceneSerializer: { populate() {} } },
+    '@morvillestudios/maverick': { Scene, PrefabRegistry, SceneSerializer: { populate() {} } },
     '../content/scenes/starter.scene.json': { default: { version: 1, id: 'starter', elements: [] } },
     '../content/audio/jump.sound.json': { default: cue },
     '../content/audio/jump.wav?url': { default: 'fixture.wav' },
@@ -1159,7 +1159,7 @@ test('v3 generated font registration reconciles, rejects foreign IDs and rolls b
     { kind: 'font', id: 'heading', format: 'maverick-font-v1', data: 'src/content/fonts/heading.font.json', asset: 'src/content/fonts/heading.ttf' },
   ] });
   const registerProject = loadRegisterProject(generated, {
-    maverick: { Scene, PrefabRegistry, SceneSerializer: { populate() {} } },
+    '@morvillestudios/maverick': { Scene, PrefabRegistry, SceneSerializer: { populate() {} } },
     '../content/scenes/starter.scene.json': { default: { version: 1, id: 'starter', elements: [] } },
     '../content/fonts/heading.font.json': { default: style },
     '../content/fonts/heading.ttf?url': { default: 'fixture.ttf' },

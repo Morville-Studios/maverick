@@ -6,7 +6,7 @@
     "baseUrl": ".",
     "noEmit": true,
     "paths": {
-      "maverick": ["../../.tmp-test/src/index.d.ts"]
+      "@morvillestudios/maverick": ["../../.tmp-test/src/index.d.ts"]
     },
     "skipLibCheck": true
   },

@@ -1,4 +1,4 @@
-import { Scene, type Game, type GameLog } from 'maverick';
+import { Scene, type Game, type GameLog } from '@morvillestudios/maverick';
 
 /** A movable actor on a flat 2D field, ready for maps, sprites and rules. */
 export class StarterScene extends Scene {

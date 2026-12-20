@@ -1,0 +1,84 @@
+name: Maverick npm pair
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Prepare archives or request publication of both versions
+        type: choice
+        options: [verify, publish-both]
+        default: verify
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: maverick-npm
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    outputs:
+      manifest: ${{ steps.checksum.outputs.manifest }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm ci
+      - run: npm ci --prefix examples/kungfu --ignore-scripts
+      - run: npm ci --prefix packages/render3d --ignore-scripts
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm test --prefix packages/render3d
+      - run: npm run test:consumer --prefix packages/render3d
+      - run: npm run audit:licenses
+      - run: node tools/qa/sync-project-wizard-template.mjs --check
+      - run: npm run verify:npm
+      - id: checksum
+        run: |
+          echo "manifest=$(sha256sum .artifacts/npm/release.json | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
+          cat .artifacts/npm/release.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: npm-${{ github.sha }}
+          path: |
+            .artifacts/npm/*.tgz
+            .artifacts/npm/release.json
+          if-no-files-found: error
+          retention-days: 14
+
+  publish:
+    if: github.ref == 'refs/heads/master' && github.repository == 'Morville-Studios/maverick' && inputs.operation == 'publish-both'
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: npm-production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-${{ github.sha }}
+          path: .artifacts/npm
+      - name: Check the reviewed pair and publish without rebuilding
+        env:
+          REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}
+          MANIFEST: ${{ needs.prepare.outputs.manifest }}
+          MAVERICK_RELEASE: ${{ inputs.operation }}
+        run: |
+          echo "$MANIFEST  .artifacts/npm/release.json" | sha256sum --check
+          npm --version
+          node tools/qa/npm-release.mjs

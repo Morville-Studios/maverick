@@ -15,7 +15,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "maverick": "file:../.."
+    "@morvillestudios/maverick": "file:../.."
   },
   "devDependencies": {
     "esbuild": "^0.28.2",

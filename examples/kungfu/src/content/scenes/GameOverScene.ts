@@ -1,4 +1,4 @@
-import { Scene, UIButton, UITextInput, type Game, type GameLog } from 'maverick';
+import { Scene, UIButton, UITextInput, type Game, type GameLog } from '@morvillestudios/maverick';
 import type { KungFuGame } from '../../game/KungFuGame';
 import { W } from '../systems/constants.js';
 

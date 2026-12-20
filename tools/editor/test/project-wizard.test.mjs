@@ -107,7 +107,7 @@ test('wizard scene and startup choices match checked CLI projects', t => {
     }
     fs.writeFileSync(path.join(root, 'tsconfig.qa.json'), JSON.stringify({
       extends: './tsconfig.json',
-      compilerOptions: { baseUrl: '.', paths: { maverick: [path.join(repo, 'dist/index.d.ts')] } },
+      compilerOptions: { baseUrl: '.', paths: { '@morvillestudios/maverick': [path.join(repo, 'dist/index.d.ts')] } },
     }));
     execFileSync(process.execPath, [path.join(repo, 'node_modules/typescript/bin/tsc'), '-p', 'tsconfig.qa.json'], { cwd: root, stdio: 'pipe' });
   }
@@ -139,7 +139,7 @@ test('project wizard rejects unsafe names and viewport settings before writing',
   }
 });
 
-test('private native wizard and CLI projects share the same entry and archive pins', t => {
+test('Three.js wizard and CLI projects share the same entry and registry pins', t => {
   const name = 'native-game', root = path.join(temp(t), name);
   execFileSync(process.execPath, [path.join(repo, 'packages/create-maverick/bin/create-maverick.js'), root,
     '--renderer', 'three', '--template', 'isometric', '--project-id', name]);
@@ -147,6 +147,7 @@ test('private native wizard and CLI projects share the same entry and archive pi
     width:640, height:360, template:'isometric' });
   for (const file of result.files) assert.deepEqual(Buffer.from(file.bytes), fs.readFileSync(path.join(root,file.path)),file.path);
   const config = JSON.parse(fs.readFileSync(path.join(root,'package.json')));
-  assert.match(config.dependencies['@maverick/render3d'], /^file:vendor\/maverick-render3d-/);
+  assert.equal(config.devDependencies['@morvillestudios/maverick'], '0.8.1');
+  assert.equal(config.devDependencies['@morvillestudios/maverick-render3d'], '0.1.0-alpha.7');
   assert.match(fs.readFileSync(path.join(root,'src/game/MyGame.ts'),'utf8'),/native2D: createNative2D/);
 });

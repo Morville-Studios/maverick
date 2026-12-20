@@ -95,7 +95,7 @@
 
       <h2>1. Asset URL Versioning (<code>AssetManifest.version</code> &amp; <code>setCacheBust</code>)</h2>
       <p>Static CDNs cache images and audio aggressively. Pass <code>version</code> in <code>AssetManifest</code> (or call <code>this.Sprites.setCacheBust('1.2.0')</code> / <code>this.Sounds.setCacheBust('1.2.0')</code>) so URLs automatically resolve to <code>hero.png?v=1.2.0</code> while leaving <code>data:</code> and <code>blob:</code> URIs untouched.</p>
-      <pre><code>import { AssetManifestLoader, VersionChecker } from 'maverick';
+      <pre><code>import { AssetManifestLoader, VersionChecker } from '@morvillestudios/maverick';
 
 await AssetManifestLoader.load(
   {

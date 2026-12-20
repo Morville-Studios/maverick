@@ -88,7 +88,7 @@ if(compare){
           if(id.endsWith('/src/main.ts'))return "import {CircusGame} from './game/CircusGame.js';window.CircusGame=CircusGame"
           if(id.endsWith('/src/game/CircusGame.js'))return code.replace('dpr: 4','dpr: window.stageDpr')
         },resolveId(id){
-          if(id==='maverick'||id.endsWith('/maverick.esm.js'))return (variant==='before'?sdk:variant==='compat'?compatibility:path.join(root,'dist/esm/index.js')).split(path.sep).join('/')
+          if(id==='@morvillestudios/maverick'||id.endsWith('/maverick.esm.js'))return (variant==='before'?sdk:variant==='compat'?compatibility:path.join(root,'dist/esm/index.js')).split(path.sep).join('/')
         }}],
         build:{outDir:dir}})
       for(const file of fs.readdirSync(dir,{recursive:true})){

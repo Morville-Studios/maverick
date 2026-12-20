@@ -7,7 +7,7 @@
     "rootDir": "src",
     "baseUrl": ".",
     "paths": {
-      "maverick": ["../../.tmp-test/src/index.d.ts"]
+      "@morvillestudios/maverick": ["../../.tmp-test/src/index.d.ts"]
     },
     "esModuleInterop": true,
     "strict": true,

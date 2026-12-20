@@ -1,4 +1,4 @@
-import { createManagedLighting, Lighting2D, Scene, type Game, type GameLog } from 'maverick';
+import { createManagedLighting, Lighting2D, Scene, type Game, type GameLog } from '@morvillestudios/maverick';
 import type { MyGame } from '../../game/MyGame';
 
 /** Connected isometric locations share game rules while retaining indexed maps. */

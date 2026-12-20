@@ -32,9 +32,9 @@ test('Code Studio stages one checked input-to-visual-signal hook in authored sce
   assert.deepEqual(wireInputSignal(root, index, { ...request, source: staged.source }, ts), { source: staged.source, inserted: false });
   const singleQuoted = original.replace('super.onUpdate(game, dt);', "super.onUpdate(game, dt);\n    if (game.Input.isActionJustPressed('confirm')) this.getVisualBehavior('input-rules')?.emit('start-game');");
   assert.equal(wireInputSignal(root, index, { ...request, source: singleQuoted }, ts).inserted, false);
-  const noUpdate = "import { Scene } from 'maverick';\nexport class StarterScene extends Scene { constructor(logger: any) { super(logger, { id: 'starter' }); } }\n";
+  const noUpdate = "import { Scene } from '@morvillestudios/maverick';\nexport class StarterScene extends Scene { constructor(logger: any) { super(logger, { id: 'starter' }); } }\n";
   const addedMethod = wireInputSignal(root, index, { ...request, source: noUpdate }, ts);
-  assert.match(addedMethod.source, /onUpdate\(game: import\('maverick'\)\.Game/);
+  assert.match(addedMethod.source, /onUpdate\(game: import\('@morvillestudios\/maverick'\)\.Game/);
   assert.equal(ts.createSourceFile(relative, addedMethod.source, ts.ScriptTarget.Latest, true).parseDiagnostics.length, 0);
   assert.equal(fs.readFileSync(path.join(root, relative), 'utf8'), original, 'staging must not write the project');
   assert.throws(() => wireInputSignal(root, index, { ...request, projectId: 'foreign' }, ts), /this schema v6/);

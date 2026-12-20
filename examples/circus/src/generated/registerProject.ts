@@ -1,8 +1,8 @@
 // Generated from maverick.project.json. Do not edit.
-import { Scene, SceneSerializer, PrefabRegistry } from 'maverick';
-import type { Game, ElementFactory } from 'maverick';
-import type { FrameSheet, AnimationClip } from 'maverick';
-import type { ManagedUILayoutData } from 'maverick';
+import { Scene, SceneSerializer, PrefabRegistry } from '@morvillestudios/maverick';
+import type { Game, ElementFactory } from '@morvillestudios/maverick';
+import type { FrameSheet, AnimationClip } from '@morvillestudios/maverick';
+import type { ManagedUILayoutData } from '@morvillestudios/maverick';
 import { TitleScene as Scene0 } from "../content/scenes/TitleScene.js";
 import { StageSelectScene as Scene1 } from "../content/scenes/StageSelectScene.js";
 import { Stage1LionScene as Scene2 } from "../content/scenes/Stage1LionScene.js";

@@ -1,5 +1,5 @@
 import { openManagedProject, createSceneOperation } from './managed-project.mjs';
-import { ManagedTileMap } from 'maverick';
+import { ManagedTileMap } from '@morvillestudios/maverick';
 import { validateTerrainRules } from './map-terrain.mjs';
 
 const MAP_ROOT = 'src/content/maps/';

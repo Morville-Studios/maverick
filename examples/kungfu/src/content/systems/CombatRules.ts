@@ -11,7 +11,7 @@ import {
   OPPONENTS,
   combatPx,
 } from './constants.js';
-import { frameRegionToWorldAt, type FrameSheet } from 'maverick';
+import { frameRegionToWorldAt, type FrameSheet } from '@morvillestudios/maverick';
 
 const RETREAT_SPEED = 3.8;
 const MAX_RETREAT_TICKS = 14;

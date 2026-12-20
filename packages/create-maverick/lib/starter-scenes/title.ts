@@ -1,4 +1,4 @@
-import { Scene, type Game, type GameLog } from 'maverick';
+import { Scene, type Game, type GameLog } from '@morvillestudios/maverick';
 
 /** Optional startup scene. Press Enter, Space, or the gamepad south button. */
 export class TitleScene extends Scene {

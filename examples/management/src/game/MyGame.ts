@@ -1,4 +1,4 @@
-import { Game, UILabel, UICheckbox, mountManagedUI, type GameMouseEvent, type SystemPerformance } from 'maverick';
+import { Game, UILabel, UICheckbox, mountManagedUI, type GameMouseEvent, type SystemPerformance } from '@morvillestudios/maverick';
 import { getManagedUILayout, getStartupSceneId, registerProject } from '../generated/registerProject';
 import { configureInput } from './InputPreset';
 import { World } from './World';

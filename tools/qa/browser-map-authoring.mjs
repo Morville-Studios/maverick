@@ -14,7 +14,7 @@ for (const name of owned) {
   const target = path.join(project, 'tools/editor', name);
   backups.set(target, fs.existsSync(target) ? fs.readFileSync(target) : null);
   let source = fs.readFileSync(path.join(repo, ['editor.js', 'index.html', 'scene-hierarchy.mjs'].includes(name) ? 'packages/create-maverick/template/tools/editor' : 'tools/editor', name), 'utf8');
-  if (name === 'map-studio.js' || name === 'map-project.mjs') source = source.replace("from './maverick.esm.js'", "from 'maverick'");
+  if (name === 'map-studio.js' || name === 'map-project.mjs') source = source.replace("from './maverick.esm.js'", "from '@morvillestudios/maverick'");
   if (name === 'index.html') source = source.replace('__MAVERICK_PROJECT_ID__', JSON.stringify('map-pilot'));
   fs.writeFileSync(target, source);
 }

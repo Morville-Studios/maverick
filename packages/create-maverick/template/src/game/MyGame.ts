@@ -1,4 +1,4 @@
-import { Game } from 'maverick';
+import { Game } from '@morvillestudios/maverick';
 import { getStartupSceneId, registerProject } from '../generated/registerProject';
 import { configureInput } from './InputPreset';
 

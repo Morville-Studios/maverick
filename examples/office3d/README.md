@@ -1,6 +1,6 @@
 # Maverick Office
 
-An interactive 3D office demonstration driven by Maverick's `Game` fixed-step loop and the optional `@maverick/render3d` viewport. One Avatarium character is controlled by the player; four colleagues walk independently. The office has four desks, computers, phones, chairs, a printer, windows and a plant. The gold square on the first desk monitor is a playable target. Click it to increase the hit counter.
+An interactive 3D office demonstration driven by Maverick's `Game` fixed-step loop and the optional `@morvillestudios/maverick-render3d` viewport. One Avatarium character is controlled by the player; four colleagues walk independently. The office has four desks, computers, phones, chairs, a printer, windows and a plant. The gold square on the first desk monitor is a playable target. Click it to increase the hit counter.
 
 From the Maverick repository root, install dependencies and start the portal:
 

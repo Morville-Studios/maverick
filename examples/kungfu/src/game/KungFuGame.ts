@@ -2,7 +2,7 @@ import {
   AssetManifestLoader,
   Game,
   SaveManager,
-} from 'maverick';
+} from '@morvillestudios/maverick';
 import { createKungFuManifest } from '../content/systems/assetManifest.js';
 import {
   advanceProgressionOnWin,

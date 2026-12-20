@@ -1,4 +1,4 @@
-import { Camera2D, Scene, type Game, type GameLog } from 'maverick';
+import { Camera2D, Scene, type Game, type GameLog } from '@morvillestudios/maverick';
 import type { KungFuGame } from '../../game/KungFuGame';
 import { FighterElement } from '../objects/FighterElement.js';
 import { ProjectileElement } from '../objects/ProjectileElement.js';

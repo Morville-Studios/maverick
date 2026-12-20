@@ -124,7 +124,7 @@
       <p>Open <a href="./editor/map-studio.html">Map Studio</a> with a schema v3 project. Set an orthogonal or 2:1 isometric grid and its world origin, add a managed sprite frame with a top-left pivot and matching rendered tile size, then paint, erase, or fill ordered layers. Mark a tile solid and enable collision on a layer to make <code>Scene.Map.isWalkable(col, row)</code> block that cell. Save the map, then attach it to an indexed scene. Generated projects apply checked operations directly; this hosted tutorial exports bundles for <code>npm run apply:project -- path/to/bundle.json</code>. In Scene Editor, the attached map appears behind objects and <strong>Snap objects to map cells</strong> uses the runtime projection. The built game draws the actual sprite frames; the Scene Editor uses colored tile placeholders. Walkability is a query for game code, not automatic physics.</p>
       <p>For raised 2.5D terrain, explicitly upgrade the project to schema v5, then use <strong>Convert to raised v2 map</strong> in Map Studio. An elevation step is a fixed number of screen pixels; the elevation brush stores a nonnegative number of those steps for each cell. A footprint is a list of map cells occupied by an object, like a cutout paper shape laid over a tiled floor. It stays separate from sprite size. <a href="./editor/object-studio.html">Object Studio</a> edits solid, interaction and cutout cells, visual height, and a rotated preview; its save is checked by the project service. Scene Editor places the object by grid column, row and clockwise quarter-turn. <code>Scene.Map.isWalkable</code> checks terrain; <code>Scene.isCellTraversable</code> also checks solid footprint cells. The embedded Map Studio below is the interactive canvas for painting raised cells; apply its checked bundle and reopen to see the saved result. When its managed frames have loaded, Map Studio draws v2 terrain with the runtime map renderer; inspect the built game for final occlusion with actors.</p>
       <p><strong>Without it vs. why Maverick built it:</strong> drawing a tall building sprite does not tell a game which floor cells are blocked. An explicit footprint lets movement and interaction use stable cells even when the artwork changes.</p>
-      <pre><code>import { Camera2D, GameLog, GameLogLevels, ManagedTileMap, Scene } from 'maverick';
+      <pre><code>import { Camera2D, GameLog, GameLogLevels, ManagedTileMap, Scene } from '@morvillestudios/maverick';
 
 const scene = new Scene(new GameLog('map-demo', GameLogLevels.warn), { id: 'courtyard' });
 scene.setMap(new ManagedTileMap({
@@ -168,7 +168,7 @@ const surface = scene.pickMapSurface(pointer.x, pointer.y); // top or exposed fa
       </ol>
 
       <h2>Loading Exported Scene JSON in Code</h2>
-      <pre><code>import { Game, PrefabRegistry, SceneSerializer } from 'maverick';
+      <pre><code>import { Game, PrefabRegistry, SceneSerializer } from '@morvillestudios/maverick';
 import levelJson from './levels/level1.json';
 
 const prefabs = new PrefabRegistry();

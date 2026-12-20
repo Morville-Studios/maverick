@@ -4,11 +4,11 @@
 
 Maverick Game Engine (originally created as `game-reactor`) is a web-first engine for 2D, isometric 2.5D and 3D games. Its product goals include runtime, authoring and export workflows for visual and code-first creators. The 3D runtime is experimental and integrated 3D authoring remains planned. Unity and Godot inform the desired creation workflow without implying feature parity.
 
-The [product roadmap](ROADMAP.md) coordinates game creation and shared engine work for Avatarium and Cinemo. The [optional Three.js viewport](../packages/render3d/README.md) is available locally as a private package. Existing 2D projects, APIs and browser behavior remain supported.
+The [product roadmap](ROADMAP.md) coordinates game creation and shared engine work for Avatarium and Cinemo. The [optional Three.js viewport](../packages/render3d/README.md) is a separate [npm candidate](engineering/npm-release.md). Existing 2D projects, APIs and browser behavior remain supported.
 
 ## Observed repository state
 
-- Package: `maverick` version `0.8.0` (renamed from `game-reactor`; React and Storybook removed per [ADR-0001](adr/0001-remove-react-and-storybook.md)).
+- Package: `@morvillestudios/maverick` version `0.8.1` (renamed from `game-reactor`; React and Storybook removed per [ADR-0001](adr/0001-remove-react-and-storybook.md)).
 - Language and runtime: TypeScript, HTML5 Canvas 2D and optional WebGL2 sprite rendering, zero runtime UI framework dependencies (React and Storybook removed per ADR-0001).
 - Build: Rollup creates CommonJS and ESM outputs and bundles declarations. Package exports expose `.` and `./dist`.
 - Runtime: one `Game` owns the viewport, element manager, sprite manager, font manager, sound mixer, logger, mutable state, and DOM canvas mounting (`mount`/`unmount`).
@@ -49,7 +49,7 @@ flowchart LR
 | `npm run build` | Build CJS, ESM, and declarations with Rollup |
 | `npm test` | Build and run the regression suites |
 
-Run package smoke tests after the first tooling milestone; an in repo build alone cannot prove that `maverick` and `maverick/dist` declaration imports work in a consumer.
+Run `npm run verify:npm` before release; an in repo build alone cannot prove that `@morvillestudios/maverick` and `@morvillestudios/maverick/dist` declaration imports work in a consumer.
 
 ## Documents and ownership
 

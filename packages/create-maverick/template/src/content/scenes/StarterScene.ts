@@ -1,4 +1,4 @@
-import { Scene, type Game, type GameLog } from 'maverick';
+import { Scene, type Game, type GameLog } from '@morvillestudios/maverick';
 
 export class StarterScene extends Scene {
   private elapsed = 0;

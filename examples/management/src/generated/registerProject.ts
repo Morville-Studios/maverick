@@ -1,12 +1,12 @@
 // Generated from maverick.project.json. Do not edit.
-import { Scene, SceneSerializer, PrefabRegistry } from 'maverick';
-import type { Game, ElementFactory } from 'maverick';
-import type { FrameSheet, AnimationClip } from 'maverick';
-import { ManagedTileMap } from 'maverick';
-import type { ManagedMapData } from 'maverick';
-import type { ManagedUILayoutData } from 'maverick';
-import { ManagedVisualScene } from 'maverick';
-import { ManagedVisualElement } from 'maverick';
+import { Scene, SceneSerializer, PrefabRegistry } from '@morvillestudios/maverick';
+import type { Game, ElementFactory } from '@morvillestudios/maverick';
+import type { FrameSheet, AnimationClip } from '@morvillestudios/maverick';
+import { ManagedTileMap } from '@morvillestudios/maverick';
+import type { ManagedMapData } from '@morvillestudios/maverick';
+import type { ManagedUILayoutData } from '@morvillestudios/maverick';
+import { ManagedVisualScene } from '@morvillestudios/maverick';
+import { ManagedVisualElement } from '@morvillestudios/maverick';
 import { StarterScene as Scene0 } from "../content/scenes/StarterScene";
 import sceneData0 from "../content/scenes/starter.scene.json";
 import { TitleScene as Scene1 } from "../content/scenes/TitleScene";
@@ -74,9 +74,9 @@ export function registerProject(game: Game): void {
     if (scene.Id !== "starter") throw new Error("Scene ID mismatch for starter: " + scene.Id);
     if (scene.Map) throw new Error("Scene starter already owns a map; remove its scripted map before attaching the managed map.");
     scene.setMap(new ManagedTileMap(getManagedMapData("ground")));
-    scene.registerObjectDefinition(objectData0 as unknown as import('maverick').ManagedObjectDefinition);
+    scene.registerObjectDefinition(objectData0 as unknown as import('@morvillestudios/maverick').ManagedObjectDefinition);
     SceneSerializer.populate(scene, sceneData0, prefabs);
-    for (const object of (sceneData0 as unknown as { elements: { name: string; visualPhysics?: import('maverick').KinematicConfig }[] }).elements) {
+    for (const object of (sceneData0 as unknown as { elements: { name: string; visualPhysics?: import('@morvillestudios/maverick').KinematicConfig }[] }).elements) {
       const element = scene.Elements.get(object.name);
       if (element instanceof ManagedVisualElement) element.configureManagedFrames([getManagedSheet("ground")]);
       if (object.visualPhysics) scene.addVisualPhysics(object.name, object.visualPhysics);
@@ -88,9 +88,9 @@ export function registerProject(game: Game): void {
   } else {
     const scene = new Scene1(game.Logger);
     if (scene.Id !== "title") throw new Error("Scene ID mismatch for title: " + scene.Id);
-    scene.registerObjectDefinition(objectData0 as unknown as import('maverick').ManagedObjectDefinition);
+    scene.registerObjectDefinition(objectData0 as unknown as import('@morvillestudios/maverick').ManagedObjectDefinition);
     SceneSerializer.populate(scene, sceneData1, prefabs);
-    for (const object of (sceneData1 as unknown as { elements: { name: string; visualPhysics?: import('maverick').KinematicConfig }[] }).elements) {
+    for (const object of (sceneData1 as unknown as { elements: { name: string; visualPhysics?: import('@morvillestudios/maverick').KinematicConfig }[] }).elements) {
       const element = scene.Elements.get(object.name);
       if (element instanceof ManagedVisualElement) element.configureManagedFrames([getManagedSheet("ground")]);
       if (object.visualPhysics) scene.addVisualPhysics(object.name, object.visualPhysics);
@@ -104,9 +104,9 @@ export function registerProject(game: Game): void {
     if (scene.Id !== "market") throw new Error("Scene ID mismatch for market: " + scene.Id);
     if (scene.Map) throw new Error("Scene market already owns a map; remove its scripted map before attaching the managed map.");
     scene.setMap(new ManagedTileMap(getManagedMapData("market")));
-    scene.registerObjectDefinition(objectData0 as unknown as import('maverick').ManagedObjectDefinition);
+    scene.registerObjectDefinition(objectData0 as unknown as import('@morvillestudios/maverick').ManagedObjectDefinition);
     SceneSerializer.populate(scene, sceneData2, prefabs);
-    for (const object of (sceneData2 as unknown as { elements: { name: string; visualPhysics?: import('maverick').KinematicConfig }[] }).elements) {
+    for (const object of (sceneData2 as unknown as { elements: { name: string; visualPhysics?: import('@morvillestudios/maverick').KinematicConfig }[] }).elements) {
       const element = scene.Elements.get(object.name);
       if (element instanceof ManagedVisualElement) element.configureManagedFrames([getManagedSheet("ground")]);
       if (object.visualPhysics) scene.addVisualPhysics(object.name, object.visualPhysics);

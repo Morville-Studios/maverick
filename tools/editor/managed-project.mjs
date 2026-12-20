@@ -144,7 +144,7 @@ export function createManagedObjectOperation(project, id) {
   const exportName = `create${className}`;
   const path = `src/content/objects/${className}.ts`;
   if (project.index.resources.some(item => Object.values(item).includes(path))) fail(`File already indexed: ${path}`);
-  const source = `import { GameElement, type ElementFactory } from 'maverick';\n\nexport const ${exportName}: ElementFactory = (logger, config, state) => new ${className}(logger, config, state);\n\nclass ${className} extends GameElement {\n  onUpdate(): void {}\n  onDraw(game: import('maverick').Game): void {\n    const pos = this.Config.pos ?? { x: 0, y: 0 };\n    const size = this.Config.size ?? { width: 32, height: 32, scale: 1 };\n    game.Viewport.drawRect(pos.x, pos.y, size.width, size.height, '#00d4ff');\n  }\n}\n`;
+  const source = `import { GameElement, type ElementFactory } from '@morvillestudios/maverick';\n\nexport const ${exportName}: ElementFactory = (logger, config, state) => new ${className}(logger, config, state);\n\nclass ${className} extends GameElement {\n  onUpdate(): void {}\n  onDraw(game: import('@morvillestudios/maverick').Game): void {\n    const pos = this.Config.pos ?? { x: 0, y: 0 };\n    const size = this.Config.size ?? { width: 32, height: 32, scale: 1 };\n    game.Viewport.drawRect(pos.x, pos.y, size.width, size.height, '#00d4ff');\n  }\n}\n`;
   const index = { ...project.index, resources: [...project.index.resources, { kind: 'object', id, script: path, export: exportName }] };
   return { schemaVersion: 2, expectedRevision: project.revision, expectedFiles: { [path]: null }, index,
     writes: [{ path, contentBase64: encodeBase64(source) }], deletes: [] };

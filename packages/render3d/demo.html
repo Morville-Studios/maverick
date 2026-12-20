@@ -28,9 +28,9 @@ section+section {margin-top:8px} select{padding:6px;background:#101b2c;color:inh
 </section>
 <output id="loading" aria-live="polite"></output>
 <p id="description"></p><output id="stats"></output>
-<script type="importmap">{"imports":{"three/addons/":"/addons/","three":"/three.module.js","@maverick/render3d":"/dist/index.js"}}</script>
+<script type="importmap">{"imports":{"three/addons/":"/addons/","three":"/three.module.js","@morvillestudios/maverick-render3d":"/dist/index.js"}}</script>
 <script type="module">
-import {createViewport} from '@maverick/render3d'
+import {createViewport} from '@morvillestudios/maverick-render3d'
 import {sceneAt} from './stage.js'
 const el=id=>document.getElementById(id)
 const options=new URLSearchParams(location.search)

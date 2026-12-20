@@ -1,1 +1,1 @@
-export * from 'maverick';
+export * from '@morvillestudios/maverick';

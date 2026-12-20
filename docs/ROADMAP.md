@@ -12,24 +12,24 @@ Maverick also supplies reusable rendering, animation, physics and playback capab
 
 ## Evidence and status
 
-The current engine has 2D and isometric game and managed-editor workflows with representative local authoring, browser and export evidence. Its experimental 3D package and Office example provide animated actors, movement, box collision and flat-ground navigation. These are foundations, not a complete 3D editor or production character runtime. [FEATURES](FEATURES.md) describes observed capabilities; [IDE delivery](engineering/IDE-DELIVERY.md) records existing creator gates. Current changes have passed local Linux CI-command runs on Node 20 and 22; a hosted GitHub Actions run remains to be recorded. Fixture-dependent Avatarium and Office browser checks are not part of the fixture-free renderer CI job.
+The current engine has 2D and isometric game and managed-editor workflows with representative local authoring, browser and export evidence. Its experimental 3D package and Office example provide animated actors, movement, box collision and flat-ground navigation. These are foundations, not a complete 3D editor or production character runtime. [FEATURES](FEATURES.md) describes observed capabilities; [IDE delivery](engineering/IDE-DELIVERY.md) records existing creator gates. The earlier renderer handoff passed local Linux checks on Node 20 and 22. See [MAV-112](engineering/tasks/MAV-112.md) for the scoped package checks. Fixture-dependent Avatarium and Office browser checks are not part of the fixture-free renderer CI job.
 
 Status words refer to evidence, not intent: **implemented** requires working functionality, **verified** requires the task's recorded acceptance evidence, and **integrated** requires incorporation into the target branch. A planned feature is not complete because a demo or schema exists.
 
 ## Delivery order
 
-**In flight — 3D and Avatarium.** Let the current work land under its existing scope and acceptance criteria. Keep work in this thread sequential. Do not start another renderer effort alongside it. The four planned steps below begin after that landing. The supporting workstreams further down retain their own acceptance criteria and do not add prerequisites to this queue.
+**In flight — npm preparation.** The 3D and Avatarium changes landed on master at `731f866`. [Release instructions](engineering/npm-release.md) cover the paired candidates. Keep the delivery order sequential.
 
 ### 1. Publish both npm packages
 
-The first task after landing is a tested, versioned npm release of **both** the base engine and the optional Three.js renderer. Complete this step before starting VR implementation. Keep 3D optional so a 2D game can install and use the base engine alone.
+The current task is a tested, versioned npm release of **both** the base engine and the optional Three.js renderer. Complete this step before starting VR implementation. Keep 3D optional so a 2D game can install and use the base engine alone.
 
 | Approved npm name | Current local manifest | Release evidence to record |
 | --- | --- | --- |
-| `@morvillestudios/maverick` | [`maverick@0.8.0`](../package.json) | Exact published version, npm record and base-only consumer test |
-| `@morvillestudios/maverick-render3d` | [`@maverick/render3d@0.1.0-alpha.6`](../packages/render3d/package.json), private | Exact published version, npm record, compatible base version and Avatarium load result |
+| `@morvillestudios/maverick` | [`0.8.1`](../package.json) | Exact published version, npm record and base-only consumer test |
+| `@morvillestudios/maverick-render3d` | [`0.1.0-alpha.7`](../packages/render3d/package.json) | Exact published version, npm record, compatible base version and Avatarium load result |
 
-[MAV-112](engineering/tasks/MAV-112.md) covers both package migrations, GitHub Actions verification and protected publishing. The owner manages the npm account and organization. These versions identify local manifests only. Choose release versions during release preparation. Test packed consumers before publishing and repeat from the registry afterward. Record the source revision, package names, exact versions, integrity values, verification commands and results together.
+[MAV-112](engineering/tasks/MAV-112.md) covers both package migrations, GitHub Actions verification and protected publishing. The owner manages the npm account and organization. These versions identify local manifests only. Test packed consumers before publishing and repeat from the registry afterward. Record the source revision, package names, exact versions, integrity values, verification commands and results together.
 
 **Acceptance.** Start from a clean Avatarium checkout on a machine or isolated runner with no sibling Maverick repository, no local dependency paths or links and no `MAVERICK_ROOT`. Install the exact published versions from npm. Check the lockfile and resolved module locations, launch Avatarium and render an existing actor through the pinned renderer. Record the checkout revision and load evidence. A base-only release or local archive test leaves this step open. Cinemo will use the same registry and version-pinning process.
 

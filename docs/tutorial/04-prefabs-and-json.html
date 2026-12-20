@@ -95,7 +95,7 @@
 
       <h2>1. Reusable Prefabs (<code>PrefabRegistry</code>)</h2>
       <p>A <strong>prefab</strong> is a cookie cutter: you write the recipe for a guard or coin once, register it under a name like <code>'npc'</code>, and stamp out as many copies as you want.</p>
-      <pre><code>import { PrefabRegistry } from 'maverick';
+      <pre><code>import { PrefabRegistry } from '@morvillestudios/maverick';
 
 const prefabs = new PrefabRegistry();
 prefabs.register('npc', (logger, config, state) =&gt; new NpcElement(logger, config, state));
@@ -115,7 +115,7 @@ const guard = prefabs.create('npc', this.Logger, { name: 'guard_1', pos: { x: 10
 
       <h2>2. Saving &amp; Rebuilding Levels (<code>SceneSerializer</code>)</h2>
       <p><strong>Serialization</strong> turns live game objects into plain JSON text so you can save levels or edit them visually. <code>SceneSerializer.deserialize()</code> reads that JSON and uses your <code>PrefabRegistry</code> to rebuild every object in its exact spot.</p>
-      <pre><code>import { SceneSerializer } from 'maverick';
+      <pre><code>import { SceneSerializer } from '@morvillestudios/maverick';
 
 const json = SceneSerializer.serialize(townScene);
 const restored = SceneSerializer.deserialize(json, this.Logger, prefabs);</code></pre>

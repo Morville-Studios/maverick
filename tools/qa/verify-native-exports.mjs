@@ -45,7 +45,7 @@ function mount(zip,prefix,routes){
 
 const fixture=`
 import {MyGame} from './game/MyGame'
-import {Lighting2D,ParticleEmitter} from 'maverick'
+import {Lighting2D,ParticleEmitter} from '@morvillestudios/maverick'
 const game=new MyGame()
 const lights=new Lighting2D({ambientAlpha:.65,ambientColor:'#050814'})
 lights.addLight({id:'red',x:164,y:150,radius:110,color:'#ff6600',intensity:.8})
@@ -135,9 +135,7 @@ export async function verifyExports({root,out,open,evaluate,send,routes,results,
       fs.writeFileSync(file,bytes)
     }
     for(const name of project.directories)fs.mkdirSync(path.join(dir,name),{recursive:true})
-    fs.mkdirSync(path.join(dir,'vendor'))
-    for(const archive of archives)fs.copyFileSync(archive,path.join(dir,'vendor',path.basename(archive)))
-    npm(dir,'install','--no-audit','--no-fund','--ignore-scripts')
+    npm(dir,'install','--save-dev',...archives,'--no-audit','--no-fund','--ignore-scripts')
     fs.writeFileSync(path.join(dir,'src/main.ts'),fixture)
     const game=path.join(dir,'src/game/MyGame.ts')
     const classic=renderWizardProject(manifest,options)

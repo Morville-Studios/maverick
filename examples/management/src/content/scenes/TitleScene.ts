@@ -1,4 +1,4 @@
-import { Scene, type Game, type GameLog } from 'maverick';
+import { Scene, type Game, type GameLog } from '@morvillestudios/maverick';
 import type { MyGame } from '../../game/MyGame';
 
 export class TitleScene extends Scene {

@@ -28,7 +28,7 @@ const server = http.createServer((request, response) => {
   response.writeHead(200, { 'content-type': pathname === '/' ? 'text/html' : pathname.endsWith('.glb') ? 'model/gltf-binary' : 'text/javascript' });
   if(pathname==='/'&&/^\/\?(bench|profile)=/.test(request.url)){
     const html=fs.readFileSync(file,'utf8').replace('<script type="module" src="/office.mjs"></script>',
-      request.url.includes('profile=')?'':'<script type="module">import "/engine.js";import "@maverick/render3d";</script>');
+      request.url.includes('profile=')?'':'<script type="module">import "/engine.js";import "@morvillestudios/maverick-render3d";</script>');
     response.end(html);
   }else fs.createReadStream(file).pipe(response);
 });

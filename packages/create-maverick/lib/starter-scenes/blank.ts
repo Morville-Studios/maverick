@@ -1,4 +1,4 @@
-import { Scene, type Game, type GameLog } from 'maverick';
+import { Scene, type Game, type GameLog } from '@morvillestudios/maverick';
 
 /** Empty managed scene. Add objects and rules with Maverick's editors. */
 export class StarterScene extends Scene {

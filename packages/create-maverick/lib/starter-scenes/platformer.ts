@@ -1,4 +1,4 @@
-import { Scene, type Game, type GameLog } from 'maverick';
+import { Scene, type Game, type GameLog } from '@morvillestudios/maverick';
 
 /** A small playable movement sketch to replace with authored sprites and collision. */
 export class StarterScene extends Scene {

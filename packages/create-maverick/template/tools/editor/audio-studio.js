@@ -1,6 +1,6 @@
 import { openAudioProject, readManagedSound, createSoundSaveBundle, checkPcmWav } from './audio-project.mjs';
 import { saveIdeOrExport, showIdeGates } from './ide-service.mjs';
-import { SoundMixer } from 'maverick';
+import { SoundMixer } from '@morvillestudios/maverick';
 
 const $ = id => document.getElementById(id);
 let project = null, cue = null, file = null, dirty = false, objectUrl = null;

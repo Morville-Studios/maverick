@@ -1,5 +1,5 @@
 import { openManagedProject } from './managed-project.mjs';
-import { validateVisualBehavior } from 'maverick';
+import { validateVisualBehavior } from '@morvillestudios/maverick';
 
 const ROOT = 'src/content/behaviors/';
 const ID = /^[a-z][a-z0-9-]*$/;

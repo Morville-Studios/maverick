@@ -1,4 +1,4 @@
-import { ManagedTileMap } from 'maverick';
+import { ManagedTileMap } from '@morvillestudios/maverick';
 import { openMapProject, readManagedMap, createMapSaveBundle, selectSceneMapBundle, deleteManagedMapBundle, stampSceneObject, createStampedSceneBundle } from './map-project.mjs';
 import { readSpriteSheet } from './sprite-project.mjs';
 import { readManagedScene, readManagedObjectDefinition } from './managed-project.mjs';
