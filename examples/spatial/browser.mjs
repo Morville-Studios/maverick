@@ -9,7 +9,9 @@ import {preview} from 'vite'
 import {output} from './build.mjs'
 
 const tls=process.env.TOWN_CERT && {cert:fs.readFileSync(process.env.TOWN_CERT),key:fs.readFileSync(process.env.TOWN_KEY)}
-const server=await preview({configFile:false,root:path.dirname(output),build:{outDir:output},preview:{host:'127.0.0.1',port:0,https:tls}})
+const portal=process.argv.includes('--portal')
+fs.mkdirSync(output,{recursive:true})
+const server=await preview({configFile:false,root:path.dirname(output),build:{outDir:portal?path.resolve('docs/tutorial'):output},preview:{host:'127.0.0.1',port:0,https:tls}})
 const origin=(tls?'https':'http')+'://127.0.0.1:'+server.httpServer.address().port
 const profile=fs.mkdtempSync(path.join(os.tmpdir(),'square-'))
 const browser=spawn(process.env.EDGE||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
@@ -107,6 +109,15 @@ try {
   }
   if(process.argv.includes('--exports')){
     for(const name of ['circus','kungfu'])await visit(name,"document.querySelector('#game-root canvas')?.width>0")
+    await visit('office',"document.querySelector('#status')?.textContent.includes('gold marker')")
+  }
+  if(portal){
+    await send('Page.navigate',{url:origin+'/examples'})
+    await wait("document.querySelectorAll('article.showcase-card').length===5")
+    for(const [id,name] of [['office-3d','office'],['vr-town','town']]){
+      assert.equal(await run("document.querySelector('#"+id+" a').href"),origin+'/'+name+'/')
+      await wait("document.querySelector('#"+id+" img').naturalWidth>0")
+    }
     await visit('office',"document.querySelector('#status')?.textContent.includes('gold marker')")
   }
   if(process.argv.includes('--cinema')){

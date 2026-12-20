@@ -6,24 +6,6 @@ import { defineConfig } from 'vite';
 const repo = process.env.MAVERICK_ROOT ? path.resolve(process.env.MAVERICK_ROOT) : path.dirname(fileURLToPath(import.meta.url));
 const portal = path.join(repo, 'docs/tutorial');
 const renderer = path.join(repo, 'packages/render3d');
-const officeCard = `<article class="showcase-card" id="office-3d">
-  <a class="showcase-thumb" href="/office" aria-label="Try Maverick Office demo"><img src="./examples/office3d/preview.png" alt="Maverick Office — Avatarium characters in a furnished 3D office" /></a>
-  <div class="showcase-body"><h2>Maverick Office <span class="demo-badge">3D movement demo</span></h2>
-  <p class="demo-desc">Control one character while four colleagues walk independently. This local demo uses Maverick's game loop and 3D renderer.</p>
-  <div class="demo-tags"><span class="demo-tag">Game loop</span><span class="demo-tag">Avatarium</span><span class="demo-tag">3D renderer</span></div>
-  <div class="demo-actions"><a class="btn btn-primary" href="/office">Try It →</a></div></div></article>\n    `;
-
-const townCard = `<article class="showcase-card" id="vr-town">
-  <a class="showcase-thumb" href="/town/" aria-label="Preview VR Town Square"><img src="./examples/town-preview.png" alt="Three Avatarium walkers, a fountain and bright teleport rings" /></a>
-  <div class="showcase-body"><h2>VR Town Square <span class="demo-badge">VR headset</span></h2>
-  <p class="demo-desc">Visit a sunny plaza. Wave to three residents, teleport between blue rings and pick up a golden ball. Use a mouse or enter VR on a compatible headset.</p>
-  <div class="demo-tags"><span class="demo-tag">WebXR</span><span class="demo-tag">Desktop preview</span></div>
-  <div class="demo-actions"><a class="btn btn-primary" href="/town/">Try It →</a></div></div></article>\n    `;
-
-export function gallery(html) {
-  return html.replace('<article class="showcase-card" id="basic">', `${officeCard}${townCard}<article class="showcase-card" id="basic">`);
-}
-
 function localExamples() {
   const building=new Map()
 
@@ -48,16 +30,7 @@ function localExamples() {
         const pathname = new URL(request.url ?? '/', 'http://localhost').pathname;
         if (!['GET', 'HEAD'].includes(request.method ?? '')) return next();
         if (pathname === '/examples' || pathname === '/examples/') { response.writeHead(302, { Location: '/examples.html' }); response.end(); return; }
-        if (pathname === '/examples.html') {
-          try {
-            const html = await readFile(path.join(portal, 'examples.html'), 'utf8');
-            const page = gallery(html);
-            const transformed = await server.transformIndexHtml('/examples.html', page);
-            response.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-            response.end(request.method === 'HEAD' ? undefined : transformed);
-          } catch (error) { next(error); }
-          return;
-        }
+        if (pathname === '/office/') { response.writeHead(302, { Location: '/office' }); response.end(); return; }
         const demo = pathname.split('/')[1];
         const spatial = demo === 'town' || demo === 'cinema';
         if (spatial && pathname === '/'+demo) { response.writeHead(302, {Location:'/'+demo+'/'}); response.end(); return; }

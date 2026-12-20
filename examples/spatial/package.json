@@ -15,6 +15,8 @@
     "test:cinema": "cd ../.. && node examples/spatial/browser.mjs --cinema",
     "audit:exports": "cd ../.. && node --test examples/spatial/audit.test.mjs && node examples/spatial/audit.mjs --build-audit && node examples/spatial/browser.mjs --exports",
     "package:desktop": "cd ../.. && node tools/desktop/package.mjs",
+    "sync:portal": "cd ../.. && node examples/spatial/gallery.mjs --sync-portal",
+    "test:portal": "cd ../.. && node examples/spatial/browser.mjs --portal",
     "stage:gallery": "cd ../.. && node examples/spatial/gallery.mjs"
   }
 }

@@ -17,7 +17,7 @@ try {
     const response = await fetch(origin + route, { method: 'HEAD' }); assert.equal(response.status, 200, `${route}: ${response.status}`);
   }
   const examples = await (await fetch(origin + '/examples')).text();
-  assert.match(examples, /Maverick Office/); assert.match(examples, /href="\/office"/);
+  assert.match(examples, /Maverick Office/); assert.match(examples, /href="\.\/office\/"/);
   assert.match(examples, /id="vr-town"/);
   assert.equal((await fetch(origin + '/town/')).status, 200);
   assert.equal((await fetch(origin + '/cinema/')).status, 200);
@@ -35,7 +35,7 @@ try {
   await send('Runtime.enable'); await send('Page.enable');
   await send('Page.navigate', { url: origin + '/examples' });
   for (let i = 0; i < 100 && !await evaluate('!!document.querySelector("#office-3d a")'); i++) await new Promise(resolve => setTimeout(resolve, 50));
-  assert.equal(await evaluate('document.querySelector("#office-3d a")?.getAttribute("href")'), '/office');
+  assert.equal(await evaluate('document.querySelector("#office-3d a")?.getAttribute("href")'), './office/');
   await evaluate('document.querySelector("#office-3d a").click()');
   for (let i = 0; i < 200 && !String(await evaluate('document.getElementById("status")?.textContent ?? ""')).includes('gold marker'); i++) await new Promise(resolve => setTimeout(resolve, 100));
   assert.match(await evaluate('document.getElementById("status")?.textContent ?? ""'), /gold marker/);

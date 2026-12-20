@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Maverick Office · 3D demo</title>
+  <style>*{box-sizing:border-box}body{color:#edf5f3;background:#0d1720;margin:0;font:16px/1.5 system-ui,sans-serif}.shell{width:min(1100px,96vw);margin:0 auto;padding:22px 0 30px}header{flex-wrap:wrap;justify-content:space-between;align-items:baseline;gap:12px;display:flex}h1{letter-spacing:-.03em;margin:0;font-size:clamp(1.4rem,3vw,2rem)}header span{color:#8ba6a6;font-size:.86rem}main{aspect-ratio:3/2;background:#172738;border:1px solid #41535f;border-radius:14px;margin-top:14px;position:relative;overflow:hidden}main canvas{width:100%;height:100%;position:absolute;inset:0}#hud{outline-offset:-4px;background:0 0}footer{flex-wrap:wrap;justify-content:space-between;align-items:center;gap:18px;display:flex}#status{color:#b8cecb;margin:14px 0}.controls{grid-template-columns:repeat(3,42px);gap:4px;display:grid}.controls button{color:#ebfffa;touch-action:none;background:#203a3b;border:1px solid #5b8580;border-radius:6px;min-height:38px;font-size:1.1rem}.controls button:active{background:#487e73}.up{grid-column:2}.left{grid-column:1}a{color:#a0e6d3}</style>
+  <script type="module" crossorigin src="./assets/index-b_oVl95Z.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/PropertyBinding-CJ12tAYg.js">
+  <link rel="modulepreload" crossorigin href="./assets/DirectionalLight-BSYDJA8_.js">
+  <link rel="modulepreload" crossorigin href="./assets/SkeletonHelper-COomamLi.js">
+</head>
+<body>
+  <div class="shell">
+    <header><h1>Maverick Office</h1><span>A small 3D movement demo</span></header>
+    <main>
+      <canvas id="hud" tabindex="0" aria-label="Office controls. Enter opens dialogue, Escape pauses. Use arrow keys or WASD to move, Shift to run, Space to jump, mouse wheel to zoom and right mouse drag to rotate the camera."></canvas>
+    </main>
+    <footer>
+      <p id="status" role="status">Starting office…</p>
+      <div class="controls" aria-label="Movement controls">
+        <button class="up" data-direction="up" aria-label="Move up">↑</button>
+        <button class="left" data-direction="left" aria-label="Move left">←</button>
+        <button data-direction="down" aria-label="Move down">↓</button>
+        <button data-direction="right" aria-label="Move right">→</button>
+      </div>
+    </footer>
+  </div>
+  
+</body>
+</html>

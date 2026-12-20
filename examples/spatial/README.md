@@ -27,13 +27,14 @@ Install the Circus and Kungfu example dependencies and build the root engine for
 ```sh
 npm --prefix examples/spatial run test:town
 npm --prefix examples/spatial run audit:exports
-npm --prefix examples/spatial run stage:gallery
+npm --prefix examples/spatial run sync:portal
+npm --prefix examples/spatial run test:portal
 npm --prefix examples/spatial run build:cinema
 npm --prefix examples/spatial run test:cinema
 npm --prefix examples/spatial run package:desktop -- town
 ```
 
-The audit rebuilds four games and records output paths, SHA-256, module IDs and observed startup requests in .artifacts/spatial/inventory.json. It scans lazy chunks too. The request trace covers exercised paths only. Rebuild the audit before staging or packaging changed content. The staging command prints a new .artifacts/gallery-* directory to overlay on the existing tutorial site at its domain root. Preserve the site's /examples to examples.html routing, existing Basic demo, previews and shared styles. Review asset redistribution rights before hosting. No deployment occurs.
+The audit rebuilds four games and records output paths, SHA-256, module IDs and observed startup requests in .artifacts/spatial/inventory.json. It scans lazy chunks too. The request trace covers exercised paths only. Rebuild the audit before staging or packaging changed content. Cloudflare Pages serves docs/tutorial. The gallery cards live in examples.html. After changing either 3D demo, run the export audit and sync:portal, then include both docs/tutorial/office/ and docs/tutorial/town/ in the portal commit. The test:portal command serves the static files without the dev plugin and checks both playable scenes. For a separate preview, stage:gallery prints a new .artifacts/gallery-* directory to overlay on the existing tutorial site at its domain root. Preserve the site's /examples to examples.html routing, existing Basic demo, previews and shared styles. Review asset redistribution rights before hosting. No deployment occurs.
 
 The Windows x64 wrapper requires Go to build and Edge on the target. Choose circus, kungfu, office or town. It serves the embedded audited files on loopback ports 49370–49373 and uses a separate profile per game. The Windows build runs --probe automatically. Append the real Steam app and depot IDs as two decimal arguments for a [SteamPipe](https://partner.steamgames.com/doc/sdk/uploading) preview VDF alongside content/. The generator never invokes SteamCMD. Signing, Steam client launch and depot verification require the release environment.
 

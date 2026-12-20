@@ -2,14 +2,14 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import {createHash} from 'node:crypto'
-import {gallery} from '../../vite.config.mjs'
 import {output} from './build.mjs'
 
-// Produce a static overlay for the existing portal. Never edit hosted files.
-const dest=fs.mkdtempSync(path.join(output,'../gallery-'))
+// By default stage a separate overlay. Explicit sync copies only audited 3D exports.
+const sync=process.argv.includes('--sync-portal')
+const dest=sync?path.resolve('docs/tutorial'):fs.mkdtempSync(path.join(output,'../gallery-'))
 const inventory=JSON.parse(fs.readFileSync(path.join(output,'inventory.json')))
 const portal=path.resolve('docs/tutorial')
-for(const name of ['town','office','circus','kungfu']){
+for(const name of (sync?['town','office']:['town','office','circus','kungfu'])){
   const {files,requests}=inventory[name]
   assert.ok(requests?.includes('index.html'),'Run the browser export audit first')
   for(const {file,sha256} of files){
@@ -21,12 +21,15 @@ for(const name of ['town','office','circus','kungfu']){
     fs.writeFileSync(target,data)
   }
 }
-for(const file of ['town-preview.png','office3d/preview.png']){
-  const target=path.join(dest,'examples',file)
-  fs.mkdirSync(path.dirname(target),{recursive:true})
-  fs.copyFileSync(path.join(portal,'examples',file),target)
+if(sync)console.log('Updated portal demos',dest)
+else {
+  for(const file of ['town-preview.png','office3d/preview.png']){
+    const target=path.join(dest,'examples',file)
+    fs.mkdirSync(path.dirname(target),{recursive:true})
+    fs.copyFileSync(path.join(portal,'examples',file),target)
+  }
+  const page=fs.readFileSync(path.join(portal,'examples.html'),'utf8')
+  assert.equal(page.match(/<article class="showcase-card"/g)?.length,5)
+  fs.writeFileSync(path.join(dest,'examples.html'),page)
+  console.log('Portal overlay',dest)
 }
-const page=gallery(fs.readFileSync(path.join(portal,'examples.html'),'utf8')).replaceAll('href="/office"','href="/office/"')
-assert.equal(page.match(/<article class="showcase-card"/g)?.length,5)
-fs.writeFileSync(path.join(dest,'examples.html'),page)
-console.log('Portal overlay',dest)
