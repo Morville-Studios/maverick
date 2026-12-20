@@ -9,7 +9,7 @@
     "dev": "vite --config vite.config.mjs",
     "pack:native": "npm run build && npm run build --prefix packages/render3d && node tools/qa/pack-native.mjs",
     "pretest": "npm run build && node tools/qa/prepare-circus-test.mjs",
-    "test": "tsc -p tsconfig.test.json && tsc -p examples/circus/tsconfig.test.json && tsc -p examples/kungfu/tsconfig.test.json && node tools/qa/run-node-tests.mjs .tmp-test/test/*.test.js && node tools/qa/run-node-tests.mjs --experimental-default-type=module examples/circus/test/*.test.mjs examples/kungfu/test/*.test.mjs && node tools/qa/run-node-tests.mjs packages/create-maverick/test/*.test.cjs tools/editor/test/*.test.mjs",
+    "test": "tsc -p tsconfig.test.json && tsc -p examples/circus/tsconfig.test.json && tsc -p examples/kungfu/tsconfig.test.json && node tools/qa/run-node-tests.mjs .tmp-test/test/*.test.js && node tools/qa/run-node-tests.mjs examples/circus/test/*.test.mjs examples/kungfu/test/*.test.mjs && node tools/qa/run-node-tests.mjs packages/create-maverick/test/*.test.cjs tools/editor/test/*.test.mjs",
     "test:coverage": "tsc -p tsconfig.test.json && node tools/qa/run-node-tests.mjs --experimental-test-coverage .tmp-test/test/*.test.js",
     "typecheck": "tsc --noEmit --emitDeclarationOnly false",
     "audit:licenses": "node tools/qa/dependency-licenses.mjs",

@@ -11,7 +11,7 @@
     "apply:project": "node tools/project.cjs apply",
     "recover:project": "node tools/project.cjs recover",
     "build": "npm run check:project && tsc --noEmit && vite build --base=./",
-    "test": "tsc -p ../../tsconfig.test.json && tsc -p tsconfig.test.json && node --experimental-default-type=module --test test/*.test.mjs",
+    "test": "tsc -p ../../tsconfig.test.json && tsc -p tsconfig.test.json && node --test test/*.test.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
