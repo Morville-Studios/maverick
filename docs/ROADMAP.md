@@ -45,7 +45,7 @@ Record a separate on-device result for each row. Include build URL and revision,
 
 | Reference headset | Browser | Controllers and comfort | Hands | Frame pacing |
 | --- | --- | --- | --- | --- |
-| Original PICO 4 | PICO Browser | Untested | Untested | Untested |
+| Original PICO 4 | PICO Browser (target, actual browser unconfirmed) | Black screen on Enter VR reported on original build. [Retest pending](engineering/tasks/MAV-113.md#pico-4-retest). | Blocked | Blocked |
 | Quest 3 | Meta Quest Browser | Untested | Untested | Untested |
 
 **Performance acceptance.** Compare frame times with the active headset refresh budget. Record spikes during head turns, NPC movement, selection and teleporting. If needed, try lower render scale and simpler shadows, rerun the same interactions and record the chosen settings. Check that labels, pointers, selection feedback, teleport targets and the exit remain easy to see.

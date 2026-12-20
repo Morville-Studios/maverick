@@ -15,10 +15,10 @@ Open [Examples](http://127.0.0.1:5173/examples) and choose **VR Town Square**, o
 
 Serve only the Town build with `npm --prefix examples/spatial run preview:town`. Set TOWN_CERT and TOWN_KEY to PEM file paths and TOWN_HOST to the LAN IP covered by the certificate. Use a certificate trusted by the headset. Open https://HOST:4173/ on the headset. The default binding is loopback. For static hosting serve the contents of .artifacts/spatial/town/ under /town/ with HTTPS, a trailing slash and GLB downloads enabled.
 
-1. Fit and center the headset, adjust lens spacing on the device and recenter. Select a quality level before **Enter VR**. Full uses directional shadows. Balanced and Light retain ground markers and reduce resolution.
+1. Fit and center the headset, adjust lens spacing on the device and recenter. Start with Light (65%) before **Enter VR**. If the session returns to preview, record the displayed error. Full uses directional shadows. Balanced and Light retain ground markers and reduce resolution.
 2. Walkers should move independently. Point either controller at a walker and press the trigger. Check the wave, each blue destination, ball pickup and release, stick snap turns, turn panels and EXIT. Repeat after losing tracking and reconnecting.
 3. Where available check visible joints, pointing, pinch, release and returning to controllers. Record missing hand input separately. No device-name gate is used.
-4. Exit and use **VR controls & fit → Save frame timings**. Each session records scale, shadows, input and frame intervals grouped by action and refresh rate. A spike exceeds 110% of the reported interval. Zero Hz indicates unavailable timing budget. Compare max interval and spike counts, repeat at lower scale, and check readability. Record device and browser versions, URL and build revision in [the device matrix](../../docs/ROADMAP.md#2-ship-vr-town-square-as-demo-5).
+4. Exit and use **VR controls & fit → Save frame timings**. Each session records framebuffer dimensions, drawn frame count, any startup error, scale, shadows, input and frame intervals grouped by action and refresh rate. A spike exceeds 110% of the reported interval. Zero Hz indicates unavailable timing budget. Compare max interval and spike counts, repeat at lower scale, and check readability. Record device and browser versions, URL and build revision in [the device matrix](../../docs/ROADMAP.md#2-ship-vr-town-square-as-demo-5).
 
 ## Verification and packaging
 

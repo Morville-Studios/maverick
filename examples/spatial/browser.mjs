@@ -1,3 +1,4 @@
+import {emulateHeadset} from './headset.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
 import os from 'node:os'
@@ -54,6 +55,8 @@ try {
     throw Error(condition+' '+await run("document.body.innerText.slice(0,300)"))
   }
   for(const domain of ['Page','Network','Runtime'])await send(domain+'.enable')
+  const stereo=process.argv.includes('--stereo')
+  if(stereo)await send('Page.addScriptToEvaluateOnNewDocument',{source:'('+emulateHeadset.toString()+')()'})
   if(tls)await send('Security.setIgnoreCertificateErrors',{ignore:true})
   console.log((await send('Browser.getVersion')).product,origin)
   await send('Emulation.setDeviceMetricsOverride',{width:1120,height:720,deviceScaleFactor:1,mobile:false})
@@ -129,6 +132,17 @@ try {
   if(!process.argv.includes('--cinema')){
   await visit('town',"Number(document.querySelector('canvas')?.dataset.draws)>0")
   assert(await run('isSecureContext'))
+  if(stereo){
+    await wait("!document.getElementById('enter').disabled")
+    await run("document.getElementById('enter').click()")
+    await wait('!!window.stereo?.eyes')
+    const result=await run('stereo')
+    console.log(result)
+    assert.equal(result.error,0)
+    assert.ok(result.eyes.every(colors=>colors>100))
+    await run("document.getElementById('enter').click()")
+    await wait("document.getElementById('enter').textContent==='Enter VR'")
+  }
   const clip={x:0,y:66,width:1120,height:526,scale:.65}
   fs.writeFileSync(path.join(output,'gallery.png'),Buffer.from((await send('Page.captureScreenshot',{clip})).data,'base64'))
   const fire=async(i,down=true)=>run(`(()=>{
@@ -149,5 +163,11 @@ try {
   assert.match(await fire(2,false),/Moved/)
   await wait("document.querySelector('canvas').dataset.pad==='1'")
   console.log('Desktop wave, pickup, release and teleport passed')
+  if(stereo){
+    await run("stereo.stall=true;document.getElementById('enter').click()")
+    await wait("document.getElementById('note').textContent.includes('No tracked frame') && !document.getElementById('enter').disabled")
+    assert.deepEqual(errors,[])
+    console.log('Missing XR frames returned to desktop with a diagnostic')
+  }
   }
 }finally{ws?.close();browser.kill();await server.close()}

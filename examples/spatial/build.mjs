@@ -29,7 +29,7 @@ export async function bundle(name = 'town') {
       resolveId(id, importer) {
         if(id==='/graphics.js')return normalizePath(path.join(dir,'graphics.js'))
         if(!xr && id.endsWith('/webxr/WebXRManager.js')) return normalizePath(path.join(dir,'flat-manager.js'))
-        if(!xr && id==='three' && !importer?.includes('@morvillestudios')) return normalizePath(path.join(dir,'node_modules/three/src/Three.js'))
+        if(id==='three' && !importer?.includes('@morvillestudios')) return normalizePath(path.join(dir,'node_modules/three/src/Three.js'))
         if(id==='@morvillestudios/maverick')return normalizePath(fileURLToPath(import.meta.resolve(id)))
         if(id==='@morvillestudios/maverick-render3d')return normalizePath(fileURLToPath(import.meta.resolve(id)))
         if (id === 'three' && importer?.replaceAll('\\','/').includes('/@morvillestudios/maverick-render3d/dist/'))

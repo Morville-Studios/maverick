@@ -3,6 +3,7 @@ import {createViewport} from '@morvillestudios/maverick-render3d'
 import {surface} from '../bridge.js'
 import {square,greet} from './square.js'
 import {advance,actor,createTown,pads,release,select,timing,turns} from './model.js'
+import {headset} from './headset.js'
 import {attachXR} from './xr.js'
 
 const $=id=>document.getElementById(id)
@@ -10,15 +11,17 @@ const canvas=document.querySelector('canvas'),note=$('note')
 const town=square(),state=createTown()
 const desktopTiming=timing(),sessions=[]
 let capture
+// Set context attributes before the viewport acquires this canvas.
+if(navigator.xr)canvas.getContext('webgl2',{xrCompatible:true,alpha:true,antialias:false})
 const view=createViewport(canvas), renderer=surface(canvas)
-const rig=new T.Group(), eye=new T.PerspectiveCamera(), ray=new T.Raycaster()
+const rig=new T.Group(), headsetView=headset(renderer,rig), ray=new T.Raycaster()
 const desktop={id:'mouse'},mouse=new T.Vector2()
 const live=new Map()
 let savedCamera,previous,angle=0,pitch=-.14,drag,ready=false,raf,scale=1
 town.root.add(rig)
-rig.add(eye)
+
 function layout(){
-  if(renderer.xr.isPresenting)return
+  if(active||!canvas.clientWidth||!canvas.clientHeight)return
   view.resize(canvas.clientWidth,canvas.clientHeight,Math.min(devicePixelRatio,1.6))
 }
 new ResizeObserver(layout).observe(canvas)
@@ -46,7 +49,7 @@ function hit(pointer) {
 }
 function press(pointer) {
   const action=hit(pointer)
-  if(action==='exit'){renderer.xr.getSession()?.end();return true}
+  if(action==='exit'){active?.end();return true}
   if(action==='left'||action==='right'){turn(action==='left'?1:-1);return true}
   if(!select(state,action,pointer))return false
   if(state.last==='teleport'){angle=0;pitch=-.14}
@@ -54,19 +57,20 @@ function press(pointer) {
   return true
 }
 const up=source=>release(state,source)
-const xr=attachXR({renderer,rig,town,press,up,turn,hit,live})
+const xr=attachXR({renderer:{xr:headsetView},rig,town,press,up,turn,hit,live})
 renderer.present=(scene,camera,draw)=>{
   if(town.root.parent!==scene)scene.add(town.root)
   savedCamera=camera
   const restore=greet(scene,current,state)
-  try{draw(renderer.xr.isPresenting?eye:camera)}finally{restore()}
+  try{if(active)headsetView.draw(draw);else draw(camera)}finally{restore()}
 }
 let current=[]
 function frame(ms) {
   if(!ready)return
   const elapsed=previous===undefined?0:ms-previous
   previous=ms
-  const session=renderer.xr.getSession()
+  const session=active
+  if(session&&view.status!=='ready')throw Error('Renderer '+view.status)
   const dt=Math.min(.08,Math.max(0,elapsed/1000))
   advance(state,dt)
   const [x,z]=pads[state.pad]
@@ -87,6 +91,7 @@ function frame(ms) {
   const stats=view.render({camera:{kind:'perspective',position,target,fov:1.15,near:.04,far:80},
     nodes:[],actors:current,sun:{position:[5,9,5],intensity:2.15,shadows:scale===1},ambient:1.65,background:0x8dd8f5})
   const moving=session && xr.turning
+  if(session && !stats.draws)throw Error('Empty headset frame')
   if(session && capture){
     for(const source of live.values())capture.input.add(source.handedness+' '+(source.hand?'hand':'controller'))
     capture.timing.add(state.last==='walk'&&moving?'head':state.last,elapsed,session.frameRate??0)
@@ -111,7 +116,7 @@ function cursor(e){
   mouse.set(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height)
 }
 canvas.onpointerdown=e=>{
-  if(!ready||renderer.xr.isPresenting)return
+  if(!ready||active)return
   canvas.setPointerCapture(e.pointerId)
   cursor(e)
   if(!press(desktop))drag=[e.clientX,e.clientY]
@@ -130,35 +135,71 @@ $('right').onclick=()=>turn(-1)
 $('report').onclick=()=>{
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([JSON.stringify({agent:navigator.userAgent,desktop:desktopTiming.report(),
-    sessions:sessions.map(({scale,input,timing})=>({scale,shadows:scale===1,input:[...input],frames:timing.report()}))},null,2)],{type:'application/json'}))
+    sessions:sessions.map(({scale,input,timing,size,drawn,error})=>({size,drawn,error,scale,shadows:scale===1,input:[...input],frames:timing.report()}))},null,2)],{type:'application/json'}))
   a.download='town-timings.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)
 }
 const enter=$('enter'),quality=$('quality')
 let active=null
-function resume(){
-  capture=null;active=null;previous=undefined;renderer.xr.setAnimationLoop(null);xr.reset()
-  renderer.xr.enabled=false;scale=1;quality.disabled=false;enter.disabled=false;enter.textContent='Enter VR'
+function resume(session){
+  if(session!==active)return
+  clearTimeout(capture?.timer)
+  const reason=capture?.error
+  headsetView.stop();xr.reset()
+  capture=null;active=null;previous=undefined
+  scale=1;quality.disabled=false;enter.disabled=false;enter.textContent='Enter VR'
+  note.textContent=reason?'VR stopped: '+reason:'Desktop preview'
   layout();cancelAnimationFrame(raf);raf=requestAnimationFrame(preview)
+}
+async function fail(session,error){
+  if(active!==session||capture.error)return
+  capture.error=error.message||String(error)
+  note.textContent='VR stopped: '+capture.error
+  try{await session.end()}catch(e){console.warn('VR exit',e)}finally{resume(session)}
 }
 enter.onclick=async()=>{
   if(active){await active.end();return}
   enter.disabled=true
+  let session
   try{
-    const session=await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor'],optionalFeatures:['hand-tracking']})
+    session=await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor'],optionalFeatures:['hand-tracking']})
     active=session
-    session.addEventListener('end',()=>queueMicrotask(resume),{once:true})
-    cancelAnimationFrame(raf);up(desktop);previous=undefined
-    renderer.xr.enabled=true;scale=Number(quality.value)
-    renderer.xr.setFramebufferScaleFactor(scale)
-    await renderer.xr.setSession(session)
-    if(active!==session)return
-    capture={scale,input:new Set(),timing:timing()}
+    session.addEventListener('end',()=>resume(session),{once:true})
+    cancelAnimationFrame(raf);up(desktop);previous=undefined;drag=null
+    quality.disabled=true;scale=Number(quality.value)
+    capture={scale,input:new Set(),timing:timing(),drawn:0}
     sessions.push(capture)
-    quality.disabled=true;enter.disabled=false;enter.textContent='Exit VR'
-    renderer.xr.setAnimationLoop(frame)
+    const guard=()=>{
+      clearTimeout(capture.timer)
+      if(session.visibilityState!=='hidden')
+        capture.timer=setTimeout(()=>fail(session,Error('No tracked frame received. Recenter and retry.')),10000)
+    }
+    guard()
+    session.addEventListener('visibilitychange',()=>{if(session===active)guard()})
+    const gl=renderer.getContext()
+    if(!gl.getContextAttributes()?.xrCompatible)await gl.makeXRCompatible()
+    const space=await session.requestReferenceSpace('local-floor')
+    if(active!==session)return
+    capture.size=headsetView.start(session,scale,space)
+    enter.disabled=false;enter.textContent='Exit VR'
+    function render(ms,xrFrame){
+      if(session!==active||capture.error)return
+      try{
+        if(headsetView.prepare(xrFrame,space)){
+          frame(ms)
+          if(!capture.drawn){
+            const code=gl.getError()
+            if(code)throw Error('WebGL error '+code)
+          }
+          capture.drawn++
+          clearTimeout(capture.timer)
+        }
+        session.requestAnimationFrame(render)
+      }catch(error){fail(session,error)}
+    }
+    session.requestAnimationFrame(render)
   }catch(error){
-    if(active)await active.end().catch(resume)
-    enter.disabled=false;note.textContent='VR unavailable: '+error.message
+    if(session)await fail(session,error)
+    else{enter.disabled=false;note.textContent='VR unavailable: '+error.message}
   }
 }
 async function init(){
