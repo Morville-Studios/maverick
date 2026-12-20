@@ -3,6 +3,7 @@ import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import os from 'node:os'
+import {setTimeout as sleep} from 'node:timers/promises'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -60,6 +61,33 @@ async function lookup({name,version}) {
   return response.json()
 }
 
+// npm can acknowledge a signed upload before its install metadata is visible.
+// Poll the same package index used for installs. Never retry the upload here.
+async function installMetadata({name,version}) {
+  const response = await fetch(registry+name.replace('/','%2f'), {
+    headers:{accept:'application/vnd.npm.install-v1+json','cache-control':'no-cache'},
+    signal:AbortSignal.timeout(20000)
+  })
+  if (response.status === 404) return null
+  if (!response.ok) throw Error('npm install metadata lookup failed: '+response.status)
+  return (await response.json()).versions[version]
+}
+
+export async function waitForRegistry(packages, {
+  findVersion = installMetadata, now = Date.now, pause = sleep, timeoutMs = 15*60*1000, log = console.log,
+} = {}) {
+  const deadline = now() + timeoutMs
+  for (;;) {
+    const pending = await missing(packages,findVersion)
+    if (!pending.length) return
+    const names = pending.map(p=>p.name+'@'+p.version).join(', ')
+    const remaining = deadline - now()
+    if (remaining <= 0) throw Error('npm processing timeout for '+names+'. Check registry integrity before retrying.')
+    log('Waiting for npm to make these versions installable: '+names)
+    await pause(Math.min(15000,remaining))
+  }
+}
+
 export function assertReleaseEvent(env) {
   assert.equal(env.GITHUB_REF,'refs/heads/master')
   assert.equal(env.GITHUB_REPOSITORY,'Morville-Studios/maverick')
@@ -77,12 +105,9 @@ if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   for (const pkg of pending) {
     npm('publish',path.join(destination,pkg.filename),'--access=public','--tag='+pkg.tag,...(process.env.REPOSITORY_VISIBILITY==='private'?[]:['--provenance']))
   }
-  for (let attempt=0; (await missing(packages)).length; attempt++) {
-    if (attempt>=12) throw Error('Registry propagation incomplete. Inspect both versions before retrying.')
-    await new Promise(resolve=>setTimeout(resolve,5000))
-  }
+  await waitForRegistry(packages)
   fs.writeFileSync(path.join(cwd,'package.json'),'{"private":true,"type":"module"}')
-  npm('install','--no-audit','--no-fund','--save-dev','--save-exact',...packages.map(p=>p.name+'@'+p.version))
+  npm('install','--prefer-online','--no-audit','--no-fund','--save-dev','--save-exact',...packages.map(p=>p.name+'@'+p.version))
   fs.copyFileSync(path.join(destination,'release.json'),path.join(cwd,'release.json'))
   fs.copyFileSync('tools/qa/check-npm-consumer.mjs',path.join(cwd,'check-npm-consumer.mjs'))
   execFileSync(process.execPath,['check-npm-consumer.mjs'],{cwd,stdio:'inherit'})

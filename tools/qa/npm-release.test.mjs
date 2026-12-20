@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import {execFileSync} from 'node:child_process'
-import {assertReleaseEvent, candidates, missing} from './npm-release.mjs'
+import {assertReleaseEvent, candidates, missing, waitForRegistry} from './npm-release.mjs'
 
 const pair = [{name:'engine',integrity:'one'}, {name:'renderer',integrity:'two'}]
 const record = ({integrity}) => ({dist:{integrity}})
@@ -80,4 +80,25 @@ test('pushes skip published versions even during development but block inconsist
   await assert.rejects(missing(pair,p=>p===pair[0]?changed():null,push),/Immutable version differs/)
   await assert.rejects(missing(pair,changed),/Immutable version differs/)
   await assert.rejects(missing(pair,()=>{throw Error('offline')},push),/offline/)
+})
+
+test('signed uploads may become installable separately after more than a minute', async () => {
+  let time = 0
+  const messages = []
+  await waitForRegistry(pair,{
+    now:()=>time, pause:async ms=>{time+=ms}, log:s=>messages.push(s),
+    findVersion:p=>time >= (p===pair[0]?90000:180000) ? record(p) : null,
+  })
+  assert.equal(time,180000)
+  assert.match(messages.at(-1),/renderer/)
+  assert.doesNotMatch(messages.at(-1),/engine/)
+})
+
+test('propagation wait is bounded and never retries conflicting bytes', async () => {
+  let time = 0
+  const clock = {now:()=>time,pause:async ms=>{time+=ms},timeoutMs:31000,log:()=>{}}
+  await assert.rejects(waitForRegistry(pair,{...clock,findVersion:()=>null}),/processing timeout/)
+  assert.equal(time,31000)
+  await assert.rejects(waitForRegistry(pair,{...clock,findVersion:()=>record(pair[0])}),/Immutable version differs/)
+  assert.equal(time,31000)
 })
