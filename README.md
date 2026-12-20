@@ -6,7 +6,7 @@
 
 It renders to an HTML `<canvas>` using an object-oriented `Game` and `GameElement` model without any UI framework dependency. The [feature inventory](docs/FEATURES.md) separates working behavior from partial APIs and planned capabilities.
 
-## Current capabilities (`v0.8.1`)
+## Current capabilities (`v0.8.2`)
 
 - **Core Runtime & Loop:** Subclass `Game`, mount to any `<canvas>` or container via `game.mount(...)`, and step deterministically with `game.step(dt)` or `requestAnimationFrame`.
 - **Scenes, Prefabs & Transitions:** `SceneManager` (`fade` / `wipe` / `iris` transitions), `PrefabRegistry`, and versioned `SceneSerializer`.
@@ -33,12 +33,12 @@ Open the local portal at <http://127.0.0.1:5173/> and its demos at <http://127.0
 
 ### Install in a bundled project
 
-After publication, use the exact release pins below. Before publication, use the [candidate archives](https://github.com/Morville-Studios/maverick/blob/master/docs/engineering/npm-release.md).
+Use the exact versions below once available on npm. To test a pending release, use the [candidate archives](https://github.com/Morville-Studios/maverick/blob/master/docs/engineering/npm-release.md).
 
 ```sh
-npm install --save-dev --save-exact @morvillestudios/maverick@0.8.1
+npm install --save-dev --save-exact @morvillestudios/maverick@0.8.2
 # Only when using the optional Three.js renderer
-npm install --save-dev --save-exact @morvillestudios/maverick-render3d@0.1.0-alpha.7
+npm install --save-dev --save-exact @morvillestudios/maverick-render3d@0.1.0-alpha.8
 ```
 
 The base supports ESM and CommonJS at both `@morvillestudios/maverick` and `@morvillestudios/maverick/dist`. The renderer is ESM only. Use runtime dependencies if your deployed app resolves these packages at runtime. Run `npm test` for the engine suite and `npm run verify:npm` to exercise both archives.

@@ -1,6 +1,6 @@
 # @morvillestudios/maverick-render3d
 
-Experimental ESM package, 0.1.0-alpha.7. Three.js 0.180.0 powers the WebGL2 adapter. A standalone consumer supplies a host element or dedicated canvas and a scene. The package starts no scheduler and imports no Maverick game or IDE code. The root 2D package remains separate.
+Experimental ESM package, 0.1.0-alpha.8. Three.js 0.180.0 powers the WebGL2 adapter. A standalone consumer supplies a host element or dedicated canvas and a scene. The package starts no scheduler and imports no Maverick game or IDE code. The root 2D package remains separate.
 
 ## Avatarium stage integration
 
@@ -146,7 +146,7 @@ For a world frame, append passes to `frame.overlays` in presentation order. Give
 
 ## Native 2D in alpha.6
 
-Choose Three.js in the wizard or pass --renderer three to the CLI. Both pin the engine and renderer as development dependencies. For a standalone viewport after publication, run npm install --save-dev --save-exact @morvillestudios/maverick-render3d@0.1.0-alpha.7.
+Choose Three.js in the wizard or pass --renderer three to the CLI. Both pin the engine and renderer as development dependencies. For a standalone viewport after publication, run npm install --save-dev --save-exact @morvillestudios/maverick-render3d@0.1.0-alpha.8.
 
 For a custom Game, import `createNative2D` from `@morvillestudios/maverick-render3d` and set `viewport: { width: 640, height: 360, renderer: 'external', native2D: createNative2D }`. This requires WebGL2. The adapter preserves drawing between frames like Canvas 2D. Use `Viewport.clear()` to paint the configured background, or leave unused pixels transparent. Resize and unmount through Game. Use only one of native2D and present2D.
 

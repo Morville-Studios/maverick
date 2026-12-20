@@ -38,12 +38,12 @@ export function verify(revision) {
   return manifest.packages
 }
 
-export async function missing(packages, lookup) {
+export async function missing(packages, findVersion = lookup) {
   const pending = []
   for (const pkg of packages) {
-    const existing = await lookup(pkg)
+    const existing = await findVersion(pkg)
     if (!existing) pending.push(pkg)
-    else assert.equal(existing.dist.integrity,pkg.integrity,'Immutable version differs: '+pkg.name)
+    else assert.equal(existing.dist.integrity,pkg.integrity,'Immutable version differs: '+pkg.name+'@'+pkg.version+'. Bump the version before publishing changed files.')
   }
   return pending
 }
@@ -61,13 +61,13 @@ if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   assert.equal(process.env.GITHUB_EVENT_NAME,'workflow_dispatch')
   assert.equal(process.env.GITHUB_REPOSITORY,'Morville-Studios/maverick')
   assert.equal(process.env.MAVERICK_RELEASE,'publish-both')
-  const pending = await missing(packages,lookup)
+  const pending = await missing(packages)
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(),'npm-registry-'))
   const npm = (...args) => execFileSync('npm',[...args,'--ignore-scripts','--registry='+registry],{cwd,stdio:'inherit'})
   for (const pkg of pending) {
     npm('publish',path.join(destination,pkg.filename),'--access=public','--tag='+pkg.tag,...(process.env.REPOSITORY_VISIBILITY==='private'?[]:['--provenance']))
   }
-  for (let attempt=0; (await missing(packages,lookup)).length; attempt++) {
+  for (let attempt=0; (await missing(packages)).length; attempt++) {
     if (attempt>=12) throw Error('Registry propagation incomplete. Inspect both versions before retrying.')
     await new Promise(resolve=>setTimeout(resolve,5000))
   }

@@ -1,11 +1,11 @@
 # Maverick npm release guide
 
-[MAV-112](tasks/MAV-112.md) prepares one tested pair per source revision. The owner authorizes publication separately. The first scoped versions advance the local patch and alpha numbers to distinguish the candidates from the earlier archives. The renderer keeps its experimental status.
+[MAV-112](tasks/MAV-112.md) prepares one tested pair per source revision. The owner authorizes publication separately. The follow-up increments the patch and alpha versions to validate both trusted publishers. Runtime APIs and dependencies are unchanged. The renderer keeps its experimental status.
 
 | Package | Candidate | npm tag | Public API |
 | --- | --- | --- | --- |
-| [@morvillestudios/maverick](https://www.npmjs.com/package/@morvillestudios/maverick) | 0.8.1 | latest | ESM and CommonJS, root and /dist, bundled declarations, zero runtime dependencies |
-| [@morvillestudios/maverick-render3d](https://www.npmjs.com/package/@morvillestudios/maverick-render3d) | 0.1.0-alpha.7 | next | ESM with declarations, Three.js 0.180.0, standalone or paired with the engine |
+| [@morvillestudios/maverick](https://www.npmjs.com/package/@morvillestudios/maverick) | 0.8.2 | latest | ESM and CommonJS, root and /dist, bundled declarations, zero runtime dependencies |
+| [@morvillestudios/maverick-render3d](https://www.npmjs.com/package/@morvillestudios/maverick-render3d) | 0.1.0-alpha.8 | next | ESM with declarations, Three.js 0.180.0, standalone or paired with the engine |
 
 Both use the repository MIT license. The renderer declares Three.js as a dependency. Retain applicable notices when bundling. Neither archive includes the IDE, demos, character assets, the private physics contract or the scaffolding CLI.
 
@@ -26,7 +26,7 @@ node tools/qa/sync-project-wizard-template.mjs --check
 npm run verify:npm
 ```
 
-The last command builds both packages, checks recovery, previews and packs each archive, and runs npm publish in dry-run mode. It checks file lists, licenses, package identities, SHA-512 values and dependency graphs. Two isolated wizard projects exercise types, imports and Vite builds. The 3D probe checks a rendered WebGL2 pixel. Review `.artifacts/npm/release.json` and both tarballs. A local working tree can contain changes beyond its recorded HEAD. Use the workflow artifacts for a release.
+The last command builds both packages, checks recovery, previews and packs each archive, and checks the registry before running npm publish in dry-run mode for unpublished versions. Already published versions must match the archive integrity. Ordinary CI uses `npm run verify:npm -- --local-only` to test packages independently of release eligibility. It checks file lists, licenses, package identities, SHA-512 values and dependency graphs. Two isolated wizard projects exercise types, imports and Vite builds. The 3D probe checks a rendered WebGL2 pixel. Review `.artifacts/npm/release.json` and both tarballs. A local working tree can contain changes beyond its recorded HEAD. Use the workflow artifacts for a release.
 
 ## Migrate a game or host
 
@@ -35,32 +35,25 @@ Replace imports of `maverick` and `maverick/dist` with the corresponding scoped 
 Before publication, install the appropriate downloaded archives from a directory containing both files. Omit the renderer for 2D. Keep this temporary file-based installation out of the final consumer lockfile.
 
 ```sh
-npm install -D ./morvillestudios-maverick-0.8.1.tgz ./morvillestudios-maverick-render3d-0.1.0-alpha.7.tgz
+npm install -D ./morvillestudios-maverick-0.8.2.tgz ./morvillestudios-maverick-render3d-0.1.0-alpha.8.tgz
 ```
 
 After publication, Avatarium and later Cinemo should use these exact pins for bundled builds. A standalone renderer host can install just the renderer. Use production dependencies for packages loaded at runtime.
 
 ```sh
-npm install --save-dev --save-exact @morvillestudios/maverick@0.8.1 @morvillestudios/maverick-render3d@0.1.0-alpha.7
+npm install --save-dev --save-exact @morvillestudios/maverick@0.8.2 @morvillestudios/maverick-render3d@0.1.0-alpha.8
 ```
 
 Commit the consumer manifest and regenerated lockfile together after verifying the integration. For subsequent releases, update package versions and locks, CLI and wizard pins, tests and documentation together. Regenerate manifests with `node tools/qa/sync-project-wizard-template.mjs --write`.
 
-## First publication and GitHub Actions
+## Validate both trusted publishers through GitHub Actions
 
-1. Confirm npm organization membership, permission to create public packages under `@morvillestudios`, access to both names and account 2FA. Verify the package names and repository ownership. A 404 alone does not establish rights.
-2. Configure the GitHub environment `npm-production` with required reviewers and a deployment branch restriction to protected `master`. Disable self-approval where available. Confirm those protections before enabling publication. The workflow references the environment. Repository administrators manage its rules.
-3. Run [Maverick npm pair](../../.github/workflows/publish-npm.yml) on master with the default **verify** choice. Both archives and the manifest are in the `npm-<commit>` artifact for 14 days. Review both before authorizing either. Ordinary CI has read-only repository access.
-4. If npm package settings are unavailable before first publication, bootstrap the missing names interactively only after explicit authorization. Download and extract the approved artifact, compare its manifest and SHA-512 values with the successful verification run, then use a maintainer account with 2FA in the extracted directory. Skip any version already present with identical integrity. Stop on a mismatch. This manual bootstrap does not carry GitHub provenance.
+The owner published 0.8.1 and 0.1.0-alpha.7 manually. Use [Maverick npm pair](../../.github/workflows/publish-npm.yml) for the follow-up. A manual npm upload would consume the versions without validating the GitHub connections.
 
-   ```sh
-   npm whoami --registry=https://registry.npmjs.org/
-   npm publish ./morvillestudios-maverick-0.8.1.tgz --access public --tag latest --ignore-scripts --registry=https://registry.npmjs.org/
-   npm publish ./morvillestudios-maverick-render3d-0.1.0-alpha.7.tgz --access public --tag next --ignore-scripts --registry=https://registry.npmjs.org/
-   ```
-
-5. For **each** package, configure [npm trusted publishing](https://docs.npmjs.com/trusted-publishers/) with GitHub Actions, organization `Morville-Studios`, repository `maverick`, workflow filename `publish-npm.yml`, environment `npm-production` and permission for direct npm publish. Use GitHub-hosted runners, Node 24 with npm 11.5.1 or newer. No long-lived npm token is required.
-6. For an authorized release select **publish-both** on master. Inspect that run's tested artifacts before approving the environment. Only the publish job receives OIDC permission. It verifies the manifest digest, source SHA, identities, tags, versions and archive hashes before checking both registry records. It publishes the verified files without rebuilding, requests provenance on public GitHub repositories and installs both exact registry versions in isolation. After manual bootstrap, run from the same revision to verify existing identical versions. Avoid a rebuild with different inputs.
+1. Check each package on npm. The GitHub Actions publisher should specify `Morville-Studios`, `maverick`, `publish-npm.yml`, `npm-production` and **Allow npm publish**. No long-lived token or separate dist-tag permission is needed. [npm requires a first successful trusted publication within two days](https://docs.npmjs.com/trusted-publishers/). Recreate an expired connection before dispatch.
+2. Push the reviewed changes to master and check CI. Use the [Actions workflow](https://github.com/Morville-Studios/maverick/actions/workflows/publish-npm.yml) on master. The default **verify** operation only tests and archives. For an authorized release, select **publish-both**. This runs the same checks before requesting approval.
+3. Review the commit, both file lists and SHA-512 values in the prepare job. The artifact `npm-<commit>` lasts 14 days. Check for engine 0.8.2 on `latest` and renderer 0.1.0-alpha.8 on `next`. The renderer’s existing `latest` tag stays on its previous version. Approve the `npm-production` deployment only for the reviewed pair.
+4. Only the protected publish job receives OIDC permission. It checks the manifest and archive hashes, publishes the tested tarballs with provenance and verifies exact versions, integrity and imports from npm. Confirm both package settings show validated publishers and record the run URL. Skipping an already published version does not exercise its publisher.
 
 ## Recovery and final acceptance
 

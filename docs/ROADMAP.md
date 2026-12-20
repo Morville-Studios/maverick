@@ -18,7 +18,7 @@ Status words refer to evidence, not intent: **implemented** requires working fun
 
 ## Delivery order
 
-**In flight — npm preparation.** The 3D and Avatarium changes landed on master at `731f866`. [Release instructions](engineering/npm-release.md) cover the paired candidates. Keep the delivery order sequential.
+**In flight — trusted publisher validation.** The 3D and Avatarium changes landed on master at `731f866`. [Release instructions](engineering/npm-release.md) cover the paired candidates. Keep the delivery order sequential.
 
 ### 1. Publish both npm packages
 
@@ -26,10 +26,10 @@ The current task is a tested, versioned npm release of **both** the base engine 
 
 | Approved npm name | Current local manifest | Release evidence to record |
 | --- | --- | --- |
-| `@morvillestudios/maverick` | [`0.8.1`](../package.json) | Exact published version, npm record and base-only consumer test |
-| `@morvillestudios/maverick-render3d` | [`0.1.0-alpha.7`](../packages/render3d/package.json) | Exact published version, npm record, compatible base version and Avatarium load result |
+| `@morvillestudios/maverick` | [`0.8.2`](../package.json) | Exact published version, npm record and base-only consumer test |
+| `@morvillestudios/maverick-render3d` | [`0.1.0-alpha.8`](../packages/render3d/package.json) | Exact published version, npm record, compatible base version and Avatarium load result |
 
-[MAV-112](engineering/tasks/MAV-112.md) covers both package migrations, GitHub Actions verification and protected publishing. The owner manages the npm account and organization. These versions identify local manifests only. Test packed consumers before publishing and repeat from the registry afterward. Record the source revision, package names, exact versions, integrity values, verification commands and results together.
+[MAV-112](engineering/tasks/MAV-112.md) covers both package migrations, GitHub Actions verification and protected publishing. The owner manages the npm account and organization. The initial pair shipped as 0.8.1 and 0.1.0-alpha.7. The table lists follow-up candidates. Avatarium still needs to adopt registry-based module routing. Test packed consumers before publishing and repeat from the registry afterward. Record the source revision, package names, exact versions, integrity values, verification commands and results together.
 
 **Acceptance.** Start from a clean Avatarium checkout on a machine or isolated runner with no sibling Maverick repository, no local dependency paths or links and no `MAVERICK_ROOT`. Install the exact published versions from npm. Check the lockfile and resolved module locations, launch Avatarium and render an existing actor through the pinned renderer. Record the checkout revision and load evidence. A base-only release or local archive test leaves this step open. Cinemo will use the same registry and version-pinning process.
 

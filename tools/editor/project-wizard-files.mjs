@@ -55,7 +55,7 @@ export function renderWizardProject(manifest, options) {
       const data = JSON.parse(content); data.projectId = projectId; content = json(data);
     } else if (relative === 'package.json') {
       const data = JSON.parse(content); data.name = projectName;
-      if (renderer === 'three') data.devDependencies['@morvillestudios/maverick-render3d'] = '0.1.0-alpha.7';
+      if (renderer === 'three') data.devDependencies['@morvillestudios/maverick-render3d'] = '0.1.0-alpha.8';
       data.scripts.build = requireReplacement(data.scripts.build, 'vite build --base=./', `vite build --base=${basePath}`, relative);
       content = json(data);
     } else if (relative === 'src/generated/registerProject.ts' && template === 'visual-game') {

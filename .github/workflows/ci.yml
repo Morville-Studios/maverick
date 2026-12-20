@@ -82,7 +82,8 @@ jobs:
       - name: Document actor fixture coverage
         run: echo 'Actor and office browser checks require locally generated Avatarium fixtures and are not covered by this job.'
       - run: npm ci --ignore-scripts
-      - run: npm run verify:npm
+      # PRs can change package contents before a release version is assigned.
+      - run: npm run verify:npm -- --local-only
   dependency-review:
     runs-on: ubuntu-latest
     steps:

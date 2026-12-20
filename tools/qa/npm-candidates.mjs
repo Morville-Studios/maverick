@@ -6,7 +6,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { build } from 'vite'
 import { renderWizardProject } from '../editor/project-wizard-files.mjs'
-import { candidates, destination, digest, read, verify } from './npm-release.mjs'
+import { candidates, destination, digest, missing, read, verify } from './npm-release.mjs'
 
 const root = process.cwd()
 const npm = (cwd, ...args) => execFileSync(process.execPath, [process.env.npm_execpath, ...args],
@@ -25,13 +25,22 @@ const packages = candidates.map(({directory, name, tag}) => {
   const allowed = name === base.name ? /^dist\/(?:esm\/index\.js|cjs\/index\.js|index\.d\.ts)$/ : /^dist\/[\w/-]+(?:\.d\.ts|\.js)$/
   for (const file of paths) assert.ok(['LICENSE','README.md','package.json'].includes(file) || allowed.test(file), file)
   for (const file of ['LICENSE','README.md','package.json','dist/index.d.ts']) assert.ok(paths.includes(file), file)
-  npm(destination, 'publish', filename, '--dry-run', '--ignore-scripts', '--access=public', '--tag', tag, '--loglevel=error')
   console.log(name, version, size, integrity)
   return {name, version, filename, tag, integrity, size, files: paths}
 })
 const revision = execFileSync('git', ['rev-parse','HEAD'], {encoding:'utf8'}).trim()
 fs.writeFileSync(path.join(destination,'release.json'), JSON.stringify({revision, packages}, null, 2)+'\n')
 verify(revision)
+
+// npm checks published versions even during --dry-run. Use the same integrity
+// rules as publication, before running any publish command for this pair.
+if (!process.argv.includes('--local-only')) {
+  const pending = await missing(packages)
+  for (const {filename, tag} of pending) {
+    npm(destination, 'publish', filename, '--dry-run', '--ignore-scripts', '--access=public', '--tag', tag, '--loglevel=error')
+  }
+  console.log('Publication dry runs:', pending.length, 'Already published with matching integrity:', packages.length - pending.length)
+}
 
 async function render(dir) {
   const entry = path.join(dir, 'probe.js')

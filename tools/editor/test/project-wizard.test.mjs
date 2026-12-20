@@ -147,7 +147,7 @@ test('Three.js wizard and CLI projects share the same entry and registry pins', 
     width:640, height:360, template:'isometric' });
   for (const file of result.files) assert.deepEqual(Buffer.from(file.bytes), fs.readFileSync(path.join(root,file.path)),file.path);
   const config = JSON.parse(fs.readFileSync(path.join(root,'package.json')));
-  assert.equal(config.devDependencies['@morvillestudios/maverick'], '0.8.1');
-  assert.equal(config.devDependencies['@morvillestudios/maverick-render3d'], '0.1.0-alpha.7');
+  assert.equal(config.devDependencies['@morvillestudios/maverick'], '0.8.2');
+  assert.equal(config.devDependencies['@morvillestudios/maverick-render3d'], '0.1.0-alpha.8');
   assert.match(fs.readFileSync(path.join(root,'src/game/MyGame.ts'),'utf8'),/native2D: createNative2D/);
 });
