@@ -112,6 +112,7 @@ export abstract class Game {
   private _state: { [key: string]: any };
   private _viewport: GameViewport;
   private _isPaused: boolean;
+  private _resetFrameTime = false;
   private _mountedCanvas: HTMLCanvasElement | null;
   private _ownsCanvas: boolean;
   private _cleanupListeners: Array<() => void>;
@@ -145,7 +146,7 @@ export abstract class Game {
     this._elements = new GameElementManager(this._logger);
     this._scenes = new SceneManager(this._logger);
     this._input = new InputManager();
-    this._ui = new UIManager(active => { this._input.setSuppressed(active); if (active) this._pressedKeys.clear(); });
+    this._ui = new UIManager(active => { this._input.setSuppressed(active || this._scenes.HasModal); if (active) this._pressedKeys.clear(); });
     this._timers = new TimerManager();
     this._tweens = new TweenManager();
     this._fonts = new GameFontManager(this._logger);
@@ -215,9 +216,9 @@ export abstract class Game {
     }
 
     this._mountedCanvas = canvas;
-    this._viewport.attachCanvas(canvas);
-    this.bindCanvasEvents(canvas);
     try {
+      this._viewport.attachCanvas(canvas);
+      this.bindCanvasEvents(canvas);
       this.start();
     } catch (error) {
       this._scenes.deactivateVisualBehaviors();
@@ -325,6 +326,7 @@ export abstract class Game {
     this._timers.clear();
     this._tweens.clear();
     this._scenes.deactivateVisualBehaviors();
+    this._scenes.clearClocks();
     if (stopAudio) {
       this._sounds.stopAll();
     }
@@ -397,7 +399,7 @@ export abstract class Game {
 
     this.onDraw(clampedDelta, perf);
 
-    if (this._viewport.Config.showPerfStats && this._viewport.Canvas) {
+    if ((this._viewport.ActiveRenderer !== 'external' || this._viewport.Config.present2D || this._viewport.NativeSurface) && this._viewport.Config.showPerfStats && this._viewport.Canvas) {
       this._viewport.drawText(
         `FPS: ${perf.fps} (${perf.frameCurrent}/${perf.frameMax})`,
         { x: 8, y: 8 },
@@ -405,7 +407,7 @@ export abstract class Game {
       );
     }
 
-    if (this._viewport.Config.showFocusIndicator !== false && this._viewport.Canvas) {
+    if ((this._viewport.ActiveRenderer !== 'external' || this._viewport.Config.present2D || this._viewport.NativeSurface) && this._viewport.Config.showFocusIndicator !== false && this._viewport.Canvas) {
       this.drawFocusIndicator();
     }
 
@@ -443,16 +445,30 @@ export abstract class Game {
   /** Action-mapped input manager (`bindAction`, `isActionJustPressed`, etc.). */
   get Input() { return this._input; }
 
+  /** @internal Combine stacked scene capture with managed widget capture. */
+  setSceneInputSuppressed(active: boolean) {
+    this._input.setSuppressed(active || this._ui.HasModal);
+    if (active) {
+      this._pressedKeys.clear();
+      this._ui.cancelPointer();
+    }
+  }
+
   private pollModalGamepad(): void {
     if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') return;
     const current = new Set<string>();
     for (const pad of Array.from(navigator.getGamepads() ?? [])) {
       if (!pad) continue;
-      for (const button of [0, 12, 13, 14, 15]) {
+      for (let button = 0; button < pad.buttons.length; button++) {
         const id = `${pad.index}:${button}`;
         if (!pad.buttons[button]?.pressed) continue;
         current.add(id);
-        if (this._ui.HasModal && !this._uiGamepadButtons.has(id)) {
+        if (this._uiGamepadButtons.has(id)) continue;
+        if (this._scenes.dispatchInput({ type: 'gamepad', button, index: pad.index })) {
+          this._input.captureGamepadButton(button, pad.index);
+          continue;
+        }
+        if (this._ui.HasModal && [0, 12, 13, 14, 15].includes(button)) {
           if (button === 12 || button === 13) this._ui.focusNext(button === 12);
           else this._ui.handleKeyDown(button === 0 ? 'Enter' : button === 14 ? 'ArrowLeft' : 'ArrowRight');
         }
@@ -514,6 +530,7 @@ export abstract class Game {
         this.Logger.info('Game is paused as it is not in focus');
       } else if (pausedByVisibility && !document.hidden && this._config.autoResumeOnFocus) {
         pausedByVisibility = false;
+        this._resetFrameTime = true;
         this._isPaused = false;
         this.Logger.info('Game resumed as tab returned to focus');
       }
@@ -563,10 +580,14 @@ export abstract class Game {
 
   private bindCanvasEvents(canvas: HTMLCanvasElement) {
     let suppressNextClick = false;
+    // A closing press and its matching release belong to the same interaction.
+    const capturedKeys = new Map<string, number>();
+    const capturedButtons = new Map<number, number>();
+    const capturedTouches = new Map<number, number>();
     let uiTouchId: number | null = null;
     const onClick = (e: MouseEvent) => {
       e.preventDefault();
-      if (suppressNextClick) { suppressNextClick = false; return; }
+      if (suppressNextClick || this._scenes.HasModal) { suppressNextClick = false; return; }
       const logical = this._viewport.clientToLogical(e.clientX, e.clientY);
       if (this._ui.handlePointerMove(logical.x, logical.y)) {
         return;
@@ -596,13 +617,14 @@ export abstract class Game {
       this._logger.debug('Canvas lost focus');
       this._pressedKeys.clear();
       this._input.clearAll();
+      capturedKeys.clear(); capturedButtons.clear(); capturedTouches.clear();
       this._ui.setFocus(null);
       this._state.isPlaying = false;
     };
 
     const onMouseMove = (e: MouseEvent) => {
       const logical = this._viewport.clientToLogical(e.clientX, e.clientY);
-      this._ui.handlePointerMove(logical.x, logical.y);
+      if (!this._scenes.dispatchInput(e)) this._ui.handlePointerMove(logical.x, logical.y);
     };
 
     const onMouseDown = (e: MouseEvent) => {
@@ -614,6 +636,8 @@ export abstract class Game {
       this._isFocused = true;
       void this._sounds.unlock();
       const ev = this.generateCanvasMouseEvent(e);
+      const owner = this._scenes.InputRevision;
+      if (this._scenes.dispatchInput(e)) { capturedButtons.set(e.button, owner); suppressNextClick = true; return; }
       if (this._ui.handlePointerDown(ev.x, ev.y)) {
         return;
       }
@@ -629,6 +653,10 @@ export abstract class Game {
       suppressNextClick ||= this._ui.HasModal;
       const ev = this.generateCanvasMouseEvent(e);
       this._input.setMouseButtonState(ev.button, false);
+      const owner = capturedButtons.get(e.button);
+      capturedButtons.delete(e.button);
+      if (owner !== undefined && owner !== this._scenes.InputRevision) return;
+      if (this._scenes.dispatchInput(e) || owner !== undefined) return;
       if (this._ui.handlePointerUp(ev.x, ev.y)) {
         return;
       }
@@ -640,6 +668,11 @@ export abstract class Game {
 
     const onKeyDown = (e: KeyboardEvent) => {
       void this._sounds.unlock();
+      const keyId = e.code || e.key;
+      if (capturedKeys.has(keyId) && e.repeat) { e.preventDefault(); return; }
+      if (this._scenes.HasModal) this._input.setKeyState(e.key, true);
+      const owner = this._scenes.InputRevision;
+      if (this._scenes.dispatchInput(e)) { capturedKeys.set(keyId, owner); e.preventDefault(); return; }
       if (this._ui.HasModal) {
         this._input.setKeyState(e.key, true);
         if (this._ui.handleKeyDown(e.key, e.shiftKey) && e.key === 'Tab') e.preventDefault();
@@ -668,12 +701,16 @@ export abstract class Game {
         this._input.setKeyState(lower, false);
         this._input.setKeyState(upper, false);
       }
-      if (!this._ui.HasModal && this.onKeyUp) {
+      const owner = capturedKeys.get(e.code || e.key);
+      const captured = capturedKeys.delete(e.code || e.key);
+      if (captured && owner !== this._scenes.InputRevision) return;
+      if (!this._scenes.dispatchInput(e) && !captured && !this._ui.HasModal && this.onKeyUp) {
         this.onKeyUp(this.generateKeyEvent(e));
       }
     };
 
     const onWindowKeyUp = (e: KeyboardEvent) => {
+      capturedKeys.delete(e.code || e.key);
       this._pressedKeys.delete(e.key);
       this._input.setKeyState(e.key, false);
       if (e.key.length === 1) {
@@ -693,6 +730,12 @@ export abstract class Game {
     }
 
     const onTouchStart = (e: TouchEvent) => {
+      const owner = this._scenes.InputRevision;
+      if (this._scenes.dispatchInput(e)) {
+        for (let i = 0; i < e.changedTouches.length; ++i) capturedTouches.set(e.changedTouches[i].identifier, owner);
+        e.preventDefault();
+        return;
+      }
       e.preventDefault();
       void this._sounds.unlock();
       for (let i = 0; i < e.changedTouches.length; i += 1) {
@@ -707,25 +750,36 @@ export abstract class Game {
       }
     };
 
+    const changedOwner = (e: TouchEvent) => {
+      for (let i = 0; i < e.changedTouches.length; ++i) {
+        const owner = capturedTouches.get(e.changedTouches[i].identifier);
+        if (owner !== undefined && owner !== this._scenes.InputRevision) return true;
+      }
+      return false;
+    };
     const onTouchMove = (e: TouchEvent) => {
+      if (changedOwner(e) || this._scenes.dispatchInput(e)) { e.preventDefault(); return; }
       e.preventDefault();
       for (let i = 0; i < e.changedTouches.length; i += 1) {
         const t = e.changedTouches[i];
         const logical = this._viewport.clientToLogical(t.clientX, t.clientY);
+        if (capturedTouches.has(t.identifier)) continue;
         if (t.identifier === uiTouchId) this._ui.handlePointerMove(logical.x, logical.y);
         else this._input.setTouchPoint(t.identifier, logical.x, logical.y, true);
       }
     };
 
     const onTouchEnd = (e: TouchEvent) => {
+      const captured = changedOwner(e) || this._scenes.dispatchInput(e);
       e.preventDefault();
       for (let i = 0; i < e.changedTouches.length; i += 1) {
         const t = e.changedTouches[i];
         const logical = this._viewport.clientToLogical(t.clientX, t.clientY);
+        capturedTouches.delete(t.identifier);
         this._input.setTouchPoint(t.identifier, logical.x, logical.y, false);
         if (t.identifier === uiTouchId) {
           uiTouchId = null;
-          if (e.type === 'touchcancel') this._ui.cancelPointer(); else this._ui.handlePointerUp(logical.x, logical.y);
+          if (captured || e.type === 'touchcancel') this._ui.cancelPointer(); else this._ui.handlePointerUp(logical.x, logical.y);
         }
       }
     };
@@ -831,7 +885,8 @@ export abstract class Game {
       }
       this._rafId = null;
       this._timeoutId = null;
-      const deltaSeconds = (now - previousTimestamp) / 1000;
+      const deltaSeconds = this._resetFrameTime ? 0 : (now - previousTimestamp) / 1000;
+      this._resetFrameTime = false;
       previousTimestamp = now;
       this.step(deltaSeconds);
 

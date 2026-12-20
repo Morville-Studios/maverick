@@ -2,9 +2,9 @@
 
 This records the [SPEC-MAVERICK-IDE](../SPEC-MAVERICK-IDE.md) acceptance checks. AC-1–AC-9 are **representative local pilots**, not completion of every creator workflow promised by that specification. The remaining feature work is listed below. Ekonomiya remains untouched until Maverick's tools are ready for adoption.
 
-## Full UAT readiness: No-go; feature work remains (2026-12-17)
+## Full UAT readiness: No-go; feature work remains
 
-The bullets below record what the representative pilots prove. They do not close the full IDE plan. The linked GitHub Actions Node 22 job also failed at `npm test` because the clean checkout lacked a built `dist` and an ignored Circus registration module. The test preparation now builds both and passes in a clean local copy; a new CI run is still needed.
+The bullets below record what the representative pilots prove. They do not close the full IDE plan. The earlier GitHub Actions failure was fixed and CI commands passed locally in isolated Node 20 and 22 Linux containers, including the browser smoke. A hosted run for the submitted revision remains to be recorded. This page covers IDE gates; the [product roadmap](../ROADMAP.md) adds unified rendering, 3D authoring and cross-product requirements.
 
 - **Sprite/animation and collision authoring:** directional clips, event windows and per-frame collision layer/mask pass checked browser save/reopen/play. Named object timelines now pass checked browser add/undo/redo/trace/save/reopen and a packed built game advances a track and dispatches a timed cue.
 - **Map authoring:** terrain rules, Tiled/LDtk import and supported tile-layer round trips pass browser paint/undo/redo/save/reopen, edited-source export, and the imported TMJ map in hosted Play. Map Studio also stamps an indexed scene object with preview undo/redo, checked save/reopen and hosted Play at its ground anchor. External features outside Maverick's tile subset remain in the supplied original file; changed geometry and raised elevation cannot be exported back.
@@ -16,7 +16,7 @@ The bullets below record what the representative pilots prove. They do not close
 
 | Deliverable | Current evidence | Completion gate |
 | --- | --- | --- |
-| Production UI and accessibility | UI Studio authors menus, widgets, anchors, dialogs and localization, and representative input flows pass browser pilots. Dynamic reflow, modal input policy and screen-reader semantics are explicitly still future work in [FEATURES.md](../FEATURES.md). | A Maverick-native multi-screen management UI demonstrates responsive layout, focus/modal behavior and accessible interaction across the agreed browser/input matrix. Decide whether canvas UI is sufficient or an official Maverick DOM adapter is needed before implementation. |
+| Production UI and accessibility | UI Studio authors menus, widgets, anchors, dialogs and localization, and representative input flows pass browser pilots. Manual reflow and modal input behavior exist in part; automatic responsive behavior, browser modal verification and screen-reader semantics remain open. | A Maverick-native multi-screen management UI demonstrates responsive layout, focus/modal behavior and accessible interaction across the agreed browser/input matrix. Decide whether canvas UI is sufficient or an official Maverick DOM adapter is needed before implementation. |
 | Full code and debugging workspace | Code Studio has source navigation, checked edits and diagnostics. Hosted Play has pause/step, collision and timing overlays and rule-level trace. Syntax highlighting/richer editing, breakpoints and extended profiling remain open in [FEATURES.md](../FEATURES.md). | A code-first developer can edit, navigate, debug and profile a complete representative game inside Maverick, with source-linked errors and repeatable Play/Stop. |
 | Ekonomiya-scale Maverick capability proof | Generic isometric elevation, footprints, interactions and saves pass focused pilots. The spec still calls for evaluating click-to-move, lighting authoring, multi-screen UI, five-slot save semantics and a connected world under Maverick contracts. | Build and author a Maverick-owned representative multi-map management game with those generic needs and verified UI, save, navigation and lifecycle behavior. This proof stays in Maverick; Ekonomiya migration and editor retirement come later. |
 
@@ -66,8 +66,8 @@ The implementation checklist and handover for these gaps is [MAV-073](tasks/MAV-
 
 ## Work order
 
-1. Implement responsive accessible Maverick-owned UI and modal behavior, then verify a multi-screen management UI.
+1. Finish responsive accessible Maverick-owned UI and verify modal behavior in a multi-screen management UI.
 2. Complete the code/debug workspace and a representative code-first authoring journey.
-3. Build the Maverick-native multi-map management pilot, run the remaining device/browser checks and rerun CI before full UAT.
+3. Build the Maverick-native multi-map management pilot and run the remaining device/browser checks. Coordinate with the unified rendering and full 3D tracks in the product roadmap before full-product UAT.
 
 The task ledger records implementation work. This page is the release-level status; it does not mark a gate complete from a unit test or a single tool preview.

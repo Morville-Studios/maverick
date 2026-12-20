@@ -1,10 +1,18 @@
 # @maverick/render3d
 
-Experimental private ESM package, 0.1.0-alpha.3. Three.js 0.180.0 powers the WebGL2 adapter. A standalone consumer supplies a dedicated canvas and a scene. The package starts no scheduler and imports no Maverick game or IDE code. The root 2D package remains separate.
+Experimental private ESM package, 0.1.0-alpha.6. Three.js 0.180.0 powers the WebGL2 adapter. A standalone consumer supplies a host element or dedicated canvas and a scene. The package starts no scheduler and imports no Maverick game or IDE code. The root 2D package remains separate.
+
+## Avatarium stage integration
+
+Use `mountViewport(host, { studio: true })` on a sized HTML element. The return value implements the existing viewport API and exposes its owned `canvas` for pointer controls and capture. The initial size uses the host client dimensions and window pixel ratio. Call `resize(cssWidth, cssHeight, devicePixelRatio)` on later changes. Zero size suspends rendering. After context restoration resubmit the current snapshot. The host owns playback, input listeners and resize observation. Remove those listeners and call `dispose()` on teardown. A second mount on a live host throws `surface-busy`. The existing `createViewport(canvas)` leaves canvas ownership with the caller.
+
+Supply one `live` skin or a `liveGroups` array in stable wardrobe order. Each group has shared parts, fit settings and materials. Its base palette defines joint count. Omit `instances` for the original single pose. An empty array draws no actors. Each instance supplies a column-major 16-float model matrix and a palette matching the base palette length, both Float32Array. Use rigid transforms or uniform scale and keep actor placement out of the joint palette. Use separate groups for different meshes, textures or outfits. Group diagnostic segments are already in world coordinates. Omit unused groups to release resources.
+
+Set the group style to `material` (default), `cel` or `clay` and optionally enable `grayscale`. These switches affect live meshes, including feathered hair, and leave the exported GLB and editor data intact. Instance rows use four texture pixels per matrix including the model matrix. Both actor count and row width must fit the device texture limit. Verify actual editor appearance and frame rate separately.
 
 ## Try the viewport
 
-Run the following from Maverick's root with Node 22. Build the root once for the optional Game demo. The standalone page needs only the renderer build.
+Run the following from Maverick's root with Node 20.19 or later on the Node 20 line, or Node 22.12 or later. Build the root once for the optional Game demo. The standalone page needs only the renderer build. The package's browser-test scripts enable Node 20's experimental WebSocket support when required.
 
 ```powershell
 npm run build
@@ -28,6 +36,8 @@ node server.mjs
 ```
 
 Open [both characters](http://127.0.0.1:8123/?cast=both) or [the game HUD](http://127.0.0.1:8123/?game&cast=both). Select a character, scrub the timeline, overlay the skeleton or inspect the rest pose. The slider interpolates between walk and run, matching stride phase across different clip durations. The slider preserves the current phase as cadence changes. The demo loops a ten-second timeline.
+
+For player-controlled movement and several independently animated characters, open [the office demo](http://127.0.0.1:8123/office). See [the example instructions](../../examples/office3d/README.md).
 
 ## Use from a separate application
 
@@ -73,6 +83,33 @@ async function preview(bytes: ArrayBuffer, signal: AbortSignal) {
 - **Cinemo** can request any frame in any order. Pass frame index times frame-rate denominator divided by numerator. Use pixel ratio 1 and the intended output size. The host must supply deterministic scene data. A sample draws synchronously to a canvas. Export, encoding and audio synchronization remain future work.
 - **Maverick** can create the view in onReady, advance simulation in onUpdate, submit one scene in onDraw and dispose in onDisengaged. See [demo.html](demo.html) for the complete two-canvas example. One clock drives the scene and 2D HUD. Give pointer input to one surface. Avoid sharing the WebGL2 canvas with GameViewport.
 
+## 3D character controller and animation
+
+`CharacterController3D` advances a bottom-centred upright character against host-provided world-space axis-aligned boxes. Call `step(dt, input, obstacles)` on the game's fixed update, with `dt` in seconds (at most 0.25); the returned state has position, heading, velocity, grounded, moving and running. The controller normalizes diagonal movement, sweeps against obstacles, slides along walls, applies gravity, and permits an edge-triggered jump only when grounded. Configure radius, height, walk/run speed, gravity and jump speed in the constructor. Supply updated obstacle boxes on each step for moving characters; the controller does not move those obstacles or resolve initial overlaps. Spawn outside colliders, and make the ground a box. This is an upright box controller, not a rigid-body solver: slopes, steps, pushing, rotating colliders and collision callbacks are not supported.
+
+`CharacterAnimator3D` maps grounded/moving/running state to supplied idle, walk, run and jump clip names. Its host-clocked `step(dt, state)` returns weighted `motions` for an actor. Interrupted transitions retain the current weights; jump is sampled once and clamps. The renderer also retains its existing `motion`/`blend` API, and accepts the new `motions` array separately when weights sum to one. Assets must provide the named clips and animation root motion must not duplicate controller travel. See [Maverick Office](../../examples/office3d/) for a working integration.
+
+## Flat-ground NPC navigation
+
+`NavigationGrid3D` builds an A* search grid over a rectangular X/Z area, using supplied axis-aligned boxes and character radius/height as clearance. It finds paths around solid obstacles without cutting corners and returns an empty path for unreachable or invalid destinations. `NavigationAgent3D` owns a goal and follows it using a `CharacterController3D` with matching dimensions. On each fixed step, supply the current boxes for other characters or temporary obstacles. An obstructed agent replans, approaches an occupied destination and retries, or reports `blocked`; it reports `arrived` only at the requested destination. `setGoal(undefined)` stops navigation. The caller chooses destinations and supplies changed obstacles; this is not a navmesh, moving-platform, slope, or large-crowd solver. See the office example for four agents and the player sharing a room.
+
+For larger workloads, `grid.findPathIncremental(start, goal, dynamic, nodesPerStep)` returns a generator. Call `next()` once per update until `done` is true, then use its path in `value`. Each call processes at most the specified number of queued search entries or path-reconstruction entries (default 128), plus initial validation and setup. The search snapshots positions and obstacle boxes on its first `next()`; discard and restart it when those inputs change. This is an operation limit, not a millisecond guarantee. `findPath` remains synchronous. `NavigationAgent3D` uses incremental planning, including blocked-goal and detour searches: its fourth constructor argument sets the per-update budget (default 128), and `step` reports `planning` while a route is pending. A changed goal cancels that search. Searches snapshot obstacles; the controller still checks current obstacles and replans if the resulting route is blocked. Total update cost also depends on agent count, obstacle processing and path output, so profile the intended workload.
+
+```ts
+import { CharacterController3D, NavigationAgent3D, NavigationGrid3D } from '@maverick/render3d'
+
+const obstacles = [{ min: [-5, -1, -5] as const, max: [5, 0, 5] as const }]
+const grid = new NavigationGrid3D({ minX: -5, minZ: -5, maxX: 5, maxZ: 5,
+  cellSize: .4, radius: .25, height: 1.8, obstacles })
+const body = new CharacterController3D({ position: [-2, 0, 0], walkSpeed: 1 })
+const npc = new NavigationAgent3D(grid, body)
+npc.setGoal({ x: 2, z: 0 })
+// Inside the game's fixed update, pass current boxes for other characters:
+// npc.step(dt, movingObstacles); render at [body.state.x, body.state.y, body.state.z].
+```
+
+The extended `npm run test:actors` browser regression uses SwiftShader by default because forced WebGL restoration of skinned models can stall on some hardware drivers. Full-resolution assets still run the image, joint and context-loss checks. For 50 reloads it keeps the real rigs, geometry, clips and texture counts, downsizes textures, and retains one actor to keep shaders warm; each cycle checks resources return to baseline, followed by a full cleanup check. The verification harness can execute its checked render on a timer if a headless browser delays a host animation frame. Set `MAVERICK_TEST_GPU=hardware` to run the same suite on the host GPU. The regular `npm run test:browser` continues to use the host GPU.
+
 ## Scene and lifetime
 
 Each frame replaces the full node list. Parent links can appear in any order. Use right-handed metre units, +Y up, local XYZ Euler angles in radians and positive scale. Unit boxes and unit-diameter spheres use sRGB hex colors, roughness and metalness in [0,1]. Set castShadow and receiveShadow per mesh. Directional light points toward the origin with a fixed studio shadow volume. Camera fov is vertical radians, orthographic height is in metres, and clipping defaults to 0.05–500 m.
@@ -100,3 +137,19 @@ Set SkinPart.surface or glTF material extras.surface to skin, eye, hair, oral, f
 ## Scope and verification
 
 Run `npm run test:browser` after both packages are built. The runner uses Edge on Windows or an EDGE executable override. It writes isolated profiles and screenshots to .artifacts. It tests actual pixels, clock control, projection, lighting, contact shadows, loss and restoration, 50 remounts and the real Game HUD. Run `npm run typecheck` for declaration input checks. No public release or root API migration. Avatarium editor integration remains a separate milestone.
+
+## Layered frames in alpha.5
+
+Use `view.render2D({width, height, items}, backgroundColor)` for a logical pixel surface. Submit isometric tiles in projected back-to-front order. Each item has x, y, width and height. Supply a hex color, text and optional font, or a loaded image. Crop and clip use [x, y, width, height] in source and logical pixels respectively. Image sources are immutable by default. Mark a reused canvas with `dynamic: true` to upload changed pixels at presentation. A full-size upload costs bandwidth and is reserved for compatibility drawing. Neighboring items using the same texture share a batch.
+
+For a world frame, append passes to `frame.overlays` in presentation order. Give an overlay `capture: false` to exclude it when calling `view.render(frame, {capture: true})`. To display an interactive pass on a box, add it to `frame.screens` with the box ID as `node`. After rendering, call `view.pickScreen(u, v)` with canvas-relative coordinates from zero to one, starting at top left. Advance the simulation once per fixed tick in the host. The renderer never advances it on capture or picking.
+
+## Native 2D in alpha.6
+
+Build both packages with `npm run pack:native` in the Maverick checkout. The New Project wizard accepts both trusted archives in `.artifacts/native-kit` when you choose Three.js. With the CLI, pass `--renderer three` and copy both archives into the generated project's `vendor/` before running `npm install`. Keep those files with the source for other developers. The IDE web ZIP bundles the runtime and needs neither archive on the server.
+
+For a custom Game, import `createNative2D` from `@maverick/render3d` and set `viewport: { width: 640, height: 360, renderer: 'external', native2D: createNative2D }`. This requires WebGL2. The adapter preserves drawing between frames like Canvas 2D. Use `Viewport.clear()` to paint the configured background, or leave unused pixels transparent. Resize and unmount through Game. Use only one of native2D and present2D.
+
+The adapter records Maverick primitives in logical pixels. Cropped sprites, affine transforms, particles, full circles, clips, transitions and normal, additive and multiply blends use GPU batches. Labels, rounded controls and gradient strips use individual raster textures. Linear and nearest sampling can share a source. Lighting2D finishes the current pass so subsequent HUD items stay unlit. Vignette, tint and glow apply at flush. Direct ScreenPass callers can set effects with ambient and tint as RGB integers, darkness, glow and vignette in [0,1], and lights with logical x, y, radius, RGB color and intensity. Effects require an RGBA framebuffer.
+
+Canvas2DContext here is a command adapter for engine drawing. For arbitrary Canvas paths, patterns, filters, pixel readback or a real browser 2D context, keep Canvas 2D or use present2D for detached drawing. Projects requiring the visible 2D context or devices without WebGL2 should use Canvas 2D. Existing projects retain their chosen backend.

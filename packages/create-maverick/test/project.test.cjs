@@ -679,6 +679,8 @@ test('indexed v1 upgrade previews without writes and updates known startup code 
   fs.writeFileSync(indexPath, JSON.stringify(index, null, 2) + '\n');
   const gamePath = path.join(root, 'src/game/MyGame.ts');
   fs.writeFileSync(gamePath, fs.readFileSync(gamePath, 'utf8')
+    // Reconstruct the v1 starter exactly. New templates clear before drawing.
+    .replace(/  override onDraw\([^]*?\r?\n  }\r?\n\r?\n/, '')
     .replace('getStartupSceneId, registerProject', 'registerProject')
     .replace('getStartupSceneId()', "'starter'"));
   fs.writeFileSync(path.join(root, 'src/generated/registerProject.ts'), renderGenerated(index));

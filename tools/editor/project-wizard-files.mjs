@@ -26,7 +26,7 @@ export function renderWizardProject(manifest, options) {
   if (manifest?.schemaVersion !== 1 || manifest.baseName !== 'wizard-template' || manifest.baseId !== 'wizard-template' || !Array.isArray(manifest.files) || !Array.isArray(manifest.directories)) fail('Unsupported project wizard template.');
   if (!['starter', 'blank', 'platformer', 'top-down', 'isometric', 'visual-game'].includes(template)) fail('Unsupported project starter template.');
   if (!['starter', 'title'].includes(startupScene)) fail('Unsupported startup scene.');
-  if (!['canvas2d', 'webgl2'].includes(renderer)) fail('Unsupported renderer.');
+  if (!['canvas2d', 'webgl2', 'three'].includes(renderer)) fail('Unsupported renderer.');
   if (!['keyboard', 'keyboard-gamepad'].includes(inputPreset)) fail('Unsupported input preset.');
   if (!/^(?:\.\/|\/(?:[a-zA-Z0-9._~-]+\/)*)$/.test(basePath) ||
       basePath.startsWith('/') && basePath.split('/').some(part => part === '.' || part === '..')) fail('Build base path must be ./, /, or an absolute URL path ending in /.');
@@ -55,12 +55,14 @@ export function renderWizardProject(manifest, options) {
       const data = JSON.parse(content); data.projectId = projectId; content = json(data);
     } else if (relative === 'package.json') {
       const data = JSON.parse(content); data.name = projectName;
+      if (renderer === 'three') data.dependencies = { maverick: 'file:vendor/maverick-0.8.0.tgz', '@maverick/render3d': 'file:vendor/maverick-render3d-0.1.0-alpha.6.tgz' };
       data.scripts.build = requireReplacement(data.scripts.build, 'vite build --base=./', `vite build --base=${basePath}`, relative);
       content = json(data);
     } else if (relative === 'src/generated/registerProject.ts' && template === 'visual-game') {
       content = requireReplacement(content, JSON.stringify(manifest.baseId), JSON.stringify(projectId), relative);
     } else if (relative === 'src/game/MyGame.ts') {
-      content = requireReplacement(content, 'width: 640, height: 360', `width: ${width}, height: ${height}${renderer === 'webgl2' ? ", renderer: 'webgl2'" : ''}`, relative);
+      if (renderer === 'three') content = "import { createNative2D } from '@maverick/render3d';\n" + content;
+      content = requireReplacement(content, 'width: 640, height: 360', `width: ${width}, height: ${height}${renderer === 'three' ? ", renderer: 'external', native2D: createNative2D" : renderer === 'webgl2' ? ", renderer: 'webgl2'" : ''}`, relative);
     } else if (relative === 'src/game/InputPreset.ts' && inputPreset !== 'keyboard') {
       content = requireReplacement(content, "= 'keyboard';", `= '${inputPreset}';`, relative);
     } else if (relative === 'src/content/maps/ground.map.json') {

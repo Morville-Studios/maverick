@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        node-version: [20, 22]
+        node-version: ['20.19.0', '22.12.0']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -21,6 +21,8 @@ jobs:
       - run: npm ci --prefix examples/kungfu
       - run: npm run typecheck
       - run: npm test
+      - run: npm test --prefix packages/physics-contract
+      - run: npm run test:consumer --prefix packages/physics-contract
       - run: npm run build
       - run: npm run verify:ide-journey
       - run: npm run verify:ide-wizard
@@ -58,3 +60,34 @@ jobs:
               if (errors.length) { console.error(errors); process.exit(1); }
             })();
           "
+  render3d:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node-version: ['20.19.0', '22.12.0']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+          cache-dependency-path: packages/render3d/package-lock.json
+      - run: npm ci --prefix packages/render3d --ignore-scripts
+      - run: npm run typecheck --prefix packages/render3d
+      - run: npm test --prefix packages/render3d
+      - run: npm run test:consumer --prefix packages/render3d
+      - name: Document actor fixture coverage
+        run: echo 'Actor and office browser checks require locally generated Avatarium fixtures and are not covered by this job.'
+  dependency-review:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.12.0'
+      - run: npm ci --ignore-scripts
+      - run: node tools/qa/dependency-licenses.mjs
+      - run: |
+          for package in . packages/render3d examples/circus examples/kungfu tools/benchmarks/3d-0; do
+            npm audit --package-lock-only --audit-level=high --prefix "$package"
+          done

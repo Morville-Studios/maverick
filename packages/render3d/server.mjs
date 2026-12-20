@@ -7,12 +7,17 @@ export async function serve(port=0){
   const root=process.env.MAVERICK_ROOT?pathToFileURL(resolve(process.env.MAVERICK_ROOT)+'/'):new URL('../../',import.meta.url)
   const routes=new Map([
     ['/','demo.html'],['/stage.js','stage.js'],['/probe.js','test/probe.js'],
+    ['/office',new URL('examples/office3d/index.html',root)],
+    ['/office.mjs',new URL('examples/office3d/office.mjs',root)],
+    ['/office-simulation.mjs',new URL('examples/office3d/simulation.mjs',root)],
     ['/engine.js',new URL('dist/esm/index.js',root)],
     ['/dist/index.js','dist/index.js'],['/dist/scene.js','dist/scene.js'],
     ['/three.module.js','node_modules/three/build/three.module.js'],
     ['/three.core.js','node_modules/three/build/three.core.js']
   ])
-  for(const file of ['actors','preflight','live','studio']) routes.set('/dist/'+file+'.js','dist/'+file+'.js')
+  for(const file of ['actors','preflight','live','studio','character','navigation','passes','effects','native2d']) routes.set('/dist/'+file+'.js','dist/'+file+'.js')
+  routes.set('/packages/render3d/dist/character.js','dist/character.js')
+  routes.set('/packages/render3d/dist/navigation.js','dist/navigation.js')
   for(const file of ['loaders/GLTFLoader','utils/BufferGeometryUtils','utils/SkeletonUtils'])
     routes.set('/addons/'+file+'.js','node_modules/three/examples/jsm/'+file+'.js')
   for(const id of ['rowan','amara']){
@@ -26,7 +31,7 @@ export async function serve(port=0){
     try{
       if(!routes.has(path))throw Error()
       const bytes=await readFile(new URL(routes.get(path),import.meta.url))
-      res.setHeader('Content-Type',path==='/'?'text/html;charset=utf-8':path.endsWith('.glb')?'model/gltf-binary':path.endsWith('.png')?'image/png':'text/javascript')
+      res.setHeader('Content-Type',path==='/'||path==='/office'?'text/html;charset=utf-8':path.endsWith('.glb')?'model/gltf-binary':path.endsWith('.png')?'image/png':'text/javascript')
       res.end(bytes)
     }catch{res.writeHead(404);res.end()}
   })

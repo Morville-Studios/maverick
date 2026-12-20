@@ -1,4 +1,7 @@
 {
+  "name": "maverick-3d-renderer-benchmark",
+  "version": "0.0.0",
+  "private": true,
   "dependencies": {
     "babylonjs": "^8.32.0",
     "babylonjs-loaders": "^8.32.0",

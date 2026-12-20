@@ -110,6 +110,12 @@ export class InputManager {
     }
   }
 
+  /** @internal Keep a layer-consumed button out of action bindings until release. */
+  captureGamepadButton(button: number, gamepadIndex = 0) {
+    this._blockedGamepad.add(`${gamepadIndex}:${button}`);
+    this._gamepadDown.get(gamepadIndex)?.delete(button);
+  }
+
   /** Polls connected browser gamepads via `navigator.getGamepads()` when available. */
   pollGamepads() {
     if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {

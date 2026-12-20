@@ -113,8 +113,11 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean) {
       }
       // Each sample is absolute. No accumulated mixer time or fade history.
       for (const action of actions.values()) action.setEffectiveWeight(0)
-      if (actor.motion) apply(actor.motion, 1 - (actor.blend?.weight ?? 0))
-      if (actor.blend) apply(actor.blend, actor.blend.weight)
+      if (actor.motions) for (const motion of actor.motions) apply(motion, motion.weight)
+      else {
+        if (actor.motion) apply(actor.motion, 1 - (actor.blend?.weight ?? 0))
+        if (actor.blend) apply(actor.blend, actor.blend.weight)
+      }
       mixer.update(0)
     },
     joints(): Record<string, Vec3> {
@@ -211,7 +214,12 @@ export class Cast {
       ids.add(actor.id)
       if (actor.blend && (!actor.motion || actor.blend.clip === actor.motion.clip ||
         !(actor.blend.weight >= 0 && actor.blend.weight <= 1))) throw new RangeError('Invalid crossfade')
-      for (const m of [actor.motion, actor.blend]) {
+      if (actor.motions && (actor.motion || actor.blend || !actor.motions.length ||
+        new Set(actor.motions.map(m => m.clip)).size !== actor.motions.length ||
+        actor.motions.some(m => !Number.isFinite(m.weight) || m.weight < 0 || m.weight > 1) ||
+        Math.abs(actor.motions.reduce((sum,m) => sum + m.weight, 0) - 1) > 1e-6))
+        throw new RangeError('Invalid weighted motions')
+      for (const m of [...(actor.motions ?? []), actor.motion, actor.blend]) {
         if (m && (!Number.isFinite(m.seconds) || !asset.info.clips.some(c => c.name === m.clip)))
           throw new AssetError(actor.asset, 'invalid clip or seconds for ' + m.clip)
       }

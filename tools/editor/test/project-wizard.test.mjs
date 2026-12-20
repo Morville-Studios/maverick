@@ -138,3 +138,15 @@ test('project wizard rejects unsafe names and viewport settings before writing',
     assert.throws(() => renderWizardProject(manifest, { projectName: 'safe', projectId: 'safe', width: 640, height: 360, basePath }), /Build base path/);
   }
 });
+
+test('private native wizard and CLI projects share the same entry and archive pins', t => {
+  const name = 'native-game', root = path.join(temp(t), name);
+  execFileSync(process.execPath, [path.join(repo, 'packages/create-maverick/bin/create-maverick.js'), root,
+    '--renderer', 'three', '--template', 'isometric', '--project-id', name]);
+  const result = renderWizardProject(manifest, { projectName:name, projectId:name, renderer:'three',
+    width:640, height:360, template:'isometric' });
+  for (const file of result.files) assert.deepEqual(Buffer.from(file.bytes), fs.readFileSync(path.join(root,file.path)),file.path);
+  const config = JSON.parse(fs.readFileSync(path.join(root,'package.json')));
+  assert.match(config.dependencies['@maverick/render3d'], /^file:vendor\/maverick-render3d-/);
+  assert.match(fs.readFileSync(path.join(root,'src/game/MyGame.ts'),'utf8'),/native2D: createNative2D/);
+});

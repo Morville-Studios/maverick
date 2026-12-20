@@ -1,9 +1,9 @@
-# Circus performance baseline — capture blocked
+# Circus performance baseline
 
 Task: [MAV-034](../engineering/tasks/MAV-034.md)
 Date: 2026-11-29 (Asia/Manila)
 Checkout: `master` at `4eaf646991744967d8d0a59f8cfb4a60587b2780`
-Status: No browser performance result. This is a static workload inventory and a reproducibility blocker, not a benchmark.
+The original capture was blocked. [MAV-111 desktop results](mav111/l2/README.md) now cover both stages and pixel ratios. This page preserves the earlier workload inventory.
 
 ## Intended comparison
 
@@ -28,6 +28,6 @@ These values do not establish frame rate, load time, decoded memory, or an ineff
 
 The installed Edge executable was invoked headlessly with a fresh ignored profile, `--headless=new --disable-gpu --no-first-run`, `--screenshot` to `.artifacts/mav034-probe.png`, and `about:blank`. The command exited 0 without output, but `Test-Path .artifacts/mav034-probe.png` returned `False` and no `msedge` process remained. An escalated repeat was interrupted before completion; `.artifacts/mav034-probe-escalated.png` also does not exist. No Circus scene capture or performance trace was obtained. Browser measurements, quality comparison, and load timing therefore remain unverified.
 
-## Next run
+## Remaining device coverage
 
-Use a functioning local browser runner, coordinate any benchmark fixture with MAV-026, and capture Stage 4/5 repetitions at both DPR settings. Keep the same scene, input sequence, CSS size, warm-up, and device for each comparison. Report p50/p95 frame times and raw artifact paths before recommending DPR, caching, or renderer changes.
+Repeat the same workload on physical mobile hardware. Keep the stage, seed, timing and CSS size fixed.

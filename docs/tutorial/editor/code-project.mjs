@@ -22,13 +22,17 @@ async function authoredPaths(directory, prefix) {
   const found = [];
   let handle = directory;
   try { for (const part of prefix.split('/')) handle = await handle.getDirectoryHandle(part); }
-  catch { return found; }
-  if (typeof handle.entries !== 'function') return found;
-  for await (const [name, entry] of handle.entries()) {
-    const relative = `${prefix}/${name}`;
-    if (entry.kind === 'directory') found.push(...await authoredPaths(directory, relative));
-    else if (authoredPattern.test(relative)) found.push(relative);
-  }
+  catch (error) { if (error?.name === 'NotFoundError' || error?.code === 'ENOENT') return found; throw new Error(`${prefix}: unable to open source directory`, { cause: error }); }
+  if (typeof handle.entries !== 'function') throw new Error(`${prefix}: directory enumeration is unavailable`);
+  let started = false;
+  try {
+    for await (const [name, entry] of handle.entries()) {
+      started = true;
+      const relative = `${prefix}/${name}`;
+      if (entry.kind === 'directory') found.push(...await authoredPaths(directory, relative));
+      else if (authoredPattern.test(relative)) found.push(relative);
+    }
+  } catch (error) { if (!started && (error?.name === 'NotFoundError' || error?.code === 'ENOENT')) return found; throw new Error(`${prefix}: unable to enumerate source directory`, { cause: error }); }
   return found;
 }
 
@@ -41,7 +45,11 @@ export async function openCodeProject(directory) {
   const available = [];
   for (const relative of paths) {
     try { await fileAt(directory, relative); available.push(relative); }
-    catch { if (project.index.resources.some(item => item.script === relative)) fail(`${relative}: indexed script is missing`); }
+    catch (error) {
+      if (error?.name === 'NotFoundError' || error?.code === 'ENOENT') {
+        if (project.index.resources.some(item => item.script === relative)) throw new Error(`${relative}: indexed script is missing`, { cause: error });
+      } else throw new Error(`${relative}: unable to read authored source`, { cause: error });
+    }
   }
   project.codePaths = available.sort();
   project.codeRevisions = new Map();

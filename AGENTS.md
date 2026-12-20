@@ -4,7 +4,7 @@
 Read `docs/PROJECT.md` and `docs/rules/COMMON_RULES.md`. For current behavior read `docs/FEATURES.md`; for proposed work read `docs/ROADMAP.md` and relevant specifications. Inspect source and tests before making claims. Read the appropriate existing role guide in `docs/rules/`: ARCHITECT, ENGINE, QA or TOOLING. Load only relevant skills from `.agents/skills/` (manually read SKILL.md if automatic discovery is unavailable).
 
 ## Product boundary
-Maverick is a web-first TypeScript 2D and isometric 2.5D game engine, independent of UI frameworks. Do not expand into 3D, native platforms or Unity/Godot feature parity without approval. Keep planned features distinct from verified APIs. Keep game rules outside rendering and framework adapters where the architecture permits.
+Maverick is a web-first TypeScript engine for 2D, isometric 2.5D and 3D games, independent of UI frameworks. Its optional 3D package is experimental and 3D authoring remains planned. Keep planned features distinct from verified APIs. Keep game rules outside rendering and framework adapters where the architecture permits.
 
 ## Development process
 Follow `docs/engineering/WORKFLOW.md`. For substantial features, agree on acceptance criteria and record tasks before implementation. For small fixes, use a concise task record or existing issue. Follow accepted ADRs; document changes to public programming model, compatibility or architecture in `docs/adr/` before major implementation. Stop and request direction when requirements conflict or approval is required.

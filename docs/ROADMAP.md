@@ -1,108 +1,137 @@
-# Maverick Game Engine modernization roadmap
+# Maverick product roadmap
 
-Status: **proposal**, prepared from the `0.3.12` source audit on 2026-11-27 and updated for `0.5.0` planning on 2026-11-28. This is an ordered backlog, not a claim that capabilities exist or a commitment to dates. Each milestone should finish with a playable browser sample and a package consumer check.
+This is the current cross-product delivery plan for Maverick. It replaces the old version-based modernization backlog, retained as [historical context](ROADMAP-modernization-history.md). The historical document is not a work queue or evidence of current status. Detailed contracts and task records remain authoritative for their own acceptance criteria; this roadmap coordinates their order and dependencies.
 
-## Shared 3D rendering track — proposed
+## Product and ownership
 
-[3D-0](benchmarks/3d-0.md) and [3D-1](engineering/tasks/MAV-103.md) are verified locally. [ADR-0027](adr/0027-optional-render3d.md) selects Three.js for the [private renderer](../packages/render3d/README.md). [3D-2 animated GLBs](engineering/tasks/MAV-104.md) passed in the standalone preview and Game HUD. [3D-3](engineering/tasks/MAV-105.md) supports live Avatarium comparison. [3D-3B](engineering/tasks/MAV-106.md) measured studio material parity on two characters. Live editor performance and remaining preview modes need separate work before retiring the original. Cinemo timeline integration remains proposed.
+Maverick is a web-first engine and creator workspace for 2D, isometric 2.5D and 3D games. It must support visual, low-code creators and developers using TypeScript in the same project. Circus, Kung Fu, a Maverick-native management-game pilot and Office provide different acceptance workloads. Ekonomiya informs generic requirements; its migration and editor retirement happen later, and work on this plan does not change that repository.
 
-The owner requested a plan for an optional web 3D renderer alongside the ongoing 2D and isometric roadmap. [SPEC-3D](SPEC-3D.md) defines the proposed boundaries, alternatives and acceptance tests. [MAV-101](engineering/tasks/MAV-101.md) tracks planning. No public release is assigned.
+Maverick also supplies reusable rendering, animation, physics and playback capabilities to Avatarium and the planned Cinemo. Avatarium owns character and wardrobe authoring, fitting and character asset builds. Maverick owns engine runtime, shared rendering, simulation and game authoring. Cinemo owns directing, editing, voice production, encoding and production workflows. These products retain separate repositories, versioned dependencies and acceptance records. External Unity/Unreal import tests are character-package portability gates, not prerequisites for the basic Maverick or Avatarium renderer cutover.
 
-1. Baseline 2D, compare renderer candidates and record the approved architecture.
-2. Prove a standalone viewport and game integration with the same animated Avatarium asset.
-3. Validate Avatarium editing and Cinemo frame-accurate playback independently.
-4. Measure shared dynamics, cinematic replay and crowd scaling before retiring any reference implementation.
+**Owner-directed target:** extend the existing `SceneManager`; use Three.js for 2D, isometric and 3D on one visible canvas, one WebGL context, one renderer and one host clock per unified game view. Keep caller-owned and engine-managed mounting. Legacy native Canvas 2D compatibility is a separate supported path and does not count as a unified pass. Preserve existing projects, saves, input, audio and public 2D behavior; do not retire an old path before the documented parity gates. The detailed architecture is proposed in [ADR-0032](adr/0032-physics-and-layers.md); final schema, APIs, physics backend and compatibility decisions still require their documented review before implementation.
 
-## 0.5.0 Release Plan (Proposed)
+## Evidence and status
 
-Target: turn Maverick `0.4.0` from a solid core runtime into a complete 2D/2.5D web-game toolkit with physics movement, mobile touch, standard map imports, richer UI, lifecycle polish, and live browser E2E verification.
+The current engine has 2D and isometric game and managed-editor workflows with representative local authoring, browser and export evidence. Its experimental 3D package and Office example provide animated actors, movement, box collision and flat-ground navigation. These are foundations, not a complete 3D editor or production character runtime. [FEATURES](FEATURES.md) describes observed capabilities; [IDE delivery](engineering/IDE-DELIVERY.md) records existing creator gates. Current changes have passed local Linux CI-command runs on Node 20 and 22; a hosted GitHub Actions run remains to be recorded. Fixture-dependent Avatarium and Office browser checks are not part of the fixture-free renderer CI job.
 
-| Task ID | Work package | Scope & deliverables | Dependencies |
-| --- | --- | --- | --- |
-| [MAV-005](engineering/tasks/MAV-005.md) | 2D Kinematics & Collision Resolution | Velocity, gravity, friction, bounce, and `moveAndSlide` solid AABB wall-sliding on `CollisionSystem` / `GameElement` | `0.4.0` baseline |
-| [MAV-006](engineering/tasks/MAV-006.md) | Touch & Multi-Touch Input | `touchstart`/`touchmove`/`touchend` mapped to logical canvas coordinates, virtual D-pad/joystick helper, and action bindings in `InputManager` | `0.4.0` baseline |
-| [MAV-007](engineering/tasks/MAV-007.md) | Tiled (`.tmj`) & LDtk Importer | Parse Tiled JSON (`.tmj`) and LDtk levels into `TileMap` layers, tile palettes, and collision sets | `0.4.0` baseline |
-| [MAV-008](engineering/tasks/MAV-008.md) | Expanded Canvas UI & Accessibility | Add `UISlider`, `UICheckbox`, `UITextInput`, `UIScrollView`, nine-slice skinning, and ARIA focus hints | `0.4.0` baseline |
-| [MAV-009](engineering/tasks/MAV-009.md) | Asset Unloading, Auto-Resume & Timelines | `SpriteManager.unload()`, `SoundMixer.unload()`, configurable `visibilitychange` auto-resume, and multi-property `AnimationTimeline` | `0.4.0` baseline |
-| [MAV-010](engineering/tasks/MAV-010.md) | Browser E2E & 0.5.0 Tutorial Demos | Playwright browser E2E tests in CI + beginner-friendly live `<canvas>` tutorials in `docs/tutorial/` for all 0.5.0 features | MAV-005..MAV-009 |
+Status words refer to evidence, not intent: **implemented** requires working functionality, **verified** requires the task's recorded acceptance evidence, and **integrated** requires incorporation into the target branch. A planned feature is not complete because a demo or schema exists.
 
-### Deferred to 0.6.0+ (Post-0.5.0)
-- **Visual Scene & TileMap Editor (P2.3):** Browser-based level/scene inspector, tilemap painter, and live play mode (targeted for `0.7.0`).
-- **Localization (i18n) & Multiplayer:** Multiplayer/networking is parked; singleplayer server-free browser games are the priority.
+## Delivery order
 
-## 0.6.0 Release Plan (Proposed — [ADR-0007](adr/0007-webgl2-renderer-and-singleplayer-060.md))
+**In flight — 3D and Avatarium.** Let the current work land under its existing scope and acceptance criteria. Keep work in this thread sequential. Do not start another renderer effort alongside it. The four planned steps below begin after that landing. The supporting workstreams further down retain their own acceptance criteria and do not add prerequisites to this queue.
 
-Target: unlock high-throughput WebGL2 rendering, 2D lighting, RPG dialog/localization, instant project scaffolding, and automated browser E2E verification for singleplayer browser games.
+### 1. Publish both npm packages
 
-| Task ID | Work package | Scope & deliverables | Dependencies |
-| --- | --- | --- | --- |
-| [MAV-011](engineering/tasks/MAV-011.md) | Opt-In WebGL2 Sprite Batching & Viewport Primitives | `ViewPortConfig.renderer: 'canvas2d' \| 'webgl2'`, batched WebGL2 quad renderer with Canvas 2D fallback, and `drawRect`/`drawCircle`/`drawLine`/`setBlendMode` primitives | `0.5.0` baseline, ADR-0007 |
-| [MAV-012](engineering/tasks/MAV-012.md) | 2D Lighting & Blend Modes | `Lighting2D` ambient darkness + point/cone lights working across both Canvas 2D and WebGL2 | MAV-011 |
-| [MAV-013](engineering/tasks/MAV-013.md) | Localization (i18n) & Typewriter Dialog | `LocalizationManager` (JSON locale tables + variable interpolation) and `UIDialogBox` / `DialogRunner` (typewriter + branching choices) | `0.5.0` baseline |
-| [MAV-014](engineering/tasks/MAV-014.md) | `create-maverick` Starter + Playwright E2E CI | Zero-friction Vite + TS starter template and automated headless Chromium E2E checks in `.github/workflows/ci.yml` | MAV-011..MAV-013 |
+The first task after landing is a tested, versioned npm release of **both** the base engine and the optional Three.js renderer. Complete this step before starting VR implementation. Keep 3D optional so a 2D game can install and use the base engine alone.
 
-## 0.7.0 Release Plan (Proposed — [ADR-0008](adr/0008-visual-editor-and-070-platform.md))
+| Approved npm name | Current local manifest | Release evidence to record |
+| --- | --- | --- |
+| `@morvillestudios/maverick` | [`maverick@0.8.0`](../package.json) | Exact published version, npm record and base-only consumer test |
+| `@morvillestudios/maverick-render3d` | [`@maverick/render3d@0.1.0-alpha.6`](../packages/render3d/package.json), private | Exact published version, npm record, compatible base version and Avatarium load result |
 
-Target: deliver Maverick's standalone Visual Scene & TileMap Editor (`P2.3`), advanced platformer colliders, WebGL2 post-processing, and automated Playwright E2E CI.
+[MAV-112](engineering/tasks/MAV-112.md) covers both package migrations, GitHub Actions verification and protected publishing. The owner manages the npm account and organization. These versions identify local manifests only. Choose release versions during release preparation. Test packed consumers before publishing and repeat from the registry afterward. Record the source revision, package names, exact versions, integrity values, verification commands and results together.
 
-| Task ID | Work package | Scope & deliverables | Dependencies |
-| --- | --- | --- | --- |
-| [MAV-015](engineering/tasks/MAV-015.md) | Visual Scene & TileMap Editor (`tools/editor/`) | Standalone browser-based hierarchy, element inspector, tilemap painter, live Play/Stop preview, undo/redo, and `SceneSerializer` JSON import/export | `0.6.0` baseline, ADR-0008 |
-| [MAV-016](engineering/tasks/MAV-016.md) | One-Way Platforms, Slopes & Circle Colliders | Top-only `oneWay` platforms, slope/ramp separation in `KinematicBody` / `moveAndSlide`, and `CircleCollider` support | `0.6.0` baseline |
-| [MAV-017](engineering/tasks/MAV-017.md) | WebGL2 Post-Processing Effects | Offscreen framebuffer pass on `WebGL2Renderer` supporting vignette, bloom/glow, and screen-space color tint | MAV-011 (`0.6.0`) |
-| [MAV-018](engineering/tasks/MAV-018.md) | Playwright E2E CI & `0.7.0` Tutorial | Headless Chromium Playwright E2E suite in `.github/workflows/ci.yml` + `0.7.0` tutorial & editor documentation | MAV-015..MAV-017 |
+**Acceptance.** Start from a clean Avatarium checkout on a machine or isolated runner with no sibling Maverick repository, no local dependency paths or links and no `MAVERICK_ROOT`. Install the exact published versions from npm. Check the lockfile and resolved module locations, launch Avatarium and render an existing actor through the pinned renderer. Record the checkout revision and load evidence. A base-only release or local archive test leaves this step open. Cinemo will use the same registry and version-pinning process.
 
-## Product target
+### 2. Ship VR Town Square as demo #5
 
-### Circus-driven workflow proposal
+Add **VR Town Square** to the Maverick demo gallery with a VR headset label, desktop preview and a playable HTTPS build. Offer **Enter VR** when the browser can start an immersive session. Keep the desktop preview available with a clear explanation when it cannot. Reuse the published Three.js renderer and existing Avatarium assets. Load WebXR only when opted in. Keep the Cinemo timeline adapter out of the demo.
 
-The first complete Circus example exposed project-organization, game-facing movement/animation, browser verification, and build-pipeline questions. [SPEC-CIRCUS-ENGINE-WORKFLOW](SPEC-CIRCUS-ENGINE-WORKFLOW.md) records current evidence and proposed acceptance criteria. [ADR-0009](adr/0009-managed-project-format.md) accepts the managed project layout and authoring contract; the folder checker and Circus distribution remain implementation work, and any new controller API remains a proposal pending the movement pilot.
+- **Scene and interaction.** Three NPCs walk around the square. Selecting an NPC makes that NPC wave. Provide several clearly marked teleport destinations and one prop the player can pick up and release.
+- **Controls and comfort.** Support left and right controllers with visible pointers and trigger selection. Include snap turning, recentering guidance and an obvious way to exit to the desktop preview. Explain how to fit the headset and what interpupillary distance (IPD) means for clarity. Direct players to the headset’s own adjustment controls.
+- **Capability detection.** Use standard WebXR session and input capabilities. The two reference headsets below are test targets, never an allowlist. Where the browser exposes hand input, check visible hands, pointing, pinch selection and grabbing. Verify controller operation when hand input is absent or lost.
 
-Build a **2D browser engine with first-class visual behavior and TypeScript authoring** that supports the complete path from a new project to a published web game: compose scenes, import assets, write behaviors, play and debug, test, and export. The owner confirmed on 2026-12-10 that developers with minimal coding knowledge and developers seeking detailed custom control must both be served in one Maverick project. The current SDK is a useful seed for that goal, but Unity and Godot also provide integrated world building, animation, physics, audio, tooling, profiling, and publishing workflows. The target should be measured against those 2D workflows rather than a raw count of APIs. References: [Godot 2D overview](https://docs.godotengine.org/en/stable/tutorials/2d/index.html), [Unity 2D workflow](https://docs.unity3d.com/6000.1/Documentation/Manual/2d-game-creation-wokflow.html).
+Record a separate on-device result for each row. Include build URL and revision, device software and browser versions, refresh rate, input availability, interaction results, frame-time measurements and outstanding issues. Mark unavailable hand input separately from a failed interaction. Only claim support for configurations verified on the device.
 
-## Prioritized work
+| Reference headset | Browser | Controllers and comfort | Hands | Frame pacing |
+| --- | --- | --- | --- | --- |
+| Original PICO 4 | PICO Browser | Untested | Untested | Untested |
+| Quest 3 | Meta Quest Browser | Untested | Untested | Untested |
 
-| Order | Work package | Why it comes now | Acceptance gate |
-| --- | --- | --- | --- |
-| P0.1 | Establish reproducible baseline | Package, declaration, and Storybook behavior are unverified | Clean `npm ci`, typecheck, build, and packed package import in a small browser consumer; document supported browser and Node versions; CI runs the same checks |
-| P0.2 | Add a focused test harness and local sample | Current test command always fails and the story relies on remote assets | Unit tests for loop math, element registry, collisions, asset states; browser smoke test for mount, input, drawing, audio failure; one local asset sample runs offline from remote hosts |
-| P0.3 | Fix lifecycle and API correctness | Timer, listener, duplicate element, collision, audio, and React prop issues can corrupt larger games | Repeated mount/unmount and `start/terminate` leave no timers or listeners; replacement game prop works; duplicate names and missing assets have defined errors; overlap tests include edge crossing |
-| P1.1 | Define engine core boundary | React currently owns image loading and canvas references | Document and implement a framework independent runtime and thin React adapter; decide compatibility and migration policy in an ADR |
-| P1.2 | Deterministic scheduler and input | Variable timing and CSS coordinates make gameplay inconsistent; [MDN recommends animation frames for canvas updates](https://developer.mozilla.org/en-US/docs/Web/API/Canvas_API/Tutorial/Optimizing_canvas) | `requestAnimationFrame` render loop, fixed simulation tick with bounded catch up, pause/resume policy, interpolation decision, clock injection for tests; unified pointer/keyboard/touch/gamepad actions mapped to logical canvas coordinates |
-| P1.3 | Asset pipeline and 2D renderer | Sprite metadata is never drawn and loading is implicit | Explicit preload/ready/error/unload states; atlas crop and animation frames; layering, camera, transforms, DPR and resize policies; measured draw performance on representative scenes |
-| P1.4 | Scene and behavior model | A flat name registry cannot support reusable levels | Scene serialization schema, entity identifiers, hierarchy or composition choice, lifecycle ordering, prefab reuse, scene switching, clear add/remove semantics, versioned migrations |
-| P2.1 | Collision and movement | Current box query is incomplete and there is no physics | Correct AABB overlap, collision layers/masks and enter/stay/exit events, spatial indexing; choose a 2D physics integration only after scope and benchmarks are defined |
-| P2.2 | Audio, UI, and platform services | Games need coherent browser policies | Sound/music buses, volume, mute, unlock and failure behavior; retained game UI or DOM overlay policy, save data, focus/visibility, accessibility and localization extension points |
-| P2.3 | Authoring tools | Engine parity depends on workflow, not just runtime | Browser based scene editor with hierarchy, inspector, asset browser, tilemap painting, animation timeline, play mode, undo/redo, and versioned project format; round trip a sample project without hand editing scene JSON |
-| P3 | Advanced 2D and ecosystem | Add after core workflows are reliable | Particles, lights, navigation, tilemap variants, profiler/debugger, plugin API, templates, documentation site, versioned releases and migration guides |
+**Performance acceptance.** Compare frame times with the active headset refresh budget. Record spikes during head turns, NPC movement, selection and teleporting. If needed, try lower render scale and simpler shadows, rerun the same interactions and record the chosen settings. Check that labels, pointers, selection feedback, teleport targets and the exit remain easy to see.
 
-## Suggested delivery slices
+### 3. Audit shipped code and assets after VR
 
-1. **Reliability release:** P0.1 to P0.3. Publish an honest package and a stable minimal sample. Keep API changes small and document incompatibilities.
-2. **Runtime foundation:** P1.1 to P1.4. Deliver a playable platformer or top down sample using scenes, local assets, animation, input, and a camera. This is the first engine foundation milestone.
-3. **Game systems:** P2.1 and P2.2. Deliver a small complete game with collision, audio, menus, save state, and input accessibility.
-4. **Authoring:** P2.3. Deliver editor round trip on the same sample. Do not claim editor parity until a creator can build and export without editing engine internals.
-5. **Expansion:** P3 based on sample game needs and measured performance.
+Broader packaging cleanup follows the demo. WebXR stays opt-in from the start. Inspect production export files, emitted chunks, copied assets and runtime requests, including lazy loads. Keep a file inventory and repeatable regression check for each case.
 
-## Architecture decisions needed before P1 implementation
+| Export | Required result |
+| --- | --- |
+| Circus Charlie and Yie Ar Kung-Fu | No Three.js, 3D runtime, WebXR code or VR assets |
+| Non-VR 3D game | Required 3D code and assets only, with no WebXR code or VR assets |
+| VR Town Square | Only the 3D, VR and other features and assets the demo uses |
 
-Record each accepted decision as an ADR in `docs/adr/`, then align the public API and tests:
+Apply the same rule to every optional feature. A feature that is disabled at runtime can still leave unused files in a shipped game.
 
-- Runtime composition: **Settled by [ADR-0002](adr/0002-scene-and-entity-model.md)** — keep OOP `Game`/`GameElement` subclasses while adding `Scene`, `SceneManager`, `PrefabRegistry`, and versioned `SceneSerializer` JSON schema.
-- React relationship: **Settled by [ADR-0001](adr/0001-remove-react-and-storybook.md)** — remove React and Storybook completely; replace `GameComponent` with a pure TypeScript + Canvas OOP mounting API (`game.mount(...)`).
-- Rendering: extend Canvas 2D first, or add a WebGL/WebGPU backend behind a renderer interface? Establish scene benchmarks before choosing.
-- Physics: simple collision and character motion in core, with a separate physics module, or full built in simulation?
-- Authoring: code first CLI plus schema, browser editor, or both? Define the source of truth for scene files.
-- Compatibility: preserve `game-reactor/dist` for a transition period, define root exports, semver, deprecations, and migration guide.
+### 4. Integrate Cinemo after VR and packaging cleanup
 
-## Quality and parity gates
+Build the Cinemo timeline adapter against compatible pinned npm releases. Keep the engine tools usable independently. The film timeline and directing logic stay in Cinemo.
 
-- **Correctness:** deterministic loop tests, lifecycle leak tests, collision cases, asset load failures, browser input scaling, and package import checks.
-- **Developer experience:** typed public API, minimal starter, local assets, API docs generated from exports, migration notes, and errors that identify the failing resource.
-- **Runtime performance:** benchmark at least one tilemap scene and one entity heavy scene on agreed desktop and mobile browser classes. Track frame time, memory, load time, and bundle size against explicit budgets established from those samples.
-- **Creator workflow:** a person can create, play, debug, and export a small 2D game using documented steps. Measure time to first playable game and round trip editor success.
-- **Release discipline:** CI green, changelog, package smoke test, sample game and docs updated, no "working" feature entry without evidence.
+| Owner | Responsibilities |
+| --- | --- |
+| Maverick | Reusable camera, shader, lighting and artistic effects, including realistic and cel-shaded looks. Render several cameras from one evaluated 3D scene at a single time point. |
+| Cinemo | Film timeline, camera placement and timing, shot selection, cuts, split-screen layout, per-shot look and human override of AI direction. |
+| Avatarium | Reusable actors, rigs and motions. |
 
-## Immediate next work item
+**Acceptance.** Evaluate a performance once at a chosen time. Render wide, close-up and reaction views from that same state. Use them for a cut and a split-screen in a Cinemo fixture. Change camera order and per-shot looks, then verify identical actor poses, animation time and simulation state with no replay, extra ticks or duplicate events. Verify a human can override the AI-directed shot in Cinemo. Retain the [cinematic playback checks](#cinematic-production-and-playback) below.
 
-Execute P0.1 first: install dependencies from the lockfile, run typecheck and build, pack the package, and import it into a tiny consumer. Record exact failures and fix the packaging contract before changing the engine architecture.
+### Separate follow-ups
+
+Desktop/Steam packaging and an engine-wide graphics settings menu remain independent follow-ups outside the npm release and VR demo. The demo’s render-scale and shadow experiments need no global settings menu.
+
+## Supporting workstreams
+
+These sections preserve the existing technical scope and evidence. The delivery order above governs scheduling in this thread.
+
+### Baseline, contracts and integration preparation
+
+- Keep [the frozen 2D and isometric references](benchmarks/mav111/README.md), Office and Avatarium evidence reproducible before changing rendering defaults. Inventory native Canvas callbacks and fallback needs. Establish supported browser/device targets and reproducible fixtures. [MAV-111 L0](engineering/tasks/MAV-111.md) owns the rendering baseline.
+- Reconcile the current build and existing [live actor work](engineering/tasks/MAV-109.md), record package revision, public entry points, clean consumer behavior and known limitations. Keep current 2D imports and caller-owned 3D surfaces working.
+- Keep the shared portable physics descriptor, package ownership, version/migration policy, physics backend and supported device budgets as explicit decisions, not invented commitments. [Shared physics specification](SPEC-PHYSICS-LAYERS.md) and [ADR-0031](adr/0031-shared-character-runtime.md) record the proposed boundaries.
+- **Exit:** reproducible baselines, tracked decisions and ready tasks with measurable criteria; no change to existing project behavior.
+
+### Shared viewport, layered scenes and Avatarium cutover
+
+- Deliver the engine-owned mount and remaining actor palettes, styles, inspection views and lifecycle capabilities through the public package. Maintain shared immutable resources and independent actor poses. Follow [MAV-110](engineering/tasks/MAV-110.md) and 3D-3C in [3D production](SPEC-3D-PRODUCTION.md).
+- [MAV-111 L1–L2](engineering/tasks/MAV-111.md) supplies opt-in scene layers and one Three.js surface for logical-pixel drawing, projected tiles, 3D, the Office monitor and nested menus. Preserve existing single-scene and legacy paths while completing hardware qualification.
+- Prove matched baseline/candidate parity, frame pacing, memory, startup, resize, context recovery, capture, input isolation and repeated teardown. Record 2D compatibility and performance; do not count fallback or a second canvas as a unified success.
+- Avatarium accepts the pinned package separately against its restart checklist in `modeler/docs/MAVERICK-CUTOVER.md`: reference captures, editor modes, live and exported models, simulator, missing-engine behavior and a clean consumer. Its owner performs host migration and old-renderer removal after L0–L2 and parity. Maverick alone cannot claim host cutover complete.
+- **Exit:** L0–L2 evidence and full editor parity, approved package and rollback record. Clothing fitting optimization, P1–P3 physics and later cinematic certification remain separate.
+
+### Complete 2D/2.5D creator workflows
+
+- Finish responsive management UI, screen-reader semantics and browser-verified nested modal, focus and input behavior. Existing UI authoring and modal unit tests are partial evidence.
+- Complete the code-first workspace: richer editing, source-linked diagnostics, breakpoints and profiling, with repeatable in-editor Play/Stop. Preserve visual rules, typed extensions and mixed visual/code projects.
+- Build a Maverick-owned multi-map management pilot covering click-to-move, lighting authoring, connected worlds, five-slot save semantics, navigation and the completed UI. Keep game-specific rules in the pilot, and leave Ekonomiya untouched.
+- **Exit:** a fresh project can be authored, saved, reopened, debugged, played and exported by both visual and code-first developers; Circus, Kung Fu and the management pilot pass their recorded creator journeys. See [IDE delivery](engineering/IDE-DELIVERY.md).
+
+### Complete 3D game creation
+
+- Deliver managed 3D project and scene assets, model import, hierarchy and transform tools, camera/lighting, collider and navigation authoring, animation states, visual and TypeScript behaviors, Play/debug and web export.
+- Extend movement, collision and navigation to the supported terrain and multilevel cases; document model format limits and measure representative crowds. Keep per-agent planning bounded and profile aggregate work.
+- **Exit:** from a fresh project, author and export a playable room with an Avatarium character controlled by a player and navigating NPCs; reopen it and verify runtime, cleanup and a clean packaged consumer without relying on Office's handwritten setup. Preserve the 2D and isometric journeys.
+
+### Shared character assets, animation and physics
+
+- Agree and validate a versioned character package: stable identities, rigs, dependency hashes, clips, materials, sockets, wardrobe, coverage, supported morphs and detail tiers. A clean game can load two distinct characters, change wardrobe mid-motion and reject incompatible assets without corrupting the current actor. Avatarium produces assets; Maverick consumes them.
+- Deliver retargeting, blending, events, facial/viseme controls, locomotion and interactions according to the 3D-4 gates. Keep live and baked effects under one explicit authority per channel.
+- P1 supplies the [shared shape definitions and validation fixtures](../packages/physics-contract/README.md). Implement P2 for compatible 2D frame and collision behavior, then P3 for 3D profiles, bone-bound volumes, ragdoll handoff and live/baked authority. Preserve per-instance state and fixed-tick event ordering. See [MAV-111](engineering/tasks/MAV-111.md).
+- Follow the later 3D-5/6 gates for cloth, hair, secondary motion, collision, caching, streaming, LOD and measured crowds. The 1–200 actor sweep and exploratory larger RTS workloads are measurements, not a performance promise. Physics, outfit fitting and crowd certification do not gate the basic renderer migration in the shared viewport workstream.
+- **Exit:** independent editor and game consumers agree on pinned asset identity, pose, timings, shapes and supported profiles; failures and unsupported capabilities are explicit. Portability to Unity/Unreal requires separate verified importer fixtures.
+
+### Cinematic production and playback
+
+- Deliver the planned camera, lighting, rendering and post-processing capabilities; deterministic sequence sampling, seeking and in-game cutscene playback; then offscreen output and pass capture. Cinemo retains authoring, queues and encoding.
+- Preserve the original 3D-4 conversation and 3D-5 in-game replay gates. Use two pinned characters, a walk-in, gesture, dialogue, reaction and mid-line camera cut; compare sequential playback, seeking and restart, and confirm skip restores gameplay input once. Test fixed-frame offline output, alpha/passes, backpressure and recovery as specified in [3D production](SPEC-3D-PRODUCTION.md).
+- **Exit:** a clean pinned game and Cinemo fixture reproduce the same cast and performance within recorded tolerances; report unsupported quality levels and device limits.
+
+## UAT readiness and sequencing
+
+Full UAT for the entire expanded product requires the agreed game-creation, shared-runtime and relevant cross-product features above to meet their acceptance gates. A narrower 2D/2.5D IDE UAT or an Avatarium cutover acceptance run may proceed against its own explicitly stated scope; neither certifies unimplemented 3D authoring, later physics or Cinemo production. Do not count UAT itself as a feature gap.
+
+Before the relevant UAT, close outstanding font decode, native folder-picker, physical gamepad or agreed substitute, accessibility and cross-browser checks; record a hosted CI run for the actual submitted revision; and provide reproducible licensed actor fixtures for applicable Office/Avatarium browser gates. Review results against actual supported hardware and browser targets. CI and local tests complement but do not replace user acceptance.
+
+## Plan authority and superseded material
+
+- This page is the cross-product sequence. [IDE delivery](engineering/IDE-DELIVERY.md) owns detailed IDE gates; [3D production](SPEC-3D-PRODUCTION.md), [shared physics and layers](SPEC-PHYSICS-LAYERS.md), [MAV-110](engineering/tasks/MAV-110.md) and [MAV-111](engineering/tasks/MAV-111.md) own their detailed technical gates. Modeler's cutover and strategy documents own Avatarium-side acceptance. Preserve historical ADRs and task evidence.
+- Old roadmap statements that the first task is P0.1, root tests always fail, the project is 2D-only, or previously delivered editor workflows are merely deferred are historical and are not current instructions. Historical release tables and task records do not override this roadmap or source evidence.
+- The owner-directed unified viewport is the target, not evidence that it already exists; its compatibility policy does not authorize removal of the existing Canvas 2D path. The final public contract and unapproved physics/data decisions remain subject to the existing ADR process.

@@ -1,3 +1,4 @@
+import { TimerManager, TweenManager } from './TimersAndTweens';
 import { Game } from './Game';
 import { ManagedTileMap } from './ManagedTileMap';
 import { GameElement, GameElementConfig } from './GameElement';
@@ -80,6 +81,16 @@ export interface SceneConfig {
 
 /** Represents an isolated game scene/level with its own element registry and lifecycle. */
 export class Scene {
+  /** Local clocks advance only while this layer runs. */
+  readonly Timers = new TimerManager();
+  readonly Tweens = new TweenManager();
+
+  /** @internal Release callbacks when leaving this scene. */
+  clearClocks(): void {
+    this.Timers.clear();
+    this.Tweens.clear();
+  }
+
   private _config: SceneConfig;
   private _elements: GameElementManager;
   private _logger: GameLog;

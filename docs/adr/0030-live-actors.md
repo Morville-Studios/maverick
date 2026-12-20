@@ -1,0 +1,3 @@
+# ADR-0030 Live actor palettes and preview styles
+
+Extend ADR-0028 for the requested editor migration. Reuse one live geometry per part and upload a dynamic row of joint matrices plus a model matrix for each actor. Drawing each part per actor separately would multiply the submission cost. Mesh attributes and materials remain shared, so distinct outfits need separate rendering groups. The viewport owns the temporary palette texture. The host owns style flags, timing and actor transforms. Existing editors can omit the optional fields. The 2D SDK and exported GLB material contract are unaffected.

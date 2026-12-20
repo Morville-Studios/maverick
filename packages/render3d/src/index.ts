@@ -1,11 +1,15 @@
+import { ScreenPasses } from './passes.js'
 import { LivePreview } from './live.js'
 import { Cast } from './actors.js'
 import {
   AmbientLight, BoxGeometry, Color, DirectionalLight, Group, Mesh, MeshStandardMaterial,
   OrthographicCamera, PCFSoftShadowMap, PerspectiveCamera, Scene, SphereGeometry, WebGLRenderer
 } from 'three'
-import { validateFrame, type Frame3D, type Node3D, type Sample, type AssetInfo, type Vec3 } from './scene.js'
+import { validateFrame, type ScreenPass, type Frame3D, type Node3D, type Sample, type AssetInfo, type Vec3 } from './scene.js'
 export * from './scene.js'
+export {createNative2D} from './native2d.js'
+export * from './character.js'
+export * from './navigation.js'
 
 export type Status = 'ready' | 'suspended' | 'lost' | 'disposed'
 export interface Stats {
@@ -22,7 +26,10 @@ export interface Viewport3D {
   readonly status: Status
   /** CSS pixels. For offline frames use the output dimensions and ratio 1. */
   resize(width: number, height: number, pixelRatio?: number): void
-  render(frame: Frame3D): Stats
+  render(frame: Frame3D, options?: { capture?: boolean, clear?: boolean }): Stats
+  render2D(pass: ScreenPass, background?: number): Stats
+  /** Normalized pointer relative to the viewport, with (0,0) at top left. */
+  pickScreen(x: number, y: number): {node:string, x:number, y:number} | null
   sample(seconds: number, sceneAt: Sample): Stats
   dispose(): void
 }
@@ -36,12 +43,59 @@ const active = new WeakSet<HTMLCanvasElement>()
 type Part = Group | Mesh<BoxGeometry | SphereGeometry, MeshStandardMaterial>
 type Entry = { shape: Node3D['shape'], object: Part }
 
+export interface MountedViewport3D extends Viewport3D {
+  readonly canvas: HTMLCanvasElement
+}
+
+const mountedHosts = new WeakSet<HTMLElement>()
+
+/** Append one engine-owned surface. The host drives subsequent resize and sampling. */
+export function mountViewport(host: HTMLElement, options: { studio?: boolean } = {}): MountedViewport3D {
+  if (mountedHosts.has(host)) throw new ViewportError('surface-busy')
+  const canvas = host.ownerDocument.createElement('canvas')
+  canvas.style.display = 'block'
+  canvas.style.width = '100%'
+  canvas.style.height = '100%'
+  mountedHosts.add(host)
+  let view: Viewport3D
+  try {
+    view = createViewport(canvas, options)
+  } catch (error) {
+    mountedHosts.delete(host)
+    throw error
+  }
+
+  const disposeRenderer = view.dispose
+  const mounted = Object.assign(view, { canvas })
+  mounted.dispose = () => {
+    if (view.status === 'disposed') return
+    try {
+      disposeRenderer()
+      // A fresh canvas on every mount would otherwise consume browser context slots
+      // until garbage collection, potentially evicting another editor's context.
+      canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext()
+    } finally {
+      canvas.remove()
+      mountedHosts.delete(host)
+    }
+  }
+  try {
+    mounted.resize(host.clientWidth, host.clientHeight, host.ownerDocument.defaultView?.devicePixelRatio ?? 1)
+    host.appendChild(canvas)
+    return mounted
+  } catch (error) {
+    mounted.dispose()
+    throw error
+  }
+}
+
 /** One host-owned canvas. No clock, resize observer, Game, or UI dependencies. */
-export function createViewport(canvas: HTMLCanvasElement, { studio = false }: { studio?: boolean } = {}): Viewport3D {
+export function createViewport(canvas: HTMLCanvasElement, { studio = false, retain2D = false }: { studio?: boolean, retain2D?: boolean } = {}): Viewport3D {
   if (active.has(canvas)) throw new ViewportError('surface-busy')
   let renderer: WebGLRenderer
   try {
-    const context = canvas.getContext('webgl2', { antialias: true, alpha: false })
+    // FramebufferTexture requires an RGBA source. World frames still clear opaque.
+    const context = canvas.getContext('webgl2', { antialias: true, alpha: true, preserveDrawingBuffer: retain2D })
     if (!context || context.isContextLost()) throw new Error('A working WebGL2 surface is required')
     renderer = new WebGLRenderer({ canvas, context, antialias: true })
   } catch (cause) {
@@ -50,10 +104,12 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false }: { 
   active.add(canvas)
   renderer.shadowMap.type = PCFSoftShadowMap
   const scene = new Scene()
+  const passes = new ScreenPasses(renderer)
   const cast = new Cast(scene,studio)
-  const preview = new LivePreview(scene,studio)
+  const previews: LivePreview[] = []
   const background = new Color()
-  scene.background = background
+  scene.background = retain2D ? null : background
+  if (retain2D) renderer.setClearColor(0,0)
   const sun = new DirectionalLight()
   sun.shadow.mapSize.set(1024, 1024)
   sun.shadow.normalBias = 0.015
@@ -65,8 +121,8 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false }: { 
   }
   const ambient = new AmbientLight()
   scene.add(sun, ambient)
-  const box = new BoxGeometry()
-  const sphere = new SphereGeometry(.5, 32, 24)
+  let box: BoxGeometry | undefined
+  let sphere: SphereGeometry | undefined
   const perspective = new PerspectiveCamera()
   const ortho = new OrthographicCamera()
   const objects = new Map<string, Entry>()
@@ -97,16 +153,19 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false }: { 
     if (entry.object instanceof Mesh) entry.object.material.dispose()
   }
   function releaseScene() {
-    preview.dispose()
+    passes.dispose()
+    for (const preview of previews) preview.dispose()
+    previews.length = 0
     cast.reset(disposed)
     for (const entry of objects.values()) remove(entry)
     objects.clear()
-    box.dispose()
-    sphere.dispose()
+    box?.dispose()
+    sphere?.dispose()
+    box = sphere = undefined
     sun.shadow.dispose()
     sun.shadow.map = null
   }
-  function sync(nodes: Frame3D['nodes']) {
+  function sync(nodes: Frame3D['nodes'], screens: Frame3D['screens']) {
     const ids = new Set(nodes.map(n => n.id))
     for (const [id, entry] of objects) {
       if (!ids.has(id)) {
@@ -119,7 +178,7 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false }: { 
       if (old?.shape === n.shape) continue
       if (old) remove(old)
       const object = n.shape === 'group' ? new Group() :
-        new Mesh(n.shape === 'box' ? box : sphere, new MeshStandardMaterial())
+        new Mesh(n.shape === 'box' ? (box ??= new BoxGeometry()) : (sphere ??= new SphereGeometry(.5,32,24)), new MeshStandardMaterial())
       objects.set(n.id, { shape: n.shape, object })
     }
     // Detach changed links first so reversing a hierarchy cannot form a temporary cycle.
@@ -135,6 +194,11 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false }: { 
       o.rotation.set(...(n.rotation ?? origin))
       o.scale.set(...(n.scale ?? unit))
       if (o instanceof Mesh) {
+        if (o.material.emissiveMap && !screens?.some(screen => screen.node === n.id)) {
+          o.material.emissiveMap = null
+          o.material.emissive.setHex(0)
+          o.material.needsUpdate = true
+        }
         o.material.color.setHex(n.color ?? 0xffffff)
         o.material.roughness = n.roughness ?? .65
         o.material.metalness = n.metalness ?? 0
@@ -148,13 +212,18 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false }: { 
     return { status: status(), draws: drawn ? render.calls : 0, triangles: drawn ? render.triangles : 0,
       textures: memory.textures, geometries: memory.geometries }
   }
-  function render(frame: Frame3D) {
+  function render(frame: Frame3D, {capture = false, clear = true} = {}) {
     ensureLive()
     if (status() !== 'ready') return stats(false)
-    validateFrame(frame)
+    validateFrame(frame, renderer.capabilities.maxTextureSize)
     cast.sync(frame.actors ?? [])
-    preview.sync(frame.live)
-    sync(frame.nodes)
+    const groups = frame.liveGroups ?? (frame.live ? [frame.live] : [])
+    while (previews.length > groups.length) previews.pop()!.dispose()
+    groups.forEach((input, i) => {
+      const preview = previews[i] ??= new LivePreview(scene, studio)
+      preview.sync(input, renderer.capabilities.maxTextureSize)
+    })
+    sync(frame.nodes, frame.screens)
     background.setHex(frame.background ?? 0x151a26)
     ambient.intensity = frame.ambient ?? 1
     sun.visible = !!frame.sun
@@ -180,7 +249,12 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false }: { 
     camera.position.set(...c.position)
     camera.lookAt(...c.target)
     camera.updateProjectionMatrix()
-    try { renderer.render(scene, camera) } finally { preview.releaseRetired() }
+    try {
+      if (retain2D) renderer.autoClear = clear
+      passes.render(scene,camera,frame,id => objects.get(id)!.object as Mesh,capture)
+    } finally {
+      for (const preview of previews) preview.releaseRetired()
+    }
     return stats(true)
   }
   return {
@@ -204,6 +278,16 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false }: { 
       if (!lost && x && y) renderer.setSize(x, y, false)
     },
     render,
+    render2D(pass, background = 0) {
+      return render({
+        nodes: [], background, overlays: [pass],
+        camera: { kind: 'orthographic', height: 1, position: [0,0,1], target: [0,0,0] }
+      })
+    },
+    pickScreen(x, y) {
+      ensureLive()
+      return status() === 'ready' ? passes.pick(x,y,scene) : null
+    },
     sample(seconds, sceneAt) {
       ensureLive()
       if (!Number.isFinite(seconds)) throw new RangeError('Invalid time')

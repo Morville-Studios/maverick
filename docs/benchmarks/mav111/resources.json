@@ -1,0 +1,74 @@
+{
+  "dist/esm/index.js": {
+    "bytes": 494433,
+    "compressed": 98599,
+    "loaded": 494433,
+    "sha256": "360dab74912a90ef15905b0d03a11164aed3f10680bbaf85a442d898bfea197d"
+  },
+  "packages/render3d/dist/index.js": {
+    "bytes": 11452,
+    "compressed": 3544,
+    "loaded": 11452,
+    "sha256": "df3346d139282ee121c9c198316b9883eef06396737da87ec80370faf7108aa2"
+  },
+  "packages/render3d/dist/passes.js": {
+    "bytes": 10525,
+    "compressed": 3090,
+    "loaded": 10525,
+    "sha256": "a52714b20f7958bbde41b0c4ba9ca6a1876594975d9bc5245c185d73171461de"
+  },
+  "packages/render3d/dist/live.js": {
+    "bytes": 14911,
+    "compressed": 4289,
+    "loaded": 14911,
+    "sha256": "2ba2d671b7bdc977b7ba0a888a41f65e35629bd385fb545984cbcbc6319e3d57"
+  },
+  "packages/render3d/dist/scene.js": {
+    "bytes": 4484,
+    "compressed": 1454,
+    "loaded": 4484,
+    "sha256": "f2b1f481b4b807f615483ea53ad01c447bb305952f9b21098dddc33a5d1477e5"
+  },
+  "packages/render3d/dist/actors.js": {
+    "bytes": 11651,
+    "compressed": 3268,
+    "loaded": 11651,
+    "sha256": "83b2465a903ec28ee52895fb8091d18748912361687dcba8af111905addf8a8c"
+  },
+  "packages/render3d/node_modules/three/build/three.module.js": {
+    "bytes": 603113,
+    "compressed": 118207,
+    "loaded": 603113,
+    "sha256": "c8211c69345d2e9949dc7a8ac969380497aa0600a5a8ac6a459c8cd02dd9cb8a"
+  },
+  "packages/render3d/dist/character.js": {
+    "bytes": 6796,
+    "compressed": 2106,
+    "loaded": 6796,
+    "sha256": "489fb82d0bbcab840b84c4d1eaf95d34e6b6eafd887e23eb16d70b7063fe4672"
+  },
+  "packages/render3d/dist/navigation.js": {
+    "bytes": 13632,
+    "compressed": 3651,
+    "loaded": 13632,
+    "sha256": "2edb72fe8fae39b21756c042289d6c995a90d2ca2bf42e57bd7a9999bdb0e938"
+  },
+  "packages/render3d/dist/studio.js": {
+    "bytes": 5727,
+    "compressed": 2272,
+    "loaded": 5727,
+    "sha256": "4f2d81c65bebd6f6870ce61efeec2764675623519d9b37be7e29ec590aeafe60"
+  },
+  "packages/render3d/dist/preflight.js": {
+    "bytes": 7378,
+    "compressed": 2358,
+    "loaded": 7378,
+    "sha256": "9263c2865f457b6bf84f18e80fb014f90d58aaa6b854e23f1b6f5bb69d076291"
+  },
+  "packages/render3d/node_modules/three/build/three.core.js": {
+    "bytes": 1403455,
+    "compressed": 278298,
+    "loaded": 1403455,
+    "sha256": "eb077d2417f61d3e6d9264c317cabc4ea35769ed6b0ab533067292a550784c20"
+  }
+}

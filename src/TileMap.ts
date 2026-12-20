@@ -178,7 +178,7 @@ export class TileMap {
       const prevAlpha = ctx.globalAlpha;
       ctx.globalAlpha = layer.alpha ?? 1;
 
-      if (this._config.orientation === 'orthogonal' && typeof document !== 'undefined') {
+      if (!viewport.NativeSurface && this._config.orientation === 'orthogonal' && typeof document !== 'undefined') {
         this.drawOrthogonalChunked(ctx, layer, sprites, camera);
       } else {
         this.drawDirect(ctx, layer, sprites, camera);

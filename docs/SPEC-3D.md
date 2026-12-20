@@ -1,5 +1,9 @@
 # SPEC-3D — Shared rendering for Maverick, Avatarium and Cinemo
 
+**Owner direction for the next implementation** — Extend the existing `SceneManager` for layered scenes. Use Three.js for 2D, isometric and 3D rendering on one visible canvas per game view. The [unified rendering contract](SPEC-PHYSICS-LAYERS.md#layered-viewport-contract) replaces earlier separate HUD guidance for the target architecture. Preserve existing projects during migration.
+
+**Product scope update:** Maverick supports 3D alongside 2D and isometric 2.5D. The optional renderer, animated actors, character controller and flat-ground navigation exist experimentally, including the office demo. The full 3D project, scene authoring, behavior, Play/debug and export workflow remains planned; see [IDE specification](SPEC-MAVERICK-IDE.md) and [roadmap](ROADMAP.md). The historical baseline and proposed stage descriptions below describe their original context.
+
 **Status — [3D-3 verified locally](engineering/tasks/MAV-105.md).** [ADR-0027](adr/0027-optional-render3d.md) covers the [experimental viewport](../packages/render3d/README.md). Later stages remain proposals. See the [roadmap](ROADMAP.md) and [MAV-101](engineering/tasks/MAV-101.md).
 
 ## Problem and observable outcome
@@ -29,7 +33,7 @@ Prefer an independently installed package under a proposed `packages/render3d/` 
 
 Proposed operation names below are design vocabulary, not exported methods.
 
-1. **Create** a renderer on a caller-provided, unused canvas. Report supported features and limits. An unavailable backend returns a structured capability error. Never acquire a 3D context on the existing game canvas. For a 2D HUD, stack separate surfaces, resize together and route pointer events through one host.
+1. **Create** a renderer on a caller-provided, unused canvas. Report supported features and limits. An unavailable backend returns a structured capability error. Select the context before mounting. Draw the HUD and world through the same Three.js renderer. Preserve an already-bound Canvas 2D host in compatibility mode until it can migrate safely.
 2. **Load** a local GLB asynchronously with cancellation. Validate sizes, dependencies, required extensions and joint indices before committing. Reject unsupported assets with asset ID, failing feature and reason. Cancellation or failure leaves the previous scene active. Release partial resources and ignore stale completions after scene changes.
 3. **Instantiate** shared geometry, images and clips with independent transforms, skin palettes, material overrides and morph weights. Use right-handed metres, +Y up, character forward +Z, camera local forward −Z, seconds and quaternion rotations. Convert source conventions once at import. Reject cyclic parent links. Define perspective vertical field of view in radians and orthographic height in metres.
 4. **Sample** animation at explicit clip time. Default to in-place locomotion. Extract root displacement only when the host requests it and apply it exactly once. A game uses fixed updates for simulation and one draw per presentation. A viewer supplies its own clock. No implicit animation loop, wall clock, input listeners or audio playback inside the core.

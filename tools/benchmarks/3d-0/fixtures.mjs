@@ -20,10 +20,12 @@ for(const [id,look] of [['rowan','Street'],['amara','Evening']]){
   const values={...studies.find(s=>s.id===id).values,'identity-preset':id}
   slots.forEach(([slot],i)=>values[slot]=looks[look][i])
   model.evaluate(Object.fromEntries(Object.entries(values).map(([k,v])=>[k,String(v)])))
-  const {walk,run}=createCharacterAnimations()
-  fitMotions([walk,run],model)
+  const {idle,walk,run,jump}=createCharacterAnimations()
+  fitMotions([idle,walk,run,jump],model)
+  // The game controller owns vertical travel; retain the jump pose without its baked lift.
+  for(const key of jump.tracks.pelvis) if(key.pos) key.pos[1]=0
   const {meshes}=dress(model,model.visibleMeshes,'game')
-  const b=Buffer.from(await exportCharacterGLB(model.skeleton,meshes,[walk,run],model.definition.materials,
+  const b=Buffer.from(await exportCharacterGLB(model.skeleton,meshes,[idle,walk,run,jump],model.definition.materials,
     {name:id,packMorphs:false,skinTint:model.definition.skinTint}).arrayBuffer())
   const j=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12)))
   console.log(id,b.length,createHash('sha256').update(b).digest('hex'),j.meshes.map(m=>m.name),

@@ -1,0 +1,440 @@
+{
+  "format": "maverick.physics",
+  "version": 1,
+  "assetId": "rig-hero",
+  "bindingId": "skeleton.v4",
+  "dimension": "3d",
+  "units": "m",
+  "timebase": {
+    "numerator": 30,
+    "denominator": 1
+  },
+  "shapes": [
+    {
+      "id": "body",
+      "role": "movement",
+      "anchor": "root",
+      "offset": [
+        0,
+        0.9,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "geometry": {
+        "kind": "capsule",
+        "axis": [
+          0,
+          1,
+          0
+        ],
+        "radius": 0.25,
+        "height": 1.8
+      },
+      "group": "actor",
+      "accepts": [
+        "terrain"
+      ],
+      "material": {
+        "friction": 0.6,
+        "restitution": 0
+      }
+    },
+    {
+      "id": "chest",
+      "role": "hurtbox",
+      "anchor": "spine",
+      "offset": [
+        0,
+        0.25,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "geometry": {
+        "kind": "box",
+        "halfExtents": [
+          0.25,
+          0.28,
+          0.15
+        ]
+      },
+      "group": "target",
+      "accepts": [
+        "attack"
+      ],
+      "material": {
+        "friction": 0.6,
+        "restitution": 0
+      },
+      "region": "torso"
+    },
+    {
+      "id": "fist",
+      "role": "hitbox",
+      "anchor": "hand",
+      "offset": [
+        0,
+        0,
+        0.05
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "geometry": {
+        "kind": "sphere",
+        "radius": 0.08
+      },
+      "group": "attack",
+      "accepts": [
+        "target"
+      ],
+      "material": {
+        "friction": 0.6,
+        "restitution": 0
+      }
+    },
+    {
+      "id": "weapon",
+      "role": "hitbox",
+      "anchor": "blade",
+      "offset": [
+        0,
+        0,
+        0.3
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "geometry": {
+        "kind": "capsule",
+        "axis": [
+          0,
+          0,
+          1
+        ],
+        "radius": 0.04,
+        "height": 0.6
+      },
+      "group": "attack",
+      "accepts": [
+        "target"
+      ],
+      "material": {
+        "friction": 0.6,
+        "restitution": 0
+      }
+    },
+    {
+      "id": "torso",
+      "role": "ragdoll",
+      "anchor": "spine",
+      "offset": [
+        0,
+        0,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "geometry": {
+        "kind": "sphere",
+        "radius": 0.18
+      },
+      "group": "actor",
+      "accepts": [
+        "terrain"
+      ],
+      "material": {
+        "friction": 0.5,
+        "restitution": 0.1,
+        "massKg": 14
+      },
+      "excludes": [
+        "tail"
+      ]
+    },
+    {
+      "id": "tail",
+      "role": "hair",
+      "anchor": "braid",
+      "offset": [
+        0,
+        -0.15,
+        0
+      ],
+      "rotation": [
+        0,
+        0,
+        0,
+        1
+      ],
+      "geometry": {
+        "kind": "sphere",
+        "radius": 0.06
+      },
+      "group": "hair",
+      "accepts": [
+        "actor"
+      ],
+      "material": {
+        "friction": 0.6,
+        "restitution": 0
+      },
+      "excludes": [
+        "torso"
+      ]
+    }
+  ],
+  "constraints": [
+    {
+      "id": "hinge",
+      "a": "torso",
+      "b": "tail",
+      "pivotA": [
+        0,
+        0.28,
+        -0.12
+      ],
+      "pivotB": [
+        0,
+        0.15,
+        0
+      ],
+      "axisA": [
+        1,
+        0,
+        0
+      ],
+      "axisB": [
+        1,
+        0,
+        0
+      ],
+      "limitsRad": [
+        -0.7,
+        0.7
+      ],
+      "stiffness": 1,
+      "damping": 0.12
+    }
+  ],
+  "channels": [
+    {
+      "id": "braid",
+      "kind": "hair",
+      "shapes": [
+        "tail"
+      ]
+    }
+  ],
+  "tracks": [
+    {
+      "clipId": "strike",
+      "shapeId": "fist",
+      "timebase": {
+        "numerator": 30,
+        "denominator": 1
+      },
+      "enabled": [
+        {
+          "start": 6,
+          "end": 9
+        }
+      ],
+      "markers": [
+        {
+          "id": "impact",
+          "frame": 7
+        }
+      ],
+      "keys": [
+        {
+          "frame": 6,
+          "offset": [
+            0,
+            0,
+            0.05
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "geometry": {
+            "kind": "sphere",
+            "radius": 0.08
+          }
+        },
+        {
+          "frame": 8,
+          "offset": [
+            0,
+            0,
+            0.09
+          ],
+          "rotation": [
+            0,
+            0,
+            0,
+            1
+          ],
+          "geometry": {
+            "kind": "sphere",
+            "radius": 0.08
+          }
+        }
+      ]
+    }
+  ],
+  "profiles": [
+    {
+      "id": "cinematic",
+      "shapes": [
+        "body",
+        "chest",
+        "fist",
+        "weapon",
+        "torso",
+        "tail"
+      ],
+      "constraints": [],
+      "channels": [
+        {
+          "id": "braid",
+          "authority": "baked"
+        }
+      ],
+      "budget": {
+        "iterations": 8,
+        "substeps": 2
+      },
+      "requires": [],
+      "tiers": [
+        "full"
+      ],
+      "fallback": null
+    },
+    {
+      "id": "gameplay",
+      "shapes": [
+        "body",
+        "chest"
+      ],
+      "constraints": [],
+      "channels": [
+        {
+          "id": "braid",
+          "authority": "inactive"
+        }
+      ],
+      "budget": {
+        "iterations": 8,
+        "substeps": 2
+      },
+      "requires": [],
+      "tiers": [
+        "full"
+      ],
+      "fallback": null
+    },
+    {
+      "id": "combat",
+      "shapes": [
+        "body",
+        "chest",
+        "fist",
+        "weapon",
+        "torso",
+        "tail"
+      ],
+      "constraints": [
+        "hinge"
+      ],
+      "channels": [
+        {
+          "id": "braid",
+          "authority": "live"
+        }
+      ],
+      "budget": {
+        "iterations": 8,
+        "substeps": 2
+      },
+      "requires": [
+        "sweep",
+        "joints",
+        "dynamics"
+      ],
+      "tiers": [
+        "full"
+      ],
+      "fallback": null
+    },
+    {
+      "id": "crowd",
+      "shapes": [
+        "body"
+      ],
+      "constraints": [],
+      "channels": [
+        {
+          "id": "braid",
+          "authority": "inactive"
+        }
+      ],
+      "budget": {
+        "iterations": 1,
+        "substeps": 1
+      },
+      "requires": [],
+      "tiers": [
+        "full",
+        "low"
+      ],
+      "fallback": "lightweight"
+    },
+    {
+      "id": "lightweight",
+      "shapes": [
+        "body"
+      ],
+      "constraints": [],
+      "channels": [
+        {
+          "id": "braid",
+          "authority": "inactive"
+        }
+      ],
+      "budget": {
+        "iterations": 1,
+        "substeps": 1
+      },
+      "requires": [],
+      "tiers": [
+        "full",
+        "low"
+      ],
+      "fallback": null
+    }
+  ],
+  "defaultProfile": "gameplay"
+}

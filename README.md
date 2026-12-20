@@ -2,7 +2,7 @@
 
 # Maverick Game Engine™
 
-**Maverick Game Engine™** (`maverick`, formerly `game-reactor`) by [Morville Studios](https://morvillestudios.com) is a TypeScript 2D and isometric 2.5D game runtime for the browser. Official site & interactive tutorials: **[maverick.morvillestudios.com](https://maverick.morvillestudios.com)**.
+**Maverick Game Engine™** (`maverick`, formerly `game-reactor`) by [Morville Studios](https://morvillestudios.com) is a TypeScript browser game engine for 2D, isometric 2.5D and 3D games. Its optional 3D package is experimental and uses Three.js. Official site & interactive tutorials: **[maverick.morvillestudios.com](https://maverick.morvillestudios.com)**.
 
 It renders to an HTML `<canvas>` using an object-oriented `Game` and `GameElement` model without any UI framework dependency. The [feature inventory](docs/FEATURES.md) separates working behavior from partial APIs and planned capabilities.
 
@@ -11,19 +11,25 @@ It renders to an HTML `<canvas>` using an object-oriented `Game` and `GameElemen
 - **Core Runtime & Loop:** Subclass `Game`, mount to any `<canvas>` or container via `game.mount(...)`, and step deterministically with `game.step(dt)` or `requestAnimationFrame`.
 - **Scenes, Prefabs & Transitions:** `SceneManager` (`fade` / `wipe` / `iris` transitions), `PrefabRegistry`, and versioned `SceneSerializer`.
 - **2D & 2.5D Worlds:** `Camera2D`, `ParallaxLayer`, orthogonal & isometric `TileMap` (Tiled/LDtk import), and A* `GridPathfinder`.
+- **3D Worlds:** The optional experimental renderer supports animated GLB actors, cameras, lighting, character movement and flat-ground navigation. See [the 3D package](packages/render3d/README.md).
 - **Genre-Agnostic Gameplay:** `StateMachine`, `ObjectPool`, `Blackboard`, `TimerManager`, `TweenManager`, `Signal<T>`, and `ParticleEmitter`.
 - **Input, Collisions & Physics:** Keyboard, mouse, gamepad, and multi-touch/virtual stick; `SpatialHash`, bitmask layers, raycasts, right-triangle slopes, `oneWay` ledges, `stepTopDown()`, and `applyImpulse()` knockback.
 - **Audio, UI, Lighting & Persistence:** Web Audio buses with `crossfadeMusic()` & `playSpatial()`, retained Canvas UI + `UIDialogBox`/`DialogRunner` + `LocalizationManager`, `Lighting2D`, `SaveManager`, `VersionChecker` CDN cache busting, and the **Visual Scene & TileMap Editor** (`tools/editor/` & [16-visual-editor.html](docs/tutorial/16-visual-editor.html)).
 
-See [project primer](docs/PROJECT.md) for the architecture and [modernization roadmap](docs/ROADMAP.md) for gaps, priorities, and acceptance criteria.
+See [project primer](docs/PROJECT.md) for the architecture and [product roadmap](docs/ROADMAP.md) for game creation, shared engine priorities, and acceptance criteria.
 
 ## Install and run
+
+Development commands require Node 20.19 or later on the Node 20 line, or Node 22.12 or later. Git hooks are opt-in: run `npm run setup:hooks` to set this checkout's `core.hooksPath` to `.githooks`.
 
 ```sh
 npm ci
 npm run typecheck
 npm run build
+npm run dev
 ```
+
+Open the local portal at <http://127.0.0.1:5173/> and its demos at <http://127.0.0.1:5173/examples>. The local examples page also links to the 3D office demo; see [its setup instructions](examples/office3d/README.md) for the renderer and character fixtures.
 
 The published package is `maverick`. Its export map exposes both `maverick` (`.`) and `maverick/dist`. Run `npm test` for the unit test suite (`node --test`).
 
@@ -79,7 +85,7 @@ if (container) {
 | [Tutorial guides](docs/tutorial/index.html) | Beginner-to-advanced HTML guides covering every `0.4.0` feature |
 | [Project primer](docs/PROJECT.md) | Purpose, architecture, commands, and source map |
 | [Feature inventory](docs/FEATURES.md) | Code verified API and limitations |
-| [Roadmap](docs/ROADMAP.md) | Prioritized modernization work and release gates |
+| [Roadmap](docs/ROADMAP.md) | Cross-product work, dependencies and acceptance gates |
 | [Architecture decisions](docs/adr/README.md) | Accepted cross-cutting architecture records |
 | [Common rules](docs/rules/COMMON_RULES.md) | Repository wide development and documentation conventions |
 

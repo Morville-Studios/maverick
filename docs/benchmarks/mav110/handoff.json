@@ -1,0 +1,578 @@
+{
+  "packages": {
+    "maverick": {
+      "version": "0.8.0",
+      "sha256": "67d6c94f2f3f187ad6e4c5d73cba71cf2fd0920f7f42184696bdd2a3e0b50740",
+      "bytes": 436180
+    },
+    "@maverick/render3d": {
+      "version": "0.1.0-alpha.6",
+      "sha256": "c752d413ce68596f7a8f2b36bc63ebe30271c0ad5c7aea75a7f44e64a48e17f1",
+      "bytes": 43959
+    }
+  },
+  "browser": "Edg/159.0.4402.72",
+  "frames": {
+    "reference-material0": {
+      "ms": 2.0999999046325684,
+      "width": 464,
+      "height": 820,
+      "count": 0,
+      "time": 0,
+      "contexts": 1,
+      "canvases": 2,
+      "sha256": "2c8dea9bc5d505a2a4b604d64e9cb349285e19d505332cbd99049bc6a3b66545",
+      "visible": 64960
+    },
+    "reference-cel0": {
+      "ms": 1.8000000715255737,
+      "width": 464,
+      "height": 820,
+      "count": 0,
+      "time": 0,
+      "contexts": 1,
+      "canvases": 2,
+      "sha256": "13fd7482bdc07e53220e643b880079c9cadb3824ab93926a6f10b6844153de03",
+      "visible": 51239
+    },
+    "reference-clay0": {
+      "ms": 2.299999952316284,
+      "width": 464,
+      "height": 820,
+      "count": 0,
+      "time": 0,
+      "contexts": 1,
+      "canvases": 2,
+      "sha256": "0075f4eb5475a0c49b01fdcd9dd67a8cf94e18e5d074c2f491b9026d21f37192",
+      "visible": 63916
+    },
+    "reference-wire0": {
+      "ms": 184.29999995231628,
+      "width": 464,
+      "height": 820,
+      "count": 0,
+      "time": 0,
+      "contexts": 1,
+      "canvases": 2,
+      "sha256": "45b4ec79bfe9184ac48da4cb946dcac7c9dad3b7cdc6528dd186bdf7e36429cf",
+      "visible": 74355
+    },
+    "reference-skeleton0": {
+      "ms": 2.100000023841858,
+      "width": 464,
+      "height": 820,
+      "count": 0,
+      "time": 0,
+      "contexts": 1,
+      "canvases": 2,
+      "sha256": "5e474ca2a648c70d2b128ea7ead0b7d3d23d01b2ca97915456acefaf8cc32c71",
+      "visible": 65641
+    },
+    "reference-materialAgain0": {
+      "ms": 1.7999999523162842,
+      "width": 464,
+      "height": 820,
+      "count": 0,
+      "time": 0,
+      "contexts": 1,
+      "canvases": 2,
+      "sha256": "2c8dea9bc5d505a2a4b604d64e9cb349285e19d505332cbd99049bc6a3b66545",
+      "visible": 64960
+    },
+    "reference-face0": {
+      "ms": 2.700000047683716,
+      "width": 464,
+      "height": 820,
+      "count": 0,
+      "time": 0,
+      "contexts": 1,
+      "canvases": 2,
+      "sha256": "4c3aba65a6269c1fd415ea07be4b80996feb508d608bfe7b60ea72dc22bb2022",
+      "visible": 30328
+    },
+    "reference-left0": {
+      "ms": 1.6999999284744263,
+      "width": 464,
+      "height": 820,
+      "count": 0,
+      "time": 0,
+      "contexts": 1,
+      "canvases": 2,
+      "sha256": "02ccc54a370e534736c4e9c02b0cf59b2b79afcff8efeb534c3fe4ea1d421aa0",
+      "visible": 292175
+    },
+    "reference-right0": {
+      "ms": 2.399999976158142,
+      "width": 464,
+      "height": 820,
+      "count": 0,
+      "time": 0,
+      "contexts": 1,
+      "canvases": 2,
+      "sha256": "2d2a281e88e70360872592f3ece65ac1efef3cea2dab155b1e1b544e75edba83",
+      "visible": 125047
+    },
+    "reference-shapes0": {
+      "ms": 81.79999995231628,
+      "width": 464,
+      "height": 820,
+      "count": 0,
+      "time": 0,
+      "contexts": 1,
+      "canvases": 2,
+      "sha256": "3a9670ff59726136fe3b3756e4afe0841c6b4cb34cd3e7475827be989e1bde33",
+      "visible": 57033
+    },
+    "reference-seek0": {
+      "ms": 2.299999952316284,
+      "width": 464,
+      "height": 820,
+      "count": 0,
+      "time": 0.378,
+      "contexts": 1,
+      "canvases": 2,
+      "sha256": "2da9b4c68d46fad64f365703624bb4a8d7e98a9ce3b8e4c779e436faaa2ea3d2",
+      "visible": 69867
+    },
+    "reference-play0": {
+      "ms": 2.299999952316284,
+      "width": 464,
+      "height": 820,
+      "count": 0,
+      "time": 0.398,
+      "contexts": 1,
+      "canvases": 2,
+      "sha256": "d5939f8af114316030433b6f4ab02461a99604c9813a1743de2bc93c6df17fb5",
+      "visible": 67961
+    },
+    "reference-pause0": {
+      "ms": 1.5,
+      "width": 464,
+      "height": 820,
+      "count": 0,
+      "time": 0.398,
+      "contexts": 1,
+      "canvases": 2,
+      "sha256": "b1fb0494d91061de67b2293901b61dfc930454ec67471d1f2185a5617c74ce63",
+      "visible": 68690
+    },
+    "reference-return0": {
+      "ms": 2.6999999284744263,
+      "width": 464,
+      "height": 820,
+      "count": 0,
+      "time": 0.398,
+      "contexts": 1,
+      "canvases": 2,
+      "sha256": "2c1c2995092cc459de10b50eae427ea309c3c6a034eafed4858ca5c5148375e5",
+      "visible": 69301
+    },
+    "packed-material0": {
+      "ms": 38.5,
+      "width": 464,
+      "height": 820,
+      "stats": {
+        "status": "ready",
+        "draws": 26,
+        "triangles": 56776,
+        "textures": 17,
+        "geometries": 24
+      },
+      "count": 0,
+      "time": 0,
+      "contexts": 1,
+      "canvases": 1,
+      "sha256": "0d3ca584696845963eb41913f233cc2f1b8a39280b10badad7f0df60f1dcb277",
+      "visible": 66390,
+      "meanRGB": 0.3022848331931595
+    },
+    "packed-cel0": {
+      "ms": 2.9000000953674316,
+      "width": 464,
+      "height": 820,
+      "stats": {
+        "status": "ready",
+        "draws": 26,
+        "triangles": 56776,
+        "textures": 17,
+        "geometries": 24
+      },
+      "count": 0,
+      "time": 0,
+      "contexts": 1,
+      "canvases": 1,
+      "sha256": "89eb9fe9530701a4869c2e18bf3afa91227be670a8abd758149f044e441f9ba7",
+      "visible": 76730,
+      "meanRGB": 8.601622511914774
+    },
+    "packed-clay0": {
+      "ms": 13.5,
+      "width": 464,
+      "height": 820,
+      "stats": {
+        "status": "ready",
+        "draws": 8,
+        "triangles": 42456,
+        "textures": 8,
+        "geometries": 6
+      },
+      "count": 0,
+      "time": 0,
+      "contexts": 1,
+      "canvases": 1,
+      "sha256": "a36112bc1e006c637f3d07500da874be17642f3ed6fd89fe0bb060c2fd05af78",
+      "visible": 63916,
+      "meanRGB": 3.3181393678160918
+    },
+    "packed-wire0": {
+      "ms": 431.89999997615814,
+      "width": 464,
+      "height": 820,
+      "stats": {
+        "status": "ready",
+        "draws": 24,
+        "triangles": 0,
+        "textures": 17,
+        "geometries": 24
+      },
+      "count": 0,
+      "time": 0,
+      "contexts": 1,
+      "canvases": 1,
+      "sha256": "a22e71e58e2f4f1ddaffbceeceec5c534ef975b7069ed785c5517fdda51d8015",
+      "visible": 59289,
+      "meanRGB": 23.87290440145781
+    },
+    "packed-skeleton0": {
+      "ms": 31.600000023841858,
+      "width": 464,
+      "height": 820,
+      "stats": {
+        "status": "ready",
+        "draws": 27,
+        "triangles": 56776,
+        "textures": 17,
+        "geometries": 25
+      },
+      "count": 0,
+      "time": 0,
+      "contexts": 1,
+      "canvases": 1,
+      "sha256": "e9082595c1c5f7abe3175216778415ca762a6e766c3be0445c969f9269c68668",
+      "visible": 66962,
+      "meanRGB": 0.7762598121670872
+    },
+    "packed-materialAgain0": {
+      "ms": 3.8000000715255737,
+      "width": 464,
+      "height": 820,
+      "stats": {
+        "status": "ready",
+        "draws": 26,
+        "triangles": 56776,
+        "textures": 17,
+        "geometries": 25
+      },
+      "count": 0,
+      "time": 0,
+      "contexts": 1,
+      "canvases": 1,
+      "sha256": "0d3ca584696845963eb41913f233cc2f1b8a39280b10badad7f0df60f1dcb277",
+      "visible": 66390,
+      "meanRGB": 0.3022848331931595
+    },
+    "packed-face0": {
+      "ms": 2.600000023841858,
+      "width": 464,
+      "height": 820,
+      "stats": {
+        "status": "ready",
+        "draws": 26,
+        "triangles": 56776,
+        "textures": 17,
+        "geometries": 25
+      },
+      "count": 0,
+      "time": 0,
+      "contexts": 1,
+      "canvases": 1,
+      "sha256": "4a9f5a567b40da73348217239a117f182e431bfba8c055546cceb1bcb4c601bf",
+      "visible": 71883,
+      "meanRGB": 2.8954373423044575
+    },
+    "packed-left0": {
+      "ms": 3.299999952316284,
+      "width": 464,
+      "height": 820,
+      "stats": {
+        "status": "ready",
+        "draws": 27,
+        "triangles": 56776,
+        "textures": 17,
+        "geometries": 25
+      },
+      "count": 0,
+      "time": 0,
+      "contexts": 1,
+      "canvases": 1,
+      "sha256": "e46ade0d9f30020db69975596c55d64d6a1165bd14239798ed0c4c7a67c9a86d",
+      "visible": 332823,
+      "meanRGB": 1.0898838309503784
+    },
+    "packed-right0": {
+      "ms": 5,
+      "width": 464,
+      "height": 820,
+      "stats": {
+        "status": "ready",
+        "draws": 27,
+        "triangles": 56776,
+        "textures": 17,
+        "geometries": 25
+      },
+      "count": 0,
+      "time": 0,
+      "contexts": 1,
+      "canvases": 1,
+      "sha256": "eef00e1a35bcbf75b73ff5ded0bda025c2d846d013ed5a979f0dca2a8274c190",
+      "visible": 170730,
+      "meanRGB": 3.337570086907766
+    },
+    "packed-shapes0": {
+      "ms": 71.70000004768372,
+      "width": 464,
+      "height": 820,
+      "stats": {
+        "status": "ready",
+        "draws": 27,
+        "triangles": 56776,
+        "textures": 17,
+        "geometries": 25
+      },
+      "count": 0,
+      "time": 0,
+      "contexts": 1,
+      "canvases": 1,
+      "sha256": "95ec1007b42201310d3baaf6460aa44a5f96d9b0c2c041cdf8a4a6f6234581d4",
+      "visible": 61799,
+      "meanRGB": 5.3228176689094475
+    },
+    "packed-seek0": {
+      "ms": 3.8000000715255737,
+      "width": 464,
+      "height": 820,
+      "stats": {
+        "status": "ready",
+        "draws": 26,
+        "triangles": 56776,
+        "textures": 17,
+        "geometries": 25
+      },
+      "count": 0,
+      "time": 0.378,
+      "contexts": 1,
+      "canvases": 1,
+      "sha256": "cd4bd97a8902a545f3f6619e1a8bbc47d5ac4d67ae71c3804a986d000a353f22",
+      "visible": 70491,
+      "meanRGB": 1.4980384426689095
+    },
+    "packed-play0": {
+      "ms": 3.5,
+      "width": 464,
+      "height": 820,
+      "stats": {
+        "status": "ready",
+        "draws": 26,
+        "triangles": 56776,
+        "textures": 17,
+        "geometries": 25
+      },
+      "count": 0,
+      "time": 0.398,
+      "contexts": 1,
+      "canvases": 1,
+      "sha256": "d8665818fa2c2e5f97a90183e1959b9a9206cefa0ccf2e29fa66c6b6f8b5fe35",
+      "visible": 69976,
+      "meanRGB": 0.42590236893748246
+    },
+    "packed-pause0": {
+      "ms": 4.600000023841858,
+      "width": 464,
+      "height": 820,
+      "stats": {
+        "status": "ready",
+        "draws": 26,
+        "triangles": 56776,
+        "textures": 17,
+        "geometries": 25
+      },
+      "count": 0,
+      "time": 0.398,
+      "contexts": 1,
+      "canvases": 1,
+      "sha256": "247dcf17f5ea514af7ecc189ff65ad042d370d0b3c07d0d5469a9b2d61b3f9f8",
+      "visible": 70762,
+      "meanRGB": 0.40594336977852535
+    },
+    "packed-walk1": {
+      "ms": 2740.1999999284744,
+      "width": 464,
+      "height": 820,
+      "stats": {
+        "status": "ready",
+        "draws": 26,
+        "triangles": 56776,
+        "textures": 17,
+        "geometries": 24
+      },
+      "count": 1,
+      "time": 0.398,
+      "contexts": 1,
+      "canvases": 1,
+      "sha256": "0796918f226cbec9906845cb939aae164b84f110f4b1a2b7f3e4ad26785099f3",
+      "visible": 12694
+    },
+    "packed-walk12": {
+      "ms": 23.200000047683716,
+      "width": 464,
+      "height": 820,
+      "stats": {
+        "status": "ready",
+        "draws": 26,
+        "triangles": 681312,
+        "textures": 17,
+        "geometries": 24
+      },
+      "count": 12,
+      "time": 0.398,
+      "contexts": 1,
+      "canvases": 1,
+      "sha256": "16c2d5b71ab5a515a046fa191c8bd3b631af4b0406e6e69fe675cecaaa584d0e",
+      "visible": 13685
+    },
+    "packed-walk200": {
+      "ms": 36,
+      "width": 464,
+      "height": 820,
+      "stats": {
+        "status": "ready",
+        "draws": 26,
+        "triangles": 11355200,
+        "textures": 17,
+        "geometries": 24
+      },
+      "count": 200,
+      "time": 0.398,
+      "contexts": 1,
+      "canvases": 1,
+      "sha256": "89930f2bfea85aad909fabfc75ed54d06a3ed47e65dfe637819550447831d967",
+      "visible": 18522
+    },
+    "packed-chaos1": {
+      "ms": 19,
+      "width": 464,
+      "height": 820,
+      "stats": {
+        "status": "ready",
+        "draws": 26,
+        "triangles": 56776,
+        "textures": 17,
+        "geometries": 24
+      },
+      "count": 1,
+      "time": 0.398,
+      "contexts": 1,
+      "canvases": 1,
+      "sha256": "da87f5c73ad35684bc32a29e58da8d9ac7f5215f482477fa91c7feef03c348c5",
+      "visible": 5372
+    },
+    "packed-chaos12": {
+      "ms": 25.699999928474426,
+      "width": 464,
+      "height": 820,
+      "stats": {
+        "status": "ready",
+        "draws": 26,
+        "triangles": 681312,
+        "textures": 17,
+        "geometries": 24
+      },
+      "count": 12,
+      "time": 0.398,
+      "contexts": 1,
+      "canvases": 1,
+      "sha256": "04f8cbb0e3ac11b5931a3e94c9fa89126fcbcd6e82ccd00c62ef5d011bc31b0b",
+      "visible": 12359
+    },
+    "packed-chaos200": {
+      "ms": 36.39999997615814,
+      "width": 464,
+      "height": 820,
+      "stats": {
+        "status": "ready",
+        "draws": 26,
+        "triangles": 11355200,
+        "textures": 17,
+        "geometries": 24
+      },
+      "count": 200,
+      "time": 0.398,
+      "contexts": 1,
+      "canvases": 1,
+      "sha256": "17ad97246682f5a53a8c139a796587a1f2cf4f1e7f7e145baefce90acd6025e8",
+      "visible": 14956
+    },
+    "packed-return0": {
+      "ms": 268.2999999523163,
+      "width": 464,
+      "height": 820,
+      "stats": {
+        "status": "ready",
+        "draws": 26,
+        "triangles": 56776,
+        "textures": 17,
+        "geometries": 24
+      },
+      "count": 0,
+      "time": 0.398,
+      "contexts": 1,
+      "canvases": 1,
+      "sha256": "0ff5458a72f1379653a515c1309527f48ea0197e73cc28ff0e1b8e6a273965e2",
+      "visible": 71334,
+      "meanRGB": 0.38607110316792825
+    },
+    "angles": {
+      "sha256": "f121f45cb699162f16902ccfe0f80c910644c101d3772b4711192f76264c628d",
+      "bytes": 1234641
+    },
+    "expressions": {
+      "sha256": "51561422bfd690ca35303487ac45bfee811ab7e49777311d4e4a90a0f48d5f16",
+      "bytes": 684119
+    }
+  },
+  "fixture": "e24940156112ee26593f97d7f18766b8c81947ebc4e7dbd55fa4db61ffaf5e2a",
+  "edits": {
+    "undo": true,
+    "redo": true,
+    "restored": true,
+    "strike": "jab",
+    "expected": "jab"
+  },
+  "small": {
+    "width": 824,
+    "height": 652,
+    "contexts": 1
+  },
+  "reimport": {
+    "bytes": 11613088,
+    "clips": [
+      {
+        "name": "walk",
+        "duration": 1.0800000429153442
+      }
+    ],
+    "textures": 6,
+    "joints": 55,
+    "animated": true
+  }
+}

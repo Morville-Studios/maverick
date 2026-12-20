@@ -1,0 +1,3 @@
+# ADR-0029 Live fit field
+
+Extend [ADR-0028](0028-live-preview.md) for the owner-requested [GPU preview](../engineering/tasks/MAV-108.md). Upload immutable per-vertex deformation coefficients and a local support plane once when parts change. Pass only active weights per edit. This keeps the private renderer independent of garment construction and avoids rebuilding the mesh per slider input. The alternative of replacing position arrays per input requires additional host transfers. The field consumes ten additional vertex attribute locations on opted-in materials. Existing consumers omit both fields. Collision validation remains a host responsibility.

@@ -10,7 +10,11 @@ Work boundary for this plan: make changes only in the Maverick repository. Circu
 
 A creator should be able to **create, edit, test, debug, and export** a browser game from one Maverick workspace. “Entirely using Maverick” means the runtime, managed project format, visual editors, authoring commands, preview, and build flow are Maverick-owned. **Both visual behavior authoring and TypeScript rule authoring are required first-class workflows** (owner decision, 2026-12-10). Developers with minimal coding knowledge must be able to build complete representative games through visual behaviors; developers who want finer control can write typed custom rules and extensions. The two modes must work in one project without duplicated game loops or forced conversion of authored code. The editor must never hide code or force hand edits to generated registration files. Ekonomiya is intended to adopt Maverick later; Maverick's engine and editor must be designed around its own contracts, using Ekonomiya's game needs as evidence rather than copying its editor or source layout.
 
-The product remains web-first 2D and isometric 2.5D. No true 3D scene editor, native export, or Unity/Godot plugin compatibility is implied. Authoring tools remain outside the published runtime bundle under ADR-0008. Existing code-first consumers remain free to use other layouts under ADR-0009.
+The product is web-first and supports 2D, isometric 2.5D and 3D games. A complete 3D scene editor and game creation workflow are product goals. Current 3D rendering and character systems remain experimental. Native export and Unity/Godot plugin compatibility are outside this specification. Authoring tools remain outside the published runtime bundle under ADR-0008.
+
+### Required 3D authoring workflow
+
+Creators must be able to create and reopen a 3D project, import models and animations, compose scenes with hierarchy and transform controls, configure cameras, lights, materials, collision and navigation, and connect visual behavior or TypeScript. Play, debug, save and web export must use Maverick's game lifecycle. The completion gate is a fresh project authored, reopened, played and exported from the workspace with an animated controllable character and navigating NPCs. The office demo currently proves runtime integration only; the 3D IDE workflow remains to be implemented and verified.
 
 ## Evidence and gap
 

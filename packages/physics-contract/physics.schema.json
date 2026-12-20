@@ -1,0 +1,1032 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:maverick:physics:1:descriptor",
+  "oneOf": [
+    {
+      "type": "object",
+      "properties": {
+        "format": {
+          "enum": [
+            "maverick.physics"
+          ]
+        },
+        "version": {
+          "enum": [
+            1
+          ]
+        },
+        "assetId": {
+          "$ref": "#/$defs/id"
+        },
+        "bindingId": {
+          "$ref": "#/$defs/id"
+        },
+        "dimension": {
+          "enum": [
+            "2d"
+          ]
+        },
+        "units": {
+          "enum": [
+            "px"
+          ]
+        },
+        "pixelsPerMetre": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "timebase": {
+          "$ref": "#/$defs/rate"
+        },
+        "shapes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/shape2"
+          },
+          "minItems": 1,
+          "maxItems": 4096
+        },
+        "constraints": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/constraint2"
+          },
+          "minItems": 0,
+          "maxItems": 4096
+        },
+        "channels": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "kind": {
+                "enum": [
+                  "body",
+                  "hair",
+                  "cloth"
+                ]
+              },
+              "shapes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/id"
+                },
+                "minItems": 1,
+                "maxItems": 4096,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "shapes"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 4096
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/track2"
+          },
+          "minItems": 0,
+          "maxItems": 4096
+        },
+        "profiles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/profile"
+          },
+          "minItems": 1,
+          "maxItems": 128
+        },
+        "defaultProfile": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "required": [
+        "format",
+        "version",
+        "assetId",
+        "bindingId",
+        "dimension",
+        "units",
+        "timebase",
+        "shapes",
+        "constraints",
+        "channels",
+        "tracks",
+        "profiles",
+        "defaultProfile"
+      ],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "format": {
+          "enum": [
+            "maverick.physics"
+          ]
+        },
+        "version": {
+          "enum": [
+            1
+          ]
+        },
+        "assetId": {
+          "$ref": "#/$defs/id"
+        },
+        "bindingId": {
+          "$ref": "#/$defs/id"
+        },
+        "dimension": {
+          "enum": [
+            "3d"
+          ]
+        },
+        "units": {
+          "enum": [
+            "m"
+          ]
+        },
+        "timebase": {
+          "$ref": "#/$defs/rate"
+        },
+        "shapes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/shape3"
+          },
+          "minItems": 1,
+          "maxItems": 4096
+        },
+        "constraints": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/constraint3"
+          },
+          "minItems": 0,
+          "maxItems": 4096
+        },
+        "channels": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "kind": {
+                "enum": [
+                  "body",
+                  "hair",
+                  "cloth"
+                ]
+              },
+              "shapes": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/$defs/id"
+                },
+                "minItems": 1,
+                "maxItems": 4096,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "id",
+              "kind",
+              "shapes"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 4096
+        },
+        "tracks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/track3"
+          },
+          "minItems": 0,
+          "maxItems": 4096
+        },
+        "profiles": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/profile"
+          },
+          "minItems": 1,
+          "maxItems": 128
+        },
+        "defaultProfile": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "required": [
+        "format",
+        "version",
+        "assetId",
+        "bindingId",
+        "dimension",
+        "units",
+        "timebase",
+        "shapes",
+        "constraints",
+        "channels",
+        "tracks",
+        "profiles",
+        "defaultProfile"
+      ],
+      "additionalProperties": false
+    }
+  ],
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_.:-]{0,95}$"
+    },
+    "rate": {
+      "type": "object",
+      "properties": {
+        "numerator": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        },
+        "denominator": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "numerator",
+        "denominator"
+      ],
+      "additionalProperties": false
+    },
+    "material": {
+      "type": "object",
+      "properties": {
+        "friction": {
+          "type": "number",
+          "minimum": 0
+        },
+        "restitution": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "massKg": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "friction",
+        "restitution"
+      ],
+      "additionalProperties": false
+    },
+    "profile": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "shapes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 1,
+          "maxItems": 4096,
+          "uniqueItems": true
+        },
+        "constraints": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 0,
+          "maxItems": 4096,
+          "uniqueItems": true
+        },
+        "channels": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "authority": {
+                "enum": [
+                  "live",
+                  "baked",
+                  "inactive"
+                ]
+              }
+            },
+            "required": [
+              "id",
+              "authority"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 4096
+        },
+        "budget": {
+          "type": "object",
+          "properties": {
+            "iterations": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            },
+            "substeps": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 2147483647
+            }
+          },
+          "required": [
+            "iterations",
+            "substeps"
+          ],
+          "additionalProperties": false
+        },
+        "requires": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 0,
+          "maxItems": 4096,
+          "uniqueItems": true
+        },
+        "tiers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 1,
+          "maxItems": 4096,
+          "uniqueItems": true
+        },
+        "fallback": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/id"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "shapes",
+        "constraints",
+        "channels",
+        "budget",
+        "requires",
+        "tiers",
+        "fallback"
+      ],
+      "additionalProperties": false
+    },
+    "interval": {
+      "type": "object",
+      "properties": {
+        "start": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "end": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2147483647
+        }
+      },
+      "required": [
+        "start",
+        "end"
+      ],
+      "additionalProperties": false
+    },
+    "marker": {
+      "type": "object",
+      "properties": {
+        "frame": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 2147483647
+        },
+        "id": {
+          "$ref": "#/$defs/id"
+        }
+      },
+      "required": [
+        "frame",
+        "id"
+      ],
+      "additionalProperties": false
+    },
+    "geometry2": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "rectangle"
+              ]
+            },
+            "size": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "minItems": 2,
+              "maxItems": 2
+            }
+          },
+          "required": [
+            "kind",
+            "size"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "circle"
+              ]
+            },
+            "radius": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "kind",
+            "radius"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "shape2": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "role": {
+          "enum": [
+            "physical",
+            "movement",
+            "trigger",
+            "hitbox",
+            "hurtbox",
+            "ragdoll",
+            "hair",
+            "cloth"
+          ]
+        },
+        "region": {
+          "$ref": "#/$defs/id"
+        },
+        "side": {
+          "enum": [
+            "left",
+            "right",
+            "center"
+          ]
+        },
+        "anchor": {
+          "$ref": "#/$defs/id"
+        },
+        "offset": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "rotation": {
+          "type": "number"
+        },
+        "geometry": {
+          "$ref": "#/$defs/geometry2"
+        },
+        "material": {
+          "$ref": "#/$defs/material"
+        },
+        "group": {
+          "$ref": "#/$defs/id"
+        },
+        "accepts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 0,
+          "maxItems": 4096,
+          "uniqueItems": true
+        },
+        "excludes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 0,
+          "maxItems": 4096,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "id",
+        "role",
+        "anchor",
+        "offset",
+        "rotation",
+        "geometry",
+        "material",
+        "group",
+        "accepts"
+      ],
+      "additionalProperties": false
+    },
+    "constraint2": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "a": {
+          "$ref": "#/$defs/id"
+        },
+        "b": {
+          "$ref": "#/$defs/id"
+        },
+        "pivotA": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "pivotB": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "limitsRad": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "stiffness": {
+          "type": "number",
+          "minimum": 0
+        },
+        "damping": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "id",
+        "a",
+        "b",
+        "pivotA",
+        "pivotB",
+        "limitsRad",
+        "stiffness",
+        "damping"
+      ],
+      "additionalProperties": false
+    },
+    "track2": {
+      "type": "object",
+      "properties": {
+        "clipId": {
+          "$ref": "#/$defs/id"
+        },
+        "shapeId": {
+          "$ref": "#/$defs/id"
+        },
+        "timebase": {
+          "$ref": "#/$defs/rate"
+        },
+        "enabled": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/interval"
+          },
+          "minItems": 0,
+          "maxItems": 4096
+        },
+        "markers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/marker"
+          },
+          "minItems": 0,
+          "maxItems": 4096
+        },
+        "keys": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "frame": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              "offset": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 2,
+                "maxItems": 2
+              },
+              "rotation": {
+                "type": "number"
+              },
+              "geometry": {
+                "$ref": "#/$defs/geometry2"
+              }
+            },
+            "required": [
+              "frame",
+              "offset",
+              "rotation",
+              "geometry"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 4096
+        }
+      },
+      "required": [
+        "clipId",
+        "shapeId",
+        "timebase",
+        "enabled",
+        "markers",
+        "keys"
+      ],
+      "additionalProperties": false
+    },
+    "geometry3": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "box"
+              ]
+            },
+            "halfExtents": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "exclusiveMinimum": 0
+              },
+              "minItems": 3,
+              "maxItems": 3
+            }
+          },
+          "required": [
+            "kind",
+            "halfExtents"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "sphere"
+              ]
+            },
+            "radius": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            }
+          },
+          "required": [
+            "kind",
+            "radius"
+          ],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "capsule"
+              ]
+            },
+            "radius": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "height": {
+              "type": "number",
+              "exclusiveMinimum": 0
+            },
+            "axis": {
+              "type": "array",
+              "items": {
+                "type": "number"
+              },
+              "minItems": 3,
+              "maxItems": 3
+            }
+          },
+          "required": [
+            "kind",
+            "radius",
+            "height",
+            "axis"
+          ],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "shape3": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "role": {
+          "enum": [
+            "physical",
+            "movement",
+            "trigger",
+            "hitbox",
+            "hurtbox",
+            "ragdoll",
+            "hair",
+            "cloth"
+          ]
+        },
+        "region": {
+          "$ref": "#/$defs/id"
+        },
+        "side": {
+          "enum": [
+            "left",
+            "right",
+            "center"
+          ]
+        },
+        "anchor": {
+          "$ref": "#/$defs/id"
+        },
+        "offset": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "rotation": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 4,
+          "maxItems": 4
+        },
+        "geometry": {
+          "$ref": "#/$defs/geometry3"
+        },
+        "material": {
+          "$ref": "#/$defs/material"
+        },
+        "group": {
+          "$ref": "#/$defs/id"
+        },
+        "accepts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 0,
+          "maxItems": 4096,
+          "uniqueItems": true
+        },
+        "excludes": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/id"
+          },
+          "minItems": 0,
+          "maxItems": 4096,
+          "uniqueItems": true
+        }
+      },
+      "required": [
+        "id",
+        "role",
+        "anchor",
+        "offset",
+        "rotation",
+        "geometry",
+        "material",
+        "group",
+        "accepts"
+      ],
+      "additionalProperties": false
+    },
+    "constraint3": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/id"
+        },
+        "a": {
+          "$ref": "#/$defs/id"
+        },
+        "b": {
+          "$ref": "#/$defs/id"
+        },
+        "pivotA": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "pivotB": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "axisA": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "axisB": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 3,
+          "maxItems": 3
+        },
+        "limitsRad": {
+          "type": "array",
+          "items": {
+            "type": "number"
+          },
+          "minItems": 2,
+          "maxItems": 2
+        },
+        "stiffness": {
+          "type": "number",
+          "minimum": 0
+        },
+        "damping": {
+          "type": "number",
+          "minimum": 0
+        }
+      },
+      "required": [
+        "id",
+        "a",
+        "b",
+        "pivotA",
+        "pivotB",
+        "axisA",
+        "axisB",
+        "limitsRad",
+        "stiffness",
+        "damping"
+      ],
+      "additionalProperties": false
+    },
+    "track3": {
+      "type": "object",
+      "properties": {
+        "clipId": {
+          "$ref": "#/$defs/id"
+        },
+        "shapeId": {
+          "$ref": "#/$defs/id"
+        },
+        "timebase": {
+          "$ref": "#/$defs/rate"
+        },
+        "enabled": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/interval"
+          },
+          "minItems": 0,
+          "maxItems": 4096
+        },
+        "markers": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/marker"
+          },
+          "minItems": 0,
+          "maxItems": 4096
+        },
+        "keys": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "frame": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 2147483647
+              },
+              "offset": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "rotation": {
+                "type": "array",
+                "items": {
+                  "type": "number"
+                },
+                "minItems": 4,
+                "maxItems": 4
+              },
+              "geometry": {
+                "$ref": "#/$defs/geometry3"
+              }
+            },
+            "required": [
+              "frame",
+              "offset",
+              "rotation",
+              "geometry"
+            ],
+            "additionalProperties": false
+          },
+          "minItems": 0,
+          "maxItems": 4096
+        }
+      },
+      "required": [
+        "clipId",
+        "shapeId",
+        "timebase",
+        "enabled",
+        "markers",
+        "keys"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

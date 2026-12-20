@@ -36,8 +36,8 @@ if (options.projectId !== null && !/^[a-z][a-z0-9-]*$/.test(options.projectId)) 
 if (!['starter', 'blank', 'platformer', 'top-down', 'isometric', 'visual-game'].includes(options.template)) {
   console.error('Template must be starter, blank, platformer, top-down, isometric or visual-game.'); process.exit(1);
 }
-if (!['canvas2d', 'webgl2'].includes(options.renderer)) {
-  console.error('Renderer must be canvas2d or webgl2.'); process.exit(1);
+if (!['canvas2d', 'webgl2', 'three'].includes(options.renderer)) {
+  console.error('Renderer must be canvas2d, webgl2 or three.'); process.exit(1);
 }
 if (!['keyboard', 'keyboard-gamepad'].includes(options.inputPreset)) {
   console.error('Input preset must be keyboard or keyboard-gamepad.'); process.exit(1);
@@ -123,7 +123,7 @@ if (options.template === 'isometric') {
     layers: [{ id: 'ground', visible: true, alpha: 1, collisionEnabled: true, data: ground }] }));
 }
 if (visualTemplate) for (const [relative, bytes] of visualTemplate.files) write(relative, bytes);
-write('src/game/MyGame.ts', gameSource.replace(defaultViewport, `width: ${options.width}, height: ${options.height}${options.renderer === 'webgl2' ? ", renderer: 'webgl2'" : ''}`));
+write('src/game/MyGame.ts', (options.renderer === 'three' ? "import { createNative2D } from '@maverick/render3d';\n" : '') + gameSource.replace(defaultViewport, `width: ${options.width}, height: ${options.height}${options.renderer === 'three' ? ", renderer: 'external', native2D: createNative2D" : options.renderer === 'webgl2' ? ", renderer: 'webgl2'" : ''}`));
 if (options.inputPreset !== 'keyboard') {
   const inputSource = fs.readFileSync(path.join(__dirname, '../template/src/game/InputPreset.ts'), 'utf8');
   write('src/game/InputPreset.ts', inputSource.replace("= 'keyboard';", `= '${options.inputPreset}';`));
@@ -133,6 +133,7 @@ write('index.html', fs.readFileSync(path.join(targetDir, 'index.html'), 'utf8').
 write('package.json', json({
   name: projectName,
   version: '0.1.0', private: true, type: 'module',
+  engines: { node: '^20.19.0 || >=22.12.0' },
   scripts: {
     dev: 'vite',
     'generate:project': 'node tools/project.cjs generate',
@@ -145,8 +146,8 @@ write('package.json', json({
     build: `npm run check:project && tsc --noEmit && vite build --base=${options.basePath}`,
     preview: 'vite preview',
   },
-  dependencies: { maverick: '^0.8.0' },
-  devDependencies: { typescript: '^5.0.4', vite: '^5.4.0' },
+  dependencies: options.renderer === 'three' ? { maverick: 'file:vendor/maverick-0.8.0.tgz', '@maverick/render3d': 'file:vendor/maverick-render3d-0.1.0-alpha.6.tgz' } : { maverick: '^0.8.0' },
+  devDependencies: { typescript: '^5.0.4', vite: '^8.4.4' },
 }));
 write('maverick.project.json', json(project));
 write('.gitignore', 'node_modules/\ndist/\n.artifacts/\n.maverick-transaction/\n.maverick-lock/\n');
@@ -169,4 +170,5 @@ if (visualTemplate) {
 }
 
 console.log(`Created Maverick project in ${targetDir}`);
+if (options.renderer === 'three') console.log('Copy both archives from npm run pack:native into the new project vendor/ folder before installing.');
 console.log(`Next steps:\n  cd ${targetName}\n  npm install\n  npm run dev\n  npm run build`);

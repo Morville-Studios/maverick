@@ -1,6 +1,6 @@
 {
   "name": "@maverick/render3d",
-  "version": "0.1.0-alpha.3",
+  "version": "0.1.0-alpha.6",
   "private": true,
   "type": "module",
   "files": [
@@ -16,9 +16,9 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit",
-    "test": "npm run build && node --test test/*.test.mjs",
-    "test:browser": "npm run build && node test/browser.mjs",
-    "test:actors": "npm run build && node test/browser.mjs --actors",
+    "test": "npm run build && node test/run-unit.mjs",
+    "test:browser": "npm run build && node --experimental-websocket test/browser.mjs",
+    "test:actors": "npm run build && node --experimental-websocket test/browser.mjs --actors",
     "test:consumer": "node test/consume.mjs"
   },
   "dependencies": {

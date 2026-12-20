@@ -1,0 +1,240 @@
+{
+  "format": "maverick.physics",
+  "version": 1,
+  "assetId": "sprite-hero",
+  "bindingId": "atlas.v2",
+  "dimension": "2d",
+  "units": "px",
+  "timebase": {
+    "numerator": 30,
+    "denominator": 1
+  },
+  "shapes": [
+    {
+      "id": "body",
+      "role": "movement",
+      "anchor": "pivot",
+      "offset": [
+        -8,
+        -32
+      ],
+      "rotation": 0,
+      "geometry": {
+        "kind": "rectangle",
+        "size": [
+          16,
+          32
+        ]
+      },
+      "group": "actor",
+      "accepts": [
+        "terrain"
+      ],
+      "material": {
+        "friction": 0.6,
+        "restitution": 0
+      }
+    },
+    {
+      "id": "chest",
+      "role": "hurtbox",
+      "anchor": "pivot",
+      "offset": [
+        0,
+        -21
+      ],
+      "rotation": 0,
+      "geometry": {
+        "kind": "circle",
+        "radius": 9
+      },
+      "group": "target",
+      "accepts": [
+        "attack"
+      ],
+      "material": {
+        "friction": 0.6,
+        "restitution": 0
+      },
+      "region": "torso"
+    },
+    {
+      "id": "fist",
+      "role": "hitbox",
+      "anchor": "hand",
+      "offset": [
+        0,
+        -4
+      ],
+      "rotation": 0,
+      "geometry": {
+        "kind": "rectangle",
+        "size": [
+          10,
+          8
+        ]
+      },
+      "group": "attack",
+      "accepts": [
+        "target"
+      ],
+      "material": {
+        "friction": 0.6,
+        "restitution": 0
+      }
+    }
+  ],
+  "constraints": [],
+  "channels": [],
+  "tracks": [
+    {
+      "clipId": "strike",
+      "shapeId": "fist",
+      "timebase": {
+        "numerator": 30,
+        "denominator": 1
+      },
+      "enabled": [
+        {
+          "start": 6,
+          "end": 9
+        }
+      ],
+      "markers": [
+        {
+          "id": "impact",
+          "frame": 7
+        }
+      ],
+      "keys": [
+        {
+          "frame": 6,
+          "offset": [
+            0,
+            -4
+          ],
+          "rotation": 0,
+          "geometry": {
+            "kind": "rectangle",
+            "size": [
+              10,
+              8
+            ]
+          }
+        },
+        {
+          "frame": 8,
+          "offset": [
+            4,
+            -4
+          ],
+          "rotation": 0,
+          "geometry": {
+            "kind": "rectangle",
+            "size": [
+              10,
+              8
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "profiles": [
+    {
+      "id": "cinematic",
+      "shapes": [
+        "body",
+        "chest",
+        "fist"
+      ],
+      "constraints": [],
+      "channels": [],
+      "budget": {
+        "iterations": 8,
+        "substeps": 2
+      },
+      "requires": [],
+      "tiers": [
+        "full"
+      ],
+      "fallback": null
+    },
+    {
+      "id": "gameplay",
+      "shapes": [
+        "body",
+        "chest"
+      ],
+      "constraints": [],
+      "channels": [],
+      "budget": {
+        "iterations": 8,
+        "substeps": 2
+      },
+      "requires": [],
+      "tiers": [
+        "full"
+      ],
+      "fallback": null
+    },
+    {
+      "id": "combat",
+      "shapes": [
+        "body",
+        "chest",
+        "fist"
+      ],
+      "constraints": [],
+      "channels": [],
+      "budget": {
+        "iterations": 8,
+        "substeps": 2
+      },
+      "requires": [
+        "sweep"
+      ],
+      "tiers": [
+        "full"
+      ],
+      "fallback": null
+    },
+    {
+      "id": "crowd",
+      "shapes": [
+        "body"
+      ],
+      "constraints": [],
+      "channels": [],
+      "budget": {
+        "iterations": 1,
+        "substeps": 1
+      },
+      "requires": [],
+      "tiers": [
+        "full",
+        "low"
+      ],
+      "fallback": "lightweight"
+    },
+    {
+      "id": "lightweight",
+      "shapes": [
+        "body"
+      ],
+      "constraints": [],
+      "channels": [],
+      "budget": {
+        "iterations": 1,
+        "substeps": 1
+      },
+      "requires": [],
+      "tiers": [
+        "full",
+        "low"
+      ],
+      "fallback": null
+    }
+  ],
+  "defaultProfile": "gameplay"
+}

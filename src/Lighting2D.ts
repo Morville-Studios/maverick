@@ -80,6 +80,17 @@ export class Lighting2D {
   draw(viewport: GameViewport, camera?: Camera2D) {
     const width = viewport.Config.width ?? 360;
     const height = viewport.Config.height ?? 270;
+    if (viewport.NativeSurface) {
+      const lights = Array.from(this._lights.values())
+        .filter(light => light.enabled !== false && light.radius > 0)
+        .map(light => {
+          const {x,y} = camera ? camera.worldToScreen(light) : light;
+          return {x,y,radius:light.radius * (camera?.zoom ?? 1),
+            intensity:Math.min(1,Math.max(0,light.intensity ?? 1)),color:light.color || '#000000'};
+        });
+      viewport.NativeSurface.lighting(this.ambientColor,this.ambientAlpha,lights);
+      return;
+    }
     const ctx = viewport.Canvas2DContext;
 
     if (typeof document !== 'undefined' && typeof document.createElement === 'function') {

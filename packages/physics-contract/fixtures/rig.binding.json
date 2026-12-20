@@ -1,0 +1,65 @@
+{
+  "assetId": "rig-hero",
+  "bindingId": "skeleton.v4",
+  "dimension": "3d",
+  "anchors": [
+    {
+      "id": "root",
+      "kind": "root"
+    },
+    {
+      "id": "spine",
+      "kind": "bone"
+    },
+    {
+      "id": "hand",
+      "kind": "bone"
+    },
+    {
+      "id": "blade",
+      "kind": "socket"
+    },
+    {
+      "id": "braid",
+      "kind": "bone"
+    }
+  ],
+  "clips": [
+    {
+      "id": "strike",
+      "frames": 12,
+      "timebase": {
+        "numerator": 30,
+        "denominator": 1
+      }
+    }
+  ],
+  "groups": [
+    {
+      "id": "terrain",
+      "bit": 0
+    },
+    {
+      "id": "actor",
+      "bit": 1
+    },
+    {
+      "id": "attack",
+      "bit": 2
+    },
+    {
+      "id": "target",
+      "bit": 3
+    },
+    {
+      "id": "hair",
+      "bit": 31
+    }
+  ],
+  "features": [
+    "sweep",
+    "joints",
+    "dynamics"
+  ],
+  "tier": "full"
+}

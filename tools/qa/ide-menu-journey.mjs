@@ -21,7 +21,8 @@ const offline = process.env.MAVERICK_JOURNEY_OFFLINE === '1';
 
 function directoryHandle(dir) {
   return {
-    async getDirectoryHandle(name) { return directoryHandle(path.join(dir, name)); },
+    async getDirectoryHandle(name) { const target = path.join(dir, name); if (!fs.statSync(target).isDirectory()) throw new Error(`Not a directory: ${target}`); return directoryHandle(target); },
+    async *entries() { for (const entry of fs.readdirSync(dir, { withFileTypes: true })) yield [entry.name, { kind: entry.isDirectory() ? 'directory' : 'file' }]; },
     async getFileHandle(name) { const target = path.join(dir, name); return { async getFile() {
       return { async arrayBuffer() { const bytes = fs.readFileSync(target); return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.length); },
         async text() { return fs.readFileSync(target, 'utf8'); } };

@@ -1,18 +1,34 @@
-import {readFileSync,writeFileSync,mkdtempSync} from 'node:fs'
+import {readFileSync,writeFileSync,mkdtempSync,mkdirSync} from 'node:fs'
 import {resolve} from 'node:path'
 import {execFileSync} from 'node:child_process'
-import {tmpdir} from 'node:os'
 import assert from 'node:assert/strict'
 const npm=process.env.npm_execpath
-const temp=mkdtempSync(resolve(tmpdir(),'mav-3d-'))
+// Keep the consumer outside the renderer package so its ambient @types do not
+// leak into the independent consumer, and avoid URL-sensitive OS temp paths.
+const artifacts=resolve('../..','.artifacts','render3d-consumer')
+mkdirSync(artifacts,{recursive:true})
+const temp=mkdtempSync(resolve(artifacts,'consumer-'))
 const run=(args,cwd=process.cwd())=>execFileSync(process.execPath,args,{cwd,encoding:'utf8'})
 const [tar]=JSON.parse(run([npm,'pack','--json','--pack-destination',temp]))
 const example=readFileSync('README.md','utf8').replaceAll('\r\n','\n').split('```ts\n')[1].split('```')[0]
 writeFileSync(resolve(temp,'package.json'),'{"private":true,"type":"module"}')
 writeFileSync(resolve(temp,'example.ts'),example)
-run([npm,'install','--offline','--no-audit','--no-fund','--ignore-scripts','./'+tar.filename],temp)
-run([resolve('node_modules/typescript/bin/tsc'),'--strict','--noEmit','--target','es2022','--module','nodenext','example.ts'],temp)
+writeFileSync(resolve(temp,'mounted.ts'),`
+import {createNative2D, mountViewport, type ScreenPass, type MountedViewport3D} from '@maverick/render3d'
+const view: MountedViewport3D = mountViewport(document.body, {studio: true})
+view.canvas.addEventListener('pointerdown', event => console.log(event.clientX))
+view.resize(100, 60, 2)
+const pass: ScreenPass = {width: 100, height: 60, items: [{x:5,y:5,width:8,height:8,color:0xff0000}]}
+view.render2D(pass)
+view.pickScreen(.5, .5)
+view.dispose()
+const native = createNative2D(document.createElement("canvas"))
+native.flush({vignette:.3, glow:.1, tint:"#fff"})
+native.dispose()
+`)
+run([npm,'install','--no-audit','--no-fund','--ignore-scripts','./'+tar.filename],temp)
+run([resolve('node_modules/typescript/bin/tsc'),'--strict','--noEmit','--target','es2022','--module','nodenext','example.ts','mounted.ts'],temp)
 const deps=JSON.parse(run([npm,'ls','--json','--all'],temp))
 assert.deepEqual(Object.keys(deps.dependencies['@maverick/render3d'].dependencies),['three'])
-run(['--input-type=module','-e',"import {createViewport} from '@maverick/render3d';if(typeof createViewport!=='function')throw Error()"],temp)
+run(['--input-type=module','-e',"import {createViewport,mountViewport} from '@maverick/render3d';if(typeof createViewport!=='function'||typeof mountViewport!=='function')throw Error()"],temp)
 console.log(tar.filename,tar.size,'bytes. Isolated ESM and TypeScript consumer passed.')

@@ -45,6 +45,8 @@ export interface Actor3D {
   showSkeleton?: boolean
   motion?: Motion
   blend?: Motion & { weight: number }
+  /** Explicit simultaneous clip weights, summing to one. Mutually exclusive with motion/blend. */
+  motions?: readonly (Motion & { weight: number })[]
   castShadow?: boolean
   receiveShadow?: boolean
 }
@@ -53,6 +55,8 @@ export type Surface = 'skin' | 'hair' | 'eye' | 'fabric' | 'oral' | 'standard'
 
 /** Borrowed buffers in bind space. Color factors are linear. */
 export interface SkinPart {
+  /** Nine vec4 displacements and one support plane per vertex, in bind space. */
+  fitField?: Float32Array
   surface?: Surface
   positions: Float32Array
   normals: Float32Array
@@ -69,7 +73,18 @@ export interface SkinPart {
   normal?: ImageBitmap
   metalRough?: ImageBitmap
 }
+export interface LiveInstance {
+  /** Column-major actor transform and a matching joint palette. */
+  model: Float32Array
+  palette: Float32Array
+}
 export interface LiveSkin {
+  /** Omit for one actor. An empty list hides the cast. */
+  instances?: readonly LiveInstance[]
+  style?: 'material' | 'cel' | 'clay'
+  grayscale?: boolean
+  /** Nine shape weights then a positive uniform scale. Omit to disable. */
+  fitWeights?: Float32Array
   /** Replace this list on topology, material or static buffer changes. */
   parts: readonly SkinPart[]
   /** Column-major world times inverse bind matrices, packed in joint order. */
@@ -79,8 +94,55 @@ export interface LiveSkin {
   segments?: Float32Array
   wireframe?: boolean
 }
+/** Top-left coordinates in logical pixels. Images are immutable while in use. */
+export interface ScreenEffects {
+  ambient?: number
+  darkness?: number
+  lights?: readonly {x:number, y:number, radius:number, intensity:number, color:number}[]
+  vignette?: number
+  tint?: number
+  glow?: number
+}
+
+export interface ScreenItem {
+  /** Circular coverage in local pixels. A negative radius cuts out the centre. */
+  circle?: readonly [number,number,number,number]
+  /** Four convex clip vertices in logical screen coordinates. */
+  polygon?: readonly number[]
+  blend?: 'normal' | 'additive' | 'multiply'
+  /** Canvas affine coefficients, applied after logical clipping. */
+  transform?: readonly [number,number,number,number,number,number]
+  x: number
+  y: number
+  width: number
+  height: number
+  color?: number
+  opacity?: number
+  text?: string
+  font?: string
+  /** Upload changed pixels once per frame for a mutable source. */
+  dynamic?: boolean
+  smoothing?: boolean
+  image?: HTMLImageElement | HTMLCanvasElement | ImageBitmap
+  /** Atlas rectangle in source pixels. */
+  crop?: readonly [number, number, number, number]
+  /** Clip rectangle in logical pixels. */
+  clip?: readonly [number, number, number, number]
+}
+export interface ScreenPass {
+  effects?: ScreenEffects
+  width: number
+  height: number
+  items: readonly ScreenItem[]
+  /** Set false to omit a HUD from a capture. */
+  capture?: boolean
+}
 export interface Frame3D {
+  overlays?: readonly ScreenPass[]
+  screens?: readonly (ScreenPass & { node: string })[]
   live?: LiveSkin
+  /** Separate meshes and materials per wardrobe, in stable slot order. */
+  liveGroups?: readonly LiveSkin[]
   actors?: readonly Actor3D[]
   camera: Camera
   nodes: readonly Node3D[]
@@ -100,8 +162,46 @@ function color(v: number) {
   check(Number.isInteger(v) && v >= 0 && v <= 0xffffff, 'color')
 }
 
+export function validateScreen(pass: ScreenPass, limit: number): void {
+  check([pass.width, pass.height].every(n => Number.isFinite(n) && n > 0 && n <= limit), 'screen dimensions')
+  const fx = pass.effects
+  if (fx) {
+    for (const amount of [fx.darkness,fx.vignette,fx.glow])
+      if (amount !== undefined) check(Number.isFinite(amount) && amount >= 0 && amount <= 1,'effect strength')
+    color(fx.ambient ?? 0)
+    color(fx.tint ?? 0xffffff)
+    for (const light of fx.lights ?? []) {
+      check([light.x,light.y,light.radius,light.intensity].every(Number.isFinite) &&
+        light.radius > 0 && light.intensity >= 0 && light.intensity <= 1,'point light')
+      color(light.color)
+    }
+  }
+  for (const item of pass.items) {
+    if (item.circle) check(item.circle.length === 4 && item.circle.every(Number.isFinite),'circle')
+    if (item.polygon) {
+      check(item.polygon.length === 8,'polygon')
+      for (let i=0;i<8;i++) check(Number.isFinite(item.polygon[i]),'polygon')
+    }
+    if (item.transform) check(item.transform.length === 6 && item.transform.every(Number.isFinite),'transform')
+    if (item.blend !== undefined) check(item.blend === 'normal' || item.blend === 'additive' || item.blend === 'multiply','blend')
+    check(Number.isFinite(item.x) && Number.isFinite(item.y) && Number.isFinite(item.width) && Number.isFinite(item.height) && item.width >= 0 && item.height >= 0, 'screen bounds')
+    color(item.color ?? 0xffffff)
+    const opacity = item.opacity ?? 1
+    check(Number.isFinite(opacity) && opacity >= 0 && opacity <= 1, 'opacity')
+    check(!(item.image && item.text !== undefined), 'ambiguous sprite')
+    if (item.text !== undefined) check(typeof item.text === 'string' && item.width <= limit && item.height <= limit, 'text')
+    if (item.clip) check(item.clip.length === 4 && item.clip.every(Number.isFinite) && item.clip[2] >= 0 && item.clip[3] >= 0, 'clip')
+    if (item.crop) {
+      const [x,y,w,h] = item.crop
+      check(!!item.image && item.crop.every(Number.isFinite) && x >= 0 && y >= 0 && w > 0 && h > 0 &&
+        x+w <= ('naturalWidth' in item.image ? item.image.naturalWidth : item.image.width) &&
+        y+h <= ('naturalHeight' in item.image ? item.image.naturalHeight : item.image.height), 'atlas crop')
+    }
+  }
+}
+
 /** Validate before mutating the retained scene. Parents may follow their children. */
-export function validateFrame(frame: Frame3D): void {
+export function validateFrame(frame: Frame3D, textureLimit = Infinity): void {
   const c = frame.camera
   vector(c.position)
   vector(c.target)
@@ -123,6 +223,7 @@ export function validateFrame(frame: Frame3D): void {
     if (actor.rotation) vector(actor.rotation)
     if (actor.scale !== undefined) check(Number.isFinite(actor.scale) && actor.scale > 0, 'actor scale')
   }
+  check(!(frame.live && frame.liveGroups), "ambiguous live groups")
   const byId = new Map<string, Node3D>()
   for (const node of frame.nodes) {
     check(!!node.id && !byId.has(node.id), 'node ID')
@@ -137,6 +238,14 @@ export function validateFrame(frame: Frame3D): void {
     color(node.color ?? 0xffffff)
     for (const v of [node.roughness ?? 1, node.metalness ?? 0]) check(v >= 0 && v <= 1, 'material')
   }
+  const assigned = new Set<string>()
+  for (const screen of frame.screens ?? []) {
+    check(byId.get(screen.node)?.shape === 'box' && !assigned.has(screen.node), 'screen node')
+    assigned.add(screen.node)
+    validateScreen(screen, textureLimit)
+    check(Number.isInteger(screen.width) && Number.isInteger(screen.height), 'texture dimensions')
+  }
+  for (const pass of frame.overlays ?? []) validateScreen(pass,textureLimit)
   const resolved = new Set<string>()
   for (const node of frame.nodes) {
     const path = new Set<string>()

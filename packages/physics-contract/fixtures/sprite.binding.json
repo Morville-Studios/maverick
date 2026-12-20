@@ -1,0 +1,53 @@
+{
+  "assetId": "sprite-hero",
+  "bindingId": "atlas.v2",
+  "dimension": "2d",
+  "anchors": [
+    {
+      "id": "pivot",
+      "kind": "pivot"
+    },
+    {
+      "id": "hand",
+      "kind": "bone"
+    }
+  ],
+  "clips": [
+    {
+      "id": "strike",
+      "frames": 12,
+      "timebase": {
+        "numerator": 30,
+        "denominator": 1
+      }
+    }
+  ],
+  "groups": [
+    {
+      "id": "terrain",
+      "bit": 0
+    },
+    {
+      "id": "actor",
+      "bit": 1
+    },
+    {
+      "id": "attack",
+      "bit": 2
+    },
+    {
+      "id": "target",
+      "bit": 3
+    },
+    {
+      "id": "hair",
+      "bit": 31
+    }
+  ],
+  "features": [
+    "sweep",
+    "joints",
+    "dynamics"
+  ],
+  "tier": "full"
+}

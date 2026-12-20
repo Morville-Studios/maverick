@@ -4,12 +4,30 @@ import {setTimeout as wait} from 'node:timers/promises'
 import {resolve} from 'node:path'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
+const worker=process.argv.find(arg=>arg.startsWith('--actor-worker='))?.split('=')[1]
+if(process.argv.includes('--actors') && !worker){
+  // Each mode owns a fresh browser and GPU context. Reusing a restored context
+  // across page navigations can stall some headless browser/driver combinations.
+  for(const name of ['baseline','verify','game','studio','cast']){
+    console.log('Actor regression worker: '+name)
+    const child=spawn(process.execPath,[...process.execArgv,process.argv[1],'--actors','--actor-worker='+name],{stdio:'inherit',env:process.env,windowsHide:true})
+    const code=await new Promise((resolve,reject)=>{child.once('error',reject);child.once('exit',resolve)})
+    if(code!==0) process.exit(code??1)
+  }
+  process.exit(0)
+}
 const {server,url:base}=await serve()
 const profile=resolve('.artifacts','edge-'+Date.now())
-const timeout=setTimeout(()=>{edge.kill();process.exit(2)},180000)
+let phase='browser startup'
+const timeout=setTimeout(()=>{console.error('Browser regression timed out during: '+phase);edge.kill();process.exit(2)},600000)
+// Forced context restoration of skinned models can stall on some hardware drivers.
+// Run the extended actor suite on SwiftShader by default; set MAVERICK_TEST_GPU=hardware
+// to exercise the actual GPU. The ordinary browser suite still uses the actual GPU.
+const software=process.argv.includes('--actors') && process.env.MAVERICK_TEST_GPU!=='hardware'
 const edge=spawn(process.env.EDGE||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
  ['--headless','--no-first-run','--disable-background-timer-throttling','--disable-renderer-backgrounding',
- '--enable-gpu','--window-size=900,850','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],
+ '--enable-gpu',...(software?['--use-angle=swiftshader','--enable-unsafe-swiftshader']:[]),
+ '--window-size=900,850','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],
  {windowsHide:true,stdio:'ignore'})
 let ws
 try{
@@ -19,6 +37,15 @@ try{
   const tabs=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json()
   ws=new WebSocket(tabs.find(t=>t.type==='page').webSocketDebuggerUrl)
   await new Promise(r=>ws.onopen=r)
+  ws.addEventListener('message',event=>{
+    const msg=JSON.parse(event.data)
+    if(msg.method!=='Runtime.consoleAPICalled') return
+    const message=msg.params.args[0]?.value
+    if(typeof message==='string' && message.startsWith('[actor-test] ')) {
+      phase=message.slice('[actor-test] '.length)
+      console.log('  '+phase)
+    }
+  })
   let seq=0
   const send=(method,params={})=>new Promise((ok,fail)=>{
     const id=++seq
@@ -34,28 +61,31 @@ try{
     ws.send(JSON.stringify({id,method,params}))
   })
   await send('Network.enable')
+  await send('Runtime.enable')
   await send('Network.setCacheDisabled',{cacheDisabled:true})
   const evaluate=async expression=>(await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true})).result.value
   async function page(mode){
     const url=base+mode
     await send('Page.navigate',{url})
-    for(let i=0;i<100;i++){
+    for(let i=0;i<400;i++){
       await wait(50)
       if(await evaluate('location.href==='+JSON.stringify(url)+'&&document.readyState==="complete"'))break
     }
 
   }
-  for(const mode of ['', '?game']){
+  for(const mode of (!worker || worker==='baseline' ? ['', '?game'] : [])){
+    phase='viewport '+(mode||'standalone')
     await page(mode)
-    for(let i=0;i<100;i++){
+    for(let i=0;i<400;i++){
       if(await evaluate("document.querySelector('#stats')?.textContent.includes('ready')"))break
       await wait(50)
     }
     const read=()=>evaluate("document.querySelector('#stats').textContent")
     const first=await read()
     assert.match(first,/ready/)
-    await wait(300)
-    assert.notEqual(first,await read())
+    let advancing=first
+    for(let i=0;i<100 && advancing===first;i++){await wait(100); advancing=await read()}
+    assert.notEqual(first,advancing)
     await evaluate("document.querySelector('#play').click();const slider=document.querySelector('#time');slider.value='120';slider.dispatchEvent(new Event('input'))")
     await wait(250)
     assert.match(await read(),/Frame 120 /)
@@ -67,7 +97,10 @@ try{
     if(!mode)console.log(await evaluate("import('/probe.js').then(m=>m.verify())"))
   }
   if(process.argv.includes('--actors')){
-    for(const mode of ['?verify','?game&verify','?verify&studio']){
+    const modeByWorker={verify:'?verify',game:'?game&verify',studio:'?verify&studio'}
+    for(const mode of (modeByWorker[worker]?[modeByWorker[worker]]:[])){
+      phase='actor verification '+mode
+      console.log('Checking '+phase+(software?' (software WebGL)':''))
       await page(mode)
       for(let i=0;i<100&&!await evaluate('!!window.actorChecks');i++)await wait(50)
       const results=await evaluate('window.actorChecks')
@@ -79,8 +112,14 @@ try{
       console.log('blend',results.blending)
       if(results.ms)console.log(mode,'median batched ms per animated frame',results.ms)
     }
-    await page('?cast=both')
-    for(let i=0;i<150;i++){
+    if(worker==='cast'){
+    phase='two-character preview'
+    console.log('Checking '+phase)
+    // Keep the interactive cast check lightweight under software rendering;
+    // shadows were checked in the full-size viewport and actor probes above.
+    if(software) await send('Emulation.setDeviceMetricsOverride',{width:400,height:360,deviceScaleFactor:1,mobile:false})
+    await page(software?'?cast=both&no-shadows':'?cast=both')
+    for(let i=0;i<400;i++){
       if(await evaluate("document.querySelector('#stats').textContent.includes('102040 triangles')"))break
       await wait(80)
     }
@@ -92,6 +131,7 @@ try{
     await wait(250)
     assert.match(await evaluate("document.querySelector('#stats').textContent"),/51 draws/)
     fs.writeFileSync('.artifacts/bones.png',Buffer.from((await send('Page.captureScreenshot')).data,'base64'))
+    }
   }
 } finally {
   clearTimeout(timeout)

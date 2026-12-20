@@ -34,6 +34,7 @@ import {createViewport} from '@maverick/render3d'
 import {sceneAt} from './stage.js'
 const el=id=>document.getElementById(id)
 const options=new URLSearchParams(location.search)
+if(options.has('no-shadows')) el('shadows').checked=false
 const gameMode=options.has('game')
 const verification=options.has('verify')
 let selected='',verifyFrame
@@ -154,7 +155,10 @@ try {
   if(verification){
     view.resize(640,640)
     window.actorChecks=import('/actor-test.js').then(m=>m.check(view,world,run=>new Promise((ok,fail)=>{
-      verifyFrame=()=>{verifyFrame=null;try{ok(run())}catch(e){fail(e)}}
+      // Headless browsers can suspend animation frames after forced context loss.
+      // Execute the same checked render on a timer if the host draw is delayed.
+      const timer=setTimeout(()=>verifyFrame?.(),1000)
+      verifyFrame=()=>{clearTimeout(timer);verifyFrame=null;try{ok(run())}catch(e){fail(e)}}
     })))
   }else{
     el('cast').value=options.has('cast')?(options.get('cast')||'both'):''

@@ -1,10 +1,18 @@
 # Task ledger
 
+The [product roadmap](../../ROADMAP.md) is the current cross-product sequence and supersedes historical ordering or stale status notes in older task records. Task evidence and detailed acceptance criteria remain in those records.
+
 Use existing issue tracking if it already provides durable IDs and equivalent state; otherwise copy the task template into this folder as `MAV-<id>.md`. Do not maintain two competing status sources. Record approved spec and dependencies before scheduling. The lead owns status changes. Do not create fake tasks or mark work complete without evidence. See ../WORKFLOW.md.
 
-The current Circus delegation order and worker boundaries are in [the 2026-11-29 handoff sheet](../HANDOFF-CIRCUS-2026-11-29.md).
+The historical Circus delegation order and worker boundaries are in [the 2026-11-29 handoff sheet](../HANDOFF-CIRCUS-2026-11-29.md).
 
 ## Current records
+
+- [MAV-112 — Prepare both Morville Studios npm packages](MAV-112.md) — queued after the current 3D and Avatarium landing, before VR.
+
+- [MAV-111 — Unified Three.js rendering, layered SceneManager and physics](MAV-111.md) — layered Office and compatibility adapter implemented. Desktop evidence recorded. P1 is verified. Physical mobile qualification, P2 and P3 remain open.
+
+- [MAV-110 — Shared 3D production handoff](MAV-110.md) — [packed handoff verified](../../benchmarks/mav110/README.md), host acceptance pending. Locally verified [live actors and styles](MAV-109.md) using the [live fit input](MAV-108.md).
 
 - [MAV-107 — Live wardrobe shader reuse](MAV-107.md)
 

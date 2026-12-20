@@ -1,29 +1,37 @@
 {
   "name": "maverick",
   "version": "0.8.0",
-  "description": "Maverick Game Engine — TypeScript 2D browser canvas game engine",
+  "description": "Maverick Game Engine — TypeScript browser engine for 2D, 2.5D and 3D games",
+  "engines": {
+    "node": "^20.19.0 || >=22.12.0"
+  },
   "scripts": {
+    "dev": "vite --config vite.config.mjs",
+    "pack:native": "npm run build && npm run build --prefix packages/render3d && node tools/qa/pack-native.mjs",
     "pretest": "npm run build && node tools/qa/prepare-circus-test.mjs",
-    "test": "tsc -p tsconfig.test.json && tsc -p examples/circus/tsconfig.test.json && tsc -p examples/kungfu/tsconfig.test.json && node --test .tmp-test/test/*.test.js && node --experimental-default-type=module --test examples/circus/test/*.test.mjs examples/kungfu/test/*.test.mjs && node --test packages/create-maverick/test/*.test.cjs tools/editor/test/*.test.mjs",
-    "test:coverage": "tsc -p tsconfig.test.json && node --test --experimental-test-coverage .tmp-test/test/*.test.js",
+    "test": "tsc -p tsconfig.test.json && tsc -p examples/circus/tsconfig.test.json && tsc -p examples/kungfu/tsconfig.test.json && node tools/qa/run-node-tests.mjs .tmp-test/test/*.test.js && node tools/qa/run-node-tests.mjs --experimental-default-type=module examples/circus/test/*.test.mjs examples/kungfu/test/*.test.mjs && node tools/qa/run-node-tests.mjs packages/create-maverick/test/*.test.cjs tools/editor/test/*.test.mjs",
+    "test:coverage": "tsc -p tsconfig.test.json && node tools/qa/run-node-tests.mjs --experimental-test-coverage .tmp-test/test/*.test.js",
     "typecheck": "tsc --noEmit --emitDeclarationOnly false",
+    "audit:licenses": "node tools/qa/dependency-licenses.mjs",
     "verify:ide-journey": "node tools/qa/ide-journey.mjs",
     "verify:ide-wizard": "node tools/qa/ide-journey.mjs --wizard",
     "verify:ide-frame": "node tools/qa/ide-frame-journey.mjs",
     "verify:ide-map": "node tools/qa/ide-map-journey.mjs",
     "verify:ide-menu": "node tools/qa/ide-menu-journey.mjs",
     "verify:ide-diagnostics": "node tools/qa/generic-build-diagnostic.mjs",
-    "build": "rollup -c --bundleConfigAsCjs",
+    "build": "rollup -c --bundleConfigAsCjs && dts-bundle-generator --no-banner --export-referenced-types false -o dist/index.d.ts src/index.ts",
     "build:circus": "npm run build && npm run sync:circus-bundle",
     "check:circus-bundle": "node examples/circus/test/bundle-parity.mjs --check",
     "sync:circus-bundle": "node examples/circus/test/bundle-parity.mjs --sync",
-    "prepare": "node -e \"try{if(require('fs').existsSync('.git'))require('child_process').execSync('git config core.hooksPath .githooks',{stdio:'ignore'})}catch{}\"",
-    "demo1": "npx http-server examples/circus -p 4176 -c-1"
+    "setup:hooks": "git config --local core.hooksPath .githooks",
+    "demo1": "vite --config vite.config.mjs --open /examples/circus/index.html"
   },
   "keywords": [
     "game",
     "engine",
     "2d",
+    "2.5d",
+    "3d",
     "canvas",
     "typescript"
   ],
@@ -34,14 +42,15 @@
   },
   "homepage": "https://github.com/Morville-Studios/maverick#readme",
   "devDependencies": {
-    "@rollup/plugin-commonjs": "^25.0.0",
+    "@rollup/plugin-commonjs": "^29.1.2",
     "@rollup/plugin-node-resolve": "^15.0.2",
     "@rollup/plugin-typescript": "^11.1.1",
     "@types/node": "^20.2.3",
+    "dts-bundle-generator": "^9.5.1",
     "rollup": "^3.23.0",
-    "rollup-plugin-dts": "^5.3.0",
     "tslib": "^2.5.2",
-    "typescript": "^5.0.4"
+    "typescript": "^5.0.4",
+    "vite": "^8.4.4"
   },
   "main": "dist/cjs/index.js",
   "module": "dist/esm/index.js",

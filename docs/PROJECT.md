@@ -2,9 +2,9 @@
 
 ## Mission and product boundary
 
-Maverick Game Engine (originally created as `game-reactor`) began as a JavaScript and TypeScript browser SDK modeled on traditional 2D engines. The proposed direction is a web first 2D engine with a useful runtime, authoring workflow, and export path. "Comparable to Unity and Godot" is an ambition for the **2D game creation workflow**, not a claim of current feature parity or a commitment to their 3D, native, or asset marketplace scope. The roadmap contains proposed work, not approved product behavior.
+Maverick Game Engine (originally created as `game-reactor`) is a web-first engine for 2D, isometric 2.5D and 3D games. Its product goals include runtime, authoring and export workflows for visual and code-first creators. The 3D runtime is experimental and integrated 3D authoring remains planned. Unity and Godot inform the desired creation workflow without implying feature parity.
 
-The owner has also requested [3D architecture planning](SPEC-3D.md) for games, Avatarium and Cinemo. The [optional Three.js viewport](../packages/render3d/README.md) is available locally as a private package. Existing 2D projects, APIs and browser behavior remain supported.
+The [product roadmap](ROADMAP.md) coordinates game creation and shared engine work for Avatarium and Cinemo. The [optional Three.js viewport](../packages/render3d/README.md) is available locally as a private package. Existing 2D projects, APIs and browser behavior remain supported.
 
 ## Observed repository state
 
@@ -57,7 +57,7 @@ Run package smoke tests after the first tooling milestone; an in repo build alon
 | --- | --- |
 | `README.md` | Public introduction and minimal usage |
 | `docs/FEATURES.md` | Observed current behavior and limitations, verified against source |
-| `docs/ROADMAP.md` | Proposed direction, sequence, acceptance gates, and open decisions |
+| `docs/ROADMAP.md` | Current cross-product delivery sequence, acceptance gates, dependencies and open decisions |
 | `docs/SPEC-0.4.0.md` | Proposed `0.4.0` architecture plan, gap analysis, and workstream contracts |
 | `docs/tutorial/` | Progressive HTML/CSS tutorial guides from Beginner to Advanced |
 | `docs/rules/COMMON_RULES.md` | Agent and contributor working agreement |

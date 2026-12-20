@@ -6,7 +6,7 @@ import { SpriteManager } from './SpriteManager';
 import { PostProcessConfig, ViewportBlendMode, WebGL2Renderer } from './WebGL2Renderer';
 
 /** Rendering backend mode for `GameViewport`. */
-export type ViewportRendererMode = 'canvas2d' | 'webgl2';
+export type ViewportRendererMode = 'canvas2d' | 'webgl2' | 'external';
 
 /** Options for multi-line wrapped and aligned text rendering. */
 export interface TextBlockOptions {
@@ -48,6 +48,15 @@ export interface IsometricTileSize {
   tileHeight: number;
 }
 
+/** Optional command sink supplied by the standalone renderer. */
+export interface NativeSurface2D {
+  readonly context: CanvasRenderingContext2D;
+  resize(width: number, height: number, ratio: number): void;
+  lighting(ambient: string, darkness: number, lights: {x:number; y:number; radius:number; intensity:number; color:string}[]): void;
+  flush(config: Required<PostProcessConfig>): void;
+  dispose(): void;
+}
+
 /** Configuration for `GameViewport` sizing, scaling, and debug overlays. */
 export interface ViewPortConfig {
   /** When true, `drawElement` outlines active `CollisionBox` bounds. */
@@ -68,6 +77,11 @@ export interface ViewPortConfig {
   bgColor?: string | CanvasGradient | CanvasPattern;
   /** Rendering backend (`'canvas2d'` default, or `'webgl2'` with automatic Canvas 2D fallback). */
   renderer?: ViewportRendererMode;
+  /** Opt into the optional command renderer on an external surface. */
+  native2D?: (canvas: HTMLCanvasElement) => NativeSurface2D;
+  /** Opt-in compatibility callback for external presentation. The first canvas
+   * is detached and reused. Only the presenter may acquire the visible context. */
+  present2D?: (source: HTMLCanvasElement, visible: HTMLCanvasElement) => void;
 }
 
 const DEFAULT_CONFIG: ViewPortConfig = {
@@ -109,6 +123,8 @@ export function isoToWorld(
 export class GameViewport {
   private _config: ViewPortConfig;
   private _canvas: HTMLCanvasElement | null;
+  private _native: NativeSurface2D | null = null;
+  get NativeSurface() { return this._native; }
   private _canvas2DCtx: CanvasRenderingContext2D | null;
   private _overlayCanvas: HTMLCanvasElement | null = null;
   private _glRenderer: WebGL2Renderer | null = null;
@@ -152,7 +168,7 @@ export class GameViewport {
     return this._canvas;
   }
 
-  /** Active rendering backend (`'canvas2d'` or `'webgl2'`). */
+  /** Active rendering backend (`'canvas2d'` or `'webgl2'`, or `'external'` for a caller-managed rendering surface). */
   get ActiveRenderer(): ViewportRendererMode {
     return this._activeRenderer;
   }
@@ -173,8 +189,9 @@ export class GameViewport {
     if (![width, height].every(Number.isFinite) || width <= 0 || height <= 0) throw new Error('Viewport dimensions must be positive finite numbers.');
     const commits = Array.from(this._resizeParticipants, prepare => prepare({ width, height }));
     this._config.width = width; this._config.height = height;
-    if (this._canvas) { this._canvas.width = Math.round(width * this._dpr); this._canvas.height = Math.round(height * this._dpr); }
+    if (this._canvas && this._activeRenderer !== 'external') { this._canvas.width = Math.round(width * this._dpr); this._canvas.height = Math.round(height * this._dpr); }
     if (this._overlayCanvas) { this._overlayCanvas.width = Math.round(width * this._dpr); this._overlayCanvas.height = Math.round(height * this._dpr); }
+    this._native?.resize(width,height,this._dpr);
     this._glRenderer?.resize(width, height);
     this._canvas2DCtx?.setTransform?.(this._dpr, 0, 0, this._dpr, 0, 0);
     for (const commit of commits) commit();
@@ -185,6 +202,28 @@ export class GameViewport {
    * @param canvas - Target HTML canvas element.
    */
   attachCanvas(canvas: HTMLCanvasElement) {
+    if (this._config.renderer === 'external') {
+      // Keep input mapping in logical pixels. The renderer owns the backing store.
+      this.detachCanvas();
+      this._canvas = canvas;
+      this._activeRenderer = 'external';
+      if (this._config.native2D) {
+        if (this._config.present2D) throw new Error('Choose one external presenter.');
+        this._native = this._config.native2D(canvas);
+        this._native.resize(this._config.width ?? 360, this._config.height ?? 270, this._dpr);
+        this._canvas2DCtx = this._native.context;
+      } else if (this._config.present2D) {
+        const source = canvas.ownerDocument.createElement('canvas');
+        source.width = Math.round((this._config.width ?? 360) * this._dpr);
+        source.height = Math.round((this._config.height ?? 270) * this._dpr);
+        const ctx = source.getContext('2d');
+        if (!ctx) throw new Error('Cannot create compatibility drawing context.');
+        ctx.setTransform(this._dpr, 0, 0, this._dpr, 0, 0);
+        this._overlayCanvas = source;
+        this._canvas2DCtx = ctx;
+      }
+      return;
+    }
     this._canvas = canvas;
     const logicalWidth = this._config.width ?? (canvas.width || 360);
     const logicalHeight = this._config.height ?? (canvas.height || 270);
@@ -227,6 +266,8 @@ export class GameViewport {
 
   /** Detaches the current `<canvas>` and releases renderer resources. */
   detachCanvas() {
+    this._native?.dispose();
+    this._native = null;
     this._glRenderer?.dispose();
     this._glRenderer = null;
     this._overlayCanvas = null;
@@ -241,6 +282,7 @@ export class GameViewport {
    * @throws Error if no canvas is attached or 2D context acquisition fails.
    */
   get Canvas2DContext(): CanvasRenderingContext2D {
+    if (this._activeRenderer === 'external' && !this._canvas2DCtx) throw new Error('External renderer owns the canvas context.');
     if (this._canvas && !this._canvas2DCtx) {
       this._canvas2DCtx = this._canvas.getContext('2d');
     }
@@ -349,6 +391,7 @@ export class GameViewport {
 
   /** Flushes batched WebGL2 draw calls and applies post-processing / 2D UI overlay. */
   flush() {
+    if (this._native) { this._native.flush(this.PostProcess); return; }
     if (!this._glRenderer) {
       if (this._postProcess.vignette > 0 && this._canvas2DCtx && typeof this._canvas2DCtx.createRadialGradient === 'function') {
         const w = this._config.width || 360;
@@ -362,6 +405,8 @@ export class GameViewport {
         ctx.fillRect(0, 0, w, h);
         ctx.restore();
       }
+      if (this._activeRenderer === 'external' && this._overlayCanvas && this._canvas)
+        this._config.present2D?.(this._overlayCanvas, this._canvas);
       return;
     }
     this._glRenderer.flush();
