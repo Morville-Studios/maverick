@@ -1,6 +1,6 @@
 # Circus Charlie (`examples/circus/`)
 
-A retro 8-bit (`256×240`, crisp pixelated scaling) 5-stage arcade tribute to **Circus Charlie** (originally created by **Konami**), built to showcase **Maverick Game Engine™ `0.8.0`**'s capability to create classic browser-based games with modular scenes, swappable PNG sprite sheets, and `.wav` audio.
+A retro 8-bit (`256×240`, crisp pixelated scaling) 5-stage arcade tribute to **Circus Charlie** (originally created by **Konami**), built to showcase **Maverick Game Engine™ `0.11.0`**'s capability to create classic browser-based games with modular scenes, swappable PNG sprite sheets, and `.wav` audio.
 
 The project index is schema v5. Maverick's Sprite Studio owns the logo and seven gameplay sheets, including per-frame body, hurt, hit and trigger regions, pivots and clips. UI Studio owns the title, stage-select and results layouts. Audio Studio owns `managed-stage-clear`. Scene/Object Studio own data attached to all five scripted stages: ten Stage 1 pots, a Stage 2 monkey spawn, Stage 3 balls, Stage 4 springs and Stage 5 rope anchors. The live game reads authored frames, menu controls, stage placements and clear-cue volume while retaining its JavaScript movement, scoring and progression rules. Dynamic spawns, collision responses and the sample trigger's gameplay response remain game code. Run `npm run check:project` and `npm run build` after an IDE save.
 
@@ -9,7 +9,7 @@ The project index is schema v5. Maverick's Sprite Studio owns the logo and seven
 ```text
 examples/circus/
 ├── index.html                   # 256x240 pixel-crisp cabinet shell
-├── maverick.esm.js              # Maverick 0.8.0 ESM runtime bundle
+├── maverick.esm.js              # Entry for the root Maverick build
 ├── src/
 │   ├── constants.js             # Shared viewport & physics constants
 │   ├── main.js                  # CircusGame setup, asset manifest, HUD & SaveManager
@@ -46,10 +46,13 @@ Replace any PNG in `assets/sprites/` or WAV in `assets/audio/` while keeping the
 ## Running Locally
 
 ```sh
-npx http-server examples/circus -p 4176 -c-1
+npm ci
+npm run build
+npm ci --prefix examples/circus
+npm run dev --prefix examples/circus -- --port 4176
 ```
 
-Open `http://127.0.0.1:4176/index.html` and press **Space** (or click **Start / Restart**). The canvas receives keyboard focus on startup.
+Open the URL printed by Vite and press **Space** (or click **Start / Restart**). The canvas receives keyboard focus on startup.
 
 In Stage 1, the lion holds its idle pose until Charlie moves left or right; the run cycle resumes only while horizontal movement occurs.
 
@@ -57,7 +60,7 @@ Sprite provenance and the stage visual check page are described in [ART.md](ART.
 
 For engine developers, [Circus lessons and the proposed OOP project workflow](../../docs/SPEC-CIRCUS-ENGINE-WORKFLOW.md) separates reusable engine facilities from game-specific rules and gives acceptance criteria for the next improvements.
 
-## Maverick `0.8.0` Features Used
+## Maverick `0.11.0` Features Used
 
 - `SceneManager` (fade and iris transitions across `title`, five stages, and `gameover`)
 - `GameElement` and registered `SpriteManager` frames for the performer

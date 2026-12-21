@@ -1,5 +1,5 @@
 import {createViewport} from './index.js'
-import type {ScreenItem, ScreenPass, ScreenEffects} from './scene.js'
+import type {Frame3D, ScreenItem, ScreenPass, ScreenEffects} from './scene.js'
 
 type Rect=[number,number,number,number]
 type Clip={clip?:Rect,polygon?:number[]}
@@ -14,6 +14,7 @@ export function createNative2D(canvas:HTMLCanvasElement){
   const ctx=scratch.getContext('2d')
   if(!ctx)throw Error('Unable to measure text')
   const view=createViewport(canvas,{retain2D:true})
+  let world:Frame3D|undefined
   let clear=true
   let width=1,height=1,dpr=1
   let items:ScreenItem[]=[]
@@ -25,9 +26,10 @@ export function createNative2D(canvas:HTMLCanvasElement){
   let triangleCount=0
   let cursor=0
   function release(){
+    world=undefined
     for(let i=0;i<cursor;i++){
       const item=pool[i]
-      item.smoothing=undefined
+      item.smoothing=item.dynamic=undefined
       item.image=item.clip=item.polygon=item.crop=item.circle=item.transform=undefined
     }
     triangleCount=0
@@ -189,6 +191,9 @@ export function createNative2D(canvas:HTMLCanvasElement){
       if(outline)stroke(...rect)
       else fill(...rect)
     }else if(outline){
+      const dash=state.getLineDash()
+      const period=dash.reduce((sum,n)=>sum+n,0)
+      let distance=state.lineDashOffset
       for(let i=2;i<points.length;i+=2){
         const x=points[i-2],y=points[i-1],dx=points[i]-x,dy=points[i+1]-y
         const previous=matrix
@@ -196,7 +201,18 @@ export function createNative2D(canvas:HTMLCanvasElement){
         try{
           state.translate(x,y);state.rotate(Math.atan2(dy,dx))
           matrix=undefined
-          fill(0,-state.lineWidth/2,Math.hypot(dx,dy),state.lineWidth,style)
+          const length=Math.hypot(dx,dy)
+          if(!period)fill(0,-state.lineWidth/2,length,state.lineWidth,style)
+          else {
+            if(length/period*dash.length>65536)throw RangeError('Too many line segments')
+            let start=-((distance%period+period)%period)
+            for(let j=0;start<length;j++){
+              const end=start+dash[j%dash.length]
+              if(!(j%2)&&end>0)fill(Math.max(0,start),-state.lineWidth/2,Math.min(length,end)-Math.max(0,start),state.lineWidth,style)
+              start=end
+            }
+            distance+=length
+          }
         }finally{state.restore();matrix=previous}
       }
     }else if(points.length===6){
@@ -271,6 +287,8 @@ export function createNative2D(canvas:HTMLCanvasElement){
     },
     resetTransform(){state.resetTransform();matrix=identity},
     measureText:state.measureText.bind(state),
+    setLineDash:state.setLineDash.bind(state),
+    getLineDash:state.getLineDash.bind(state),
     getTransform:state.getTransform.bind(state),
     setTransform(a:number,b:number,c:number,d:number,e:number,f:number){
       state.setTransform(a/dpr,b/dpr,c/dpr,d/dpr,e/dpr,f/dpr)
@@ -313,6 +331,9 @@ export function createNative2D(canvas:HTMLCanvasElement){
       const item=command(dx??x,dy??y,dw??w,dh??h)
       if(dx!==undefined)item.crop=[x,y,w,h]
       item.image=image
+      // A canvas can change without changing object identity. The screen
+      // pass uploads each such source once per frame, including cross-realm canvases.
+      item.dynamic='getContext' in image
       item.smoothing=state.imageSmoothingEnabled
       emit(item)
     },
@@ -333,7 +354,14 @@ export function createNative2D(canvas:HTMLCanvasElement){
     items=[]
   }
   return {
-    context,
+    context,view,
+    draw3D(frame:Frame3D){
+      // A world replaces the default clear color. Subsequent screen commands
+      // are composed in order after any overlays supplied by the frame.
+      release()
+      world=frame
+      clear=true
+    },
     resize(w:number,h:number,ratio:number){
       width=w;height=h;dpr=ratio
       view.resize(w,h,ratio)
@@ -345,7 +373,9 @@ export function createNative2D(canvas:HTMLCanvasElement){
       const color=rgb(tint)
       finish(vignette||glow||color!==0xffffff?{vignette,glow,tint:color}:undefined)
       try {
-        return view.render({nodes:[],overlays:passes,background:0,
+        if(world)return view.render({...world,background:world.background??0x151a26,
+          overlays:[...world.overlays??[],...passes]},{clear})
+        return view.render({nodes:[],overlays:passes,
           camera:{kind:'orthographic',height:1,position:[0,0,1],target:[0,0,0]}},{clear})
       } finally {
         clear=false

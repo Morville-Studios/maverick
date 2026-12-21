@@ -31,7 +31,7 @@ export class KungFuGame extends Game {
   constructor(onStatus?: (msg: string) => void) {
     super({
       name: 'KungFuMaverick',
-      viewport: { width: W, height: H, dpr: SPRITE_SCALE, fps: 60, bgColor: '#000000', showFocusIndicator: false },
+      viewport: { renderer: 'three', width: W, height: H, dpr: SPRITE_SCALE, fps: 60, bgColor: '#000000', showFocusIndicator: false },
     });
     this.onStatus = onStatus;
     this.saves = new SaveManager('maverick_kungfu', 1);

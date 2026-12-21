@@ -1,5 +1,9 @@
 # Maverick Scene Editor: managed projects
 
+[Generate a game](../../packages/create-maverick/README.md) · [Use the unified renderer](../../docs/USAGE.md) · [AI integration guide](../../docs/AI-GUIDE.md)
+
+For the development editor run `npm ci` and `npm run build` at the repository root and serve that root over HTTP. The editor imports the browser build from `dist/browser`. The hosted editor uses the self-contained tutorial bundle.
+
 The static editor supports standalone SceneSerializer JSON import/export and reads indexed scene data from a managed Maverick project. The managed runtime path is tracked in [MAV-046](../../docs/engineering/tasks/MAV-046.md).
 
 Open `project-browser.html` to inspect every indexed resource's exact source paths and known references from managed scene, map and animation data. TypeScript references are not scanned, so an empty reference list does not authorize deletion.

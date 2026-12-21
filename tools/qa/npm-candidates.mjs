@@ -12,7 +12,7 @@ const root = process.cwd()
 const npm = (cwd, ...args) => execFileSync(process.execPath, [process.env.npm_execpath, ...args],
   { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim()
 const wizard = read('tools/editor/new-project-template.json')
-const [base, renderer] = candidates
+const [base] = candidates
 fs.mkdirSync(destination, {recursive: true})
 const packages = candidates.map(({directory, name, tag}) => {
   const [preview] = JSON.parse(npm(directory,'pack','--dry-run','--json','--ignore-scripts'))
@@ -22,10 +22,14 @@ const packages = candidates.map(({directory, name, tag}) => {
   assert.equal(pack.name, name)
   assert.equal(digest(filename), integrity)
   const paths = files.map(file => file.path)
-  const allowed = name === base.name ? /^dist\/(?:esm\/index\.js|cjs\/index\.js|index\.d\.ts|physics\/index\.(?:[mc]js|d\.[mc]ts))$/ : /^dist\/[\w/-]+(?:\.d\.ts|\.js)$/
+  const allowed = /^dist\/(?:(?:esm|cjs)\/(?:index\.js|package\.json)|index\.d\.ts|physics\/index\.(?:[mc]js|d\.[mc]ts)|render3d\/(?:package\.json|[\w/-]+(?:\.d\.ts|\.js)))$/
   for (const file of paths) assert.ok(['LICENSE','README.md','package.json'].includes(file) || allowed.test(file), file)
   for (const file of ['LICENSE','README.md','package.json','dist/index.d.ts']) assert.ok(paths.includes(file), file)
-  if(name===base.name)for(const file of read('package.json').files)assert.ok(paths.includes(file),file)
+  const checkExports = item => {
+    if(typeof item==='string')assert.ok(paths.includes(item.slice(2)),item)
+    else Object.values(item).forEach(checkExports)
+  }
+  checkExports(read('package.json').exports)
   console.log(name, version, size, integrity)
   return {name, version, filename, tag, integrity, size, files: paths}
 })
@@ -34,7 +38,7 @@ fs.writeFileSync(path.join(destination,'release.json'), JSON.stringify({revision
 verify(revision)
 
 // npm checks published versions even during --dry-run. Use the same integrity
-// rules as publication, before running any publish command for this pair.
+// rules as publication, before running any publish command for this version.
 if (!process.argv.includes('--local-only')) {
   const pending = await missing(packages)
   for (const {filename, tag} of pending) {
@@ -46,6 +50,7 @@ if (!process.argv.includes('--local-only')) {
 async function render(dir) {
   const entry = path.join(dir, 'probe.js')
   fs.copyFileSync('tools/qa/npm-browser.mjs',entry)
+  fs.copyFileSync('test/webgl2-facade.browser.mjs',path.join(dir,'quad-check.mjs'))
   await build({root:dir, configFile:false, logLevel:'error', build:{
     outDir:'probe', lib:{entry, formats:['iife'], name:'Probe', fileName:()=>'probe.js'}
   }})
@@ -59,49 +64,50 @@ async function render(dir) {
   assert.match(dom, /<body>render-ok<\/body>/)
 }
 
-for (const three of [false,true]) {
+for (const kind of ['sprite','rig']) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(),'maverick-consumer-'))
-  const selected = packages.slice(0,three ? 2 : 1)
   const files = renderWizardProject(wizard,{projectName:'consumer',projectId:'consumer',
-    width:640,height:360,renderer:three?'three':'canvas2d'}).files
+    width:640,height:360,renderer:'three',template:kind==='sprite'?'isometric':'starter'}).files
   for (const file of files) {
     const target = path.join(dir,file.path)
     fs.mkdirSync(path.dirname(target),{recursive:true})
     fs.writeFileSync(target,file.bytes)
   }
   const manifest = read(path.join(dir,'package.json'))
-  for (const pkg of packages) assert.equal(manifest.devDependencies[pkg.name],selected.includes(pkg)?pkg.version:undefined)
+  const pins={...manifest.dependencies,...manifest.devDependencies}
+  assert.deepEqual(Object.keys(pins).filter(name=>name.startsWith('@morvillestudios/')),[base.name])
+  for (const pkg of packages) assert.equal(pins[pkg.name],pkg.version)
   // Keep build tooling out of the dependency graph under inspection.
   fs.writeFileSync(path.join(dir,'package.json'),'{"private":true,"type":"module"}')
-  npm(dir,'install','--include=dev','--ignore-scripts','--no-audit','--no-fund','--save-dev',...selected.map(p=>path.join(destination,p.filename)))
+  npm(dir,'install','--include=dev','--ignore-scripts','--no-audit','--no-fund','--save-dev',...packages.map(p=>path.join(destination,p.filename)))
   const installed = read(path.join(dir,'package-lock.json')).packages
-  assert.deepEqual(Object.keys(installed).sort(),['', ...selected.map(p=>'node_modules/'+p.name),
-    ...(three?['node_modules/three']:[])].sort())
-  for (const pkg of selected) {
+  assert.deepEqual(Object.keys(installed).sort(),['', ...packages.map(p=>'node_modules/'+p.name),
+    'node_modules/three'].sort())
+  for (const pkg of packages) {
     const key = 'node_modules/'+pkg.name
     assert.equal(installed[key].integrity,pkg.integrity)
     assert.equal(installed[key].version,pkg.version)
     const config = read(path.join(dir,key,'package.json'))
     assert.equal(config.name,pkg.name)
-    assert.deepEqual(config.dependencies ?? {},pkg===packages[0]?{}:{three:'0.180.0'})
+    assert.deepEqual(config.dependencies ?? {},{three:'0.180.0'})
     assert.equal(fs.readFileSync(path.join(dir,key,'LICENSE'),'utf8'),fs.readFileSync('LICENSE','utf8'))
   }
   const run = (...args) => execFileSync(process.execPath,args,{cwd:dir,stdio:'inherit'})
   // Exercise each roadmap runtime family through installed public entries.
   const expected = {
     [base.name]: 'Game GameLog LoadingScreen pickRaisedSurface occupiedFootprintCells rotateFootprintOffset mountGameShell Scene SceneManager SceneSerializer Camera2D GameViewport WebGL2Renderer InputManager CollisionSystem PhysicsContacts2D sampleFramePhysics2D KinematicBody SpriteManager AnimationPlayer SoundMixer TileMap ManagedTileMap GridPathfinder worldToIso isoToWorld SaveManager AssetManifestLoader LoadingSession LoadingBatch LoadingError UIManager mountManagedUI mountManagedUIAccessibility createManagedLighting VisualBehaviorRunner createVisualSceneHost',
-    [renderer.name]: 'AssetError createViewport mountViewport createNative2D validateScreen validateFrame CharacterAnimator3D CharacterController3D NavigationAgent3D NavigationGrid3D prepareGLB prepareFrame',
-    [renderer.name+'/cinematic']: 'createCameraBank frameSeconds validateViews captureRange captureSequence playback shutterSamples accumulate parseCube scopes safeAreas kelvin',
-    [renderer.name+'/production']: 'CharacterPhysics3D SecondaryMesh3D TerrainGrid3D TerrainWalker3D CrowdPlanner3D CrowdDirector3D CastLibrary3D createRoomSimulation starterRoom roomDisplay prepareRoom bindPose3D performanceTrack ParticleEmitter3D particleSettings3D mountParticleEditor3D WaterSurface3D Breakable3D Wearable3D swapWardrobe3D landscapeNodes duplicateRoomObject',
-    [renderer.name+'/xr']: 'createHeadset attachXRInput'
+    [base.name+'/render3d']: 'AssetError createViewport mountViewport createNative2D validateScreen validateFrame CharacterAnimator3D CharacterController3D NavigationAgent3D NavigationGrid3D prepareGLB prepareFrame',
+    [base.name+'/cinematic']: 'createCameraBank frameSeconds validateViews captureRange captureSequence playback shutterSamples accumulate parseCube scopes safeAreas kelvin',
+    [base.name+'/production']: 'CharacterPhysics3D SecondaryMesh3D TerrainGrid3D TerrainWalker3D CrowdPlanner3D CrowdDirector3D CastLibrary3D createRoomSimulation starterRoom roomDisplay prepareRoom bindPose3D performanceTrack ParticleEmitter3D particleSettings3D mountParticleEditor3D WaterSurface3D Breakable3D Wearable3D swapWardrobe3D landscapeNodes duplicateRoomObject',
+    [base.name+'/xr']: 'createHeadset attachXRInput'
   }
   for(const [entry,apis] of Object.entries(expected)){
-    if(!three && entry!==base.name)continue
+    run('-e',`const api=require('${entry}');
+      for(const key of '${apis}'.split(' '))if(typeof api[key]!=='function')throw Error('Missing CJS '+key)`)
     run('--input-type=module','-e',`import * as api from '${entry}';
       for(const key of '${apis}'.split(' '))if(typeof api[key]!=='function')throw Error('Missing '+key)`)
   }
   // Only original data crosses into this project. Validation runs in the installed SDK.
-  const kind=three?'rig':'sprite'
   for(const part of ['physics','binding','manifest']){
     const file=kind+'.'+part+'.json'
     fs.copyFileSync('packages/physics-contract/fixtures/'+file,path.join(dir,file))
@@ -130,8 +136,8 @@ for (const three of [false,true]) {
     const read=part=>require('./${kind}.'+part+'.json')
     if(validatePhysics(read('physics'),read('binding'),'combat').profile.id!=='combat')throw Error('CJS physics')
   `)
-  run('--input-type=module','-e',snapshot+(three ? `
-    import {CharacterPhysics3D} from '@morvillestudios/maverick-render3d/production'
+  run('--input-type=module','-e',snapshot+(kind==='rig' ? `
+    import {CharacterPhysics3D} from '@morvillestudios/maverick/production'
     const pose={root:{position:[0,0,0]},anchors:{
       spine:{position:[0,1,0]},hand:{position:[.3,1.1,0]},
       blade:{position:[.4,1.1,0]},braid:{position:[0,1.28,-.12]}
@@ -152,12 +158,12 @@ for (const three of [false,true]) {
   }
   fs.writeFileSync(path.join(dir,'check.cts'),`import sdk = require('${base.name}'); import dist = require('${base.name}/dist'); import physics = require('@morvillestudios/maverick/physics'); const s:sdk.PhysicsSnapshot2D=physics.validatePhysics({},{}); const Game: typeof sdk.Game = dist.Game`)
   fs.writeFileSync(path.join(dir,'check.mts'),`import {Game} from '${base.name}'; import {Game as DistGame} from '${base.name}/dist'; import {type PhysicsSnapshot, type PhysicsDescriptor, type PhysicsBinding,validatePhysics} from '@morvillestudios/maverick/physics'; declare const d:PhysicsDescriptor,b:PhysicsBinding; const state:PhysicsSnapshot=validatePhysics(d,b);`+
-    (three ? `import {mountViewport,prepareFrame,prepareGLB} from '${renderer.name}'; import {createCameraBank,captureSequence} from '${renderer.name}/cinematic'; import {createHeadset} from '${renderer.name}/xr'; import {type RigPhysicsSnapshot,ParticleEmitter3D,WaterSurface3D,starterRoom,createRoomSimulation} from '${renderer.name}/production'; const rig:RigPhysicsSnapshot=state; createRoomSimulation(starterRoom()).step(); const view=mountViewport(document.body); new ParticleEmitter3D({preset:'snow'}).attach(view).update(1); new WaterSurface3D({reflection:256}).attach(view); const bank=createCameraBank(view); bank.dispose(); view.dispose()` : ''))
+    (kind==='rig' ? `import {mountViewport,prepareFrame,prepareGLB} from '${base.name}/render3d'; import {createCameraBank,captureSequence} from '${base.name}/cinematic'; import {createHeadset} from '${base.name}/xr'; import {type RigPhysicsSnapshot,ParticleEmitter3D,WaterSurface3D,starterRoom,createRoomSimulation} from '${base.name}/production'; declare const game:Game; if(game.Viewport.Three)createCameraBank(game.Viewport.Three).dispose(); const rig:RigPhysicsSnapshot=state; createRoomSimulation(starterRoom()).step(); const view=mountViewport(document.body); new ParticleEmitter3D({preset:'snow'}).attach(view).update(1); new WaterSurface3D({reflection:256}).attach(view); const bank=createCameraBank(view); bank.dispose(); view.dispose()` : ''))
   const tsc = path.join(root,'node_modules/typescript/bin/tsc')
   run(tsc,'--noEmit','--strict','--target','es2022','--module','nodenext','check.cts','check.mts')
   run(tsc,'--noEmit','-p','tsconfig.json')
   await build({root:dir,configFile:false,logLevel:'error'})
-  if (three) await render(dir)
+  if (kind==='rig') await render(dir)
   fs.rmSync(dir,{recursive:true,force:true,maxRetries:4})
-  console.log(three?'3D package passed actor loading, camera, particle and environment checks':'Base-only consumer passed')
+  console.log(kind==='rig'?'Unified consumer passed mixed rendering, actor loading, camera, particle and environment checks':'Isometric consumer passed')
 }

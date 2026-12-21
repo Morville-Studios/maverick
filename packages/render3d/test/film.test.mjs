@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {captureSequence,validateViews} from '@morvillestudios/maverick-render3d/cinematic'
+import {captureSequence,validateViews} from '@maverick/renderer-internal/cinematic'
 import {studio} from '../dist/cinematic/lighting.js'
 import {DirectionalLight,Scene,PerspectiveCamera} from 'three'
 

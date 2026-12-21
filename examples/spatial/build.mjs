@@ -4,7 +4,7 @@ import fs from 'node:fs'
 import {fileURLToPath} from 'node:url'
 const dir = path.dirname(fileURLToPath(import.meta.url))
 export const output = path.resolve(dir,'../../.artifacts/spatial')
-function installed() {
+function installed(development) {
   const json=p=>JSON.parse(fs.readFileSync(path.join(dir,p),'utf8'))
   const lock=json('package-lock.json').packages
   const actual=json('node_modules/.package-lock.json').packages
@@ -12,6 +12,9 @@ function installed() {
     const key='node_modules/'+id, entry=lock[key]
     const folder=path.join(dir,key)
     const source=actual[key]
+    // Local Vite can use this checkout. Export verification always requires an archive or registry install.
+    if(development && source?.link && pin==='file:../..' && id==='@morvillestudios/maverick'
+       && fs.realpathSync(folder)===fs.realpathSync(path.resolve(dir,'../..')))continue
     const packed=id.startsWith('@morvillestudios/') && source?.resolved?.startsWith('file:')
     const expected=packed?json('../../.artifacts/npm/release.json').packages.find(pkg=>pkg.name===id):entry
     if(!expected?.integrity || source?.integrity!==expected.integrity ||
@@ -22,9 +25,9 @@ function installed() {
       throw Error('Expected an isolated npm installation for '+id+'@'+pin)
   }
 }
-export async function bundle(name = 'town') {
+export async function bundle(name = 'town', {development=false}={}) {
   if (!['town','office','cinema'].includes(name)) throw Error('Unknown build target')
-  installed()
+  installed(development)
   const xr = name==='town'
   const root = name==='office'?officeSource():path.join(dir,name)
   const outDir = path.join(output,name)
@@ -47,7 +50,7 @@ export async function bundle(name = 'town') {
     if(!fs.existsSync(src)) throw Error('Missing bundled Office model: '+src)
     fs.copyFileSync(src,path.join(outDir,asset))
   }
-  fs.writeFileSync(path.join(outDir,'LICENSE.txt'),['three','@morvillestudios/maverick-render3d','@morvillestudios/maverick']
+  fs.writeFileSync(path.join(outDir,'LICENSE.txt'),['three','@morvillestudios/maverick']
     .map(p=>fs.readFileSync(path.join(dir,'node_modules',p,'LICENSE'),'utf8')).join('\n'))
   const modules=result.output.filter(o=>o.type==='chunk').flatMap(o=>Object.entries(o.modules)
     .filter(([,m])=>m.renderedLength).map(([id])=>normalizePath(path.relative(dir,id))))
@@ -63,7 +66,7 @@ function officeSource(){
   write('index.html',read('index.html').replace(/<script type="importmap">.*<\/script>/,'').replace('/office.mjs','./office.mjs'))
   write('office.mjs',read('office.mjs').replace("'/engine.js'","'@morvillestudios/maverick'")
     .replace("'/office-simulation.mjs'","'./simulation.mjs'"))
-  write('simulation.mjs',read('simulation.mjs').replaceAll(/\.\.\/\.\.\/packages\/render3d\/dist\/(?:character|navigation)\.js/g,'@morvillestudios/maverick-render3d'))
+  write('simulation.mjs',read('simulation.mjs'))
   return root
 }
 if (process.argv[1] && path.resolve(process.argv[1])===fileURLToPath(import.meta.url)) await bundle(process.argv[2])

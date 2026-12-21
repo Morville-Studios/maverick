@@ -1,12 +1,11 @@
 # Town Square and synchronized cameras
 
-Use Node 22.12 or later and the repository root. The lockfile still pins [Maverick 0.9.0](https://www.npmjs.com/package/@morvillestudios/maverick/v/0.9.0), [render3d 0.1.0-alpha.9](https://www.npmjs.com/package/@morvillestudios/maverick-render3d/v/0.1.0-alpha.9) and Three 0.180.0. Their [lock](package-lock.json) records registry URLs and integrity. The build rejects a linked engine. The demos use the two existing models under docs/tutorial/office. No other checkout is needed.
+Use Node 22.12 or later and the repository root. The examples share @morvillestudios/maverick and Three.js. Local Vite can use the root build linked by npm ci. The release audit requires an installed archive or registry version. The demos use the two existing models under docs/tutorial/office. No other checkout is needed.
 
-The new displays require the candidate packages until the published versions are pinned. The build checks installed versions and integrity against the release manifest.
+Use the candidate archive before the unified release is available on npm. The build checks installed versions and integrity against the release manifest.
 
 ```powershell
 npm ci
-npm ci --prefix packages/render3d --ignore-scripts
 npm ci --prefix examples/spatial --ignore-scripts
 npm run verify:npm -- --local-only
 npm --prefix examples/spatial run install:candidates
@@ -14,7 +13,7 @@ npm --prefix examples/spatial run build:town
 npm run dev
 ```
 
-Open [Examples](http://127.0.0.1:5173/examples) and choose **VR Town Square**, or use [Town](http://127.0.0.1:5173/town/) and [Cinema](http://127.0.0.1:5173/cinema/) directly. Refresh after editing Town or Cinema. Restart Vite after changing the installed packages. For the local Office route also build the root SDK and install and build packages/render3d.
+Open [Examples](http://127.0.0.1:5173/examples) and choose **VR Town Square**, or use [Town](http://127.0.0.1:5173/town/) and [Cinema](http://127.0.0.1:5173/cinema/) directly. Refresh after editing Town or Cinema. Restart Vite after changing the installed engine.
 
 ## Headset run
 

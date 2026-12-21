@@ -20,13 +20,13 @@ function safeRelative(relative) {
 
 /** Render the generated CLI scaffold for browser folder creation. */
 export function renderWizardProject(manifest, options) {
-  const { projectName, projectId, width, height, template = 'starter', renderer = 'canvas2d', inputPreset = 'keyboard', startupScene = 'starter', basePath = './' } = options ?? {};
+  const { projectName, projectId, width, height, template = 'starter', renderer = 'three', inputPreset = 'keyboard', startupScene = 'starter', basePath = './' } = options ?? {};
   if (!idPattern.test(projectName) || !idPattern.test(projectId)) fail('Project name and ID must start with a lowercase letter and contain only lowercase letters, digits or hyphens.');
   if (![width, height].every(value => Number.isSafeInteger(value) && value >= 64 && value <= 4096)) fail('Logical width and height must be whole pixels from 64 to 4096.');
   if (manifest?.schemaVersion !== 1 || manifest.baseName !== 'wizard-template' || manifest.baseId !== 'wizard-template' || !Array.isArray(manifest.files) || !Array.isArray(manifest.directories)) fail('Unsupported project wizard template.');
   if (!['starter', 'blank', 'platformer', 'top-down', 'isometric', 'visual-game'].includes(template)) fail('Unsupported project starter template.');
   if (!['starter', 'title'].includes(startupScene)) fail('Unsupported startup scene.');
-  if (!['canvas2d', 'webgl2'].includes(renderer)) fail('Unsupported renderer.');
+  if (!['canvas2d', 'webgl2', 'three'].includes(renderer)) fail('Unsupported renderer.');
   if (!['keyboard', 'keyboard-gamepad'].includes(inputPreset)) fail('Unsupported input preset.');
   if (!/^(?:\.\/|\/(?:[a-zA-Z0-9._~-]+\/)*)$/.test(basePath) ||
       basePath.startsWith('/') && basePath.split('/').some(part => part === '.' || part === '..')) fail('Build base path must be ./, /, or an absolute URL path ending in /.');
@@ -60,7 +60,7 @@ export function renderWizardProject(manifest, options) {
     } else if (relative === 'src/generated/registerProject.ts' && template === 'visual-game') {
       content = requireReplacement(content, JSON.stringify(manifest.baseId), JSON.stringify(projectId), relative);
     } else if (relative === 'src/game/MyGame.ts') {
-      content = requireReplacement(content, 'width: 640, height: 360', `width: ${width}, height: ${height}${renderer === 'webgl2' ? ", renderer: 'webgl2'" : ''}`, relative);
+      content = requireReplacement(content, 'width: 640, height: 360', `width: ${width}, height: ${height}`, relative);
     } else if (relative === 'src/game/InputPreset.ts' && inputPreset !== 'keyboard') {
       content = requireReplacement(content, "= 'keyboard';", `= '${inputPreset}';`, relative);
     } else if (relative === 'src/content/maps/ground.map.json') {
@@ -81,7 +81,7 @@ export function renderWizardProject(manifest, options) {
   for (const directory of manifest.directories) {
     if (!safeRelative(directory)) fail(`Invalid wizard directory: ${String(directory)}`);
   }
-  return { files, directories: manifest.directories, projectId, projectName, template, renderer, inputPreset, startupScene, basePath };
+  return { files, directories: manifest.directories, projectId, projectName, template, renderer: 'three', inputPreset, startupScene, basePath };
 }
 
 async function parentHandle(root, relative, create, createdDirectories) {

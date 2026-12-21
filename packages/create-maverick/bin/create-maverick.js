@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { renderGenerated } = require('../lib/project.cjs');
 
-const options = { width: 640, height: 360, projectId: null, template: 'starter', renderer: 'canvas2d', inputPreset: 'keyboard', startupScene: 'starter', basePath: './' };
+const options = { width: 640, height: 360, projectId: null, template: 'starter', renderer: 'three', inputPreset: 'keyboard', startupScene: 'starter', basePath: './' };
 let targetName = null;
 const args = process.argv.slice(2);
 for (let i = 0; i < args.length; i++) {
@@ -37,7 +37,7 @@ if (!['starter', 'blank', 'platformer', 'top-down', 'isometric', 'visual-game'].
   console.error('Template must be starter, blank, platformer, top-down, isometric or visual-game.'); process.exit(1);
 }
 if (!['canvas2d', 'webgl2', 'three'].includes(options.renderer)) {
-  console.error('Renderer must be canvas2d, webgl2 or three.'); process.exit(1);
+  console.error('Use the default Three.js renderer.'); process.exit(1);
 }
 if (!['keyboard', 'keyboard-gamepad'].includes(options.inputPreset)) {
   console.error('Input preset must be keyboard or keyboard-gamepad.'); process.exit(1);
@@ -123,13 +123,12 @@ if (options.template === 'isometric') {
     layers: [{ id: 'ground', visible: true, alpha: 1, collisionEnabled: true, data: ground }] }));
 }
 if (visualTemplate) for (const [relative, bytes] of visualTemplate.files) write(relative, bytes);
-write('src/game/MyGame.ts', (options.renderer === 'three' ? "import { createNative2D } from '@morvillestudios/maverick-render3d';\n" : '') + gameSource.replace(defaultViewport, `width: ${options.width}, height: ${options.height}${options.renderer === 'three' ? ", renderer: 'external', native2D: createNative2D" : options.renderer === 'webgl2' ? ", renderer: 'webgl2'" : ''}`));
+write('src/game/MyGame.ts', gameSource.replace(defaultViewport, `width: ${options.width}, height: ${options.height}`));
 if (options.inputPreset !== 'keyboard') {
   const inputSource = fs.readFileSync(path.join(__dirname, '../template/src/game/InputPreset.ts'), 'utf8');
   write('src/game/InputPreset.ts', inputSource.replace("= 'keyboard';", `= '${options.inputPreset}';`));
 }
-write('tools/editor/index.html', fs.readFileSync(path.join(targetDir, 'tools/editor/index.html'), 'utf8').replace('__MAVERICK_PROJECT_ID__', JSON.stringify(project.projectId))
-  .replace('<!-- room-studio -->',options.renderer==='three'?'<a href="./room-studio.html">Room Studio</a>':'<!-- room-studio -->'));
+write('tools/editor/index.html', fs.readFileSync(path.join(targetDir, 'tools/editor/index.html'), 'utf8').replace('__MAVERICK_PROJECT_ID__', JSON.stringify(project.projectId)));
 write('index.html', fs.readFileSync(path.join(targetDir, 'index.html'), 'utf8').replace(/mav028-build-20261129/g, path.basename(targetDir)));
 write('package.json', json({
   name: projectName,
@@ -148,9 +147,8 @@ write('package.json', json({
     preview: 'vite preview',
   },
   devDependencies: {
-    '@morvillestudios/maverick': '0.10.0',
+    '@morvillestudios/maverick': '0.11.0',
     typescript: '^5.0.4', vite: '^8.4.4',
-    ...(options.renderer === 'three' ? { '@morvillestudios/maverick-render3d': '0.1.0-alpha.10' } : {}),
   },
 }));
 write('maverick.project.json', json(project));
@@ -164,7 +162,9 @@ write('README.md', `# ${path.basename(targetDir)}
 
 Run \`npm install\`, then \`npm run dev\` for local play. Run \`npm run build\` from this directory to create a distributable \`dist/index.html\`; \`npm run preview\` serves the built game.
 
-The source of truth is \`maverick.project.json\` (schema v4). Code, data, and media for each resource type live together under \`src/content/<type>/\`. \`src/game/\` owns global composition; \`src/generated/\` is generated and must not be edited. \`startupSceneId\` selects the first scene to play. Run \`npm run check:project\` before building. Project operation bundles can be applied with \`npm run apply:project -- path/to/bundle.json\`; obtain the current revision with \`npm run revision:project\`. After an interrupted write, run \`npm run recover:project\`. While \`npm run dev\` is running, open \`/tools/editor/\` on the same Vite origin. The New Project page at \`/tools/editor/new-project.html\` can create another managed project in an empty user-granted folder. This hosted editor can open indexed scenes, export transactional scene/object/startup/map operations, and play saved scenes through this game's real classes. Open \`/tools/editor/sprite-studio.html\` to import PNG sprite frames and author per-frame regions and clips. Open \`/tools/editor/map-studio.html\` to paint managed orthogonal and isometric ground maps, then attach one to a scene. Open \`/tools/editor/audio-studio.html\` to import and preview PCM WAV cues. Open \`/tools/editor/font-studio.html\` to import TrueType fonts and named text styles. Open \`/tools/editor/ui-studio.html\` to author Canvas UI layouts and export checked bundles. Open /tools/editor/code-studio.html to edit authored TypeScript and create system scripts through checked bundles. Apply and reopen bundles before playing edits. Run npm run diagnose:project and click Load Diagnostics in Code Studio to inspect source-path failures.
+Maverick uses Three.js for 2D, isometric and 3D scenes. All rendering tools are included in @morvillestudios/maverick. Open /tools/editor/room-studio.html to create a 3D room or import GLB assets.
+
+The source of truth is \`maverick.project.json\` (schema v4). Code, data, and media for each resource type live together under \`src/content/<type>/\`. \`src/game/\` owns global composition; \`src/generated/\` is generated and must not be edited. \`startupSceneId\` selects the first scene to play. Run \`npm run check:project\` before building. Project operation bundles can be applied with \`npm run apply:project -- path/to/bundle.json\`; obtain the current revision with \`npm run revision:project\`. After an interrupted write, run \`npm run recover:project\`. While \`npm run dev\` is running, open \`/tools/editor/\` on the same Vite origin. The New Project page at \`/tools/editor/new-project.html\` can create another managed project in an empty user-granted folder. This hosted editor can open indexed scenes, export transactional scene/object/startup/map operations, and play saved scenes through this game's real classes. Open \`/tools/editor/sprite-studio.html\` to import PNG sprite frames and author per-frame regions and clips. Open \`/tools/editor/map-studio.html\` to paint managed orthogonal and isometric ground maps, then attach one to a scene. Open \`/tools/editor/audio-studio.html\` to import and preview PCM WAV cues. Open \`/tools/editor/font-studio.html\` to import TrueType fonts and named text styles. Open \`/tools/editor/ui-studio.html\` to author game UI layouts and export checked bundles. Open /tools/editor/code-studio.html to edit authored TypeScript and create system scripts through checked bundles. Apply and reopen bundles before playing edits. Run npm run diagnose:project and click Load Diagnostics in Code Studio to inspect source-path failures.
 `);
 
 if (visualTemplate) {

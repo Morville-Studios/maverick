@@ -1,13 +1,13 @@
 {
   "name": "@morvillestudios/maverick",
-  "version": "0.10.0",
+  "version": "0.11.0",
   "description": "Maverick Game Engine — TypeScript browser engine for 2D, 2.5D and 3D games",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
   },
   "scripts": {
     "dev": "vite --config vite.config.mjs",
-    "pack:native": "npm run build && npm run build --prefix packages/render3d && node tools/qa/pack-native.mjs",
+    "pack:native": "npm run build && node tools/qa/pack-native.mjs",
     "pretest": "npm run build && node tools/qa/prepare-circus-test.mjs",
     "test": "tsc -p tsconfig.test.json && tsc -p examples/circus/tsconfig.test.json && tsc -p examples/kungfu/tsconfig.test.json && node tools/qa/run-node-tests.mjs .tmp-test/test/*.test.js && node tools/qa/run-node-tests.mjs examples/circus/test/*.test.mjs examples/kungfu/test/*.test.mjs && node tools/qa/run-node-tests.mjs packages/create-maverick/test/*.test.cjs tools/editor/test/*.test.mjs",
     "test:coverage": "tsc -p tsconfig.test.json && node tools/qa/run-node-tests.mjs --experimental-test-coverage .tmp-test/test/*.test.js",
@@ -19,13 +19,15 @@
     "verify:ide-map": "node tools/qa/ide-map-journey.mjs",
     "verify:ide-menu": "node tools/qa/ide-menu-journey.mjs",
     "verify:ide-diagnostics": "node tools/qa/generic-build-diagnostic.mjs",
-    "build": "rollup -c --bundleConfigAsCjs && dts-bundle-generator --no-banner --export-referenced-types false -o dist/index.d.ts src/index.ts && node tools/qa/build-physics.mjs",
+    "build": "npm run build:renderer && rollup -c --bundleConfigAsCjs && dts-bundle-generator --no-banner --export-referenced-types false -o dist/index.d.ts src/index.ts && node tools/qa/build-physics.mjs && node tools/qa/build-browser.mjs",
     "build:circus": "npm run build && npm run sync:circus-bundle",
     "check:circus-bundle": "node examples/circus/test/bundle-parity.mjs --check",
     "sync:circus-bundle": "node examples/circus/test/bundle-parity.mjs --sync",
     "setup:hooks": "git config --local core.hooksPath .githooks",
     "demo1": "vite --config vite.config.mjs --open /examples/circus/index.html",
-    "verify:npm": "npm run build && npm run build --prefix packages/render3d && node --test tools/qa/npm-release.test.mjs && node tools/qa/npm-candidates.mjs"
+    "verify:npm": "npm run build && node --test tools/qa/npm-release.test.mjs && node tools/qa/npm-candidates.mjs",
+    "build:renderer": "tsc -p packages/render3d/tsconfig.json && node packages/render3d/pack-extensions.mjs && node tools/qa/stage-renderer.mjs",
+    "pretypecheck": "npm run build:renderer"
   },
   "keywords": [
     "game",
@@ -47,10 +49,11 @@
     "@rollup/plugin-node-resolve": "^15.0.2",
     "@rollup/plugin-typescript": "^11.1.1",
     "@types/node": "^20.2.3",
+    "@types/three": "0.180.0",
     "dts-bundle-generator": "^9.5.1",
     "rollup": "^3.23.0",
     "tslib": "^2.5.2",
-    "typescript": "^5.0.4",
+    "typescript": "5.8.3",
     "vite": "^8.4.4"
   },
   "main": "dist/cjs/index.js",
@@ -62,7 +65,9 @@
     "dist/physics/index.mjs",
     "dist/physics/index.cjs",
     "dist/physics/index.d.mts",
-    "dist/physics/index.d.cts"
+    "dist/physics/index.d.cts",
+    "dist/render3d",
+    "dist/esm/package.json"
   ],
   "types": "dist/index.d.ts",
   "exports": {
@@ -95,6 +100,26 @@
         "types": "./dist/physics/index.d.cts",
         "default": "./dist/physics/index.cjs"
       }
+    },
+    "./render3d": {
+      "types": "./dist/render3d/index.d.ts",
+      "import": "./dist/render3d/index.js",
+      "require": "./dist/render3d/index.js"
+    },
+    "./production": {
+      "types": "./dist/render3d/production.d.ts",
+      "import": "./dist/render3d/production.js",
+      "require": "./dist/render3d/production.js"
+    },
+    "./cinematic": {
+      "types": "./dist/render3d/cinematic/index.d.ts",
+      "import": "./dist/render3d/cinematic/index.js",
+      "require": "./dist/render3d/cinematic/index.js"
+    },
+    "./xr": {
+      "types": "./dist/render3d/xr/index.d.ts",
+      "import": "./dist/render3d/xr/index.js",
+      "require": "./dist/render3d/xr/index.js"
     }
   },
   "repository": {
@@ -105,5 +130,8 @@
     "access": "public",
     "registry": "https://registry.npmjs.org/",
     "tag": "latest"
+  },
+  "dependencies": {
+    "three": "0.180.0"
   }
 }

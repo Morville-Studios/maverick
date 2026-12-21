@@ -117,7 +117,7 @@ try{
     for(let i=0;i<1200&&before===loads;i++)await wait(50)
     assert.ok(loads>before,'Navigation failed')
     await until("!!document.querySelector('[data-maverick-shell] canvas') && !document.querySelector('[data-maverick-loading]')")
-    if(name==='hud')await until("!document.querySelector('#hud').hidden")
+    if(name==='hud')await until("document.querySelector('#stats').textContent.includes('ready')")
     if(office)await until("!!window.__officeTest")
     if(/^cinema$/i.test(name))await until("!!document.querySelector('canvas[data-ready=yes]')")
     if(/^town$/i.test(name))await until("/VR|headset/.test(document.getElementById('support')?.textContent)")
@@ -136,7 +136,11 @@ try{
     const windowed="!document.fullscreenElement && !qaShell.hasAttribute('data-full') && qaVisible(qaBar) && qaVisible(qaCanvas)"
     await until(windowed)
     assert.equal(await evaluate("document.querySelectorAll('[data-maverick-shell]').length"),1)
-    assert.equal(await evaluate("qaShell.querySelectorAll('canvas:not([hidden])').length"),name==='hud'?2:1)
+    assert.equal(await evaluate("qaShell.querySelectorAll('canvas:not([hidden])').length"),1)
+    // Three.js tags its own display canvas. Check ownership before probing a
+    // context so this test cannot accidentally create one on an unused canvas.
+    assert.match(await evaluate("qaCanvas.dataset.engine || ''"),/^three\.js r\d+$/,name+' missing Three.js')
+    assert.ok(await evaluate("!!(window.qaGL=qaCanvas.getContext('webgl2'))"),name+' missing shared WebGL2 surface')
     if(name==='basic'){
       // A static sky makes changes attributable to player input.
       await until("qaCanvas.getAttribute('aria-label')?.includes('fireworks')")
@@ -145,6 +149,20 @@ try{
       const initial=await frame()
       await wait(150)
       assert.ok(await frame()===initial,'Reduced motion should stop automatic bursts')
+      await evaluate(`(()=>{
+        window.moonPixel=()=>{
+          const p=new Uint8Array(4)
+          qaGL.readPixels(Math.floor(qaCanvas.width*757/960),Math.floor(qaCanvas.height*(1-112/540)),1,1,qaGL.RGBA,qaGL.UNSIGNED_BYTE,p)
+          return p[0]
+        }
+        window.lit=moonPixel()
+        document.querySelector('#moonlight').value='85'
+      })()`)
+      await until('moonPixel() < lit - 30')
+      await evaluate("document.querySelector('#moonlight').value='-35'")
+      await until('moonPixel()===lit')
+      assert.equal(await frame()===initial,true,'Moon lighting changed the static particles or backdrop')
+      console.log('3D moon lighting changed and returned under the same 2D particle layer')
       const point=await evaluate("(()=>{const r=qaCanvas.getBoundingClientRect();return {x:r.left+r.width*.33,y:r.top+r.height*.26}})()")
       for(const type of ['mousePressed','mouseReleased'])
         await send('Input.dispatchMouseEvent',{type,...point,button:'left',clickCount:1})
@@ -249,8 +267,8 @@ try{
     if(office)assert.equal(await evaluate('qaMode.value'),'anime')
     await click('Windowed')
     await until(windowed+' && !qaDialog.open')
-    assert.equal(await evaluate("qaShell.querySelectorAll('canvas:not([hidden])').length"),name==='hud'?2:1)
-    assert.ok(await evaluate('qaCanvas.isConnected'))
+    assert.equal(await evaluate("qaShell.querySelectorAll('canvas:not([hidden])').length"),1)
+    assert.ok(await evaluate("qaCanvas.isConnected && qaCanvas===qaShell.querySelector('canvas') && qaCanvas.getContext('webgl2')===qaGL && !qaGL.isContextLost()"),name+' replaced the canvas or context')
     if(office)assert.equal(await evaluate("document.querySelectorAll('canvas').length"),1)
     assert.deepEqual(errors,[])
     console.log('Passed',name,type,'and windowed return')

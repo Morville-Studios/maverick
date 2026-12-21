@@ -7,7 +7,7 @@ These are responsibilities, not executable agent definitions. Existing role guid
 | Lead orchestrator | Scope, dependency scheduling, integration and escalation | Task plan and integration evidence |
 | Architect | Boundaries, contracts, compatibility and ADRs | Specification and decision record |
 | Engine engineer | Runtime, timing, lifecycle, collision and input | Focused implementation and tests |
-| Rendering engineer | Canvas, projection, sprites, assets and visual behavior | Code and browser evidence |
+| Rendering engineer | Three.js, WebGL2, projection, sprites, assets and visual behavior | Code and browser evidence |
 | QA engineer | Acceptance and regression checks | Reproducible test results |
 | Performance engineer | Baseline and profiling | Comparable measurements |
 | Security reviewer | Trust boundaries, input, dependencies and secrets | Findings with severity and evidence |

@@ -3,8 +3,7 @@
   "private": true,
   "type": "module",
   "devDependencies": {
-    "@morvillestudios/maverick": "0.9.0",
-    "@morvillestudios/maverick-render3d": "0.1.0-alpha.9",
+    "@morvillestudios/maverick": "file:../..",
     "three": "0.180.0"
   },
   "scripts": {

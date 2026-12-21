@@ -117,7 +117,7 @@ try {
     console.log(name,requests.filter(s=>s.startsWith(origin)).length,'requests')
   }
   if(process.argv.includes('--exports')){
-    for(const name of ['circus','kungfu'])await visit(name,"document.querySelector('#game-root canvas')?.width>0 && !document.querySelector('[data-maverick-loading]')")
+    for(const name of ['circus','kungfu'])await visit(name,"document.querySelector('#game-root canvas')?.getContext('webgl2')?.drawingBufferWidth>0 && !document.querySelector('[data-maverick-loading]')")
     await visit('office',"document.querySelector('#status')?.textContent.includes('gold marker') && !document.querySelector('[data-maverick-loading]')")
   }
   if(portal){

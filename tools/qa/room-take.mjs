@@ -1,7 +1,7 @@
 // Browser exercise for a disposable room project. Uses only public SDK imports.
-import {mountViewport} from '@morvillestudios/maverick-render3d'
-import {CastLibrary3D,castEntry,swapVariant,prepareRoom,performanceTrack} from '@morvillestudios/maverick-render3d/production'
-import {createCameraBank,playback,captureRange} from '@morvillestudios/maverick-render3d/cinematic'
+import {mountViewport} from '@morvillestudios/maverick/render3d'
+import {CastLibrary3D,castEntry,swapVariant,prepareRoom,performanceTrack} from '@morvillestudios/maverick/production'
+import {createCameraBank,playback,captureRange} from '@morvillestudios/maverick/cinematic'
 
 export async function verifyTake(room){
   const host=document.createElement('div')

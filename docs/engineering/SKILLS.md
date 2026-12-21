@@ -8,7 +8,7 @@ Load only matching skills. Existing skills with overlapping scope must be reconc
 | `architecture-brainstorming` | Evaluate new requirements, roadmap shifts, or technical proposals to challenge vagueness, inconsistencies, and ambiguity. |
 | `software-architecture` | Evaluate runtime boundaries, public contracts, architecture decisions and compatibility before structural changes. |
 | `engine-architecture` | Implement changes to Game, GameElement, managers, lifecycle and engine state. |
-| `canvas-rendering` | Implement Canvas 2D rendering, viewport, camera, drawing, scaling and browser visual behavior. |
+| `canvas-rendering` | Implement unified Three.js rendering, viewport, camera, drawing, scaling and browser visual behavior. |
 | `isometric-engine` | Design or modify isometric 2.5D grid projection, tile picking, depth ordering and collision footprints. |
 | `game-loop-and-timing` | Modify update scheduling, delta time, pause, resume and frame-rate behavior. |
 | `scene-management` | Design or modify scene transitions, game swaps, element ownership and resource disposal. |

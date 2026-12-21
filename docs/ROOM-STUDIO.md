@@ -1,15 +1,17 @@
 # Make a playable 3D room
 
-Use the project generator in the Maverick 0.10.0 repository with the 0.1.0-alpha.10 renderer. Existing games keep their current startup and package pins. Back up a project before changing its entry point. For older projects, create a separate Three project to try this workflow.
+[Using Maverick](USAGE.md) · [AI integration guide](AI-GUIDE.md) · [All package imports](USAGE.md#choose-an-import)
+
+New projects in Maverick 0.11.0 include Room Studio. Existing games keep their startup and package pins. Back up existing projects before changing their entry points.
 
 ```sh
-node packages/create-maverick/bin/create-maverick.js my-room --renderer three
+node packages/create-maverick/bin/create-maverick.js my-room
 cd my-room
 npm install
 npm run dev
 ```
 
-Before publication, replace the install step with the two [candidate archives](engineering/npm-release.md). The generated project needs no checkout of Maverick, Avatarium or Cinemo.
+Before publication, replace the install step with the single [candidate archive](engineering/npm-release.md). The generated project needs no checkout of Maverick, Avatarium or Cinemo.
 
 1. Open `/tools/editor/room-studio.html` on the local dev server. Select **Camera & light** to set the view, sun, shadows and navigation bounds. Choose [anime shading](GAME-DISPLAY.md) for adjustable paint bands, ink and brushwork.
 2. Add boxes and groups. Set the parent before adjusting local position, rotation in radians and scale. Solid bounds use the world axis-aligned box. Keep rotating decorations outside solid hierarchies.
@@ -36,7 +38,7 @@ Select a group and **Duplicate subtree** to place a separate copy one metre to t
 ## Bind an Avatarium build in a host
 
 ```js
-import {CastLibrary3D, castEntry, swapVariant} from '@morvillestudios/maverick-render3d/production'
+import {CastLibrary3D, castEntry, swapVariant} from '@morvillestudios/maverick/production'
 
 const library = new CastLibrary3D(view)
 const read = async (file, signal) => {

@@ -1,6 +1,8 @@
 # Game windows and anime scenes
 
-The 0.10.0 generator enables the Maverick window on new games. Existing projects keep their current layout until they opt in. Use a container with a width and height. A caller-owned canvas can stay in its existing layout or move into a shell surface before mounting.
+[Using Maverick](USAGE.md) · [AI integration guide](AI-GUIDE.md) · [All package imports](USAGE.md#choose-an-import)
+
+The project generator enables the Maverick window on new games. Existing projects keep their current layout until they opt in. Use a container with a width and height. A caller-owned canvas can stay in its existing layout or move into a shell surface before mounting.
 
 ```ts
 const host = document.getElementById('game-root')!
@@ -24,7 +26,7 @@ To add the selector to a 3D host, pass `shading: 'realistic'` to `mountGameShell
 
 ## Anime shading
 
-In [Room Studio](ROOM-STUDIO.md) open **Camera & light**, choose **Shading → anime**, then edit the paint and ink controls. Save, reopen or export to preserve that look. In the Cinemo integration use **Cinematography → Shading → Anime** on each shot. The UI requires renderer 0.1.0-alpha.10 or later.
+In [Room Studio](ROOM-STUDIO.md) open **Camera & light**, choose **Shading → anime**, then edit the paint and ink controls. Save, reopen or export to preserve that look. In the Cinemo integration use **Cinematography → Shading → Anime** on each shot. The UI requires Maverick 0.11.0 for the imports below.
 
 The camera bank applies the finish to the scene's beauty image. It flattens lighting into paint bands, darkens silhouettes and color boundaries, tints shadows and adds diagonal brush texture. The same Avatarium GLB can appear in a realistic panel and a painted panel simultaneously. Existing cel and realistic looks remain available. Depth, normal, ID and motion passes keep their original data.
 
@@ -40,7 +42,7 @@ The camera bank applies the finish to the scene's beauty image. It flattens ligh
 For crisp poster-like areas, try three bands, full ink and zero brush. For softer painted backgrounds, try five bands, ink strength 0.5 and brush 0.45. Texture is screen-relative. Lines and marks can shift across a moving surface. Review at final output resolution.
 
 ```js
-import {createCameraBank} from '@morvillestudios/maverick-render3d/cinematic'
+import {createCameraBank} from '@morvillestudios/maverick/cinematic'
 const bank = createCameraBank(view)
 const shot = {
   ...frame.camera, id: 'sunset', rect: [0, 0, 1, 1], look: 'anime',

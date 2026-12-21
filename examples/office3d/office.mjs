@@ -1,7 +1,7 @@
-import { Wearable3D, swapWardrobe3D } from '@morvillestudios/maverick-render3d/production';
-import { createCameraBank } from '@morvillestudios/maverick-render3d/cinematic';
+import { Wearable3D, swapWardrobe3D } from '@morvillestudios/maverick/production';
+import { createCameraBank } from '@morvillestudios/maverick/cinematic';
 import { Game, Scene, LoadingSession, mountGameShell } from '/engine.js';
-import { prepareGLB, prepareFrame, createViewport } from '@morvillestudios/maverick-render3d';
+import { prepareGLB, prepareFrame, createViewport } from '@morvillestudios/maverick/render3d';
 import { createOffice, DESKS, updateOffice } from '/office-simulation.mjs';
 
 const worldCanvas = document.getElementById('hud');

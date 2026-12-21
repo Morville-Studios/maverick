@@ -1,5 +1,7 @@
 # Maverick product roadmap
 
+[Using Maverick](USAGE.md) · [AI integration guide](AI-GUIDE.md) · [All package imports](USAGE.md#choose-an-import)
+
 This is the current cross-product delivery plan for Maverick. It replaces the old version-based modernization backlog, retained as [historical context](ROADMAP-modernization-history.md). The historical document is not a work queue or evidence of current status. Detailed contracts and task records remain authoritative for their own acceptance criteria; this roadmap coordinates their order and dependencies.
 
 ## Game and scene loading
@@ -12,15 +14,19 @@ Maverick is a web-first engine and creator workspace for 2D, isometric 2.5D and 
 
 Maverick also supplies reusable rendering, animation, physics and playback capabilities to Avatarium and the planned Cinemo. Avatarium owns character and wardrobe authoring, fitting and character asset builds. Maverick owns engine runtime, shared rendering, simulation and game authoring. Cinemo owns directing, editing, voice production, encoding and production workflows. These products retain separate repositories, versioned dependencies and acceptance records. External Unity/Unreal import tests are character-package portability gates, not prerequisites for the basic Maverick or Avatarium renderer cutover.
 
-**Owner-directed target:** extend the existing `SceneManager`; use Three.js for 2D, isometric and 3D on one visible canvas, one WebGL context, one renderer and one host clock per unified game view. Keep caller-owned and engine-managed mounting. Legacy native Canvas 2D compatibility is a separate supported path and does not count as a unified pass. Preserve existing projects, saves, input, audio and public 2D behavior; do not retire an old path before the documented parity gates. The detailed architecture is proposed in [ADR-0032](adr/0032-physics-and-layers.md); final schema, APIs, physics backend and compatibility decisions still require their documented review before implementation.
+**Owner-directed target:** extend the existing `SceneManager`; use Three.js for 2D, isometric and 3D on one visible canvas, one WebGL context, one renderer and one host clock per unified game view. Keep caller-owned and engine-managed mounting. [ADR-0041](adr/0041-unified-renderer.md) fixes the rendering and package decisions. Legacy drawing settings use the shared Three.js renderer. Preserve project data, saves, input, audio and public 2D behavior. Physics and schema decisions remain subject to review.
 
-## 0.10.0 working tree
+## 0.11.0 unified rendering
+
+[ADR-0041](adr/0041-unified-renderer.md) records the owner’s selection of Three.js for all scenes. Install one package, @morvillestudios/maverick. In a mounted game, game.Viewport.Three provides the shared view and game.Viewport.draw3D(frame) draws a world on the same surface as the HUD. See the [migration guide](engineering/npm-release.md).
+
+## 0.10.0 history
 
 [MAV-131](engineering/tasks/MAV-131.md) adds 3D effects, terrain authoring, wearable motion, animation tools and sequence rendering. [MAV-119](engineering/tasks/MAV-119.md) tracks the candidate against the gates below. [Room Studio](ROOM-STUDIO.md) consumes Avatarium exports. Existing projects keep their default renderer. Hardware, external host approval, Steam and third-party import tests have separate acceptance gates.
 
 ## Evidence and status
 
-The current engine has 2D and isometric game and managed-editor workflows with representative local authoring, browser and export evidence. Its experimental 3D package and Office example provide animated actors, movement, box collision and flat-ground navigation. These are foundations, not a complete 3D editor or production character runtime. [FEATURES](FEATURES.md) describes observed capabilities; [IDE delivery](engineering/IDE-DELIVERY.md) records existing creator gates. The earlier renderer handoff passed local Linux checks on Node 20 and 22. See [MAV-112](engineering/tasks/MAV-112.md) for the scoped package checks. Fixture-dependent Avatarium and Office browser checks are not part of the fixture-free renderer CI job.
+The current engine has 2D and isometric game and managed-editor workflows with representative local authoring, browser and export evidence. Its 3D rendering tools and Office example provide animated actors, movement, box collision and flat-ground navigation. These are foundations, not a complete 3D editor or production character runtime. [FEATURES](FEATURES.md) describes observed capabilities; [IDE delivery](engineering/IDE-DELIVERY.md) records existing creator gates. The earlier renderer handoff passed local Linux checks on Node 20 and 22. See [MAV-112](engineering/tasks/MAV-112.md) for the scoped package checks. Fixture-dependent Avatarium and Office browser checks are not part of the fixture-free renderer CI job.
 
 Status words refer to evidence, not intent: **implemented** requires working functionality, **verified** requires the task's recorded acceptance evidence, and **integrated** requires incorporation into the target branch. A planned feature is not complete because a demo or schema exists.
 
@@ -28,18 +34,11 @@ Status words refer to evidence, not intent: **implemented** requires working fun
 
 [Local verification](engineering/tasks/MAV-113.md) covers the npm pair, Town Square desktop interactions, four exports, the synchronized camera fixture and Windows packaging. [MAV-115](engineering/tasks/MAV-115.md) adds a tested Cinemo integration in a separate working copy and the cinematic camera study. [MAV-116](engineering/tasks/MAV-116.md) extends the original camera study with cinematic finishing and sampled capture. Host adoption, physical qualification and Steam client verification remain open.
 
-### 1. Publish both npm packages
+### 1. Publish one npm package
 
-The table records the last verified registry pair. [MAV-118](engineering/tasks/MAV-118.md) records [automatic publication](https://github.com/Morville-Studios/maverick/actions/runs/50709677427) with managed loading, cinematic cameras and headset rendering. Keep 3D optional so a 2D game can install and use the base engine alone.
+The [0.10.0 release](https://github.com/Morville-Studios/maverick/actions/runs/50743017228) published separate archives. [MAV-112](engineering/tasks/MAV-112.md) and [MAV-118](engineering/tasks/MAV-118.md) preserve the earlier distribution history. Starting with the 0.11.0 candidate, test one archive including /physics, /render3d, /production, /cinematic and /xr. After publication verify the exact version, latest tag, integrity and clean installation.
 
-| Approved npm name | Published version | Verification |
-| --- | --- | --- |
-| `@morvillestudios/maverick` | 0.9.0 | Registry integrity and installed consumer passed |
-| `@morvillestudios/maverick-render3d` | 0.1.0-alpha.9 | Registry integrity and installed consumer passed |
-
-[MAV-112](engineering/tasks/MAV-112.md) covers both package migrations, GitHub Actions verification and the initial protected publishing workflow. The owner manages the npm account and organization. The initial pair shipped as 0.8.1 and 0.1.0-alpha.7. The table records the subsequent pair. See the [lockfile](../examples/spatial/package-lock.json) for integrity and [MAV-113](engineering/tasks/MAV-113.md) for the isolated Avatarium migration snapshot. Repeat against its eventual commit.
-
-**Acceptance.** Start from a clean Avatarium checkout on a machine or isolated runner with no sibling Maverick repository, no local dependency paths or links and no `MAVERICK_ROOT`. Install the exact published versions from npm. Check the lockfile and resolved module locations, launch Avatarium and render an existing actor through the pinned renderer. Record the checkout revision and load evidence. A base-only release or local archive test leaves this step open. Cinemo will use the same registry and version-pinning process.
+**Acceptance.** Start from a clean Avatarium checkout on a machine or isolated runner with no sibling Maverick repository, no local dependency paths or links and no `MAVERICK_ROOT`. Install the exact published engine version from npm. Check the lockfile and resolved module locations, launch Avatarium and render an existing actor through the pinned renderer. Record the checkout revision and load evidence. A local archive test leaves this step open. Cinemo will use the same registry and version-pinning process.
 
 ### 2. Ship VR Town Square as demo #5
 
@@ -64,7 +63,7 @@ Broader packaging cleanup follows the demo. WebXR stays opt-in from the start. I
 
 | Export | Required result |
 | --- | --- |
-| Circus Charlie and Yie Ar Kung-Fu | No Three.js, 3D runtime, WebXR code or VR assets |
+| Circus Charlie and Yie Ar Kung-Fu | Shared Three.js renderer without headset sessions, VR assets or actor models |
 | Non-VR 3D game | Required 3D code and assets only, with no WebXR code or VR assets |
 | VR Town Square | Only the 3D, VR and other features and assets the demo uses |
 
@@ -72,7 +71,7 @@ Apply the same rule to every optional feature. A feature that is disabled at run
 
 ### 4. Integrate Cinemo after VR and packaging cleanup
 
-The [adapter](../examples/spatial/cinemo/README.md) builds a separate Cinemo editor against pinned npm packages. Keep the engine tools usable independently. The film timeline and directing logic stay in Cinemo.
+The [adapter](../examples/spatial/cinemo/README.md) builds a separate Cinemo editor against the pinned engine. Keep the engine tools usable independently. The film timeline and directing logic stay in Cinemo.
 
 | Owner | Responsibilities |
 | --- | --- |
@@ -122,7 +121,7 @@ These sections preserve the existing technical scope and evidence. The delivery 
 
 - Agree and validate a versioned character package: stable identities, rigs, dependency hashes, clips, materials, sockets, wardrobe, coverage, supported morphs and detail tiers. A clean game can load two distinct characters, change wardrobe mid-motion and reject incompatible assets without corrupting the current actor. Avatarium produces assets; Maverick consumes them.
 - Deliver retargeting, blending, events, facial/viseme controls, locomotion and interactions according to the 3D-4 gates. Keep live and baked effects under one explicit authority per channel.
-- P1 in the engine’s /physics entry supplies the [shared shape definitions and validation fixtures](../packages/physics-contract/README.md). The 0.10.0 candidates include P2 for compatible 2D frame and collision behavior and P3 for 3D profiles, bone-bound volumes, ragdoll handoff and live/baked authority. Preserve per-instance state and fixed-tick event ordering. See [MAV-111](engineering/tasks/MAV-111.md).
+- P1 in the engine’s /physics entry supplies the [shared shape definitions and validation fixtures](../packages/physics-contract/README.md). The 0.10.0 release includes P2 for compatible 2D frame and collision behavior and P3 for 3D profiles, bone-bound volumes, ragdoll handoff and live/baked authority. Preserve per-instance state and fixed-tick event ordering. See [MAV-111](engineering/tasks/MAV-111.md).
 - Follow the later 3D-5/6 gates for cloth, hair, secondary motion, collision, caching, streaming, LOD and measured crowds. The 1–200 actor sweep and exploratory larger RTS workloads are measurements, not a performance promise. Physics, outfit fitting and crowd certification do not gate the basic renderer migration in the shared viewport workstream.
 - **Exit:** independent editor and game consumers agree on pinned asset identity, pose, timings, shapes and supported profiles; failures and unsupported capabilities are explicit. Portability to Unity/Unreal requires separate verified importer fixtures.
 
@@ -144,4 +143,4 @@ Before the relevant UAT, close outstanding font decode, native folder-picker, ph
 
 - This page is the cross-product sequence. [IDE delivery](engineering/IDE-DELIVERY.md) owns detailed IDE gates; [3D production](SPEC-3D-PRODUCTION.md), [shared physics and layers](SPEC-PHYSICS-LAYERS.md), [MAV-110](engineering/tasks/MAV-110.md) and [MAV-111](engineering/tasks/MAV-111.md) own their detailed technical gates. Modeler's cutover and strategy documents own Avatarium-side acceptance. Preserve historical ADRs and task evidence.
 - Old roadmap statements that the first task is P0.1, root tests always fail, the project is 2D-only, or previously delivered editor workflows are merely deferred are historical and are not current instructions. Historical release tables and task records do not override this roadmap or source evidence.
-- The owner-directed unified viewport is the target, not evidence that it already exists; its compatibility policy does not authorize removal of the existing Canvas 2D path. The final public contract and unapproved physics/data decisions remain subject to the existing ADR process.
+- The unified renderer supersedes previous backend and distribution decisions. Retain the detached Canvas texture adapter for legacy drawing. Unapproved physics and data decisions remain subject to the existing ADR process.

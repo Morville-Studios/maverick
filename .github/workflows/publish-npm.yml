@@ -1,4 +1,4 @@
-name: Maverick npm pair
+name: Maverick npm release
 on:
   push:
     branches: [master]
@@ -30,7 +30,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Assign both release versions for this push
+      - name: Assign the release version for this push
         run: node tools/qa/npm-version.mjs
       - run: npm ci
       - run: npm ci --prefix examples/kungfu --ignore-scripts
@@ -42,7 +42,7 @@ jobs:
       - run: npm run audit:licenses
       - run: node tools/qa/sync-project-wizard-template.mjs --check
       - run: npm run verify:npm
-      - name: Build the demo games with the tested packages
+      - name: Build the demo games with the tested package
         run: |
           npm ci --prefix examples/spatial --ignore-scripts
           npm --prefix examples/spatial run install:candidates
@@ -78,13 +78,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Reproduce the version pair from the same run
+      - name: Reproduce the version from the same run
         run: node tools/qa/npm-version.mjs --publish-check
       - uses: actions/download-artifact@v4
         with:
           name: npm-${{ github.run_id }}
           path: .artifacts/npm
-      - name: Check the tested pair and publish without rebuilding
+      - name: Check the tested archive and publish without rebuilding
         env:
           REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}
           MANIFEST: ${{ needs.prepare.outputs.manifest }}

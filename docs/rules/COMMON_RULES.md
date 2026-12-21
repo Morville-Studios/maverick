@@ -13,7 +13,7 @@ Start at `AGENTS.md` and `docs/PROJECT.md`. Use `docs/FEATURES.md` for what exis
 
 ## Implementation boundaries
 
-- Keep simulation rules independent of React and DOM lifecycle once the core boundary is introduced. React should mount and route input; it should not determine game state by rerendering.
+- Keep simulation rules independent of UI frameworks and DOM lifecycle. Use the [shared renderer and public package](../AI-GUIDE.md).
 - Define cleanup for every timer, browser event listener, audio object, and asset handle. Ensure repeated mounts, unmounts, and game swaps behave predictably.
 - Define time units and coordinate spaces in API names or docs. Prefer seconds for simulation delta and logical canvas coordinates for gameplay input; test CSS scaling and device pixel ratio.
 - Add focused tests for behavioral changes that can regress: timing, collision, element identity/lifecycle, asset readiness, input coordinates, and package consumption. Avoid tests that merely repeat implementation details.
@@ -27,4 +27,4 @@ Start at `AGENTS.md` and `docs/PROJECT.md`. Use `docs/FEATURES.md` for what exis
 4. Run relevant checks locally. For package changes, verify a packed consumer import and declarations. For browser behavior, use a browser smoke check.
 5. Report changed files, observed results, and remaining risks. Do not claim a check passed if it was not run.
 
-Generated outputs belong in ignored directories such as `dist/`, `storybook-static/`, or `.artifacts/`. Keep credentials out of source, docs, logs, and sample configuration. Git publishing and releases require the owner's explicit direction.
+Keep local build outputs under ignored dist/ and .artifacts/ directories. Refresh the tracked tutorial browser bundle with `npm run build:circus`, then `npm run check:circus-bundle`. The development editor and Circus import the root build. Keep credentials out of source, docs, logs, and sample configuration. Git publishing and releases require the owner's explicit direction.

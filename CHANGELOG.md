@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.0 (unreleased)
+
+- Unified 2D, isometric and 3D drawing through Three.js. Browser games require WebGL2. Legacy drawing options use adapters.
+- Consolidated rendering, cinematic cameras, production tools and XR into @morvillestudios/maverick. Follow the [migration checklist](docs/USAGE.md#migration).
+- Updated game starters, editor wizards, demos and [AI guidance](docs/AI-GUIDE.md).
+
 ## 0.8.0 (2026-11-28)
 
 ### Added

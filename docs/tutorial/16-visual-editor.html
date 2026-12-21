@@ -53,7 +53,7 @@
 
   <div class="layout">
     <aside class="sidebar">
-      <span class="version-pill">v0.8.0 Wiki</span>
+      <span class="version-pill">v0.11.0 Wiki</span>
       <div class="nav-group">
         <div class="nav-label">Beginner</div>
         <ul class="nav-list">
@@ -94,7 +94,7 @@
       <h1>Visual Scene &amp; TileMap Editor</h1>
       <p class="lead">Instead of guessing pixel coordinates in code, Maverick includes a standalone, zero-dependency Visual Scene &amp; TileMap Editor (<code>tools/editor/</code>, also hosted live below).</p>
       <p>Use the <a href="./editor/project-browser.html">Project Browser</a> to inspect every indexed resource's exact source path and references from managed scene, map and animation data. It reads the selected folder without writing it. TypeScript references are not scanned, so an empty reference list does not mean a file is safe to delete.</p>
-      <p>Start with <a href="./editor/new-project.html">New Project</a> to write the CLI-equivalent managed scaffold into a user-granted empty folder. Set the project name, stable ID and logical viewport. Choose a blank, platformer, top-down or isometric starter scene, Canvas 2D or WebGL2 with fallback, and keyboard or keyboard plus gamepad controls. The CLI offers the same choices with <code>--template</code>, <code>--renderer</code> and <code>--input-preset</code>. After creation, install dependencies and run the generated project's check and development commands. If your browser cannot grant folder access, use the <code>create-maverick</code> CLI.</p>
+      <p>Start with <a href="./editor/new-project.html">New Project</a> to write the CLI-equivalent managed scaffold into a user-granted empty folder. Set the project name, stable ID and logical viewport. Choose starter, blank, platformer, top-down, isometric or visual game and keyboard or keyboard plus gamepad controls. Every game uses Three.js. The CLI offers the same choices with <code>--template</code> and <code>--input-preset</code>. After creation, install dependencies and run the generated project's check and development commands. If your browser cannot grant folder access, use the <code>create-maverick</code> CLI.</p>
       <p>In the Scene Editor toolbar, create scenes and objects, duplicate a data-only scene or script-only object, rename their source files, or delete an eligible unused resource. A resource's stable ID stays the same when its file is renamed; a duplicate receives a new ID. Each action downloads one checked operation bundle. Run <code>npm run apply:project -- path/to/bundle.json</code> from the game folder, then reopen the folder in the editor. Script copies stay beside the original so relative imports still resolve; review game-specific literal IDs in copied TypeScript before using it.</p>
 
       <div class="demo-box">
@@ -122,7 +122,7 @@
       </div>
 
       <h2>Paint Managed Ground Maps</h2>
-      <p>Open <a href="./editor/map-studio.html">Map Studio</a> with a schema v3 project. Set an orthogonal or 2:1 isometric grid and its world origin, add a managed sprite frame with a top-left pivot and matching rendered tile size, then paint, erase, or fill ordered layers. Mark a tile solid and enable collision on a layer to make <code>Scene.Map.isWalkable(col, row)</code> block that cell. Save the map, then attach it to an indexed scene. Generated projects apply checked operations directly; this hosted tutorial exports bundles for <code>npm run apply:project -- path/to/bundle.json</code>. In Scene Editor, the attached map appears behind objects and <strong>Snap objects to map cells</strong> uses the runtime projection. The built game draws the actual sprite frames; the Scene Editor uses colored tile placeholders. Walkability is a query for game code, not automatic physics.</p>
+      <p>Open <a href="./editor/map-studio.html">Map Studio</a> with a schema v3 or later project. Set an orthogonal or 2:1 isometric grid and its world origin, add a managed sprite frame with a top-left pivot and matching rendered tile size, then paint, erase, or fill ordered layers. Mark a tile solid and enable collision on a layer to make <code>Scene.Map.isWalkable(col, row)</code> block that cell. Save the map, then attach it to an indexed scene. Generated projects apply checked operations directly; this hosted tutorial exports bundles for <code>npm run apply:project -- path/to/bundle.json</code>. In Scene Editor, the attached map appears behind objects and <strong>Snap objects to map cells</strong> uses the runtime projection. The built game draws the actual sprite frames; the Scene Editor uses colored tile placeholders. Walkability is a query for game code, not automatic physics.</p>
       <p>For raised 2.5D terrain, explicitly upgrade the project to schema v5, then use <strong>Convert to raised v2 map</strong> in Map Studio. An elevation step is a fixed number of screen pixels; the elevation brush stores a nonnegative number of those steps for each cell. A footprint is a list of map cells occupied by an object, like a cutout paper shape laid over a tiled floor. It stays separate from sprite size. <a href="./editor/object-studio.html">Object Studio</a> edits solid, interaction and cutout cells, visual height, and a rotated preview; its save is checked by the project service. Scene Editor places the object by grid column, row and clockwise quarter-turn. <code>Scene.Map.isWalkable</code> checks terrain; <code>Scene.isCellTraversable</code> also checks solid footprint cells. The embedded Map Studio below is the interactive canvas for painting raised cells; apply its checked bundle and reopen to see the saved result. When its managed frames have loaded, Map Studio draws v2 terrain with the runtime map renderer; inspect the built game for final occlusion with actors.</p>
       <p><strong>Without it vs. why Maverick built it:</strong> drawing a tall building sprite does not tell a game which floor cells are blocked. An explicit footprint lets movement and interaction use stable cells even when the artwork changes.</p>
       <pre><code>import { Camera2D, GameLog, GameLogLevels, ManagedTileMap, Scene } from '@morvillestudios/maverick';
@@ -185,7 +185,7 @@ class MyGame extends Game {
 }</code></pre>
 
       <div class="callout">
-        <strong>Running from your own repo checkout:</strong> Run <code>npx http-server . -p 4174 -c-1</code> at the project root and open <code>http://127.0.0.1:4174/tools/editor/index.html</code> (or open <a href="./editor/index.html" target="_blank" rel="noopener">./editor/index.html</a> directly from the docs).
+        <strong>Running a generated project</strong> — Run <code>npm run dev</code> from your game folder and open <code>/tools/editor/index.html</code> on the printed URL. Use the <a href="./editor/index.html">hosted editor</a> for file-based editing.
       </div>
       <div class="pager">
         <a href="./17-gameplay-primitives.html">← Previous: 17. StateMachine, Pool & Blackboard</a>
@@ -198,7 +198,7 @@ class MyGame extends Game {
     <div class="footer-inner">
       <div class="footer-col">
         <h4>Maverick Game Engine™</h4>
-        <p>TypeScript 2D &amp; isometric 2.5D browser canvas game engine by <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a>.</p>
+        <p>TypeScript engine for 2D, isometric 2.5D and 3D browser games by <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a>.</p>
       </div>
       <div class="footer-col">
         <h4>Tutorial Wiki</h4>
@@ -242,7 +242,7 @@ class MyGame extends Game {
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.8.0 • MIT License</span>
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.11.0 • MIT License</span>
       <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
     </div>
   </footer>

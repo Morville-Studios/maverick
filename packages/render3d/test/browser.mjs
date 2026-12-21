@@ -89,9 +89,18 @@ try{
     await evaluate("document.querySelector('#play').click();const slider=document.querySelector('#time');slider.value='120';slider.dispatchEvent(new Event('input'))")
     await wait(250)
     assert.match(await read(),/Frame 120 /)
-    if (!mode) assert.equal(await evaluate("performance.getEntriesByType('resource').some(r=>r.name.endsWith('/engine.js'))"),false)
-    const hud=await evaluate("document.querySelector('#hud').getContext('2d').getImageData(22,26,1,1).data[3]")
-    assert.equal(hud,mode?255:0)
+    // Both modes use Maverick's shell and share the renderer loaded by the engine.
+    for(const file of ['/engine.js','/dist/index.js','/three.module.js']){
+      const count=await evaluate("performance.getEntriesByType('resource').filter(r=>new URL(r.name).pathname==="+JSON.stringify(file)+").length")
+      assert.equal(count,1,file+' should load exactly once')
+    }
+    assert.equal(await evaluate("document.querySelectorAll('main canvas').length"),1)
+    const hud=await evaluate(`new Promise(resolve=>requestAnimationFrame(()=>{
+      const c=document.querySelector('#world'), gl=c.getContext('webgl2'), pixel=new Uint8Array(4)
+      gl.readPixels(Math.floor(24*c.width/960),c.height-1-Math.floor(26*c.height/540),1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+      resolve(Array.from(pixel))
+    }))`)
+    if(mode)assert.ok(hud[1]>190 && hud[1]>hud[0]+25,'Missing teal HUD '+hud)
     console.log(mode||'standalone',await read(),hud)
     fs.writeFileSync('.artifacts/'+(mode?'game':'preview')+'.png',Buffer.from((await send('Page.captureScreenshot')).data,'base64'))
     if(!mode)console.log(await evaluate("import('/probe.js').then(m=>m.verify())"))

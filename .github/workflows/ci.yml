@@ -52,7 +52,7 @@ jobs:
           NODE_PATH=/tmp/pw/node_modules node -e "
             const { chromium } = require('playwright');
             (async () => {
-              const browser = await chromium.launch();
+              const browser = await chromium.launch({args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
               const page = await browser.newPage();
               const errors = [];
               page.on('pageerror', e => errors.push(e.message));
@@ -76,13 +76,12 @@ jobs:
           node-version: ${{ matrix.node-version }}
           cache: npm
           cache-dependency-path: packages/render3d/package-lock.json
+      - run: npm ci --ignore-scripts
       - run: npm ci --prefix packages/render3d --ignore-scripts
       - run: npm run typecheck --prefix packages/render3d
       - run: npm test --prefix packages/render3d
-      - run: npm run test:consumer --prefix packages/render3d
       - name: Document actor fixture coverage
         run: echo 'Actor and Office browser checks use the included models and run separately from this job.'
-      - run: npm ci --ignore-scripts
       # PRs can change package contents before a release version is assigned.
       - run: npm run verify:npm -- --local-only
       - run: npm ci --prefix examples/spatial --ignore-scripts

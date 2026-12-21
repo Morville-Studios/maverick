@@ -42,7 +42,7 @@ try {
     }
   `)
   execFileSync(process.execPath,[path.resolve('../../node_modules/typescript/bin/tsc'),
-    '--noEmit','--strict','--target','ES2022','--module','NodeNext','consumer.mts'],{cwd:temp,stdio:'inherit'})
+    '--noEmit','--strict','--typeRoots','./node_modules/@types','--target','ES2022','--module','NodeNext','consumer.mts'],{cwd:temp,stdio:'inherit'})
   console.log(archive,bytes.length,createHash('sha256').update(bytes).digest('hex'),'offline consumer passed')
 } finally {
   rmSync(temp,{recursive:true,force:true})

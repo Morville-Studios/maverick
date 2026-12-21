@@ -21,7 +21,7 @@ function add(url,file){
   hashes[file]=hash(bytes)
   routes.set(url,bytes)
 }
-add('/runtime.js','dist/esm/index.js')
+add('/runtime.js','dist/browser/index.js')
 const handoff=process.argv.includes('--handoff')
 const exportsQA=process.argv.includes('--exports')
 if(!handoff&&!exportsQA&&!process.argv.includes('--stages'))for(const pilot of ['circus','kungfu']){
@@ -42,7 +42,7 @@ if(compare){
   fs.writeFileSync(sdk,old)
   hashes['baseline.mjs']=hash(old)
   const compatibility=path.join(out,'compatibility.mjs')
-  const runtime=JSON.stringify(path.join(root,'dist/esm/index.js').split(path.sep).join('/'))
+  const runtime=JSON.stringify(path.join(root,'dist/browser/index.js').split(path.sep).join('/'))
   const renderer=JSON.stringify(path.join(root,'packages/render3d/dist/index.js').split(path.sep).join('/'))
   fs.writeFileSync(compatibility,`
     export * from ${runtime}
@@ -88,7 +88,7 @@ if(compare){
           if(id.endsWith('/src/main.ts'))return "import {CircusGame} from './game/CircusGame.js';window.CircusGame=CircusGame"
           if(id.endsWith('/src/game/CircusGame.js'))return code.replace('dpr: 4','dpr: window.stageDpr')
         },resolveId(id){
-          if(id==='@morvillestudios/maverick'||id.endsWith('/maverick.esm.js'))return (variant==='before'?sdk:variant==='compat'?compatibility:path.join(root,'dist/esm/index.js')).split(path.sep).join('/')
+          if(id==='@morvillestudios/maverick'||id.endsWith('/maverick.esm.js'))return (variant==='before'?sdk:variant==='compat'?compatibility:path.join(root,'dist/browser/index.js')).split(path.sep).join('/')
         }}],
         build:{outDir:dir}})
       for(const file of fs.readdirSync(dir,{recursive:true})){
@@ -182,7 +182,7 @@ try{
     const view=new GameViewport(sprites,logger,{renderer,width:640,height:360,dpr:1,bgColor:'#142237'})
     const canvas=document.querySelector('canvas')
     view.attachCanvas(canvas)
-    const gl=renderer==='webgl2'&&canvas.getContext('webgl2'),debug=gl&&gl.getExtension('WEBGL_debug_renderer_info')
+    const gl=canvas.getContext('webgl2'),debug=gl&&gl.getExtension('WEBGL_debug_renderer_info')
     const gpu=debug&&gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)
     const map=new ManagedTileMap({schemaVersion:2,id:'reference',orientation:'isometric',origin:{x:320,y:60},
       columns:8,rows:8,tileWidth:64,tileHeight:32,elevationStepPixels:8,elevationSteps:Array.from({length:64},(_,i)=>i%3),
@@ -214,7 +214,7 @@ try{
     const name=renderer+(iso?'-iso':'-rect')
     await open('/?'+name)
     const result=await evaluate('('+exercise.toString()+')('+JSON.stringify(renderer)+','+iso+')')
-    assert.equal(result.renderer,renderer)
+    assert.equal(result.renderer,'three')
     assert.equal(result.elapsed.length,120)
     results.workloads[name]=result
     await capture(name)

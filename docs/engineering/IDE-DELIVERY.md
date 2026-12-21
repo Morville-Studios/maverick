@@ -24,7 +24,7 @@ Additional verification before full UAT: browser font decode/preview, native fol
 
 The visual-versus-code product choice is resolved: both are required. ADR-0017 is accepted under the owner's direction.
 
-**Closed deliverable: project creation.** The CLI and browser wizard offer blank, platformer, top-down and isometric starters, Canvas 2D/WebGL2, keyboard/gamepad, optional title startup, an indexed isometric ground map and validated build bases. CLI/browser byte parity and packed builds for all four starters pass. A headless Chromium journey created and reopened the project, exercised folder-access fallback, built the browser-created files and played the hosted title-to-isometric game. See [MAV-074](tasks/MAV-074.md). This is no longer a feature gap.
+**Closed deliverable: project creation.** The CLI and browser wizard offer starter, blank, platformer, top-down, isometric and visual-game templates. All use Three.js with WebGL2. See the [generator instructions](../../packages/create-maverick/README.md) for game creation and the [integration guide](../USAGE.md) for drawing and package setup. A headless Chromium journey created and reopened the project, exercised folder-access fallback, built the browser-created files and played the hosted title-to-isometric game. See [MAV-074](tasks/MAV-074.md). This is no longer a feature gap.
 
 **Closed deliverable: managed asset import and management.** Project Browser imports PNG, PCM WAV and TrueType assets with provenance, displays file facts and known managed references, and moves asset files through checked operations while retaining resource IDs. A fresh visual game imported, moved and reopened all three formats in Chromium and built with a packed Maverick dependency. See [MAV-097](tasks/MAV-097.md).
 

@@ -1,5 +1,5 @@
 // Copy this file and the approved release.json to the consuming project root.
-// Requires only Node. Run after installing both exact versions from npm.
+// Requires only Node. Run after installing the exact release from npm.
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -12,10 +12,17 @@ const read = file => JSON.parse(fs.readFileSync(file,'utf8'))
 const release = read('release.json')
 const lock = read('package-lock.json').packages
 const manifest = read('package.json')
-const names = ['@morvillestudios/maverick','@morvillestudios/maverick-render3d']
+const retired = '@morvillestudios/maverick-render3d'
+const sections=['dependencies','devDependencies','optionalDependencies','peerDependencies']
+const legacyPin=sections.some(section=>Object.entries(manifest[section] ?? {}).some(
+  ([name,pin])=>name===retired || pin==='npm:'+retired || pin.startsWith('npm:'+retired+'@')))
+const legacyInstall=Object.entries(lock).some(([key,pkg])=>
+  key.endsWith('node_modules/'+retired) || pkg.name===retired)
+assert.ok(!legacyPin && !legacyInstall,'Remove '+retired+' and regenerate the lockfile before verifying Maverick')
+const names = ['@morvillestudios/maverick']
 assert.deepEqual(release.packages.map(pkg=>pkg.name),names)
 for (const {name,version,integrity} of release.packages) {
-  assert.equal(manifest.devDependencies[name],version)
+  assert.equal(manifest.dependencies?.[name] ?? manifest.devDependencies?.[name],version)
   const key = 'node_modules/'+name
   const installed = lock[key]
   assert.equal(installed.version,version)
@@ -32,10 +39,10 @@ const physics = await import(names[0]+'/physics')
 for(const api of ['validatePhysics','openPhysics','PhysicsError'])assert.equal(typeof physics[api],'function',api)
 assert.equal(await physics.openPhysics({}, {}, ()=>assert.fail()),null)
 const dist = await import(names[0]+'/dist')
-const renderer = await import(names[1])
-const cinema = await import(names[1]+'/cinematic')
-const xr = await import(names[1]+'/xr')
-const production = await import(names[1]+'/production')
+const renderer = await import(names[0]+'/render3d')
+const cinema = await import(names[0]+'/cinematic')
+const xr = await import(names[0]+'/xr')
+const production = await import(names[0]+'/production')
 for(const api of ['CharacterPhysics3D','CastLibrary3D','performanceTrack','createRoomSimulation','prepareRoom','roomDisplay','ParticleEmitter3D','mountParticleEditor3D','WaterSurface3D','Breakable3D'])
   assert.equal(typeof production[api],'function',api)
 for (const entry of [base,dist]) {

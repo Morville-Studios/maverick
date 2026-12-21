@@ -1,19 +1,19 @@
-# @morvillestudios/maverick-render3d
+# Maverick unified rendering
 
-The 0.10.0 engine pairs with renderer 0.1.0-alpha.10. The optional `/production` entry includes ParticleEmitter3D, mountParticleEditor3D, WaterSurface3D, Breakable3D, Wearable3D, swapWardrobe3D, terrain and crowd controls. Use `/cinematic` for captureSequence, per-camera rim lighting and shadow settings. These additions require no changes to existing scenes.
+Maverick 0.11.0 includes all rendering APIs in @morvillestudios/maverick. The optional `/production` entry includes ParticleEmitter3D, mountParticleEditor3D, WaterSurface3D, Breakable3D, Wearable3D, swapWardrobe3D, terrain and crowd controls. Use `/cinematic` for captureSequence, per-camera rim lighting and shadow settings. These additions require no changes to existing scenes.
 
-Experimental ESM package. Three.js 0.180.0 powers the WebGL2 adapter. A standalone consumer supplies a host element or dedicated canvas and a scene. The package starts no scheduler and imports no Maverick game or IDE code. The root 2D package remains separate.
+Three.js 0.180.0 powers 2D, isometric and 3D rendering. The ESM entry @morvillestudios/maverick/render3d also supports standalone apps that supply a canvas or host element and manage their own clock. This directory is a private compiler workspace. Build and pack from the repository root.
 
-Use AssetError from the root to identify GLB failures by assetId. For optional rig physics, validate the descriptor with @morvillestudios/maverick/physics and pass the resulting snapshot to CharacterPhysics3D from /production.
+Use AssetError from /render3d to identify GLB failures by assetId. For optional rig physics, validate the descriptor with @morvillestudios/maverick/physics and pass the resulting snapshot to CharacterPhysics3D from /production.
 
 Import attachXRInput from /xr to combine pinch, select and squeeze, handle tracking loss and turn once per stick deflection. Attach before starting the headset, call update() after tracking each frame and dispose before closing the session.
 
 ## Anime scenes
 
-From alpha.10, pass a perspective camera with `look: 'anime'` to the cinematic camera bank in games or film previews. The shader paints scene geometry and actors together. Changes stay local to each camera.
+Pass a perspective camera with `look: 'anime'` to the cinematic camera bank in games or film previews. The shader paints scene geometry and actors together. Changes stay local to each camera.
 
 ```js
-import {createCameraBank} from '@morvillestudios/maverick-render3d/cinematic'
+import {createCameraBank} from '@morvillestudios/maverick/cinematic'
 const bank = createCameraBank(view)
 const shot = { ...frame.camera, id: 'paint', rect: [0,0,1,1], look: 'anime',
   settings: {bands: 4, ink: 0.85, inkWidth: 1.5, brush: 0.35,
@@ -27,10 +27,10 @@ Use 2–8 integer bands, 0–5 pixel ink width, 0–1 ink strength and brush int
 
 ## Optional production tools
 
-Starting with 0.1.0-alpha.10 use the production entry for room simulation, Avatarium cast leases, sparse facial poses, retargeting, character physics, terrain routing and crowd budgets. Existing imports stay valid.
+Use the production entry for room simulation, Avatarium cast leases, sparse facial poses, retargeting, character physics, terrain routing and crowd budgets.
 
 ```js
-import { starterRoom, createRoomSimulation } from '@morvillestudios/maverick-render3d/production'
+import { starterRoom, createRoomSimulation } from '@morvillestudios/maverick/production'
 
 const game = createRoomSimulation(starterRoom())
 game.step() // one 60 Hz simulation tick
@@ -49,12 +49,12 @@ Set the group style to `material` (default), `cel` or `clay` and optionally enab
 
 ## Try the viewport
 
-Run the following from Maverick's root with Node 20.19 or later on the Node 20 line, or Node 22.12 or later. Build the root once for the optional Game demo. The standalone page needs only the renderer build. The package's browser-test scripts enable Node 20's experimental WebSocket support when required.
+Run the following from Maverick's root with Node 20.19 or later on the Node 20 line, or Node 22.12 or later. The root build compiles the rendering workspace.
 
 ```powershell
+npm ci
 npm run build
 Set-Location packages/render3d
-npm ci --ignore-scripts
 npm test
 node server.mjs
 ```
@@ -63,7 +63,7 @@ Open [the standalone viewport](http://127.0.0.1:8123/) or [the Game HUD](http://
 
 ## Animated Avatarium actors
 
-Build Maverick and the renderer as above. The repository demo reads the two character models from docs/tutorial/office. Run these checks from the Maverick repository root.
+Build Maverick as above. The repository demo reads the two character models from docs/tutorial/office. Run these checks from the Maverick repository root.
 
 ```powershell
 Set-Location packages/render3d
@@ -77,10 +77,10 @@ For player-controlled movement and several independently animated characters, op
 
 ## Use from a separate application
 
-Run `npm pack` after building this directory, then install the resulting local tarball in the consuming project. The tarball contains the renderer and declarations. A bundler resolves its pinned Three.js dependency. The following browser TypeScript example assumes a dedicated canvas.
+Run `npm pack` after building at the repository root, then install the resulting local tarball in the consuming project. The tarball contains the renderer and declarations. A bundler resolves its pinned Three.js dependency. The following browser TypeScript example assumes a dedicated canvas.
 
 ```ts
-import { createViewport, type Sample } from '@morvillestudios/maverick-render3d'
+import { createViewport, type Sample } from '@morvillestudios/maverick/render3d'
 
 const view = createViewport(document.querySelector('canvas')!)
 view.resize(960, 540, 1)
@@ -117,7 +117,7 @@ async function preview(bytes: ArrayBuffer, signal: AbortSignal) {
 
 - **Avatarium** can call `view.render(frame)` on edits and use `view.sample(seconds, sceneAt)` for playback. Keep IDs stable to reuse materials. Use a ResizeObserver on the host container and call resize with CSS dimensions and device pixel ratio. Disconnect it on exit. The current viewer remains the reference until model loading and visual checks land.
 - **Cinemo** can request any frame in any order. Pass frame index times frame-rate denominator divided by numerator. Use pixel ratio 1 and the intended output size. The host must supply deterministic scene data. A sample draws synchronously to a canvas. Export, encoding and audio synchronization remain future work.
-- **Maverick** can create the view in onReady, advance simulation in onUpdate, submit one scene in onDraw and dispose in onDisengaged. See [demo.html](demo.html) for the complete two-canvas example. One clock drives the scene and 2D HUD. Give pointer input to one surface. Avoid sharing the WebGL2 canvas with GameViewport.
+- **Maverick games** use game.Viewport.Three to prepare models after mounting. Submit game.Viewport.draw3D(frame) inside onDraw, then draw the HUD. One clock, canvas and WebGL2 context present both layers. Game unmount releases the shared view.
 
 ## 3D character controller and animation
 
@@ -132,7 +132,7 @@ async function preview(bytes: ArrayBuffer, signal: AbortSignal) {
 For larger workloads, `grid.findPathIncremental(start, goal, dynamic, nodesPerStep)` returns a generator. Call `next()` once per update until `done` is true, then use its path in `value`. Each call processes at most the specified number of queued search entries or path-reconstruction entries (default 128), plus initial validation and setup. The search snapshots positions and obstacle boxes on its first `next()`; discard and restart it when those inputs change. This is an operation limit, not a millisecond guarantee. `findPath` remains synchronous. `NavigationAgent3D` uses incremental planning, including blocked-goal and detour searches: its fourth constructor argument sets the per-update budget (default 128), and `step` reports `planning` while a route is pending. A changed goal cancels that search. Searches snapshot obstacles; the controller still checks current obstacles and replans if the resulting route is blocked. Total update cost also depends on agent count, obstacle processing and path output, so profile the intended workload.
 
 ```ts
-import { CharacterController3D, NavigationAgent3D, NavigationGrid3D } from '@morvillestudios/maverick-render3d'
+import { CharacterController3D, NavigationAgent3D, NavigationGrid3D } from '@morvillestudios/maverick/render3d'
 
 const obstacles = [{ min: [-5, -1, -5] as const, max: [5, 0, 5] as const }]
 const grid = new NavigationGrid3D({ minX: -5, minZ: -5, maxX: 5, maxZ: 5,
@@ -172,27 +172,25 @@ Set SkinPart.surface or glTF material extras.surface to skin, eye, hair, oral, f
 
 ## Scope and verification
 
-Run `npm run test:browser` after both packages are built. The runner uses Edge on Windows or an EDGE executable override. It writes isolated profiles and screenshots to .artifacts. It tests actual pixels, clock control, projection, lighting, contact shadows, loss and restoration, 50 remounts and the real Game HUD. Run `npm run typecheck` for declaration input checks. No public release or root API migration. Avatarium editor integration remains a separate milestone.
+Run `npm run test:browser` after the root build. The runner uses Edge on Windows or an EDGE executable override. It writes isolated profiles and screenshots to .artifacts. It tests actual pixels, clock control, projection, lighting, contact shadows, loss and restoration, 50 remounts and the real Game HUD. Run `npm run typecheck` for declaration input checks. Avatarium editor integration remains a separate milestone.
 
-## Layered frames in alpha.5
+## Layered frames
 
 Use `view.render2D({width, height, items}, backgroundColor)` for a logical pixel surface. Submit isometric tiles in projected back-to-front order. Each item has x, y, width and height. Supply a hex color, text and optional font, or a loaded image. Crop and clip use [x, y, width, height] in source and logical pixels respectively. Image sources are immutable by default. Mark a reused canvas with `dynamic: true` to upload changed pixels at presentation. A full-size upload costs bandwidth and is reserved for compatibility drawing. Neighboring items using the same texture share a batch.
 
 For a world frame, append passes to `frame.overlays` in presentation order. Give an overlay `capture: false` to exclude it when calling `view.render(frame, {capture: true})`. To display an interactive pass on a box, add it to `frame.screens` with the box ID as `node`. After rendering, call `view.pickScreen(u, v)` with canvas-relative coordinates from zero to one, starting at top left. Advance the simulation once per fixed tick in the host. The renderer never advances it on capture or picking.
 
-## Native 2D in alpha.6
+## Native 2D
 
-Choose Three.js in the wizard or pass --renderer three to the CLI. Both pin the engine and renderer as development dependencies. For a standalone viewport after publication, run npm install --save-dev --save-exact @morvillestudios/maverick-render3d@next.
-
-For a custom Game, import `createNative2D` from `@morvillestudios/maverick-render3d` and set `viewport: { width: 640, height: 360, renderer: 'external', native2D: createNative2D }`. This requires WebGL2. The adapter preserves drawing between frames like Canvas 2D. Use `Viewport.clear()` to paint the configured background, or leave unused pixels transparent. Resize and unmount through Game. Use only one of native2D and present2D.
+All wizard and CLI projects use the same Three.js renderer. The default Game viewport requires WebGL2. Use Viewport.clear() to paint the background. Resize and unmount through Game.
 
 The adapter records Maverick primitives in logical pixels. Cropped sprites, affine transforms, particles, full circles, clips, transitions and normal, additive and multiply blends use GPU batches. Labels, rounded controls and gradient strips use individual raster textures. Linear and nearest sampling can share a source. Lighting2D finishes the current pass so subsequent HUD items stay unlit. Vignette, tint and glow apply at flush. Direct ScreenPass callers can set effects with ambient and tint as RGB integers, darkness, glow and vignette in [0,1], and lights with logical x, y, radius, RGB color and intensity. Effects require an RGBA framebuffer.
 
-Canvas2DContext here is a command adapter for engine drawing. For arbitrary Canvas paths, patterns, filters, pixel readback or a real browser 2D context, keep Canvas 2D or use present2D for detached drawing. Projects requiring the visible 2D context or devices without WebGL2 should use Canvas 2D. Existing projects retain their chosen backend.
+Canvas2DContext is a drawing command adapter. Use renderer: 'canvas2d' when older code needs arbitrary paths, patterns, filters or raw pixel reads. It draws to a detached texture and presents through Three.js. The legacy 'webgl2' quad API also uses Three.js. Read game.Viewport.Canvas2DContext instead of requesting a 2D context from the visible canvas. WebGL2 is required for all browser games. For external views the host controls presentation.
 
 ## Loading preparation
 
-The main entry exports prepareGLB and prepareFrame for launch and scene transitions. In a loading batch, pass the task's signal and progress callback to prepareGLB. The viewport owns the GLB after decode. Keep the returned lease until the scene exits. Its release function is idempotent. Use distinct IDs per viewport and let the loading session share leases. The self-contained GLB profile still applies.
+The /render3d entry exports prepareGLB and prepareFrame for launch and scene transitions. In a loading batch, pass the task's signal and progress callback to prepareGLB. The viewport owns the GLB after decode. Keep the returned lease until the scene exits. Its release function is idempotent. Use distinct IDs per viewport and let the loading session share leases. The self-contained GLB profile still applies.
 
 ```ts
 batch.task('pilot', (signal, progress) =>
@@ -204,11 +202,11 @@ Resize before calling prepareFrame(view, firstFrame) under the cover. This submi
 
 ## Cinematic views and capture
 
-Starting with 0.1.0-alpha.9, import the camera bank directly. Remove any earlier Three interception plugin and private engine copies. Supply one immutable frame for all panels. Panel rectangles use normalized bottom-left coordinates. Vertical field of view uses radians, roll uses degrees and focus uses metres.
+Import the camera bank directly. Remove any earlier Three interception plugin and private engine copies. Supply one immutable frame for all panels. Panel rectangles use normalized bottom-left coordinates. Vertical field of view uses radians, roll uses degrees and focus uses metres.
 
 ```ts
-import { createViewport } from '@morvillestudios/maverick-render3d'
-import { createCameraBank, scopes } from '@morvillestudios/maverick-render3d/cinematic'
+import { createViewport } from '@morvillestudios/maverick/render3d'
+import { createCameraBank, scopes } from '@morvillestudios/maverick/cinematic'
 
 const view = createViewport(document.createElement('canvas'))
 view.resize(640, 360)
@@ -228,11 +226,11 @@ Use bank.render for preview. Capture returns top-down RGBA for beauty, alpha, de
 
 ## Optional WebXR presentation
 
-Import createHeadset from `@morvillestudios/maverick-render3d/xr` only for headset views. Supply a live viewport, a Three Group for the rig and an optional beforeDraw(scene, camera) hook returning a cleanup function. The host acquires the session, makes the WebGL context XR compatible and requests a reference space. Call start(session, scale, space), then prepare(frame, space) on each session frame. Render once if it returns true. Use getController and getHand for slots 0 and 1. Call stop on session end and dispose on teardown. A headset and a camera bank each require exclusive use of the viewport's world pass.
+Import createHeadset from `@morvillestudios/maverick/xr` only for headset views. Supply a live viewport, a Three Group for the rig and an optional beforeDraw(scene, camera) hook returning a cleanup function. The host acquires the session, makes the WebGL context XR compatible and requests a reference space. Call start(session, scale, space), then prepare(frame, space) on each session frame. Render once if it returns true. Use getController and getHand for slots 0 and 1. Call stop on session end and dispose on teardown. A headset and a camera bank each require exclusive use of the viewport's world pass.
 
 ### Drawing a room
 
-Import `roomDisplay` from `@morvillestudios/maverick-render3d/production`. After preparing assets, reuse one display per viewport. If a camera bank already owns the viewport, pass it as the second argument and dispose it separately. The editor and exported games use this same function.
+Import `roomDisplay` from `@morvillestudios/maverick/production`. After preparing assets, reuse one display per viewport. If a camera bank already owns the viewport, pass it as the second argument and dispose it separately. The editor and exported games use this same function.
 
 ```js
 const display = roomDisplay(view)

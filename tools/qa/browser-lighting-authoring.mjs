@@ -14,7 +14,7 @@ collect(path.join(root, 'src/content'), 'src/content');
 files.push({ path: 'maverick.project.json', base64: fs.readFileSync(path.join(root, 'maverick.project.json')).toString('base64') });
 const vite = await import(pathToFileURL(path.join(source, 'node_modules/vite/dist/node/index.js')).href);
 const require = createRequire(import.meta.url), { maverickIdeService } = require(path.join(root, 'tools/editor/ide-service.cjs'));
-const server = await vite.createServer({ root, configFile: false, plugins: [maverickIdeService()], resolve: { alias: { '@morvillestudios/maverick': path.join(repo, 'dist/esm/index.js') } }, server: { host: '127.0.0.1', port: 0, hmr: false } });
+const server = await vite.createServer({ root, configFile: false, plugins: [maverickIdeService()], resolve: { alias: { '@morvillestudios/maverick': path.join(repo, 'dist/browser/index.js') } }, server: { host: '127.0.0.1', port: 0, hmr: false } });
 await server.listen();
 const browserRoot = path.join(process.env.USERPROFILE, 'AppData/Local/ms-playwright');
 const version = fs.readdirSync(browserRoot).filter(name => name.startsWith('chromium_headless_shell-')).sort().at(-1);

@@ -29,7 +29,7 @@
     "name": "Maverick Game Engine™",
     "applicationCategory": "DeveloperApplication",
     "operatingSystem": "Web Browser",
-    "softwareVersion": "0.8.0",
+    "softwareVersion": "0.11.0",
     "url": "https://maverick.morvillestudios.com/",
     "license": "https://opensource.org/licenses/MIT",
     "publisher": {
@@ -60,14 +60,15 @@
   <main class="landing-main">
     <section class="hero">
       <div>
-        <span class="hero-eyebrow">v0.8.0 • By Morville Studios • TypeScript + WebGL</span>
+        <span class="hero-eyebrow">v0.11.0 • By Morville Studios • TypeScript + Three.js</span>
         <h1>Build 2D, 2.5D &amp; 3D Browser Games With Maverick Game Engine™.</h1>
         <p class="hero-lead">
           Maverick Game Engine™ by <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> is a
           strongly-typed game engine crafted for both human developers and AI-assisted workflows.
           Ship responsive canvas games with deterministic simulation,
-          scenes, isometric tilemaps, Web Audio buses, and retained Canvas UI. An optional experimental 3D renderer brings animated characters and 3D worlds to Maverick.
+          scenes, isometric tilemaps, Web Audio buses, and retained Canvas UI. One Three.js renderer draws sprites, isometric maps and animated 3D worlds on the same canvas.
         </p>
+        <p><a href="https://github.com/Morville-Studios/maverick/blob/master/docs/USAGE.md">Game and editor guide</a> · <a href="https://github.com/Morville-Studios/maverick/blob/master/docs/AI-GUIDE.md">AI integration guide</a></p>
         <div class="hero-actions">
           <a class="btn btn-primary" href="./01-quick-start.html">Open Tutorial Wiki →</a>
           <a class="btn btn-secondary" href="./examples.html">Play Example Demos</a>
@@ -78,7 +79,7 @@
       <div class="hero-code-card">
         <div class="code-card-bar">
           <span>hello-maverick.ts</span>
-          <span>TypeScript • Zero Deps</span>
+          <span>TypeScript • Three.js</span>
         </div>
         <pre><code>import { Game, Camera2D, UIButton } from '@morvillestudios/maverick';
 
@@ -114,7 +115,7 @@ new AdventureGame({ name: 'Quest' }).mount(document.body);</code></pre>
         <article class="feature-card">
           <div class="feature-icon">⚡</div>
           <h3>Zero UI Framework Lock-in</h3>
-          <p>Pure TypeScript + HTML5 Canvas 2D. Mount directly to any <code>&lt;canvas&gt;</code> or container element with automatic DPR scaling and cleanup.</p>
+          <p>Maverick uses Three.js and WebGL2 for all game views. Mount directly to any <code>&lt;canvas&gt;</code> or container element with automatic DPR scaling and cleanup.</p>
         </article>
         <article class="feature-card">
           <div class="feature-icon">⏱</div>
@@ -301,7 +302,7 @@ new AdventureGame({ name: 'Quest' }).mount(document.body);</code></pre>
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.8.0 • MIT License</span>
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.11.0 • MIT License</span>
       <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
     </div>
   </footer>

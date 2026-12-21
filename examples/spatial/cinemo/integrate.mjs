@@ -8,6 +8,14 @@ const source=path.resolve(process.argv[2])
 const dest=path.resolve(process.argv[3])
 const manifest=JSON.parse(fs.readFileSync(path.join(source,'package.json')))
 assert.equal(manifest.name,'cinemo')
+const lock=JSON.parse(fs.readFileSync(path.join(source,'package-lock.json')))
+const retired = '@morvillestudios/maverick-render3d'
+const sections=['dependencies','devDependencies','optionalDependencies','peerDependencies']
+const legacyPin=sections.some(section=>Object.entries(manifest[section] ?? {}).some(
+  ([name,pin])=>name===retired || pin==='npm:'+retired || pin.startsWith('npm:'+retired+'@')))
+const legacyInstall=Object.entries(lock.packages).some(([key,pkg])=>
+  key.endsWith('node_modules/'+retired) || pkg.name===retired)
+assert.ok(!legacyPin && !legacyInstall,'Remove '+retired+' and regenerate the lockfile before verifying Maverick')
 assert.ok(!fs.existsSync(dest),'Choose a fresh output directory')
 assert.ok(!dest.startsWith(source+path.sep),'Output must be outside the source')
 fs.mkdirSync(dest,{recursive:true})
@@ -15,22 +23,20 @@ for(const file of fs.readdirSync(source)){
   if(['src','assets','public','index.html','package.json','package-lock.json','tsconfig.json'].includes(file)||file.endsWith('.mjs'))
     fs.cpSync(path.join(source,file),path.join(dest,file),{recursive:true})
 }
-const lock=JSON.parse(fs.readFileSync(path.join(dest,'package-lock.json')))
-// Accept a local pair only for an explicitly requested packed rehearsal.
+// Accept a local archive only for an explicitly requested packed rehearsal.
 const release=process.argv[4] && JSON.parse(fs.readFileSync(process.argv[4],'utf8'))
-for(const [name,range] of [['maverick',/^0\.(?:9|[1-9]\d+)\.\d+$/],['maverick-render3d',/^0\.1\.0-alpha\.(?:9|[1-9]\d+)$/]]){
- const id='@morvillestudios/'+name
- const pin=lock.packages['node_modules/'+id]
- assert.ok(pin.integrity && !pin.link)
- assert.match(pin.version,range)
- if(release){
-   const pkg=release.packages.find(p=>p.name===id)
-   assert.equal(pin.integrity,pkg.integrity)
-   assert.equal(pin.version,pkg.version)
- }else{
-   assert.ok(pin.resolved.startsWith('https://registry.npmjs.org/'))
-   assert.equal(pin.version,manifest.devDependencies[id])
- }
+const id='@morvillestudios/maverick'
+const pin=lock.packages['node_modules/'+id]
+assert.ok(pin?.integrity && !pin.link,'Install the unified Maverick package first')
+assert.match(pin.version,/^0\.(?:1[1-9]|[2-9]\d+)\.\d+$/)
+if(release){
+  assert.deepEqual(release.packages.map(pkg=>pkg.name),[id])
+  const [pkg]=release.packages
+  assert.equal(pin.integrity,pkg.integrity)
+  assert.equal(pin.version,pkg.version)
+}else{
+  assert.ok(pin.resolved.startsWith('https://registry.npmjs.org/'))
+  assert.equal(pin.version,manifest.dependencies?.[id] ?? manifest.devDependencies?.[id])
 }
 manifest.scripts['test:cinema']='node verify-cinematic.mjs && node verify-looks.mjs'
 for(const [file,data] of [['package.json',manifest],['package-lock.json',lock]])
@@ -48,10 +54,7 @@ function add(file){
   fs.copyFileSync(path.join(here,path.basename(file)),p,fs.constants.COPYFILE_EXCL)
 }
 // Keep the host pin test meaningful for both exact registry pins and packed rehearsals.
-const pins=Object.fromEntries(['maverick','maverick-render3d'].map(name=>{
-  const id='@morvillestudios/'+name
-  return [id,lock.packages['node_modules/'+id].version]
-}))
+const pins={[id]:pin.version}
 change('test.mjs',/Object.entries\(\{\s*"@morvillestudios\/maverick":[^}]+}\)/,'Object.entries('+JSON.stringify(pins)+')')
 if(release){
   const hashes=Object.fromEntries(release.packages.map(p=>[p.name,p.integrity]))
@@ -62,13 +65,11 @@ if(release){
 }
 add('src/Cinematography.tsx')
 add('src/cinematic.ts')
-if(pins['@morvillestudios/maverick-render3d']==='0.1.0-alpha.9')
-  change('src/cinematic.ts','export const animeEnabled=true','export const animeEnabled=false')
 add('verify-cinematic.mjs')
 add('verify-looks.mjs')
 change('src/stage.ts','shot: Shot, keepPassers = false) {','shot: Shot, keepPassers = false, sample=performanceAt(f,t,keepPassers)) {')
 change('src/stage.ts',/head } = performanceAt\(\s*f,\s*t,\s*keepPassers,?\s*\);/,'head } = sample;')
-change('src/film.ts','export type Shot = {','export type Shot = {\n  cinema?: import("@morvillestudios/maverick-render3d/cinematic").Settings;')
+change('src/film.ts','export type Shot = {','export type Shot = {\n  cinema?: import("@morvillestudios/maverick/cinematic").Settings;')
 for(const file of ['src/main.tsx','src/film.ts'])
  change(file,'"keys" | "lens" | "linear"','"keys" | "lens" | "linear" | "cinema"')
 change('src/keys.ts','    camera: shot.second','    cinema: shot.right?.cinema,\n    camera: shot.second')
@@ -77,7 +78,7 @@ change('src/main.tsx',/([ ]+)<label>\n +Focal length/, '$1<Cinematography value=
 change('src/project.ts',/^/,'import {validCinema} from "./cinematic.ts";\n')
 change('src/project.ts','!Number.isFinite(s.lens)','!validCinema(s.cinema) || !validCinema(s.right?.cinema) ||\n          !Number.isFinite(s.lens)')
 change('src/viewport.ts','import { frame }','import { frame,performanceAt }')
-change('src/viewport.ts','const { createViewport } = await loadRenderer();','const [{ createViewport },{createCameraBank}] = await Promise.all([loadRenderer(),import("@morvillestudios/maverick-render3d/cinematic")]);')
+change('src/viewport.ts','const { createViewport } = await loadRenderer();','const [{ createViewport },{createCameraBank}] = await Promise.all([loadRenderer(),import("@morvillestudios/maverick/cinematic")]);')
 change('src/viewport.ts','  function paint(', '  const bank=createCameraBank(view);\n  function paint(')
 change('src/viewport.ts','const data = frame(f, t, shot, keepPassers);','const sample=performanceAt(f,t,keepPassers);\n    const data=frame(f,t,shot,keepPassers,sample);')
 change('src/viewport.ts',/    \/\/ Public joints[\s\S]*?(?=  function render\()/,()=>fs.readFileSync(path.join(here,'draw.ts.inc'),'utf8')+'  }\n')

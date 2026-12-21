@@ -15,7 +15,7 @@ export class MyGame extends Game {
   private hudId = '';
 
   constructor() {
-    super({ name: 'Maverick Market', viewport: { width: 640, height: 360, bgColor: '#0f172a' },
+    super({ name: 'Maverick Market', viewport: { renderer: 'three', width: 640, height: 360, bgColor: '#0f172a' },
       accessibilityHost: typeof document === 'undefined' ? undefined : document.getElementById('maverick-accessibility') ?? undefined });
   }
   onReady(): void { configureInput(this); if (!this.Scenes.has('starter')) registerProject(this); this.Scenes.switchTo(getStartupSceneId(), this); }

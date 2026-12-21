@@ -1,5 +1,5 @@
 import {animeEnabled,animeRanges,paints,ranges} from './cinematic.ts'
-import type {Settings} from '@morvillestudios/maverick-render3d/cinematic'
+import type {Settings} from '@morvillestudios/maverick/cinematic'
 export function Cinematography({value,change}:{value?:Settings;change:(next:Settings|undefined)=>void}){
  // The alpha.9 declarations omit the optional paint controls.
  const settings:Settings&Partial<Record<keyof typeof animeRanges|keyof typeof paints,number>>=value??{}

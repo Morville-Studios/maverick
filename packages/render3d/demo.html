@@ -13,10 +13,10 @@ input {accent-color:#86e3d5} input[type=range] {flex:1;min-width:120px}
 button {background:#91ebdb;color:#0e1521;border:none;border-radius:6px;padding:8px 16px;font-weight:bold}
 output {color:#a7c6df;font-variant-numeric:tabular-nums}p {line-height:1.55}
 section+section {margin-top:8px} select{padding:6px;background:#101b2c;color:inherit;border:1px solid #697d92;border-radius:4px}
-#hud[hidden],[hidden]{display:none}
+[hidden]{display:none}
 </style>
 <header><h1>Maverick / 3D viewport</h1><a id="switch"></a></header>
-<main><canvas id="world" aria-label="3D preview"></canvas><canvas id="hud" hidden></canvas></main>
+<main><canvas id="world" aria-label="3D preview"></canvas></main>
 <section><button id="play">Pause</button><input id="time" aria-label="Frame" type="range" min="0" max="239" value="0">
 <label><input id="ortho" type="checkbox"> Orthographic (Realistic)</label>
 <label><input id="shadows" type="checkbox" checked> Shadows</label></section>
@@ -28,11 +28,11 @@ section+section {margin-top:8px} select{padding:6px;background:#101b2c;color:inh
 </section>
 <output id="loading" aria-live="polite"></output>
 <p id="description"></p><output id="stats"></output>
-<script type="importmap">{"imports":{"three/addons/":"/addons/","three":"/three.module.js","@morvillestudios/maverick-render3d/cinematic":"/dist/cinematic/index.js","@morvillestudios/maverick-render3d":"/dist/index.js"}}</script>
+<script type="importmap">{"imports":{"/render3d/index.js":"/dist/index.js","three/addons/":"/addons/","three":"/three.module.js","@morvillestudios/maverick":"/engine.js","@morvillestudios/maverick/cinematic":"/dist/cinematic/index.js","@morvillestudios/maverick/render3d":"/dist/index.js"}}</script>
 <script type="module">
-import {createViewport} from '@morvillestudios/maverick-render3d'
-import {mountGameShell} from '/game-shell.js'
-import {createCameraBank} from '@morvillestudios/maverick-render3d/cinematic'
+import {createViewport} from '@morvillestudios/maverick/render3d'
+import {Game,mountGameShell} from '@morvillestudios/maverick'
+import {createCameraBank} from '@morvillestudios/maverick/cinematic'
 import {sceneAt} from './stage.js'
 const el=id=>document.getElementById(id)
 const options=new URLSearchParams(location.search)
@@ -50,7 +50,7 @@ function updateLink(){
 }
 updateLink()
 el('switch').textContent=gameMode?'Open standalone preview':'Open game with 2D HUD'
-el('description').textContent=gameMode?'Maverick owns the clock. The 2D canvas shows the current frame above the 3D scene.':'Standalone preview. Scrub a 24 fps timeline to sample any frame. The scene follows the host clock.'
+el('description').textContent=gameMode?'Maverick owns the clock. One Three.js canvas draws the 3D scene and the frame counter.':'Standalone preview. Scrub a 24 fps timeline to sample any frame. The scene follows the host clock.'
 let seconds=5,playing=true,view,game,raf
 const world=el('world')
 let menu=false, bank
@@ -62,14 +62,14 @@ const shell=mountGameShell(host,{title:'3D viewport',aspectRatio:16/9,shading:'r
     if(projection.disabled)projection.checked=false
     if(view)resize()
   },onMenuChange(open){menu=open}})
-shell.surface.append(world,el('hud'))
+shell.surface.append(world)
 function advance(dt){if(playing&&!menu)seconds=(seconds+dt)%10}
 const library=new Map(),libraryInfo=new Map()
 async function prepare(id){
   if(!library.has(id)){
     library.set(id,(async()=>{
       const response=await fetch('/'+id+'.glb')
-      if(!response.ok)throw Error('Generate the local Avatarium fixtures first. See packages/render3d/README.md.')
+      if(!response.ok)throw Error('Could not load the included character model.')
       const info=await view.loadGLB(id,await response.arrayBuffer())
       libraryInfo.set(id,Object.fromEntries(info.clips.map(c=>[c.name,c.duration])))
       return info
@@ -130,6 +130,10 @@ function draw(){
   if(verification){verifyFrame?.();return}
   const frame=Math.floor(seconds*24)
   const data=sample(frame/24),look=shell.settings.shading
+  if(gameMode)data.overlays=[{width:960,height:540,items:[
+    {x:20,y:20,width:8,height:24,color:0x91ebdb},
+    {x:40,y:20,width:140,height:24,text:'GAME  /  '+frame,font:'bold 18px monospace',color:0x91ebdb}
+  ]}]
   const shaded=look!=='realistic'&&data.camera.kind==='perspective'
   const info=shaded?(bank??=createCameraBank(view)).render(data,[{...data.camera,id:'preview',rect:[0,0,1,1],look}]):view.render(data)
   el('time').value=frame
@@ -141,25 +145,13 @@ el('play').onclick=()=>{playing=!playing;el('play').textContent=playing?'Pause':
 el('time').oninput=()=>{if(playing)el('play').click();seconds=Number(el('time').value)/24}
 try {
   if(gameMode){
-    const {Game}=await import('/engine.js')
     class Preview extends Game {
       onReady(){setup()}
       onUpdate(dt){super.onUpdate(dt);advance(dt)}
-      onDraw(dt,perf){
-        super.onDraw(dt,perf)
-        draw()
-        const ctx=this.Viewport.Canvas2DContext
-        ctx.clearRect(0,0,960,540)
-        ctx.fillStyle='#91ebdb'
-        ctx.fillRect(20,20,8,24)
-        ctx.font='bold 18px monospace'
-        ctx.fillText('GAME  /  '+el('time').value,40,39)
-      }
-      onDisengaged(){view?.dispose()}
+      onDraw(){draw()}
     }
-    el('hud').hidden=false
-    game=new Preview({name:'Viewport',viewport:{width:960,height:540,dpr:1,bgColor:'transparent',showPerfStats:false,showFocusIndicator:false}})
-    game.mount(el('hud'))
+    game=new Preview({name:'Viewport',viewport:{renderer:'external',width:960,height:540,dpr:1,bgColor:'transparent',showPerfStats:false,showFocusIndicator:false}})
+    game.mount(world)
   } else {
     setup()
     let prev=performance.now()

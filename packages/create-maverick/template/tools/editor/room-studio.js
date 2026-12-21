@@ -1,5 +1,5 @@
-import {mountViewport} from '@morvillestudios/maverick-render3d'
-import {roomDisplay,mountParticleEditor3D,duplicateRoomObject,assetHash,castEntry,createRoomSimulation,starterRoom,validateRoom} from '@morvillestudios/maverick-render3d/production'
+import {mountViewport} from '@morvillestudios/maverick/render3d'
+import {roomDisplay,mountParticleEditor3D,duplicateRoomObject,assetHash,castEntry,createRoomSimulation,starterRoom,validateRoom} from '@morvillestudios/maverick/production'
 import {roomInput} from '../../src/game/RoomBehavior.ts'
 
 const $=id=>document.getElementById(id)

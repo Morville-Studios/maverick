@@ -30,7 +30,7 @@ for (let i = 0; i < 50; i++) {
 }
 const result = await evaluate(`(() => {
   const canvas = document.querySelector('canvas');
-  const pixels = canvas?.getContext('2d')?.getImageData(0, 0, canvas.width, canvas.height).data;
+  const pixels = (()=>{const gl=canvas.getContext('webgl2'),data=new Uint8Array(canvas.width*canvas.height*4);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,data);return data})();
   let colored = 0, redPixels = 0, cyanPixels = 0;
   if (pixels) for (let i = 0; i < pixels.length; i += 4) {
     if (pixels[i] !== 15 || pixels[i + 1] !== 23 || pixels[i + 2] !== 42) colored++;

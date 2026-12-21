@@ -1,6 +1,6 @@
 # Maverick Office
 
-An interactive 3D office demonstration driven by Maverick's `Game` fixed-step loop and the optional `@morvillestudios/maverick-render3d` viewport. One Avatarium character is controlled by the player; four colleagues walk independently. The office has four desks, computers, phones, chairs, a printer, windows and a plant. The gold square on the first desk monitor is a playable target. Click it to increase the hit counter.
+An interactive 3D office demonstration driven by Maverick's `Game` fixed-step loop and its shared Three.js viewport. One Avatarium character is controlled by the player; four colleagues walk independently. The office has four desks, computers, phones, chairs, a printer, windows and a plant. The gold square on the first desk monitor is a playable target. Click it to increase the hit counter.
 
 Choose **Graphics → Shading** to switch between **Realistic**, **Cel** and **Anime**. Maximize with the square button. In fullscreen, open **Maverick** to adjust settings or choose **Windowed**.
 
@@ -14,9 +14,6 @@ Open <http://127.0.0.1:5173/examples> and select **Maverick Office**, or visit <
 
 ```powershell
 npm ci
-npm run build
-Set-Location packages/render3d
-npm ci --ignore-scripts
 npm run build
 ```
 
@@ -41,4 +38,4 @@ The browser check uses Edge on Windows by default. Set `EDGE` to another Chromiu
 
 The HTML shell shows the Maverick mark during module loading. LoadingSession prepares Rowan and Amara concurrently, verifies animation clips and submits the first room frame under the cover. Controls and simulation start after the assets are ready and the five-second intro is complete. Retry keeps already prepared characters. The flat test scene skips both GLBs. Closing the demo releases the assets and viewport.
 
-The Office export in examples/spatial/build.mjs uses the [installed engine and renderer packages](../spatial/README.md) for loading, preparation and camera looks. Regenerate with the spatial export audit and portal sync whenever either module changes. The browser test injects a single Amara failure, clicks Retry and verifies that only Amara was requested twice before checking movement and the UI.
+The Office export in examples/spatial/build.mjs uses the [installed engine package](../spatial/README.md) for loading, preparation and camera looks. Regenerate with the spatial export audit and portal sync whenever either module changes. The browser test injects a single Amara failure, clicks Retry and verifies that only Amara was requested twice before checking movement and the UI.

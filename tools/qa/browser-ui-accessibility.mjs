@@ -11,7 +11,7 @@ const codeStudio = process.argv.includes('--code');
 const server = http.createServer((req, res) => {
   if (builtGame) { const relative = req.url === '/' ? 'index.html' : req.url.slice(1); const target = path.resolve(builtGame, relative); if (!target.startsWith(builtGame + path.sep) || !fs.existsSync(target)) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'content-type': target.endsWith('.js') ? 'text/javascript' : 'text/html' }); res.end(fs.readFileSync(target)); }
   else if (codeStudio) { const root = path.join(repo, 'tools/editor'); const target = path.resolve(root, req.url === '/' ? 'code-studio.html' : req.url.slice(1)); if (!target.startsWith(root + path.sep) || !fs.existsSync(target)) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'content-type': /\.m?js$/.test(target) ? 'text/javascript' : target.endsWith('.css') ? 'text/css' : 'text/html' }); res.end(fs.readFileSync(target)); }
-  else if (req.url === '/engine.js') { res.writeHead(200, { 'content-type': 'text/javascript' }); res.end(fs.readFileSync(path.join(repo, 'dist/esm/index.js'))); }
+  else if (req.url === '/engine.js') { res.writeHead(200, { 'content-type': 'text/javascript' }); res.end(fs.readFileSync(path.join(repo, 'dist/browser/index.js'))); }
   else { res.writeHead(200, { 'content-type': 'text/html' }); res.end('<!doctype html><title>Managed UI test</title><main id="host"></main>'); }
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));

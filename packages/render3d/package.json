@@ -1,11 +1,7 @@
 {
-  "name": "@morvillestudios/maverick-render3d",
-  "version": "0.1.0-alpha.10",
+  "name": "@maverick/renderer-internal",
+  "version": "0.11.0",
   "type": "module",
-  "files": [
-    "dist",
-    "README.md"
-  ],
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
@@ -28,8 +24,8 @@
     "build": "tsc -p tsconfig.json && node pack-extensions.mjs",
     "typecheck": "tsc --noEmit",
     "test": "npm run build && node test/run-unit.mjs",
-    "test:browser": "npm run build && node --experimental-websocket test/browser.mjs",
-    "test:actors": "npm run build && node --experimental-websocket test/browser.mjs --actors",
+    "test:browser": "npm --prefix ../.. run build && node --experimental-websocket test/browser.mjs",
+    "test:actors": "npm --prefix ../.. run build && node --experimental-websocket test/browser.mjs --actors",
     "test:consumer": "node test/consume.mjs"
   },
   "dependencies": {
@@ -39,7 +35,7 @@
     "@types/three": "0.180.0",
     "typescript": "5.8.3"
   },
-  "description": "Optional Three.js WebGL2 renderer for Maverick and standalone viewports",
+  "description": "Internal compiler and test workspace for Maverick Three.js rendering",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -47,9 +43,5 @@
     "directory": "packages/render3d"
   },
   "types": "./dist/index.d.ts",
-  "publishConfig": {
-    "access": "public",
-    "registry": "https://registry.npmjs.org/",
-    "tag": "next"
-  }
+  "private": true
 }

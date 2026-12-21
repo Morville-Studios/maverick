@@ -1,15 +1,17 @@
 # Cinematic lighting and sequence checks
 
+[Using Maverick](USAGE.md) · [AI integration guide](AI-GUIDE.md) · [All package imports](USAGE.md#choose-an-import)
+
 Open After School in the demo gallery. Raise **Anime rim light** to add a sunlit edge to foreground silhouettes in the anime camera. **Shadow strength** adjusts sunlight shadows. Select Late sun for cascaded shadows, which spend more of the shadow budget on the foreground. Choose Graphics → Shadows to disable sunlight shadows across cameras.
 
 Use **Test render** to measure a 720p, 1080p or 4K run on the current device. The 6-second scene repeats for longer tests. Stop and resume in the same dialog. Starting a different resolution or duration resets the test. The test reads frames and discards them. It does not encode a video. Preview milliseconds are the CPU time spent submitting a draw. Render test fps includes reading pixels back, checking them and yielding to the browser.
 
 ## Saving a sequence from an application
 
-Use the optional cinematic entry of the renderer package. The application supplies the scene, camera panels and a writer. Keep only one frame in flight and await storage before acknowledging it.
+Use the cinematic entry of Maverick 0.11.0. The application supplies the scene, camera panels and a writer. Keep only one frame in flight and await storage before acknowledging it.
 
 ```js
-import {captureSequence} from '@morvillestudios/maverick-render3d/cinematic'
+import {captureSequence} from '@morvillestudios/maverick/cinematic'
 
 viewport.resize(1920, 1080, 1)
 const result = await captureSequence({

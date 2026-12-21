@@ -21,12 +21,10 @@ function model(root,hash){
 function exists(root){
   return fs.existsSync(roomPath(root))
 }
-// Defer resolution until a Three project actually requests room operations.
+// Defer resolution until a project actually requests room operations.
 const loadModule=specifier=>import(specifier)
 async function roomRequest(root,input){
-  const pkg=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'))
-  if(!pkg.devDependencies?.['@morvillestudios/maverick-render3d'])throw Error('Room Studio requires a Three.js project')
-  const {validateRoom,starterRoom,inspectGLB}=await loadModule('@morvillestudios/maverick-render3d/production')
+  const {validateRoom,starterRoom,inspectGLB}=await loadModule('@morvillestudios/maverick/production')
   const file=roomPath(root)
   if(input.kind==='model'){
     const bytes=Buffer.from(input.base64,'base64')

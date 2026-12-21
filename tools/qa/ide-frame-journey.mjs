@@ -134,9 +134,13 @@ try {
   npm(['run', 'build'], root);
   const html = fs.readFileSync(path.join(root, 'dist/index.html'), 'utf8');
   assert.match(html, /src="\.\/assets\//);
-  const js = fs.readdirSync(path.join(root, 'dist/assets')).find(name => name.endsWith('.js'));
-  assert.ok(js);
-  assert.match(fs.readFileSync(path.join(root, 'dist/assets', js), 'utf8'), /data:image\/png;base64/, 'managed PNG must be bundled or emitted');
+  const assets = path.join(root, 'dist/assets');
+  const spriteBytes = Buffer.from(bytes);
+  const embedded = 'data:image/png;base64,' + spriteBytes.toString('base64');
+  assert.ok(fs.readdirSync(assets).some(name => {
+    const output = fs.readFileSync(path.join(assets, name));
+    return name.endsWith('.js') ? output.includes(embedded) : output.equals(spriteBytes);
+  }), 'managed PNG must be bundled or emitted');
   console.log(`PASS: managed nonuniform sprite/clip → scene/object → reopen/check → packed runtime → relative build (${root})`);
 } catch (error) {
   console.error(`FAIL at ${stage}: ${error.message}`);

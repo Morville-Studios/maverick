@@ -1,6 +1,8 @@
 # Cinematography for Cinemo
 
-[MAV-115](engineering/tasks/MAV-115.md) and [MAV-116](engineering/tasks/MAV-116.md) implement the private camera bank and finishing controls. See the [integration guide](../examples/spatial/cinemo/README.md) for current usage. The baseline describes the pinned public package. The shot reviews remain production acceptance guidance.
+> For current installation, rendering and compatibility see [Using Maverick](USAGE.md) and [ADR-0041](adr/0041-unified-renderer.md). Older baselines describe the project at the time of the specification.
+
+[MAV-115](engineering/tasks/MAV-115.md) and [MAV-116](engineering/tasks/MAV-116.md) record development of the camera bank and finishing controls, available through `@morvillestudios/maverick/cinematic`. See the [integration guide](../examples/spatial/cinemo/README.md) for current usage. The baseline describes the pinned public package. The shot reviews remain production acceptance guidance.
 
 ## Start with a room at dusk
 

@@ -47,6 +47,7 @@ const fixture=`
 import {MyGame} from './game/MyGame'
 import {Lighting2D,ParticleEmitter} from '@morvillestudios/maverick'
 const game=new MyGame()
+if(location.pathname.includes('-canvas/'))game.Viewport.Config.renderer='canvas2d'
 const lights=new Lighting2D({ambientAlpha:.65,ambientColor:'#050814'})
 lights.addLight({id:'red',x:164,y:150,radius:110,color:'#ff6600',intensity:.8})
 lights.addLight({id:'blue',x:250,y:140,radius:100,color:'#2277ff',intensity:.6})
@@ -88,6 +89,7 @@ async function snapshot(reference){
   }
   const png=c.toDataURL()
   const gl=c.getContext('webgl2')
+  if(!gl)throw Error('Missing WebGL2 surface')
   const buffer=document.createElement('canvas')
   buffer.width=c.width;buffer.height=c.height
   const ctx=buffer.getContext('2d')
@@ -119,10 +121,7 @@ async function snapshot(reference){
 export async function verifyExports({root,out,open,evaluate,send,routes,results,errors}){
   const cli=process.env.npm_execpath??path.join(path.dirname(process.execPath),'node_modules/npm/bin/npm-cli.js')
   const npm=(cwd,...args)=>execFileSync(process.execPath,[cli,...args],{cwd,encoding:'utf8'}).trim()
-  const archives=[root,path.join(root,'packages/render3d')].map(dir=>{
-    const file=npm(dir,'pack','--silent','--ignore-scripts','--pack-destination',out)
-    return path.join(out,file)
-  })
+  const archive=path.join(out,npm(root,'pack','--silent','--ignore-scripts','--pack-destination',out))
   const manifest=JSON.parse(fs.readFileSync(path.join(root,'tools/editor/new-project-template.json')))
   await send('Page.addScriptToEvaluateOnNewDocument',{source:'window.requestAnimationFrame=()=>1'})
   for(const template of ['blank','starter','platformer','top-down','isometric','visual-game']){
@@ -135,7 +134,7 @@ export async function verifyExports({root,out,open,evaluate,send,routes,results,
       fs.writeFileSync(file,bytes)
     }
     for(const name of project.directories)fs.mkdirSync(path.join(dir,name),{recursive:true})
-    npm(dir,'install','--save-dev',...archives,'--no-audit','--no-fund','--ignore-scripts')
+    npm(dir,'install','--save-dev',archive,'--no-audit','--no-fund','--ignore-scripts')
     fs.writeFileSync(path.join(dir,'src/main.ts'),fixture)
     const game=path.join(dir,'src/game/MyGame.ts')
     const classic=renderWizardProject(manifest,options)
@@ -153,7 +152,7 @@ export async function verifyExports({root,out,open,evaluate,send,routes,results,
         assert.deepEqual(errors,[])
         const {png,...result}=await evaluate('('+snapshot.toString()+')('+JSON.stringify(refs[variant]?.png??null)+')')
         assert.equal(result.surfaces,1)
-        assert.equal(result.backend,native?'external':'canvas2d')
+        assert.equal(result.backend,'three')
         if(native){
           assert.equal(result.gl,0)
           assert.deepEqual(result.trace,refs[variant].trace)

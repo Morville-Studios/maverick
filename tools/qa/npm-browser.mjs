@@ -2,12 +2,13 @@ import {validatePhysics,openPhysics} from '@morvillestudios/maverick/physics'
 import rigText from './rig.physics.json?raw'
 import binding from './rig.binding.json'
 import manifest from './rig.manifest.json'
-import {createHeadset} from '@morvillestudios/maverick-render3d/xr'
-import {roomDisplay,performanceTrack,ParticleEmitter3D,WaterSurface3D,Breakable3D} from '@morvillestudios/maverick-render3d/production'
+import {createHeadset} from '@morvillestudios/maverick/xr'
+import {roomDisplay,performanceTrack,ParticleEmitter3D,WaterSurface3D,Breakable3D} from '@morvillestudios/maverick/production'
 import {Group} from 'three'
-import {Game, GameLog, GameLogLevels, LoadingSession, Easing} from '@morvillestudios/maverick'
-import {mountViewport, prepareGLB, prepareFrame} from '@morvillestudios/maverick-render3d'
-import {createCameraBank, frameSeconds, passes, scopes} from '@morvillestudios/maverick-render3d/cinematic'
+import {checkQuadFacade} from './quad-check.mjs'
+import {WebGL2Renderer,Game, worldToIso, GameLog, GameLogLevels, LoadingSession, Easing} from '@morvillestudios/maverick'
+import {mountViewport, prepareGLB, prepareFrame} from '@morvillestudios/maverick/render3d'
+import {createCameraBank, frameSeconds, passes, scopes} from '@morvillestudios/maverick/cinematic'
 
 function check(ok, message) {
   if (!ok) throw Error(message)
@@ -51,7 +52,60 @@ function actorURL() {
   return 'data:model/gltf-binary;base64,'+btoa(String.fromCharCode(...bytes))
 }
 
+function checkGame() {
+  const host=document.querySelector('main')
+  class Sample extends Game { onDisengaged(){} }
+  const game=new Sample({name:'Unified',viewport:{width:128,height:128}})
+  const canvas=game.mount(host,{deferStart:true})
+  try{
+    check(game.Viewport.ActiveRenderer==='three' && host.querySelectorAll('canvas').length===1 && game.Viewport.NativeSurface,'Missing Three.js surface')
+    const shared=game.Viewport.Three
+    check(shared && shared===game.Viewport.NativeSurface.view,'Missing shared view')
+    const gl=canvas.getContext('webgl2')
+    check(gl,'Missing WebGL2 context')
+    const draw=game.Viewport.Canvas2DContext
+    draw.fillStyle='#ff0000'
+    draw.fillRect(0,0,128,128)
+    const point=worldToIso(1,0)
+    draw.fillStyle='#00ff00'
+    draw.fillRect(point.x,point.y,16,16)
+    game.Viewport.flush()
+    const pixel=new Uint8Array(4)
+    const read=(x,y)=>gl.readPixels(Math.floor(x*canvas.width/128),canvas.height-1-Math.floor(y*canvas.height/128),
+      1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+    read(4,4)
+    check(pixel[0]>pixel[1],'Default 2D background missing')
+    read(40,24)
+    check(pixel[1]>pixel[0],'Projected tile missing')
+
+    // A world, projected tile and HUD must all land on the original surface.
+    game.Viewport.draw3D({
+      camera:{kind:'perspective',position:[0,0,4],target:[0,0,0],fov:.7},
+      nodes:[{id:'cube',shape:'box',color:0x0000ff}],background:0,ambient:3
+    })
+    draw.fillStyle='#00ff00'
+    draw.fillRect(point.x,point.y,16,16)
+    draw.fillStyle='#ff0000'
+    draw.fillRect(0,0,8,8)
+    game.Viewport.flush()
+    check(host.querySelectorAll('canvas').length===1 && host.querySelector('canvas')===canvas &&
+      game.Viewport.Three===shared && canvas.getContext('webgl2')===gl,'Mixed frame replaced its surface')
+    read(64,64)
+    check(pixel[2]>pixel[0] && pixel[2]>pixel[1],'3D cube missing')
+    read(40,24)
+    check(pixel[1]>pixel[0],'Mixed projected tile missing')
+    read(4,4)
+    check(pixel[0]>pixel[1],'Mixed HUD missing')
+    // Loading, camera and effects modules must recognize a view from the root game.
+    const bank=createCameraBank(shared)
+    bank.dispose()
+  }finally{ game.unmount() }
+  check(!host.querySelector('canvas'),'Game canvas leaked')
+}
+
 async function probe() {
+  checkGame()
+  checkQuadFacade({WebGL2Renderer,Game})
   const rigData=validatePhysics(JSON.parse(rigText),binding,'cinematic')
   const opened=await openPhysics(manifest,binding,()=>new TextEncoder().encode(rigText),'cinematic')
   check(opened.profile.id===rigData.profile.id && opened.descriptor.dimension==='3d','Physics validation')

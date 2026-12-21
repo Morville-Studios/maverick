@@ -1,4 +1,6 @@
-# Character effects in 0.10.0
+# Character effects
+
+[Using Maverick](USAGE.md) · [AI integration guide](AI-GUIDE.md) · [All package imports](USAGE.md#choose-an-import)
 
 Open Office and click **Outfit** or press **V** while walking. The same actor cycles through a coral scarf, a braid and an amber shirt. Drag with the right mouse button and scroll to see the cloth move. Switching preserves the character's position, motion clock and controls.
 
@@ -7,7 +9,7 @@ Open Office and click **Outfit** or press **V** while walking. The same actor cy
 Avatarium prepares fitted models. The host validates the asset build, binding and mesh coverage, then loads the models into the viewport. Use the returned asset descriptions and the verified binding ID to change a character's outfit while keeping playback time.
 
 ```js
-import {swapWardrobe3D} from '@morvillestudios/maverick-render3d/production'
+import {swapWardrobe3D} from '@morvillestudios/maverick/production'
 
 const coat = swapWardrobe3D(actor,
   {binding: oldBinding, info: currentAsset},
@@ -19,7 +21,7 @@ Submit the returned actor in the next frame. A mismatched binding, missing joint
 ## Live motion and recorded playback
 
 ```js
-import {Wearable3D} from '@morvillestudios/maverick-render3d/production'
+import {Wearable3D} from '@morvillestudios/maverick/production'
 
 const scarf = new Wearable3D({
   id: 'runner-scarf', kind: 'cloth', width: .12, color: 0xff492c,

@@ -7,7 +7,7 @@ description: Validate Rollup builds, package exports, declarations, versioning a
 
 ## Procedure
 
-Read package.json, rollup.config.mjs and tooling guide. Run typecheck, tests and build. Inspect npm pack --dry-run; pack and install in a temporary consumer, test maverick and maverick/dist imports for ESM/CJS and types. Avoid constructing browser-only Game in Node. Identify SemVer and migration implications. Do not publish without approval.
+Read package.json, rollup.config.mjs and tooling guide. Run typecheck, tests and build. Inspect npm pack --dry-run; pack and install in a temporary consumer, test @morvillestudios/maverick and its /dist, /physics, /render3d, /production, /cinematic and /xr entries for ESM, CommonJS and types. Follow docs/engineering/npm-release.md. Avoid constructing browser-only Game in Node. Identify SemVer and migration implications. Do not publish without approval.
 
 ## Definition of done
 

@@ -3,7 +3,7 @@ import test from 'node:test'
 import {BoxGeometry,Color,InstancedBufferGeometry,InstancedMesh,MeshBasicMaterial,PerspectiveCamera,Scene,SkinnedMesh} from 'three'
 import {captureMaterials} from '../src/cinematic/capture.js'
 import {snapshot,vectors} from '../src/cinematic/motion.js'
-import {starterRoom,createRoomSimulation,validateRoom} from '@morvillestudios/maverick-render3d/production'
+import {starterRoom,createRoomSimulation,validateRoom} from '@maverick/renderer-internal/production'
 
 const renderer={getClearAlpha:()=>1,getClearColor:c=>c,setClearColor(){}}
 const lens=new PerspectiveCamera()

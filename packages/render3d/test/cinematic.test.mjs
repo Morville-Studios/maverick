@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {studio} from '../dist/cinematic/lighting.js'
 import {Scene,Mesh,MeshStandardMaterial,Texture,PerspectiveCamera} from 'three'
-import {playback,shutterSamples,captureRange,accumulate} from '@morvillestudios/maverick-render3d/cinematic'
-import {frameSeconds,validateViews} from '@morvillestudios/maverick-render3d/cinematic'
-import {parseCube,scopes,safeAreas} from '@morvillestudios/maverick-render3d/cinematic'
+import {playback,shutterSamples,captureRange,accumulate} from '@maverick/renderer-internal/cinematic'
+import {frameSeconds,validateViews} from '@maverick/renderer-internal/cinematic'
+import {parseCube,scopes,safeAreas} from '@maverick/renderer-internal/cinematic'
 import {projection} from '../dist/cinematic/optics.js'
 
 test('anime panels accept bounded paint controls and reject invalid values before drawing',()=>{

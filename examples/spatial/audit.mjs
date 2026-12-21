@@ -1,4 +1,5 @@
-import {build} from 'vite'
+import {build,normalizePath} from 'vite'
+import {fileURLToPath} from 'node:url'
 import {bundle,output} from './build.mjs'
 import path from 'node:path'
 import fs from 'node:fs'
@@ -7,11 +8,11 @@ import assert from 'node:assert/strict'
 
 export function check(name,paths,text,modules=[]) {
   const vr=name==='town', spatial=vr||name==='office'||name==='cinema'
-  const xr=/WebXR|XRSession|immersive-vr|requestSession|XRWebGL|navigator\.xr|isSessionSupported|\/webxr\/|town\/xr\.js/i
-  const three=/THREE\.|GLTFLoader|WebGLRenderer|maverick-render3d|node_modules\/three\//
+  const xr=/immersive-vr|navigator\.xr|isSessionSupported|town\/xr\.js|\/dist\/render3d\/xr\//i
+  const three=/THREE\.|WebGLRenderer|WebGLProgram|maverick\/render3d|node_modules\/three\//
   const sources=[text,...modules,...paths].join('\n')
   assert.equal(xr.test(sources),vr,name+' XR inclusion')
-  assert.equal(three.test(sources),spatial,name+' 3D inclusion')
+  assert.ok(three.test(sources),name+' missing Three.js')
   assert.deepEqual(paths.filter(f=>/\.(glb|gltf)$/i.test(f)).sort(),spatial?['amara.glb','rowan.glb']:[])
   for(const file of paths){
     if(['index.html','LICENSE.txt','rowan.glb','amara.glb'].includes(file))continue
@@ -26,9 +27,18 @@ export async function audit() {
     const outDir=path.join(output,name)
     const spatial=['office','town','cinema'].includes(name)
     const result=spatial?await bundle(name):await build({configFile:false,root:path.resolve('examples',name),
+      // Both arcade games must exercise the same installed archive as the spatial demos.
+      plugins:[{
+        name:'installed-maverick', enforce:'pre',
+        resolveId(id) {
+          if(id==='@morvillestudios/maverick' || id.endsWith('/maverick.esm.js'))
+            return normalizePath(fileURLToPath(import.meta.resolve('@morvillestudios/maverick')))
+        }
+      }],
       base:'./',logLevel:'error',build:{outDir,emptyOutDir:true}})
     const modules=result.output.filter(o=>o.type==='chunk').flatMap(o=>Object.entries(o.modules)
       .filter(([,m])=>m.renderedLength).map(([id])=>path.relative(process.cwd(),id).replaceAll('\\','/')))
+    assert.ok(modules.some(id=>id.includes('examples/spatial/node_modules/@morvillestudios/maverick/dist/')),name+' bypassed the installed package')
     const files=fs.readdirSync(outDir,{recursive:true}).map(f=>f.replaceAll('\\','/')).filter(f=>fs.statSync(path.join(outDir,f)).isFile())
     const bytes=f=>fs.readFileSync(path.join(outDir,f))
     const text=files.filter(f=>/\.(html|js|css)$/.test(f)).map(f=>bytes(f).toString()).join('\n')

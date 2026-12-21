@@ -1,5 +1,7 @@
 # Adoption notes — review before copying
 
+> Historical setup proposal. For current repository rules start with [AGENTS.md](AGENTS.md). For application integration use the [AI guide](docs/AI-GUIDE.md).
+
 This is a proposed overlay for Maverick master, not a clone or a tested patch. Existing skills could not be enumerated through public browsing; compare each target with the live repository. Never blindly overwrite a skill or delete existing guidance. AGENTS.md is a proposed replacement retaining the observed entry point's intent. Keep any newer or more specific existing rules. All docs/engineering paths are proposed additions; merge if already present. Do not commit this adoption note unless useful.
 
 1. Create a review branch, inspect git status, and compare the proposed files with existing files. Consolidate overlapping skills and preserve valid existing content. Do not change runtime code.

@@ -1,4 +1,4 @@
-// node tools/qa/browser-game-shell.mjs [path/to/installed/dist/esm/index.js]
+// node tools/qa/browser-game-shell.mjs [path/to/installed/dist/browser/index.js]
 import assert from 'node:assert/strict'
 import {spawn} from 'node:child_process'
 import fs from 'node:fs'
@@ -7,7 +7,7 @@ import path from 'node:path'
 import {setTimeout as wait} from 'node:timers/promises'
 
 const fallback=process.argv.includes('--fallback')
-const engine=fs.readFileSync(process.argv.slice(2).find(arg=>arg!=='--fallback')??'dist/esm/index.js')
+const engine=fs.readFileSync(process.argv.slice(2).find(arg=>arg!=='--fallback')??'dist/browser/index.js')
 const server=http.createServer((request,response)=>{
   if(request.url==='/engine.js'){
     response.writeHead(200,{'content-type':'text/javascript'})
@@ -185,7 +185,7 @@ try{
   })()`)
   assert.equal(await evaluate("game.Sounds.getBusVolume('master')"),.42)
   assert.equal(await evaluate('canvas.width'),160)
-  assert.deepEqual(await evaluate("Array.from(canvas.getContext('2d').getImageData(80,45,1,1).data)"),[255,0,0,255])
+  assert.deepEqual(await evaluate("(()=>{const gl=canvas.getContext('webgl2'),p=new Uint8Array(4);gl.readPixels(80,45,1,1,gl.RGBA,gl.UNSIGNED_BYTE,p);return Array.from(p)})()"),[255,0,0,255])
   assert.ok(await evaluate('game.IsPaused && game.elapsed===pausedAt'))
   const logical=await evaluate(`(()=>{
     const rect=canvas.getBoundingClientRect()

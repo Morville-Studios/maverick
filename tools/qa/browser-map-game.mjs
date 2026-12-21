@@ -29,7 +29,7 @@ await send('Page.navigate', { url: 'http://127.0.0.1:4198/nested/game/' });
 await new Promise(resolve => setTimeout(resolve, 1600));
 const result = await evaluate(`(() => {
   const canvas = document.querySelector('canvas');
-  const pixels = canvas?.getContext('2d')?.getImageData(0, 0, canvas.width, canvas.height).data;
+  const pixels = (()=>{const gl=canvas.getContext('webgl2'),data=new Uint8Array(canvas.width*canvas.height*4);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,data);return data})();
   let red = 0, cyan = 0, magenta = 0;
   if (pixels) for (let i = 0; i < pixels.length; i += 4) {
     if (pixels[i] > 200 && pixels[i + 1] < 50 && pixels[i + 2] < 50) red++;
@@ -37,7 +37,7 @@ const result = await evaluate(`(() => {
     if (pixels[i] > 200 && pixels[i + 1] < 50 && pixels[i + 2] > 200) magenta++;
   }
   return { width: canvas?.width, height: canvas?.height, red, cyan, magenta,
-    center: canvas?.getContext('2d')?.getImageData(320, 72, 1, 1).data.slice(0, 4),
+    center: (()=>{const gl=canvas.getContext('webgl2'),data=new Uint8Array(4);gl.readPixels(320,canvas.height-73,1,1,gl.RGBA,gl.UNSIGNED_BYTE,data);return data})(),
     script: document.querySelector('script[type="module"]')?.getAttribute('src'),
     assets: performance.getEntriesByType('resource').map(item => item.name).filter(name => name.includes('/nested/game/assets/')) };
 })()`);

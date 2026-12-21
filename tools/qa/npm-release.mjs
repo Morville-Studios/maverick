@@ -8,8 +8,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 
 export const candidates = [
-  {name:'@morvillestudios/maverick', directory:'.', tag:'latest'},
-  {name:'@morvillestudios/maverick-render3d', directory:'packages/render3d', tag:'next'}
+  {name:'@morvillestudios/maverick', directory:'.', tag:'latest'}
 ]
 const registry = 'https://registry.npmjs.org/'
 export const destination = path.resolve('.artifacts/npm')
@@ -28,7 +27,7 @@ export function verify(revision) {
     assert.equal(config.repository.url,'git+https://github.com/Morville-Studios/maverick.git')
     assert.equal(config.repository.directory ?? '.', directory)
     assert.deepEqual(config.publishConfig,{access:'public',registry,tag})
-    assert.match(config.version, tag==='latest'?/^\d+\.\d+\.\d+$/:/^\d+\.\d+\.\d+-alpha\.\d+$/)
+    assert.match(config.version,/^\d+\.\d+\.\d+$/)
     const pkg = manifest.packages[i]
     assert.equal(pkg.name,name)
     assert.equal(pkg.tag,tag)
@@ -104,7 +103,7 @@ if (process.argv[1] && import.meta.url===pathToFileURL(fs.realpathSync.native(pr
   const pending = await missing(packages)
   console.log('Uploads required:', pending.length, 'Already present with matching integrity:', packages.length-pending.length)
   if(process.env.GITHUB_RUN_ATTEMPT==='1')
-    assert.equal(pending.length,packages.length,'Fresh push must allocate two unpublished versions')
+    assert.equal(pending.length,packages.length,'Fresh push must allocate an unpublished version')
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(),'npm-registry-'))
   const npm = (...args) => execFileSync('npm',[...args,'--ignore-scripts','--registry='+registry],{cwd,stdio:'inherit'})
   for (const pkg of pending) {

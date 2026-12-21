@@ -1,5 +1,5 @@
-import { CharacterController3D, CharacterAnimator3D } from '../../packages/render3d/dist/character.js';
-import { NavigationGrid3D, NavigationAgent3D } from '../../packages/render3d/dist/navigation.js';
+import { CharacterController3D, CharacterAnimator3D } from '@morvillestudios/maverick/render3d';
+import { NavigationGrid3D, NavigationAgent3D } from '@morvillestudios/maverick/render3d';
 
 // World positions are metres in Maverick's right-handed, Y-up coordinate system.
 export const DESKS = Object.freeze([

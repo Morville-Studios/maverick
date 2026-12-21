@@ -24,7 +24,7 @@ export async function benchmark({send,evaluate,profile,server,errors}){
     const {GameViewport,GameLog,SpriteManager,ManagedTileMap}=await import('/engine.js');
     let view,ctx;
     if(backend==='three'||mixed){
-      const {createViewport}=await import('@morvillestudios/maverick-render3d');
+      const {createViewport}=await import('@morvillestudios/maverick/render3d');
       view=createViewport(canvas);
       if(backend==='stacked'){
         const layer=document.createElement('canvas');

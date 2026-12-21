@@ -1,4 +1,3 @@
-// The integration step disables these controls for pre-anime renderer pins.
 export const animeEnabled=true
 export const paints={
  inkColor:['Ink color',0x19152c],shadowTint:['Shadow tint',0x8785d9]

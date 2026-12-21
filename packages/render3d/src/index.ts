@@ -226,6 +226,7 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false, reta
     })
     sync(frame.nodes, frame.screens)
     background.setHex(frame.background ?? 0x151a26)
+    if (retain2D) scene.background = frame.background === undefined ? null : background
     ambient.intensity = frame.ambient ?? 1
     sun.visible = !!frame.sun
     sun.castShadow = renderer.shadowMap.enabled = !!frame.sun?.shadows

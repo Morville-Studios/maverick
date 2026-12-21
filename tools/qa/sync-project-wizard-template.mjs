@@ -10,7 +10,14 @@ const destinations = [
   path.join(repo, 'tools/editor/new-project-template.json'),
   path.join(repo, 'packages/create-maverick/template/tools/editor/new-project-template.json'),
   path.join(repo, 'docs/tutorial/editor/new-project-template.json'),
+  path.join(repo, 'examples/management/tools/editor/new-project-template.json'),
 ];
+for (const file of ['new-project.html','new-project.js','project-wizard-files.mjs']) {
+  const source = fs.readFileSync(path.join(repo,'tools/editor',file),'utf8');
+  const target = path.join(repo,'examples/management/tools/editor',file);
+  if (process.argv.includes('--write')) fs.writeFileSync(target, source);
+  else assert.equal(fs.readFileSync(target,'utf8'),source,'Stale Management wizard '+file);
+}
 fs.mkdirSync(artifacts, { recursive: true });
 const root = path.join(fs.mkdtempSync(path.join(artifacts, 'wizard-sync-')), 'wizard-template');
 execFileSync(process.execPath, [path.join(repo, 'packages/create-maverick/bin/create-maverick.js'), root, '--project-id', 'wizard-template'], { cwd: repo, stdio: 'pipe' });

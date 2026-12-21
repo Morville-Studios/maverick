@@ -148,6 +148,13 @@ test('Three.js wizard and CLI projects share the same entry and registry pins', 
   for (const file of result.files) assert.deepEqual(Buffer.from(file.bytes), fs.readFileSync(path.join(root,file.path)),file.path);
   const config = JSON.parse(fs.readFileSync(path.join(root,'package.json')));
   assert.equal(config.devDependencies['@morvillestudios/maverick'], require('../../../package.json').version);
-  assert.equal(config.devDependencies['@morvillestudios/maverick-render3d'], require('../../../packages/render3d/package.json').version);
-  assert.match(fs.readFileSync(path.join(root,'src/game/MyGame.ts'),'utf8'),/native2D: createNative2D/);
+  assert.deepEqual(Object.keys(config.devDependencies).filter(k=>k.startsWith('@morvillestudios/')), ['@morvillestudios/maverick']);
+  assert.match(fs.readFileSync(path.join(root,'tools/editor/index.html'),'utf8'),/room-studio.html/);
+  assert.match(fs.readFileSync(path.join(root,'tools/editor/room-entry.js'),'utf8'),/@morvillestudios\/maverick\/render3d/);
+  assert.doesNotMatch(fs.readFileSync(path.join(root,'src/game/MyGame.ts'),'utf8'),/renderer:|native2D:/);
+  for (const renderer of [undefined, 'canvas2d', 'webgl2']) {
+    const project = renderWizardProject(manifest, {projectName:name, projectId:name, renderer, width:640, height:360, template:'isometric'});
+    assert.equal(project.renderer, 'three');
+    assert.deepEqual(project.files, result.files);
+  }
 });

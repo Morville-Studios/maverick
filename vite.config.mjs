@@ -5,7 +5,7 @@ import { defineConfig } from 'vite';
 
 const repo = process.env.MAVERICK_ROOT ? path.resolve(process.env.MAVERICK_ROOT) : path.dirname(fileURLToPath(import.meta.url));
 const portal = path.join(repo, 'docs/tutorial');
-const renderer = path.join(repo, 'packages/render3d');
+const renderer = path.join(repo, 'dist/render3d');
 function localExamples() {
   const building=new Map()
 
@@ -14,17 +14,15 @@ function localExamples() {
     ['/office.mjs', [path.join(repo, 'examples/office3d/office.mjs'), 'text/javascript; charset=utf-8']],
     ['/office-simulation.mjs', [path.join(repo, 'examples/office3d/simulation.mjs'), 'text/javascript; charset=utf-8']],
     ['/engine.js', [path.join(repo, 'dist/esm/index.js'), 'text/javascript; charset=utf-8']],
-    ['/three.module.js', [path.join(renderer, 'node_modules/three/build/three.module.js'), 'text/javascript; charset=utf-8']],
-    ['/three.core.js', [path.join(renderer, 'node_modules/three/build/three.core.js'), 'text/javascript; charset=utf-8']],
+    ['/three.module.js', [path.join(repo, 'node_modules/three/build/three.module.js'), 'text/javascript; charset=utf-8']],
+    ['/three.core.js', [path.join(repo, 'node_modules/three/build/three.core.js'), 'text/javascript; charset=utf-8']],
   ]);
-  for (const name of ['index', 'scene', 'actors', 'preflight', 'live', 'studio', 'character', 'navigation','physics','character-effects', 'passes','effects','native2d','preparation']) routes.set(`/dist/${name}.js`, [path.join(renderer, `dist/${name}.js`), 'text/javascript; charset=utf-8']);
-  routes.set('/packages/render3d/dist/character.js', [path.join(renderer, 'dist/character.js'), 'text/javascript; charset=utf-8']);
-  routes.set('/packages/render3d/dist/navigation.js', [path.join(renderer, 'dist/navigation.js'), 'text/javascript; charset=utf-8']);
+  for (const name of ['index', 'scene', 'actors', 'preflight', 'live', 'studio', 'character', 'navigation','physics','character-effects', 'passes','effects','native2d','preparation']) routes.set(`/dist/${name}.js`, [path.join(renderer, `${name}.js`), 'text/javascript; charset=utf-8']);
   for (const name of ['index','views','optics','lighting','motion','finishing','capture']) {
     const file = 'dist/cinematic/' + name + '.js';
-    routes.set('/' + file, [path.join(renderer, file), 'text/javascript; charset=utf-8']);
+    routes.set('/' + file, [path.join(renderer, 'cinematic', name+'.js'), 'text/javascript; charset=utf-8']);
   }
-  for (const name of ['csm/CSM','csm/CSMFrustum','csm/CSMShader','lights/RectAreaLightUniformsLib','lights/RectAreaLightTexturesLib','loaders/GLTFLoader', 'utils/BufferGeometryUtils', 'utils/SkeletonUtils']) routes.set(`/addons/${name}.js`, [path.join(renderer, `node_modules/three/examples/jsm/${name}.js`), 'text/javascript; charset=utf-8']);
+  for (const name of ['csm/CSM','csm/CSMFrustum','csm/CSMShader','lights/RectAreaLightUniformsLib','lights/RectAreaLightTexturesLib','loaders/GLTFLoader', 'utils/BufferGeometryUtils', 'utils/SkeletonUtils']) routes.set(`/addons/${name}.js`, [path.join(repo, `node_modules/three/examples/jsm/${name}.js`), 'text/javascript; charset=utf-8']);
   for (const id of ['rowan', 'amara']) routes.set(`/${id}.glb`, [path.join(repo, `docs/tutorial/office/${id}.glb`), 'model/gltf-binary']);
   return {
     name: 'maverick-local-examples',
@@ -50,7 +48,7 @@ function localExamples() {
           if (!/^(index\.html|(?:amara|rowan)\.glb|assets\/[\w.-]+\.js|LICENSE\.txt)$/.test(file)) return next();
           try {
             const {bundle,output} = await import('./examples/spatial/build.mjs');
-            if(!building.has(demo)) building.set(demo,bundle(demo).catch(error=>{building.delete(demo);throw error}));
+            if(!building.has(demo)) building.set(demo,bundle(demo,{development:true}).catch(error=>{building.delete(demo);throw error}));
             await building.get(demo);
             const data = await readFile(path.join(output,demo,file));
             const type = {'.glb':'model/gltf-binary','.js':'text/javascript','.html':'text/html','.txt':'text/plain'}[path.extname(file)];

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {starterRoom,duplicateRoomObject,landscapeNodes,createRoomSimulation,validateRoom} from '@morvillestudios/maverick-render3d/production'
+import {starterRoom,duplicateRoomObject,landscapeNodes,createRoomSimulation,validateRoom} from '@maverick/renderer-internal/production'
 
 function scene(){
   const r=starterRoom()

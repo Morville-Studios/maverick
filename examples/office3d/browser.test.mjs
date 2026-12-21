@@ -9,19 +9,17 @@ import { fileURLToPath } from 'node:url';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = process.env.MAVERICK_ROOT ?? path.resolve(here, '../..');
-const renderer = process.env.OFFICE_RENDERER ?? path.join(repo, 'packages/render3d');
+const renderer = process.env.OFFICE_RENDERER ?? path.join(repo, 'dist/render3d');
 const fixtures = process.env.OFFICE_FIXTURES ?? path.join(repo, 'docs/tutorial/office');
 const routes = new Map([
   ['/logo.png',path.join(repo,'docs/tutorial/logo.png')],
-  ...['index','views','optics','lighting','motion','finishing','capture'].map(name=>['/dist/cinematic/'+name+'.js',path.join(renderer,'dist/cinematic/'+name+'.js')]),
+  ...['index','views','optics','lighting','motion','finishing','capture'].map(name=>['/dist/cinematic/'+name+'.js',path.join(renderer,'cinematic/'+name+'.js')]),
   ['/', path.join(here, 'index.html')], ['/office.mjs', path.join(here, 'office.mjs')],
   ['/office-simulation.mjs', path.join(here, 'simulation.mjs')], ['/engine.js', path.join(repo, 'dist/esm/index.js')],
-  ['/three.module.js', path.join(renderer, 'node_modules/three/build/three.module.js')],
-  ['/three.core.js', path.join(renderer, 'node_modules/three/build/three.core.js')],
-  ...['index', 'scene', 'actors', 'preflight', 'live', 'studio', 'character', 'navigation', 'passes','effects','native2d','preparation','character-effects','physics'].map(name => [`/dist/${name}.js`, path.join(renderer, `dist/${name}.js`)]),
-  ['/packages/render3d/dist/character.js', path.join(renderer, 'dist/character.js')],
-  ['/packages/render3d/dist/navigation.js', path.join(renderer, 'dist/navigation.js')],
-  ...['csm/CSM','csm/CSMFrustum','csm/CSMShader','lights/RectAreaLightUniformsLib','lights/RectAreaLightTexturesLib','loaders/GLTFLoader', 'utils/BufferGeometryUtils', 'utils/SkeletonUtils'].map(name => [`/addons/${name}.js`, path.join(renderer, `node_modules/three/examples/jsm/${name}.js`)]),
+  ['/three.module.js', path.join(repo, 'node_modules/three/build/three.module.js')],
+  ['/three.core.js', path.join(repo, 'node_modules/three/build/three.core.js')],
+  ...['index', 'scene', 'actors', 'preflight', 'live', 'studio', 'character', 'navigation', 'passes','effects','native2d','preparation','character-effects','physics'].map(name => [`/dist/${name}.js`, path.join(renderer, `${name}.js`)]),
+  ...['csm/CSM','csm/CSMFrustum','csm/CSMShader','lights/RectAreaLightUniformsLib','lights/RectAreaLightTexturesLib','loaders/GLTFLoader', 'utils/BufferGeometryUtils', 'utils/SkeletonUtils'].map(name => [`/addons/${name}.js`, path.join(repo, `node_modules/three/examples/jsm/${name}.js`)]),
   ...['rowan', 'amara'].map(name => [`/${name}.glb`, path.join(fixtures, `${name}.glb`)]),
 ]);
 let failAmara = false, amaraRequests = 0, rowanRequests = 0;
@@ -36,7 +34,7 @@ const server = http.createServer((request, response) => {
   response.writeHead(200, { 'content-type': pathname === '/' ? 'text/html' : pathname.endsWith('.png') ? 'image/png' : pathname.endsWith('.glb') ? 'model/gltf-binary' : 'text/javascript' });
   if(pathname==='/'&&/^\/\?(bench|profile)=/.test(request.url)){
     const html=fs.readFileSync(file,'utf8').replace('<script type="module" src="/office.mjs"></script>',
-      request.url.includes('profile=')?'':'<script type="module">import "/engine.js";import "@morvillestudios/maverick-render3d";</script>');
+      request.url.includes('profile=')?'':'<script type="module">import "/engine.js";import "@morvillestudios/maverick/render3d";</script>');
     response.end(html);
   }else fs.createReadStream(file).pipe(response);
 });

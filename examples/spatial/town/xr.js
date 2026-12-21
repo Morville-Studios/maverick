@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {attachXRInput} from '@morvillestudios/maverick-render3d/xr'
+import {attachXRInput} from '@morvillestudios/maverick/xr'
 
 export function attachXR({renderer,rig,town,press,up,turn,hit,live}) {
   const menu=new T.Group(),previous=new T.Quaternion()

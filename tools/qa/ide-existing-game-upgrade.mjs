@@ -16,7 +16,8 @@ for (const name of ['src', 'index.html', 'package.json', 'tsconfig.json', 'maver
   fs.cpSync(path.join(source, name), path.join(root, name), { recursive: true });
 }
 if (pilot === 'circus') {
-  for (const name of ['maverick.esm.js', 'maverick.esm.d.ts']) fs.copyFileSync(path.join(source, name), path.join(root, name));
+  fs.writeFileSync(path.join(root, 'maverick.esm.js'), "export * from '@morvillestudios/maverick';\n");
+  fs.copyFileSync(path.join(source, 'maverick.esm.d.ts'), path.join(root, 'maverick.esm.d.ts'));
 }
 fs.mkdirSync(path.join(root, 'tools'), { recursive: true });
 fs.copyFileSync(path.join(repo, 'packages/create-maverick/lib/project.cjs'), path.join(root, 'tools/project.cjs'));

@@ -1,5 +1,7 @@
 # 0.10.0 – Creator and shared runtime delivery
 
+> For current installation, rendering and compatibility see [Using Maverick](USAGE.md) and [ADR-0041](adr/0041-unified-renderer.md). Older baselines describe the project at the time of the specification.
+
 Owner requests outstanding repository work from [the roadmap](ROADMAP.md). There was no preassigned 0.10.0 milestone. Preserve synchronous games, project schemas, Canvas defaults and existing host-owned viewports. Keep game rules outside rendering. The owner tracks physical hardware, Steam, Unity/Unreal and acceptance by separate products independently.
 
 ## Acceptance and sequence

@@ -1,15 +1,17 @@
-# World effects in 0.10.0
+# World effects
+
+[Using Maverick](USAGE.md) · [AI integration guide](AI-GUIDE.md) · [All package imports](USAGE.md#choose-an-import)
 
 Open **Town Square**. Choose **Rain**, **Snow**, **Wind** or **Cherry blossoms** in Weather. Choose **Lantern parade** on desktop to watch 80 lantern characters follow the steps and ramps. Use **Break crate** and **Restore crate** to see the same debris twice. In **Particle editor**, select Fire, Smoke, Magic, Sparks, Explosion or Fireworks. **Replay** restarts a burst. **Save effect** downloads its settings as JSON. **Reset fountain** returns the water jets.
 
 ## Use an effect in another game
 
-Install the optional renderer. The following uses the public production entry in 0.1.0-alpha.10. It takes an existing Maverick viewport. No game or demonstration files are required.
+Install @morvillestudios/maverick 0.11.0. The following uses its production entry. It takes an existing Maverick viewport. No game or demonstration files are required.
 
 ```ts
 import {ParticleEmitter3D, WaterSurface3D, Breakable3D}
-  from '@morvillestudios/maverick-render3d/production'
-import type {Viewport3D} from '@morvillestudios/maverick-render3d'
+  from '@morvillestudios/maverick/production'
+import type {Viewport3D} from '@morvillestudios/maverick/render3d'
 
 export function courtyard(view: Viewport3D) {
   const spray = new ParticleEmitter3D({

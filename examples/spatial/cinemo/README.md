@@ -15,11 +15,11 @@ npm run dev
 
 Use **The Follow-Up**. Pick a shot, open **Cinematography**, then try **Dusk**. Select **Second camera**, choose a different angle and switch to **Right keys**. Choose **Cel** and adjust exposure. Each panel has independent settings. **Neutral** removes the selected treatment. Save a new project and reopen it. Existing projects use the original look until edited. Lock a shot to protect its camera from direction suggestions. The existing editor owns script interpretation, cut times, layout, overlays, audio and encoding.
 
-With renderer alpha.10 or newer choose **Anime** under **Shading**. Set **Paint bands** to three for broad areas of color. Use **Ink width (px)** for line weight and **Brush texture** for painted variation. Choose an **Ink color** and a **Shadow tint** independently for each camera. Switching to Cel or Realistic hides these controls and keeps the saved values for reuse. Alpha.9 hides the Anime option and rejects incompatible settings when loading projects.
+Choose **Anime** under **Shading**. Set **Paint bands** to three for broad areas of color. Use **Ink width (px)** for line weight and **Brush texture** for painted variation. Choose an **Ink color** and a **Shadow tint** independently for each camera. Switching to Cel or Realistic hides these controls and keeps the saved values for reuse.
 
 ## Runtime and handoff
 
-Pin the exact published 0.9.x or 0.10.x engine and 0.1.0-alpha.9 or newer renderer alpha in the host before staging. The adapter imports /cinematic and uses the viewport directly. Remove any older engine copies and interception plugin. For packed rehearsals only, install the tarballs in a temporary host and pass the corresponding release.json as the third argument. The adapter validates both package hashes.
+Use a host pinned to @morvillestudios/maverick 0.11.0 or a compatible later release. The host loader must import @morvillestudios/maverick/render3d. Remove the separate renderer from the manifest and regenerate the lockfile before running this tool. The adapter imports /cinematic and /render3d from the same package. For local rehearsals, use the tested engine archive and its matching release.json.
 
 The editor samples performanceAt once and derives camera views from that same sample. The mug follows the current left hand before drawing. The pinned viewport exposes joints but has no public node handles. Binding uses the unique top-level prop group matching the authored scale and child count. Ambiguous or absent matches fail explicitly. Revisit this when public node handles exist.
 

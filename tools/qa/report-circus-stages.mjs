@@ -70,7 +70,7 @@ for(const stage of [4,5])for(const dpr of [4,2]){
       assert.equal(capture.browser.product,previous.browser.product)
       assert.equal(capture.browser.product,diagnostic.browser.product)
       assert.deepEqual(capture.samples.filter(s=>matches(s)&&s.variant==='before'),previous.samples.filter(s=>matches(s)&&s.variant==='before'))
-      assert.equal(diagnostic.hashes['dist/esm/index.js'],capture.hashes['dist/esm/index.js'])
+      assert.equal(diagnostic.hashes['dist/browser/index.js'],capture.hashes['dist/browser/index.js'])
       for(const [key,digest] of Object.entries(capture.hashes)){
         if(key.startsWith('/circus-'))assert.equal(diagnostic.hashes[key],digest)
       }

@@ -1,7 +1,7 @@
 import {mountGameShell} from '@morvillestudios/maverick'
-import {createViewport} from '@morvillestudios/maverick-render3d'
-import {createCameraBank,frameSeconds,parseCube,scopes,captureRange,captureSequence} from '@morvillestudios/maverick-render3d/cinematic'
-import {ParticleEmitter3D} from '@morvillestudios/maverick-render3d/production'
+import {createViewport} from '@morvillestudios/maverick/render3d'
+import {createCameraBank,frameSeconds,parseCube,scopes,captureRange,captureSequence} from '@morvillestudios/maverick/cinematic'
+import {ParticleEmitter3D} from '@morvillestudios/maverick/production'
 import {skyline,rooftop} from './sunset.js'
 const $=id=>document.getElementById(id)
 const canvas=document.querySelector('canvas')

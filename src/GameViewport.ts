@@ -1,12 +1,13 @@
 import { Camera2D, WorldRect } from './Camera2D';
+import { createViewport, createNative2D, type Frame3D, type Viewport3D } from '@morvillestudios/maverick/render3d';
 import { GameElement } from './GameElement';
 import { GameFontConfig } from './GameFontManager';
 import { GameLog } from './GameLog';
 import { SpriteManager } from './SpriteManager';
-import { PostProcessConfig, ViewportBlendMode, WebGL2Renderer } from './WebGL2Renderer';
+import { parseCssColorRgba, PostProcessConfig, ViewportBlendMode, WebGL2Renderer } from './WebGL2Renderer';
 
 /** Rendering backend mode for `GameViewport`. */
-export type ViewportRendererMode = 'canvas2d' | 'webgl2' | 'external';
+export type ViewportRendererMode = 'three' | 'canvas2d' | 'webgl2' | 'external';
 
 /** Options for multi-line wrapped and aligned text rendering. */
 export interface TextBlockOptions {
@@ -48,13 +49,51 @@ export interface IsometricTileSize {
   tileHeight: number;
 }
 
-/** Optional command sink supplied by the standalone renderer. */
+/** Drawing commands and optional access to the shared Three.js view. */
 export interface NativeSurface2D {
+  readonly view?: Viewport3D;
+  draw3D?(frame: Frame3D): void;
   readonly context: CanvasRenderingContext2D;
   resize(width: number, height: number, ratio: number): void;
-  lighting(ambient: string, darkness: number, lights: {x:number; y:number; radius:number; intensity:number; color:string}[]): void;
+  lighting?(ambient: string, darkness: number, lights: {x:number; y:number; radius:number; intensity:number; color:string}[]): void;
   flush(config: Required<PostProcessConfig>): void;
   dispose(): void;
+}
+
+/** Legacy paths and filters draw into a texture. Only Three.js owns the display. */
+function canvasTextureSurface(canvas: HTMLCanvasElement): NativeSurface2D {
+  const image = canvas.ownerDocument.createElement('canvas');
+  const context = image.getContext('2d');
+  if (!context) throw new Error('Unable to create a drawing texture.');
+  const view = createViewport(canvas, {retain2D:true});
+  let width = 1, height = 1, world: Frame3D | undefined;
+  return {
+    view, context,
+    resize(w,h,ratio) {
+      width=w; height=h;
+      image.width=Math.round(w*ratio); image.height=Math.round(h*ratio);
+      context.setTransform(ratio,0,0,ratio,0,0);
+      view.resize(w,h,ratio);
+    },
+    draw3D(frame) {
+      world=frame;
+      context.save();
+      context.resetTransform();
+      context.clearRect(0,0,image.width,image.height);
+      context.restore();
+    },
+    flush({vignette,glow,tint}) {
+      const frame=world;
+      world=undefined;
+      const [r,g,b]=parseCssColorRgba(tint);
+      const color = (Math.round(255*r)<<16) | (Math.round(255*g)<<8) | Math.round(255*b);
+      const effects = vignette || glow || color !== 0xffffff ? { vignette, glow, tint: color } : undefined;
+      const pass = { width, height, items: [{ x:0, y:0, width, height, image, dynamic:true }], effects };
+      if(frame)view.render({...frame,overlays:[...frame.overlays??[],pass]});
+      else view.render2D(pass);
+    },
+    dispose() { view.dispose(); }
+  };
 }
 
 /** Configuration for `GameViewport` sizing, scaling, and debug overlays. */
@@ -75,7 +114,7 @@ export interface ViewPortConfig {
   dpr?: number;
   /** Background fill applied by `clear()` (defaults to `'blue'`). */
   bgColor?: string | CanvasGradient | CanvasPattern;
-  /** Rendering backend (`'canvas2d'` default, or `'webgl2'` with automatic Canvas 2D fallback). */
+  /** Three.js by default. External delegates to the host. Canvas and WebGL2 modes support legacy callers. */
   renderer?: ViewportRendererMode;
   /** Opt into the optional command renderer on an external surface. */
   native2D?: (canvas: HTMLCanvasElement) => NativeSurface2D;
@@ -85,6 +124,7 @@ export interface ViewPortConfig {
 }
 
 const DEFAULT_CONFIG: ViewPortConfig = {
+  renderer: 'three',
   showCollisions: false,
   showPerfStats: false,
   fps: 60,
@@ -125,6 +165,20 @@ export class GameViewport {
   private _canvas: HTMLCanvasElement | null;
   private _native: NativeSurface2D | null = null;
   get NativeSurface() { return this._native; }
+  /** Shared view for loading assets and querying the rendered world. Owned by the viewport. */
+  get Three(): Viewport3D | null { return this._native?.view ?? this._glRenderer?.view ?? null; }
+
+  /** Start a world frame. Draw tiles, sprites and UI afterwards, before the game's automatic flush. */
+  draw3D(frame: Frame3D) {
+    if (this._glRenderer) {
+      this._glRenderer.flush();
+      this._glRenderer.view.render(frame);
+      this._canvas2DCtx?.clearRect(0,0,this._config.width!,this._config.height!);
+      return;
+    }
+    if (!this._native?.draw3D) throw Error('A mounted Three.js viewport is required.');
+    this._native.draw3D(frame);
+  }
   private _canvas2DCtx: CanvasRenderingContext2D | null;
   private _overlayCanvas: HTMLCanvasElement | null = null;
   private _glRenderer: WebGL2Renderer | null = null;
@@ -168,12 +222,12 @@ export class GameViewport {
     return this._canvas;
   }
 
-  /** Active rendering backend (`'canvas2d'` or `'webgl2'`, or `'external'` for a caller-managed rendering surface). */
+  /** Currently attached rendering backend. */
   get ActiveRenderer(): ViewportRendererMode {
     return this._activeRenderer;
   }
 
-  /** Underlying `WebGL2Renderer` when `ActiveRenderer === 'webgl2'`, otherwise `null`. */
+  /** Legacy quad adapter when configured with renderer 'webgl2'. It shares the Three.js view. */
   get WebGL2(): WebGL2Renderer | null {
     return this._glRenderer;
   }
@@ -203,7 +257,7 @@ export class GameViewport {
   }
 
   private sizeBuffers(width: number, height: number) {
-    if (this._canvas && this._activeRenderer !== 'external') { this._canvas.width = Math.round(width * this._dpr); this._canvas.height = Math.round(height * this._dpr); }
+    if (this._canvas && !this._native && this._activeRenderer !== 'external') { this._canvas.width = Math.round(width * this._dpr); this._canvas.height = Math.round(height * this._dpr); }
     if (this._overlayCanvas) { this._overlayCanvas.width = Math.round(width * this._dpr); this._overlayCanvas.height = Math.round(height * this._dpr); }
     this._native?.resize(width,height,this._dpr);
     this._glRenderer?.resize(width, height);
@@ -216,9 +270,24 @@ export class GameViewport {
    */
   attachCanvas(canvas: HTMLCanvasElement) {
     this._dpr = this._config.dpr ?? (typeof window !== 'undefined' && window.devicePixelRatio || 1);
+    if (this._canvas) this.detachCanvas();
+    // Non-DOM stubs used by headless simulation have no document or graphics device.
+    if (canvas.ownerDocument && this._config.renderer !== 'external' && this._config.renderer !== 'webgl2') {
+      const surface = this._config.renderer === 'canvas2d' ? canvasTextureSurface(canvas) : createNative2D(canvas);
+      try {
+        surface.resize(this._config.width ?? 360, this._config.height ?? 270, this._dpr);
+      } catch (error) {
+        surface.dispose();
+        throw error;
+      }
+      this._canvas = canvas;
+      this._native = surface;
+      this._canvas2DCtx = surface.context;
+      this._activeRenderer = 'three';
+      return;
+    }
     if (this._config.renderer === 'external') {
       // Keep input mapping in logical pixels. The renderer owns the backing store.
-      this.detachCanvas();
       this._canvas = canvas;
       this._activeRenderer = 'external';
       if (this._config.native2D) {
@@ -253,7 +322,8 @@ export class GameViewport {
       const glr = WebGL2Renderer.tryCreate(canvas, logicalWidth, logicalHeight);
       if (glr) {
         this._glRenderer = glr;
-        this._activeRenderer = 'webgl2';
+        glr.setPostProcess(this._postProcess);
+        this._activeRenderer = 'three';
         if (typeof document !== 'undefined') {
           const ov = document.createElement('canvas');
           ov.width = canvas.width;
@@ -261,8 +331,9 @@ export class GameViewport {
           this._overlayCanvas = ov;
           this._canvas2DCtx = ov.getContext('2d');
         }
-      } else {
-        this._logger.warn('WebGL2 requested but unavailable; falling back to Canvas 2D.');
+      } else if (canvas.ownerDocument) {
+        this.detachCanvas();
+        throw new Error('The legacy WebGL2 renderer requires a working WebGL2 context.');
       }
     }
 
@@ -421,19 +492,18 @@ export class GameViewport {
         this._config.present2D?.(this._overlayCanvas, this._canvas);
       return;
     }
-    this._glRenderer.flush();
     if (this._overlayCanvas) {
       const w = this._config.width || 360;
       const h = this._config.height || 270;
       this._glRenderer.setBlendMode('normal');
-      this._glRenderer.uploadTexture(this._overlayCanvas);
       this._glRenderer.drawImageQuad(
         this._overlayCanvas,
         0, 0, this._overlayCanvas.width, this._overlayCanvas.height,
         0, 0, w, h
       );
-      this._glRenderer.flush();
     }
+    // Apply whole-frame effects once, after both world and UI commands.
+    this._glRenderer.flush();
   }
 
   /**

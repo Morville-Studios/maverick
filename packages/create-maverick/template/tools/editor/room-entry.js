@@ -1,6 +1,6 @@
 import {LoadingSession,mountGameShell,SoundMixer,GameLog,GameLogLevels} from '@morvillestudios/maverick'
-import {mountViewport,prepareFrame} from '@morvillestudios/maverick-render3d'
-import {roomDisplay,prepareRoom,createRoomSimulation} from '@morvillestudios/maverick-render3d/production'
+import {mountViewport,prepareFrame} from '@morvillestudios/maverick/render3d'
+import {roomDisplay,prepareRoom,createRoomSimulation} from '@morvillestudios/maverick/production'
 import {roomInput} from '../../src/game/RoomBehavior.ts'
 
 const host=document.getElementById('game-root')

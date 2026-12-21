@@ -28,7 +28,7 @@ async function snapshot(name) {
   const state = await evaluate(`(() => {
     const canvas = document.querySelector('#game-root canvas'), status = document.getElementById('status')?.textContent;
     if (!canvas) return { status, canvas: false };
-    const bytes = canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data;
+    const bytes = (()=>{const gl=canvas.getContext('webgl2'),data=new Uint8Array(canvas.width*canvas.height*4);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,data);return data})();
     let hash = 2166136261, nonblack = 0;
     for (let i = 0; i < bytes.length; i += 4) {
       hash = Math.imul(hash ^ bytes[i], 16777619);

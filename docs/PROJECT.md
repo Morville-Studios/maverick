@@ -1,16 +1,18 @@
 # Maverick Game Engine project primer
 
+[Using Maverick](USAGE.md) · [AI integration guide](AI-GUIDE.md) · [All package imports](USAGE.md#choose-an-import)
+
 ## Mission and product boundary
 
-Maverick Game Engine (originally created as `game-reactor`) is a web-first engine for 2D, isometric 2.5D and 3D games. Its product goals include runtime, authoring and export workflows for visual and code-first creators. The experimental renderer includes opt-in [Room Studio](ROOM-STUDIO.md) for new Three projects. Unity and Godot inform the desired creation workflow without implying feature parity.
+Maverick Game Engine (originally created as `game-reactor`) is a web-first engine for 2D, isometric 2.5D and 3D games. Its product goals include runtime, authoring and export workflows for visual and code-first creators. New projects include [Room Studio](ROOM-STUDIO.md). Unity and Godot inform the desired creation workflow without implying feature parity.
 
-The [product roadmap](ROADMAP.md) coordinates game creation and shared engine work for Avatarium and Cinemo. The [optional Three.js viewport](../packages/render3d/README.md) is a separate [npm candidate](engineering/npm-release.md). Existing 2D projects, APIs and browser behavior remain supported.
+The [product roadmap](ROADMAP.md) coordinates game creation and shared engine work for Avatarium and Cinemo. The [Three.js viewport](../packages/render3d/README.md) shares the [engine package](engineering/npm-release.md) in 0.11.0. The rendering source under packages/render3d is a private compiler workspace under [ADR-0041](adr/0041-unified-renderer.md). Existing 2D projects can use compatibility settings. All browser games require WebGL2.
 
 ## Observed repository state
 
-- Package: `@morvillestudios/maverick` candidate baseline `0.9.0` (renamed from `game-reactor`; React and Storybook removed per [ADR-0001](adr/0001-remove-react-and-storybook.md)).
-- Language and runtime: TypeScript, HTML5 Canvas 2D and optional WebGL2 sprite rendering, zero runtime UI framework dependencies (React and Storybook removed per ADR-0001).
-- Build: Rollup creates CommonJS and ESM outputs and bundles declarations. Package exports expose `.` and `./dist`.
+- Package: `@morvillestudios/maverick` candidate baseline `0.11.0` (renamed from `game-reactor`; React and Storybook removed per [ADR-0001](adr/0001-remove-react-and-storybook.md)).
+- Language and runtime: TypeScript, Three.js on WebGL2 for 2D, isometric and 3D scenes, zero runtime UI framework dependencies (React and Storybook removed per ADR-0001).
+- Build: Rollup creates CommonJS and ESM outputs and bundles declarations. Package exports expose the root, /dist, /physics, /render3d, /production, /cinematic and /xr.
 - Runtime: one `Game` owns the viewport, element manager, sprite manager, font manager, sound mixer, logger, mutable state, and DOM canvas mounting (`mount`/`unmount`).
 - Test state: `npm test` runs engine, example, scaffolding and editor tests.
 
@@ -20,7 +22,7 @@ The [product roadmap](ROADMAP.md) coordinates game creation and shared engine wo
 flowchart LR
   DOM[DOM Canvas / Container] -->|game.mount| Game[Game: lifecycle, loop, and input]
   Game --> Elements[GameElementManager]
-  Game --> Viewport[GameViewport: Canvas 2D or WebGL2 sprites]
+  Game --> Viewport[GameViewport: shared Three.js surface]
   Game --> Sprites[SpriteManager: HTMLImageElement]
   Game --> Fonts[GameFontManager]
   Game --> Sound[SoundMixer and SoundChannel]
@@ -46,10 +48,10 @@ flowchart LR
 | --- | --- |
 | `npm ci` | Install locked dependencies |
 | `npm run typecheck` | Typecheck TypeScript sources |
-| `npm run build` | Build CJS, ESM, and declarations with Rollup |
+| `npm run build` | Compile rendering, build CommonJS, ESM and browser outputs and generate declarations |
 | `npm test` | Build and run the regression suites |
 
-Run `npm run verify:npm` before release; an in repo build alone cannot prove that `@morvillestudios/maverick` and `@morvillestudios/maverick/dist` declaration imports work in a consumer.
+Follow the [release checks](engineering/npm-release.md) to test every public entry in an isolated consumer. Use `npm run build:circus` to regenerate the browser bundle shared by the hosted tutorials after engine changes.
 
 ## Documents and ownership
 

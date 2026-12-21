@@ -20,7 +20,7 @@ export class CircusGame extends Game {
   constructor(onStatus) {
     super({
       name: 'CircusMaverick',
-      viewport: { width: W, height: H, dpr: 4, fps: 60, bgColor: '#090d16', showFocusIndicator: false },
+      viewport: { renderer: 'three', width: W, height: H, dpr: 4, fps: 60, bgColor: '#090d16', showFocusIndicator: false },
     });
     this.onStatus = onStatus;
     this.saves = new SaveManager('maverick_circus', 1);

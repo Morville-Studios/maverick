@@ -61,7 +61,7 @@
 
   <div class="layout">
     <aside class="sidebar">
-      <span class="version-pill">v0.8.0 Wiki</span>
+      <span class="version-pill">v0.11.0 Wiki</span>
       <div class="nav-group">
         <div class="nav-label">Beginner</div>
         <ul class="nav-list">
@@ -104,23 +104,18 @@
       <p class="lead">
         A web browser is built to display documents and buttons—not 60-frames-per-second video games.
         Maverick gives you a blank digital painting board (an HTML5 <code>&lt;canvas&gt;</code>) and a heartbeat
-        (a game loop) so you can build smooth 2D and 2.5D games directly on the canvas without fighting raw browser quirks.
+        (a game loop) so you can build 2D, isometric 2.5D and 3D games directly on the canvas without fighting raw browser quirks.
       </p>
 
       <div class="callout">
-        <strong>Think of it like a flipbook movie:</strong> A game is just a fast flipbook. Every 1/60th of a second,
-        Maverick does two jobs in order: first it calculates where everything moved (<code>onUpdate</code>),
-        and then it paints the new picture onto the screen (<code>onDraw</code>).
+        <strong>Think of it like a flipbook movie:</strong> A game is just a fast flipbook. By default, Maverick advances movement in steps of 1/60 second (<code>onUpdate</code>). A frame can include several steps before Maverick paints the result (<code>onDraw</code>).
       </div>
 
       <div class="card-grid">
         <div class="card">
           <h3>Without a Game Engine</h3>
           <p>
-            If you use raw browser timers like <code>setInterval</code> or <code>requestAnimationFrame</code> by hand,
-            a player on a 144Hz monitor runs twice as fast as someone on a 60Hz laptop. Switching browser tabs causes
-            huge time jumps that teleport characters through walls, blurry pixels appear on Retina screens, and leaving a page
-            leaks keyboard listeners.
+            If you move a player a fixed distance each time the screen refreshes, faster monitors make the character run faster. You also need to manage pauses, screen scaling and keyboard cleanup.
           </p>
         </div>
         <div class="card">
@@ -134,8 +129,12 @@
       </div>
 
       <h2>1. Install</h2>
-      <p>After publication, install the exact engine version below. Before publication, use the <a href="https://github.com/Morville-Studios/maverick/blob/master/docs/engineering/npm-release.md">tested archives</a>.</p>
-      <pre><code>npm install --save-dev --save-exact @morvillestudios/maverick@0.8.2</code></pre>
+      <p><a href="https://github.com/Morville-Studios/maverick/blob/master/docs/USAGE.md">Game and editor guide</a> · <a href="https://github.com/Morville-Studios/maverick/blob/master/docs/AI-GUIDE.md">AI integration guide</a></p>
+      <p>In an empty folder with Node 22.12 or later, run <code>npm init -y</code> and <code>npm install --save-dev vite typescript</code>.</p>
+      <p>After publication, install the exact engine version below. Before publication, use the <a href="https://github.com/Morville-Studios/maverick/blob/master/docs/engineering/npm-release.md">tested archive</a>.</p>
+      <pre><code>npm install --save-exact @morvillestudios/maverick@0.11.0</code></pre>
+
+      <p>One package supplies the Three.js renderer for 2D, isometric and 3D games. The browser needs WebGL2. For custom 2D drawing use <code>game.Viewport.Canvas2DContext</code>, which sends commands to Three.js. For a mixed scene, start the frame with <code>game.Viewport.draw3D(frame)</code> and then draw the interface on top. Maverick submits both layers together.</p>
 
       <h2>2. Your First Game &amp; The 4 Lifecycle Hooks</h2>
       <p>
@@ -149,6 +148,11 @@
         <li><code>onDisengaged()</code> — <strong>Curtain call:</strong> runs during <code>terminate()</code> or <code>unmount()</code>. Termination remains authoritative even if lifecycle code tries to restart the game.</li>
       </ul>
 
+      <p>Create <code>index.html</code> with this host and module.</p>
+      <pre><code>&lt;!doctype html&gt;
+&lt;main id="game-root" style="width:100%;height:360px"&gt;&lt;/main&gt;
+&lt;script type="module" src="./main.ts"&gt;&lt;/script&gt;</code></pre>
+      <p>Save the following as <code>main.ts</code> next to the HTML file. Run <code>npx vite</code> and open its local URL. Look for the greeting and frame rate.</p>
       <pre><code>import { Game, type SystemPerformance } from '@morvillestudios/maverick';
 
 class HelloGame extends Game {
@@ -175,13 +179,13 @@ class HelloGame extends Game {
 }
 
 const root = document.getElementById('game-root');
-if (root) {
-  const game = new HelloGame({
-    name: 'HelloWorld',
-    viewport: { width: 480, height: 320, fps: 60, bgColor: '#0f172a', showPerfStats: true },
-  });
-  game.mount(root);
-}</code></pre>
+if (!root) throw new Error("Missing #game-root");
+const game = new HelloGame({
+  name: 'HelloWorld',
+  viewport: { width: 480, height: 320, fps: 60, bgColor: '#0f172a', showPerfStats: true },
+});
+game.mount(root);
+window.addEventListener('pagehide', () => game.unmount(), { once: true });</code></pre>
 
       <div class="callout">
         <strong>Lifecycle &amp; Cleanup:</strong> Call <code>game.pause()</code> to pause/unpause simulation. A pause inside an update stops the rest of that frame's catch-up work while keeping timers and tweens ready to resume. Call <code>game.terminate()</code> to end the run and clear its pending timers and tweens, or <code>game.unmount()</code> to also release DOM listeners and remove any auto-created canvas.
@@ -205,7 +209,7 @@ if (root) {
           <tr><th>Property</th><th>Responsibility</th></tr>
         </thead>
         <tbody>
-          <tr><td><code>game.Viewport</code></td><td>Canvas 2D context, DPR scaling, <code>Camera2D</code>, drawing, wrapped text</td></tr>
+          <tr><td><code>game.Viewport</code></td><td>Three.js rendering, DPR scaling, <code>Camera2D</code>, drawing, wrapped text</td></tr>
           <tr><td><code>game.Elements</code></td><td>Flat <code>GameElement</code> registry (for single-scene games)</td></tr>
           <tr><td><code>game.Scenes</code></td><td>Multi-scene switching (<code>SceneManager</code>)</td></tr>
           <tr><td><code>game.Sprites</code></td><td>Image loading (<code>preload</code>) and spritesheet sub-rectangles</td></tr>
@@ -227,7 +231,7 @@ if (root) {
     <div class="footer-inner">
       <div class="footer-col">
         <h4>Maverick Game Engine™</h4>
-        <p>TypeScript 2D &amp; isometric 2.5D browser canvas game engine by <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a>.</p>
+        <p>TypeScript engine for 2D, isometric 2.5D and 3D browser games by <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a>.</p>
       </div>
       <div class="footer-col">
         <h4>Tutorial Wiki</h4>
@@ -271,7 +275,7 @@ if (root) {
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.8.0 • MIT License</span>
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.11.0 • MIT License</span>
       <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
     </div>
   </footer>
@@ -311,7 +315,7 @@ if (root) {
 
       onDraw(_timeDelta, perf) {
         this.Viewport.clear();
-        const ctx = this.Viewport.Canvas.getContext('2d');
+        const ctx = this.Viewport.Canvas2DContext;
         const cx = 280 + Math.cos(this.t * 2.2) * 140;
         const cy = 175 + Math.sin(this.t * 3.1) * 55;
 

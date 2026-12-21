@@ -101,7 +101,7 @@ It is **not yet competitive** with Godot 2D, Unity 2D, or a mature XNA/MonoGame 
 
 ### Workstream F: Quality, Browser E2E & Release Discipline (P0.1/P0.2 Completion)
 1. Regenerate `package-lock.json` (`npm install`) so `npm ci` matches `package.json`.
-2. Add headless browser E2E verification (e.g. Playwright) running [examples/basic/index.html](file:///d:/adoni/repos/game-reactor/examples/basic/index.html) and a new `examples/ui-and-iso/` showcase.
+2. Add headless browser E2E verification (e.g. Playwright) running [examples/basic/index.html](../examples/basic/index.html) and a new `examples/ui-and-iso/` showcase.
 3. Add GitHub Actions CI running `npm ci`, `npm run typecheck`, `npm test`, `npm run build`, and packed consumer smoke check.
 4. Bump `package.json` version to `0.4.0` with changelog and `0.3.x -> 0.4.0` migration guide.
 

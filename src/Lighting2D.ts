@@ -80,7 +80,7 @@ export class Lighting2D {
   draw(viewport: GameViewport, camera?: Camera2D) {
     const width = viewport.Config.width ?? 360;
     const height = viewport.Config.height ?? 270;
-    if (viewport.NativeSurface) {
+    if (viewport.NativeSurface?.lighting) {
       const lights = Array.from(this._lights.values())
         .filter(light => light.enabled !== false && light.radius > 0)
         .map(light => {

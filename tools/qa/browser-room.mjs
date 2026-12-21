@@ -71,7 +71,7 @@ async function navigate(url){
 }
 const origin=server=>'http://127.0.0.1:'+server.httpServer.address().port
 try{
-  dev=await createServer({...config,optimizeDeps:{include:['@morvillestudios/maverick-render3d/cinematic']},server:{...address}})
+  dev=await createServer({...config,optimizeDeps:{include:['@morvillestudios/maverick/cinematic']},server:{...address}})
   await dev.listen()
   const binary=process.env.MAVERICK_CHROMIUM_PATH??process.env.EDGE??(process.platform==='win32'
     ?'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe':'google-chrome')

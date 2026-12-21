@@ -1,6 +1,6 @@
 # Maverick physics contract v1
 
-The 0.10.0 engine exposes this validator and the three schemas through @morvillestudios/maverick/physics. This directory holds their canonical source and synthetic test data. See ADR-0040.
+Since 0.10.0 the engine has exposed this validator and the three schemas through @morvillestudios/maverick/physics. This directory holds their canonical source and synthetic test data. See ADR-0040.
 
 ## Read an asset
 

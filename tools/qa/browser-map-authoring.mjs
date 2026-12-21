@@ -199,7 +199,7 @@ try {
     document.getElementById('btn-play').click(); await wait('Playing saved scene');
     await new Promise(resolve => setTimeout(resolve, 350));
     const canvas = document.querySelector('#play-root canvas');
-    const pixels = canvas?.getContext('2d')?.getImageData(0, 0, canvas.width, canvas.height).data;
+    const pixels = (()=>{const gl=canvas.getContext('webgl2'),data=new Uint8Array(canvas.width*canvas.height*4);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,data);return data})();
     let painted = 0;
     if (pixels) for (let i = 0; i < pixels.length; i += 4) if (pixels[i] !== 10 || pixels[i + 1] !== 16 || pixels[i + 2] !== 29) painted++;
     const result = { status: document.getElementById('editor-status').textContent, inspector: document.getElementById('play-inspector').textContent, painted };

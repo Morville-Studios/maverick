@@ -5,11 +5,6 @@ import {resolve} from 'node:path'
 
 export async function serve(port=0){
   const root=process.env.MAVERICK_ROOT?pathToFileURL(resolve(process.env.MAVERICK_ROOT)+'/'):new URL('../../',import.meta.url)
-  // Compile the standalone preview's display controls without pulling in Game.
-  const {default:ts}=await import('typescript')
-  const shell=ts.transpileModule(await readFile(new URL('src/GameShell.ts',root),'utf8'),{
-    compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}
-  }).outputText
   const routes=new Map([
     ['/','demo.html'],['/stage.js','stage.js'],['/probe.js','test/probe.js'],
     ['/logo.png',new URL('docs/tutorial/logo.png',root)],
@@ -36,9 +31,13 @@ export async function serve(port=0){
   const server=http.createServer(async(req,res)=>{
     const path=req.url.split('?')[0]
     try{
-      if(path==='/game-shell.js'){res.setHeader('Content-Type','text/javascript');res.end(shell);return}
       if(!routes.has(path))throw Error()
-      const bytes=await readFile(new URL(routes.get(path),import.meta.url))
+      const target=routes.get(path)
+      const file=typeof target!=='string'?target
+        :target.startsWith('dist/')?new URL('dist/render3d/'+target.slice(5),root)
+        :target.startsWith('node_modules/')?new URL(target,root)
+        :new URL(target,import.meta.url)
+      const bytes=await readFile(file)
       res.setHeader('Content-Type',path==='/'||path==='/office'?'text/html;charset=utf-8':path.endsWith('.glb')?'model/gltf-binary':path.endsWith('.png')?'image/png':'text/javascript')
       res.end(bytes)
     }catch{res.writeHead(404);res.end()}

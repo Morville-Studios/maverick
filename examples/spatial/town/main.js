@@ -1,12 +1,12 @@
-import {ParticleEmitter3D, WaterSurface3D, Breakable3D, mountParticleEditor3D} from '@morvillestudios/maverick-render3d/production'
+import {ParticleEmitter3D, WaterSurface3D, Breakable3D, mountParticleEditor3D} from '@morvillestudios/maverick/production'
 import * as T from 'three'
 import {mountGameShell} from '@morvillestudios/maverick'
-import {createCameraBank} from '@morvillestudios/maverick-render3d/cinematic'
-import {createViewport} from '@morvillestudios/maverick-render3d'
+import {createCameraBank} from '@morvillestudios/maverick/cinematic'
+import {createViewport} from '@morvillestudios/maverick/render3d'
 import {parade} from './parade.js'
 import {square,greet} from './square.js'
 import {advance,actor,createTown,pads,release,select,timing,turns} from './model.js'
-import {createHeadset} from '@morvillestudios/maverick-render3d/xr'
+import {createHeadset} from '@morvillestudios/maverick/xr'
 import {attachXR} from './xr.js'
 
 const $=id=>document.getElementById(id)

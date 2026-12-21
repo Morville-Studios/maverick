@@ -1,6 +1,6 @@
 import {BoxGeometry, Matrix4} from 'three'
 import {CrowdDirector3D, TerrainGrid3D, TerrainWalker3D, landscapeNodes, starterRoom}
-  from '@morvillestudios/maverick-render3d/production'
+  from '@morvillestudios/maverick/production'
 
 // One little festival lantern, assembled from a shared cube. Four rigid
 // joints give the body, tassel and boots independent motion.

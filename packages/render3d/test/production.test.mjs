@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import {assetHash,castEntry,CastLibrary3D,createRoomSimulation,performanceTrack,prepareRoom,
-  roomDisplay,roomColliders,starterRoom,swapVariant,validateRoom} from '@morvillestudios/maverick-render3d/production'
-import {playback} from '@morvillestudios/maverick-render3d/cinematic'
+  roomDisplay,roomColliders,starterRoom,swapVariant,validateRoom} from '@maverick/renderer-internal/production'
+import {playback} from '@maverick/renderer-internal/cinematic'
 
 const data=new Uint8Array([1,2,3]).buffer
 const sha256=await assetHash(data)

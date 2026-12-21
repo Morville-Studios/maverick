@@ -8,6 +8,9 @@ The historical Circus delegation order and worker boundaries are in [the 2026-11
 
 ## Current records
 
+- [MAV-136 – Release review and cleanup](MAV-136.md)
+- [MAV-135 – Using Maverick](MAV-135.md)
+- [MAV-134 – Unified Three.js release](MAV-134.md)
 - [MAV-133 – Public physics validation](MAV-133.md)
 - [MAV-132 – Final release review](MAV-132.md)
 - [MAV-131 – Effects and world tools](MAV-131.md)

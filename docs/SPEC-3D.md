@@ -1,10 +1,12 @@
 # SPEC-3D — Shared rendering for Maverick, Avatarium and Cinemo
 
-**Owner direction for the next implementation** — Extend the existing `SceneManager` for layered scenes. Use Three.js for 2D, isometric and 3D rendering on one visible canvas per game view. The [unified rendering contract](SPEC-PHYSICS-LAYERS.md#layered-viewport-contract) replaces earlier separate HUD guidance for the target architecture. Preserve existing projects during migration.
+> For current installation, rendering and compatibility see [Using Maverick](USAGE.md) and [ADR-0041](adr/0041-unified-renderer.md). Older baselines describe the project at the time of the specification.
 
-**Product scope update:** Maverick supports 3D alongside 2D and isometric 2.5D. The optional renderer, animated actors, character controller and flat-ground navigation exist experimentally, including the office demo. The full 3D project, scene authoring, behavior, Play/debug and export workflow remains planned; see [IDE specification](SPEC-MAVERICK-IDE.md) and [roadmap](ROADMAP.md). The historical baseline and proposed stage descriptions below describe their original context.
+**Owner direction** — Extend the existing `SceneManager` for layered scenes. Use Three.js for 2D, isometric and 3D rendering on one visible canvas per game view. The [unified rendering contract](SPEC-PHYSICS-LAYERS.md#layered-viewport-contract) replaces earlier separate HUD guidance for the target architecture. Preserve existing projects during migration.
 
-**Status — [3D-3 verified locally](engineering/tasks/MAV-105.md).** [ADR-0027](adr/0027-optional-render3d.md) covers the [experimental viewport](../packages/render3d/README.md). Later stages remain proposals. See the [roadmap](ROADMAP.md) and [MAV-101](engineering/tasks/MAV-101.md).
+**Product scope update.** Maverick uses Three.js for all scenes in 0.11.0. The [Room Studio workflow](ROOM-STUDIO.md) covers authoring, playback and export. The stages below describe the original plan.
+
+**Status — [3D-3 verified locally](engineering/tasks/MAV-105.md).** [ADR-0027](adr/0027-optional-render3d.md) records the original [viewport design](../packages/render3d/README.md). [ADR-0041](adr/0041-unified-renderer.md) supersedes the separate package decision. See the [roadmap](ROADMAP.md) and [MAV-101](engineering/tasks/MAV-101.md).
 
 ## Problem and observable outcome
 
@@ -27,7 +29,7 @@ Preserve [scene serialization](adr/0002-scene-and-entity-model.md), [2D renderer
 | Browser renderer | Dedicated surface, GPU resources, lights, PBR materials, shadows, debug passes and counters | Story, game rules, audio and authoring controls |
 | Host adapters | Input, update clock, scene changes, resource ownership and output destination | Backend-specific scene objects in saved data |
 
-Prefer an independently installed package under a proposed `packages/render3d/` directory. Keep the existing root dependency graph and declarations free of its imports. A thin optional game adapter consumes both packages. Avatarium and Cinemo consume the renderer directly. No application imports another application's source tree. Do not fork rendering or shader code per product.
+The 0.11.0 package exposes /render3d for standalone consumers. Avatarium and Cinemo can supply their own canvas and clock. Keep application code in its owner repository and share rendering through the engine.
 
 ### Lifecycle and time
 
@@ -54,9 +56,7 @@ Start with ordinary GLBs including skinning, PBR textures and named clips. Later
 
 See [3D-0 measurements and matched frames](benchmarks/3d-0.md). The owner selected Three.js for 3D-1.
 
-Keeping separate viewers costs little initially but leaves compatibility untested. Extending GameViewport in place risks changing canvas ownership and shipping 3D code to 2D consumers. A separate package adds versioning and asset lifecycle work while isolating these risks.
-
-Compare a small WebGL2 implementation with adapters over Three.js and Babylon.js on the same fixture. Evaluate WebGPU as an optional later backend. Record compressed download cost, startup, shader warmup, animation accuracy, PBR and alpha behavior, context recovery, browser coverage, licensing, disposal and maintenance. Prefer the simplest candidate meeting the measured needs. Avoid leaking backend types into host contracts. Before production implementation, obtain owner approval and record the chosen boundary, backend, dependency policy, supported browser matrix and migration in an accepted ADR.
+The owner selected Three.js on WebGL2 for 2D, isometric and 3D scenes. Keep one implementation in the engine and share it with independent hosts through /render3d. Assess download size, startup, context recovery and rendering accuracy with the same fixtures.
 
 ## Implementation order and acceptance criteria
 
@@ -65,8 +65,8 @@ Each row is a proposed work item. IDs are local to this spec. Create ledger entr
 | ID and dependency | Owner and proposed paths | Exit test |
 | --- | --- | --- |
 | 3D-0 · first | QA and architect, fixtures and benchmarks | Capture 2D baselines, a licensed GLB, expected joints, clips and reference frames. Compare candidates and record a decision before adoption. |
-| 3D-1 · 0 | Rendering, optional package core and browser adapter | Verify parent transforms, depth, perspective and orthographic projections, resize, light, shadow and recovery. Render standalone and alongside a functioning 2D HUD with one host clock. |
-| 3D-2 · 1 | Assets and animation, optional package loaders and tests | Load the same textured actor in both hosts. Compare rest and mid-walk joint positions within 1 mm of fixture values and review matched frames. Two instances sample independent times. Missing textures, malformed skin data and cancelled loads leave the active actor intact. |
+| 3D-1 · 0 | Rendering, viewport core and browser adapter | Verify parent transforms, depth, perspective and orthographic projections, resize, light, shadow and recovery. Render standalone and alongside a functioning 2D HUD with one host clock. |
+| 3D-2 · 1 | Assets and animation, GLB loaders and tests | Load the same textured actor in both hosts. Compare rest and mid-walk joint positions within 1 mm of fixture values and review matched frames. Two instances sample independent times. Missing textures, malformed skin data and cancelled loads leave the active actor intact. |
 | 3D-3 · 2 | Avatarium adapter in its repository | Compare two bodies, a blink, speech, walk and strike. Swap tops mid-walk, restore covered skin and repeat edits without resource growth. Reimport the exported GLB in a clean consumer. |
 | [3D-3B](engineering/tasks/MAV-106.md) | Shared studio profile | Compare portrait and body color on two clothed identities, verify animated exports and measure live and standalone costs. |
 | 3D-4 · 2 | Cinemo adapter and sequence fixtures | Stage a two-person exchange with a moving camera and mid-line cut. At 24 fps export 240 frames for ten seconds. Compare frame 120 after a seek and sequential playback. Verify mouth cues within one frame and pinned cast continuity. |
@@ -77,7 +77,7 @@ Stages 3 and 4 can proceed independently on the frozen stage 2 contract. Seriali
 ## Verification and rollback
 
 - Run `npm run typecheck`, `npm test`, `npm run build` and `npm run check:circus-bundle`. Preserve Circus and Kung Fu play, lifecycle, input, camera transforms, isometric picking and draw order, collision, audio, managed projects and IDE preview. Open a prior project without conversion. Check custom Canvas 2D drawing, real WebGL2 sprite rendering, UI overlays and forced fallback in browsers. The [fallback test](../test/webgl2-and-viewport.test.ts) alone cannot establish GPU behavior.
-- Inspect `npm pack --dry-run`. Install local tarballs in clean consumers. Exercise ESM, CommonJS and declarations for both existing imports, `@morvillestudios/maverick` and `@morvillestudios/maverick/dist`, without the optional package. Compare dependency graphs and delivered bytes against baseline. Verify the standalone renderer works without Game or IDE imports.
+- Inspect `npm pack --dry-run`. Install the engine archive in clean consumers. Exercise ESM, CommonJS and declarations for both existing imports, `@morvillestudios/maverick` and `@morvillestudios/maverick/dist`. Compare dependency graphs and delivered bytes against baseline. Verify the standalone renderer works without Game or IDE imports.
 - Run 50 mount, load, cancel, swap and dispose cycles. Confirm stable resource counters after warmup, no orphan listeners or duplicate updates, and no exceptions after disposal. Simulate context loss during loading. Test an unavailable 3D backend with 2D still playable.
 - Run Avatarium and game benchmarks with identical scene, GPU, browser, viewport, DPR and quality settings. Measure walking and paired fighting at 1, 12, 50, 100 and 200 actors, repeated and mixed identities, with solver settings labeled. Warm up 10 seconds, sample 30 seconds and report p50/p95 frame time, CPU animation, GPU time where available, draws, triangles and memory estimates. A 60 FPS target allows about 16.7 ms per frame. Report the largest sustainable count per device.
 - On regression, disable the optional integration, retain existing 2D entry points and restore the previous viewer. Keep source assets unchanged. Update feature inventory, public tutorials and migration guidance only as verified functionality ships.

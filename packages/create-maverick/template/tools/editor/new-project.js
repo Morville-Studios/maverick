@@ -10,7 +10,7 @@ $('project-name').addEventListener('input', () => { if (!idEdited) $('project-id
 $('create').addEventListener('click', async () => {
   $('create').disabled = true;
   try {
-    const options = { projectName: $('project-name').value.trim(), projectId: $('project-id').value.trim(), width: Number($('width').value), height: Number($('height').value), template: $('template').value, renderer: $('renderer').value, inputPreset: $('input-preset').value, startupScene: $('startup-scene').value, basePath: $('base-path').value.trim() };
+    const options = { projectName: $('project-name').value.trim(), projectId: $('project-id').value.trim(), width: Number($('width').value), height: Number($('height').value), template: $('template').value, inputPreset: $('input-preset').value, startupScene: $('startup-scene').value, basePath: $('base-path').value.trim() };
     const response = await fetch('./new-project-template.json', { cache: 'no-store' });
     if (!response.ok) throw new Error(`Project template could not load (${response.status}).`);
     const rendered = renderWizardProject(await response.json(), options);

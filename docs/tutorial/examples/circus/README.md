@@ -1,13 +1,13 @@
 # Circus Charlie (`examples/circus/`)
 
-A retro 8-bit (`256×240`, crisp pixelated scaling) 5-stage arcade tribute to **Circus Charlie** (originally created by **Konami**), built to showcase **Maverick Game Engine™ `0.8.0`**'s capability to create classic browser-based games with modular scenes, swappable PNG sprite sheets, and `.wav` audio.
+A retro 8-bit (`256×240`, crisp pixelated scaling) 5-stage arcade tribute to **Circus Charlie** (originally created by **Konami**), built to showcase **Maverick Game Engine™ `0.11.0`**'s capability to create classic browser-based games with modular scenes, swappable PNG sprite sheets, and `.wav` audio.
 
 ## Project Layout
 
 ```text
 examples/circus/
 ├── index.html                   # 256x240 pixel-crisp cabinet shell
-├── maverick.esm.js              # Maverick 0.8.0 ESM runtime bundle
+├── maverick.esm.js              # Maverick 0.11.0 ESM runtime bundle
 ├── src/
 │   ├── constants.js             # Shared viewport & physics constants
 │   ├── main.js                  # CircusGame setup, asset manifest, HUD & SaveManager
@@ -53,7 +53,7 @@ In Stage 1, the lion holds its idle pose until Charlie moves left or right; the 
 
 Sprite provenance and the stage visual check page are described in [ART.md](ART.md).
 
-## Maverick `0.8.0` Features Used
+## Maverick `0.11.0` Features Used
 
 - `SceneManager` (fade and iris transitions across `title`, five stages, and `gameover`)
 - `GameElement` and registered `SpriteManager` frames for the performer

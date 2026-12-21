@@ -18,28 +18,20 @@ async function consumer(root,out,report){
   fs.mkdirSync(dir)
   fs.writeFileSync(path.join(dir,'package.json'),'{"private":true,"type":"module"}')
   const npm=process.env.npm_execpath??path.join(path.dirname(process.execPath),'node_modules/npm/bin/npm-cli.js')
-  const archives=[]
-  const names=[]
-  for(const pkg of [root,path.join(root,'packages/render3d')]){
-    const {name,version}=json(path.join(pkg,'package.json'))
-    const filename=name.replace('@','').replace('/','-')+'-'+version+'.tgz'
-    const bytes=fs.readFileSync(path.join(root,'.artifacts/native-kit',filename))
-    fs.writeFileSync(path.join(dir,filename),bytes)
-    archives.push('./'+filename)
-    names.push(name)
-    report.packages[name]={version,sha256:sha(bytes),bytes:bytes.length}
-  }
+  const {name,version}=json(path.join(root,'package.json'))
+  const filename=name.replace('@','').replace('/','-')+'-'+version+'.tgz'
+  const bytes=fs.readFileSync(path.join(root,'.artifacts/native-kit',filename))
+  fs.writeFileSync(path.join(dir,filename),bytes)
+  report.packages[name]={version,sha256:sha(bytes),bytes:bytes.length}
   const run=args=>execFileSync(process.execPath,args,{cwd:dir,stdio:'pipe'})
-  run([npm,'install','--offline','--ignore-scripts','--no-fund','--no-audit','--save-dev','--save-exact',...archives])
-  for(const name of names){
-    const location=path.join(dir,'node_modules',name)
-    assert.equal(fs.realpathSync(location),fs.realpathSync(dir)+path.sep+path.join('node_modules',name))
-    assert.equal(json(path.join(location,'package.json')).version,report.packages[name].version)
-  }
-  run(['--input-type=module','-e',`import {Game} from '${names[0]}';import {mountViewport} from '${names[1]}';
+  run([npm,'install','--offline','--ignore-scripts','--no-fund','--no-audit','--save-dev','--save-exact','./'+filename])
+  const location=path.join(dir,'node_modules',name)
+  assert.equal(fs.realpathSync(location),fs.realpathSync(dir)+path.sep+path.join('node_modules',name))
+  assert.equal(json(path.join(location,'package.json')).version,version)
+  run(['--input-type=module','-e',`import {Game} from '${name}';import {mountViewport} from '${name}/render3d';
     if(typeof Game!=='function'||typeof mountViewport!=='function')throw Error('Invalid imports')`])
   const entry=path.join(dir,'entry.mjs')
-  fs.writeFileSync(entry,`export {mountViewport} from '${names[1]}'`)
+  fs.writeFileSync(entry,`export {mountViewport} from '${name}/render3d'`)
   const bundle=await build({root:dir,configFile:false,logLevel:'error',build:{
     lib:{entry,formats:['es']},write:false,rollupOptions:{output:{codeSplitting:false}}
   }})
