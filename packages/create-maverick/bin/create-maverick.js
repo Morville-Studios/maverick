@@ -147,9 +147,9 @@ write('package.json', json({
     preview: 'vite preview',
   },
   devDependencies: {
-    '@morvillestudios/maverick': '0.8.2',
+    '@morvillestudios/maverick': '0.9.0',
     typescript: '^5.0.4', vite: '^8.4.4',
-    ...(options.renderer === 'three' ? { '@morvillestudios/maverick-render3d': '0.1.0-alpha.8' } : {}),
+    ...(options.renderer === 'three' ? { '@morvillestudios/maverick-render3d': '0.1.0-alpha.9' } : {}),
   },
 }));
 write('maverick.project.json', json(project));

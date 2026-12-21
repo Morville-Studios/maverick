@@ -8,9 +8,9 @@ It renders to an HTML `<canvas>` using an object-oriented `Game` and `GameElemen
 
 ## Managed loading
 
-[Game and scene loading](docs/tutorial/19-loading.html) covers the five-second intro, shared and scene assets, project branding and recovery. The [IDE](tools/editor/README.md) supports quick play and full launch. This feature requires a build containing MAV-117. The original npm version 0.8.2 retains synchronous startup.
+[Game and scene loading](docs/tutorial/19-loading.html) covers the five-second intro, shared and scene assets, project branding and recovery. The [IDE](tools/editor/README.md) supports quick play and full launch. Managed loading starts in 0.9.0. Existing synchronous startup remains supported.
 
-## Current capabilities (`v0.8.2`)
+## Current capabilities
 
 - **Core Runtime & Loop:** Subclass `Game`, mount to any `<canvas>` or container via `game.mount(...)`, and step deterministically with `game.step(dt)` or `requestAnimationFrame`.
 - **Scenes, Prefabs & Transitions:** `SceneManager` (`fade` / `wipe` / `iris` transitions), `PrefabRegistry`, and versioned `SceneSerializer`.
@@ -37,12 +37,12 @@ Open the local portal at <http://127.0.0.1:5173/> and its demos at <http://127.0
 
 ### Install in a bundled project
 
-Use the exact versions below once available on npm. To test a pending release, use the [candidate archives](https://github.com/Morville-Studios/maverick/blob/master/docs/engineering/npm-release.md).
+These commands save exact versions from the stable engine and experimental renderer tags. Check the installed versions before using loading (0.9.0+) or the renderer’s `/cinematic` and `/xr` entries (0.1.0-alpha.9+). To test a pending release, use the [candidate archives](https://github.com/Morville-Studios/maverick/blob/master/docs/engineering/npm-release.md).
 
 ```sh
-npm install --save-dev --save-exact @morvillestudios/maverick@0.8.2
+npm install --save-dev --save-exact @morvillestudios/maverick@latest
 # Only when using the optional Three.js renderer
-npm install --save-dev --save-exact @morvillestudios/maverick-render3d@0.1.0-alpha.8
+npm install --save-dev --save-exact @morvillestudios/maverick-render3d@next
 ```
 
 The base supports ESM and CommonJS at both `@morvillestudios/maverick` and `@morvillestudios/maverick/dist`. The renderer is ESM only. Use runtime dependencies if your deployed app resolves these packages at runtime. Run `npm test` for the engine suite and `npm run verify:npm` to exercise both archives.

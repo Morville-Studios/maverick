@@ -1,4 +1,4 @@
-import { ScreenPasses } from './passes.js'
+import { ScreenPasses, surfaces } from './passes.js'
 import { LivePreview } from './live.js'
 import { Cast } from './actors.js'
 import {
@@ -10,7 +10,6 @@ export * from './scene.js'
 export {createNative2D} from './native2d.js'
 export * from './character.js'
 export * from './navigation.js'
-export {prepareGLB, prepareFrame} from './preparation.js'
 
 export type Status = 'ready' | 'suspended' | 'lost' | 'disposed'
 export interface Stats {
@@ -154,6 +153,7 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false, reta
     if (entry.object instanceof Mesh) entry.object.material.dispose()
   }
   function releaseScene() {
+    surfaces.get(viewport)?.releaseBank?.(disposed)
     passes.dispose()
     for (const preview of previews) preview.dispose()
     previews.length = 0
@@ -258,13 +258,13 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false, reta
     }
     return stats(true)
   }
-  return {
+  const viewport: Viewport3D = {
     async loadGLB(id, bytes, signal) {
       ensureLive()
       if (lost) throw new Error('Wait for WebGL restoration before loading')
       return cast.load(id, bytes, signal)
     },
-    unloadGLB(id) { ensureLive(); cast.unload(id) },
+    unloadGLB(id) { ensureLive(); cast.unload(id); surfaces.get(viewport)?.releaseBank?.(false) },
     joints(id) { ensureLive(); return cast.joints(id) },
     get status() { return status() },
     resize(w, h, ratio = 1) {
@@ -301,11 +301,61 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false, reta
       canvas.removeEventListener('webglcontextrestored', onRestore)
       releaseScene()
       scene.clear()
+      surfaces.delete(viewport)
       renderer.dispose()
       active.delete(canvas)
     }
   }
+  surfaces.set(viewport,renderer)
+  return viewport
 }
 
 const origin = [0, 0, 0] as const
 const unit = [1, 1, 1] as const
+/** Register one self-contained GLB in a viewport. The caller owns the returned release function. */
+export async function prepareGLB(view: Viewport3D, id: string, url: string | URL,
+  {signal, progress, clips = []}: {
+    signal?: AbortSignal
+    progress?: () => void
+    clips?: readonly string[]
+  } = {}): Promise<{asset: AssetInfo, release: () => void}> {
+  signal?.throwIfAborted()
+  const response = await fetch(url, {signal})
+  if (!response.ok) throw Error('Failed to load ' + id + ' (' + response.status + ')')
+  let bytes: ArrayBuffer
+  if (response.body && progress) {
+    const report = new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, controller) {
+        if (chunk.byteLength) progress()
+        controller.enqueue(chunk)
+      }
+    })
+    bytes = await new Response(response.body.pipeThrough(report, {signal})).arrayBuffer()
+  } else bytes = await response.arrayBuffer()
+  signal?.throwIfAborted()
+  // loadGLB rejects duplicates and owns cleanup on parse failure or cancellation.
+  const asset = await view.loadGLB(id, bytes, signal)
+  let released = false
+  const release = () => {
+    if (released) return
+    released = true
+    if (view.status !== 'disposed') view.unloadGLB(id)
+  }
+  try {
+    signal?.throwIfAborted()
+    for (const name of clips) {
+      if (!asset.clips.some(clip => clip.name === name)) throw Error('Missing clip ' + id + '/' + name)
+    }
+    return {asset, release}
+  } catch (error) {
+    release()
+    throw error
+  }
+}
+
+/** Submit the exact initial scene under a loading cover to warm shaders, buffers and textures. */
+export function prepareFrame(view: Viewport3D, initial: Frame3D | ScreenPass) {
+  const result = 'camera' in initial ? view.render(initial) : view.render2D(initial)
+  if (result.status !== 'ready') throw Error('Viewport unavailable during preparation: ' + result.status)
+  return result
+}

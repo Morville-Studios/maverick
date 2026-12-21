@@ -1,8 +1,7 @@
 import { graphics } from '/graphics.js';
 let quality={scale:1,shadows:true}, removeMenu;
 import { Game, Scene, LoadingSession } from '/engine.js';
-import { prepareGLB, prepareFrame } from '/dist/preparation.js';
-import { createViewport } from '@morvillestudios/maverick-render3d';
+import { prepareGLB, prepareFrame, createViewport } from '@morvillestudios/maverick-render3d';
 import { createOffice, DESKS, updateOffice } from '/office-simulation.mjs';
 
 const worldCanvas = document.getElementById('hud');

@@ -27,16 +27,22 @@ export async function bundle(name = 'town') {
       name:'viewport-surface',
       enforce:'pre',
       resolveId(id, importer) {
-        // Use the two new preload modules until they ship in the pinned npm pair.
-        if(name==='office'&&id==='/loading.js')return normalizePath(path.resolve(dir,'../../src/Loading.ts'))
-        if(name==='office'&&id==='/dist/preparation.js')return normalizePath(path.resolve(dir,'../../packages/render3d/src/preparation.ts'))
         if(id==='/graphics.js')return normalizePath(path.join(dir,'graphics.js'))
         if(!xr && id.endsWith('/webxr/WebXRManager.js')) return normalizePath(path.join(dir,'flat-manager.js'))
-        if(id==='three' && !importer?.includes('@morvillestudios')) return normalizePath(path.join(dir,'node_modules/three/src/Three.js'))
-        if(id==='@morvillestudios/maverick')return normalizePath(fileURLToPath(import.meta.resolve(id)))
-        if(id==='@morvillestudios/maverick-render3d')return normalizePath(fileURLToPath(import.meta.resolve(id)))
-        if (id === 'three' && importer?.replaceAll('\\','/').includes('/@morvillestudios/maverick-render3d/dist/'))
-          return normalizePath(path.join(dir,'bridge.js'))
+        if(id==='three')return normalizePath(path.join(dir,'node_modules/three/src/Three.js'))
+        if(id.startsWith('three/'))return normalizePath(fileURLToPath(import.meta.resolve(id)))
+        if(id.startsWith('@morvillestudios/')){
+          // Until the spatial lock contains the new pair, resolve the public
+          // exports from the built candidates. Never redirect source modules.
+          const current=JSON.parse(fs.readFileSync(path.join(dir,'package.json'),'utf8')).devDependencies
+          if(current['@morvillestudios/maverick-render3d']!=='0.1.0-alpha.8')
+            return normalizePath(fileURLToPath(import.meta.resolve(id)))
+          const [,name,entry]=id.split('/')
+          const root=path.resolve(dir,'../..',name==='maverick'?'.':'packages/render3d')
+          const pkg=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'))
+          const target=pkg.exports[entry?'./'+entry:'.'].import
+          return normalizePath(path.resolve(root,target.default??target))
+        }
       }
     }],
     build:{outDir,emptyOutDir:true,target:'es2022',chunkSizeWarningLimit:1000}
@@ -62,7 +68,6 @@ function officeSource(){
   fs.copyFileSync(path.resolve(dir,'../../docs/tutorial/logo.png'),path.join(root,'logo.png'))
   write('index.html',read('index.html').replace(/<script type="importmap">.*<\/script>/,'').replace('/office.mjs','./office.mjs'))
   write('office.mjs',read('office.mjs').replace("'/engine.js'","'@morvillestudios/maverick'")
-    .replace("import { Game, Scene, LoadingSession }", "import { LoadingSession } from '/loading.js'; import { Game, Scene }")
     .replace("'/office-simulation.mjs'","'./simulation.mjs'"))
   write('simulation.mjs',read('simulation.mjs').replaceAll(/\.\.\/\.\.\/packages\/render3d\/dist\/(?:character|navigation)\.js/g,'@morvillestudios/maverick-render3d'))
   return root

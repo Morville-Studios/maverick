@@ -1,9 +1,8 @@
 import * as T from 'three'
 import {createViewport} from '@morvillestudios/maverick-render3d'
-import {surface} from '../bridge.js'
 import {square,greet} from './square.js'
 import {advance,actor,createTown,pads,release,select,timing,turns} from './model.js'
-import {headset} from './headset.js'
+import {createHeadset} from '@morvillestudios/maverick-render3d/xr'
 import {attachXR} from './xr.js'
 
 const $=id=>document.getElementById(id)
@@ -13,8 +12,8 @@ const desktopTiming=timing(),sessions=[]
 let capture
 // Set context attributes before the viewport acquires this canvas.
 if(navigator.xr)canvas.getContext('webgl2',{xrCompatible:true,alpha:true,antialias:false})
-const view=createViewport(canvas), renderer=surface(canvas)
-const rig=new T.Group(), headsetView=headset(renderer,rig), ray=new T.Raycaster()
+const view=createViewport(canvas)
+const rig=new T.Group(), headsetView=createHeadset(view,rig,beforeDraw), ray=new T.Raycaster()
 const desktop={id:'mouse'},mouse=new T.Vector2()
 const live=new Map()
 let savedCamera,previous,angle=0,pitch=-.14,drag,ready=false,raf,scale=1
@@ -58,11 +57,11 @@ function press(pointer) {
 }
 const up=source=>release(state,source)
 const xr=attachXR({renderer:{xr:headsetView},rig,town,press,up,turn,hit,live})
-renderer.present=(scene,camera,draw)=>{
+function beforeDraw(scene,camera){
   if(town.root.parent!==scene)scene.add(town.root)
   savedCamera=camera
   const restore=greet(scene,current,state)
-  try{if(active)headsetView.draw(draw);else draw(camera)}finally{restore()}
+  return restore
 }
 let current=[]
 function frame(ms) {
@@ -177,7 +176,7 @@ enter.onclick=async()=>{
     }
     guard()
     session.addEventListener('visibilitychange',()=>{if(session===active)guard()})
-    const gl=renderer.getContext()
+    const gl=canvas.getContext('webgl2')
     if(!gl.getContextAttributes()?.xrCompatible)await gl.makeXRCompatible()
     const space=await session.requestReferenceSpace('local-floor')
     if(active!==session)return

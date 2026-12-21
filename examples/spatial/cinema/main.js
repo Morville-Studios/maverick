@@ -1,12 +1,9 @@
-import {parseCube,scopes} from '../finishing.js'
-import {captureRange,readPixels} from '../capture.js'
 import {createViewport} from '@morvillestudios/maverick-render3d'
-import {surface} from '../bridge.js'
-import {createCameraBank,frameSeconds} from '../views.js'
+import {createCameraBank,frameSeconds,parseCube,scopes,captureRange} from '@morvillestudios/maverick-render3d/cinematic'
 const $=id=>document.getElementById(id)
 const canvas=document.querySelector('canvas')
-const viewport=createViewport(canvas,{studio:true}),renderer=surface(canvas)
-const bank=createCameraBank(viewport,renderer)
+const viewport=createViewport(canvas,{studio:true})
+const bank=createCameraBank(viewport)
 const rate={numerator:24,denominator:1}
 const cameras={
   wide:{position:[0,1.38,4],target:[0,1,0],fov:.66},
@@ -125,7 +122,7 @@ async function init(){
   present(84)
   if(location.search==='?qa')window.probe=()=>{
     const digest=()=>{
-      const gl=renderer.getContext()
+      const gl=canvas.getContext('webgl2')
       const pixels=new Uint8Array(canvas.width*canvas.height*4)
       gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
       if(gl.getError())throw Error('WebGL readback failed')
@@ -157,7 +154,10 @@ async function init(){
     for(const grade of ['lamp','window','dusk','clean']){
       $('grade').value=grade
       present(84,'split')
-      const bytes=readPixels(renderer).rgba
+      const gl=canvas.getContext('webgl2')
+      const bytes=new Uint8Array(canvas.width*canvas.height*4)
+      gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,bytes)
+      if(gl.getError())throw Error('WebGL readback failed')
       let hash=0
       for(const n of bytes)hash=(hash*31+n)|0
       hashes.push(hash)

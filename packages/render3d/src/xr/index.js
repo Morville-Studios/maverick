@@ -1,9 +1,14 @@
+import {surfaces} from '../passes.js'
 import {WebGLRenderTarget,PerspectiveCamera,Quaternion,OrthographicCamera,Mesh,MeshBasicMaterial,PlaneGeometry,Scene} from 'three'
 import {WebXRController} from 'three/src/renderers/webxr/WebXRController.js'
 
 // Use the core WebXR layer even when the browser advertises projection layers.
 // One projection per eye, one world update per XRFrame. The browser owns the framebuffer.
-export function headset(renderer,rig){
+export function createHeadset(viewport,rig,beforeDraw){
+  const renderer=surfaces.get(viewport)
+  if(!renderer)throw Error('Expected a live Maverick viewport')
+  if(renderer.present)throw Error('Surface occupied')
+  let disposed=false
   const gl=renderer.getContext()
   const eye=new PerspectiveCamera()
   rig.add(eye)
@@ -52,11 +57,23 @@ export function headset(renderer,rig){
       if(slot){sources.set(source,slot);slot.connect(source)}
     }
   }
-  return {
+  renderer.present=(scene,camera,draw)=>{
+    const restore=beforeDraw?.(scene,camera)
+    try{
+      if(layer && views?.length)headset.draw(draw)
+      else draw(camera)
+    }finally{restore?.()}
+  }
+  renderer.releaseBank=dispose=>{
+    if(dispose)headset.dispose()
+    else if(viewport.status==='lost')headset.stop()
+  }
+  const headset={
     getController:i=>slots[i].getTargetRaySpace(),
     getHand:i=>slots[i].getHandSpace(),
     getCamera:()=>head,
     start(session,scale,space,direct){
+      if(disposed||layer)throw Error('Headset unavailable')
       layer=new XRWebGLLayer(session,gl,{alpha:false,depth:true,antialias:false,framebufferScaleFactor:1})
       const {framebufferWidth:w,framebufferHeight:h}=layer
       if(!w||!h)throw Error('Empty headset framebuffer')
@@ -106,6 +123,14 @@ export function headset(renderer,rig){
         }
       }finally{renderer.setRenderTarget(null)}
     },
+    dispose(){
+      if(disposed)return
+      disposed=true
+      delete renderer.present
+      delete renderer.releaseBank
+      rig.remove(eye)
+      headset.stop()
+    },
     stop(){
       events?.abort()
       pass?.dispose()
@@ -118,4 +143,5 @@ export function headset(renderer,rig){
       target=layer=views=events=null
     }
   }
+  return headset
 }

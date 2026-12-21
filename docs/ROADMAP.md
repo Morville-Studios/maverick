@@ -22,18 +22,18 @@ Status words refer to evidence, not intent: **implemented** requires working fun
 
 ## Delivery order
 
-[Local verification](engineering/tasks/MAV-113.md) covers the npm pair, Town Square desktop interactions, four exports, the synchronized camera fixture and Windows packaging. [MAV-115](engineering/tasks/MAV-115.md) adds a tested Cinemo integration in a separate working copy and the cinematic camera study. [MAV-116](engineering/tasks/MAV-116.md) extends the private renderer with cinematic finishing and sampled capture. Host adoption, physical qualification and Steam client verification remain open.
+[Local verification](engineering/tasks/MAV-113.md) covers the npm pair, Town Square desktop interactions, four exports, the synchronized camera fixture and Windows packaging. [MAV-115](engineering/tasks/MAV-115.md) adds a tested Cinemo integration in a separate working copy and the cinematic camera study. [MAV-116](engineering/tasks/MAV-116.md) extends the original camera study with cinematic finishing and sampled capture. Host adoption, physical qualification and Steam client verification remain open.
 
 ### 1. Publish both npm packages
 
-Both versioned packages are available from npm. Keep 3D optional so a 2D game can install and use the base engine alone.
+The table records the last verified registry pair. [MAV-118](engineering/tasks/MAV-118.md) prepares automatic releases with managed loading, cinematic cameras and headset rendering. Keep 3D optional so a 2D game can install and use the base engine alone.
 
 | Approved npm name | Published version | Verification |
 | --- | --- | --- |
 | `@morvillestudios/maverick` | [`0.8.2`](../package.json) | Registry integrity and base-only consumer passed |
 | `@morvillestudios/maverick-render3d` | [`0.1.0-alpha.8`](../packages/render3d/package.json) | Registry integrity, WebGL2 consumer and isolated Avatarium snapshot passed |
 
-[MAV-112](engineering/tasks/MAV-112.md) covers both package migrations, GitHub Actions verification and protected publishing. The owner manages the npm account and organization. The initial pair shipped as 0.8.1 and 0.1.0-alpha.7. The table records the subsequent pair. See the [lockfile](../examples/spatial/package-lock.json) for integrity and [MAV-113](engineering/tasks/MAV-113.md) for the isolated Avatarium migration snapshot. Repeat against its eventual commit.
+[MAV-112](engineering/tasks/MAV-112.md) covers both package migrations, GitHub Actions verification and the initial protected publishing workflow. The owner manages the npm account and organization. The initial pair shipped as 0.8.1 and 0.1.0-alpha.7. The table records the subsequent pair. See the [lockfile](../examples/spatial/package-lock.json) for integrity and [MAV-113](engineering/tasks/MAV-113.md) for the isolated Avatarium migration snapshot. Repeat against its eventual commit.
 
 **Acceptance.** Start from a clean Avatarium checkout on a machine or isolated runner with no sibling Maverick repository, no local dependency paths or links and no `MAVERICK_ROOT`. Install the exact published versions from npm. Check the lockfile and resolved module locations, launch Avatarium and render an existing actor through the pinned renderer. Record the checkout revision and load evidence. A base-only release or local archive test leaves this step open. Cinemo will use the same registry and version-pinning process.
 

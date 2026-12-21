@@ -8,6 +8,8 @@ The historical Circus delegation order and worker boundaries are in [the 2026-11
 
 ## Current records
 
+- [MAV-118 – Automatic npm pair and runtime audit](MAV-118.md)
+
 - [MAV-117 - Game and scene loading](MAV-117.md) is verified locally across the engine, IDE, demos and packed SDK.
 
 - [MAV-116 - Cinematic finishing](MAV-116.md) covers per-camera lighting, optics and capture.

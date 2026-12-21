@@ -1,6 +1,6 @@
 {
   "name": "@morvillestudios/maverick-render3d",
-  "version": "0.1.0-alpha.8",
+  "version": "0.1.0-alpha.9",
   "type": "module",
   "files": [
     "dist",
@@ -10,10 +10,18 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./xr": {
+      "types": "./dist/xr/index.d.ts",
+      "import": "./dist/xr/index.js"
+    },
+    "./cinematic": {
+      "types": "./dist/cinematic/index.d.ts",
+      "import": "./dist/cinematic/index.js"
     }
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.json && node pack-extensions.mjs",
     "typecheck": "tsc --noEmit",
     "test": "npm run build && node test/run-unit.mjs",
     "test:browser": "npm run build && node --experimental-websocket test/browser.mjs",

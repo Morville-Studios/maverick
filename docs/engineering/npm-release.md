@@ -1,11 +1,11 @@
 # Maverick npm release guide
 
-[MAV-112](tasks/MAV-112.md) prepares one tested pair per source revision. The owner authorizes publication separately. The follow-up increments the patch and alpha versions to validate both trusted publishers. Runtime APIs and dependencies are unchanged. The renderer keeps its experimental status.
+[MAV-118](tasks/MAV-118.md) supersedes the original release procedure. The candidate pair adds managed loading in the base minor release and optional cinematic and XR entries in the renderer alpha. Existing synchronous games and viewport calls remain supported.
 
 | Package | Candidate | npm tag | Public API |
 | --- | --- | --- | --- |
-| [@morvillestudios/maverick](https://www.npmjs.com/package/@morvillestudios/maverick) | 0.8.2 | latest | ESM and CommonJS, root and /dist, bundled declarations, zero runtime dependencies |
-| [@morvillestudios/maverick-render3d](https://www.npmjs.com/package/@morvillestudios/maverick-render3d) | 0.1.0-alpha.8 | next | ESM with declarations, Three.js 0.180.0, standalone or paired with the engine |
+| [@morvillestudios/maverick](https://www.npmjs.com/package/@morvillestudios/maverick) | 0.9.0 | latest | ESM and CommonJS, root and /dist, bundled declarations, zero runtime dependencies |
+| [@morvillestudios/maverick-render3d](https://www.npmjs.com/package/@morvillestudios/maverick-render3d) | 0.1.0-alpha.9 | next | ESM with declarations, Three.js 0.180.0, root, /cinematic and /xr |
 
 Both use the repository MIT license. The renderer declares Three.js as a dependency. Retain applicable notices when bundling. Neither archive includes the IDE, demos, character assets, the private physics contract or the scaffolding CLI.
 
@@ -26,7 +26,7 @@ node tools/qa/sync-project-wizard-template.mjs --check
 npm run verify:npm
 ```
 
-The last command builds both packages, checks recovery, previews and packs each archive, and checks the registry before running npm publish in dry-run mode for unpublished versions. Already published versions must match the archive integrity. Ordinary CI uses `npm run verify:npm -- --local-only` to test packages independently of release eligibility. It checks file lists, licenses, package identities, SHA-512 values and dependency graphs. Two isolated wizard projects exercise types, imports and Vite builds. The 3D probe checks a rendered WebGL2 pixel. Review `.artifacts/npm/release.json` and both tarballs. A local working tree can contain changes beyond its recorded HEAD. Use the workflow artifacts for a release.
+The last command builds both packages, checks recovery, previews and packs each archive, and checks the registry before running npm publish in dry-run mode for unpublished versions. Already published versions must match the archive integrity. Ordinary CI uses `npm run verify:npm -- --local-only` to test packages independently of release eligibility. It checks file lists, licenses, package identities, SHA-512 values and dependency graphs. Two isolated wizard projects exercise types, imports and Vite builds. The WebGL2 probe loads a generated animated skin, checks its joint position, seven camera passes, split-screen pixels, suspended rendering and XR input lifecycle. Review `.artifacts/npm/release.json` and both tarballs. A local working tree can contain changes beyond its recorded HEAD. Use the workflow artifacts for a release.
 
 ## Migrate a game or host
 
@@ -35,30 +35,27 @@ Replace imports of `maverick` and `maverick/dist` with the corresponding scoped 
 Before publication, install the appropriate downloaded archives from a directory containing both files. Omit the renderer for 2D. Keep this temporary file-based installation out of the final consumer lockfile.
 
 ```sh
-npm install -D ./morvillestudios-maverick-0.8.2.tgz ./morvillestudios-maverick-render3d-0.1.0-alpha.8.tgz
+npm install -D ./morvillestudios-maverick-0.9.0.tgz ./morvillestudios-maverick-render3d-0.1.0-alpha.9.tgz
 ```
 
 After publication, Avatarium and later Cinemo should use these exact pins for bundled builds. A standalone renderer host can install just the renderer. Use production dependencies for packages loaded at runtime.
 
 ```sh
-npm install --save-dev --save-exact @morvillestudios/maverick@0.8.2 @morvillestudios/maverick-render3d@0.1.0-alpha.8
+npm install --save-dev --save-exact @morvillestudios/maverick@0.9.0 @morvillestudios/maverick-render3d@0.1.0-alpha.9
 ```
 
-Commit the consumer manifest and regenerated lockfile together after verifying the integration. For subsequent releases, update package versions and locks, CLI and wizard pins, tests and documentation together. Regenerate manifests with `node tools/qa/sync-project-wizard-template.mjs --write`.
+Commit the consumer manifest and regenerated lockfile together after verifying the integration. For a coordinated baseline change, update the release sequence, manifests, locks, CLI and wizard pins together. Regenerate manifests with `node tools/qa/sync-project-wizard-template.mjs --write`.
 
-## Validate both trusted publishers through GitHub Actions
+## Automatic publication
 
-The owner published 0.8.1 and 0.1.0-alpha.7 manually. Use [Maverick npm pair](../../.github/workflows/publish-npm.yml) for the follow-up. A manual npm upload would consume the versions without validating the GitHub connections.
+Each [master push](../../.github/workflows/publish-npm.yml) queues the entire CI and release sequence. Pull requests run CI only. GitHub's maximum concurrency queue holds up to 100 pending runs. The npm-production environment restricts deployments to master with no reviewer. Keep both npm trusted publishers bound to Morville-Studios/maverick, publish-npm.yml and npm-production. Only the publish job receives OIDC permission.
 
-1. Check each package on npm. The GitHub Actions publisher should specify `Morville-Studios`, `maverick`, `publish-npm.yml`, `npm-production` and **Allow npm publish**. No long-lived token or separate dist-tag permission is needed. [npm requires a first successful trusted publication within two days](https://docs.npmjs.com/trusted-publishers/). Recreate an expired connection before approving deployment.
-2. Push or merge the reviewed changes to `master`. The [Maverick npm pair workflow](https://github.com/Morville-Studios/maverick/actions/workflows/publish-npm.yml) automatically runs the full CI matrix and then prepares both packages. Pull requests run read-only CI. If both versions already exist, the push finishes without a deployment request. If either is new, an existing partner must match its published integrity or the release stops.
-3. Open the new run and review the commit, both file lists and SHA-512 values in the prepare job. The artifact `npm-<commit>` lasts 14 days. Check for engine 0.8.2 on `latest` and renderer 0.1.0-alpha.8 on `next`. The renderer’s existing `latest` tag stays on its previous version. Click **Review deployments**, select **npm-production**, then click **Approve and deploy**. Approve only the latest reviewed master commit. Older runs stop if master has advanced.
-4. Only the protected publish job receives OIDC permission. It checks the manifest and archive hashes, publishes the tested tarballs with provenance and verifies exact versions, integrity and imports from npm. Confirm both package settings show validated publishers and record the run URL. Skipping an already published version does not exercise its publisher.
+Run 9 preceded this change. Run 10 uses the table above. Each subsequent workflow run advances the engine patch and renderer alpha counter together. Reruns preserve that number. Failed runs can leave gaps. Preserve this workflow identity and baseline until a coordinated version change. Versions, package locks and wizard pins are stamped in the temporary runner checkout. Use the actual versions from the run's release.json for consumers. The workflow never writes a release commit.
 
-## Manual recovery and final acceptance
+After CI passes the prepare job tests the stamped pair and uploads `npm-<run-id>` for 14 days. The publication job verifies the manifest and both tarball hashes before uploading either. A fresh run fails if either version already exists. Recovery permits matching bytes. The post-upload check waits for both public tags and matching integrity, installs both exact versions with a fresh cache, and checks the installed files and public entries. Record the actual run and registry evidence before declaring the release verified.
 
-For an optional check or retry, open **Maverick npm pair** in Actions, click **Run workflow**, choose `master`, select **verify** for a check or **publish-both** for a protected release, then click **Run workflow** in the dropdown. Manual checks enforce registry integrity even when both versions exist.
+## Recovery and host acceptance
 
 npm publishes one package at a time. Signed uploads can take several minutes to appear. The workflow waits up to 15 minutes for matching install metadata before testing the exact versions. If it times out, check both versions and their SHA-512 values before considering a retry. The wait itself never repeats a publish command. If interrupted, retain the original workflow artifact. Compare each `npm view <name>@<version> dist.integrity` with the manifest. Correct the cause and rerun the failed publish job against the same artifacts while available. Matching versions are skipped. Conflicting bytes stop both uploads. Never overwrite or unpublish a version to retry. If the original pair cannot be recovered, choose fresh versions and repeat preparation. Keep VR gated until both packages and host acceptance pass.
 
-From a clean Avatarium checkout with no sibling Maverick repository or `MAVERICK_ROOT`, install the exact pins above. Confirm the host builds through the package imports. Copy only the approved `release.json` and [consumer checker](../../tools/qa/check-npm-consumer.mjs) from the same revision to the host root for verification. Run `npm ci` and `node check-npm-consumer.mjs`. The checker validates both pins, registry URLs, installed paths, integrity and imports. Start Avatarium, render an existing actor and play a motion. Record the host revision, commands, load evidence, workflow URL, source SHA, registry URLs, tags and integrity values in MAV-112. Repeat with Cinemo when its integration begins.
+From a clean Avatarium checkout with no sibling Maverick repository or `MAVERICK_ROOT`, install the exact pins above. Confirm the host builds through the package imports. Copy only the approved `release.json` and [consumer checker](../../tools/qa/check-npm-consumer.mjs) from the same revision to the host root for verification. Run `npm ci` and `node check-npm-consumer.mjs`. The checker validates both pins, registry URLs, installed paths, integrity and imports. Start Avatarium, render an existing actor and play a motion. Record the host revision, commands, load evidence, workflow URL, source SHA, registry URLs, tags and integrity values in MAV-118. Repeat with Cinemo and its cinematic browser checks.

@@ -1,5 +1,5 @@
 import {ranges} from './cinematic.ts'
-import type {Settings} from './maverick/views.js'
+import type {Settings} from '@morvillestudios/maverick-render3d/cinematic'
 export function Cinematography({value,change}:{value?:Settings;change:(next:Settings|undefined)=>void}){
  return <details className="cinematic-controls">
   <summary>Cinematography</summary>

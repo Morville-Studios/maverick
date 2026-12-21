@@ -1,4 +1,6 @@
-# Feature inventory: `0.8.2` source
+# Feature inventory
+
+[Release audit](engineering/tasks/MAV-118.md) covers the 0.9.0 and 0.1.0-alpha.9 candidates. The optional renderer exposes GLB preparation and initial frame rendering at its root, synchronized cameras and capture at `/cinematic`, and headset presentation at `/xr`. Registry verification follows the master push.
 
 **Game and scene loading.** [MAV-117](engineering/tasks/MAV-117.md) adds managed launch and transitions, progress, retry, cancellation, project branding, asset bundles and optional GLB preparation. [Tutorial 19](tutorial/19-loading.html) uses the local SDK. Existing npm versions retain their original startup behavior.
 
@@ -18,7 +20,7 @@ The optional package also provides an upright swept-box `CharacterController3D` 
 
 `NavigationGrid3D` and `NavigationAgent3D` provide clearance-aware flat-ground grid paths and fixed-step goal following with temporary-obstacle replanning. The office colleagues use them to navigate around furnishings, the player and each other. This is not a navmesh, slope or moving-platform solution.
 
-This is a code verified description of the repository at `0.8.2`. "Working" means an implementation exists and has passing relevant tests in `npm test`. The public surface is reexported by `src/index.ts`, while `package.json` exposes both `@morvillestudios/maverick` (`.`) and `@morvillestudios/maverick/dist`.
+The following baseline describes 0.8.2. "Working" means an implementation exists and has passing relevant tests in `npm test`. The public surface is reexported by `src/index.ts`, while `package.json` exposes both `@morvillestudios/maverick` (`.`) and `@morvillestudios/maverick/dist`.
 
 | Area | Status | Current behavior and limits |
 | --- | --- | --- |

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {studio} from './lighting.js'
+import {studio} from '../dist/cinematic/lighting.js'
 import {Scene,Mesh,MeshStandardMaterial,Texture,PerspectiveCamera} from 'three'
-import {playback,shutterSamples,captureRange,accumulate} from './capture.js'
-import {frameSeconds,validateViews} from './views.js'
-import {parseCube,scopes,safeAreas} from './finishing.js'
-import {projection} from './optics.js'
+import {playback,shutterSamples,captureRange,accumulate} from '@morvillestudios/maverick-render3d/cinematic'
+import {frameSeconds,validateViews} from '@morvillestudios/maverick-render3d/cinematic'
+import {parseCube,scopes,safeAreas} from '@morvillestudios/maverick-render3d/cinematic'
+import {projection} from '../dist/cinematic/optics.js'
 
 test('sensor fit, roll and shifts reset across aspect ratios',()=>{
   const lens=new PerspectiveCamera()

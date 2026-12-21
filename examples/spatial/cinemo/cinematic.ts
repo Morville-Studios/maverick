@@ -1,4 +1,4 @@
-import type {Settings} from './maverick/views.js'
+import type {Settings} from '@morvillestudios/maverick-render3d/cinematic'
 export const ranges = {
  environment:['Environment',0,2,.05,0],hour:['Sun hour',0,24,.25,12],
  volume:['Spotlight mist',0,.3,.005,0],distortion:['Lens distortion',-.5,.5,.01,0],

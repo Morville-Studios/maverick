@@ -1,6 +1,6 @@
 # @morvillestudios/maverick-render3d
 
-Experimental ESM package, 0.1.0-alpha.8. Three.js 0.180.0 powers the WebGL2 adapter. A standalone consumer supplies a host element or dedicated canvas and a scene. The package starts no scheduler and imports no Maverick game or IDE code. The root 2D package remains separate.
+Experimental ESM package. Three.js 0.180.0 powers the WebGL2 adapter. A standalone consumer supplies a host element or dedicated canvas and a scene. The package starts no scheduler and imports no Maverick game or IDE code. The root 2D package remains separate.
 
 ## Avatarium stage integration
 
@@ -146,7 +146,7 @@ For a world frame, append passes to `frame.overlays` in presentation order. Give
 
 ## Native 2D in alpha.6
 
-Choose Three.js in the wizard or pass --renderer three to the CLI. Both pin the engine and renderer as development dependencies. For a standalone viewport after publication, run npm install --save-dev --save-exact @morvillestudios/maverick-render3d@0.1.0-alpha.8.
+Choose Three.js in the wizard or pass --renderer three to the CLI. Both pin the engine and renderer as development dependencies. For a standalone viewport after publication, run npm install --save-dev --save-exact @morvillestudios/maverick-render3d@next.
 
 For a custom Game, import `createNative2D` from `@morvillestudios/maverick-render3d` and set `viewport: { width: 640, height: 360, renderer: 'external', native2D: createNative2D }`. This requires WebGL2. The adapter preserves drawing between frames like Canvas 2D. Use `Viewport.clear()` to paint the configured background, or leave unused pixels transparent. Resize and unmount through Game. Use only one of native2D and present2D.
 
@@ -156,7 +156,7 @@ Canvas2DContext here is a command adapter for engine drawing. For arbitrary Canv
 
 ## Loading preparation
 
-The worktree adds prepareGLB and prepareFrame for launch and scene transitions. In a loading batch, pass the task's signal and progress callback to prepareGLB. The viewport owns the GLB after decode. Keep the returned lease until the scene exits. Its release function is idempotent. Use distinct IDs per viewport and let the loading session share leases. The self-contained GLB profile still applies.
+The main entry exports prepareGLB and prepareFrame for launch and scene transitions. In a loading batch, pass the task's signal and progress callback to prepareGLB. The viewport owns the GLB after decode. Keep the returned lease until the scene exits. Its release function is idempotent. Use distinct IDs per viewport and let the loading session share leases. The self-contained GLB profile still applies.
 
 ```ts
 batch.task('pilot', (signal, progress) =>
@@ -165,3 +165,31 @@ batch.task('pilot', (signal, progress) =>
 ```
 
 Resize before calling prepareFrame(view, firstFrame) under the cover. This submits the initial materials, textures and geometry for rendering and rejects an unavailable surface. It does not wait for a GPU fence or compile future scene variants. See the Office example for a complete launch and retry flow.
+
+## Cinematic views and capture
+
+Starting with 0.1.0-alpha.9, import the camera bank directly. Remove any earlier Three interception plugin and private engine copies. Supply one immutable frame for all panels. Panel rectangles use normalized bottom-left coordinates. Vertical field of view uses radians, roll uses degrees and focus uses metres.
+
+```ts
+import { createViewport } from '@morvillestudios/maverick-render3d'
+import { createCameraBank, scopes } from '@morvillestudios/maverick-render3d/cinematic'
+
+const view = createViewport(document.createElement('canvas'))
+view.resize(640, 360)
+const bank = createCameraBank(view)
+const camera = {kind:'perspective', position:[0,0,4], target:[0,0,0], fov:0.7} as const
+const frame = {camera, nodes:[{id:'subject',shape:'box' as const}]}
+const image = bank.capture(frame, [
+  {...camera, id:'left', rect:[0,0,.5,1]},
+  {...camera, id:'right', rect:[.5,0,.5,1], look:'cel', settings:{exposure:.3}}
+])
+console.log(scopes(image).histogram)
+bank.dispose()
+view.dispose()
+```
+
+Use bank.render for preview. Capture returns top-down RGBA for beauty, alpha, depth, normal, id, shadow or motion. For motion pass the result of bank.reference on the previous frame as options.previous. Match panel IDs across samples. Discard references on cuts. The same entry exports frameSeconds, captureRange, shutterSamples, accumulate, playback, parseCube and safeAreas. Dispose LUTs after use. Hosts own shot data, time, encoding and the output sink.
+
+## Optional WebXR presentation
+
+Import createHeadset from `@morvillestudios/maverick-render3d/xr` only for headset views. Supply a live viewport, a Three Group for the rig and an optional beforeDraw(scene, camera) hook returning a cleanup function. The host acquires the session, makes the WebGL context XR compatible and requests a reference space. Call start(session, scale, space), then prepare(frame, space) on each session frame. Render once if it returns true. Use getController and getHand for slots 0 and 1. Call stop on session end and dispose on teardown. A headset and a camera bank each require exclusive use of the viewport's world pass.

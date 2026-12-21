@@ -116,7 +116,7 @@ export function createCameraBank(viewport, renderer) {
     }
   }
   renderer.present=present
-  return {
+  const bank = {
     reference(frame,views,options={}){
       reference=new Map()
       try{this.render(frame,views,options);return reference}finally{reference=null}
@@ -132,7 +132,8 @@ export function createCameraBank(viewport, renderer) {
       previous=options.previous
       pass=channel
       try{
-        this.render(frame,views,{...options,capture:true})
+        const stats=this.render(frame,views,{...options,capture:true})
+        if(stats.status!=='ready')throw Error('Capture unavailable: '+stats.status)
         return {...readPixels(renderer,channel),labels:channel==='id'?Object.fromEntries(materials.labels):undefined}
       }finally{pass='beauty';previous=null}
     },
@@ -144,14 +145,15 @@ export function createCameraBank(viewport, renderer) {
       attachment=options.attachment
       active=views
       try{
-        if(cached?.frame===frame && viewport.status==='ready'){
+        if(cached?.frame===frame && viewport.status==='ready' && cached.attachment===attachment &&
+          !frame.screens?.length && !frame.overlays?.length){
           present(cached.scene,cached.camera,cached.draw)
           return cached.stats
         }
         cached=undefined
         const stats=viewport.render(frame,{capture:!!options.capture})
         evaluations++
-        if(cached)Object.assign(cached,{frame,stats})
+        if(cached)Object.assign(cached,{frame,stats,attachment})
         return stats
       }catch(error){cached=undefined;throw error}
       finally{active=null}
@@ -159,9 +161,11 @@ export function createCameraBank(viewport, renderer) {
     dispose(){
       if(disposed)return
       disposed=true;cached=undefined
-      if(renderer.present===present)delete renderer.present
+      if(renderer.present===present){delete renderer.present;delete renderer.releaseBank}
       for(const material of toon.values())material.dispose()
       materials.dispose();optics.dispose();gradient.dispose();toon.clear()
     }
   }
+  renderer.releaseBank=dispose=>{cached=undefined;if(dispose)bank.dispose()}
+  return bank
 }

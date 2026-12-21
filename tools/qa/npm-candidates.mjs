@@ -35,15 +35,7 @@ verify(revision)
 // npm checks published versions even during --dry-run. Use the same integrity
 // rules as publication, before running any publish command for this pair.
 if (!process.argv.includes('--local-only')) {
-  const event = process.env.MAVERICK_NPM_PLAN
-  const pending = await missing(packages, undefined, {skipPublishedPair: event === 'push'})
-  if (event && process.env.GITHUB_OUTPUT) {
-    fs.appendFileSync(process.env.GITHUB_OUTPUT, 'pending=' + (pending.length > 0) + '\n')
-    const summary = pending.length
-      ? 'Awaiting release checks for ' + pending.map(p => p.name+'@'+p.version).join(', ')
-      : 'Both versions already exist on npm. No deployment required.'
-    if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary+'\n')
-  }
+  const pending = await missing(packages)
   for (const {filename, tag} of pending) {
     npm(destination, 'publish', filename, '--dry-run', '--ignore-scripts', '--access=public', '--tag', tag, '--loglevel=error')
   }
@@ -52,23 +44,7 @@ if (!process.argv.includes('--local-only')) {
 
 async function render(dir) {
   const entry = path.join(dir, 'probe.js')
-  fs.writeFileSync(entry, `
-    import { Game } from '${base.name}'
-    import { mountViewport } from '${renderer.name}'
-    const view = mountViewport(document.querySelector('main'))
-    view.resize(128, 128, 1)
-    view.sample(0, () => ({
-      camera: {kind:'perspective', position:[0,0,4], target:[0,0,0], fov:0.7},
-      sun: {position:[3,6,3], intensity:3},
-      nodes:[{id:'subject',shape:'box',color:0xff0000}]
-    }))
-    const gl = view.canvas.getContext('webgl2')
-    const pixel = new Uint8Array(4)
-    gl.readPixels(64,64,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
-    view.dispose()
-    if (pixel[0] > pixel[1] && pixel[0] > pixel[2] && typeof Game === 'function')
-      document.body.textContent = 'render-ok'
-  `)
+  fs.copyFileSync('tools/qa/npm-browser.mjs',entry)
   await build({root:dir, configFile:false, logLevel:'error', build:{
     outDir:'probe', lib:{entry, formats:['iife'], name:'Probe', fileName:()=>'probe.js'}
   }})
@@ -78,7 +54,7 @@ async function render(dir) {
     ? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe' : 'google-chrome')
   const dom = execFileSync(browser, ['--headless=new','--use-angle=swiftshader','--enable-unsafe-swiftshader',
     '--no-first-run','--disable-background-networking','--user-data-dir='+path.join(dir,'profile'),
-    '--dump-dom',pathToFileURL(html).href], {encoding:'utf8',timeout:60000,stdio:['ignore','pipe','pipe']})
+    '--virtual-time-budget=10000','--dump-dom',pathToFileURL(html).href], {encoding:'utf8',timeout:60000,stdio:['ignore','pipe','pipe']})
   assert.match(dom, /<body>render-ok<\/body>/)
 }
 
@@ -110,18 +86,30 @@ for (const three of [false,true]) {
     assert.equal(fs.readFileSync(path.join(dir,key,'LICENSE'),'utf8'),fs.readFileSync('LICENSE','utf8'))
   }
   const run = (...args) => execFileSync(process.execPath,args,{cwd:dir,stdio:'inherit'})
+  // Exercise each roadmap runtime family through installed public entries.
+  const expected = {
+    [base.name]: 'Game GameLog Scene SceneManager SceneSerializer Camera2D GameViewport WebGL2Renderer InputManager CollisionSystem KinematicBody SpriteManager AnimationPlayer SoundMixer TileMap ManagedTileMap GridPathfinder worldToIso isoToWorld SaveManager AssetManifestLoader LoadingSession LoadingBatch LoadingError UIManager mountManagedUI mountManagedUIAccessibility createManagedLighting VisualBehaviorRunner createVisualSceneHost',
+    [renderer.name]: 'createViewport mountViewport createNative2D validateScreen validateFrame CharacterAnimator3D CharacterController3D NavigationAgent3D NavigationGrid3D prepareGLB prepareFrame',
+    [renderer.name+'/cinematic']: 'createCameraBank frameSeconds validateViews captureRange playback shutterSamples accumulate parseCube scopes safeAreas kelvin',
+    [renderer.name+'/xr']: 'createHeadset'
+  }
+  for(const [entry,apis] of Object.entries(expected)){
+    if(!three && entry!==base.name)continue
+    run('--input-type=module','-e',`import * as api from '${entry}';
+      for(const key of '${apis}'.split(' '))if(typeof api[key]!=='function')throw Error('Missing '+key)`)
+  }
   for (const spec of [base.name,base.name+'/dist']) {
     run('-e',`if(typeof require('${spec}').Game !== 'function') throw Error('CJS')`)
     run('--input-type=module','-e',`import {Game} from '${spec}'; if(typeof Game !== 'function') throw Error('ESM')`)
   }
   fs.writeFileSync(path.join(dir,'check.cts'),`import sdk = require('${base.name}'); import dist = require('${base.name}/dist'); const Game: typeof sdk.Game = dist.Game`)
   fs.writeFileSync(path.join(dir,'check.mts'),`import {Game} from '${base.name}'; import {Game as DistGame} from '${base.name}/dist';`+
-    (three ? `import {mountViewport} from '${renderer.name}'; mountViewport(document.body).dispose()` : ''))
+    (three ? `import {mountViewport,prepareFrame,prepareGLB} from '${renderer.name}'; import {createCameraBank} from '${renderer.name}/cinematic'; import {createHeadset} from '${renderer.name}/xr'; const view=mountViewport(document.body); const bank=createCameraBank(view); bank.dispose(); view.dispose()` : ''))
   const tsc = path.join(root,'node_modules/typescript/bin/tsc')
   run(tsc,'--noEmit','--strict','--target','es2022','--module','nodenext','check.cts','check.mts')
   run(tsc,'--noEmit','-p','tsconfig.json')
   await build({root:dir,configFile:false,logLevel:'error'})
   if (three) await render(dir)
   fs.rmSync(dir,{recursive:true,force:true,maxRetries:4})
-  console.log(three?'3D consumer and WebGL2 frame passed':'Base-only consumer passed')
+  console.log(three?'Avatarium actor loading and Cinemo split camera passes verified':'Base-only consumer passed')
 }

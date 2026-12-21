@@ -2,14 +2,11 @@ name: Maverick npm pair
 on:
   push:
     branches: [master]
-  workflow_dispatch:
-    inputs:
-      operation:
-        description: Prepare archives or request publication of both versions
-        type: choice
-        options: [verify, publish-both]
-        default: verify
-        required: true
+
+# Serialize from the push onward so a faster CI run cannot overtake a queued release.
+concurrency:
+  group: maverick-npm
+  queue: max
 
 permissions:
   contents: read
@@ -25,7 +22,6 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     outputs:
-      pending: ${{ steps.candidates.outputs.pending }}
       manifest: ${{ steps.checksum.outputs.manifest }}
     steps:
       - uses: actions/checkout@v4
@@ -34,6 +30,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Assign both release versions for this push
+        run: node tools/qa/npm-version.mjs
       - run: npm ci
       - run: npm ci --prefix examples/kungfu --ignore-scripts
       - run: npm ci --prefix packages/render3d --ignore-scripts
@@ -43,33 +41,22 @@ jobs:
       - run: npm run test:consumer --prefix packages/render3d
       - run: npm run audit:licenses
       - run: node tools/qa/sync-project-wizard-template.mjs --check
-      - id: candidates
-        env:
-          MAVERICK_NPM_PLAN: ${{ github.event_name }}
-        run: npm run verify:npm
+      - run: npm run verify:npm
       - id: checksum
         run: |
           echo "manifest=$(sha256sum .artifacts/npm/release.json | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
           cat .artifacts/npm/release.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
-          name: npm-${{ github.sha }}
+          name: npm-${{ github.run_id }}
           path: |
             .artifacts/npm/*.tgz
             .artifacts/npm/release.json
           if-no-files-found: error
+          overwrite: true
           retention-days: 14
 
   publish:
-    if: >-
-      github.ref == 'refs/heads/master' &&
-      github.repository == 'Morville-Studios/maverick' &&
-      needs.prepare.outputs.pending == 'true' &&
-      (github.event_name == 'push' ||
-       (github.event_name == 'workflow_dispatch' && inputs.operation == 'publish-both'))
-    concurrency:
-      group: maverick-npm
-      cancel-in-progress: false
     needs: prepare
     runs-on: ubuntu-latest
     timeout-minutes: 25
@@ -85,23 +72,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Reproduce the version pair from the same run
+        run: node tools/qa/npm-version.mjs --publish-check
       - uses: actions/download-artifact@v4
         with:
-          name: npm-${{ github.sha }}
+          name: npm-${{ github.run_id }}
           path: .artifacts/npm
-      - name: Reject superseded releases
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          if [[ "$(gh api "repos/$GITHUB_REPOSITORY/commits/master" --jq .sha)" != "$GITHUB_SHA" ]]; then
-            echo "::error::Master has moved. Review the latest run before approving a release."
-            exit 1
-          fi
-      - name: Check the reviewed pair and publish without rebuilding
+      - name: Check the tested pair and publish without rebuilding
         env:
           REPOSITORY_VISIBILITY: ${{ github.event.repository.visibility }}
           MANIFEST: ${{ needs.prepare.outputs.manifest }}
-          MAVERICK_RELEASE: ${{ inputs.operation }}
         run: |
           echo "$MANIFEST  .artifacts/npm/release.json" | sha256sum --check
           npm --version

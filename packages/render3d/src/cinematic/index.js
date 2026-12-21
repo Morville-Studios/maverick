@@ -1,0 +1,11 @@
+export {frameSeconds, validateViews} from './views.js'
+export * from './finishing.js'
+export {passes, captureRange, playback, shutterSamples, accumulate} from './capture.js'
+import {surfaces} from '../passes.js'
+import {createCameraBank as bind} from './views.js'
+
+export function createCameraBank(viewport) {
+  const renderer = surfaces.get(viewport)
+  if (!renderer) throw Error('Expected a live Maverick viewport')
+  return bind(viewport,renderer)
+}

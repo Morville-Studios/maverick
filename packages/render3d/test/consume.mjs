@@ -13,6 +13,8 @@ const [tar]=JSON.parse(run([npm,'pack','--json','--pack-destination',temp]))
 const example=readFileSync('README.md','utf8').replaceAll('\r\n','\n').split('```ts\n')[1].split('```')[0]
 writeFileSync(resolve(temp,'package.json'),'{"private":true,"type":"module"}')
 writeFileSync(resolve(temp,'example.ts'),example)
+const cinema=readFileSync('README.md','utf8').replaceAll('\r\n','\n').split('## Cinematic views and capture')[1].split('```ts\n')[1].split('```')[0]
+writeFileSync(resolve(temp,'cinema.ts'),cinema)
 writeFileSync(resolve(temp,'mounted.ts'),`
 import {prepareGLB, prepareFrame, createNative2D, mountViewport, type ScreenPass, type MountedViewport3D} from '@morvillestudios/maverick-render3d'
 const view: MountedViewport3D = mountViewport(document.body, {studio: true})
@@ -30,7 +32,7 @@ native.flush({vignette:.3, glow:.1, tint:"#fff"})
 native.dispose()
 `)
 run([npm,'install','--no-audit','--no-fund','--ignore-scripts','./'+tar.filename],temp)
-run([resolve('node_modules/typescript/bin/tsc'),'--strict','--noEmit','--target','es2022','--module','nodenext','example.ts','mounted.ts'],temp)
+run([resolve('node_modules/typescript/bin/tsc'),'--strict','--noEmit','--target','es2022','--module','nodenext','example.ts','mounted.ts','cinema.ts'],temp)
 const deps=JSON.parse(run([npm,'ls','--json','--all'],temp))
 assert.deepEqual(Object.keys(deps.dependencies['@morvillestudios/maverick-render3d'].dependencies),['three'])
 run(['--input-type=module','-e',"import {createViewport,mountViewport} from '@morvillestudios/maverick-render3d';if(typeof createViewport!=='function'||typeof mountViewport!=='function')throw Error()"],temp)

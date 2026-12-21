@@ -4,6 +4,9 @@ Use Node 22.12 or later and the repository root. The private examples pin [Maver
 
 ```sh
 npm ci
+npm ci --prefix packages/render3d --ignore-scripts
+npm run build
+npm run build --prefix packages/render3d
 npm ci --prefix examples/spatial --ignore-scripts
 npm --prefix examples/spatial run build:town
 npm run dev
@@ -40,7 +43,7 @@ The Windows x64 wrapper requires Go to build and Edge on the target. Choose circ
 
 ## Integration boundary
 
-The examples use one pinned viewport. The private Vite bridge redirects its Three import so the host can present additional views on the same context. Non-XR builds substitute an inactive manager. Recheck these version-specific hooks when upgrading. Neither hook changes the published SDK.
+The current lock predates the new entry points. While it pins alpha.8, builds select the built candidate package exports for both SDKs. After updating the lock to the published pair the resolver uses the installed exports. Cinema uses /cinematic and Town uses /xr. Non-XR builds substitute an inactive manager.
 
 The camera bank accepts a stable frame object and normalized camera rectangles. Treat a frame as immutable and replace it on a time or scene change. Reordering views, cutting or changing the look reuses the same evaluated scene. The host fixture owns the 24 fps clock, shot suggestion, override, split layout and seek. The suggested cut is scripted. The [Cinemo adapter](cinemo/README.md) connects the actual host and keeps AI direction in Cinemo.
 

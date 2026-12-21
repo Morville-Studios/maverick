@@ -33,6 +33,6 @@ For an existing indexed project, use a current `maverick-project` service from t
 
 ## Managed loading
 
-Generated projects detect the managed launch API. The published 0.8.2 SDK uses its original synchronous startup until a compatible SDK is installed. To verify managed loading before publication, run npm run build and npm pack --ignore-scripts from the Maverick repository root. From the generated project run npm install --no-save --package-lock=false /absolute/path/to/the-generated.tgz, then npm run build and npm run preview. Use the tarball path printed by npm pack. Avoid committing local paths. Pin the compatible published SDK when available.
+Generated projects pin the managed loading release (0.9.0 baseline) and, for Three.js, the renderer with GLB preparation (0.1.0-alpha.9 baseline). Use the exact tarballs from the same release for local rehearsals before those versions are published.
 
 The generated loading plan assigns unlisted media to the shared launch batch. Project loading settings can assign required and optional media to scenes, change the colors and caption, and select a sprite sheet as a custom logo. Save and regenerate before testing a full launch. Use game.Scenes.loadTo(id, game) in authored transitions for scenes with declared prerequisites.

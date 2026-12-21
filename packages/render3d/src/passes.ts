@@ -7,6 +7,17 @@ import {
 } from 'three'
 import type { Frame3D, ScreenItem, ScreenPass } from './scene.js'
 
+// One bank per viewport. Only the world pass is redirected, never HUD or offscreen draws.
+type WorldRenderer = WebGLRenderer & {
+  releaseBank?:(dispose:boolean)=>void
+  present?:(scene:Scene,camera:Camera,draw:(lens?:Camera,content?:Scene)=>void)=>void
+}
+export const surfaces = new WeakMap<object, WorldRenderer>()
+function drawWorld(renderer:WorldRenderer, scene:Scene, camera:Camera) {
+  if (renderer.present) renderer.present(scene,camera,(lens=camera,content=scene)=>renderer.render(content,lens))
+  else renderer.render(scene,camera)
+}
+
 type ImageSource = NonNullable<ScreenItem['image']>
 type Screen = NonNullable<Frame3D['screens']>[number]
 
@@ -296,7 +307,7 @@ export class ScreenPasses {
     const renderer = this.renderer
     if (!frame.overlays?.length && !frame.screens?.length) {
       this.dispose()
-      renderer.render(scene,camera)
+      drawWorld(renderer,scene,camera)
       return
     }
     const autoClear = renderer.autoClear
@@ -315,7 +326,7 @@ export class ScreenPasses {
           this.targets.delete(id)
         }
       }
-      renderer.render(scene,camera)
+      drawWorld(renderer,scene,camera)
       renderer.autoClear = false
       if (frame.overlays?.length) renderer.clearDepth()
       for (const pass of frame.overlays ?? []) {

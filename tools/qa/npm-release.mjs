@@ -39,7 +39,7 @@ export function verify(revision) {
   return manifest.packages
 }
 
-export async function missing(packages, findVersion = lookup, { skipPublishedPair = false } = {}) {
+export async function missing(packages, findVersion = lookup) {
   const pending = []
   const conflicts = []
   for (const pkg of packages) {
@@ -47,9 +47,6 @@ export async function missing(packages, findVersion = lookup, { skipPublishedPai
     if (!existing) pending.push(pkg)
     else if (existing.dist.integrity !== pkg.integrity) conflicts.push(pkg.name+'@'+pkg.version)
   }
-  // A normal development push can change files before the next version bump.
-  // As soon as either package needs publishing, require the entire pair to match.
-  if (skipPublishedPair && pending.length === 0) return []
   assert.equal(conflicts.length, 0, 'Immutable version differs: '+conflicts.join(', ')+'. Bump the version before publishing changed files.')
   return pending
 }
@@ -63,14 +60,21 @@ async function lookup({name,version}) {
 
 // npm can acknowledge a signed upload before its install metadata is visible.
 // Poll the same package index used for installs. Never retry the upload here.
-async function installMetadata({name,version}) {
+async function installMetadata({name,version,tag,integrity}) {
   const response = await fetch(registry+name.replace('/','%2f'), {
     headers:{accept:'application/vnd.npm.install-v1+json','cache-control':'no-cache'},
     signal:AbortSignal.timeout(20000)
   })
   if (response.status === 404) return null
   if (!response.ok) throw Error('npm install metadata lookup failed: '+response.status)
-  return (await response.json()).versions[version]
+  return taggedVersion(await response.json(),{version,tag,integrity})
+}
+
+export function taggedVersion(index,{version,tag,integrity}) {
+  const entry=index.versions[version]
+  // A stale tag can propagate after the version. Never mask conflicting bytes.
+  if(entry?.dist.integrity===integrity && index['dist-tags'][tag]!==version)return null
+  return entry
 }
 
 export async function waitForRegistry(packages, {
@@ -91,15 +95,16 @@ export async function waitForRegistry(packages, {
 export function assertReleaseEvent(env) {
   assert.equal(env.GITHUB_REF,'refs/heads/master')
   assert.equal(env.GITHUB_REPOSITORY,'Morville-Studios/maverick')
-  assert.ok(env.GITHUB_EVENT_NAME === 'push' ||
-    (env.GITHUB_EVENT_NAME === 'workflow_dispatch' && env.MAVERICK_RELEASE === 'publish-both'),
-    'Expected a master push or explicit publish-both dispatch')
+  assert.equal(env.GITHUB_EVENT_NAME,'push')
 }
 
-if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
+if (process.argv[1] && import.meta.url===pathToFileURL(fs.realpathSync.native(process.argv[1])).href) {
   const packages = verify(process.env.GITHUB_SHA)
   assertReleaseEvent(process.env)
   const pending = await missing(packages)
+  console.log('Uploads required:', pending.length, 'Already present with matching integrity:', packages.length-pending.length)
+  if(process.env.GITHUB_RUN_ATTEMPT==='1')
+    assert.equal(pending.length,packages.length,'Fresh push must allocate two unpublished versions')
   const cwd = fs.mkdtempSync(path.join(os.tmpdir(),'npm-registry-'))
   const npm = (...args) => execFileSync('npm',[...args,'--ignore-scripts','--registry='+registry],{cwd,stdio:'inherit'})
   for (const pkg of pending) {
@@ -107,8 +112,12 @@ if (process.argv[1] && import.meta.url===pathToFileURL(process.argv[1]).href) {
   }
   await waitForRegistry(packages)
   fs.writeFileSync(path.join(cwd,'package.json'),'{"private":true,"type":"module"}')
-  npm('install','--prefer-online','--no-audit','--no-fund','--save-dev','--save-exact',...packages.map(p=>p.name+'@'+p.version))
+  npm('install','--cache='+path.join(cwd,'cache'),'--prefer-online','--no-audit','--no-fund','--save-dev','--save-exact',...packages.map(p=>p.name+'@'+p.version))
   fs.copyFileSync(path.join(destination,'release.json'),path.join(cwd,'release.json'))
   fs.copyFileSync('tools/qa/check-npm-consumer.mjs',path.join(cwd,'check-npm-consumer.mjs'))
   execFileSync(process.execPath,['check-npm-consumer.mjs'],{cwd,stdio:'inherit'})
+  if(process.env.GITHUB_STEP_SUMMARY) {
+    for(const pkg of packages)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
+      'Verified registry install of '+pkg.name+'@'+pkg.version+' ('+pkg.tag+') '+pkg.integrity+'\n\n')
+  }
 }

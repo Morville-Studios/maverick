@@ -27,7 +27,18 @@ for (const {name,version,integrity} of release.packages) {
   assert.equal(read(path.join(key,'package.json')).version,version)
   console.log('Verified',name,version,integrity,entry)
 }
-const {Game} = await import(names[0])
-const {mountViewport} = await import(names[1])
-assert.equal(typeof Game,'function')
-assert.equal(typeof mountViewport,'function')
+const base = await import(names[0])
+const dist = await import(names[0]+'/dist')
+const renderer = await import(names[1])
+const cinema = await import(names[1]+'/cinematic')
+const xr = await import(names[1]+'/xr')
+for (const entry of [base,dist]) {
+  assert.equal(typeof entry.Game.prototype.launch,'function')
+  assert.equal(typeof entry.LoadingSession,'function')
+}
+for(const api of ['mountViewport','createViewport','prepareFrame','prepareGLB','createNative2D'])
+  assert.equal(typeof renderer[api],'function',api)
+for(const api of ['createCameraBank','captureRange','playback','scopes','parseCube'])
+  assert.equal(typeof cinema[api],'function',api)
+assert.equal(typeof xr.createHeadset,'function')
+assert.equal(cinema.frameSeconds(12,{numerator:24,denominator:1}),.5)
