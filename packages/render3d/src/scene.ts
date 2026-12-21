@@ -27,6 +27,7 @@ export interface AssetInfo {
   readonly clips: readonly { name: string, duration: number }[]
   readonly materials: readonly string[]
   readonly joints: readonly string[]
+  readonly morphs?: readonly string[]
   readonly textures: number
 }
 
@@ -42,6 +43,10 @@ export interface Actor3D {
   rotation?: Vec3
   scale?: number
   colors?: Readonly<Record<string, number>>
+  /** Absolute named GLB weights, applied after the sampled clips. */
+  morphs?: Readonly<Record<string,number>>
+  /** Local additive joint angles in radians, reset between samples. */
+  jointOffsets?: Readonly<Record<string,Vec3>>
   showSkeleton?: boolean
   motion?: Motion
   blend?: Motion & { weight: number }
@@ -258,5 +263,12 @@ export function validateFrame(frame: Frame3D, textureLimit = Infinity): void {
       check(!!cursor, 'missing parent')
     }
     for (const id of path) resolved.add(id)
+  }
+}
+
+export class AssetError extends Error {
+  constructor(readonly assetId: string, reason: string, cause?: unknown) {
+    super('GLB ' + assetId + ': ' + reason, { cause })
+    this.name = 'AssetError'
   }
 }

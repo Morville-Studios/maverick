@@ -1,6 +1,6 @@
 # Shared asset physics and layered viewports
 
-**Proposed · owner-requested specification · 2026-12-20.** See [MAV-111](engineering/tasks/MAV-111.md) for implemented layers and remaining qualification. P1 is implemented in the [private contract package](../packages/physics-contract/README.md) under [ADR-0033](adr/0033-physics-contract-v1.md). Physics consumers remain proposed. Coordinates with [3D production](SPEC-3D-PRODUCTION.md), [MAV-110](engineering/tasks/MAV-110.md) and the [proposed character runtime](adr/0031-shared-character-runtime.md). No new API or file format is released by this document.
+**Proposed · owner-requested specification · 2026-12-20.** See [MAV-111](engineering/tasks/MAV-111.md) for implemented layers and remaining qualification. P1 ships in the 0.10.0 candidate under [ADR-0040](adr/0040-public-physics.md), with 2D and 3D runtime consumers. Coordinates with [3D production](SPEC-3D-PRODUCTION.md), [MAV-110](engineering/tasks/MAV-110.md) and the [proposed character runtime](adr/0031-shared-character-runtime.md). No new API or file format is released by this document.
 
 ## Outcome and evidence
 

@@ -128,7 +128,8 @@ if (options.inputPreset !== 'keyboard') {
   const inputSource = fs.readFileSync(path.join(__dirname, '../template/src/game/InputPreset.ts'), 'utf8');
   write('src/game/InputPreset.ts', inputSource.replace("= 'keyboard';", `= '${options.inputPreset}';`));
 }
-write('tools/editor/index.html', fs.readFileSync(path.join(targetDir, 'tools/editor/index.html'), 'utf8').replace('__MAVERICK_PROJECT_ID__', JSON.stringify(project.projectId)));
+write('tools/editor/index.html', fs.readFileSync(path.join(targetDir, 'tools/editor/index.html'), 'utf8').replace('__MAVERICK_PROJECT_ID__', JSON.stringify(project.projectId))
+  .replace('<!-- room-studio -->',options.renderer==='three'?'<a href="./room-studio.html">Room Studio</a>':'<!-- room-studio -->'));
 write('index.html', fs.readFileSync(path.join(targetDir, 'index.html'), 'utf8').replace(/mav028-build-20261129/g, path.basename(targetDir)));
 write('package.json', json({
   name: projectName,
@@ -147,9 +148,9 @@ write('package.json', json({
     preview: 'vite preview',
   },
   devDependencies: {
-    '@morvillestudios/maverick': '0.9.0',
+    '@morvillestudios/maverick': '0.10.0',
     typescript: '^5.0.4', vite: '^8.4.4',
-    ...(options.renderer === 'three' ? { '@morvillestudios/maverick-render3d': '0.1.0-alpha.9' } : {}),
+    ...(options.renderer === 'three' ? { '@morvillestudios/maverick-render3d': '0.1.0-alpha.10' } : {}),
   },
 }));
 write('maverick.project.json', json(project));

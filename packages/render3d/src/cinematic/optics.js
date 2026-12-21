@@ -10,6 +10,9 @@ uniform sampler2D image,depth;
 uniform vec2 clip,pixel;
 uniform float exposure,temperature,tint,contrast,saturation,focus,blur,bloom,contacts,vignette,grain,fog,rolloff,seed,outline;
 uniform vec3 cameraWorld;
+uniform float paintBands,inkAmount,inkWidth,brushAmount;
+uniform vec3 inkColor,shadowTint,rimColor;
+uniform float rim;
 #include <packing>
 precision highp sampler3D;
 uniform sampler3D cubeGrade;
@@ -41,6 +44,59 @@ vec3 scatter(vec2 coord,float z){
 float metres(vec2 uv){
  float d=texture2D(depth,uv).r;
  return clip.x*clip.y/(clip.y-d*(clip.y-clip.x));
+}
+// Panel-local, stationary streaks. Replaying the same pose never changes the paint.
+float pigment(vec2 p){
+ vec3 h=fract(p.xyx*vec3(.1031,.1030,.0973));
+ h+=dot(h,h.yzx+33.33);
+ return fract((h.x+h.y)*h.z);
+}
+float bristles(vec2 p){
+ vec2 cell=floor(p),t=smoothstep(vec2(0.),vec2(1.),fract(p));
+ return mix(mix(pigment(cell),pigment(cell+vec2(1.,0.)),t.x),
+            mix(pigment(cell+vec2(0.,1.)),pigment(cell+vec2(1.)),t.x),t.y)-.5;
+}
+vec3 paintAnime(vec3 rgb,vec2 uv,float z,vec3 original){
+ vec2 xy=uv/pixel;
+ vec2 stroke=mat2(.8,.6,-.6,.8)*xy;
+ float textureMark=0.;
+ if(brushAmount>0.){
+   stroke.y+=2.*sin(stroke.x*.035);
+   textureMark=brushAmount*(bristles(stroke/vec2(34.,2.))+.5*bristles(stroke/vec2(85.,11.)));
+ }
+ // Quantize brightness perceptually, keeping hue intact even for saturated reds.
+ float peak=max(max(rgb.r,rgb.g),rgb.b);
+ float lightness=sqrt(min(peak,1.));
+ float steps=paintBands-1.;
+ float band=clamp(lightness*steps+.5+textureMark*.36,0.,steps+.5);
+ float level=(floor(band)+smoothstep(.92,1.,fract(band)))/steps;
+ float value=mix(.12,1.,level);
+ vec3 paint=rgb/max(.04,peak)*value*value;
+ paint*=mix(shadowTint,vec3(1.),.48+.52*level);
+ paint*=1.+textureMark*.24;
+ // Trace the foreground side of the upper edge only, leaving darker ink outside.
+ if(rim>0.){
+   vec2 reach=pixel*(2.+inkWidth);
+   float farDepth=max(metres(uv+reach*vec2(.75,1.)),metres(uv+reach*vec2(-.75,1.)));
+   float mask=smoothstep(.035,.16,(farDepth-z)/max(.001,z));
+   paint=mix(paint,rimColor,rim*mask);
+ }
+ if(inkAmount>0.&&inkWidth>0.){
+   float line=0.;
+   vec2 reach=pixel*inkWidth*(1.+textureMark*.6);
+   // Relative depth catches silhouettes. Color boundaries also pick up drawn features.
+   for(int i=0;i<4;i++){
+     vec2 dir=i==0?vec2(1.,0.):i==1?vec2(-1.,0.):i==2?vec2(0.,1.):vec2(0.,-1.);
+     vec2 p=uv+reach*dir;
+     float other=metres(p);
+     float silhouette=smoothstep(.012,.06,abs(z-other)/max(.001,min(z,other)));
+     vec3 neighbor=texture2D(image,p).rgb;
+     float detail=smoothstep(.16,.6,length(original-neighbor)/(1.+length(original)));
+     line=max(line,max(silhouette,detail*.68));
+   }
+   paint=mix(paint,inkColor,line*inkAmount);
+ }
+ return paint;
 }
 void main(){
  vec2 offset=uv0-.5;
@@ -75,6 +131,7 @@ void main(){
  color=max(vec3(0.),(color-.18)*contrast+.18);
  vec3 high=max(vec3(0),color-.65);
  color=mix(color,min(color,vec3(.65))+.35*(1.-exp(-high/.35)),rolloff);
+ if(paintBands>0.&&source.a>0.)color=paintAnime(color,coord,z,source.rgb);
  if(lutMix>0.){
    vec3 uvw=(clamp((color-lutLo)/(lutHi-lutLo),0.,1.)*(lutSize-1.)+.5)/lutSize;
    color=mix(color,texture(cubeGrade,uvw).rgb,lutMix);
@@ -154,7 +211,8 @@ export function createOptics(renderer){
   const group=new T.Group()
   function apply(scene,lens,view,width,height,paint,draw){
     const s=view.settings??{}
-    if(!view.settings&&!view.lights&&!view.lut&&!view.environment&&!view.surfaces&&!view.flags)return paint()
+    const anime=view.look==='anime'
+    if(!anime&&!view.settings&&!view.lights&&!view.lut&&!view.environment&&!view.surfaces&&!view.flags)return paint()
     const old=renderer.getRenderTarget()
     try{
       const lights=view.lights??[
@@ -165,7 +223,7 @@ export function createOptics(renderer){
       ]
       lights.forEach((l,i)=>addLight(l,i,group))
       scene.add(group)
-      if(!view.settings&&!view.lut)return lighting.apply(scene,lens,view,paint)
+      if(!anime&&!view.settings&&!view.lut)return lighting.apply(scene,lens,view,paint)
       if(!buffer)allocate()
       buffer.setSize(width,height)
       renderer.setRenderTarget(buffer)
@@ -177,6 +235,10 @@ export function createOptics(renderer){
       const spot=group.children.find(o=>o.isSpotLight)
       const lut=view.lut
       const values={
+        rim:anime?s.rim??0:0,rimColor:new T.Color(anime?s.rimColor??0xffd994:0),
+        paintBands:anime?s.bands??4:0,inkAmount:anime?s.ink??.85:0,inkWidth:anime?s.inkWidth??1.5:0,
+        brushAmount:anime?s.brush??.35:0,inkColor:new T.Color(anime?s.inkColor??0x19152c:0),
+        shadowTint:new T.Color(anime?s.shadowTint??0x8785d9:0),
         cameraWorld:lens.position,toWorld:new T.Matrix4().multiplyMatrices(lens.matrixWorld,lens.projectionMatrixInverse),
         lightPos:spot?.position??new T.Vector3(),lightTint:spot?.color.clone().multiplyScalar(spot.intensity)??new T.Color(0),
         lightDir:spot?spot.target.position.clone().sub(spot.position).normalize():new T.Vector3(0,-1,0),

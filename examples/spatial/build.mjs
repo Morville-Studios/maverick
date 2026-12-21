@@ -7,11 +7,17 @@ export const output = path.resolve(dir,'../../.artifacts/spatial')
 function installed() {
   const json=p=>JSON.parse(fs.readFileSync(path.join(dir,p),'utf8'))
   const lock=json('package-lock.json').packages
+  const actual=json('node_modules/.package-lock.json').packages
   for(const [id,pin] of Object.entries(json('package.json').devDependencies)){
     const key='node_modules/'+id, entry=lock[key]
     const folder=path.join(dir,key)
-    if(!entry?.resolved?.startsWith('https://registry.npmjs.org/') || !entry.integrity ||
-       entry.version!==pin || json(key+'/package.json').version!==pin ||
+    const source=actual[key]
+    const packed=id.startsWith('@morvillestudios/') && source?.resolved?.startsWith('file:')
+    const expected=packed?json('../../.artifacts/npm/release.json').packages.find(pkg=>pkg.name===id):entry
+    if(!expected?.integrity || source?.integrity!==expected.integrity ||
+       (!packed && (!entry.resolved?.startsWith('https://registry.npmjs.org/') || entry.version!==pin)) ||
+       (packed && source.resolved!=='file:../../.artifacts/npm/'+expected.filename) ||
+       json(key+'/package.json').version!==expected.version ||
        !fs.realpathSync(fileURLToPath(import.meta.resolve(id))).startsWith(folder+path.sep))
       throw Error('Expected an isolated npm installation for '+id+'@'+pin)
   }
@@ -27,33 +33,21 @@ export async function bundle(name = 'town') {
       name:'viewport-surface',
       enforce:'pre',
       resolveId(id, importer) {
-        if(id==='/graphics.js')return normalizePath(path.join(dir,'graphics.js'))
         if(!xr && id.endsWith('/webxr/WebXRManager.js')) return normalizePath(path.join(dir,'flat-manager.js'))
         if(id==='three')return normalizePath(path.join(dir,'node_modules/three/src/Three.js'))
         if(id.startsWith('three/'))return normalizePath(fileURLToPath(import.meta.resolve(id)))
-        if(id.startsWith('@morvillestudios/')){
-          // Until the spatial lock contains the new pair, resolve the public
-          // exports from the built candidates. Never redirect source modules.
-          const current=JSON.parse(fs.readFileSync(path.join(dir,'package.json'),'utf8')).devDependencies
-          if(current['@morvillestudios/maverick-render3d']!=='0.1.0-alpha.8')
-            return normalizePath(fileURLToPath(import.meta.resolve(id)))
-          const [,name,entry]=id.split('/')
-          const root=path.resolve(dir,'../..',name==='maverick'?'.':'packages/render3d')
-          const pkg=JSON.parse(fs.readFileSync(path.join(root,'package.json'),'utf8'))
-          const target=pkg.exports[entry?'./'+entry:'.'].import
-          return normalizePath(path.resolve(root,target.default??target))
-        }
+        if(id.startsWith('@morvillestudios/'))return normalizePath(fileURLToPath(import.meta.resolve(id)))
       }
     }],
     build:{outDir,emptyOutDir:true,target:'es2022',chunkSizeWarningLimit:1000}
   })
   for(const id of ['rowan','amara']) {
     const asset = id+'.glb'
-    const src = path.resolve(dir,'../../tools/benchmarks/3d-0/data',asset)
-    if(!fs.existsSync(src)) throw Error('Generate the Office Avatarium fixtures first: '+src)
+    const src = path.resolve(dir,'../../docs/tutorial/office',asset)
+    if(!fs.existsSync(src)) throw Error('Missing bundled Office model: '+src)
     fs.copyFileSync(src,path.join(outDir,asset))
   }
-  fs.writeFileSync(path.join(outDir,'LICENSE.txt'),['three','@morvillestudios/maverick-render3d',...(name==='office'?['@morvillestudios/maverick']:[])]
+  fs.writeFileSync(path.join(outDir,'LICENSE.txt'),['three','@morvillestudios/maverick-render3d','@morvillestudios/maverick']
     .map(p=>fs.readFileSync(path.join(dir,'node_modules',p,'LICENSE'),'utf8')).join('\n'))
   const modules=result.output.filter(o=>o.type==='chunk').flatMap(o=>Object.entries(o.modules)
     .filter(([,m])=>m.renderedLength).map(([id])=>normalizePath(path.relative(dir,id))))

@@ -4,11 +4,11 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {pathToFileURL} from 'node:url'
 
-// Run 9 was the last workflow before automatic releases. A new push gets a
+// Run 10 was the last workflow before the 0.10.0 baseline. A new push gets a
 // distinct run number even for the same tree. Reruns retain the original number.
 export function releaseDistance(runNumber) {
   assert.match(runNumber ?? '',/^[1-9]\d*$/,'Expected a GitHub workflow run number')
-  const distance=Number(runNumber)-10
+  const distance=Number(runNumber)-11
   assert.ok(Number.isSafeInteger(distance) && distance>=0,'Invalid release sequence')
   return distance
 }

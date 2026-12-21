@@ -4,7 +4,7 @@ const root = document.getElementById('game-root');
 if (root) {
   const game = new MyGame();
   if ('launch' in game) {
-    game.mount(root, { deferStart: true } as Parameters<MyGame['mount']>[1]);
+    game.mount(root, { deferStart: true, shell: { title: document.title } } as Parameters<MyGame['mount']>[1]);
     void game.launchProject().ready.catch(error => console.error('Project loading', error));
   } else {
     // Compatibility with the previously published SDK.

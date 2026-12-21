@@ -22,7 +22,7 @@ jobs:
       - run: npm ci
       - run: npm ci --prefix examples/kungfu
       - run: npm ci --prefix examples/spatial --ignore-scripts
-      - run: node --test examples/spatial/town/model.test.js examples/spatial/town/xr.test.js examples/spatial/audit.test.mjs
+      - run: node --test examples/spatial/town/model.test.js examples/spatial/audit.test.mjs
       - run: npm run typecheck
       - run: npm test
       - run: npm test --prefix packages/physics-contract
@@ -81,10 +81,13 @@ jobs:
       - run: npm test --prefix packages/render3d
       - run: npm run test:consumer --prefix packages/render3d
       - name: Document actor fixture coverage
-        run: echo 'Actor and office browser checks require locally generated Avatarium fixtures and are not covered by this job.'
+        run: echo 'Actor and Office browser checks use the included models and run separately from this job.'
       - run: npm ci --ignore-scripts
       # PRs can change package contents before a release version is assigned.
       - run: npm run verify:npm -- --local-only
+      - run: npm ci --prefix examples/spatial --ignore-scripts
+      - run: npm --prefix examples/spatial run install:candidates
+      - run: node --test examples/spatial/town/xr.test.js
   dependency-review:
     runs-on: ubuntu-latest
     steps:

@@ -1,10 +1,10 @@
-/** Shares one scene update breakpoint between Code Studio and hosted Play. */
+/** Shares one scene hook breakpoint between Code Studio and hosted Play. */
 export function openBreakpointState(projectId, onChange) {
   const key = `maverick:breakpoint:${projectId}`;
   const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(key) : null;
   let value = '';
   try { value = localStorage.getItem(key) ?? ''; } catch { /* In-memory state remains usable. */ }
-  const valid = id => id === '' || /^[a-z][a-z0-9-]*$/.test(id);
+  const valid = id => typeof id === 'string' && (id === '' || /^[a-z][a-z0-9-]*(?::draw)?$/.test(id));
   if (!valid(value)) value = '';
   if (channel) channel.onmessage = event => { if (valid(event.data)) { value = event.data; onChange(value); } };
   return { get value() { return value; }, set(next) {

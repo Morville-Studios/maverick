@@ -3,11 +3,12 @@
   "private": true,
   "type": "module",
   "devDependencies": {
-    "@morvillestudios/maverick": "0.8.2",
-    "@morvillestudios/maverick-render3d": "0.1.0-alpha.8",
+    "@morvillestudios/maverick": "0.9.0",
+    "@morvillestudios/maverick-render3d": "0.1.0-alpha.9",
     "three": "0.180.0"
   },
   "scripts": {
+    "install:candidates": "cd ../.. && node examples/spatial/install-candidates.mjs",
     "build:town": "cd ../.. && node examples/spatial/build.mjs",
     "preview:town": "cd ../.. && node examples/spatial/preview.mjs",
     "test:town": "cd ../.. && node --test examples/spatial/town/model.test.js examples/spatial/town/xr.test.js && node examples/spatial/browser.mjs --stereo",

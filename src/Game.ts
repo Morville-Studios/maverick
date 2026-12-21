@@ -7,6 +7,7 @@ import { GameElementManager } from './GameElementManager';
 import { GameFontManager } from './GameFontManager';
 import { SoundMixer } from './SoundMixer';
 import { GameLog, GameLogLevels } from './GameLog';
+import { mountGameShell, GameShell, GameShellOptions } from './GameShell';
 import { InputManager } from './InputManager';
 import { SceneManager } from './SceneManager';
 import { TimerManager, TweenManager } from './TimersAndTweens';
@@ -74,6 +75,8 @@ export interface GameConfig {
 
 /** Options when mounting a `Game` into a container element. */
 export interface MountOptions {
+  /** Add the Maverick window and in-game options to a container mount. */
+  shell?: boolean | Omit<GameShellOptions,'aspectRatio'|'volumes'>;
   deferStart?: boolean;
   /** Custom `id` prefix for a newly created `<canvas>` element. */
   id?: string;
@@ -119,6 +122,9 @@ export abstract class Game {
   private _resetFrameTime = false;
   private _mountedCanvas: HTMLCanvasElement | null;
   private _ownsCanvas: boolean;
+  private shell?: GameShell;
+  private optionsOpen = false;
+  get Shell() { return this.shell; }
   private _cleanupListeners: Array<() => void>;
   private _cleanupVisibility: (() => void) | null;
   private _pressedKeys: Set<string>;
@@ -201,6 +207,7 @@ export abstract class Game {
 
     let canvas: HTMLCanvasElement;
     if (typeof HTMLCanvasElement !== 'undefined' && target instanceof HTMLCanvasElement) {
+      if (options.shell) throw Error('Mount the game shell in a container element.');
       canvas = target;
       this._ownsCanvas = false;
     } else {
@@ -215,13 +222,53 @@ export abstract class Game {
       canvas.style.width = '100%';
       canvas.style.height = '100%';
       canvas.tabIndex = 0;
-      target.appendChild(canvas);
+      if (options.shell) {
+        const opts = options.shell === true ? {} : options.shell;
+        const {width = 360, height = 270} = this._viewport.Config;
+        const volumes = { master: this.Sounds.getBusVolume('master'), music: this.Sounds.getBusVolume('music'), sfx: this.Sounds.getBusVolume('sfx') };
+        this.shell = mountGameShell(target, {
+          ...opts,
+          title: opts.title ?? this._config.name,
+          aspectRatio: width / height,
+          volumes,
+          onSettings: settings => {
+            for (const bus of ['master','music','sfx'] as const) {
+              if (volumes[bus] !== settings[bus]) this.Sounds.setBusVolume(bus, volumes[bus] = settings[bus]);
+            }
+            const previousRatio = this.Viewport.DevicePixelRatio;
+            this.Viewport.setRenderScale(settings.renderScale);
+            opts.onSettings?.(settings);
+            // Resizing clears the backing store. Repaint even when paused without advancing the game.
+            if (this._mountedCanvas === canvas && this._isRunning && !this.IsLoading &&
+                previousRatio !== this.Viewport.DevicePixelRatio) {
+              const fps = this.Viewport.Config.fps || 60;
+              this.drawFrame(0, { frameCurrent: (this._frameCounter % fps) + 1, frameMax: fps, fps: this._measuredFps || fps });
+            }
+          },
+          onMenuChange: open => {
+            this.optionsOpen = open;
+            this._pressedKeys.clear();
+            this._input.clearAll();
+            this.clearCaptured?.();
+            this._resetFrameTime = true;
+            opts.onMenuChange?.(open);
+          }
+        });
+        const surface = this.shell.surface;
+        this._cleanupListeners.push(this.Viewport.onResize(({width,height}) => () => {
+          surface.style.setProperty('--maverick-aspect', String(width / height));
+        }));
+        const splash = target.querySelector('[data-maverick-loading]');
+        if (splash) this.shell.surface.appendChild(splash);
+      }
+      (this.shell?.surface ?? target).appendChild(canvas);
       this._ownsCanvas = true;
     }
 
     this._mountedCanvas = canvas;
     try {
       this._viewport.attachCanvas(canvas);
+      if (this.shell) this.Viewport.setRenderScale(this.shell.settings.renderScale);
       this.bindCanvasEvents(canvas);
       if (this.detached && this.managed) {
         this.detached = false;
@@ -263,6 +310,9 @@ export abstract class Game {
     }
     this._mountedCanvas = null;
     this._ownsCanvas = false;
+    const shell = this.shell;
+    this.shell = undefined;
+    shell?.dispose();
   }
 
   private managed?: LoadingSession
@@ -480,7 +530,7 @@ export abstract class Game {
    * @returns Number of fixed simulation substeps executed.
    */
   step(deltaSeconds: number): number {
-    if (this._isPaused || this.IsLoading || this.detached) {
+    if (this.optionsOpen || this._isPaused || this.IsLoading || this.detached) {
       return 0;
     }
     const runGeneration = this._loopGeneration;
@@ -539,7 +589,12 @@ export abstract class Game {
       return steps;
     }
 
-    this.onDraw(clampedDelta, perf);
+    this.drawFrame(clampedDelta, perf);
+    return steps;
+  }
+
+  private drawFrame(deltaSeconds: number, perf: SystemPerformance) {
+    this.onDraw(deltaSeconds, perf);
 
     if ((this._viewport.ActiveRenderer !== 'external' || this._viewport.Config.present2D || this._viewport.NativeSurface) && this._viewport.Config.showPerfStats && this._viewport.Canvas) {
       this._viewport.drawText(
@@ -554,8 +609,6 @@ export abstract class Game {
     }
 
     this._viewport.flush();
-
-    return steps;
   }
 
   /** Advance one requested interval while paused, then remain paused. */
@@ -1066,7 +1119,7 @@ export abstract class Game {
   }
 
   private isStepInterrupted(generation: number): boolean {
-    return this.IsLoading || this._isPaused || !this._isRunning || generation !== this._loopGeneration;
+    return this.optionsOpen || this.IsLoading || this._isPaused || !this._isRunning || generation !== this._loopGeneration;
   }
 
   /** Optional hook invoked when the canvas is clicked. */

@@ -1,6 +1,6 @@
-import { graphics } from '/graphics.js';
-let quality={scale:1,shadows:true}, removeMenu;
-import { Game, Scene, LoadingSession } from '/engine.js';
+import { Wearable3D, swapWardrobe3D } from '@morvillestudios/maverick-render3d/production';
+import { createCameraBank } from '@morvillestudios/maverick-render3d/cinematic';
+import { Game, Scene, LoadingSession, mountGameShell } from '/engine.js';
 import { prepareGLB, prepareFrame, createViewport } from '@morvillestudios/maverick-render3d';
 import { createOffice, DESKS, updateOffice } from '/office-simulation.mjs';
 
@@ -9,7 +9,7 @@ const hud = document.getElementById('hud');
 const status = document.getElementById('status');
 const held = new Set();
 const world = createOffice();
-let viewport;
+let viewport, bank;
 let game, observer;
 const controls = new AbortController();
 const listen = (target,type,callback,options={}) => target.addEventListener(type,callback,{...options,signal:controls.signal});
@@ -20,12 +20,12 @@ function box(id, position, scale, color, extras = {}) {
   return { id, shape: 'box', position, scale, color, roughness: 0.75, ...extras };
 }
 const room = [
-  box('floor', [0, -0.09, 0], [13.2, 0.18, 9.1], 0x899aa5, { receiveShadow: true }),
-  box('back-wall', [0, 1.65, -4.55], [13.2, 3.3, 0.16], 0xe1e5e2),
-  box('left-wall', [-6.6, 1.65, 0], [0.16, 3.3, 9.1], 0xcbd5d5),
-  box('right-wall', [6.6, 1.65, 0], [0.16, 3.3, 9.1], 0xcbd5d5),
-  box('window-left', [-3.6, 2.05, -4.43], [3.3, 1.55, 0.08], 0x79aac1, { metalness: .05 }),
-  box('window-right', [2.2, 2.05, -4.43], [3.3, 1.55, 0.08], 0x79aac1, { metalness: .05 }),
+  box('floor', [0, -0.09, 0], [13.2, 0.18, 9.1], 0x9586a4, { receiveShadow: true }),
+  box('back-wall', [0, 1.65, -4.55], [13.2, 3.3, 0.16], 0xffdfc2),
+  box('left-wall', [-6.6, 1.65, 0], [0.16, 3.3, 9.1], 0xe5b9be),
+  box('right-wall', [6.6, 1.65, 0], [0.16, 3.3, 9.1], 0xe5b9be),
+  box('window-left', [-3.6, 2.05, -4.43], [3.3, 1.55, 0.08], 0xff9888, { metalness: .05 }),
+  box('window-right', [2.2, 2.05, -4.43], [3.3, 1.55, 0.08], 0xff9888, { metalness: .05 }),
   box('window-frame-left', [-3.6, 2.05, -4.36], [0.07, 1.6, 0.08], 0xeaf4f2),
   box('window-frame-right', [2.2, 2.05, -4.36], [0.07, 1.6, 0.08], 0xeaf4f2),
   box('door', [5.1, 1.2, -4.42], [1.15, 2.4, 0.1], 0x796a58),
@@ -35,6 +35,22 @@ const room = [
   box('plant-pot', [5.75, 0.24, -3.7], [0.44, 0.48, 0.44], 0x987d68),
   { id: 'plant', shape: 'sphere', position: [5.75, 0.86, -3.7], scale: [0.9, 1.1, 0.9], color: 0x52835d },
 ];
+// Sunset through the windows. Keep the skyline behind the desk monitors.
+for (const [side, x] of [-3.6,2.2].entries()) {
+  const pane=(name,offset,y,z,w,h,color)=>room.push(
+    box('city-'+side+'-'+name,[x+offset,y,z],[w,h,.022],color,{castShadow:false}))
+  pane('sky',0,2.69,-4.375,3.3,.27,0xd07eb3)
+  pane('cloud',-.72,2.56,-4.35,1.43,.055,0xffcfad)
+  pane('cloud2',.94,2.41,-4.35,.84,.05,0xffe7b8)
+  for(let i=0;i<10;i++){
+    const height=.18+((i*3+side)%7)*.09
+    const offset=(i-4.5)*.33
+    pane(i,offset,1.275+height/2,-4.33,.33,height,i%2?0x6e6599:0x544c7b)
+    pane('lit'+i,offset,1.18+height,-4.31,.15,.058,0xffdf88)
+  }
+  pane('sill',0,1.25,-4.28,3.42,.085,0x70465d)
+  pane('divider',0,2.05,-4.27,.07,1.62,0x70465d)
+}
 for (const [index, desk] of DESKS.entries()) {
   const { x, z } = desk, id = `desk-${index}`;
   room.push(
@@ -46,28 +62,67 @@ for (const [index, desk] of DESKS.entries()) {
     box(`${id}-stand`, [x, .91, z - .27], [.08, .2, .08], 0x45545f),
     box(`${id}-keyboard`, [x, .86, z + .18], [.66, .04, .2], 0xdde3df),
     box(`${id}-phone`, [x + .67, .87, z + .04], [.22, .1, .26], 0x374451),
-    box(`${id}-chair-seat`, [x, .46, z + 1.02], [.55, .12, .55], 0x445969),
-    box(`${id}-chair-back`, [x, .8, z + 1.26], [.55, .65, .09], 0x445969),
+    box(`${id}-chair-seat`, [x, .46, z + 1.02], [.55, .12, .55], 0x337d85),
+    box(`${id}-chair-back`, [x, .8, z + 1.26], [.55, .65, .09], 0x337d85),
     box(`${id}-chair-base`, [x, .23, z + 1.02], [.09, .46, .09], 0x333e48),
   );
 }
 
+// The same actor and clip keep playing while its clothing and attachment change.
+const outfits = [
+  {name:'Coral scarf',top:0x2354a3,kind:'cloth',color:0xff4538,width:.19,height:1.45},
+  {name:'Braid',top:0x16c9ad,kind:'hair',color:0x412039,width:.105,height:1.72},
+  {name:'Amber',top:0xffb236}
+];
+let outfit=0, wearable, source;
+const wardrobe=document.getElementById('wardrobe');
+function pin(){
+  const {x,y,z,heading}=world.player;
+  return [x-.20*Math.sin(heading),y+outfits[outfit].height,z-.20*Math.cos(heading)];
+}
+function dress(index){
+  wearable?.dispose();
+  wearable=undefined;
+  outfit=index;
+  const {name,kind,color,width}=outfits[outfit];
+  if(kind){
+    const [x,y,z]=pin();
+    wearable=new Wearable3D({id:'player-accessory',kind,color,width,
+      points:Array.from({length:8},(_,i)=>[x+i*.045,y-i*.11,z])});
+  }
+  wardrobe.textContent='Outfit · '+name+' (V)';
+}
+function changeOutfit(){
+  if(flat||!game||game.Scenes.HasModal||game.IsPaused)return;
+  dress((outfit+1)%outfits.length);
+  hud.focus({preventScroll:true});
+}
+function advanceOutfit(){
+  if(!wearable)return;
+  const {x,y,z}=world.player;
+  const body={id:'torso',role:'solid',anchor:'spine',position:[x,y+.98,z],
+    rotation:[0,0,0,1],geometry:{kind:'capsule',height:1.3,radius:.235,axis:[0,1,0]},
+    group:1,accepts:1,authority:'inactive'};
+  wearable.step({pin:pin(),colliders:[body],wind:[6+Math.sin(world.time*3)*3,0,2]});
+}
+
 function actor(person, asset, id) {
-  const tops = { player: 0xd7a957, 'colleague-1': 0x637d9e, 'colleague-2': 0x9d6c70, 'colleague-3': 0x6d9277, 'colleague-4': 0x8d7a9e };
-  return { id, asset, position: [person.x, person.y ?? 0, person.z], rotation: [0, person.heading, 0],
+  const tops = { player: 0xffb236, 'colleague-1': 0x637d9e, 'colleague-2': 0x9d6c70, 'colleague-3': 0x6d9277, 'colleague-4': 0x8d7a9e };
+  const body = { id, asset, position: [person.x, person.y ?? 0, person.z], rotation: [0, person.heading, 0],
     colors: { top: tops[id] },
     ...(id === 'player' ? world.playerMotion : person.motion) };
+  return id==='player'&&source ? swapWardrobe3D(body,source,{...source,colors:{top:outfits[outfit].top}}) : body;
 }
 function frame() {
   const horizontal = Math.cos(camera.pitch) * camera.distance;
   return { camera: { kind: 'perspective', position: [Math.sin(camera.yaw) * horizontal, .35 + Math.sin(camera.pitch) * camera.distance, -.15 + Math.cos(camera.yaw) * horizontal], target: [0, .35, -.15], fov: .72 },
-    background: 0x202a36, ambient: 1, sun: { position: [3.3, 8, 4], intensity: 2, shadows: quality.shadows },
-    nodes: [...room, { id: 'player-marker', shape: 'sphere', position: [world.player.x, world.player.y + 2.05, world.player.z], scale: [.18, .18, .18], color: 0xffd26a, castShadow: false }],
+    background: 0x47395d, ambient: 1.28, sun: { position: [3.3, 8, 4], intensity: 2, shadows: quality.shadows },
+    nodes: [...room, ...(wearable?.nodes()??[]), { id: 'player-marker', shape: 'sphere', position: [world.player.x, world.player.y + 2.05, world.player.z], scale: [.18, .18, .18], color: 0xffd26a, castShadow: false }],
     actors: [actor(world.player, 'rowan', 'player'), ...world.people.map(person => actor(person, person.asset, person.id))] };
 }
 function resize() {
   const rect = worldCanvas.getBoundingClientRect();
-  viewport.resize(rect.width, rect.height, Math.min(devicePixelRatio || 1, 2)*quality.scale);
+  viewport.resize(rect.width, rect.height, Math.min(devicePixelRatio || 1, 2)*quality.renderScale);
 }
 
 const message = 'Welcome to the office. Tap the gold square on the monitor to score.';
@@ -82,6 +137,7 @@ const speechEngine = window.speechSynthesis;
 function speak() {
   if (!speechEngine || state.muted || document.hidden) return;
   speech = new SpeechSynthesisUtterance(message);
+  speech.volume = quality.master * quality.sfx;
   speech.lang = 'en-US';
   speechEngine.speak(speech);
 }
@@ -139,10 +195,13 @@ class OfficeGame extends Game {
       const input=Object.fromEntries(['left','right','up','down'].map(a=>[a,held.has(a)||this.Input.isActionPressed(a)]));
       if (flat) world.time += dt;
       else updateOffice(world,dt,{...input,run:held.has('run'),jump:jumpQueued,cameraYaw:camera.yaw});
+      advanceOutfit();
       jumpQueued=false;
       state.target=5+Math.floor((world.time*35)%120);
     });
-    register('hud',null,()=>pass([rect(20,20,220,44,0x102431,.9),text(36,31,188,22,'Talk   /   Enter',0x99f7dc),
+    // Leave the fullscreen options button clear, including on narrow displays.
+    const talkX=()=>shell.fullscreen?350:20;
+    register('hud',null,()=>pass([rect(talkX(),20,220,44,0x102431,.9),text(talkX()+16,31,188,22,'Talk   /   Enter',0x99f7dc),
       rect(766,20,174,44,0x102431,.9),text(782,31,142,22,'Pause   /   Esc')]));
     const dialogue=register('dialogue',dt=>state.dialogue+=dt,portrait);
     dialogue.onEnter=()=>{state.dialogue=0;speak();};
@@ -162,7 +221,7 @@ class OfficeGame extends Game {
         const {x,y}=this.Viewport.clientToLogical(point.clientX,point.clientY);
         if(top==='hud'){
           if(y>=20&&y<=64&&x>=766&&x<=940) command='Escape';
-          else if(y>=20&&y<=64&&x>=20&&x<=240) command='Enter';
+          else if(y>=20&&y<=64&&x>=talkX()&&x<=talkX()+220) command='Enter';
           else {
             const hit=flat?{x:(x-320)/2,y:(y-240)/2}:viewport.pickScreen(x/960,y/640);
             if(hit&&hit.x>=state.target&&hit.x<state.target+30&&hit.y>=30&&hit.y<60) state.score++;
@@ -193,7 +252,11 @@ class OfficeGame extends Game {
     if(flat){
       const items=monitor().items.map(item=>({...item,x:320+item.x*2,y:240+item.y*2,width:item.width*2,height:item.height*2}));
       return viewport.render2D(pass([...items,...overlays.flatMap(layer=>layer.items)]),0x20354b);
-    }else return viewport.render({...frame(),screens:[monitor()],overlays});
+    }
+    const scene={...frame(),screens:[monitor()],overlays};
+    if(quality.shading==='realistic')return viewport.render(scene);
+    bank ??= createCameraBank(viewport);
+    return bank.render(scene,[{...scene.camera,id:'office',rect:[0,0,1,1],look:quality.shading}]);
   }
   onDisengaged() {
     this.Scenes.disposeLayers();
@@ -202,25 +265,54 @@ class OfficeGame extends Game {
   }
 }
 
-const loading = new LoadingSession({target:hud.parentElement});
+const host=hud.parentElement;
+let resume=false;
+const shell=mountGameShell(host,{
+  title:'Maverick Office',storageKey:flat?'office-flat':'office',aspectRatio:3/2,
+  shading:flat?undefined:'anime',brightness:100,shadows:true,
+  onSettings(settings){
+    quality=settings;
+    if(speech && !(settings.master * settings.sfx))stopVoice();
+    if(viewport)resize();
+    if(game)game.onDraw(0);
+  },
+  onMenuChange(open){
+    releaseControls();
+    if(open){
+      resume=!!game && !game.IsPaused;
+      if(resume)game.pause();
+      if(speech)speechEngine.pause();
+    }else{
+      if(resume && game?.IsPaused)game.pause();
+      resume=false;
+      if(speech && !document.hidden && game?.Scenes.LayerIds.at(-1)==='dialogue')speechEngine.resume();
+    }
+  }
+});
+let quality=shell.settings;
+shell.surface.append(hud,host.querySelector('[data-maverick-loading]'));
+const loading = new LoadingSession({target:shell.surface});
 const testing = new URLSearchParams(location.search).has('test');
 const phases = [];
 function cleanup() {
   loading.dispose();
   controls.abort();
   observer?.disconnect();
-  removeMenu?.();
+  resume=false;
+  stopVoice();
+  wearable?.dispose();
+  bank?.dispose();
+  shell.dispose();
   viewport?.dispose();
 }
 listen(window,'pagehide', () => game ? game.unmount() : cleanup(), {once:true});
 
 function launch() {
   try {
-    observer = new ResizeObserver(resize); observer.observe(worldCanvas);
+    observer = new ResizeObserver(()=>{resize();if(game?.IsPaused)game.onDraw(0);}); observer.observe(worldCanvas);
     game = new OfficeGame({ name: 'Maverick Office', autoResumeOnFocus: true, viewport: { renderer:'external', width: 960, height: 640, dpr: 1, bgColor: 'transparent', showFocusIndicator: false } });
     game.mount(hud);
-    removeMenu=graphics({canvas:hud,key:'office',settings:['scale','shadows','brightness'],
-      onChange(value){quality=value;resize();}});
+    if(host.querySelector('dialog[open]')){resume=true;game.pause();}
     status.textContent = flat ? 'Tap the gold square to score. Enter opens dialogue and Escape pauses.' : 'Click the office to focus. Move the character under the gold marker with WASD or arrows; hold Shift to run, press Space to jump. Scroll to zoom and drag with the right mouse button to rotate.';
     for (const button of document.querySelectorAll('[data-direction]')) {
       const direction = button.dataset.direction;
@@ -231,9 +323,14 @@ function launch() {
       listen(button,'keyup', event => { if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); release(); } });
       listen(button,'blur', release);
     }
+    if(!flat){
+      wardrobe.hidden=false;
+      listen(wardrobe,'click',changeOutfit);
+    }
     listen(hud,'keydown', event => {
       if (game.Scenes.HasModal||event.repeat) return;
       if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(event.key)) event.preventDefault();
+      if (event.code==='KeyV') changeOutfit();
       if (event.key === 'Shift') held.add('run');
       if (event.code === 'Space' && !event.repeat) jumpQueued = true;
     });
@@ -277,12 +374,17 @@ loading.run('boot',batch=>{
   viewport ??= createViewport(worldCanvas, {studio:true});
   status.textContent = 'Loading Avatarium characters...';
   for (const id of flat ? [] : ['rowan','amara']) {
-    batch.task(id,(signal,progress)=>prepareGLB(viewport,id,`./${id}.glb`,{
+    batch.task(id,async (signal,progress)=>{
+      const lease=await prepareGLB(viewport,id,`./${id}.glb`,{
       signal,progress,clips:id==='rowan'?['idle','walk','run','jump']:['idle','walk']
-    }),false,lease=>lease.release());
+      });
+      if(id==='rowan')source={binding:'office-player',info:lease.asset};
+      return lease;
+    },false,lease=>lease.release());
   }
 },async ()=>{
   resize();
+  if(!flat)dress(0);
   prepareFrame(viewport,flat ? pass(monitor().items) : {...frame(),screens:[monitor()]});
 }).ready.catch(error=>{
   if (!controls.signal.aborted) status.textContent=error.message;

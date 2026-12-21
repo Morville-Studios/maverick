@@ -3,6 +3,8 @@ export type SoundChannelStatus = 'playing' | 'ready' | 'paused';
 
 /** Single pooled `HTMLAudioElement` wrapper managed by `SoundMixer`. */
 export class SoundChannel {
+  /** @internal */
+  setVolume(value: number) { if (this.audio) this.audio.volume = Math.max(0, Math.min(1, value)); }
   private audio: HTMLAudioElement | null;
   private status: SoundChannelStatus;
 

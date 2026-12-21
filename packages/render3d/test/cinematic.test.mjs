@@ -7,6 +7,19 @@ import {frameSeconds,validateViews} from '@morvillestudios/maverick-render3d/cin
 import {parseCube,scopes,safeAreas} from '@morvillestudios/maverick-render3d/cinematic'
 import {projection} from '../dist/cinematic/optics.js'
 
+test('anime panels accept bounded paint controls and reject invalid values before drawing',()=>{
+  const panel={position:[0,0,2],target:[0,0,0],id:'art',fov:.7,rect:[0,0,1,1],look:'anime'}
+  validateViews([panel])
+  validateViews([{...panel,settings:{bands:2,ink:0,brush:1,inkWidth:5,inkColor:0,shadowTint:0xffffff}}])
+  for(const [key,value] of Object.entries({bands:3.2,ink:1.1,brush:NaN,inkWidth:-1,inkColor:-1,shadowTint:0x1000000})){
+    const settings={look:'anime',[key]:value}
+    assert.throws(()=>validateViews([{...panel,settings}]),new RegExp('Invalid anime '+key))
+    assert.throws(()=>validateViews([{...panel,look:undefined,settings}]),new RegExp('Invalid anime '+key))
+    validateViews([{...panel,look:'realistic',settings}])
+  }
+  for(const bands of [1,9])assert.throws(()=>validateViews([{...panel,settings:{bands}}]),/bands/)
+})
+
 test('sensor fit, roll and shifts reset across aspect ratios',()=>{
   const lens=new PerspectiveCamera()
   const view={position:[0,0,1],target:[0,0,0],fov:1}

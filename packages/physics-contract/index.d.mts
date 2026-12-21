@@ -56,6 +56,11 @@ type Descriptor<V> = {
   defaultProfile:string
 }
 type Immutable<T> = {readonly [K in keyof T]:Immutable<T[K]>}
+export const physicsSchemas: Immutable<Record<'descriptor'|'binding'|'reference', {
+  $id:string
+  $schema:string
+  [key:string]:unknown
+}>>
 export type PhysicsDescriptor = Immutable<
   | (Descriptor<Pair> & {dimension:'2d',units:'px',pixelsPerMetre?:number})
   | (Descriptor<Triple> & {dimension:'3d',units:'m'})

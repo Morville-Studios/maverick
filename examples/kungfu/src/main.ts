@@ -1,4 +1,3 @@
-import { graphics } from '../../spatial/graphics.js';
 import { KungFuGame } from './game/KungFuGame';
 
 const statusEl = document.getElementById('status');
@@ -11,9 +10,8 @@ const game = new KungFuGame((msg: string) => {
     await game.initialize();
     const root = document.getElementById('game-root');
     if (root) {
-      const canvas = game.mount(root);
+      const canvas = game.mount(root, { shell: { title: 'Kung Fu', filter: 'pixelated', brightness: 100, storageKey: 'kungfu' } });
       canvas.focus();
-      graphics({canvas, key:'kungfu', settings:['filter','brightness']});
     }
   } catch (error) {
     if (statusEl) {

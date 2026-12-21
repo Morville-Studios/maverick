@@ -1,5 +1,25 @@
 import type {Viewport3D} from '../index.js'
 
+export interface XRInputSource3D {
+  readonly hand?:unknown
+  readonly handedness?:string
+  readonly gamepad?:{readonly axes:readonly number[]}|null
+}
+
+/** Attach before start. Call update after each tracked frame and dispose before headset teardown. */
+export function attachXRInput<Group extends {visible:boolean}>(headset:{
+  getController(index:0|1):Group
+  getHand(index:0|1):Group
+}, options?:{
+  sources?:Map<Group,XRInputSource3D>
+  press?:(pointer:Group)=>void
+  up?:(pointer:Group)=>void
+  canSqueeze?:(pointer:Group)=>boolean
+  /** Positive for left and negative for right, once per stick deflection. */
+  turn?:(direction:1|-1)=>void
+  tracked?:(pointer:Group,hand:Group,source:XRInputSource3D,index:0|1)=>void
+}):{update():void;dispose():void}
+
 /** Supply a Three.js group. The host owns the session and frame clock. */
 export function createHeadset<Group extends {isGroup:boolean}>(
   viewport:Viewport3D, rig:Group,

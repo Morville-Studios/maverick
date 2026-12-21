@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1, "id": "overwrite", "modal": true, "referenceSize": { "width": 640, "height": 360 },
+  "nodes": [
+    { "id": "backdrop", "type": "panel", "color": "#27435a", "bounds": { "x": 170, "y": 110, "width": 300, "height": 140 }, "anchors": { "horizontal": "center", "vertical": "center" } },
+    { "id": "prompt", "type": "label", "text": "Replace save?", "bounds": { "x": 195, "y": 130, "width": 250, "height": 32 }, "anchors": { "horizontal": "center", "vertical": "center" } },
+    { "id": "cancel", "type": "button", "text": "Cancel", "command": "cancel", "bounds": { "x": 190, "y": 185, "width": 120, "height": 36 }, "anchors": { "horizontal": "center", "vertical": "center" } },
+    { "id": "replace", "type": "button", "text": "Replace", "command": "replace", "bounds": { "x": 330, "y": 185, "width": 120, "height": 36 }, "anchors": { "horizontal": "center", "vertical": "center" } }
+  ]
+}

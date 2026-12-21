@@ -57,7 +57,7 @@ export function square() {
     }
   }
   column(0,.27,0,2.25,.54,2.25,cream)
-  column(0,.55,0,2,.05,2,0x29bcc5)
+  column(0,.52,0,2,.03,2,0x29bcc5)
   column(0,.94,0,.34,.84,.34,cream)
   column(0,1.32,0,1.12,.15,1.12,cream)
   orb(root,0,1.63,0,.42,.52,.42,0x27b6c3)

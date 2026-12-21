@@ -13,12 +13,12 @@ input {accent-color:#86e3d5} input[type=range] {flex:1;min-width:120px}
 button {background:#91ebdb;color:#0e1521;border:none;border-radius:6px;padding:8px 16px;font-weight:bold}
 output {color:#a7c6df;font-variant-numeric:tabular-nums}p {line-height:1.55}
 section+section {margin-top:8px} select{padding:6px;background:#101b2c;color:inherit;border:1px solid #697d92;border-radius:4px}
-[hidden]{display:none}
+#hud[hidden],[hidden]{display:none}
 </style>
 <header><h1>Maverick / 3D viewport</h1><a id="switch"></a></header>
 <main><canvas id="world" aria-label="3D preview"></canvas><canvas id="hud" hidden></canvas></main>
 <section><button id="play">Pause</button><input id="time" aria-label="Frame" type="range" min="0" max="239" value="0">
-<label><input id="ortho" type="checkbox"> Orthographic</label>
+<label><input id="ortho" type="checkbox"> Orthographic (Realistic)</label>
 <label><input id="shadows" type="checkbox" checked> Shadows</label></section>
 <section>
 <label>Scene <select id="cast"><option value="">Drone</option><option value="both">Rowan &amp; Amara</option><option value="rowan">Rowan</option><option value="amara">Amara</option></select></label>
@@ -28,9 +28,11 @@ section+section {margin-top:8px} select{padding:6px;background:#101b2c;color:inh
 </section>
 <output id="loading" aria-live="polite"></output>
 <p id="description"></p><output id="stats"></output>
-<script type="importmap">{"imports":{"three/addons/":"/addons/","three":"/three.module.js","@morvillestudios/maverick-render3d":"/dist/index.js"}}</script>
+<script type="importmap">{"imports":{"three/addons/":"/addons/","three":"/three.module.js","@morvillestudios/maverick-render3d/cinematic":"/dist/cinematic/index.js","@morvillestudios/maverick-render3d":"/dist/index.js"}}</script>
 <script type="module">
 import {createViewport} from '@morvillestudios/maverick-render3d'
+import {mountGameShell} from '/game-shell.js'
+import {createCameraBank} from '@morvillestudios/maverick-render3d/cinematic'
 import {sceneAt} from './stage.js'
 const el=id=>document.getElementById(id)
 const options=new URLSearchParams(location.search)
@@ -51,7 +53,17 @@ el('switch').textContent=gameMode?'Open standalone preview':'Open game with 2D H
 el('description').textContent=gameMode?'Maverick owns the clock. The 2D canvas shows the current frame above the 3D scene.':'Standalone preview. Scrub a 24 fps timeline to sample any frame. The scene follows the host clock.'
 let seconds=5,playing=true,view,game,raf
 const world=el('world')
-function advance(dt){if(playing)seconds=(seconds+dt)%10}
+let menu=false, bank
+const host=world.parentElement
+const shell=mountGameShell(host,{title:'3D viewport',aspectRatio:16/9,shading:'realistic',brightness:100,
+  onSettings(settings){
+    const projection=el('ortho')
+    projection.disabled=settings.shading!=='realistic'
+    if(projection.disabled)projection.checked=false
+    if(view)resize()
+  },onMenuChange(open){menu=open}})
+shell.surface.append(world,el('hud'))
+function advance(dt){if(playing&&!menu)seconds=(seconds+dt)%10}
 const library=new Map(),libraryInfo=new Map()
 async function prepare(id){
   if(!library.has(id)){
@@ -117,11 +129,13 @@ function sample(t){
 function draw(){
   if(verification){verifyFrame?.();return}
   const frame=Math.floor(seconds*24)
-  const info=view.sample(frame/24,sample)
+  const data=sample(frame/24),look=shell.settings.shading
+  const shaded=look!=='realistic'&&data.camera.kind==='perspective'
+  const info=shaded?(bank??=createCameraBank(view)).render(data,[{...data.camera,id:'preview',rect:[0,0,1,1],look}]):view.render(data)
   el('time').value=frame
   el('stats').textContent='Frame '+frame+' / 239 · '+info.status+' · '+info.draws+' draws · '+info.triangles+' triangles'
 }
-function resize(){if(verification)return;view.resize(world.clientWidth,world.clientHeight,devicePixelRatio)}
+function resize(){if(verification)return;view.resize(world.clientWidth,world.clientHeight,devicePixelRatio*shell.settings.renderScale)}
 function setup(){view=createViewport(world,{studio:options.has('studio')});resize()}
 el('play').onclick=()=>{playing=!playing;el('play').textContent=playing?'Pause':'Play'}
 el('time').oninput=()=>{if(playing)el('play').click();seconds=Number(el('time').value)/24}
@@ -166,7 +180,7 @@ try {
   }
   const observer=new ResizeObserver(resize)
   observer.observe(world)
-  addEventListener('pagehide',()=>{observer.disconnect();cancelAnimationFrame(raf);game?.unmount();view.dispose()},{once:true})
+  addEventListener('pagehide',()=>{observer.disconnect();cancelAnimationFrame(raf);game?.unmount();bank?.dispose();view.dispose();shell.dispose()},{once:true})
   addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
 } catch(e){el('stats').textContent=e.message;view?.dispose()}
 </script>

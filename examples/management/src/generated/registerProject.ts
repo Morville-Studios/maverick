@@ -22,7 +22,8 @@ import uiData1 from "../content/ui/hud.ui.json";
 import uiData2 from "../content/ui/hud-compact.ui.json";
 import uiData3 from "../content/ui/inventory.ui.json";
 import uiData4 from "../content/ui/settings.ui.json";
-import uiData5 from "../content/ui/saves.ui.json";
+import uiData5 from "../content/ui/overwrite.ui.json";
+import uiData6 from "../content/ui/saves.ui.json";
 
 const ownedScenes = new WeakSet<Scene>();
 
@@ -58,7 +59,8 @@ export function getManagedUILayout(id: string): ManagedUILayoutData {
     case "hud-compact": return uiData2 as unknown as ManagedUILayoutData;
     case "inventory": return uiData3 as unknown as ManagedUILayoutData;
     case "settings": return uiData4 as unknown as ManagedUILayoutData;
-    case "saves": return uiData5 as unknown as ManagedUILayoutData;
+    case "overwrite": return uiData5 as unknown as ManagedUILayoutData;
+    case "saves": return uiData6 as unknown as ManagedUILayoutData;
     default: throw new Error(`Unknown managed UI layout: ${id}`);
   }
 }

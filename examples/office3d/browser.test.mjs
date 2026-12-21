@@ -10,18 +10,18 @@ import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = process.env.MAVERICK_ROOT ?? path.resolve(here, '../..');
 const renderer = process.env.OFFICE_RENDERER ?? path.join(repo, 'packages/render3d');
-const fixtures = process.env.OFFICE_FIXTURES ?? path.join(repo, 'tools/benchmarks/3d-0/data');
+const fixtures = process.env.OFFICE_FIXTURES ?? path.join(repo, 'docs/tutorial/office');
 const routes = new Map([
   ['/logo.png',path.join(repo,'docs/tutorial/logo.png')],
-  ['/graphics.js', path.join(repo,'examples/spatial/graphics.js')],
+  ...['index','views','optics','lighting','motion','finishing','capture'].map(name=>['/dist/cinematic/'+name+'.js',path.join(renderer,'dist/cinematic/'+name+'.js')]),
   ['/', path.join(here, 'index.html')], ['/office.mjs', path.join(here, 'office.mjs')],
   ['/office-simulation.mjs', path.join(here, 'simulation.mjs')], ['/engine.js', path.join(repo, 'dist/esm/index.js')],
   ['/three.module.js', path.join(renderer, 'node_modules/three/build/three.module.js')],
   ['/three.core.js', path.join(renderer, 'node_modules/three/build/three.core.js')],
-  ...['index', 'scene', 'actors', 'preflight', 'live', 'studio', 'character', 'navigation', 'passes','effects','native2d','preparation'].map(name => [`/dist/${name}.js`, path.join(renderer, `dist/${name}.js`)]),
+  ...['index', 'scene', 'actors', 'preflight', 'live', 'studio', 'character', 'navigation', 'passes','effects','native2d','preparation','character-effects','physics'].map(name => [`/dist/${name}.js`, path.join(renderer, `dist/${name}.js`)]),
   ['/packages/render3d/dist/character.js', path.join(renderer, 'dist/character.js')],
   ['/packages/render3d/dist/navigation.js', path.join(renderer, 'dist/navigation.js')],
-  ...['loaders/GLTFLoader', 'utils/BufferGeometryUtils', 'utils/SkeletonUtils'].map(name => [`/addons/${name}.js`, path.join(renderer, `node_modules/three/examples/jsm/${name}.js`)]),
+  ...['csm/CSM','csm/CSMFrustum','csm/CSMShader','lights/RectAreaLightUniformsLib','lights/RectAreaLightTexturesLib','loaders/GLTFLoader', 'utils/BufferGeometryUtils', 'utils/SkeletonUtils'].map(name => [`/addons/${name}.js`, path.join(renderer, `node_modules/three/examples/jsm/${name}.js`)]),
   ...['rowan', 'amara'].map(name => [`/${name}.glb`, path.join(fixtures, `${name}.glb`)]),
 ]);
 let failAmara = false, amaraRequests = 0, rowanRequests = 0;
@@ -89,6 +89,16 @@ try {
   assert.equal(await evaluate('__officeTest.phases.includes("loading") && __officeTest.phases.includes("active") && __officeTest.activated >= 5000'),true);
   assert.deepEqual([rowanRequests,amaraRequests],[1,2]);
   assert.ok(await evaluate('__officeTest.phases.includes("failed")'));
+  const outfit = await evaluate(`(()=>{
+    const sample=()=>{
+      const frame=__officeTest.frame();
+      return [frame.actors[0].colors.top,frame.nodes.filter(n=>n.id.startsWith('player-accessory-')).length];
+    };
+    const results=[sample()];
+    for(let i=0;i<3;i++){document.getElementById('wardrobe').click();results.push(sample())}
+    return results;
+  })()`);
+  assert.deepEqual(outfit,[[0x2354a3,7],[0x16c9ad,7],[0xffb236,0],[0x2354a3,7]]);
   const before = await evaluate('({x:__officeTest.world.player.x,z:__officeTest.world.player.z,time:__officeTest.world.time,npc:__officeTest.world.people[0].distance,ready:__officeTest.viewport.status})');
   await evaluate('document.getElementById("hud").focus()');
   await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowUp', code: 'ArrowUp', windowsVirtualKeyCode: 38 });

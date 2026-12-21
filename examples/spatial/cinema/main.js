@@ -1,9 +1,44 @@
+import {mountGameShell} from '@morvillestudios/maverick'
 import {createViewport} from '@morvillestudios/maverick-render3d'
-import {createCameraBank,frameSeconds,parseCube,scopes,captureRange} from '@morvillestudios/maverick-render3d/cinematic'
+import {createCameraBank,frameSeconds,parseCube,scopes,captureRange,captureSequence} from '@morvillestudios/maverick-render3d/cinematic'
+import {ParticleEmitter3D} from '@morvillestudios/maverick-render3d/production'
+import {skyline,rooftop} from './sunset.js'
 const $=id=>document.getElementById(id)
 const canvas=document.querySelector('canvas')
+let pausedAt
+const shell=mountGameShell($('display'),{
+  title:'Camera study',aspectRatio:2,shading:'original',brightness:100,shadows:true,
+  onSettings(settings){
+
+    layout()
+    $('cel').disabled=settings.shading!=='original'
+    if(sample){
+      if(sample.frame.sun.shadows!==settings.shadows){
+        sample.frame={...sample.frame,sun:{...sample.frame.sun,shadows:settings.shadows}}
+      }
+      present(sample.index)
+    }
+  },
+  onMenuChange(open){
+    if(!playing)return
+    if(open){
+      pausedAt=performance.now()
+      cancelAnimationFrame(request)
+    }else if(pausedAt!==undefined){
+      start+=performance.now()-pausedAt
+      pausedAt=undefined
+      request=requestAnimationFrame(tick)
+    }
+  }
+})
+shell.surface.append(canvas)
+function layout(){viewport.resize(1200,600,shell.settings.renderScale)}
 const viewport=createViewport(canvas,{studio:true})
-const bank=createCameraBank(viewport)
+const sky=skyline()
+const blossoms=new ParticleEmitter3D({preset:'petals',seed:51,count:52,position:[0,3.5,-1.15],
+  radius:2.32,height:3.6,lifetime:7.2,wind:[.22,0,0],size:.102})
+const outside=()=>$('set').value==='roof'
+const bank=createCameraBank(viewport,scene=>outside()?sky.attach(scene):undefined)
 const rate={numerator:24,denominator:1}
 const cameras={
   wide:{position:[0,1.38,4],target:[0,1,0],fov:.66},
@@ -11,6 +46,7 @@ const cameras={
   reaction:{position:[-.35,1.62,1.3],target:[.76,1.54,0],fov:.42}
 }
 const box=(id,position,scale,color)=>({id,position,scale,shape:'box',color,receiveShadow:true})
+const terrace=rooftop(box)
 const nodes=[
   box('floor',[0,-.1,0],[14,.2,10],0x9f7657),
   box('wall',[0,2,-2.6],[14,5,.2],0x374c61),
@@ -45,7 +81,7 @@ for(let j=0;j<4;j++){
 let gradeLut,sample,count=0,playing=false,start=0,request
 function performanceAt(frame,seconds=frameSeconds(frame,rate)){
   count++
-  return {nodes,ambient:1.6,background:0x475969,sun:{position:[3,6,4],intensity:2.75,shadows:true},
+  return {nodes:outside()?[...terrace,...blossoms.nodes('petal',seconds)]:nodes,ambient:outside()?2:1.6,background:0x475969,sun:{position:[3,6,4],intensity:2.75,shadows:shell.settings.shadows},
     camera:{...cameras.wide,kind:'perspective'},actors:[
       {id:'speaker',asset:'rowan',colors:{top:0xa13f27,Hood:0xa13f27},position:[-.76-Math.max(0,2-seconds)*.9,0,0],rotation:[0,1,0],
         motion:{clip:seconds<2?'walk':'idle',seconds}},
@@ -56,9 +92,10 @@ function present(index,choice=$('shot').value,reverse=false,cel=$('cel').checked
   if(sample?.index!==index) sample={index,frame:performanceAt(index)}
   const shot=choice==='auto'?(index<48?'wide':index<90?'close':'reaction'):choice
   const views=(shot==='split'?['wide','close','reaction']:[shot]).map((id,i)=>({
-    ...cameras[id],id,look:cel&&id==='reaction'?'cel':'realistic',
+    ...cameras[id],id,look:shell.settings.shading==='original'?(outside()&&id==='wide'?'anime':cel&&id==='reaction'?'cel':'realistic'):shell.settings.shading,
     rect:shot==='split'?[[0,0,.6,1],[.6,.5,.4,.5],[.6,0,.4,.5]][i]:[0,0,1,1]
   }))
+  $('guide').textContent=views.map(v=>({wide:'Wide',close:'Speaker',reaction:'Reaction'})[v.id]+' · '+v.look).join('     /     ')+' — Change the style in Graphics → Shading.'
   const grade=$('grade').value
   if(grade!=='clean')for(const panel of views)panel.settings={
     lamp:grade==='window'?0:6,window:grade==='lamp'?0:4,contacts:.52,fill:.55,
@@ -70,14 +107,19 @@ function present(index,choice=$('shot').value,reverse=false,cel=$('cel').checked
       panel.focusOn={actor:$('subject').value,joint:'head'}
       panel.settings={...panel.settings,aperture:1.4}
     }
+    const shadowStrength=Number($('shadow').value)
+    if(panel.look==='anime'||shadowStrength!==.8)
+      panel.settings={...panel.settings,shadowStrength,rim:Number($('rim').value)}
     panel.lut=gradeLut
   }
   if(reverse)views.reverse()
+  const started=performance.now()
   const result=bank.render(sample.frame,views)
+  $('timing').textContent=views.length+' view'+(views.length===1?'':'s')+' · '+result.draws+' draws · '+(performance.now()-started).toFixed(1)+' ms CPU'
   if(!result.draws)throw Error('Camera draw failed')
   $('status').textContent='Frame '+index+' / 144 · '+shot
   $('frame').value=index
-  return {shot,count,evaluations:bank.evaluations,pose:JSON.stringify([viewport.joints('speaker'),viewport.joints('listener')])}
+  return {shot,views,count,evaluations:bank.evaluations,pose:JSON.stringify([viewport.joints('speaker'),viewport.joints('listener')])}
 }
 function stop(){
   cancelAnimationFrame(request);playing=false;$('play').textContent='Play'
@@ -88,8 +130,68 @@ function tick(ms){
   if(frame===144)stop()
   else request=requestAnimationFrame(tick)
 }
+$('check').disabled=true
+let capture,closed=false
+function setupTest(){
+  const dialog=$('sequence'),button=$('run'),cancel=$('cancel'),results=$('results')
+  $('rim').oninput=$('shadow').oninput=()=>present(sample.index)
+  let next=0
+  const reset=()=>{
+    next=0
+    $('completion').value=0
+    results.textContent='Ready'
+    button.textContent='Start'
+  }
+  $('length').onchange=$('size').onchange=reset
+  $('check').onclick=()=>{stop();reset();dialog.showModal()}
+  cancel.onclick=()=>capture?capture.abort():dialog.close()
+  dialog.oncancel=e=>{if(capture){e.preventDefault();capture.abort()}}
+  button.onclick=async()=>{
+    if(capture)return
+    const width=Number($('size').value),height=width*9/16
+    const end=Number($('length').value)*24
+    const current=sample.index
+    const controller=new AbortController()
+    capture=controller
+    button.disabled=$('size').disabled=$('length').disabled=true
+    cancel.textContent='Stop'
+    $('completion').max=end
+    try{
+      const views=present(current).views
+      // Reuse camera definitions for the sequence. Auto cuts follow the take.
+      const auto=$('shot').value==='auto'
+      const selected=auto?['wide','close','reaction'].map(id=>present(current,id).views):[views]
+      viewport.resize(width,height,1)
+      results.textContent='Rendering…'
+      await captureSequence({start:next,end,rate:24,width,height,signal:controller.signal,yieldEvery:1,
+        sample(index){
+          const frame=index%144
+          return {data:performanceAt(frame),panels:selected[!auto||frame<48?0:frame<90?1:2]}
+        },
+        render:({data,panels})=>bank.capture(data,panels),
+        write({images}){
+          if(!images.beauty.rgba.some(Boolean))throw Error('Empty frame')
+        },
+        progress(report){
+          next=report.next
+          $('completion').value=next
+          results.textContent=next+' / '+end+' frames · '+report.fps.toFixed(1)+' fps · slowest '+Math.round(report.slowestMs)+' ms'
+        }
+      })
+      if(controller.signal.aborted&&next<end)results.textContent='Stopped at frame '+next
+    }catch(error){results.textContent='Stopped at frame '+next+'. '+error.message}
+    finally{
+      capture=undefined
+      button.disabled=$('size').disabled=$('length').disabled=false
+      if(next===end)next=0
+      button.textContent=next?'Resume':'Start'
+      cancel.textContent='Close'
+      if(!closed){layout();present(current)}
+    }
+  }
+}
 async function init(){
-  viewport.resize(canvas.width,canvas.height)
+  layout()
   for(const id of ['rowan','amara']){
     const response=await fetch('./'+id+'.glb')
     await viewport.loadGLB(id,await response.arrayBuffer())
@@ -109,6 +211,11 @@ async function init(){
     stop();present(sample.index)
     const a=document.createElement('a')
     a.download='maverick-'+sample.index+'.png';a.href=canvas.toDataURL();a.click()
+  }
+  $('set').onchange=()=>{
+    const index=sample.index
+    sample=undefined
+    present(index)
   }
   $('subject').onchange=$('grade').onchange=$('shot').onchange=$('cel').onchange=()=>present(sample.index)
   $('frame').oninput=()=>{stop();present(Number($('frame').value))}
@@ -176,7 +283,7 @@ async function init(){
       if(checkpoint.next!==120||checkpoint.complete)throw Error('checkpoint')
       await captureRange({...job,start:checkpoint.next})
       if(written.join()!=='119,120,121')throw Error('frame order')
-    }finally{viewport.resize(1200,600,1)}
+    }finally{layout()}
     $('grade').value='dusk'
     present(84,'split')
     return {results,written,hdr:bank.hdr}
@@ -216,9 +323,11 @@ async function init(){
       const uhd=shot()
       if(uhd.width!==3840||uhd.height!==2160||!uhd.rgba.some((n,i)=>i%4===0&&n))throw Error('4K unavailable')
       return {times,seconds:(performance.now()-start)/1000,uhd:[uhd.width,uhd.height]}
-    }finally{lut.dispose();viewport.resize(1200,600,1);present(84)}
+    }finally{lut.dispose();layout();present(84)}
   }
+  setupTest()
+  $('check').disabled=false
   canvas.dataset.ready='yes'
 }
-window.addEventListener('pagehide',e=>{if(!e.persisted){stop();gradeLut?.dispose();bank.dispose();viewport.dispose()}})
+window.addEventListener('pagehide',e=>{if(!e.persisted){closed=true;capture?.abort();stop();gradeLut?.dispose();bank.dispose();sky.dispose();blossoms.dispose();viewport.dispose();shell.dispose()}})
 init().catch(e=>{$('status').textContent=e.message;console.error(e)})

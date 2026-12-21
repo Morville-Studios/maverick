@@ -89,6 +89,9 @@ function maverickIdeService() {
         let localIndex = null, stage = 'validation';
         try {
           localIndex = JSON.parse(fs.readFileSync(path.join(root, 'maverick.project.json'), 'utf8'));
+          if (pathname === '/__maverick/ide/room') {
+            return send(response, 200, await require('./room-files.cjs').roomRequest(root, await body(request)));
+          }
           if (pathname === '/__maverick/ide/apply') {
             const bundle = await body(request);
             if (bundle?.index?.projectId !== localIndex.projectId) throw new Error('Operation belongs to a different Maverick project.');

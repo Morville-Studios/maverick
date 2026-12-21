@@ -42,6 +42,12 @@ jobs:
       - run: npm run audit:licenses
       - run: node tools/qa/sync-project-wizard-template.mjs --check
       - run: npm run verify:npm
+      - name: Build the demo games with the tested packages
+        run: |
+          npm ci --prefix examples/spatial --ignore-scripts
+          npm --prefix examples/spatial run install:candidates
+          npm run build --prefix examples/management
+          node examples/spatial/audit.mjs --build-audit
       - id: checksum
         run: |
           echo "manifest=$(sha256sum .artifacts/npm/release.json | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"

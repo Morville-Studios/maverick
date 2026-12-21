@@ -386,8 +386,7 @@ export class UIManager {
         if (next) next.previous = scope.previous;
         return;
       }
-      const available = this.inputRoots().flatMap(root => this.flatten(root));
-      this.setFocus(scope.previous && available.includes(scope.previous) && scope.previous.visible && scope.previous.enabled ? scope.previous : null);
+      this.setFocus(scope.previous && this.isAvailable(scope.previous) ? scope.previous : null);
       if (!this._focusedNode && this.HasModal) this.focusNext();
     };
   }
@@ -396,8 +395,10 @@ export class UIManager {
     const scope = this._modals[this._modals.length - 1];
     return Array.from(this._nodes.values()).filter(node => !scope || scope.nodes.has(node));
   }
-  private flatten(node: UINode): UINode[] {
-    return [node, ...((node instanceof UIStack || node instanceof UIScrollView) ? node.Children.flatMap(child => this.flatten(child)) : [])];
+  private isAvailable(target: UINode): boolean {
+    const matches = (node: UINode): boolean => node.visible && node.enabled &&
+      (node === target || ((node instanceof UIStack || node instanceof UIScrollView) && node.Children.some(matches)));
+    return this.inputRoots().some(matches);
   }
 
   /** Whether a root widget with this ID is registered. */
@@ -442,7 +443,16 @@ export class UIManager {
 
   /** Sets keyboard focus to `node` (or clears focus when `null`). */
   setFocus(node: UINode | null) {
-    if (node && this.HasModal && !this.inputRoots().some(root => this.flatten(root).includes(node))) return;
+    if (node && this.HasModal && !this.isAvailable(node)) return;
+    if (node) {
+      for (const root of this.inputRoots()) {
+        if (!(root instanceof UIScrollView) || !root.Children.includes(node)) continue;
+        const top = node.bounds.y - root.bounds.y;
+        const bottom = top + node.bounds.height;
+        if (top < root.ScrollY) root.scrollTo(top);
+        else if (bottom > root.ScrollY + root.bounds.height) root.scrollTo(bottom - root.bounds.height);
+      }
+    }
     if (this._focusedNode && this._focusedNode !== node) {
       this._focusedNode.isFocused = false;
     }
@@ -538,7 +548,7 @@ export class UIManager {
     const collect = (node: UINode) => {
       if (!node.visible || !node.enabled) return;
       if (node.onKeyDown) candidates.push(node);
-      if (node instanceof UIStack) for (const child of node.Children) collect(child);
+      if (node instanceof UIStack || node instanceof UIScrollView) for (const child of node.Children) collect(child);
     };
     for (const node of this.inputRoots()) collect(node);
     candidates.sort((a, b) => (a.focusOrder ?? Number.MAX_SAFE_INTEGER) - (b.focusOrder ?? Number.MAX_SAFE_INTEGER));
@@ -557,9 +567,7 @@ export class UIManager {
   handleKeyDown(key: string, shiftKey = false): boolean {
     const hadModal = this.HasModal;
     if (key === 'Tab') return this.focusNext(shiftKey);
-    const available = (node: UINode): boolean => node.visible && node.enabled &&
-      (node === this._focusedNode || ((node instanceof UIStack || node instanceof UIScrollView) && node.Children.some(available)));
-    if (this._focusedNode && !this.inputRoots().some(available)) this.setFocus(null);
+    if (this._focusedNode && !this.isAvailable(this._focusedNode)) this.setFocus(null);
     if (this._focusedNode) return Boolean(this._focusedNode.onKeyDown?.(key)) || hadModal || this.HasModal;
     return hadModal || this.HasModal;
   }

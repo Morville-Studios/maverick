@@ -127,8 +127,8 @@ export class CircusGame extends Game {
   launchCircus(target, onActive) {
     this.managedBoot = true;
     this.registerScenes();
-    this.mount(target, { deferStart: true });
-    const request = this.launch('title', { target });
+    this.mount(target, { deferStart: true, shell: { title: 'Circus Charlie', filter: 'pixelated', brightness: 100, storageKey: 'circus' } });
+    const request = this.launch('title');
     const unsubscribe = this.Assets.subscribe(state => {
       if (state.phase !== 'active') return;
       unsubscribe();

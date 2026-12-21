@@ -15,6 +15,7 @@ try{
  const result=await page.evaluate(async short=>{
   const {propose,scripts,shotAt}=await import('/src/film.ts')
   const {mount}=await import('/src/viewport.ts')
+  const {animeEnabled,validCinema}=await import('/src/cinematic.ts')
   const {review}=await import('/src/director.ts')
   const f=propose(scripts['Walk-Past'])
   const line=f.cues.find(c=>c.line)
@@ -52,6 +53,19 @@ try{
     const a=signature()
     show(120,{...split,right:{cinema:{look:'cel'}}})
     const b=signature()
+    if(animeEnabled){
+      const anime={look:'anime',bands:3,ink:.7,inkWidth:2,brush:.5,inkColor:0x151126,shadowTint:0x6465ac}
+      if(!validCinema(anime)||validCinema({...anime,bands:3.5})||validCinema({...anime,inkColor:0x1000000}))
+        throw Error('Anime project validation failed')
+      show(120,{...split,right:{cinema:anime}})
+      const painted=signature()
+      if(painted.hash===a.hash||painted.hash===b.hash||painted.pose!==a.pose)
+        throw Error('Anime camera did not preserve pose and change pixels')
+      show(120,{...split,right:{cinema:{...anime,brush:0,ink:0}}})
+      if(signature().hash===painted.hash)throw Error('Anime controls had no effect')
+      show(120,{...split,right:{cinema:anime}})
+      if(signature().hash!==painted.hash)throw Error('Anime output changed when replayed')
+    }else if(validCinema({look:'anime'}))throw Error('Incompatible look accepted')
     show(120,{...base,camera:'Maya close-up'})
     const c=signature()
     const dusk={lamp:4,window:3,fill:.3,key:6,rolloff:.75,focus:2,aperture:2.8,bloom:.3,contacts:.6}

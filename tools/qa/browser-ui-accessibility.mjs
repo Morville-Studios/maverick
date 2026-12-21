@@ -29,6 +29,7 @@ socket.onmessage = event => { const message = JSON.parse(event.data); if (messag
 function send(method, params = {}) { return new Promise(resolve => { const id = ++serial; pending.set(id, resolve); socket.send(JSON.stringify({ id, method, params })); }); }
 async function evaluate(expression) { const result = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true }); if (result.result?.exceptionDetails) throw new Error(result.result.exceptionDetails.exception?.description ?? result.result.exceptionDetails.text); return result.result.result.value; }
 try {
+  console.log((await send('Browser.getVersion')).result.product);
   await send('Runtime.enable'); await send('Page.enable'); await send('Accessibility.enable');
   await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` });
   await new Promise(resolve => setTimeout(resolve, 400));
@@ -61,13 +62,30 @@ try {
       button('Settings'); const restoredDay=!host.querySelector('input[type=checkbox]').checked; button('Close');
       button('Load'); button('Slot 3'); await wait(150);
       const loaded=host.textContent; const saves=[1,2,3,4,5].map(i=>JSON.parse(localStorage.getItem('maverick-management:save:'+i)).data);
-      return {empty,blocked,farm,touchPosition,inventory,market,loadedFarm,restoredDay,loaded,saves};
+      for(const kind of ['mousedown','mouseup','click']) canvas.dispatchEvent(new MouseEvent(kind,{bubbles:true,button:0,clientX:x,clientY:y}));
+      await wait(400); button('Deliver'); await wait(100);
+      const delivered=host.textContent;
+      button('Save'); button('Slot 3'); await wait(100);
+      const nested=host.querySelectorAll('[role=dialog]').length===2 && host.querySelectorAll('[role=dialog]:not([inert])').length===1;
+      button('Cancel'); button('Close');
+      const unchanged=JSON.parse(localStorage.getItem('maverick-management:save:3')).data.supplies;
+      button('Save'); button('Slot 3'); button('Replace');
+      button('Travel'); await wait(100); button('Load'); button('Slot 3'); await wait(100);
+      const restored=host.textContent;
+      localStorage.setItem('maverick-management:save:5','{bad');
+      button('Load'); button('Slot 5'); await wait(100); const invalid=host.textContent;
+      button('Close');
+      return {delivered,nested,unchanged,restored,invalid,empty,blocked,farm,touchPosition,inventory,market,loadedFarm,restoredDay,loaded,saves};
     })()`);
     assert.match(result.empty, /Slot 5 is empty/); assert.match(result.blocked, /Farm.*\(2,2\)/); assert.match(result.farm, /Farm.*Supplies: 1.*\(3,2\)/); assert.match(result.touchPosition, /Farm.*\(2,2\)/); assert.match(result.inventory, /Supplies: 1/);
     assert.match(result.market, /Market.*Supplies: 1/); assert.match(result.loaded, /Market.*Supplies: 1/);
     assert.match(result.loadedFarm, /Farm.*Supplies: 1/); assert.equal(result.restoredDay, true);
     assert.equal(result.saves[0].map, 'starter'); assert.equal(result.saves[0].night, false);
     for (const save of result.saves.slice(1)) { assert.equal(save.map, 'market'); assert.equal(save.night, true); assert.equal(save.supplies, 1); }
+    assert.match(result.delivered, /Delivered: 1/); assert.match(result.delivered, /Supplies: 0/);
+    assert.equal(result.nested, true); assert.equal(result.unchanged, 1);
+    assert.match(result.restored, /Market.*Supplies: 0/); assert.match(result.restored, /Delivered: 1/);
+    assert.match(result.invalid, /Cannot load slot 5/); assert.match(result.invalid, /Market.*Supplies: 0/);
     assert.deepEqual(errors, []); console.log('Management game passed title, click movement, interaction, modal screens, lighting setting, map travel and five save/load slots.');
   } else if (builtGame) {
     const initial = await evaluate(`document.querySelector('#maverick-accessibility button')?.textContent`);
@@ -130,11 +148,35 @@ try {
     const {game,host,view} = window.__ui; const first=host.firstElementChild;
     first.querySelector('button').focus();
     const m = {schemaVersion:1,id:'confirm',modal:true,nodes:[{id:'yes',type:'button',text:'Confirm',command:'yes',bounds:{x:0,y:0,width:20,height:20}}]};
-    const second=window.__ui.second=window.__engine.mountManagedUI(game,m,{accessibilityHost:host,commands:{yes:()=>{}}}); const button=host.lastElementChild.querySelector('button'); button.focus(); button.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',bubbles:true,cancelable:true})); return {firstInert:first.inert,secondInert:host.lastElementChild.inert,focus:document.activeElement.textContent};
+    const second=window.__ui.second=window.__engine.mountManagedUI(game,m,{accessibilityHost:host,commands:{yes:()=>{}}}); const button=host.lastElementChild.querySelector('button'); if (document.activeElement !== button) throw Error('Nested modal did not receive focus'); button.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',bubbles:true,cancelable:true})); return {firstInert:first.inert,secondInert:host.lastElementChild.inert,focus:document.activeElement.textContent};
   })()`);
   assert.deepEqual(nested, { firstInert: true, secondInert: false, focus: 'Confirm' });
   assert.deepEqual(await evaluate(`(() => { const {host,second}=window.__ui; second.dispose(); return {remaining:host.children.length,inert:host.firstElementChild.inert,focus:document.activeElement.textContent}; })()`), {remaining:1,inert:false,focus:'Close settings'});
-  assert.equal(await evaluate(`(window.__ui.view.dispose(), window.__ui.host.children.length)`), 0);
+  const keyboard = await evaluate(`(() => {
+    const {game,host,view} = window.__ui;
+    const bounds={x:0,y:0,width:100,height:20};
+    let commands=0;
+    const mount=(id,nodes)=>window.__engine.mountManagedUI(game,{schemaVersion:1,id,modal:true,nodes},
+      {accessibilityHost:host,commands:{emit:()=>commands++}});
+    const button=(id,props={})=>({id,type:'button',text:id,command:'emit',bounds,...props});
+    const tab=(shiftKey=false)=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',shiftKey,bubbles:true,cancelable:true}));
+    const parent=mount('menu',[button('disabled',{focusOrder:0,enabled:false}),button('last'),button('first',{focusOrder:1})]);
+    const initial=document.activeElement, order=[initial.textContent];
+    tab(true); order.push(document.activeElement.textContent);
+    tab(); order.push(document.activeElement.textContent);
+    const child=mount('empty',[{id:'label',type:'label',text:'Busy',bounds}]);
+    tab();
+    const emptyFocused=document.activeElement===host.lastElementChild;
+    initial.click();
+    parent.dispose();
+    initial.click();
+    child.dispose();
+    const restored=document.activeElement.textContent;
+    const engineFocus=view.nodes.get('close').isFocused;
+    view.dispose();
+    return {order,commands,emptyFocused,restored,engineFocus,remaining:host.children.length};
+  })()`);
+  assert.deepEqual(keyboard,{order:['first','last','first'],commands:0,emptyFocused:true,restored:'Close settings',engineFocus:true,remaining:0});
   assert.deepEqual(errors, []);
   console.log('Chromium accessible UI controls, commands, resize, accessibility tree and disposal passed.');
   }

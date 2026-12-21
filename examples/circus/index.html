@@ -12,12 +12,14 @@
       color: #f8fafc; font-family: system-ui, -apple-system, sans-serif;
     }
     .cabinet {
+      container-type: inline-size;
       width: 100%; max-width: 560px; background: #0f172a; border: 2px solid #334155;
       border-radius: 14px; padding: 16px; box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
     }
-    #game-root { position:relative;
-      width: 100%; aspect-ratio: 256 / 240; background: #090d16;
-      border: 2px solid #fbbf24; border-radius: 8px; overflow: hidden;
+    #game-root {
+      position: relative;
+      width: 100%;
+      height: calc(93.75cqw + 44px);
     }
     #game-root canvas {
       width: 100% !important; height: 100% !important; display: block;

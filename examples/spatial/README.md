@@ -1,18 +1,20 @@
 # Town Square and synchronized cameras
 
-Use Node 22.12 or later and the repository root. The private examples pin [Maverick 0.8.2](https://www.npmjs.com/package/@morvillestudios/maverick/v/0.8.2), [render3d 0.1.0-alpha.8](https://www.npmjs.com/package/@morvillestudios/maverick-render3d/v/0.1.0-alpha.8) and Three 0.180.0. Their [lock](package-lock.json) records registry URLs and integrity. The build rejects a linked engine. The two ignored Office fixtures are also required. If missing, generate them once with `node tools/benchmarks/3d-0/fixtures.mjs <Avatarium-source-directory>` from the root. No Avatarium checkout is needed to run a built demo.
+Use Node 22.12 or later and the repository root. The lockfile still pins [Maverick 0.9.0](https://www.npmjs.com/package/@morvillestudios/maverick/v/0.9.0), [render3d 0.1.0-alpha.9](https://www.npmjs.com/package/@morvillestudios/maverick-render3d/v/0.1.0-alpha.9) and Three 0.180.0. Their [lock](package-lock.json) records registry URLs and integrity. The build rejects a linked engine. The demos use the two existing models under docs/tutorial/office. No other checkout is needed.
 
-```sh
+The new displays require the candidate packages until the published versions are pinned. The build checks installed versions and integrity against the release manifest.
+
+```powershell
 npm ci
 npm ci --prefix packages/render3d --ignore-scripts
-npm run build
-npm run build --prefix packages/render3d
 npm ci --prefix examples/spatial --ignore-scripts
+npm run verify:npm -- --local-only
+npm --prefix examples/spatial run install:candidates
 npm --prefix examples/spatial run build:town
 npm run dev
 ```
 
-Open [Examples](http://127.0.0.1:5173/examples) and choose **VR Town Square**, or use [Town](http://127.0.0.1:5173/town/) and [Cinema](http://127.0.0.1:5173/cinema/) directly. Restart Vite after changing spatial sources. For the local Office route also build the root SDK and install and build packages/render3d.
+Open [Examples](http://127.0.0.1:5173/examples) and choose **VR Town Square**, or use [Town](http://127.0.0.1:5173/town/) and [Cinema](http://127.0.0.1:5173/cinema/) directly. Refresh after editing Town or Cinema. Restart Vite after changing the installed packages. For the local Office route also build the root SDK and install and build packages/render3d.
 
 ## Headset run
 
@@ -43,8 +45,8 @@ The Windows x64 wrapper requires Go to build and Edge on the target. Choose circ
 
 ## Integration boundary
 
-The current lock predates the new entry points. While it pins alpha.8, builds select the built candidate package exports for both SDKs. After updating the lock to the published pair the resolver uses the installed exports. Cinema uses /cinematic and Town uses /xr. Non-XR builds substitute an inactive manager.
+The spatial build uses installed package exports. Office, Cinema and Town use /cinematic. Town also uses /xr. Non-XR builds substitute an inactive manager.
 
 The camera bank accepts a stable frame object and normalized camera rectangles. Treat a frame as immutable and replace it on a time or scene change. Reordering views, cutting or changing the look reuses the same evaluated scene. The host fixture owns the 24 fps clock, shot suggestion, override, split layout and seek. The suggested cut is scripted. The [Cinemo adapter](cinemo/README.md) connects the actual host and keeps AI direction in Cinemo.
 
-The shared graphics dialog is opt-in. Pass the canvas, a unique storage key, supported controls and a callback for scale and shadows. Call the returned cleanup function when removing a game. The two arcade games use filtering and brightness. Office also demonstrates viewport and shadow changes. Town uses session-specific settings.
+Use the [shared game window](../../docs/GAME-DISPLAY.md) for graphics controls. The arcade games expose filtering and brightness. Office and Town remember desktop settings. Cinema can restore the authored looks for each shot.

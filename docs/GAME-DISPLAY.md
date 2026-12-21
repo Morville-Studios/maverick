@@ -1,0 +1,55 @@
+# Game windows and anime scenes
+
+The 0.10.0 generator enables the Maverick window on new games. Existing projects keep their current layout until they opt in. Use a container with a width and height. A caller-owned canvas can stay in its existing layout or move into a shell surface before mounting.
+
+```ts
+const host = document.getElementById('game-root')!
+game.mount(host, { shell: { title: 'Sunset study' } })
+```
+
+## Player controls
+
+- Use the square maximize button to enter fullscreen. The border and title bar disappear. The **Maverick** button remains in the top left. Choose **Windowed** to return. Browser fullscreen exit restores the bar automatically. When fullscreen is unavailable the window fills the browser viewport and Escape returns to windowed play.
+- **Audio** opens the master, music and sound effect controls. The sliders adjust the game's mixer. A standalone host supplies its own audio connection. **Graphics** changes the render resolution to 100%, 80%, 75%, 65% or 50%. Logical game dimensions and pointer coordinates stay the same. Narrow windows keep these controls under **Maverick**.
+- The options dialog pauses Game simulation and traps focus. Close it with Escape or the close button. The game keeps its earlier pause state. Supply a unique `storageKey` to remember graphics locally. Audio stays per mount. **Reset graphics** restores the host defaults.
+- For a standalone renderer, import `mountGameShell` from the base package. Mount your viewport in `shell.surface`, resize it using the surface's current CSS dimensions and your pixel ratio multiplied by `settings.renderScale`. Connect `onSettings` to the host mixer and `onMenuChange` to gameplay input. Dispose the viewport and then the shell. The [room entry](../packages/create-maverick/template/tools/editor/room-entry.js) demonstrates the integration.
+
+## Demo controls
+
+Basic, Circus, Kung Fu, Management, Office, Town Square, Cinema and the renderer preview (standalone and Game HUD) use the same window controls. In fullscreen open **Maverick** to change settings or return to **Windowed**.
+
+**After School** opens with Anime, Realistic and Cel views of one rooftop scene. Select Living room to return to the indoor set. **Office** starts in Anime unless you saved another choice. In **Office**, open **Graphics → Shading** and choose **Realistic**, **Cel** or **Anime**. The preview updates while the simulation is paused. Office remembers the selection on this browser. Town Square offers the same choices on desktop. Cinema and generated rooms offer **Original** to restore authored camera looks. The renderer preview switches to perspective for Cel and Anime.
+
+To add the selector to a 3D host, pass `shading: 'realistic'` to `mountGameShell`. Use `shell.settings.shading` for the initial camera look and apply changes through `onSettings`. Use `shading: 'original'` when the host restores a separate look per camera. Omit this option on 2D games.
+
+## Anime shading
+
+In [Room Studio](ROOM-STUDIO.md) open **Camera & light**, choose **Shading → anime**, then edit the paint and ink controls. Save, reopen or export to preserve that look. In the Cinemo integration use **Cinematography → Shading → Anime** on each shot. The UI requires renderer 0.1.0-alpha.10 or later.
+
+The camera bank applies the finish to the scene's beauty image. It flattens lighting into paint bands, darkens silhouettes and color boundaries, tints shadows and adds diagonal brush texture. The same Avatarium GLB can appear in a realistic panel and a painted panel simultaneously. Existing cel and realistic looks remain available. Depth, normal, ID and motion passes keep their original data.
+
+| Setting | Range | Starting value |
+| --- | --- | --- |
+| Paint bands | 2–8 whole levels | 4 |
+| Ink strength | 0–1 | 0.85 |
+| Ink width | 0–5 output pixels | 1.5 |
+| Brush intensity | 0–1 | 0.35 |
+| Ink color | RGB hex | 19152c |
+| Shadow tint | RGB hex | 8785d9 |
+
+For crisp poster-like areas, try three bands, full ink and zero brush. For softer painted backgrounds, try five bands, ink strength 0.5 and brush 0.45. Texture is screen-relative. Lines and marks can shift across a moving surface. Review at final output resolution.
+
+```js
+import {createCameraBank} from '@morvillestudios/maverick-render3d/cinematic'
+const bank = createCameraBank(view)
+const shot = {
+  ...frame.camera, id: 'sunset', rect: [0, 0, 1, 1], look: 'anime',
+  settings: {bands: 4, brush: 0.24, ink: 0.68, inkWidth: 1.25,
+    inkColor: 0x19152c, shadowTint: 0x9b89be}
+}
+bank.render(frame, [shot])
+const image = bank.capture(frame, [shot], 'beauty')
+bank.dispose()
+```
+
+Use a perspective camera. Keep the bank alive across frames in interactive games. The engine does not modify source textures or author new outfits. All controls work through the installed runtime and cinematic entry.

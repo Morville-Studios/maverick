@@ -21,6 +21,9 @@ const frozen = value => {
   return value
 }
 
+/** Immutable JSON Schemas for asset authoring and inspection. */
+export const physicsSchemas = frozen({descriptor, binding, reference})
+
 // Closed subset used by the bundled schemas only. No external references.
 // Return a fresh snapshot so a caller cannot mutate a validated binding.
 function read(schema, value, field, context, root = schema) {

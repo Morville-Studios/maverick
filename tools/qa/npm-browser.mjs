@@ -1,4 +1,9 @@
+import {validatePhysics,openPhysics} from '@morvillestudios/maverick/physics'
+import rigText from './rig.physics.json?raw'
+import binding from './rig.binding.json'
+import manifest from './rig.manifest.json'
 import {createHeadset} from '@morvillestudios/maverick-render3d/xr'
+import {roomDisplay,performanceTrack,ParticleEmitter3D,WaterSurface3D,Breakable3D} from '@morvillestudios/maverick-render3d/production'
 import {Group} from 'three'
 import {Game, GameLog, GameLogLevels, LoadingSession, Easing} from '@morvillestudios/maverick'
 import {mountViewport, prepareGLB, prepareFrame} from '@morvillestudios/maverick-render3d'
@@ -10,14 +15,16 @@ function check(ok, message) {
 
 // Generate an embedded animated skin. No network, external model or host assets.
 function actorURL() {
-  const bin = new Uint8Array(128)
+  const bin = new Uint8Array(144)
   new Float32Array(bin.buffer,0,9).set([-1,-1,0, 1,-1,0, 0,1,0])
   new Float32Array(bin.buffer,48,12).set([1,0,0,0, 1,0,0,0, 1,0,0,0])
   new Float32Array(bin.buffer,96,8).set([0,1, 0,0,0, 1,0,0])
+  bin[128]=2
+  new Float32Array(bin.buffer,132,3).set([0,-.6,0])
   const doc = {
     asset:{version:'2.0'}, scenes:[{nodes:[0,1]}],
     nodes:[{name:'head'}, {mesh:0,skin:0}], skins:[{joints:[0]}],
-    meshes:[{primitives:[{attributes:{POSITION:0,JOINTS_0:1,WEIGHTS_0:2}}]}],
+    meshes:[{extras:{targetNames:['smile']},primitives:[{targets:[{POSITION:5}],attributes:{POSITION:0,JOINTS_0:1,WEIGHTS_0:2}}]}],
     animations:[{name:'move',samplers:[{input:3,output:4}],
       channels:[{sampler:0,target:{node:0,path:'translation'}}]}],
     buffers:[{byteLength:bin.length}],
@@ -29,6 +36,9 @@ function actorURL() {
       ...(i===0?{min:[-1,-1,0],max:[1,1,0]}:i===3?{min:[0],max:[1]}:{})
     }))
   }
+  doc.bufferViews.push({buffer:0,byteOffset:128,byteLength:1},{buffer:0,byteOffset:132,byteLength:12})
+  doc.accessors.push({componentType:5126,type:'VEC3',count:3,min:[0,-.6,0],max:[0,0,0],
+    sparse:{count:1,indices:{bufferView:5,componentType:5121},values:{bufferView:6}}})
   const json=new TextEncoder().encode(JSON.stringify(doc))
   const padded=Math.ceil(json.length/4)*4
   const bytes=new Uint8Array(28+padded+bin.length)
@@ -42,6 +52,9 @@ function actorURL() {
 }
 
 async function probe() {
+  const rigData=validatePhysics(JSON.parse(rigText),binding,'cinematic')
+  const opened=await openPhysics(manifest,binding,()=>new TextEncoder().encode(rigText),'cinematic')
+  check(opened.profile.id===rigData.profile.id && opened.descriptor.dimension==='3d','Physics validation')
   check(Game.prototype.launch && Easing,'Missing base engine exports')
   new GameLog('Avatarium',GameLogLevels.warn)
   const view=mountViewport(document.querySelector('main'),{studio:true})
@@ -49,11 +62,11 @@ async function probe() {
   const camera={kind:'perspective',position:[0,0,4],target:[0,0,0],fov:0.7}
   const frame={camera,sun:{position:[3,6,3],intensity:3},nodes:[]}
   const loading=new LoadingSession()
-  let transferred=false
+  let transferred=false,info
   const pose=seconds=>({...frame,actors:[{id:'hero',asset:'rig',motion:{clip:'move',seconds}}]})
-  await loading.run('studio',batch=>batch.task('rig',signal=>prepareGLB(view,'rig',actorURL(),{
+  await loading.run('studio',batch=>batch.task('rig',async signal=>{const lease=await prepareGLB(view,'rig',actorURL(),{
     signal,clips:['move'],progress:()=>{transferred=true}
-  }),false,lease=>lease.release()),()=>prepareFrame(view,pose(0))).ready
+  });info=lease.asset;return lease},false,lease=>lease.release()),()=>prepareFrame(view,pose(0))).ready
   check(transferred && loading.snapshot.phase==='active','Actor loading')
   const bank=createCameraBank(view)
   const panels=['a','b'].map((id,i)=>({...camera,id,rect:[i/2,0,.5,1],
@@ -65,6 +78,20 @@ async function probe() {
     check(image.pass===pass && image.rgba.length===128*128*4,'Invalid '+pass)
   }
   check(bank.evaluations===2 && Math.abs(view.joints('hero').head[0]-.5)<.001,'Pose sampling')
+  const perform=performanceTrack({actor:{id:'hero',asset:'rig'},clips:[{clip:'move',frame:0}],
+    keys:[{frame:0},{frame:12,morphs:{smile:1},joints:{head:[0,0,.1]}}]},info,24)
+  const capture=index=>bank.capture({...frame,actors:[perform(index)]},panels).rgba
+  const neutral=capture(0),posed=capture(12),restored=capture(0)
+  check(neutral.some((v,i)=>v!==posed[i])&&neutral.every((v,i)=>v===restored[i]),'Performance restore')
+  const painted=panels.map((panel,i)=>i?{...panel,look:'anime'}:panel)
+  const anime=bank.capture(sample,painted).rgba
+  const reversed=bank.capture(sample,[...painted].reverse()).rgba
+  check(anime.every((v,i)=>v===reversed[i]),'Anime camera order')
+  for(const settings of [{ink:0},{bands:2},{brush:1},{shadowTint:0x44aa77}]){
+    const variant=bank.capture(sample,[painted[0],{...painted[1],settings}]).rgba
+    check(variant.some((v,i)=>v!==anime[i]),'Anime control ignored '+JSON.stringify(settings))
+    check(variant.every((v,i)=>((i>>2)%128>=64)||v===anime[i]),'Anime settings leaked across panels')
+  }
   loading.dispose()
   const box={...frame,nodes:[{id:'subject',shape:'box',color:0xff0000}]}
   const shots=panels.map(({focusOn,...panel})=>panel)
@@ -74,6 +101,24 @@ async function probe() {
     const i=(64*128+x)*4
     check(image.rgba[i]>image.rgba[i+1] && image.rgba[i]>image.rgba[i+2],'Blank panel '+x)
   }
+  const display=roomDisplay(view,bank)
+  display.draw(box,{look:'anime'},[{preset:'magic',position:[0,-.5,1]}],.2)
+  const lit=bank.capture(box,shots).rgba
+  check(lit.some((n,i)=>n!==image.rgba[i]),'Missing room particles')
+  display.dispose()
+  check(bank.capture(box,shots).rgba.every((n,i)=>n===image.rgba[i]),'Room effects leaked')
+  const emitter=new ParticleEmitter3D({preset:'magic',position:[0,-.5,1]}).attach(view)
+  const pixels=t=>{emitter.update(t);return bank.capture(box,shots).rgba}
+  const one=pixels(.2),two=pixels(.7),again=pixels(.2)
+  check(one.some((n,i)=>n!==two[i])&&one.every((n,i)=>n===again[i]),'Particle seek')
+  const water=new WaterSurface3D({position:[0,-.6,0],reflection:128}).attach(view)
+  const wall=new Breakable3D({position:[0,-.6,1],size:[1,1,.2],pieces:[4,4,1]}).attach(view)
+  const beforeBreak=pixels(.2)
+  wall.breakAt(0);wall.update(.35)
+  water.update(.35)
+  const pixelsAfter=pixels(.2)
+  check(beforeBreak.some((v,i)=>v!==pixelsAfter[i]),'Environment did not change')
+  wall.dispose();water.dispose()
   view.resize(0,0)
   let rejected=false
   try { bank.capture(box,shots) } catch(error) { rejected=/suspended/.test(error.message) }
@@ -85,6 +130,7 @@ async function probe() {
   headset.dispose()
   check(!rig.children.length,'XR teardown')
   view.dispose()
+  check(emitter.activeCount===0,'Particle cleanup')
   document.body.textContent='render-ok'
 }
 probe().catch(error=>{document.body.textContent=error.stack+' '+(error.reason?.stack ?? '')})

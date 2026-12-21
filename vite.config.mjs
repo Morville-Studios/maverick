@@ -10,7 +10,6 @@ function localExamples() {
   const building=new Map()
 
   const routes = new Map([
-    ['/graphics.js',[path.join(repo,'examples/spatial/graphics.js'),'text/javascript']],
     ['/office', [path.join(repo, 'examples/office3d/index.html'), 'text/html; charset=utf-8']],
     ['/office.mjs', [path.join(repo, 'examples/office3d/office.mjs'), 'text/javascript; charset=utf-8']],
     ['/office-simulation.mjs', [path.join(repo, 'examples/office3d/simulation.mjs'), 'text/javascript; charset=utf-8']],
@@ -18,14 +17,26 @@ function localExamples() {
     ['/three.module.js', [path.join(renderer, 'node_modules/three/build/three.module.js'), 'text/javascript; charset=utf-8']],
     ['/three.core.js', [path.join(renderer, 'node_modules/three/build/three.core.js'), 'text/javascript; charset=utf-8']],
   ]);
-  for (const name of ['index', 'scene', 'actors', 'preflight', 'live', 'studio', 'character', 'navigation', 'passes','effects','native2d','preparation']) routes.set(`/dist/${name}.js`, [path.join(renderer, `dist/${name}.js`), 'text/javascript; charset=utf-8']);
+  for (const name of ['index', 'scene', 'actors', 'preflight', 'live', 'studio', 'character', 'navigation','physics','character-effects', 'passes','effects','native2d','preparation']) routes.set(`/dist/${name}.js`, [path.join(renderer, `dist/${name}.js`), 'text/javascript; charset=utf-8']);
   routes.set('/packages/render3d/dist/character.js', [path.join(renderer, 'dist/character.js'), 'text/javascript; charset=utf-8']);
   routes.set('/packages/render3d/dist/navigation.js', [path.join(renderer, 'dist/navigation.js'), 'text/javascript; charset=utf-8']);
-  for (const name of ['loaders/GLTFLoader', 'utils/BufferGeometryUtils', 'utils/SkeletonUtils']) routes.set(`/addons/${name}.js`, [path.join(renderer, `node_modules/three/examples/jsm/${name}.js`), 'text/javascript; charset=utf-8']);
-  for (const id of ['rowan', 'amara']) routes.set(`/${id}.glb`, [path.join(repo, `tools/benchmarks/3d-0/data/${id}.glb`), 'model/gltf-binary']);
+  for (const name of ['index','views','optics','lighting','motion','finishing','capture']) {
+    const file = 'dist/cinematic/' + name + '.js';
+    routes.set('/' + file, [path.join(renderer, file), 'text/javascript; charset=utf-8']);
+  }
+  for (const name of ['csm/CSM','csm/CSMFrustum','csm/CSMShader','lights/RectAreaLightUniformsLib','lights/RectAreaLightTexturesLib','loaders/GLTFLoader', 'utils/BufferGeometryUtils', 'utils/SkeletonUtils']) routes.set(`/addons/${name}.js`, [path.join(renderer, `node_modules/three/examples/jsm/${name}.js`), 'text/javascript; charset=utf-8']);
+  for (const id of ['rowan', 'amara']) routes.set(`/${id}.glb`, [path.join(repo, `docs/tutorial/office/${id}.glb`), 'model/gltf-binary']);
   return {
     name: 'maverick-local-examples',
     configureServer(server) {
+      // A fresh navigation should pick up scene edits without restarting Vite.
+      for (const demo of ['cinema','town']) {
+        const source = path.join(repo, 'examples/spatial', demo);
+        server.watcher.add(source);
+        server.watcher.on('all', (_event, file) => {
+          if (path.resolve(file).startsWith(source + path.sep)) building.delete(demo);
+        });
+      }
       server.middlewares.use(async (request, response, next) => {
         const pathname = new URL(request.url ?? '/', 'http://localhost').pathname;
         if (!['GET', 'HEAD'].includes(request.method ?? '')) return next();
@@ -48,7 +59,7 @@ function localExamples() {
           } catch(error) {
             console.error(error);
             response.writeHead(503, {'Content-Type':'text/plain'});
-            response.end('Prepare Office GLBs and run npm --prefix examples/spatial run build:town. See examples/spatial/README.md.');
+            response.end('Run npm --prefix examples/spatial run install:candidates after verifying the packages. See examples/spatial/README.md.');
           }
           return;
         }

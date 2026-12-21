@@ -1,6 +1,8 @@
 {
   "schemaVersion": 1, "id": "hud-compact", "referenceSize": { "width": 320, "height": 360 },
   "nodes": [
+    { "id": "objective", "type": "label", "text": "Collect supplies beside the gold store", "bounds": { "x": 10, "y": 38, "width": 300, "height": 24 } },
+    { "id": "interact", "type": "button", "text": "Collect", "command": "interact", "bounds": { "x": 10, "y": 240, "width": 110, "height": 30 }, "anchors": { "vertical": "bottom" } },
     { "id": "supplies", "type": "label", "text": "Supplies: 0", "bounds": { "x": 10, "y": 10, "width": 300, "height": 24 } },
     { "id": "inventory", "type": "button", "text": "Inventory", "command": "inventory", "bounds": { "x": 10, "y": 280, "width": 90, "height": 30 }, "anchors": { "vertical": "bottom" } },
     { "id": "travel", "type": "button", "text": "Travel", "command": "travel", "bounds": { "x": 110, "y": 280, "width": 90, "height": 30 }, "anchors": { "vertical": "bottom" } },

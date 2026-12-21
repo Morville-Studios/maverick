@@ -1,4 +1,3 @@
-import { graphics } from '../../spatial/graphics.js';
 import { CircusGame } from './game/CircusGame.js';
 
 const statusEl = document.getElementById('status');
@@ -12,7 +11,6 @@ const game = new CircusGame((msg: string) => {
     if (root) {
       await game.launchCircus(root, (canvas: HTMLCanvasElement) => {
         canvas.focus();
-        graphics({canvas, key:'circus', settings:['filter','brightness']});
       }).ready;
     }
   } catch (error) {

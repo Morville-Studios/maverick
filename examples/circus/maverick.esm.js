@@ -88,6 +88,276 @@ function __spreadArray(to, from, pack) {
     return to.concat(ar || Array.prototype.slice.call(from));
 }
 
+var styles = "\n[data-maverick-shell] {\n  position:relative;display:flex;flex-direction:column;background:#080d15;color:#e9f4ff;\n  box-sizing:border-box;width:100%;height:100%;border:1px solid #344457;border-radius:10px;\n  font:500 14px/1.4 system-ui,sans-serif;overflow:hidden;color-scheme:dark;container-type:inline-size;\n}\n[data-maverick-shell][data-full] {position:fixed;inset:0;z-index:2147483646;border:none;border-radius:0;width:100%;height:100%}\n[data-maverick-shell] [data-maverick-bar] {background:#172333;display:flex;align-items:center;gap:8px;padding:4px 6px 4px 10px}\n[data-maverick-shell][data-full] [data-maverick-bar]{display:none}\n[data-maverick-shell] button,[data-maverick-shell] select {\n  font:inherit;color:inherit;cursor:pointer;background:#223347;border:1px solid #44576b;\n  padding:6px 10px;border-radius:6px;min-height:34px;white-space:nowrap\n}\n[data-maverick-shell] button:hover {background:#364b60}\n[data-maverick-shell] :focus-visible{outline:2px solid #73ead6;outline-offset:2px}\n[data-maverick-shell] [data-options]{position:absolute;z-index:10001;top:4px;left:6px;\n  font-weight:750;color:#8af0db;background:#142932ed;border-color:#35635e}\n[data-maverick-shell][data-full] [data-options]{left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top))}\n[data-maverick-shell] [data-title]{margin-left:110px;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n[data-maverick-shell] [data-shortcut]{background:transparent;border-color:transparent;color:#c9d9e9}\n[data-maverick-shell] [data-shortcut]:hover{background:#304057}\n@container (max-width: 390px){[data-maverick-shell] [data-shortcut]{display:none}}\n[data-maverick-shell] [data-stage]{flex:1;min-height:0;display:grid;place-items:center;overflow:hidden;container-type:size}\n[data-maverick-shell] [data-surface]{isolation:isolate;position:relative;overflow:hidden;width:100%;height:100%}\n[data-maverick-shell] [data-surface]>canvas{display:block;border:none;box-sizing:border-box}\n[data-maverick-shell] dialog {font:inherit;color:inherit;box-sizing:border-box;width:min(360px,94vw);\n  max-height:90dvh;background:#142030;border:1px solid #42556d;border-radius:14px;padding:20px;\n  box-shadow:0 12px 60px #0008;overflow:auto}\n[data-maverick-shell] dialog::backdrop {background:#030912aa}\n[data-maverick-shell] dialog label {display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;margin:16px 0}\n[data-maverick-shell] dialog input {grid-column:1/-1;width:100%;accent-color:#75e2cf;margin:0}\n[data-maverick-shell] dialog output {color:#8af0db;font-variant-numeric:tabular-nums}\n[data-maverick-shell] dialog strong {font-size:18px}\n[data-maverick-shell] [data-row]{display:flex;align-items:center;justify-content:space-between;gap:6px}\n";
+/** Mount a game in the returned surface. Dispose after unmounting the game. */
+function mountGameShell(host, options) {
+    var _a, _b, _c, _d, _e;
+    if (options === void 0) { options = {}; }
+    var doc = host.ownerDocument;
+    var ratio = options.aspectRatio;
+    if (ratio !== undefined && (!Number.isFinite(ratio) || ratio <= 0))
+        throw RangeError('Invalid aspect ratio');
+    var settings = { master: 1, music: 1, sfx: 1, renderScale: 1 };
+    for (var _i = 0, _f = ['master', 'music', 'sfx']; _i < _f.length; _i++) {
+        var bus = _f[_i];
+        var volume = (_b = (_a = options.volumes) === null || _a === void 0 ? void 0 : _a[bus]) !== null && _b !== void 0 ? _b : 1;
+        if (!Number.isFinite(volume) || volume < 0 || volume > 1)
+            throw RangeError('Invalid ' + bus + ' volume');
+        settings[bus] = volume;
+    }
+    var root = doc.createElement('div');
+    root.dataset.maverickShell = '';
+    var add = function (parent, tag, text) {
+        if (text === void 0) { text = ''; }
+        var el = doc.createElement(tag);
+        el.textContent = text;
+        parent.appendChild(el);
+        return el;
+    };
+    var button = function (parent, label, text, click) {
+        var el = add(parent, 'button', text);
+        el.type = 'button';
+        el.setAttribute('aria-label', label);
+        el.title = label;
+        el.onclick = click;
+        return el;
+    };
+    add(root, 'style', styles);
+    var launcher = button(root, 'Maverick options', 'Maverick ▾', open);
+    launcher.dataset.options = '';
+    launcher.setAttribute('aria-haspopup', 'dialog');
+    var bar = add(root, 'div');
+    bar.dataset.maverickBar = '';
+    add(bar, 'span', (_c = options.title) !== null && _c !== void 0 ? _c : doc.title).dataset.title = '';
+    button(bar, 'Audio settings', 'Audio', function () { var _a; open(); (_a = dialog.querySelector('input')) === null || _a === void 0 ? void 0 : _a.focus(); }).dataset.shortcut = '';
+    button(bar, 'Graphics settings', 'Graphics', function () { open(); scale.focus(); }).dataset.shortcut = '';
+    var maximize = button(bar, 'Maximize', '', toggle);
+    maximize.style.cssText = 'width:42px;display:grid;place-items:center';
+    add(maximize, 'span').style.cssText = 'border:1.5px solid currentColor;width:11px;height:10px';
+    var stage = add(root, 'div');
+    stage.dataset.stage = '';
+    var surface = add(stage, 'div');
+    surface.dataset.surface = '';
+    if (ratio) {
+        surface.style.setProperty('--maverick-aspect', String(ratio));
+        surface.style.width = 'min(100%, 100cqh * var(--maverick-aspect))';
+        surface.style.height = 'min(100%, 100cqw / var(--maverick-aspect))';
+    }
+    var dialog = add(root, 'dialog');
+    dialog.setAttribute('aria-label', 'Maverick options');
+    var heading = add(dialog, 'div');
+    heading.dataset.row = '';
+    add(heading, 'strong', 'Maverick options');
+    button(heading, 'Close options', '×', function () { return dialog.close(); });
+    var change = function (key, value) {
+        var _a;
+        settings[key] = value;
+        (_a = options.onSettings) === null || _a === void 0 ? void 0 : _a.call(options, __assign({}, settings));
+    };
+    var _loop_1 = function (key) {
+        var name_1 = { master: 'Master volume', music: 'Music', sfx: 'Sound effects' }[key];
+        var label = add(dialog, 'label', name_1);
+        var output = add(label, 'output');
+        var input = add(label, 'input');
+        input.type = 'range';
+        input.setAttribute('aria-label', name_1);
+        input.min = '0';
+        input.max = '100';
+        input.value = String(Math.round(settings[key] * 100));
+        output.value = input.value + '%';
+        input.oninput = function () {
+            output.value = input.value + '%';
+            change(key, input.valueAsNumber / 100);
+        };
+    };
+    for (var _g = 0, _h = ['master', 'music', 'sfx']; _g < _h.length; _g++) {
+        var key = _h[_g];
+        _loop_1(key);
+    }
+    var store = options.storageKey && 'maverick.graphics.' + options.storageKey;
+    var saved = {};
+    if (store) {
+        try {
+            saved = JSON.parse((_e = (_d = doc.defaultView) === null || _d === void 0 ? void 0 : _d.localStorage.getItem(store)) !== null && _e !== void 0 ? _e : '{}') || {};
+        }
+        catch ( /* Storage can be disabled. */_j) { /* Storage can be disabled. */ }
+    }
+    var defaults = [];
+    function applyGraphics(notify) {
+        var _a, _b;
+        if (notify === void 0) { notify = true; }
+        if (settings.brightness !== undefined)
+            surface.style.filter = settings.brightness === 100 ? '' : 'brightness(' + settings.brightness + '%)';
+        if (settings.filter)
+            surface.style.imageRendering = settings.filter;
+        if (!notify)
+            return;
+        if (store) {
+            var renderScale = settings.renderScale, shading = settings.shading, brightness = settings.brightness, shadows = settings.shadows, filter = settings.filter;
+            try {
+                (_a = doc.defaultView) === null || _a === void 0 ? void 0 : _a.localStorage.setItem(store, JSON.stringify({ scale: renderScale, shading: shading, brightness: brightness, shadows: shadows, filter: filter }));
+            }
+            catch ( /* Settings still work without storage. */_c) { /* Settings still work without storage. */ }
+        }
+        (_b = options.onSettings) === null || _b === void 0 ? void 0 : _b.call(options, __assign({}, settings));
+    }
+    function selector(key, label, initial, values, labels) {
+        var _a;
+        var select = add(add(dialog, 'label', label), 'select');
+        select.setAttribute('aria-label', label);
+        values.forEach(function (v, i) { return add(select, 'option', labels[i]).value = String(v); });
+        var set = function (value) {
+            settings[key] = value;
+            select.value = String(value);
+        };
+        var prior = key === 'renderScale' ? saved.scale : saved[key];
+        set((_a = values.find(function (value) { return value === prior; })) !== null && _a !== void 0 ? _a : initial);
+        defaults.push(function () { return set(initial); });
+        select.onchange = function () {
+            var _a;
+            set((_a = values[select.selectedIndex]) !== null && _a !== void 0 ? _a : initial);
+            applyGraphics();
+        };
+        return select;
+    }
+    if (options.shading) {
+        var modes = ['realistic', 'cel', 'anime'];
+        if (options.shading === 'original')
+            modes.unshift('original');
+        selector('shading', 'Shading', options.shading, modes, modes.map(function (v) { return v === 'original' ? 'Original' : v === 'anime' ? 'Anime' : v === 'cel' ? 'Cel' : 'Realistic'; }));
+    }
+    var scale = selector('renderScale', 'Render scale', 1, [1, .8, .75, .65, .5], ['100%', '80%', '75%', '65%', '50%']);
+    if (options.shadows !== undefined)
+        selector('shadows', 'Shadows', options.shadows, [true, false], ['On', 'Off']);
+    if (options.brightness !== undefined)
+        selector('brightness', 'Brightness', options.brightness, [85, 100, 115], ['85%', '100%', '115%']);
+    if (options.filter)
+        selector('filter', 'Pixel filtering', options.filter, ['pixelated', 'auto'], ['Pixelated', 'Smooth']);
+    button(dialog, 'Reset graphics', 'Reset graphics', function () {
+        defaults.forEach(function (reset) { return reset(); });
+        applyGraphics();
+    }).style.marginBottom = '16px';
+    applyGraphics(false);
+    var row = add(dialog, 'div');
+    row.dataset.row = '';
+    add(row, 'span', 'Display mode');
+    var mode = button(row, 'Fullscreen', 'Fullscreen', toggle);
+    var fallback = false, disposed = false, pending = false, menu = false;
+    var full = function () { return doc.fullscreenElement === root || fallback; };
+    function refresh() {
+        root.toggleAttribute('data-full', full());
+        mode.textContent = full() ? 'Windowed' : 'Fullscreen';
+        mode.setAttribute('aria-label', mode.textContent);
+        mode.title = mode.textContent;
+    }
+    function focusGame() {
+        var _a;
+        if (!disposed)
+            ((_a = surface.querySelector('canvas')) !== null && _a !== void 0 ? _a : launcher).focus({ preventScroll: true });
+    }
+    function open() {
+        var _a;
+        if (disposed || dialog.open)
+            return;
+        launcher.setAttribute('aria-expanded', 'true');
+        dialog.showModal();
+        menu = true;
+        (_a = options.onMenuChange) === null || _a === void 0 ? void 0 : _a.call(options, true);
+    }
+    dialog.onclose = function () {
+        var _a;
+        if (dialog.open || !menu)
+            return;
+        launcher.setAttribute('aria-expanded', 'false');
+        menu = false;
+        (_a = options.onMenuChange) === null || _a === void 0 ? void 0 : _a.call(options, false);
+        focusGame();
+    };
+    function setFullscreen(active) {
+        return __awaiter(this, void 0, void 0, function () {
+            return __generator(this, function (_b) {
+                switch (_b.label) {
+                    case 0:
+                        if (disposed || pending || active === full())
+                            return [2 /*return*/];
+                        pending = true;
+                        _b.label = 1;
+                    case 1:
+                        _b.trys.push([1, , 11, 12]);
+                        if (dialog.open)
+                            dialog.close();
+                        if (!active) return [3 /*break*/, 8];
+                        _b.label = 2;
+                    case 2:
+                        _b.trys.push([2, 4, , 5]);
+                        return [4 /*yield*/, root.requestFullscreen()];
+                    case 3:
+                        _b.sent();
+                        return [3 /*break*/, 5];
+                    case 4:
+                        _b.sent();
+                        fallback = !disposed;
+                        return [3 /*break*/, 5];
+                    case 5:
+                        if (!(disposed && doc.fullscreenElement === root)) return [3 /*break*/, 7];
+                        return [4 /*yield*/, doc.exitFullscreen()];
+                    case 6:
+                        _b.sent();
+                        _b.label = 7;
+                    case 7: return [3 /*break*/, 10];
+                    case 8:
+                        fallback = false;
+                        if (!(doc.fullscreenElement === root)) return [3 /*break*/, 10];
+                        return [4 /*yield*/, doc.exitFullscreen()];
+                    case 9:
+                        _b.sent();
+                        _b.label = 10;
+                    case 10: return [3 /*break*/, 12];
+                    case 11:
+                        pending = false;
+                        refresh();
+                        focusGame();
+                        return [7 /*endfinally*/];
+                    case 12: return [2 /*return*/];
+                }
+            });
+        });
+    }
+    function toggle() { void setFullscreen(!full()).catch(refresh); }
+    var escape = function (e) {
+        if (fallback && !dialog.open && e.key === 'Escape') {
+            e.preventDefault();
+            e.stopPropagation();
+            toggle();
+        }
+    };
+    doc.addEventListener('fullscreenchange', refresh);
+    doc.addEventListener('keydown', escape, true);
+    host.appendChild(root);
+    return {
+        surface: surface,
+        get settings() { return __assign({}, settings); }, get fullscreen() { return full(); },
+        setFullscreen: setFullscreen,
+        dispose: function () {
+            var _a;
+            if (disposed)
+                return;
+            disposed = true;
+            doc.removeEventListener('fullscreenchange', refresh);
+            doc.removeEventListener('keydown', escape, true);
+            fallback = false;
+            if (dialog.open)
+                dialog.close();
+            dialog.onclose = null;
+            if (doc.fullscreenElement === root)
+                void doc.exitFullscreen().catch(function () { });
+            root.remove();
+            if (menu)
+                (_a = options.onMenuChange) === null || _a === void 0 ? void 0 : _a.call(options, false);
+        }
+    };
+}
+
 // A small bundled mark keeps the presenter usable while offline.
 var mark = 'data:image/png;base64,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';
 var LoadingScreen = /** @class */ (function () {
@@ -2156,14 +2426,32 @@ var GameViewport = /** @class */ (function () {
         this._resizeParticipants.add(prepare);
         return function () { return _this._resizeParticipants.delete(prepare); };
     };
+    /** Adjust resolution without changing scene layout or pointer coordinates. */
+    GameViewport.prototype.setRenderScale = function (scale) {
+        var _a, _b, _c;
+        if (!Number.isFinite(scale) || scale <= 0 || scale > 1)
+            throw RangeError('Invalid render scale');
+        var base = (_a = this._config.dpr) !== null && _a !== void 0 ? _a : (typeof window !== 'undefined' && window.devicePixelRatio || 1);
+        if (this._dpr === base * scale)
+            return;
+        this._dpr = base * scale;
+        this.sizeBuffers((_b = this._config.width) !== null && _b !== void 0 ? _b : 360, (_c = this._config.height) !== null && _c !== void 0 ? _c : 270);
+    };
     /** Resize logical pixels and attached backing stores after all subscribers validate. */
     GameViewport.prototype.resize = function (width, height) {
-        var _a, _b, _c, _d;
         if (![width, height].every(Number.isFinite) || width <= 0 || height <= 0)
             throw new Error('Viewport dimensions must be positive finite numbers.');
         var commits = Array.from(this._resizeParticipants, function (prepare) { return prepare({ width: width, height: height }); });
         this._config.width = width;
         this._config.height = height;
+        this.sizeBuffers(width, height);
+        for (var _i = 0, commits_1 = commits; _i < commits_1.length; _i++) {
+            var commit = commits_1[_i];
+            commit();
+        }
+    };
+    GameViewport.prototype.sizeBuffers = function (width, height) {
+        var _a, _b, _c, _d;
         if (this._canvas && this._activeRenderer !== 'external') {
             this._canvas.width = Math.round(width * this._dpr);
             this._canvas.height = Math.round(height * this._dpr);
@@ -2175,10 +2463,6 @@ var GameViewport = /** @class */ (function () {
         (_a = this._native) === null || _a === void 0 ? void 0 : _a.resize(width, height, this._dpr);
         (_b = this._glRenderer) === null || _b === void 0 ? void 0 : _b.resize(width, height);
         (_d = (_c = this._canvas2DCtx) === null || _c === void 0 ? void 0 : _c.setTransform) === null || _d === void 0 ? void 0 : _d.call(_c, this._dpr, 0, 0, this._dpr, 0, 0);
-        for (var _i = 0, commits_1 = commits; _i < commits_1.length; _i++) {
-            var commit = commits_1[_i];
-            commit();
-        }
     };
     /**
      * Attaches a `<canvas>` element, sizes its backing store for DPR, and configures the rendering backend.
@@ -2186,6 +2470,7 @@ var GameViewport = /** @class */ (function () {
      */
     GameViewport.prototype.attachCanvas = function (canvas) {
         var _a, _b, _c, _d, _e, _f, _g, _h;
+        this._dpr = (_a = this._config.dpr) !== null && _a !== void 0 ? _a : (typeof window !== 'undefined' && window.devicePixelRatio || 1);
         if (this._config.renderer === 'external') {
             // Keep input mapping in logical pixels. The renderer owns the backing store.
             this.detachCanvas();
@@ -2195,13 +2480,13 @@ var GameViewport = /** @class */ (function () {
                 if (this._config.present2D)
                     throw new Error('Choose one external presenter.');
                 this._native = this._config.native2D(canvas);
-                this._native.resize((_a = this._config.width) !== null && _a !== void 0 ? _a : 360, (_b = this._config.height) !== null && _b !== void 0 ? _b : 270, this._dpr);
+                this._native.resize((_b = this._config.width) !== null && _b !== void 0 ? _b : 360, (_c = this._config.height) !== null && _c !== void 0 ? _c : 270, this._dpr);
                 this._canvas2DCtx = this._native.context;
             }
             else if (this._config.present2D) {
                 var source = canvas.ownerDocument.createElement('canvas');
-                source.width = Math.round(((_c = this._config.width) !== null && _c !== void 0 ? _c : 360) * this._dpr);
-                source.height = Math.round(((_d = this._config.height) !== null && _d !== void 0 ? _d : 270) * this._dpr);
+                source.width = Math.round(((_d = this._config.width) !== null && _d !== void 0 ? _d : 360) * this._dpr);
+                source.height = Math.round(((_e = this._config.height) !== null && _e !== void 0 ? _e : 270) * this._dpr);
                 var ctx = source.getContext('2d');
                 if (!ctx)
                     throw new Error('Cannot create compatibility drawing context.');
@@ -2212,9 +2497,8 @@ var GameViewport = /** @class */ (function () {
             return;
         }
         this._canvas = canvas;
-        var logicalWidth = (_e = this._config.width) !== null && _e !== void 0 ? _e : (canvas.width || 360);
-        var logicalHeight = (_f = this._config.height) !== null && _f !== void 0 ? _f : (canvas.height || 270);
-        this._dpr = (_g = this._config.dpr) !== null && _g !== void 0 ? _g : (typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1);
+        var logicalWidth = (_f = this._config.width) !== null && _f !== void 0 ? _f : (canvas.width || 360);
+        var logicalHeight = (_g = this._config.height) !== null && _g !== void 0 ? _g : (canvas.height || 270);
         canvas.width = Math.round(logicalWidth * this._dpr);
         canvas.height = Math.round(logicalHeight * this._dpr);
         (_h = this._glRenderer) === null || _h === void 0 ? void 0 : _h.dispose();
@@ -3111,6 +3395,9 @@ var SoundChannel = /** @class */ (function () {
             this.audio = null;
         }
     }
+    /** @internal */
+    SoundChannel.prototype.setVolume = function (value) { if (this.audio)
+        this.audio.volume = Math.max(0, Math.min(1, value)); };
     Object.defineProperty(SoundChannel.prototype, "Status", {
         /** Current playback status (`'ready'`, `'playing'`, or `'paused'`). */
         get: function () {
@@ -3209,6 +3496,7 @@ var SoundMixer = /** @class */ (function () {
      */
     function SoundMixer(logger, channelCount) {
         if (channelCount === void 0) { channelCount = 10; }
+        this.routes = new Map();
         this.activeMusicGain = null;
         this.cacheBustToken = null;
         this.cacheBustParam = 'v';
@@ -3293,6 +3581,15 @@ var SoundMixer = /** @class */ (function () {
         }
     };
     SoundMixer.prototype.applyBusGain = function (name) {
+        var _this = this;
+        this.routes.forEach(function (_a, channel) {
+            var bus = _a.bus, gain = _a.gain;
+            if (name !== 'master' && name !== bus)
+                return;
+            var muted = _this.isBusMuted('master') || _this.isBusMuted(bus);
+            var master = bus === 'master' ? 1 : _this.getBusVolume('master');
+            channel.setVolume(muted ? 0 : master * _this.getBusVolume(bus) * gain);
+        });
         var bus = this.buses[name];
         if (!bus || !bus.gainNode)
             return;
@@ -3512,13 +3809,13 @@ var SoundMixer = /** @class */ (function () {
      * @returns `true` if playback started, `false` if blocked or in a non-DOM environment.
      */
     SoundMixer.prototype.play = function (id, options) {
-        var _a, _b, _c, _d, _e, _f;
+        var _a, _b, _c, _d, _e, _f, _g;
         if (options === void 0) { options = {}; }
         return __awaiter(this, void 0, void 0, function () {
             var busName, source_1, gain, busGain, dest, panner, sourceIndex, started;
             var _this = this;
-            return __generator(this, function (_g) {
-                switch (_g.label) {
+            return __generator(this, function (_h) {
+                switch (_h.label) {
                     case 0:
                         if (!this.sources[id]) {
                             throw new Error("Sound source '".concat(id, "' does not exist"));
@@ -3538,7 +3835,7 @@ var SoundMixer = /** @class */ (function () {
                         if (!(this.audioCtx && this.buffers[id])) return [3 /*break*/, 2];
                         return [4 /*yield*/, this.unlock()];
                     case 1:
-                        _g.sent();
+                        _h.sent();
                         source_1 = this.audioCtx.createBufferSource();
                         source_1.buffer = this.buffers[id];
                         source_1.loop = Boolean(options.loop);
@@ -3572,10 +3869,12 @@ var SoundMixer = /** @class */ (function () {
                         sourceIndex = this.getNextAvailableChannel();
                         this.logger.debug("Playing ".concat(id, " on channel#").concat(sourceIndex));
                         this.channels[sourceIndex].Source = this.sources[id];
+                        this.routes.set(this.channels[sourceIndex], { bus: busName, gain: Math.min(1, Math.max(0, (_g = options.volume) !== null && _g !== void 0 ? _g : 1)) });
+                        this.applyBusGain(busName);
                         this.channels[sourceIndex].unmute();
                         return [4 /*yield*/, this.channels[sourceIndex].play()];
                     case 3:
-                        started = _g.sent();
+                        started = _h.sent();
                         if (!started) {
                             this.channels[sourceIndex].mute();
                             this.logger.warn("Failed to play sound '".concat(id, "' on channel#").concat(sourceIndex));
@@ -5176,8 +5475,7 @@ var UIManager = /** @class */ (function () {
                     next.previous = scope.previous;
                 return;
             }
-            var available = _this.inputRoots().flatMap(function (root) { return _this.flatten(root); });
-            _this.setFocus(scope.previous && available.includes(scope.previous) && scope.previous.visible && scope.previous.enabled ? scope.previous : null);
+            _this.setFocus(scope.previous && _this.isAvailable(scope.previous) ? scope.previous : null);
             if (!_this._focusedNode && _this.HasModal)
                 _this.focusNext();
         };
@@ -5186,9 +5484,10 @@ var UIManager = /** @class */ (function () {
         var scope = this._modals[this._modals.length - 1];
         return Array.from(this._nodes.values()).filter(function (node) { return !scope || scope.nodes.has(node); });
     };
-    UIManager.prototype.flatten = function (node) {
-        var _this = this;
-        return __spreadArray([node], ((node instanceof UIStack || node instanceof UIScrollView) ? node.Children.flatMap(function (child) { return _this.flatten(child); }) : []), true);
+    UIManager.prototype.isAvailable = function (target) {
+        var matches = function (node) { return node.visible && node.enabled &&
+            (node === target || ((node instanceof UIStack || node instanceof UIScrollView) && node.Children.some(matches))); };
+        return this.inputRoots().some(matches);
     };
     /** Whether a root widget with this ID is registered. */
     UIManager.prototype.has = function (id) { return this._nodes.has(id); };
@@ -5233,9 +5532,21 @@ var UIManager = /** @class */ (function () {
     };
     /** Sets keyboard focus to `node` (or clears focus when `null`). */
     UIManager.prototype.setFocus = function (node) {
-        var _this = this;
-        if (node && this.HasModal && !this.inputRoots().some(function (root) { return _this.flatten(root).includes(node); }))
+        if (node && this.HasModal && !this.isAvailable(node))
             return;
+        if (node) {
+            for (var _i = 0, _a = this.inputRoots(); _i < _a.length; _i++) {
+                var root = _a[_i];
+                if (!(root instanceof UIScrollView) || !root.Children.includes(node))
+                    continue;
+                var top_1 = node.bounds.y - root.bounds.y;
+                var bottom = top_1 + node.bounds.height;
+                if (top_1 < root.ScrollY)
+                    root.scrollTo(top_1);
+                else if (bottom > root.ScrollY + root.bounds.height)
+                    root.scrollTo(bottom - root.bounds.height);
+            }
+        }
         if (this._focusedNode && this._focusedNode !== node) {
             this._focusedNode.isFocused = false;
         }
@@ -5340,7 +5651,7 @@ var UIManager = /** @class */ (function () {
                 return;
             if (node.onKeyDown)
                 candidates.push(node);
-            if (node instanceof UIStack)
+            if (node instanceof UIStack || node instanceof UIScrollView)
                 for (var _i = 0, _a = node.Children; _i < _a.length; _i++) {
                     var child = _a[_i];
                     collect(child);
@@ -5363,15 +5674,12 @@ var UIManager = /** @class */ (function () {
     };
     /** Forwards a key-down event to UI; Tab cycles keyboard widgets. Returns `true` if handled. */
     UIManager.prototype.handleKeyDown = function (key, shiftKey) {
-        var _this = this;
         var _a, _b;
         if (shiftKey === void 0) { shiftKey = false; }
         var hadModal = this.HasModal;
         if (key === 'Tab')
             return this.focusNext(shiftKey);
-        var available = function (node) { return node.visible && node.enabled &&
-            (node === _this._focusedNode || ((node instanceof UIStack || node instanceof UIScrollView) && node.Children.some(available))); };
-        if (this._focusedNode && !this.inputRoots().some(available))
+        if (this._focusedNode && !this.isAvailable(this._focusedNode))
             this.setFocus(null);
         if (this._focusedNode)
             return Boolean((_b = (_a = this._focusedNode).onKeyDown) === null || _b === void 0 ? void 0 : _b.call(_a, key)) || hadModal || this.HasModal;
@@ -5925,6 +6233,7 @@ var Game = /** @class */ (function () {
         var _a;
         this._uiGamepadButtons = new Set();
         this._resetFrameTime = false;
+        this.optionsOpen = false;
         this._isFocused = false;
         this.detached = false;
         this.launchPause = false;
@@ -5959,6 +6268,11 @@ var Game = /** @class */ (function () {
         this._measuredFps = 0;
         this._loopGeneration = 0;
     }
+    Object.defineProperty(Game.prototype, "Shell", {
+        get: function () { return this.shell; },
+        enumerable: false,
+        configurable: true
+    });
     Object.defineProperty(Game.prototype, "IsLoopActive", {
         /** Returns true when a loop timer/animation frame is active. */
         get: function () {
@@ -5982,13 +6296,16 @@ var Game = /** @class */ (function () {
      * binds DOM input/focus events, and starts the game loop.
      */
     Game.prototype.mount = function (target, options) {
-        var _a;
+        var _this = this;
+        var _a, _b, _c, _d;
         if (options === void 0) { options = {}; }
         if (this._mountedCanvas) {
             this.unmount();
         }
         var canvas;
         if (typeof HTMLCanvasElement !== 'undefined' && target instanceof HTMLCanvasElement) {
+            if (options.shell)
+                throw Error('Mount the game shell in a container element.');
             canvas = target;
             this._ownsCanvas = false;
         }
@@ -6004,12 +6321,54 @@ var Game = /** @class */ (function () {
             canvas.style.width = '100%';
             canvas.style.height = '100%';
             canvas.tabIndex = 0;
-            target.appendChild(canvas);
+            if (options.shell) {
+                var opts_1 = options.shell === true ? {} : options.shell;
+                var _e = this._viewport.Config, _f = _e.width, width = _f === void 0 ? 360 : _f, _g = _e.height, height = _g === void 0 ? 270 : _g;
+                var volumes_1 = { master: this.Sounds.getBusVolume('master'), music: this.Sounds.getBusVolume('music'), sfx: this.Sounds.getBusVolume('sfx') };
+                this.shell = mountGameShell(target, __assign(__assign({}, opts_1), { title: (_b = opts_1.title) !== null && _b !== void 0 ? _b : this._config.name, aspectRatio: width / height, volumes: volumes_1, onSettings: function (settings) {
+                        var _a;
+                        for (var _i = 0, _b = ['master', 'music', 'sfx']; _i < _b.length; _i++) {
+                            var bus = _b[_i];
+                            if (volumes_1[bus] !== settings[bus])
+                                _this.Sounds.setBusVolume(bus, volumes_1[bus] = settings[bus]);
+                        }
+                        var previousRatio = _this.Viewport.DevicePixelRatio;
+                        _this.Viewport.setRenderScale(settings.renderScale);
+                        (_a = opts_1.onSettings) === null || _a === void 0 ? void 0 : _a.call(opts_1, settings);
+                        // Resizing clears the backing store. Repaint even when paused without advancing the game.
+                        if (_this._mountedCanvas === canvas && _this._isRunning && !_this.IsLoading &&
+                            previousRatio !== _this.Viewport.DevicePixelRatio) {
+                            var fps = _this.Viewport.Config.fps || 60;
+                            _this.drawFrame(0, { frameCurrent: (_this._frameCounter % fps) + 1, frameMax: fps, fps: _this._measuredFps || fps });
+                        }
+                    }, onMenuChange: function (open) {
+                        var _a, _b;
+                        _this.optionsOpen = open;
+                        _this._pressedKeys.clear();
+                        _this._input.clearAll();
+                        (_a = _this.clearCaptured) === null || _a === void 0 ? void 0 : _a.call(_this);
+                        _this._resetFrameTime = true;
+                        (_b = opts_1.onMenuChange) === null || _b === void 0 ? void 0 : _b.call(opts_1, open);
+                    } }));
+                var surface_1 = this.shell.surface;
+                this._cleanupListeners.push(this.Viewport.onResize(function (_a) {
+                    var width = _a.width, height = _a.height;
+                    return function () {
+                        surface_1.style.setProperty('--maverick-aspect', String(width / height));
+                    };
+                }));
+                var splash = target.querySelector('[data-maverick-loading]');
+                if (splash)
+                    this.shell.surface.appendChild(splash);
+            }
+            ((_d = (_c = this.shell) === null || _c === void 0 ? void 0 : _c.surface) !== null && _d !== void 0 ? _d : target).appendChild(canvas);
             this._ownsCanvas = true;
         }
         this._mountedCanvas = canvas;
         try {
             this._viewport.attachCanvas(canvas);
+            if (this.shell)
+                this.Viewport.setRenderScale(this.shell.settings.renderScale);
             this.bindCanvasEvents(canvas);
             if (this.detached && this.managed) {
                 this.detached = false;
@@ -6058,6 +6417,9 @@ var Game = /** @class */ (function () {
         }
         this._mountedCanvas = null;
         this._ownsCanvas = false;
+        var shell = this.shell;
+        this.shell = undefined;
+        shell === null || shell === void 0 ? void 0 : shell.dispose();
     };
     Object.defineProperty(Game.prototype, "Loading", {
         get: function () { return this.managed; },
@@ -6330,7 +6692,7 @@ var Game = /** @class */ (function () {
      */
     Game.prototype.step = function (deltaSeconds) {
         var _a;
-        if (this._isPaused || this.IsLoading || this.detached) {
+        if (this.optionsOpen || this._isPaused || this.IsLoading || this.detached) {
             return 0;
         }
         var runGeneration = this._loopGeneration;
@@ -6384,7 +6746,11 @@ var Game = /** @class */ (function () {
         if (this.isStepInterrupted(runGeneration)) {
             return steps;
         }
-        this.onDraw(clampedDelta, perf);
+        this.drawFrame(clampedDelta, perf);
+        return steps;
+    };
+    Game.prototype.drawFrame = function (deltaSeconds, perf) {
+        this.onDraw(deltaSeconds, perf);
         if ((this._viewport.ActiveRenderer !== 'external' || this._viewport.Config.present2D || this._viewport.NativeSurface) && this._viewport.Config.showPerfStats && this._viewport.Canvas) {
             this._viewport.drawText("FPS: ".concat(perf.fps, " (").concat(perf.frameCurrent, "/").concat(perf.frameMax, ")"), { x: 8, y: 8 }, { family: 'monospace', size: '12px', color: '#0f0' });
         }
@@ -6392,7 +6758,6 @@ var Game = /** @class */ (function () {
             this.drawFocusIndicator();
         }
         this._viewport.flush();
-        return steps;
     };
     /** Advance one requested interval while paused, then remain paused. */
     Game.prototype.stepOnce = function (deltaSeconds) {
@@ -6991,7 +7356,7 @@ var Game = /** @class */ (function () {
         }
     };
     Game.prototype.isStepInterrupted = function (generation) {
-        return this.IsLoading || this._isPaused || !this._isRunning || generation !== this._loopGeneration;
+        return this.optionsOpen || this.IsLoading || this._isPaused || !this._isRunning || generation !== this._loopGeneration;
     };
     /** Optional hook invoked when the canvas is clicked. */
     Game.prototype.onMouseClick = function (e) { };
@@ -8265,6 +8630,187 @@ var GridPathfinder = /** @class */ (function () {
         return [];
     };
     return GridPathfinder;
+}());
+
+/** Pure preview. Boxes follow the element like legacy CollisionBox instances. */
+function samplePhysics2D(input, progress) {
+    var _a, _b, _c, _d, _e, _f, _g;
+    if (progress === void 0) { progress = 1; }
+    var element = input.element, snapshot = input.snapshot, action = input.action;
+    var descriptor = snapshot.descriptor, profile = snapshot.profile, masks = snapshot.masks;
+    if (descriptor.format !== 'maverick.physics' || descriptor.version !== 1 ||
+        descriptor.dimension !== '2d' || descriptor.units !== 'px')
+        throw Error('Expected portable 2D physics v1');
+    if (profile.constraints.length || profile.channels.some(function (c) { return c.authority === 'live'; }))
+        throw Error('Live physical simulation is unavailable in sprite contacts');
+    var _h = element.Config, flipX = _h.flipX, flipY = _h.flipY, _j = _h.spriteScale, spriteScale = _j === void 0 ? 1 : _j, _k = _h.rotation, rotation = _k === void 0 ? 0 : _k;
+    var scale = ((_a = input.renderScale) !== null && _a !== void 0 ? _a : 1) * spriteScale;
+    if (rotation !== 0 || spriteScale <= 0 || !(scale > 0 && Number.isFinite(scale)) || !(progress >= 0 && progress <= 1))
+        throw RangeError('Unsupported sprite transform or sample fraction');
+    var frame = 0;
+    if (action) {
+        var start = (_b = action.previousFrame) !== null && _b !== void 0 ? _b : action.frame;
+        if (!action.id || !action.clipId || !Number.isSafeInteger(action.frames) || action.frames < 1 ||
+            !(start >= 0 && action.frame >= start && action.frame <= Number.MAX_SAFE_INTEGER))
+            throw RangeError('Invalid action or frame range');
+        // Reconstruct exact boundaries from step(), even if the inverse multiply
+        // lands one ULP below the requested frame. Do not round arbitrary previews.
+        var span = action.frame - start;
+        var position = progress === 1 ? action.frame : start + span * progress;
+        var boundary = Math.round(position);
+        frame = span && (boundary - start) / span === progress ? boundary : Math.floor(position);
+        if (action.loop)
+            frame %= action.frames;
+    }
+    var result = [];
+    var _loop_1 = function (shape) {
+        if (!profile.shapes.includes(shape.id))
+            return "continue";
+        var tracks = descriptor.tracks.filter(function (t) { return t.shapeId === shape.id; });
+        var track = tracks.find(function (t) { return t.clipId === (action === null || action === void 0 ? void 0 : action.clipId); });
+        var pose = shape;
+        if (track) {
+            if (!track.enabled.some(function (r) { return r.start <= frame && frame < r.end; }))
+                return "continue";
+            for (var _m = 0, _o = track.keys; _m < _o.length; _m++) {
+                var key = _o[_m];
+                if (key.frame > frame)
+                    break;
+                pose = key;
+            }
+        }
+        else if (shape.role === 'hitbox' && (!action || tracks.length))
+            return "continue";
+        var anchor = (_d = (_c = input.anchors) === null || _c === void 0 ? void 0 : _c.get(shape.anchor)) !== null && _d !== void 0 ? _d : (shape.anchor === 'pivot' || shape.anchor === 'element' ? { x: 0, y: 0 } : undefined);
+        var mask = masks.find(function (m) { return m.id === shape.id; });
+        if (!anchor || !mask || pose.rotation !== 0)
+            throw Error('Unsupported binding or rotation for ' + shape.id);
+        var geometry = pose.geometry;
+        var radius = geometry.kind === 'circle' ? geometry.radius : undefined;
+        var size = geometry.kind === 'rectangle' ? geometry.size : undefined;
+        var width = (_e = size === null || size === void 0 ? void 0 : size[0]) !== null && _e !== void 0 ? _e : 2 * (radius !== null && radius !== void 0 ? radius : 0);
+        var height = (_f = size === null || size === void 0 ? void 0 : size[1]) !== null && _f !== void 0 ? _f : 2 * (radius !== null && radius !== void 0 ? radius : 0);
+        var x = anchor.x + pose.offset[0] - (radius !== null && radius !== void 0 ? radius : 0);
+        var y = anchor.y + pose.offset[1] - (radius !== null && radius !== void 0 ? radius : 0);
+        var config = __assign({ xOffset: (flipX ? -x - width : x) * scale, yOffset: (flipY ? -y - height : y) * scale, width: width * scale, height: height * scale, radius: radius === undefined ? undefined : radius * scale, color: '#0f0' }, (_g = input.surfaces) === null || _g === void 0 ? void 0 : _g.get(shape.id));
+        if (width <= 0 || height <= 0 || ![config.width, config.height, config.xOffset, config.yOffset].every(Number.isFinite))
+            throw RangeError('Invalid shape geometry for ' + shape.id);
+        result.push({
+            instance: input.id, shape: shape.id, role: shape.role, region: shape.region,
+            action: shape.role === 'hitbox' ? action === null || action === void 0 ? void 0 : action.id : undefined, profile: profile.id,
+            asset: JSON.stringify([descriptor.assetId, descriptor.bindingId]),
+            layer: mask.group, mask: mask.accepts, box: new CollisionBox(element, config),
+        });
+    };
+    for (var _i = 0, _l = descriptor.shapes; _i < _l.length; _i++) {
+        var shape = _l[_i];
+        _loop_1(shape);
+    }
+    return result;
+}
+/** Reuse existing frame crops, transforms, and per-region mask overrides without modifying the element. */
+function sampleFramePhysics2D(instance, element, sheet, frame, action) {
+    var origin = element.getWorldPosition();
+    var collisions = element.Config.collisions;
+    var roles = { body: 'movement', hurt: 'hurtbox', hit: 'hitbox', trigger: 'trigger', interaction: 'trigger' };
+    return frame.regions.filter(function (r) { return r.enabled !== false; }).map(function (region) {
+        var _a, _b, _c, _d;
+        var world = frameRegionToWorld(element, sheet, frame, region);
+        return {
+            instance: instance,
+            shape: region.id, role: roles[region.role], region: region.id, profile: 'frame', asset: sheet.id,
+            action: region.role === 'hit' ? action : undefined,
+            layer: (_b = (_a = region.layer) !== null && _a !== void 0 ? _a : collisions === null || collisions === void 0 ? void 0 : collisions.layer) !== null && _b !== void 0 ? _b : 1, mask: (_d = (_c = region.mask) !== null && _c !== void 0 ? _c : collisions === null || collisions === void 0 ? void 0 : collisions.mask) !== null && _d !== void 0 ? _d : 0xffffffff,
+            box: new CollisionBox(element, { xOffset: world.x - origin.x, yOffset: world.y - origin.y,
+                width: world.width, height: world.height, color: '#0f0' }),
+        };
+    });
+}
+function contacts(tick, shapes) {
+    var _a;
+    var next = new Map();
+    var ordered = shapes.map(function (s) { return ({ id: JSON.stringify([s.instance, s.shape]), s: s }); })
+        .sort(function (a, b) { return a.id < b.id ? -1 : a.id > b.id ? 1 : 0; });
+    for (var i = 0; i < ordered.length; i++) {
+        var a = ordered[i].s;
+        if (!a.instance || !a.shape || ((_a = ordered[i - 1]) === null || _a === void 0 ? void 0 : _a.id) === ordered[i].id)
+            throw Error('Missing or duplicate contact identity');
+        for (var j = i + 1; j < ordered.length; j++) {
+            var b = ordered[j].s;
+            if (a.instance === b.instance || !(a.layer & b.mask) || !(b.layer & a.mask))
+                continue;
+            var _b = b.role === 'hitbox' || (a.role !== 'hitbox' && b.role === 'trigger') ? [b, a] : [a, b], source = _b[0], target = _b[1];
+            if (source.role === 'hitbox' && target.role !== 'hurtbox')
+                continue;
+            if (source.role !== 'hitbox' && source.role !== 'trigger')
+                continue;
+            if (!boxesOverlap(a.box, b.box))
+                continue;
+            var key = JSON.stringify([source, target].map(function (s) { return [s.instance, s.asset, s.profile, s.shape, s.action]; }));
+            next.set(key, { tick: tick, phase: 'enter', source: source.instance, sourceShape: source.shape,
+                action: source.action, target: target.instance, targetShape: target.shape, region: target.region });
+        }
+    }
+    return next;
+}
+/** One collector per world. Explicit fixed ticks only. No collision response or damage policy. */
+var PhysicsContacts2D = /** @class */ (function () {
+    function PhysicsContacts2D() {
+        this.previous = new Map();
+        this.lastTick = -1;
+    }
+    /** Sample every crossed clip frame and optional uniform motion substeps. Progress is in [0,1]. */
+    PhysicsContacts2D.prototype.step = function (tick, sample, actions, substeps) {
+        var _a;
+        if (actions === void 0) { actions = []; }
+        if (substeps === void 0) { substeps = 1; }
+        if (!Number.isSafeInteger(tick) || tick <= this.lastTick || !Number.isInteger(substeps) ||
+            substeps < 1 || substeps > 256)
+            throw RangeError('Invalid physics tick or substeps');
+        var times = new Set();
+        for (var i = 1; i <= substeps; i++)
+            times.add(i / substeps);
+        for (var _i = 0, actions_1 = actions; _i < actions_1.length; _i++) {
+            var action = actions_1[_i];
+            var from = (_a = action.previousFrame) !== null && _a !== void 0 ? _a : action.frame;
+            if (!(from >= 0 && action.frame >= from && action.frame <= Number.MAX_SAFE_INTEGER) ||
+                action.frame - from > 256)
+                throw RangeError('Invalid physics frame span');
+            if (from < action.frame)
+                times.add(0);
+            for (var f = Math.floor(from) + 1; f <= action.frame; f++) {
+                times.add((f - from) / (action.frame - from));
+                if (times.size > 257)
+                    throw RangeError('Too many contact samples in a tick');
+            }
+        }
+        var events = [];
+        var entered = new Set();
+        var previous = this.previous;
+        for (var _b = 0, _c = Array.from(times).sort(function (a, b) { return a - b; }); _b < _c.length; _b++) {
+            var progress = _c[_b];
+            var next = contacts(tick, sample(progress));
+            for (var _d = 0, _e = Array.from(previous); _d < _e.length; _d++) {
+                var _f = _e[_d], key = _f[0], event_1 = _f[1];
+                if (!next.has(key))
+                    events.push(__assign(__assign({}, event_1), { tick: tick, phase: 'exit' }));
+            }
+            for (var _g = 0, _h = Array.from(next); _g < _h.length; _g++) {
+                var _j = _h[_g], key = _j[0], event_2 = _j[1];
+                if (!previous.has(key)) {
+                    entered.add(key);
+                    events.push(__assign({}, event_2));
+                }
+                else if (progress === 1 && !entered.has(key))
+                    events.push(__assign(__assign({}, event_2), { phase: 'stay' }));
+            }
+            previous = next;
+        }
+        this.previous = previous;
+        this.lastTick = tick;
+        return events;
+    };
+    return PhysicsContacts2D;
 }());
 
 /** Loads a declarative `AssetManifest` into `SpriteManager` and `SoundMixer` with progress callbacks. */
@@ -9999,69 +10545,104 @@ var ManagedTileMap = /** @class */ (function () {
     return ManagedTileMap;
 }());
 
+// A background browser window may change activeElement without firing a focus event.
+var focusOwners = new WeakMap();
+function focusControl(element) {
+    var _a;
+    element.focus();
+    if (element.ownerDocument.activeElement === element) {
+        var owner = element.closest('[data-maverick-node]');
+        if (owner)
+            (_a = focusOwners.get(owner)) === null || _a === void 0 ? void 0 : _a();
+    }
+}
 var modalHosts = new WeakMap();
-function setHostModal(host, root, active) {
+function setHostModal(host, entry, active) {
     var state = modalHosts.get(host);
     if (!state) {
         state = { roots: [], original: new Map() };
         modalHosts.set(host, state);
     }
+    var index = state.roots.indexOf(entry);
+    var wasTop = index >= 0 && index === state.roots.length - 1;
     if (active)
-        state.roots.push(root);
-    else
-        state.roots = state.roots.filter(function (value) { return value !== root; });
+        state.roots.push(entry);
+    else if (index >= 0) {
+        state.roots.splice(index, 1);
+        var next = state.roots[index];
+        if (next && entry.root.contains(next.previous))
+            next.previous = entry.previous;
+        state.original.delete(entry.root);
+    }
     for (var _i = 0, _a = Array.from(host.children); _i < _a.length; _i++) {
         var child = _a[_i];
         if (!state.original.has(child))
             state.original.set(child, child.inert);
-        child.inert = state.roots.length ? child !== state.roots[state.roots.length - 1] : state.original.get(child);
+        child.inert = state.roots.length ? child !== state.roots[state.roots.length - 1].root : state.original.get(child);
     }
     if (!state.roots.length)
         modalHosts.delete(host);
+    return wasTop;
 }
 /** Connects a mounted managed layout to native browser controls for assistive technology. */
 function mountManagedUIAccessibility(game, layout, mounted, host) {
-    var _a, _b;
+    var _a, _b, _c, _d;
     var document = host.ownerDocument;
     var root = document.createElement('section');
     root.setAttribute('aria-label', layout.id);
     if (layout.modal) {
+        root.tabIndex = -1;
         root.setAttribute('role', 'dialog');
         root.setAttribute('aria-modal', 'true');
     }
     var elements = new Map();
     var previouslyFocused = document.activeElement instanceof ((_b = (_a = document.defaultView) === null || _a === void 0 ? void 0 : _a.HTMLElement) !== null && _b !== void 0 ? _b : HTMLElement) ? document.activeElement : null;
+    var entry = { root: root, previous: previouslyFocused };
+    var disposed = false;
+    var parents = new Map();
+    for (var _i = 0, _e = layout.nodes; _i < _e.length; _i++) {
+        var item = _e[_i];
+        if (item.type === 'scroll') {
+            for (var _f = 0, _g = (_c = item.children) !== null && _c !== void 0 ? _c : []; _f < _g.length; _f++) {
+                var child = _g[_f];
+                parents.set(child, mounted.nodes.get(item.id));
+            }
+        }
+    }
     var childIds = new Set(layout.nodes.filter(function (item) { return item.type === 'scroll'; }).flatMap(function (item) { var _a; return (_a = item.children) !== null && _a !== void 0 ? _a : []; }));
     var make = function (id) {
         var _a;
         var item = layout.nodes.find(function (value) { return value.id === id; });
         var node = mounted.nodes.get(id);
+        var parent = parents.get(id);
+        var acceptsInput = function () { return !disposed && !root.inert && node.enabled && node.visible &&
+            (!parent || (parent.enabled && parent.visible)); };
         var element;
         if (node instanceof UIButton) {
             var button = document.createElement('button');
             button.type = 'button';
-            button.addEventListener('click', function () { var _a; if (node.enabled && node.visible)
+            button.addEventListener('click', function () { var _a; if (acceptsInput())
                 (_a = node.onClick) === null || _a === void 0 ? void 0 : _a.call(node); });
             element = button;
         }
         else if (node instanceof UICheckbox) {
             var input_1 = document.createElement('input');
             input_1.type = 'checkbox';
-            input_1.addEventListener('change', function () { if (node.enabled && node.visible && input_1.checked !== node.checked)
+            input_1.addEventListener('change', function () { if (acceptsInput() && input_1.checked !== node.checked)
                 node.onClick(); });
             element = input_1;
         }
         else if (node instanceof UISlider) {
             var input_2 = document.createElement('input');
             input_2.type = 'range';
-            input_2.addEventListener('input', function () { if (node.enabled && node.visible)
+            input_2.addEventListener('input', function () { if (acceptsInput())
                 node.Value = Number(input_2.value); });
             element = input_2;
         }
         else if (node instanceof UITextInput) {
             var input_3 = document.createElement('input');
             input_3.type = 'text';
-            input_3.addEventListener('input', function () { var _a; if (node.enabled && node.visible && node.value !== input_3.value) {
+            input_3.addEventListener('input', function () { var _a; if (acceptsInput() && node.value !== input_3.value) {
                 node.value = input_3.value.slice(0, node.maxLength);
                 (_a = node.onChange) === null || _a === void 0 ? void 0 : _a.call(node, node.value);
             } });
@@ -10078,10 +10659,10 @@ function mountManagedUIAccessibility(game, layout, mounted, host) {
             var advance = document.createElement('button');
             advance.type = 'button';
             advance.textContent = 'Continue';
-            advance.addEventListener('click', function () { if (node.visible && node.enabled)
+            advance.addEventListener('click', function () { if (acceptsInput())
                 node.skipOrAdvance(); });
             dialog_1.append(advance);
-            node.choices.forEach(function (choice, index) { var button = document.createElement('button'); button.type = 'button'; button.textContent = choice.label; button.addEventListener('click', function () { if (node.visible && node.enabled)
+            node.choices.forEach(function (choice, index) { var button = document.createElement('button'); button.type = 'button'; button.textContent = choice.label; button.addEventListener('click', function () { if (acceptsInput())
                 node.selectChoice(index); }); dialog_1.append(button); });
             element = dialog_1;
         }
@@ -10102,47 +10683,69 @@ function mountManagedUIAccessibility(game, layout, mounted, host) {
         element.dataset.maverickNode = id;
         if (item.focusOrder !== undefined && (node instanceof UIButton || node instanceof UICheckbox || node instanceof UISlider || node instanceof UITextInput || node instanceof UIScrollView))
             element.tabIndex = item.focusOrder + 1;
-        element.addEventListener('focus', function () { return game.UI.setFocus(node); });
+        var activate = function () { if (acceptsInput())
+            game.UI.setFocus(node); };
+        focusOwners.set(element, activate);
+        element.addEventListener(node instanceof UIDialogBox ? 'focusin' : 'focus', activate);
+        if (node instanceof UIScrollView) {
+            element.addEventListener('keydown', function (event) {
+                var _a;
+                if (event.target === element && acceptsInput() && ((_a = node.onKeyDown) === null || _a === void 0 ? void 0 : _a.call(node, event.key)))
+                    event.preventDefault();
+            });
+        }
         return element;
     };
-    for (var _i = 0, _c = layout.nodes; _i < _c.length; _i++) {
-        var item = _c[_i];
+    for (var _h = 0, _j = layout.nodes; _h < _j.length; _h++) {
+        var item = _j[_h];
         if (!childIds.has(item.id))
             root.append(make(item.id));
     }
     host.append(root);
     if (layout.modal)
-        setHostModal(host, root, true);
+        setHostModal(host, entry, true);
     else if (modalHosts.has(host)) {
         modalHosts.get(host).original.set(root, root.inert);
         root.inert = true;
     }
-    var trapFocus = function (event) {
-        if (!layout.modal || event.key !== 'Tab')
-            return;
-        var candidates = Array.from(root.querySelectorAll('button:not([disabled]),input:not([disabled]),[tabindex]')).filter(function (element) { return element.tabIndex >= 0 && !element.hidden && !element.closest('[hidden]'); });
+    var focusTargets = function () {
+        var candidates = Array.from(root.querySelectorAll('button:not([disabled]),input:not([disabled]),[tabindex]')).filter(function (element) { return element.tabIndex >= 0 && !element.matches(':disabled') && !element.closest('[hidden],[inert]'); });
         candidates.sort(function (a, b) { return (a.tabIndex > 0 ? a.tabIndex : Number.MAX_SAFE_INTEGER) - (b.tabIndex > 0 ? b.tabIndex : Number.MAX_SAFE_INTEGER); });
+        return candidates;
+    };
+    var trapFocus = function (event) {
+        if (!layout.modal || root.inert || event.key !== 'Tab')
+            return;
+        var candidates = focusTargets();
         if (!candidates.length) {
             event.preventDefault();
+            root.focus();
             return;
         }
         var index = candidates.indexOf(document.activeElement);
         var next = index < 0 ? (event.shiftKey ? candidates.length - 1 : 0) : (index + (event.shiftKey ? -1 : 1) + candidates.length) % candidates.length;
         event.preventDefault();
-        candidates[next].focus();
+        focusControl(candidates[next]);
     };
     root.addEventListener('keydown', trapFocus);
-    var disposed = false;
     var sync = function () {
+        var _a, _b;
         if (disposed)
             return;
+        var hadFocus = root.contains(document.activeElement);
         var _loop_1 = function (item) {
             var node = mounted.nodes.get(item.id), element = elements.get(item.id);
             element.hidden = !node.visible;
+            var parent_1 = parents.get(item.id);
+            var disabled = !node.enabled || !!(parent_1 && !parent_1.enabled);
+            if (node instanceof UIScrollView) {
+                element.inert = disabled;
+                element.setAttribute('aria-disabled', String(disabled));
+            }
             var name_1 = node.ariaLabel || (node instanceof UIButton || node instanceof UICheckbox ? node.label : node instanceof UILabel ? node.text : '') || item.text || item.id;
             element.setAttribute('aria-label', name_1);
             if (node instanceof UIButton || node instanceof UICheckbox || node instanceof UISlider || node instanceof UITextInput)
-                element.disabled = !node.enabled;
+                element.disabled = disabled;
             if (node instanceof UIButton)
                 element.textContent = node.label;
             else if (node instanceof UILabel)
@@ -10176,15 +10779,17 @@ function mountManagedUIAccessibility(game, layout, mounted, host) {
                 var _loop_2 = function () {
                     var index = buttons.length - 1, button = document.createElement('button');
                     button.type = 'button';
-                    button.addEventListener('click', function () { if (node.visible && node.enabled)
-                        node.selectChoice(index); });
+                    button.addEventListener('click', function () {
+                        if (!disposed && !root.inert && !button.hidden && !button.disabled && node.visible && node.enabled)
+                            node.selectChoice(index);
+                    });
                     element.append(button);
                     buttons = element.querySelectorAll('button');
                 };
                 while (buttons.length < node.choices.length + 1) {
                     _loop_2();
                 }
-                buttons.forEach(function (button, index) { button.disabled = !node.enabled || (index > 0 && node.IsTyping); if (index === 0)
+                buttons.forEach(function (button, index) { button.disabled = disabled || (index > 0 && node.IsTyping); if (index === 0)
                     button.hidden = !node.IsTyping && node.choices.length > 0;
                 else {
                     button.hidden = index > node.choices.length;
@@ -10193,28 +10798,43 @@ function mountManagedUIAccessibility(game, layout, mounted, host) {
                 } });
             }
         };
-        for (var _i = 0, _a = layout.nodes; _i < _a.length; _i++) {
-            var item = _a[_i];
+        for (var _i = 0, _c = layout.nodes; _i < _c.length; _i++) {
+            var item = _c[_i];
             _loop_1(item);
         }
-        if (root.contains(document.activeElement)) {
+        if (hadFocus && !root.inert) {
             var focused = layout.nodes.find(function (item) { var _a; return (_a = mounted.nodes.get(item.id)) === null || _a === void 0 ? void 0 : _a.isFocused; });
             var element = focused && elements.get(focused.id);
-            if (element && element !== document.activeElement && element.tabIndex >= 0 && !element.hidden)
-                element.focus();
+            if (element && !element.contains(document.activeElement) && !element.closest('[hidden],[inert]')) {
+                var target = element.tabIndex >= 0 ? element : element.querySelector('button:not([disabled]):not([hidden])');
+                target === null || target === void 0 ? void 0 : target.focus();
+            }
+            if (layout.modal && (!root.contains(document.activeElement) || document.activeElement === root ||
+                ((_a = document.activeElement) === null || _a === void 0 ? void 0 : _a.closest('[hidden],[inert],:disabled'))))
+                focusControl((_b = focusTargets()[0]) !== null && _b !== void 0 ? _b : root);
         }
     };
-    var dispose = function () { if (!disposed) {
+    var dispose = function () {
+        var _a;
+        if (disposed)
+            return;
         disposed = true;
         root.removeEventListener('keydown', trapFocus);
         root.remove();
-        if (layout.modal)
-            setHostModal(host, root, false);
-        if (layout.modal && (previouslyFocused === null || previouslyFocused === void 0 ? void 0 : previouslyFocused.isConnected) && !previouslyFocused.closest('[inert]'))
-            previouslyFocused.focus();
-    } };
+        if (!layout.modal) {
+            (_a = modalHosts.get(host)) === null || _a === void 0 ? void 0 : _a.original.delete(root);
+            return;
+        }
+        if (!setHostModal(host, entry, false))
+            return;
+        var previous = entry.previous;
+        if ((previous === null || previous === void 0 ? void 0 : previous.isConnected) && !previous.closest('[hidden],[inert],:disabled'))
+            focusControl(previous);
+    };
     try {
         sync();
+        if (layout.modal)
+            focusControl((_d = focusTargets()[0]) !== null && _d !== void 0 ? _d : root);
     }
     catch (error) {
         dispose();
@@ -10469,8 +11089,8 @@ function mountManagedUI(game, source, bindings) {
                 var child = children_1[_u];
                 scroll_1.addChild(child);
             }
-            var down_1 = null, lastY_1 = 0, moved_1 = false, selected_1 = -1;
-            var interactiveChildren_1 = children_2.filter(function (child) { return child.consumePointer && child.enabled && child.visible; });
+            var down_1 = null, lastY_1 = 0, moved_1 = false;
+            var selected_1;
             var hit_1 = function (x, y) { var _a; return (_a = children_2.slice().reverse().find(function (child) { return child.visible && child.enabled && child.containsPoint(x, y + scroll_1.ScrollY); })) !== null && _a !== void 0 ? _a : null; };
             scroll_1.onPointerDown = function (x, y) { var _a; lastY_1 = y; moved_1 = false; down_1 = hit_1(x, y); (_a = down_1 === null || down_1 === void 0 ? void 0 : down_1.onPointerDown) === null || _a === void 0 ? void 0 : _a.call(down_1, x, y + scroll_1.ScrollY); };
             scroll_1.onPointerMove = function (x, y) {
@@ -10501,17 +11121,19 @@ function mountManagedUI(game, source, bindings) {
                     scroll_1.scrollBy((key === 'PageDown' ? 1 : -1) * scroll_1.bounds.height * 0.8);
                     return true;
                 }
-                if ((key === 'ArrowDown' || key === 'ArrowUp') && interactiveChildren_1.length) {
-                    selected_1 = (selected_1 + (key === 'ArrowDown' ? 1 : -1) + interactiveChildren_1.length) % interactiveChildren_1.length;
-                    var child = interactiveChildren_1[selected_1];
+                var interactiveChildren = children_2.filter(function (child) { return child.consumePointer && child.enabled && child.visible; });
+                var current = selected_1 ? interactiveChildren.indexOf(selected_1) : -1;
+                if ((key === 'ArrowDown' || key === 'ArrowUp') && interactiveChildren.length) {
+                    var index = key === 'ArrowDown' ? current + 1 : current <= 0 ? interactiveChildren.length - 1 : current - 1;
+                    var child = selected_1 = interactiveChildren[index % interactiveChildren.length];
                     if (child.bounds.y < scroll_1.bounds.y + scroll_1.ScrollY)
                         scroll_1.scrollTo(child.bounds.y - scroll_1.bounds.y);
                     if (child.bounds.y + child.bounds.height > scroll_1.bounds.y + scroll_1.ScrollY + scroll_1.bounds.height)
                         scroll_1.scrollTo(child.bounds.y + child.bounds.height - scroll_1.bounds.y - scroll_1.bounds.height);
                     return true;
                 }
-                if ((key === 'Enter' || key === ' ') && selected_1 >= 0) {
-                    var child = interactiveChildren_1[selected_1];
+                if ((key === 'Enter' || key === ' ') && current >= 0) {
+                    var child = interactiveChildren[current];
                     if (!((_a = child.onKeyDown) === null || _a === void 0 ? void 0 : _a.call(child, key)))
                         (_b = child.onClick) === null || _b === void 0 ? void 0 : _b.call(child);
                     return true;
@@ -10585,8 +11207,9 @@ function mountManagedUI(game, source, bindings) {
                 return;
             disposed = true;
             unsubscribeResize();
-            accessibility === null || accessibility === void 0 ? void 0 : accessibility.dispose();
+            // Restore the previous scope before its native control receives focus.
             closeModal === null || closeModal === void 0 ? void 0 : closeModal();
+            accessibility === null || accessibility === void 0 ? void 0 : accessibility.dispose();
             for (var _i = 0, _a = Array.from(nodes); _i < _a.length; _i++) {
                 var _b = _a[_i], id = _b[0], node = _b[1];
                 if (!childIds.has(id) && game.UI.has(node.id) && game.UI.get(node.id) === node)
@@ -11460,5 +12083,5 @@ function createVisualSceneHost(game, scene, playSound, frameSheets, saves, owner
     };
 }
 
-export { AnimationPlayer, AnimationTimeline, AssetManifestLoader, Blackboard, Camera2D, CollisionBox, CollisionSets, CollisionSystem, DialogRunner, Easing, FrameAnimationController, Game, GameElement, GameElementManager, GameFontManager, GameLog, GameLogLevels, GameMouseButtons, GameViewport, GridPathfinder, InputManager, KinematicBody, Lighting2D, LoadingBatch, LoadingError, LoadingSession, LocalizationManager, ManagedTileMap, ManagedVisualElement, ManagedVisualScene, ObjectPool, ParallaxLayer, ParticleEmitter, PrefabRegistry, SCENE_SCHEMA_VERSION, SaveManager, Scene, SceneManager, SceneSerializer, Signal, SoundChannel, SoundMixer, SpatialHash, SpriteManager, StateMachine, TileMap, TimerManager, TweenManager, UIButton, UICheckbox, UIDialogBox, UILabel, UIManager, UINode, UIPanel, UIProgressBar, UIScrollView, UISlider, UIStack, UITextInput, VersionChecker, VisualBehaviorRunner, WebGL2Renderer, appendCacheBust, boxesOverlap, createManagedLighting, createVisualSceneHost, drawNineSlice, frameRegionToWorld, frameRegionToWorldAt, frameRegionsOverlap, generateConfig, isoToWorld, mountManagedUI, mountManagedUIAccessibility, parseCssColorRgba, resolveManagedUIBounds, validateManagedLighting, validateManagedUILayout, validateVisualBehavior, worldToIso };
+export { AnimationPlayer, AnimationTimeline, AssetManifestLoader, Blackboard, Camera2D, CollisionBox, CollisionSets, CollisionSystem, DialogRunner, Easing, FrameAnimationController, Game, GameElement, GameElementManager, GameFontManager, GameLog, GameLogLevels, GameMouseButtons, GameViewport, GridPathfinder, InputManager, KinematicBody, Lighting2D, LoadingBatch, LoadingError, LoadingScreen, LoadingSession, LocalizationManager, ManagedTileMap, ManagedVisualElement, ManagedVisualScene, ObjectPool, ParallaxLayer, ParticleEmitter, PhysicsContacts2D, PrefabRegistry, SCENE_SCHEMA_VERSION, SaveManager, Scene, SceneManager, SceneSerializer, Signal, SoundChannel, SoundMixer, SpatialHash, SpriteManager, StateMachine, TileMap, TimerManager, TweenManager, UIButton, UICheckbox, UIDialogBox, UILabel, UIManager, UINode, UIPanel, UIProgressBar, UIScrollView, UISlider, UIStack, UITextInput, VersionChecker, VisualBehaviorRunner, WebGL2Renderer, appendCacheBust, boxesOverlap, createManagedLighting, createVisualSceneHost, drawNineSlice, frameRegionToWorld, frameRegionToWorldAt, frameRegionsOverlap, generateConfig, isoToWorld, mountGameShell, mountManagedUI, mountManagedUIAccessibility, occupiedFootprintCells, parseCssColorRgba, pickRaisedSurface, pickRaisedTopCell, raisedGroundAnchor, raisedTopVertex, resolveManagedUIBounds, rotateFootprintOffset, sampleFramePhysics2D, samplePhysics2D, validateElevatedGridGeometry, validateManagedLighting, validateManagedUILayout, validateVisualBehavior, worldToIso };
 //# sourceMappingURL=index.js.map

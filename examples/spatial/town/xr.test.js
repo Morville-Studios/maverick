@@ -33,4 +33,6 @@ test('dual input, pinch deduplication, tracking loss, stick latch and session cl
   assert.deepEqual(events.slice(-2),['press0','up0'])
   assert.equal(live.size,0)
   assert.equal(town.targets.length,0)
+  send(controllers[1],'connected',{gamepad:{axes}})
+  assert.equal(live.size,0)
 })

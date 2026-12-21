@@ -55,7 +55,7 @@ export function renderWizardProject(manifest, options) {
       const data = JSON.parse(content); data.projectId = projectId; content = json(data);
     } else if (relative === 'package.json') {
       const data = JSON.parse(content); data.name = projectName;
-      if (renderer === 'three') data.devDependencies['@morvillestudios/maverick-render3d'] = '0.1.0-alpha.9';
+      if (renderer === 'three') data.devDependencies['@morvillestudios/maverick-render3d'] = '0.1.0-alpha.10';
       data.scripts.build = requireReplacement(data.scripts.build, 'vite build --base=./', `vite build --base=${basePath}`, relative);
       content = json(data);
     } else if (relative === 'src/generated/registerProject.ts' && template === 'visual-game') {
@@ -71,6 +71,7 @@ export function renderWizardProject(manifest, options) {
       content = json(data);
     } else if (relative === 'tools/editor/index.html') {
       content = requireReplacement(content, JSON.stringify(manifest.baseId), JSON.stringify(projectId), relative);
+      if (renderer === 'three') content = requireReplacement(content, '<!-- room-studio -->', '<a href="./room-studio.html">Room Studio</a>', relative);
     } else if (relative === 'index.html') {
       content = requireReplacement(content, `<title>${manifest.baseName} — Maverick</title>`, `<title>${projectName} — Maverick</title>`, relative);
     } else if (relative === 'README.md') {

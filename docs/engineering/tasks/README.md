@@ -8,6 +8,24 @@ The historical Circus delegation order and worker boundaries are in [the 2026-11
 
 ## Current records
 
+- [MAV-133 – Public physics validation](MAV-133.md)
+- [MAV-132 – Final release review](MAV-132.md)
+- [MAV-131 – Effects and world tools](MAV-131.md)
+- [MAV-130 – Visible demo effects](MAV-130.md)
+- [MAV-129 – Demo windows and selectable shading](MAV-129.md)
+
+- [MAV-128 – Game display and anime shading](MAV-128.md)
+
+- [MAV-119 – 0.10.0 integration](MAV-119.md)
+- [MAV-120 – Farm and Market management pilot](MAV-120.md)
+- [MAV-121 – Portable sprite contacts](MAV-121.md)
+- [MAV-122 — Managed modal focus and command isolation](MAV-122.md)
+- [MAV-123 – Optional character physics](MAV-123.md)
+- [MAV-124 – Terrain routing and bounded crowd planning](MAV-124.md)
+- [MAV-125 — Hosted Play profiling and source debugging](MAV-125.md)
+- [MAV-126 – Crowd pose, detail and culling budgets](MAV-126.md)
+- [MAV-127 — Retargeted pose samples and event ownership](MAV-127.md)
+
 - [MAV-118 – Automatic npm pair and runtime audit](MAV-118.md)
 
 - [MAV-117 - Game and scene loading](MAV-117.md) is verified locally across the engine, IDE, demos and packed SDK.

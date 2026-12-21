@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Example Demos — Maverick Game Engine™ | Morville Studios</title>
-  <meta name="description" content="Explore playable browser game demos built with Maverick Game Engine™, including Circus Charlie, Yie Ar Kung-Fu, Maverick Office, VR Town Square and Basic Bouncer." />
+  <meta name="description" content="Explore playable browser game demos built with Maverick Game Engine™, including Circus Charlie, Yie Ar Kung-Fu, Maverick Office, Town Square, After School and Lantern Lake." />
   <meta name="keywords" content="Maverick Game Engine, Morville Studios, Circus Charlie demo, Yie Ar Kung-Fu demo, HTML5 Canvas game examples, TypeScript 2D game engine" />
   <meta name="author" content="Morville Studios" />
   <link rel="icon" type="image/png" href="./favicon.png" />
@@ -60,20 +60,6 @@
     }
     .showcase-thumb:hover img {
       transform: scale(1.02);
-    }
-    .showcase-code-preview {
-      border-radius: 12px;
-      overflow: hidden;
-      border: 1px solid var(--border);
-      background: var(--code-bg);
-    }
-    .showcase-code-preview pre {
-      margin: 0;
-      padding: 16px;
-      font-size: 0.82rem;
-      line-height: 1.5;
-      overflow-x: auto;
-      color: var(--text);
     }
     .showcase-body h2 {
       margin: 0 0 8px;
@@ -153,13 +139,49 @@
 
   <main class="examples-main">
     <section class="examples-hero">
-      <span class="hero-eyebrow">Playable Browser Showcases • Maverick Game Engine™ v0.8.0</span>
-      <h1>Example Demos</h1>
+      <span class="hero-eyebrow">Maverick Game Engine</span>
+      <h1>Play the demos</h1>
       <p>
-        Browse snapshots and technical breakdowns of games built with Maverick Game Engine™.
-        Click <strong>Try It</strong> on any demo to launch its dedicated playable page.
+        Watch an anime sunset, launch fireworks over a lake or walk through a 3D town. Each demo runs in your browser.
       </p>
     </section>
+
+    <article class="showcase-card" id="cinema-study">
+      <a class="showcase-thumb" href="./cinema/" aria-label="Try the cinematic camera study">
+        <img src="./examples/cinema-preview.png" alt="Two people on a rooftop at sunset with an anime wide shot and two portraits" />
+      </a>
+      <div class="showcase-body">
+        <h2>After School <span class="demo-badge">Anime cinema</span></h2>
+        <p class="demo-desc">Compare Anime, Realistic and Cel. Press Play to watch the petals drift, adjust the rim light and shadows, or try a 4K test render.</p>
+        <div class="demo-tags"><span class="demo-tag">Split screen</span><span class="demo-tag">Lighting</span><span class="demo-tag">Anime shading</span></div>
+        <div class="demo-actions"><a class="btn btn-primary" href="./cinema/">Watch the scene →</a></div>
+      </div>
+    </article>
+
+    <article class="showcase-card" id="basic">
+      <a class="showcase-thumb" href="./examples/basic/index.html"><img src="./examples/basic/preview.png" alt="Pink and gold fireworks reflected in a moonlit lake" /></a>
+      <div class="showcase-body">
+        <h2>Lantern Lake <span class="demo-badge">2D particles</span></h2>
+        <p class="demo-desc">Tap the night sky or press Space to launch fireworks. Watch each spark fall, fade and reflect in the lake.</p>
+        <div class="demo-tags"><span class="demo-tag">Particles</span><span class="demo-tag">Reflections</span><span class="demo-tag">Touch controls</span></div>
+        <div class="demo-actions"><a class="btn btn-primary" href="./examples/basic/index.html">Launch fireworks →</a>
+          <a class="btn btn-secondary" href="./13-lighting-and-particles.html">How particles work</a></div>
+      </div>
+    </article>
+
+    <article class="showcase-card" id="office-3d">
+  <a class="showcase-thumb" href="./office/" aria-label="Try Maverick Office demo"><img src="./examples/office3d/preview.png" alt="Maverick Office — Avatarium characters in a furnished 3D office" /></a>
+  <div class="showcase-body"><h2>Maverick Office <span class="demo-badge">3D movement demo</span></h2>
+  <p class="demo-desc">Walk with WASD and press V to switch between a flowing scarf, a braid and a plain shirt. Zoom in with the mouse wheel. Try Graphics → Shading to change the look.</p>
+  <div class="demo-tags"><span class="demo-tag">Camera controls</span><span class="demo-tag">Shading</span><span class="demo-tag">3D renderer</span></div>
+  <div class="demo-actions"><a class="btn btn-primary" href="./office/">Try It →</a></div></div></article>
+
+    <article class="showcase-card" id="vr-town">
+  <a class="showcase-thumb" href="./town/" aria-label="Preview VR Town Square"><img src="./examples/town-preview.png" alt="Lantern parade, cherry blossoms and a magic spiral above the fountain" /></a>
+  <div class="showcase-body"><h2>VR Town Square <span class="demo-badge">Desktop + VR</span></h2>
+  <p class="demo-desc">Try the lantern parade, change the weather or break a crate. Open the particle editor to turn the fountain into fire, magic or fireworks. Select a blue ring to teleport.</p>
+  <div class="demo-tags"><span class="demo-tag">WebXR</span><span class="demo-tag">3D particles</span><span class="demo-tag">Crowds</span><span class="demo-tag">Water</span></div>
+  <div class="demo-actions"><a class="btn btn-primary" href="./town/">Try It →</a></div></div></article>
 
     <article class="showcase-card" id="circus">
       <a class="showcase-thumb" href="./examples/circus/index.html" aria-label="Try Circus Charlie Demo">
@@ -170,23 +192,8 @@
           Circus Charlie
           <span class="demo-badge">5-Stage Arcade Tribute</span>
         </h2>
-        <p class="demo-desc">
-          A browser-based tribute to the classic <strong>Circus Charlie</strong> (original game by <strong>Konami</strong>),
-          built to showcase Maverick Game Engine™'s capability to create responsive multi-stage arcade games.
-        </p>
-        <ul class="demo-details">
-          <li><strong>5 Complete Stages:</strong> Lion &amp; Fire Hoops, Tightrope Monkeys, Rolling Balls, Horse &amp; Trampolines, and Trapeze Swings.</li>
-          <li><strong>Clean Scene-Per-File OOP:</strong> Independent <code>Scene</code> subclasses with <code>fade</code> transitions, <code>StateMachine</code>, and <code>ObjectPool</code>.</li>
-          <li><strong>4× High-DPI Canvas &amp; Audio:</strong> Modernized <code>dpr: 4</code> visuals, parallax crowd backdrop, Top-10 <code>SaveManager</code> leaderboard, and <code>SoundMixer</code> buses.</li>
-        </ul>
-        <div class="demo-tags">
-          <span class="demo-tag">SceneManager</span>
-          <span class="demo-tag">StateMachine</span>
-          <span class="demo-tag">ObjectPool</span>
-          <span class="demo-tag">ParallaxLayer</span>
-          <span class="demo-tag">SaveManager</span>
-          <span class="demo-tag">SoundMixer</span>
-        </div>
+        <p class="demo-desc">In this tribute to Konami’s arcade game, jump through hoops, balance on the tightrope and time your trampoline landings. Watch the crowd move behind you as the camera follows the action.</p>
+        <div class="demo-tags"><span class="demo-tag">Five stages</span><span class="demo-tag">Parallax scrolling</span><span class="demo-tag">High scores</span></div>
         <div class="demo-actions">
           <a class="btn btn-primary" href="./examples/circus/index.html">Try It →</a>
           <a class="btn btn-secondary" href="./03-scenes.html">Read Scenes Guide</a>
@@ -203,90 +210,11 @@
           Yie Ar Kung-Fu
           <span class="demo-badge">Original Martial Arts Game</span>
         </h2>
-        <p class="demo-desc">
-          An original six-fighter martial arts game built with Maverick's TypeScript managed project format,
-          fixed-step combat rules, illustrated sprites, and the game's music and sound effects included in the sample.
-        </p>
-        <ul class="demo-details">
-          <li><strong>5 Opponents + Bonus Stage:</strong> Battle Wang, Tao, Chen, Lang, and Mu across escalating loops with a mid-run target-breaking bonus stage.</li>
-          <li><strong>Deterministic Fixed-Step Combat:</strong> Hitstop impact freeze, projectile deflection, high/low attacks, corner-escape dashes, and loop damage scaling.</li>
-          <li><strong>4× High-DPI Canvas &amp; Top-10 Saves:</strong> Crisp <code>dpr: 4</code> sprites, <code>SoundMixer</code> music/SFX buses with pause muting, and <code>SaveManager</code> Top-10 leaderboard.</li>
-        </ul>
-        <div class="demo-tags">
-          <span class="demo-tag">SceneManager</span>
-          <span class="demo-tag">GameViewport</span>
-          <span class="demo-tag">AssetManifestLoader</span>
-          <span class="demo-tag">SaveManager</span>
-          <span class="demo-tag">SoundMixer</span>
-          <span class="demo-tag">UITextInput</span>
-        </div>
+        <p class="demo-desc">Time each attack, deflect projectiles and break targets in the bonus stage. Listen for combat cues and watch how the action briefly freezes on impact.</p>
+        <div class="demo-tags"><span class="demo-tag">Sprite animation</span><span class="demo-tag">Combat timing</span><span class="demo-tag">Sound effects</span></div>
         <div class="demo-actions">
           <a class="btn btn-primary" href="./examples/kungfu/index.html">Try It →</a>
           <a class="btn btn-secondary" href="./12-web-audio.html">Read Web Audio Guide</a>
-        </div>
-      </div>
-    </article>
-
-    <article class="showcase-card" id="office-3d">
-  <a class="showcase-thumb" href="./office/" aria-label="Try Maverick Office demo"><img src="./examples/office3d/preview.png" alt="Maverick Office — Avatarium characters in a furnished 3D office" /></a>
-  <div class="showcase-body"><h2>Maverick Office <span class="demo-badge">3D movement demo</span></h2>
-  <p class="demo-desc">Control one character while four colleagues walk independently. This demo uses Maverick's game loop and 3D renderer.</p>
-  <div class="demo-tags"><span class="demo-tag">Game loop</span><span class="demo-tag">Avatarium</span><span class="demo-tag">3D renderer</span></div>
-  <div class="demo-actions"><a class="btn btn-primary" href="./office/">Try It →</a></div></div></article>
-
-    <article class="showcase-card" id="vr-town">
-  <a class="showcase-thumb" href="./town/" aria-label="Preview VR Town Square"><img src="./examples/town-preview.png" alt="Three Avatarium walkers, a fountain and bright teleport rings" /></a>
-  <div class="showcase-body"><h2>VR Town Square <span class="demo-badge">VR headset</span></h2>
-  <p class="demo-desc">Visit a sunny plaza. Wave to three residents, teleport between blue rings and pick up a golden ball. Use a mouse or enter VR on a compatible headset.</p>
-  <div class="demo-tags"><span class="demo-tag">WebXR</span><span class="demo-tag">Desktop preview</span></div>
-  <div class="demo-actions"><a class="btn btn-primary" href="./town/">Try It →</a></div></div></article>
-
-    <article class="showcase-card" id="cinema-study">
-      <a class="showcase-thumb" href="./cinema/" aria-label="Try the cinematic camera study">
-        <img src="./examples/cinema-preview.png" alt="Wide shot and two synchronized portraits in a living room at dusk" />
-      </a>
-      <div class="showcase-body">
-        <h2>Camera study <span class="demo-badge">3D cinema</span></h2>
-        <p class="demo-desc">Watch one performance from three cameras. Scrub the shot, switch from window light to lamplight or try a cel-shaded reaction.</p>
-        <div class="demo-tags"><span class="demo-tag">Split screen</span><span class="demo-tag">Lighting</span><span class="demo-tag">Frame seeking</span></div>
-        <div class="demo-actions"><a class="btn btn-primary" href="./cinema/">Try It &rarr;</a></div>
-      </div>
-    </article>
-
-    <article class="showcase-card" id="basic">
-      <div class="showcase-code-preview">
-        <div class="code-card-bar">
-          <span>examples/basic/index.html</span>
-          <span>Zero Deps</span>
-        </div>
-        <pre><code>import { Game, GameElement } from './maverick.esm.js';
-
-class Bouncer extends GameElement {
-  onUpdate(game, dt) {
-    pos.x += this.State.vx * dt;
-    pos.y += this.State.vy * dt;
-    if (pos.x &lt;= 0 || pos.x &gt;= maxX) this.State.vx *= -1;
-    if (pos.y &lt;= 0 || pos.y &gt;= maxY) this.State.vy *= -1;
-  }
-}</code></pre>
-      </div>
-      <div class="showcase-body">
-        <h2>
-          Basic Bouncer
-          <span class="demo-badge">Minimal Starter</span>
-        </h2>
-        <p class="demo-desc">
-          A minimal zero-dependency starter demo showing <code>Game</code>, <code>GameElement</code>,
-          <code>Viewport.drawElement</code>, and pause/resume lifecycle control in a single HTML file.
-        </p>
-        <div class="demo-tags">
-          <span class="demo-tag">Game</span>
-          <span class="demo-tag">GameElement</span>
-          <span class="demo-tag">GameViewport</span>
-        </div>
-        <div class="demo-actions">
-          <a class="btn btn-primary" href="./examples/basic/index.html">Try It →</a>
-          <a class="btn btn-secondary" href="./01-quick-start.html">Quick Start Guide</a>
         </div>
       </div>
     </article>
@@ -326,7 +254,7 @@ class Bouncer extends GameElement {
           <li><a href="./examples.html">All Interactive Examples</a></li>
           <li><a href="./examples/circus/index.html">Circus Charlie (5-Stage Arcade)</a></li>
           <li><a href="./examples/kungfu/index.html">Yie Ar Kung-Fu (Martial Arts Arcade)</a></li>
-          <li><a href="./examples/basic/index.html">Basic Bouncer Starter</a></li>
+          <li><a href="./examples/basic/index.html">Lantern Lake Fireworks</a></li>
           <li><a href="./editor/index.html">Visual Scene &amp; TileMap Editor</a></li>
         </ul>
       </div>
@@ -341,7 +269,7 @@ class Bouncer extends GameElement {
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.8.0 • MIT License</span>
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ • MIT License</span>
       <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
     </div>
   </footer>

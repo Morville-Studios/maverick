@@ -10,6 +10,7 @@
     .shell { width: min(1100px, 96vw); margin: 0 auto; padding: 22px 0 30px; }
     header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
     h1 { font-size: clamp(1.4rem, 3vw, 2rem); margin: 0; letter-spacing: -.03em; }
+    #wardrobe {border:1px solid #5b8580;border-radius:7px;color:#cdfced;background:#173135;padding:8px 12px;cursor:pointer}
     header span { color: #8ba6a6; font-size: .86rem; }
     main { position: relative; aspect-ratio: 3 / 2; margin-top: 14px; background: #172738; overflow: hidden; border: 1px solid #41535f; border-radius: 14px; }
     main canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -30,7 +31,7 @@
 </head>
 <body>
   <div class="shell">
-    <header><h1>Maverick Office</h1><span>A small 3D movement demo</span></header>
+    <header><h1>Maverick Office</h1><button id="wardrobe" type="button" hidden>Outfit · Coral scarf (V)</button><span>Graphics → Shading · Anime / Cel / Realistic</span></header>
     <main>
       <canvas id="hud" tabindex="0" aria-label="Office controls. Enter opens dialogue, Escape pauses. Use arrow keys or WASD to move, Shift to run, Space to jump, mouse wheel to zoom and right mouse drag to rotate the camera."></canvas>
       <div data-maverick-loading role="status">
@@ -54,7 +55,7 @@
       </div>
     </footer>
   </div>
-  <script type="importmap">{"imports":{"three/addons/":"/addons/","three":"/three.module.js","@morvillestudios/maverick-render3d":"/dist/index.js"}}</script>
+  <script type="importmap">{"imports":{"three/addons/":"/addons/","three":"/three.module.js","@morvillestudios/maverick-render3d/production":"/dist/character-effects.js","@morvillestudios/maverick-render3d/cinematic":"/dist/cinematic/index.js","@morvillestudios/maverick-render3d":"/dist/index.js"}}</script>
   <script type="module" src="/office.mjs"></script>
 </body>
 </html>

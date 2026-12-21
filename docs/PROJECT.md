@@ -2,7 +2,7 @@
 
 ## Mission and product boundary
 
-Maverick Game Engine (originally created as `game-reactor`) is a web-first engine for 2D, isometric 2.5D and 3D games. Its product goals include runtime, authoring and export workflows for visual and code-first creators. The 3D runtime is experimental and integrated 3D authoring remains planned. Unity and Godot inform the desired creation workflow without implying feature parity.
+Maverick Game Engine (originally created as `game-reactor`) is a web-first engine for 2D, isometric 2.5D and 3D games. Its product goals include runtime, authoring and export workflows for visual and code-first creators. The experimental renderer includes opt-in [Room Studio](ROOM-STUDIO.md) for new Three projects. Unity and Godot inform the desired creation workflow without implying feature parity.
 
 The [product roadmap](ROADMAP.md) coordinates game creation and shared engine work for Avatarium and Cinemo. The [optional Three.js viewport](../packages/render3d/README.md) is a separate [npm candidate](engineering/npm-release.md). Existing 2D projects, APIs and browser behavior remain supported.
 

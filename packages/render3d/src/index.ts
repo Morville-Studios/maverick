@@ -1,4 +1,4 @@
-import { ScreenPasses, surfaces } from './passes.js'
+import { ScreenPasses, surfaces, worlds } from './passes.js'
 import { LivePreview } from './live.js'
 import { Cast } from './actors.js'
 import {
@@ -300,12 +300,15 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false, reta
       canvas.removeEventListener('webglcontextlost', onLoss)
       canvas.removeEventListener('webglcontextrestored', onRestore)
       releaseScene()
+      for(const lease of worlds.get(viewport)?.leases ?? [])lease.dispose()
+      worlds.delete(viewport)
       scene.clear()
       surfaces.delete(viewport)
       renderer.dispose()
       active.delete(canvas)
     }
   }
+  worlds.set(viewport,{scene,leases:new Set()})
   surfaces.set(viewport,renderer)
   return viewport
 }

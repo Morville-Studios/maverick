@@ -6,6 +6,30 @@
 
 It renders to an HTML `<canvas>` using an object-oriented `Game` and `GameElement` model without any UI framework dependency. The [feature inventory](docs/FEATURES.md) separates working behavior from partial APIs and planned capabilities.
 
+The 0.10.0 candidate adds portable sprite contacts and optional 3D room creation. See [Room Studio](https://github.com/Morville-Studios/maverick/blob/master/docs/ROOM-STUDIO.md) for the project workflow and renderer requirements.
+
+## Asset physics in 0.10.0
+
+Games, asset editors and movie tools can validate sprites or rigs with the engine alone. Use the asset's actual anchors, clips, groups and supported features as the binding.
+
+```js
+import { validatePhysics, openPhysics } from '@morvillestudios/maverick/physics'
+
+// Check edits before saving.
+const preview = validatePhysics(descriptor, binding, 'gameplay')
+
+// When loading, verify the original file bytes against the manifest.
+const loaded = await openPhysics(manifest, binding, path => files.get(path), 'gameplay')
+```
+
+Supply a map of relative paths to Uint8Array data. An absent reference returns null. Validation failures throw PhysicsError. Pass the immutable result to samplePhysics2D or CharacterPhysics3D for the matching dimension. The same entry exports physicsSchemas for editors and the PhysicsDescriptor, PhysicsBinding and PhysicsSnapshot types. See the [format and fixtures](https://github.com/Morville-Studios/maverick/tree/master/packages/physics-contract). Existing assets need no migration.
+
+The main package also exports LoadingScreen, raised tile picking with pickRaisedSurface, and occupiedFootprintCells for rotated objects.
+
+## Game window
+
+With 0.10.0, pass `{ shell: true }` to `game.mount(container, options)` on a sized container. Maximize fills the screen. Maverick options remain available for volume, resolution and returning to windowed play. The renderer's anime camera look can be used in games and Cinemo. See [display and shading](https://github.com/Morville-Studios/maverick/blob/master/docs/GAME-DISPLAY.md).
+
 ## Managed loading
 
 [Game and scene loading](docs/tutorial/19-loading.html) covers the five-second intro, shared and scene assets, project branding and recovery. The [IDE](tools/editor/README.md) supports quick play and full launch. Managed loading starts in 0.9.0. Existing synchronous startup remains supported.

@@ -1,6 +1,7 @@
 import { openCodeProject, readCodeSource, createCodeSaveBundle, createSystemScriptBundle } from './code-project.mjs';
 import { resolveIdeDefinition, wireIdeInputSignal, saveIdeOrExport, showIdeGates } from './ide-service.mjs';
 import { highlightTokens } from './code-highlight.mjs';
+import { breakpointKey, sceneHookLines } from './play-breakpoints.mjs';
 import { openBreakpointState } from './play-breakpoint-state.mjs';
 
 const $ = id => document.getElementById(id);
@@ -21,8 +22,14 @@ function status(message, error = false) { $('status').textContent = message; $('
 function setDirty() { dirty = true; document.title = '* Maverick Code Studio'; }
 function renderBreakpoint() {
   const scene = project?.index.resources.find(item => item.kind === 'scene' && item.script === selected);
-  const button = $('scene-breakpoint'); button.disabled = !scene || !/\bonUpdate\s*\(/.test($('source').value);
-  button.textContent = scene && breakpointState?.value === scene.id ? 'Clear scene update breakpoint' : 'Break after scene update';
+  const lines = scene ? sceneHookLines($('source').value) : {};
+  for (const [phase, button] of [['update', $('scene-breakpoint')], ['draw', $('draw-breakpoint')]]) {
+    const active = scene && breakpointState?.value === breakpointKey(scene.id, phase);
+    button.disabled = !active && !lines[phase];
+    button.setAttribute('aria-pressed', String(Boolean(active)));
+    button.textContent = active ? 'Clear scene ' + phase + ' breakpoint' : 'Break after scene ' + phase;
+    button.title = lines[phase] ? 'Source line ' + lines[phase] : 'No authored scene ' + phase + ' hook';
+  }
 }
 function download(bundle) {
   const url = URL.createObjectURL(new Blob([JSON.stringify(bundle, null, 2) + '\n'], { type: 'application/json' }));
@@ -35,7 +42,7 @@ async function selectSource(relative) {
   selected = relative; $('source').value = drafts.get(relative) ?? source; $('source').disabled = false; $('export').disabled = false; $('definition').disabled = false;
   renderHighlight();
   renderBreakpoint();
-  $('path').textContent = relative; dirty = drafts.has(relative); document.title = dirty ? '* Maverick Code Studio' : 'Maverick Code Studio';
+  $('path').textContent = relative; dirty = drafts.size > 0; document.title = dirty ? '* Maverick Code Studio' : 'Maverick Code Studio';
   status(`Opened ${relative}. Save a checked bundle after editing.`);
   await renderWiring();
 }
@@ -125,7 +132,6 @@ $('diagnostics').onclick = async () => { try {
     if (project.codePaths.includes(entry.path)) {
       const jump = document.createElement('button'); jump.type = 'button'; jump.textContent = 'Open source';
       jump.onclick = async () => { try {
-        if (!discardAllowed()) return;
         $('files').value = entry.path; await selectSource(entry.path);
         if (Number.isSafeInteger(entry.line) && entry.line > 0) {
           let position = 0; for (let i = 1; i < entry.line; i++) { const next = $('source').value.indexOf('\n', position); if (next < 0) break; position = next + 1; }
@@ -153,16 +159,18 @@ $('new-system').onclick = async () => { try {
   else status(`Downloaded new script bundle for ${relative}. Apply it and reopen the project.`);
 } catch (error) { status(error.message, true); } };
 $('files').onchange = async () => { try {
-  if (!discardAllowed()) { $('files').value = selected; return; }
   await selectSource($('files').value);
 } catch (error) { status(error.message, true); } };
 $('source').oninput = () => { renderHighlight(); renderBreakpoint(); if (selected) { drafts.set(selected, $('source').value); setDirty(); } };
-$('scene-breakpoint').onclick = () => {
+function toggleBreakpoint(phase) {
   const scene = project?.index.resources.find(item => item.kind === 'scene' && item.script === selected);
   if (!scene || !breakpointState) return;
-  breakpointState.set(breakpointState.value === scene.id ? '' : scene.id);
-  status(breakpointState.value ? `Play will pause at the frame boundary after ${scene.id} updates.` : 'Scene update breakpoint cleared.');
-};
+  const key = breakpointKey(scene.id, phase);
+  breakpointState.set(breakpointState.value === key ? '' : key);
+  status(breakpointState.value ? 'Play will pause after the frame containing ' + scene.id + ' ' + phase + '.' : 'Scene breakpoint cleared.');
+}
+$('scene-breakpoint').onclick = () => toggleBreakpoint('update');
+$('draw-breakpoint').onclick = () => toggleBreakpoint('draw');
 $('source').onscroll = () => { $('source-highlight').scrollTop = $('source').scrollTop; $('source-highlight').scrollLeft = $('source').scrollLeft; };
 $('wire-behavior').onchange = refreshSignals;
 $('wire-insert').onclick = async () => { try {

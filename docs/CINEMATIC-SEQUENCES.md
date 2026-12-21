@@ -1,0 +1,29 @@
+# Cinematic lighting and sequence checks
+
+Open After School in the demo gallery. Raise **Anime rim light** to add a sunlit edge to foreground silhouettes in the anime camera. **Shadow strength** adjusts sunlight shadows. Select Late sun for cascaded shadows, which spend more of the shadow budget on the foreground. Choose Graphics → Shadows to disable sunlight shadows across cameras.
+
+Use **Test render** to measure a 720p, 1080p or 4K run on the current device. The 6-second scene repeats for longer tests. Stop and resume in the same dialog. Starting a different resolution or duration resets the test. The test reads frames and discards them. It does not encode a video. Preview milliseconds are the CPU time spent submitting a draw. Render test fps includes reading pixels back, checking them and yielding to the browser.
+
+## Saving a sequence from an application
+
+Use the optional cinematic entry of the renderer package. The application supplies the scene, camera panels and a writer. Keep only one frame in flight and await storage before acknowledging it.
+
+```js
+import {captureSequence} from '@morvillestudios/maverick-render3d/cinematic'
+
+viewport.resize(1920, 1080, 1)
+const result = await captureSequence({
+  width: 1920, height: 1080,
+  start: checkpoint.next, end: 1440, rate: 24,
+  channels: ['beauty', 'depth'],
+  signal: controller.signal,
+  sample: (index, seconds) => sampleTake(seconds),
+  render: ({scene, panels}, pass) => bank.capture(scene, panels, pass),
+  write: frame => storeFrame(frame),
+  progress: report => saveCheckpoint(report.next)
+})
+```
+
+Frame numbers start at zero and end is exclusive. Resume from the last saved next index with identical inputs, output settings and time base. Make storage idempotent because a checkpoint failure can cause the same frame to be sent again. The writer receives all requested passes for one frame together. Four bytes per pixel means about 32 MiB per 4K pass before any encoding or GPU buffers. The bytes reported count uncompressed completed frames for this invocation. Cancellation takes effect between samples, passes or frames. It cannot interrupt an in-progress GPU readback or write.
+
+Camera settings accept rim from zero to one and rimColor as a 24-bit RGB number for anime. The default strength is zero. Directional shadow controls are shadowStrength (zero to one), shadowBias (−0.01 to 0.01) and normalBias (zero to 0.1 metres). Values apply only during that panel's beauty draw.

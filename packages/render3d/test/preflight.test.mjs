@@ -52,3 +52,19 @@ test('weights cannot be NaN or leave a vertex unbound',()=>{
   for (const w of [NaN,0,-1]) assert.throws(()=>preflight(fixture((_,bin)=>
     new DataView(bin.buffer).setFloat32(20,w,true))),/skin weight/)
 })
+
+test('sparse morph accessors require valid bounded indices and values',()=>{
+  function morph(change){
+    return fixture((doc,bin)=>{
+      doc.bufferViews.push({buffer:0,byteOffset:12,byteLength:2},{buffer:0,byteLength:12})
+      doc.accessors.push({componentType:5126,type:'VEC3',count:1,
+        sparse:{count:1,indices:{bufferView:3,componentType:5123},values:{bufferView:4}}})
+      doc.meshes[0].primitives[0].targets=[{POSITION:3}]
+      change?.(doc,bin)
+    })
+  }
+  preflight(morph())
+  assert.throws(()=>preflight(morph((doc,bin)=>bin[12]=1)))
+  assert.throws(()=>preflight(morph(doc=>doc.bufferViews[4].byteLength=8)))
+  assert.throws(()=>preflight(morph(doc=>doc.accessors[3].sparse.count=2)))
+})

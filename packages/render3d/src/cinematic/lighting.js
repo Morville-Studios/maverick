@@ -97,12 +97,19 @@ export function studio(renderer){
   const flag=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false})
   function apply(scene,camera,view,paint){
     const s=view.settings??{}
-    if(!s.detail&&!s.cascades&&!s.environment&&!view.environment&&!view.surfaces&&!view.flags&&s.hour==null)return paint()
+    const tune=s.shadowStrength!=null||s.shadowBias!=null||s.normalBias!=null
+    if(!tune&&!s.detail&&!s.cascades&&!s.environment&&!view.environment&&!view.surfaces&&!view.flags&&s.hour==null)return paint()
     const saved=[],sun=scene.children.find(l=>l.isDirectionalLight)
     const environment=scene.environment,amount=scene.environmentIntensity
     const old=sun&&[sun.visible,sun.position.clone(),sun.color.clone(),sun.intensity]
+    const originalShadow=sun&&tune?{intensity:sun.shadow.intensity,bias:sun.shadow.bias,normalBias:sun.shadow.normalBias}:null
     const shadow=renderer.shadowMap.enabled
     try{
+      if(originalShadow){
+        sun.shadow.intensity=s.shadowStrength??originalShadow.intensity
+        sun.shadow.bias=s.shadowBias??originalShadow.bias
+        sun.shadow.normalBias=s.normalBias??originalShadow.normalBias
+      }
       if(s.environment||view.environment){
         scene.environment=view.environment??(sky??=skyMap())
         scene.environmentIntensity=s.environment??1
@@ -113,7 +120,7 @@ export function studio(renderer){
         sun.color.copy(kelvin(alt<0?9700:2400+4100*alt))
         sun.intensity*=Math.max(.08,alt)
       }
-      const cascades=s.cascades&&sun&&view.look!=='cel'
+      const cascades=s.cascades&&sun?.castShadow&&view.look!=='cel'
       if(cascades){
         camera.updateMatrixWorld(true)
         csm??=new LocalCSM({camera,parent:rig,cascades:3,shadowMapSize:1024,maxFar:60,lightMargin:30})
@@ -121,7 +128,9 @@ export function studio(renderer){
         csm.lightDirection.copy(sun.position).normalize().negate()
         for(const light of csm.lights){
           light.color.copy(sun.color);light.intensity=sun.intensity
-          light.shadow.normalBias=.008;light.shadow.bias=-.00025
+          light.shadow.normalBias=s.normalBias??.008
+          light.shadow.bias=s.shadowBias??-.00025
+          light.shadow.intensity=s.shadowStrength??1
         }
         csm.updateFrustums();csm.update()
         scene.add(rig)
@@ -164,6 +173,7 @@ export function studio(renderer){
     }finally{
       for(const [obj,original] of saved)obj.material=original
       if(old){sun.visible=old[0];sun.position.copy(old[1]);sun.color.copy(old[2]);sun.intensity=old[3]}
+      if(originalShadow)Object.assign(sun.shadow,originalShadow)
       renderer.shadowMap.enabled=shadow
       scene.environment=environment;scene.environmentIntensity=amount
       rig.removeFromParent();blockers.removeFromParent();blockers.clear()

@@ -214,8 +214,8 @@ export function mountManagedUI(game: Game, source: unknown, bindings: ManagedUIB
     const scroll = nodes.get(item.id) as UIScrollView;
     const children = item.children!.map(id => nodes.get(id)!);
     for (const child of children) scroll.addChild(child);
-    let down: UINode | null = null, lastY = 0, moved = false, selected = -1;
-    const interactiveChildren = children.filter(child => child.consumePointer && child.enabled && child.visible);
+    let down: UINode | null = null, lastY = 0, moved = false;
+    let selected: UINode | undefined;
     const hit = (x: number, y: number) => children.slice().reverse().find(child => child.visible && child.enabled && child.containsPoint(x, y + scroll.ScrollY)) ?? null;
     scroll.onPointerDown = (x, y) => { lastY = y; moved = false; down = hit(x, y); down?.onPointerDown?.(x, y + scroll.ScrollY); };
     scroll.onPointerMove = (x, y) => { if (scroll.isPressed) {
@@ -229,15 +229,17 @@ export function mountManagedUI(game: Game, source: unknown, bindings: ManagedUIB
     };
     scroll.onKeyDown = key => {
       if (key === 'PageDown' || key === 'PageUp') { scroll.scrollBy((key === 'PageDown' ? 1 : -1) * scroll.bounds.height * 0.8); return true; }
+      const interactiveChildren = children.filter(child => child.consumePointer && child.enabled && child.visible);
+      const current = selected ? interactiveChildren.indexOf(selected) : -1;
       if ((key === 'ArrowDown' || key === 'ArrowUp') && interactiveChildren.length) {
-        selected = (selected + (key === 'ArrowDown' ? 1 : -1) + interactiveChildren.length) % interactiveChildren.length;
-        const child = interactiveChildren[selected];
+        const index = key === 'ArrowDown' ? current + 1 : current <= 0 ? interactiveChildren.length - 1 : current - 1;
+        const child = selected = interactiveChildren[index % interactiveChildren.length];
         if (child.bounds.y < scroll.bounds.y + scroll.ScrollY) scroll.scrollTo(child.bounds.y - scroll.bounds.y);
         if (child.bounds.y + child.bounds.height > scroll.bounds.y + scroll.ScrollY + scroll.bounds.height) scroll.scrollTo(child.bounds.y + child.bounds.height - scroll.bounds.y - scroll.bounds.height);
         return true;
       }
-      if ((key === 'Enter' || key === ' ') && selected >= 0) {
-        const child = interactiveChildren[selected];
+      if ((key === 'Enter' || key === ' ') && current >= 0) {
+        const child = interactiveChildren[current];
         if (!child.onKeyDown?.(key)) child.onClick?.();
         return true;
       }
@@ -272,8 +274,9 @@ export function mountManagedUI(game: Game, source: unknown, bindings: ManagedUIB
     if (disposed) return;
     disposed = true;
     unsubscribeResize();
-    accessibility?.dispose();
+    // Restore the previous scope before its native control receives focus.
     closeModal?.();
+    accessibility?.dispose();
     for (const [id, node] of Array.from(nodes)) if (!childIds.has(id) && game.UI.has(node.id) && game.UI.get(node.id) === node) game.UI.remove(node.id);
   } };
 }

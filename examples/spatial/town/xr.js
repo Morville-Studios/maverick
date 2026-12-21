@@ -1,4 +1,5 @@
 import * as T from 'three'
+import {attachXRInput} from '@morvillestudios/maverick-render3d/xr'
 
 export function attachXR({renderer,rig,town,press,up,turn,hit,live}) {
   const menu=new T.Group(),previous=new T.Quaternion()
@@ -17,56 +18,29 @@ export function attachXR({renderer,rig,town,press,up,turn,hit,live}) {
   }
   menu.visible=false
   const joint=new T.SphereGeometry(.012,8,6)
-  const controllers=[]
+  const materials=[]
   for(let i=0;i<2;i++){
     const pointer=renderer.xr.getController(i),hand=renderer.xr.getHand(i)
     const color=i?0xffbd3a:0x3dedff
     const line=new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(),new T.Vector3(0,0,-1)]),
       new T.LineBasicMaterial({color}))
     pointer.line=line;pointer.add(line);rig.add(hand,pointer)
-    const material=new T.MeshBasicMaterial({color})
-    const held=new Set()
-    function begin(kind){
-      if(!live.has(pointer)||held.has(kind))return
-      if(!held.size)press(pointer)
-      held.add(kind)
-    }
-    function end(kind){
-      if(held.delete(kind)&&!held.size)up(pointer)
-    }
-    function cancel(){
-      if(held.size)up(pointer)
-      held.clear()
-    }
-    pointer.addEventListener('connected',e=>live.set(pointer,e.data))
-    pointer.addEventListener('disconnected',()=>{cancel();live.delete(pointer)})
-    pointer.addEventListener('selectstart',()=>begin('select'))
-    pointer.addEventListener('selectend',()=>end('select'))
-    pointer.addEventListener('squeezestart',()=>{if(hit(pointer)==='ball')begin('squeeze')})
-    pointer.addEventListener('squeezeend',()=>end('squeeze'))
-    hand.addEventListener('pinchstart',()=>begin('pinch'))
-    hand.addEventListener('pinchend',()=>end('pinch'))
-    controllers.push({pointer,hand,material,cancel,latched:false})
+    materials.push(new T.MeshBasicMaterial({color}))
   }
-  function tracked(){
-    for(const slot of controllers){
-      const {pointer,hand,material}=slot,source=live.get(pointer)
-      if(!source||!pointer.visible){slot.cancel();slot.latched=false;continue}
+  const input=attachXRInput(renderer.xr,{
+    sources:live,press,up,turn,canSqueeze:pointer=>hit(pointer)==='ball',
+    tracked(pointer,hand,source,index){
       if(source.hand){
         for(const bone of Object.values(hand.joints??{})){
           if(!bone.userData.marker){
-            const marker=new T.Mesh(joint,material)
+            const marker=new T.Mesh(joint,materials[index])
             bone.userData.marker=marker;bone.add(marker)
           }
         }
       }
-      const axes=source.gamepad?.axes
-      const x=axes?.[2]??axes?.[0]??0
-      if(Math.abs(x)<.35)slot.latched=false
-      if(!slot.latched&&Math.abs(x)>.75){turn(-Math.sign(x));slot.latched=true}
       hit(pointer)
     }
-  }
+  })
   return {
     turning:false,
     update(){
@@ -74,11 +48,11 @@ export function attachXR({renderer,rig,town,press,up,turn,hit,live}) {
       const camera=renderer.xr.getCamera()
       this.turning=previous.angleTo(camera.quaternion)>.012
       previous.copy(camera.quaternion)
-      tracked()
+      input.update()
     },
     reset(){
-      for(const slot of controllers){slot.cancel();slot.latched=false}
-      live.clear();menu.visible=false
+      input.dispose()
+      menu.visible=false
       town.targets=town.targets.filter(m=>!buttons.includes(m))
     }
   }

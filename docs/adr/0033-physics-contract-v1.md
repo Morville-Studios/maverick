@@ -2,6 +2,8 @@
 
 **Accepted by owner · 2026-12-20** · [MAV-111 P1](../engineering/tasks/MAV-111.md)
 
+[ADR-0040](0040-public-physics.md) supersedes the validator distribution decision for 0.10.0.
+
 ## Context
 
 Maverick and Avatarium need the same validation rules before runtime adapters and authoring tools can exchange collision data. [ADR-0032](0032-physics-and-layers.md) separates physics from presentation and gameplay.

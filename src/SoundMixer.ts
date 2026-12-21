@@ -52,6 +52,7 @@ export class SoundMixer {
   private sourceStates: { [key: string]: SoundLoadState };
   private buffers: { [key: string]: AudioBuffer };
   private channels: SoundChannel[];
+  private routes = new Map<SoundChannel, {bus:string, gain:number}>();
   private audioCtx: AudioContext | null;
   private buses: { [name: string]: BusState };
   private activeWebSources: Set<AudioBufferSourceNode>;
@@ -146,6 +147,12 @@ export class SoundMixer {
   }
 
   private applyBusGain(name: string) {
+    this.routes.forEach(({bus, gain}, channel) => {
+      if (name !== 'master' && name !== bus) return;
+      const muted = this.isBusMuted('master') || this.isBusMuted(bus);
+      const master = bus === 'master' ? 1 : this.getBusVolume('master');
+      channel.setVolume(muted ? 0 : master * this.getBusVolume(bus) * gain);
+    });
     const bus = this.buses[name];
     if (!bus || !bus.gainNode) return;
     const target = this.loading || bus.muted ? 0 : bus.volume;
@@ -357,6 +364,8 @@ export class SoundMixer {
     const sourceIndex = this.getNextAvailableChannel();
     this.logger.debug(`Playing ${id} on channel#${sourceIndex}`);
     this.channels[sourceIndex].Source = this.sources[id];
+    this.routes.set(this.channels[sourceIndex], {bus:busName, gain:Math.min(1,Math.max(0,options.volume ?? 1))});
+    this.applyBusGain(busName);
     this.channels[sourceIndex].unmute();
     const started = await this.channels[sourceIndex].play();
     if (!started) {

@@ -5,17 +5,18 @@ interface Document {
   buffers: { uri?: string, byteLength: number }[]
   bufferViews: { buffer: number, byteLength: number, byteOffset?: number, byteStride?: number }[]
   accessors: { bufferView: number, type: string, componentType: number, count: number,
-    byteOffset?: number, sparse?: unknown, normalized?: boolean }[]
+    byteOffset?: number, sparse?: {count:number,indices:{bufferView:number,componentType:number,byteOffset?:number},
+      values:{bufferView:number,byteOffset?:number}}, normalized?: boolean }[]
   images?: { uri?: string, bufferView: number, mimeType: string }[]
   textures?: { source: number, sampler?: number }[]
   samplers?: unknown[]
   materials?: Record<string, unknown>[]
-  meshes: { primitives: { attributes: Record<string, number>, indices?: number, material?: number }[] }[]
+  meshes: { primitives: { attributes: Record<string, number>, indices?: number, material?: number, targets?: Record<string,number>[] }[] }[]
   nodes: { children?: number[], mesh?: number, skin?: number }[]
   skins?: { joints: number[], skeleton?: number, inverseBindMatrices?: number }[]
   scene?: number
   scenes: { nodes: number[] }[]
-  animations?: { samplers: { input: number, output: number }[],
+  animations?: { name?:string, samplers: { input: number, output: number }[],
     channels: { sampler: number, target: { node: number } }[] }[]
 }
 
@@ -28,7 +29,7 @@ function ref<T>(items: T[] | undefined, index: number, label: string): T {
   return items[index]
 }
 
-export function preflight(bytes: ArrayBuffer): void {
+export function preflight(bytes: ArrayBuffer) {
   const data = new DataView(bytes)
   const u32 = (i: number) => data.getUint32(i, true)
   check(bytes.byteLength >= 32 && u32(0) === 0x46546c67 && u32(4) === 2, 'header')
@@ -50,7 +51,49 @@ export function preflight(bytes: ArrayBuffer): void {
   }
   const widths = new Map([[5120,1],[5121,1],[5122,2],[5123,2],[5125,4],[5126,4]])
   const components = new Map([['SCALAR',1],['VEC2',2],['VEC3',3],['VEC4',4],['MAT4',16]])
-  const accessors = doc.accessors.map(a => {
+  // Avatarium lossless exports omit the dense base for sparse morph deltas.
+  // Never treat sparse data as a dense skin palette, index or animation stream.
+  const morphCounts=new Map<number,number>()
+  const dense=new Set<number>()
+  for(const mesh of doc.meshes)for(const p of mesh.primitives){
+    for(const id of Object.values(p.attributes))dense.add(id)
+    if(p.indices!==undefined)dense.add(p.indices)
+    for(const target of p.targets??[])for(const [key,id] of Object.entries(target)){
+      check(['POSITION','NORMAL'].includes(key),'morph attribute')
+      const a=ref(doc.accessors,id,'morph target')
+      const vertices=ref(doc.accessors,p.attributes.POSITION,'morph base').count
+      check(a.count===vertices && a.type==='VEC3' && a.componentType===5126,'morph layout')
+      morphCounts.set(id,vertices)
+    }
+  }
+  for(const clip of doc.animations??[])for(const s of clip.samplers){dense.add(s.input);dense.add(s.output)}
+  let expanded=0
+  const accessors = doc.accessors.map((a,id) => {
+    if(a.sparse){
+      const {count,indices,values}=a.sparse
+      check(!dense.has(id)&&morphCounts.has(id)&&a.bufferView===undefined&&!a.byteOffset&&
+        natural(count)&&count>0&&count<=a.count,'sparse morph layout')
+      expanded+=a.count*12
+      check(expanded<=512*1024*1024,'sparse expansion budget')
+      const read=(range:{bufferView:number,byteOffset?:number},step:number,align:number)=>{
+        const v=ref(doc.bufferViews,range.bufferView,'sparse view')
+        const off=range.byteOffset??0,start=bin+(v.byteOffset??0)+off
+        check(!v.byteStride&&natural(off)&&start%align===0&&off+step*count<=v.byteLength,'sparse bounds')
+        return start
+      }
+      const n=widths.get(indices.componentType)
+      check(n&&[5121,5123,5125].includes(indices.componentType),'sparse indices')
+      const start=read(indices,n,n),valuesAt=read(values,12,4)
+      let last=-1
+      for(let i=0;i<count;i++){
+        const pos=start+i*n
+        const index=n===1?data.getUint8(pos):n===2?data.getUint16(pos,true):data.getUint32(pos,true)
+        check(index>last && index<a.count,'sparse index order')
+        last=index
+        for(let k=0;k<3;k++)check(Number.isFinite(data.getFloat32(valuesAt+12*i+4*k,true)),'sparse delta')
+      }
+      return {...a,start:0,stride:12,width:4}
+    }
     const view = ref(doc.bufferViews,a.bufferView,'accessor buffer view')
     const width = widths.get(a.componentType), count = components.get(a.type)
     check(width && count && !a.sparse && natural(a.count) && a.count > 0, 'accessor layout')
@@ -58,6 +101,8 @@ export function preflight(bytes: ArrayBuffer): void {
     const start = bin + (view.byteOffset ?? 0) + offset
     check(natural(offset) && start % width === 0 && natural(stride) && stride >= width*count &&
       stride % width === 0 && offset + (a.count-1)*stride + width*count <= view.byteLength, 'accessor bounds')
+    if(morphCounts.has(id))for(let i=0;i<a.count;i++)for(let k=0;k<3;k++)
+      check(Number.isFinite(data.getFloat32(start+stride*i+4*k,true)),'morph delta')
     return {...a,start,stride,width}
   })
   for (const img of doc.images ?? []) {
@@ -149,4 +194,5 @@ export function preflight(bytes: ArrayBuffer): void {
       check(visited.has(ch.target.node),'animation target')
     }
   }
+  return {clips:(doc.animations??[]).map((clip,i)=>clip.name || 'animation_'+i)}
 }

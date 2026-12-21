@@ -12,6 +12,8 @@ type WorldRenderer = WebGLRenderer & {
   releaseBank?:(dispose:boolean)=>void
   present?:(scene:Scene,camera:Camera,draw:(lens?:Camera,content?:Scene)=>void)=>void
 }
+// Optional world effects share the viewport lifecycle without owning a frame loop.
+export const worlds = new WeakMap<object,{scene:Scene,leases:Set<{dispose():void}>}>()
 export const surfaces = new WeakMap<object, WorldRenderer>()
 function drawWorld(renderer:WorldRenderer, scene:Scene, camera:Camera) {
   if (renderer.present) renderer.present(scene,camera,(lens=camera,content=scene)=>renderer.render(content,lens))

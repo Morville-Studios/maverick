@@ -2,10 +2,16 @@ import * as T from 'three'
 
 // Explicit prior sample, never implicit frame history. Positions include morphs and bones.
 function positions(mesh){
-  const data=new Float32Array(mesh.geometry.attributes.position.count*3)
-  const p=new T.Vector3()
-  for(let i=0;i<data.length/3;i++)
-    mesh.getVertexPosition(i,p).applyMatrix4(mesh.matrixWorld).toArray(data,i*3)
+  if(mesh.geometry.isInstancedBufferGeometry)throw Error('Live crowd capture supports beauty and alpha only')
+  const count=mesh.geometry.attributes.position.count
+  const instances=mesh.isInstancedMesh?mesh.count:1
+  const data=new Float32Array(count*instances*3)
+  const p=new T.Vector3(),matrix=new T.Matrix4()
+  for(let j=0;j<instances;j++){
+    if(mesh.isInstancedMesh)mesh.getMatrixAt(j,matrix)
+    for(let i=0;i<count;i++)
+      mesh.getVertexPosition(i,p).applyMatrix4(matrix).applyMatrix4(mesh.matrixWorld).toArray(data,(j*count+i)*3)
+  }
   return data
 }
 export function snapshot(scene,lens){
@@ -42,12 +48,24 @@ export function vectors(renderer,scene,lens,previous,draw){
     scene.updateMatrixWorld(true)
     scene.traverseVisible(obj=>{
       if(!obj.isMesh)return
+      if(obj.geometry.isInstancedBufferGeometry)throw Error('Live crowd capture supports beauty and alpha only')
       const old=previous.meshes.get(obj.uuid)
       if(!old||old.geometry!==obj.geometry.uuid)return
+      const points=positions(obj)
+      if(!points.length||points.length!==old.points.length)return
       const geometry=new T.BufferGeometry()
-      geometry.setAttribute('position',new T.BufferAttribute(positions(obj),3))
+      geometry.setAttribute('position',new T.BufferAttribute(points,3))
       geometry.setAttribute('previousPosition',new T.BufferAttribute(old.points,3))
-      if(obj.geometry.index)geometry.setIndex(obj.geometry.index.clone())
+      if(obj.geometry.index){
+        const index=obj.geometry.index
+        if(obj.isInstancedMesh){
+          const ids=new Uint32Array(index.count*obj.count)
+          const count=obj.geometry.attributes.position.count
+          for(let j=0;j<obj.count;j++)for(let i=0;i<index.count;i++)
+            ids[j*index.count+i]=j*count+index.getX(i)
+          geometry.setIndex(new T.BufferAttribute(ids,1))
+        }else geometry.setIndex(index.clone())
+      }
       const mesh=new T.Mesh(geometry,material)
       mesh.frustumCulled=false;stage.add(mesh)
     })

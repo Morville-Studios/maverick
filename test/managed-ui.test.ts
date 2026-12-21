@@ -257,3 +257,39 @@ test('managed UI rolls back widgets if an add fails', () => {
   assert.equal(game.UI.has('title/backdrop'), false);
   assert.equal(game.UI.has('title/heading'), false);
 });
+
+test('modal traversal reveals scroll children and excludes controls disabled after mounting', () => {
+  const game = new UiGame({ name: 'modal-scroll' });
+  const calls: string[] = [];
+  const layout: ManagedUILayoutData = { schemaVersion: 1, id: 'list', modal: true, nodes: [
+    { id: 'scroll', type: 'scroll', bounds: { x: 0, y: 10, width: 100, height: 60 }, contentHeight: 180, children: ['one', 'two'] },
+    { id: 'one', type: 'button', text: 'One', command: 'one', bounds: { x: 0, y: 10, width: 80, height: 20 } },
+    { id: 'two', type: 'button', text: 'Two', command: 'two', bounds: { x: 0, y: 160, width: 80, height: 20 } }
+  ] };
+  const mounted = mountManagedUI(game, layout, { commands: { one: () => calls.push('one'), two: () => calls.push('two') } });
+  const scroll = mounted.nodes.get('scroll') as UIScrollView;
+  const one = mounted.nodes.get('one')!, two = mounted.nodes.get('two')!;
+  assert.ok(scroll.isFocused);
+  game.UI.handleKeyDown('ArrowDown');
+  one.enabled = false;
+  game.UI.handleKeyDown('Enter');
+  assert.deepEqual(calls, []);
+  game.UI.handleKeyDown('Tab');
+  assert.ok(two.isFocused);
+  assert.equal(scroll.ScrollY, 110);
+  game.UI.handleKeyDown('Enter');
+  assert.deepEqual(calls, ['two']);
+  const other = new UIButton({ id: 'second-modal', bounds: { x: 0, y: 0, width: 80, height: 20 }, label: 'Second' });
+  game.UI.add(other);
+  const close = game.UI.pushModal([other]);
+  scroll.enabled = false;
+  close();
+  assert.equal(two.isFocused, false);
+  game.UI.setFocus(two);
+  assert.equal(two.isFocused, false);
+  scroll.enabled = true;
+  one.enabled = true;
+  game.UI.setFocus(one);
+  assert.equal(scroll.ScrollY, 0);
+  mounted.dispose();
+});

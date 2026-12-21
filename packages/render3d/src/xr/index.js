@@ -1,6 +1,7 @@
 import {surfaces} from '../passes.js'
 import {WebGLRenderTarget,PerspectiveCamera,Quaternion,OrthographicCamera,Mesh,MeshBasicMaterial,PlaneGeometry,Scene} from 'three'
 import {WebXRController} from 'three/src/renderers/webxr/WebXRController.js'
+export {attachXRInput} from './input.js'
 
 // Use the core WebXR layer even when the browser advertises projection layers.
 // One projection per eye, one world update per XRFrame. The browser owns the framebuffer.

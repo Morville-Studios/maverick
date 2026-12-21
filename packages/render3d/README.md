@@ -1,6 +1,43 @@
 # @morvillestudios/maverick-render3d
 
+The 0.10.0 engine pairs with renderer 0.1.0-alpha.10. The optional `/production` entry includes ParticleEmitter3D, mountParticleEditor3D, WaterSurface3D, Breakable3D, Wearable3D, swapWardrobe3D, terrain and crowd controls. Use `/cinematic` for captureSequence, per-camera rim lighting and shadow settings. These additions require no changes to existing scenes.
+
 Experimental ESM package. Three.js 0.180.0 powers the WebGL2 adapter. A standalone consumer supplies a host element or dedicated canvas and a scene. The package starts no scheduler and imports no Maverick game or IDE code. The root 2D package remains separate.
+
+Use AssetError from the root to identify GLB failures by assetId. For optional rig physics, validate the descriptor with @morvillestudios/maverick/physics and pass the resulting snapshot to CharacterPhysics3D from /production.
+
+Import attachXRInput from /xr to combine pinch, select and squeeze, handle tracking loss and turn once per stick deflection. Attach before starting the headset, call update() after tracking each frame and dispose before closing the session.
+
+## Anime scenes
+
+From alpha.10, pass a perspective camera with `look: 'anime'` to the cinematic camera bank in games or film previews. The shader paints scene geometry and actors together. Changes stay local to each camera.
+
+```js
+import {createCameraBank} from '@morvillestudios/maverick-render3d/cinematic'
+const bank = createCameraBank(view)
+const shot = { ...frame.camera, id: 'paint', rect: [0,0,1,1], look: 'anime',
+  settings: {bands: 4, ink: 0.85, inkWidth: 1.5, brush: 0.35,
+    inkColor: 0x19152c, shadowTint: 0x8785d9} }
+bank.render(frame, [shot])
+// Dispose when leaving the scene.
+bank.dispose()
+```
+
+Use 2–8 integer bands, 0–5 pixel ink width, 0–1 ink strength and brush intensity, and 24-bit RGB colors. Set brush to zero for crisp flat color. Depth, normals, IDs and motion outputs remain independent of the painted finish.
+
+## Optional production tools
+
+Starting with 0.1.0-alpha.10 use the production entry for room simulation, Avatarium cast leases, sparse facial poses, retargeting, character physics, terrain routing and crowd budgets. Existing imports stay valid.
+
+```js
+import { starterRoom, createRoomSimulation } from '@morvillestudios/maverick-render3d/production'
+
+const game = createRoomSimulation(starterRoom())
+game.step() // one 60 Hz simulation tick
+view.render(game.frame()) // reuse the mounted viewport
+```
+
+For an authored room, fetch its JSON and await prepareRoom(view, room, readByHash, signal) before drawing. The reader returns embedded GLB bytes as an ArrayBuffer. Call the returned release() on teardown. Use secure contexts for SHA-256 verification. See [Room Studio and cast integration](https://github.com/Morville-Studios/maverick/blob/master/docs/ROOM-STUDIO.md). Avatarium supplies fitted variants. The renderer samples models and consumes prepared simulation data.
 
 ## Avatarium stage integration
 
@@ -26,10 +63,9 @@ Open [the standalone viewport](http://127.0.0.1:8123/) or [the Game HUD](http://
 
 ## Animated Avatarium actors
 
-Build Maverick and the renderer as above. From the repository root, regenerate the same local fixtures as 3D-0 using a trusted Avatarium checkout. The generator imports code from that checkout. The model files remain ignored.
+Build Maverick and the renderer as above. The repository demo reads the two character models from docs/tutorial/office. Run these checks from the Maverick repository root.
 
 ```powershell
-node tools/benchmarks/3d-0/fixtures.mjs D:/adoni/repos/modeler
 Set-Location packages/render3d
 npm run test:actors
 node server.mjs
@@ -193,3 +229,17 @@ Use bank.render for preview. Capture returns top-down RGBA for beauty, alpha, de
 ## Optional WebXR presentation
 
 Import createHeadset from `@morvillestudios/maverick-render3d/xr` only for headset views. Supply a live viewport, a Three Group for the rig and an optional beforeDraw(scene, camera) hook returning a cleanup function. The host acquires the session, makes the WebGL context XR compatible and requests a reference space. Call start(session, scale, space), then prepare(frame, space) on each session frame. Render once if it returns true. Use getController and getHand for slots 0 and 1. Call stop on session end and dispose on teardown. A headset and a camera bank each require exclusive use of the viewport's world pass.
+
+### Drawing a room
+
+Import `roomDisplay` from `@morvillestudios/maverick-render3d/production`. After preparing assets, reuse one display per viewport. If a camera bank already owns the viewport, pass it as the second argument and dispose it separately. The editor and exported games use this same function.
+
+```js
+const display = roomDisplay(view)
+// Each frame, after stepping the simulation
+display.draw(game.frame(), room.shading, room.particles, game.tick / 60)
+// When closing the room
+display.dispose()
+```
+
+Replace the particle array when changing effects. Painted and cel looks require a perspective camera. For instanced live crowds, capture beauty or alpha. Use individual actors for depth, normal, ID, shadow and motion passes.

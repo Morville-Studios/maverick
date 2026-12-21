@@ -23,7 +23,7 @@ for(const name of (sync?['cinema','town','office']:['cinema','town','office','ci
 }
 if(sync)console.log('Updated portal demos',dest)
 else {
-  for(const file of ['cinema-preview.png','town-preview.png','office3d/preview.png']){
+  for(const file of ['cinema-preview.png','town-preview.png','office3d/preview.png','basic/preview.png','basic/index.html','basic/maverick.esm.js']){
     const target=path.join(dest,'examples',file)
     fs.mkdirSync(path.dirname(target),{recursive:true})
     fs.copyFileSync(path.join(portal,'examples',file),target)

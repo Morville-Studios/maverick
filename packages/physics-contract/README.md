@@ -1,11 +1,11 @@
 # Maverick physics contract v1
 
-Private, dependency-free ESM package for asset validation. Maverick owns this format under ADR-0033. The package contains the schemas, validator and redistributable synthetic fixtures. Consumers can validate sprites independently of rigs, WebGL or a physics solver. Avatarium adoption and editing are separate work.
+The 0.10.0 engine exposes this validator and the three schemas through @morvillestudios/maverick/physics. This directory holds their canonical source and synthetic test data. See ADR-0040.
 
 ## Read an asset
 
 ```js
-import { openPhysics } from '@maverick/physics-contract'
+import { openPhysics } from '@morvillestudios/maverick/physics'
 
 const candidate = await openPhysics(manifest, binding, path => packageFiles.get(path), 'combat')
 ```
@@ -26,4 +26,4 @@ Use `validatePhysics(parsed, binding, profileId)` for already authenticated, JSO
 
 ## Verify and migrate
 
-Install the repository development dependencies with `npm ci` at the root for the TypeScript consumer check. Run `npm test` and `npm run test:consumer` here. The second command packs the private package, installs the archive offline into an isolated project and validates both fixtures through normal exports. Use the same archive in each host. No writer, simulation, registry publication or project migration is included. Leave legacy assets unchanged. Incompatible evolution requires a new descriptor version, explicit migration and fixtures verified by both consumers.
+Install the repository development dependencies with `npm ci` at the root for the TypeScript consumer check. Run `npm test` and `npm run test:consumer` here. The second command packs the private package, installs the archive offline into an isolated project and validates both fixtures through normal exports. Run npm run verify:npm at the repository root to verify the public package with both runtime adapters. Leave legacy assets unchanged. Incompatible evolution requires a new descriptor version, explicit migration and fixtures verified by both consumers.

@@ -7,12 +7,8 @@ import type { GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import type { Actor3D, AssetInfo, Motion, Vec3 } from './scene.js'
 import { preflight } from './preflight.js'
 
-export class AssetError extends Error {
-  constructor(readonly assetId: string, reason: string, cause?: unknown) {
-    super('GLB ' + assetId + ': ' + reason, { cause })
-    this.name = 'AssetError'
-  }
-}
+import { AssetError } from './scene.js'
+export { AssetError } from './scene.js'
 
 function resources(root: Object3D) {
   const materials = new Set<Material>(), textures = new Set<Texture>()
@@ -58,6 +54,8 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean) {
   const mixer = new AnimationMixer(root)
   const actions = new Map<string, AnimationAction>()
   const { meshes, bones, skins } = resources(root)
+  const morphs=meshes.filter(m=>m.morphTargetInfluences && m.morphTargetDictionary)
+  const restore: Array<()=>void>=[]
   const colors = new Map<MeshStandardMaterial, Color>()
   function copy(material: Material) {
     const m = material.clone()
@@ -111,6 +109,9 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean) {
         if (typeof tint === 'number') m.color.setHex(tint)
         else m.color.copy(original)
       }
+      // Restore the previous sample before the mixer reads any properties.
+      for(const reset of restore)reset()
+      restore.length=0
       // Each sample is absolute. No accumulated mixer time or fade history.
       for (const action of actions.values()) action.setEffectiveWeight(0)
       if (actor.motions) for (const motion of actor.motions) apply(motion, motion.weight)
@@ -119,6 +120,19 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean) {
         if (actor.blend) apply(actor.blend, actor.blend.weight)
       }
       mixer.update(0)
+      for(const [name,value] of Object.entries(actor.morphs??{}))for(const mesh of morphs){
+        const i=mesh.morphTargetDictionary![name]
+        if(!Number.isInteger(i))continue
+        const weights=mesh.morphTargetInfluences!,previous=weights[i]
+        restore.push(()=>{weights[i]=previous})
+        weights[i]=value
+      }
+      for(const [name,angles] of Object.entries(actor.jointOffsets??{})){
+        const bone=bones.find(b=>b.name===name)!
+        const previous=bone.quaternion.clone()
+        restore.push(()=>bone.quaternion.copy(previous))
+        bone.rotateX(angles[0]);bone.rotateY(angles[1]);bone.rotateZ(angles[2])
+      }
     },
     joints(): Record<string, Vec3> {
       parent.updateMatrixWorld(true)
@@ -175,6 +189,7 @@ export class Cast {
       })
       const info: AssetInfo = Object.freeze({
         id, clips: Object.freeze(clips), textures: res.textures.size,
+        morphs: Object.freeze([...new Set(res.meshes.flatMap(m=>Object.keys(m.morphTargetDictionary??{})))]),
         joints: Object.freeze(res.bones.map(b => b.name)),
         materials: Object.freeze(Array.from(res.materials, m => m.name))
       })
@@ -223,6 +238,12 @@ export class Cast {
         if (m && (!Number.isFinite(m.seconds) || !asset.info.clips.some(c => c.name === m.clip)))
           throw new AssetError(actor.asset, 'invalid clip or seconds for ' + m.clip)
       }
+      for(const [name,value] of Object.entries(actor.morphs??{}))
+        if(!asset.info.morphs?.includes(name)||!Number.isFinite(value)||Math.abs(value)>1)
+          throw new AssetError(actor.asset,'invalid morph '+name)
+      for(const [name,value] of Object.entries(actor.jointOffsets??{}))
+        if(!asset.info.joints.includes(name)||!Array.isArray(value)||value.length!==3||!value.every(Number.isFinite))
+          throw new AssetError(actor.asset,'invalid joint '+name)
       for (const [name, color] of Object.entries(actor.colors ?? {})) {
         if (!asset.info.materials.includes(name) || !Number.isInteger(color) || color < 0 || color > 0xffffff)
           throw new AssetError(actor.asset, 'invalid material override ' + name)

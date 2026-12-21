@@ -2,24 +2,23 @@
 
 An interactive 3D office demonstration driven by Maverick's `Game` fixed-step loop and the optional `@morvillestudios/maverick-render3d` viewport. One Avatarium character is controlled by the player; four colleagues walk independently. The office has four desks, computers, phones, chairs, a printer, windows and a plant. The gold square on the first desk monitor is a playable target. Click it to increase the hit counter.
 
-From the Maverick repository root, install dependencies and start the portal:
+Choose **Graphics → Shading** to switch between **Realistic**, **Cel** and **Anime**. Maximize with the square button. In fullscreen, open **Maverick** to adjust settings or choose **Windowed**.
+
+After preparing the builds below, start the portal from the repository root.
 
 ```powershell
-npm install
 npm run dev
 ```
 
-Open <http://127.0.0.1:5173/examples> and select **Maverick Office**, or visit <http://127.0.0.1:5173/office> directly. On a fresh checkout, first prepare the local Avatarium character fixtures and build the engine and renderer:
+Open <http://127.0.0.1:5173/examples> and select **Maverick Office**, or visit <http://127.0.0.1:5173/office> directly. The demo uses the two models included in docs/tutorial/office.
 
 ```powershell
+npm ci
 npm run build
-node tools/benchmarks/3d-0/fixtures.mjs D:/adoni/repos/modeler
 Set-Location packages/render3d
 npm ci --ignore-scripts
 npm run build
 ```
-
-Regenerate the fixtures if they do not include the idle, walk, run and jump clips. The fixture command reads the local Avatarium checkout and writes generated GLBs only under Maverick's benchmark data directory. Its jump clip omits baked vertical hip travel because the controller moves the character vertically.
 
 Click the office to focus it, then use the arrow keys or WASD to move relative to the camera. Hold Shift while moving to run and press Space to jump. Scroll the mouse wheel to zoom and hold the right mouse button while dragging to rotate the camera. The gold marker identifies the player. On a touch device, hold the direction buttons. Release a button to stop. The renderer's standalone server (`node server.mjs` from `packages/render3d`) also serves the demo at <http://127.0.0.1:8123/office>.
 
@@ -42,4 +41,4 @@ The browser check uses Edge on Windows by default. Set `EDGE` to another Chromiu
 
 The HTML shell shows the Maverick mark during module loading. LoadingSession prepares Rowan and Amara concurrently, verifies animation clips and submits the first room frame under the cover. Controls and simulation start after the assets are ready and the five-second intro is complete. Retry keeps already prepared characters. The flat test scene skips both GLBs. Closing the demo releases the assets and viewport.
 
-The Office export in examples/spatial/build.mjs combines the pinned engine and renderer with Maverick's new loading and preparation source modules. Regenerate with the spatial export audit and portal sync whenever either module changes. The browser test injects a single Amara failure, clicks Retry and verifies that only Amara was requested twice before checking movement and the UI.
+The Office export in examples/spatial/build.mjs uses the [installed engine and renderer packages](../spatial/README.md) for loading, preparation and camera looks. Regenerate with the spatial export audit and portal sync whenever either module changes. The browser test injects a single Amara failure, clicks Retry and verifies that only Amara was requested twice before checking movement and the UI.

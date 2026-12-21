@@ -27,6 +27,7 @@
       font-size: 0.92rem;
     }
     .cabinet {
+      container-type: inline-size;
       width: 100%;
       max-width: 460px;
       margin: 0 auto;
@@ -38,45 +39,15 @@
       display: flex;
       flex-direction: column;
     }
-    .cabinet-bar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 10px;
-    }
-    .cabinet-title {
-      font-weight: 800;
-      color: #fde047;
-      font-size: 0.92rem;
-      letter-spacing: 0.02em;
-    }
-    .cabinet-btn {
-      background: #1e293b;
-      color: #f8fafc;
-      border: 1px solid rgba(0, 212, 255, 0.45);
-      border-radius: 8px;
-      padding: 6px 12px;
-      font-weight: 700;
-      font-size: 12px;
-      cursor: pointer;
-    }
-    .cabinet-btn:hover {
-      filter: brightness(1.15);
-    }
     #game-root {
+      position: relative;
       width: 100%;
-      aspect-ratio: 256 / 240;
-      background: #090d16;
-      border: 2px solid #fbbf24;
-      border-radius: 8px;
-      overflow: hidden;
+      height: calc(93.75cqw + 44px);
     }
     #game-root canvas {
       width: 100% !important;
       height: 100% !important;
       display: block;
-      image-rendering: pixelated;
     }
     .status {
       margin-top: 10px;
@@ -113,30 +84,8 @@
       border-radius: 4px;
       color: #38bdf8;
     }
-    .cabinet.is-maximized {
-      position: fixed;
-      inset: 14px;
-      max-width: none;
-      width: auto;
-      z-index: 9999;
-      justify-content: center;
-      align-items: center;
-      box-shadow: 0 0 0 9999px rgba(2, 6, 17, 0.92), 0 24px 80px rgba(0, 0, 0, 0.85);
-    }
-    .cabinet.is-maximized .cabinet-bar,
-    .cabinet.is-maximized .status,
-    .cabinet.is-maximized .legend,
-    .cabinet.is-maximized .tribute {
-      width: 100%;
-      max-width: min(820px, calc((100vh - 180px) * 256 / 240));
-    }
-    .cabinet.is-maximized #game-root {
-      width: auto;
-      height: calc(100vh - 180px);
-      max-width: 100%;
-    }
   </style>
-  <script type="module" crossorigin src="./assets/index-Cv-2roOR.js"></script>
+  <script type="module" crossorigin src="./assets/index-B-XCVx5s.js"></script>
 </head>
 <body>
   <header class="site-header">
@@ -162,10 +111,6 @@
     </div>
 
     <div class="cabinet" id="cabinet">
-      <div class="cabinet-bar">
-        <span class="cabinet-title">YIE AR KUNG-FU — PLAYABLE DEMO</span>
-        <button type="button" class="cabinet-btn" id="btn-max">⛶ Maximize</button>
-      </div>
       <div id="game-root"></div>
       <div class="status" id="status">Loading sprites and audio...</div>
       <div class="legend">
@@ -182,44 +127,8 @@
   </main>
 
   <script type="module">
-    const cabinet = document.getElementById('cabinet');
-    const maxBtn = document.getElementById('btn-max');
-    const root = document.getElementById('game-root');
-
-    function focusGame() {
-      const c = root?.querySelector('canvas');
-      if (c) {
-        if (c.tabIndex < 0) c.tabIndex = 0;
-        c.focus({ preventScroll: true });
-      }
-    }
-
-    function preventGameKeys(e) {
-      if (e.key === 'Escape' && cabinet.classList.contains('is-maximized')) {
-        cabinet.classList.remove('is-maximized');
-        document.body.style.overflow = '';
-        maxBtn.textContent = '⛶ Maximize';
-        focusGame();
-        return;
-      }
-      if (e.code === 'Space' || [' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
-        const tag = document.activeElement?.tagName;
-        if (tag !== 'INPUT' && tag !== 'TEXTAREA') {
-          e.preventDefault();
-        }
-      }
-    }
-    window.addEventListener('keydown', preventGameKeys, { capture: true, passive: false });
-    window.addEventListener('keypress', preventGameKeys, { capture: true, passive: false });
-
-    cabinet.addEventListener('pointerdown', focusGame);
-
-    maxBtn.addEventListener('click', () => {
-      const next = !cabinet.classList.contains('is-maximized');
-      cabinet.classList.toggle('is-maximized', next);
-      document.body.style.overflow = next ? 'hidden' : '';
-      maxBtn.textContent = next ? '🗕 Minimize (Esc)' : '⛶ Maximize';
-      focusGame();
+    document.getElementById('game-root').addEventListener('keydown', e => {
+      if (e.target instanceof HTMLCanvasElement && [' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) e.preventDefault();
     });
   </script>
 </body>

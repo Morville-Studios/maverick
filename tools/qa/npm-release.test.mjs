@@ -35,11 +35,12 @@ test('consumer checker accepts pinned fixture metadata and rejects local paths a
     const {version} = JSON.parse(fs.readFileSync(path.join(directory,'package.json'),'utf8'))
     const key = 'node_modules/'+name
     fs.mkdirSync(path.join(cwd,key),{recursive:true})
-    write(key+'/package.json',{name,version,type:'module',exports:{'.':'./index.js','./dist':'./index.js','./cinematic':'./index.js','./xr':'./index.js'}})
+    write(key+'/package.json',{name,version,type:'module',exports:{'.':'./index.js','./physics':'./index.js','./dist':'./index.js','./cinematic':'./index.js','./production':'./index.js','./xr':'./index.js'}})
     fs.writeFileSync(path.join(cwd,key,'index.js'),[
+      'export async function openPhysics(){return null}',
       'export class Game {launch(){}}',
       'export function frameSeconds(frame,rate){return frame/rate.numerator}',
-      ...['LoadingSession','mountViewport','createViewport','prepareFrame','prepareGLB','createNative2D',
+      ...['attachXRInput','AssetError','pickRaisedSurface','occupiedFootprintCells','LoadingScreen','PhysicsError','validatePhysics','CharacterPhysics3D','CastLibrary3D','performanceTrack','createRoomSimulation','prepareRoom','roomDisplay','ParticleEmitter3D','mountParticleEditor3D','WaterSurface3D','Breakable3D','mountGameShell','PhysicsContacts2D','LoadingSession','mountViewport','createViewport','prepareFrame','prepareGLB','createNative2D',
         'createCameraBank','captureRange','playback','scopes','parseCube','createHeadset'].map(api=>'export function '+api+'(){}')
     ].join('\n'))
     devDependencies[name]=version
@@ -119,11 +120,11 @@ test('propagation wait is bounded and never retries conflicting bytes', async ()
 })
 
 test('pushes advance both versions, including a repeat push of the same tree', () => {
-  for (const [version,next] of [['0.9.0','0.9.2'],['0.1.0-alpha.9','0.1.0-alpha.11']]) {
-    assert.equal(advance(version,releaseDistance('10')),version)
-    assert.equal(advance(version,releaseDistance('12')),next)
+  for (const [version,next] of [['0.10.0','0.10.2'],['0.1.0-alpha.10','0.1.0-alpha.12']]) {
+    assert.equal(advance(version,releaseDistance('11')),version)
+    assert.equal(advance(version,releaseDistance('13')),next)
   }
-  for (const invalid of [undefined,'9','12foo','-1']) assert.throws(()=>releaseDistance(invalid))
+  for (const invalid of [undefined,'10','12foo','-1']) assert.throws(()=>releaseDistance(invalid))
   assert.throws(()=>advance('0.9.0',-1))
 })
 
@@ -138,7 +139,7 @@ test('a rerun stamps identical manifests, locks and scaffold pins from a fresh c
       fs.mkdirSync(path.dirname(path.join(root,file)),{recursive:true})
       fs.copyFileSync(file,path.join(root,file))
     }
-    stamp(releaseDistance('12'),root)
+    stamp(releaseDistance('13'),root)
     const entries=files.map(file=>fs.readFileSync(path.join(root,file),'utf8'))
     for(const i of [0,2]){
       const version=advance(JSON.parse(fs.readFileSync(files[i])).version,2)

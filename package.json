@@ -1,6 +1,6 @@
 {
   "name": "@morvillestudios/maverick",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "description": "Maverick Game Engine — TypeScript browser engine for 2D, 2.5D and 3D games",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
@@ -19,7 +19,7 @@
     "verify:ide-map": "node tools/qa/ide-map-journey.mjs",
     "verify:ide-menu": "node tools/qa/ide-menu-journey.mjs",
     "verify:ide-diagnostics": "node tools/qa/generic-build-diagnostic.mjs",
-    "build": "rollup -c --bundleConfigAsCjs && dts-bundle-generator --no-banner --export-referenced-types false -o dist/index.d.ts src/index.ts",
+    "build": "rollup -c --bundleConfigAsCjs && dts-bundle-generator --no-banner --export-referenced-types false -o dist/index.d.ts src/index.ts && node tools/qa/build-physics.mjs",
     "build:circus": "npm run build && npm run sync:circus-bundle",
     "check:circus-bundle": "node examples/circus/test/bundle-parity.mjs --check",
     "sync:circus-bundle": "node examples/circus/test/bundle-parity.mjs --sync",
@@ -58,7 +58,11 @@
   "files": [
     "dist/cjs/index.js",
     "dist/esm/index.js",
-    "dist/index.d.ts"
+    "dist/index.d.ts",
+    "dist/physics/index.mjs",
+    "dist/physics/index.cjs",
+    "dist/physics/index.d.mts",
+    "dist/physics/index.d.cts"
   ],
   "types": "dist/index.d.ts",
   "exports": {
@@ -80,6 +84,16 @@
       "require": {
         "types": "./dist/index.d.ts",
         "default": "./dist/cjs/index.js"
+      }
+    },
+    "./physics": {
+      "import": {
+        "types": "./dist/physics/index.d.mts",
+        "default": "./dist/physics/index.mjs"
+      },
+      "require": {
+        "types": "./dist/physics/index.d.cts",
+        "default": "./dist/physics/index.cjs"
       }
     }
   },

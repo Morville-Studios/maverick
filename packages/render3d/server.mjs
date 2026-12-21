@@ -5,8 +5,12 @@ import {resolve} from 'node:path'
 
 export async function serve(port=0){
   const root=process.env.MAVERICK_ROOT?pathToFileURL(resolve(process.env.MAVERICK_ROOT)+'/'):new URL('../../',import.meta.url)
+  // Compile the standalone preview's display controls without pulling in Game.
+  const {default:ts}=await import('typescript')
+  const shell=ts.transpileModule(await readFile(new URL('src/GameShell.ts',root),'utf8'),{
+    compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext}
+  }).outputText
   const routes=new Map([
-    ['/graphics.js',new URL('examples/spatial/graphics.js',root)],
     ['/','demo.html'],['/stage.js','stage.js'],['/probe.js','test/probe.js'],
     ['/logo.png',new URL('docs/tutorial/logo.png',root)],
     ['/office',new URL('examples/office3d/index.html',root)],
@@ -17,13 +21,14 @@ export async function serve(port=0){
     ['/three.module.js','node_modules/three/build/three.module.js'],
     ['/three.core.js','node_modules/three/build/three.core.js']
   ])
-  for(const file of ['actors','preflight','live','studio','character','navigation','passes','effects','native2d','preparation']) routes.set('/dist/'+file+'.js','dist/'+file+'.js')
+  for(const file of ['index','views','optics','lighting','motion','finishing','capture']) routes.set('/dist/cinematic/'+file+'.js','dist/cinematic/'+file+'.js')
+  for(const file of ['actors','preflight','live','studio','character','navigation','physics','character-effects','passes','effects','native2d','preparation']) routes.set('/dist/'+file+'.js','dist/'+file+'.js')
   routes.set('/packages/render3d/dist/character.js','dist/character.js')
   routes.set('/packages/render3d/dist/navigation.js','dist/navigation.js')
-  for(const file of ['loaders/GLTFLoader','utils/BufferGeometryUtils','utils/SkeletonUtils'])
+  for(const file of ['csm/CSM','csm/CSMFrustum','csm/CSMShader','lights/RectAreaLightUniformsLib','lights/RectAreaLightTexturesLib','loaders/GLTFLoader','utils/BufferGeometryUtils','utils/SkeletonUtils'])
     routes.set('/addons/'+file+'.js','node_modules/three/examples/jsm/'+file+'.js')
   for(const id of ['rowan','amara']){
-    routes.set('/'+id+'.glb',new URL('tools/benchmarks/3d-0/data/'+id+'.glb',root))
+    routes.set('/'+id+'.glb',new URL('docs/tutorial/office/'+id+'.glb',root))
     routes.set('/'+id+'.png',new URL('docs/benchmarks/3d-0/three-'+id+'.png',root))
   }
   routes.set('/actor-test.js','test/actors.js')
@@ -31,6 +36,7 @@ export async function serve(port=0){
   const server=http.createServer(async(req,res)=>{
     const path=req.url.split('?')[0]
     try{
+      if(path==='/game-shell.js'){res.setHeader('Content-Type','text/javascript');res.end(shell);return}
       if(!routes.has(path))throw Error()
       const bytes=await readFile(new URL(routes.get(path),import.meta.url))
       res.setHeader('Content-Type',path==='/'||path==='/office'?'text/html;charset=utf-8':path.endsWith('.glb')?'model/gltf-binary':path.endsWith('.png')?'image/png':'text/javascript')

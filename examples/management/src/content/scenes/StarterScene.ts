@@ -8,6 +8,7 @@ export class StarterScene extends Scene {
   private lights = new Lighting2D({ ambientAlpha: 0.65 });
   constructor(logger: GameLog, id = 'starter') { super(logger, { id }); }
   onEnter(game: Game): void {
+    this.elapsed = 0;
     const world = (game as MyGame).world;
     world.state.map = this.Id as 'starter' | 'market';
     this.lights = createManagedLighting(this.Config.metadata?.maverickLighting);
@@ -17,7 +18,7 @@ export class StarterScene extends Scene {
   selectPoint(game: MyGame, x: number, y: number): void {
     if (!this.Map || game.UI.HasModal) return;
     const cell = this.Map.worldToTile(x, y);
-    game.world.navigate({ x: cell.x, y: cell.y }, (col, row) => this.isCellTraversable(col, row));
+    game.world.navigate(cell);
   }
   onUpdate(game: Game, dt: number): void {
     super.onUpdate(game, dt);
@@ -27,19 +28,13 @@ export class StarterScene extends Scene {
       for (const touch of active) if (!this.touches.has(touch.id)) { this.touches.add(touch.id); this.selectPoint(owner, touch.x, touch.y); }
       for (const id of Array.from(this.touches)) if (!active.some(touch => touch.id === id)) this.touches.delete(id);
       this.elapsed += dt;
-      if (this.elapsed >= 0.16) {
-        this.elapsed = 0;
-        if (!world.step()) {
-          const col = world.state.col + Number(game.Input.isActionPressed('right')) - Number(game.Input.isActionPressed('left'));
-          const row = world.state.row + Number(game.Input.isActionPressed('down')) - Number(game.Input.isActionPressed('up'));
-          if (this.isCellTraversable(col, row)) { world.state.col = col; world.state.row = row; }
-        }
+      const dx = Number(game.Input.isActionPressed('right')) - Number(game.Input.isActionPressed('left'));
+      const dy = Number(game.Input.isActionPressed('down')) - Number(game.Input.isActionPressed('up'));
+      while (this.elapsed >= 0.16) {
+        this.elapsed -= 0.16;
+        world.step(dx, dx ? 0 : dy);
       }
-    }
-    if (!game.UI.HasModal && game.Input.isActionJustPressed('confirm')) {
-      const { col, row } = world.state;
-      const nearby = [[col + 1, row], [col - 1, row], [col, row + 1], [col, row - 1]];
-      if (nearby.some(([x, y]) => this.occupantsAt(x, y).some(item => item.name === 'store' && item.interaction))) world.collect();
+      if (game.Input.isActionJustPressed('confirm')) world.interact();
     }
     owner.refreshHud();
   }
@@ -47,7 +42,17 @@ export class StarterScene extends Scene {
     super.onDraw(game, dt);
     const world = (game as MyGame).world;
     if (this.Map) {
-      const market = this.Map.groundAnchor(3, 3); game.Viewport.drawCircle(market.x, market.y - 6, 7, '#facc15');
+      if (this.Elements.has('store')) {
+        const placement = this.Elements.get('store').Config.gridPlacement;
+        if (placement) {
+          const store = this.Map.groundAnchor(placement.col, placement.row);
+          game.Viewport.drawCircle(store.x, store.y - 6, 7, '#facc15');
+        }
+      }
+      for (const { x, y } of world.route) {
+        const point = this.Map.groundAnchor(x, y);
+        game.Viewport.drawCircle(point.x, point.y, 3, '#e0f2fe');
+      }
       const actor = this.Map.groundAnchor(world.state.col, world.state.row); game.Viewport.drawCircle(actor.x, actor.y - 11, 10, '#38bdf8');
     }
     if (world.state.night) this.lights.draw(game.Viewport);

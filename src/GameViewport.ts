@@ -184,17 +184,30 @@ export class GameViewport {
     return () => this._resizeParticipants.delete(prepare);
   }
 
+  /** Adjust resolution without changing scene layout or pointer coordinates. */
+  setRenderScale(scale: number): void {
+    if (!Number.isFinite(scale) || scale <= 0 || scale > 1) throw RangeError('Invalid render scale');
+    const base = this._config.dpr ?? (typeof window !== 'undefined' && window.devicePixelRatio || 1);
+    if (this._dpr === base * scale) return;
+    this._dpr = base * scale;
+    this.sizeBuffers(this._config.width ?? 360, this._config.height ?? 270);
+  }
+
   /** Resize logical pixels and attached backing stores after all subscribers validate. */
   resize(width: number, height: number): void {
     if (![width, height].every(Number.isFinite) || width <= 0 || height <= 0) throw new Error('Viewport dimensions must be positive finite numbers.');
     const commits = Array.from(this._resizeParticipants, prepare => prepare({ width, height }));
     this._config.width = width; this._config.height = height;
+    this.sizeBuffers(width, height);
+    for (const commit of commits) commit();
+  }
+
+  private sizeBuffers(width: number, height: number) {
     if (this._canvas && this._activeRenderer !== 'external') { this._canvas.width = Math.round(width * this._dpr); this._canvas.height = Math.round(height * this._dpr); }
     if (this._overlayCanvas) { this._overlayCanvas.width = Math.round(width * this._dpr); this._overlayCanvas.height = Math.round(height * this._dpr); }
     this._native?.resize(width,height,this._dpr);
     this._glRenderer?.resize(width, height);
     this._canvas2DCtx?.setTransform?.(this._dpr, 0, 0, this._dpr, 0, 0);
-    for (const commit of commits) commit();
   }
 
   /**
@@ -202,6 +215,7 @@ export class GameViewport {
    * @param canvas - Target HTML canvas element.
    */
   attachCanvas(canvas: HTMLCanvasElement) {
+    this._dpr = this._config.dpr ?? (typeof window !== 'undefined' && window.devicePixelRatio || 1);
     if (this._config.renderer === 'external') {
       // Keep input mapping in logical pixels. The renderer owns the backing store.
       this.detachCanvas();
@@ -227,8 +241,6 @@ export class GameViewport {
     this._canvas = canvas;
     const logicalWidth = this._config.width ?? (canvas.width || 360);
     const logicalHeight = this._config.height ?? (canvas.height || 270);
-    this._dpr = this._config.dpr ?? (typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1);
-
     canvas.width = Math.round(logicalWidth * this._dpr);
     canvas.height = Math.round(logicalHeight * this._dpr);
 

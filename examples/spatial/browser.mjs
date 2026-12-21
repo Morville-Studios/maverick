@@ -68,24 +68,29 @@ try {
     await wait(ready)
     await sleep(700)
     if(['circus','kungfu','office'].includes(name)){
-      await wait("!!document.querySelector('dialog[aria-label=\"Graphics settings\"]')")
+      await wait("!!document.querySelector('[data-maverick-shell] dialog')")
       const applied=await run(`(()=>{
-        const d=document.querySelector('dialog[aria-label="Graphics settings"]'),controls=d.querySelectorAll('select')
-        d.previousElementSibling.click()
-        const b=[...controls].find(el=>el.parentElement.textContent.includes('Brightness'))
-        b.selectedIndex=2;b.dispatchEvent(new Event('change'))
-        const result=d.open&&[...document.querySelectorAll('canvas')].some(c=>c.style.filter.includes('115'))
-        for(const c of controls){
-          if(c===b)continue
-          c.selectedIndex=c.selectedIndex===0?1:0
-          c.dispatchEvent(new Event('change'))
+        const shell=document.querySelector('[data-maverick-shell]')
+        shell.querySelector('[aria-label="Graphics settings"]').click()
+        const d=shell.querySelector('dialog')
+        function change(label,value){
+          const input=d.querySelector('select[aria-label="'+label+'"]')
+          input.value=value
+          input.dispatchEvent(new Event('change'))
         }
+        change('Brightness','115')
+        change('Render scale','0.65')
+        const office=location.pathname.startsWith('/office/')
+        if(office){change('Shadows','false');change('Shading','realistic')}
+        else change('Pixel filtering','auto')
+        const result=d.open&&shell.querySelector('[data-surface]').style.filter.includes('115')
         const storage='maverick.graphics.'+location.pathname.split('/')[1]
         const saved=JSON.parse(localStorage.getItem(storage))
-        d.querySelector('button').click();d.close()
+        d.querySelector('[aria-label="Reset graphics"]').click()
         const reset=JSON.parse(localStorage.getItem(storage))
-        return result&&saved.brightness===115&&reset.brightness===100&&
-          (controls.length===3?saved.scale===.65&&!saved.shadows&&reset.shadows&&reset.scale===1:
+        d.close()
+        return result&&saved.brightness===115&&reset.brightness===100&&saved.scale===.65&&reset.scale===1&&
+          (office?saved.shading==='realistic'&&!saved.shadows&&reset.shadows&&reset.shading==='anime':
           saved.filter==='auto'&&reset.filter==='pixelated')
       })()`)
       assert.equal(applied,true)

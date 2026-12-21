@@ -24,7 +24,21 @@ try{
  await p.getByLabel('Halation',{exact:true}).press('ArrowRight')
  await p.getByLabel('Second camera',{exact:true}).selectOption('Leo close-up')
  await click('Right keys')
- await p.getByLabel('Shading',{exact:true}).selectOption('cel')
+ const shading=p.getByLabel('Shading',{exact:true})
+ await shading.selectOption('cel')
+ const anime=await shading.locator('option[value=anime]').count()===1
+ if(anime){
+  await shading.selectOption('anime')
+  await p.getByLabel('Paint bands',{exact:true}).press('ArrowLeft')
+  await p.getByLabel('Brush texture',{exact:true}).press('ArrowRight')
+  await p.getByLabel('Ink color',{exact:true}).evaluate(input=>{
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'#210942')
+    input.dispatchEvent(new Event('input',{bubbles:true}))
+  })
+  await shading.selectOption('realistic')
+  assert.equal(await p.getByLabel('Paint bands',{exact:true}).count(),0)
+  await shading.selectOption('anime')
+ }
  await p.getByLabel('Exposure EV',{exact:true}).press('ArrowRight')
  await ready()
  fs.mkdirSync('.artifacts',{recursive:true})
@@ -33,7 +47,13 @@ try{
  assert.equal(saved.shots[0].cinema.lamp,6)
  assert.equal(saved.shots[0].cinema.detail,true)
  assert.equal(saved.shots[0].cinema.halation,.05)
- assert.equal(saved.shots[0].right.cinema.look,'cel')
+ assert.equal(saved.shots[0].right.cinema.look,anime?'anime':'cel')
+ if(anime){
+  assert.equal(saved.shots[0].right.cinema.bands,3)
+  assert.equal(saved.shots[0].right.cinema.brush,.4)
+  assert.equal(saved.shots[0].right.cinema.inkColor,0x210942)
+  assert.equal(saved.shots[0].cinema.bands,undefined)
+ }
  assert.equal(saved.shots[0].right.cinema.exposure,.1)
  await ready()
  assert.deepEqual(errors,[])

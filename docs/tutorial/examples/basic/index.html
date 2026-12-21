@@ -1,107 +1,198 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Game Reactor — Offline Basic Sample</title>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lantern Lake · Maverick</title>
   <style>
-    body {
-      margin: 0;
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      background: #0f172a;
-      color: #e2e8f0;
-      font-family: system-ui, sans-serif;
-    }
-    .frame {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-      align-items: center;
-    }
-    #game-root {
-      width: 480px;
-      height: 320px;
-      border: 2px solid #334155;
-      border-radius: 8px;
-      overflow: hidden;
-    }
-    button {
-      padding: 6px 14px;
-      cursor: pointer;
-    }
+    body { margin: 0; min-height: 100svh; display: grid; place-items: center; background: #090f25; color: #eef4ff; font: 16px system-ui }
+    main { width: min(960px, 96vw) }
+    #game-root { height: calc(min(540px, 54vw) + 44px) }
+    footer { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-top: 1rem }
+    #pause-btn { font: inherit; color: #ffda9d; border: 1px solid #ad7759; background: #281e33; padding: .6rem 1rem; border-radius: .6rem; cursor: pointer }
+    canvas { touch-action: none }
   </style>
 </head>
 <body>
-  <div class="frame">
+  <main>
     <div id="game-root"></div>
-    <div>
-      <button id="pause-btn" type="button">Pause / Resume</button>
-    </div>
-  </div>
-
+    <footer>
+      <span>Tap the sky or press Space to launch fireworks.</span>
+      <button id="pause-btn" type="button">Pause</button>
+    </footer>
+  </main>
   <script type="module">
-    import { Game, GameElement } from './maverick.esm.js';
+    import { Game, ParticleEmitter } from './maverick.esm.js';
 
-    class Bouncer extends GameElement {
-      onUpdate(game, timeDelta) {
-        const pos = this.Config.pos;
-        pos.x += this.State.vx * timeDelta;
-        pos.y += this.State.vy * timeDelta;
-        const maxX = (game.Viewport.Config.width ?? 480) - 48;
-        const maxY = (game.Viewport.Config.height ?? 320) - 48;
-        if (pos.x <= 0 || pos.x >= maxX) this.State.vx *= -1;
-        if (pos.y <= 0 || pos.y >= maxY) this.State.vy *= -1;
-      }
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+    const width = 960, height = 540, water = 374;
+    const pause = document.getElementById('pause-btn');
 
-      onDraw(game) {
-        game.Viewport.drawElement(this);
+    function paintedShore() {
+      const layer = document.createElement('canvas');
+      layer.width = width;
+      layer.height = height;
+      const ctx = layer.getContext('2d');
+      const sky = ctx.createLinearGradient(0, 0, 0, height);
+      for (const [stop, color] of [[0,'#100d36'],[.38,'#413686'],[.6,'#cf6594'],[.7,'#ffaf84'],[.71,'#494396'],[1,'#0a1636']]) {
+        sky.addColorStop(stop, color);
       }
+      ctx.fillStyle = sky;
+      ctx.fillRect(0, 0, width, height);
+      function disc(x, y, r, color, glow) {
+        ctx.fillStyle = ctx.shadowColor = color;
+        ctx.shadowBlur = glow;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, 2 * Math.PI);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+      }
+      for (let i = 0; i < 185; i++) {
+        disc((i * 157) % width, (i * 127) % 300, i % 5 ? .65 : 1.3, '#fff4de', 4);
+      }
+      disc(786, 112, 51, '#ffe8ba', 54);
+      for (let i = 0; i < 14; i++) {
+        ctx.fillStyle = '#ffd9d345';
+        ctx.fillRect((i * 277) % width, 135 + (i * 31) % 150, 180, 1 + i % 4);
+      }
+      for (const [i, color] of ['#75609c','#443f80','#242854'].entries()) {
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(0, water);
+        for (let x = 0; x <= width; x += 8) {
+          const y = 276 + 32*i + 25*Math.sin(x/68+i*5) + 8*Math.cos(x/17+i) + 3*Math.sin(x);
+          ctx.lineTo(x, Math.min(y, water));
+        }
+        ctx.lineTo(width, water);
+        ctx.fill();
+      }
+      for (let x = 0; x < width; x += 24) {
+        const top = 342 + 9 * Math.sin(x * .3);
+        ctx.fillStyle = '#131937';
+        ctx.fillRect(x, top, 24, water - top);
+        for (let j = 0; j < 3; j++) disc(x + j*6, top + 6, 1.6, '#ffc16b', 5);
+      }
+      for (let i = 0; i < 550; i++) {
+        ctx.fillStyle = i % 2 ? '#cdbcee31' : '#12103b66';
+        ctx.fillRect((i * 181) % width, water + (i * 47) % 166, 8 + i % 35, 1);
+      }
+      for (let i = 0; i < 40; i++) {
+        ctx.fillStyle = '#ffcd9888';
+        ctx.fillRect(758 + Math.sin(i*9)*31, water + i*4, 12 + i % 48, 2);
+      }
+      // A vermilion gate on the near shore.
+      ctx.fillStyle = '#821e46';
+      for (const x of [98, 230]) {
+        ctx.fillRect(x, 256, 17, 163);
+        ctx.fillStyle = '#ed5947';
+        ctx.fillRect(x, 256, 5, 154);
+        ctx.fillStyle = '#821e46';
+      }
+      ctx.fillRect(71, 288, 204, 11);
+      ctx.fillRect(55, 252, 236, 14);
+      ctx.fillStyle = '#151531';
+      ctx.beginPath();
+      ctx.moveTo(36,232);
+      ctx.quadraticCurveTo(173,254,310,232);
+      ctx.lineTo(290,256);
+      ctx.lineTo(56,256);
+      ctx.fill();
+      for (const x of [86, 260]) {
+        ctx.fillRect(x, 296, 2, 26);
+        disc(x, 320, 9, '#ff7542', 17);
+        disc(x, 320, 5, '#ffe492', 8);
+      }
+      return layer;
     }
 
-    class SampleGame extends Game {
+    class LanternLake extends Game {
       onReady() {
-        this.Elements.clear();
-        this.Sprites.addSource('hero', './sprite.svg');
-        this.Elements.add(
-          new Bouncer(this.Logger, {
-            name: 'hero',
-            sprite: 'hero',
-            pos: { x: 40, y: 40 },
-          }, { vx: 120, vy: 90 })
-        );
+        this.backdrop = paintedShore();
+        this.colors = ['#ff629a','#5dfaff','#ffc355'].map(color => new ParticleEmitter({
+          color, size: 4, maxParticles: 640, minSpeed: 138, maxSpeed: 236, gravityY: 152, lifetime: 1.25
+        }));
+        this.core = new ParticleEmitter({
+          color: '#fff5cd', size: 3, maxParticles: 420, minSpeed: 4, maxSpeed: 134, gravityY: 118, lifetime: .95
+        });
+        this.emitters = [...this.colors, this.core];
+        this.next = 0;
+        this.timer = .7;
+        this.launch(337, 154);
+        if (!reduced.matches) this.advance(.22);
+        this.launch(576, 131);
+        if (!reduced.matches) this.advance(.37);
+        const canvas = this.Viewport.Canvas;
+        canvas.setAttribute('aria-label','Lantern Lake fireworks. Press Space to launch.');
+        this.controller = new AbortController();
+        const options = { signal: this.controller.signal };
+        canvas.addEventListener('pointerdown', e => {
+          if (this.IsPaused || e.button !== 0) return;
+          canvas.focus({preventScroll:true});
+          const point = this.Viewport.clientToLogical(e.clientX, e.clientY);
+          this.launch(point.x, point.y);
+        }, options);
+        canvas.addEventListener('keydown', e => {
+          if (e.code !== 'Space') return;
+          e.preventDefault();
+          if (!this.IsPaused && !e.repeat) this.randomBurst();
+        }, options);
       }
 
-      onDisengaged() {}
+      onDisengaged() { this.controller?.abort(); }
 
-      onUpdate(timeDelta) {
-        this.Elements.update(this, timeDelta);
+      launch(x, y) {
+        y = Math.min(water - 60, y);
+        this.colors[this.next++ % this.colors.length].emit(x, y, 170);
+        this.core.emit(x, y, 64);
+        if (reduced.matches) this.advance(.4);
       }
 
-      onDraw(timeDelta, perf) {
-        this.Viewport.clear();
-        this.Elements.redraw(this, timeDelta);
-        this.Viewport.drawText(
-          `Frame ${perf.frameCurrent}/${perf.frameMax} — Click canvas to teleport`,
-          { x: 12, y: 12 },
-          { family: 'sans-serif', size: '14px', color: '#f8fafc' }
-        );
+      randomBurst() { this.launch(110 + Math.random()*740, 74 + Math.random()*145); }
+      advance(dt) { for (const emitter of this.emitters) emitter.update(dt); }
+
+      onUpdate(dt) {
+        if (reduced.matches) return;
+        this.advance(dt);
+        this.timer -= dt;
+        if (this.timer <= 0) {
+          this.randomBurst();
+          this.timer += .55;
+        }
       }
 
-      onMouseDown(e) {
-        const hero = this.Elements.get('hero');
-        hero.Config.pos.x = Math.max(0, e.x - 24);
-        hero.Config.pos.y = Math.max(0, e.y - 24);
+      onDraw() {
+        const ctx = this.Viewport.Canvas2DContext;
+        ctx.save();
+        ctx.drawImage(this.backdrop, 0, 0);
+        ctx.globalCompositeOperation = 'lighter';
+        for (const emitter of this.emitters) {
+          ctx.shadowColor = '#ffd9ae';
+          ctx.shadowBlur = emitter === this.core ? 5 : 0;
+          emitter.draw(this.Viewport);
+        }
+        // Compress the same particle positions vertically for the reflections.
+        ctx.shadowBlur = 0;
+        ctx.beginPath();
+        ctx.rect(0, water, width, height-water);
+        ctx.clip();
+        ctx.translate(0, water);
+        ctx.scale(1, -.38);
+        ctx.translate(0, -water);
+        for (const emitter of this.colors) emitter.draw(this.Viewport);
+        ctx.restore();
       }
     }
 
-    const game = new SampleGame({
-      name: 'OfflineSample',
-      viewport: { width: 480, height: 320, fps: 30, bgColor: '#1e293b' },
+    const game = new LanternLake({
+      name: 'Lantern Lake',
+      viewport: { width, height, fps: 60, showPerfStats: false, showFocusIndicator: false }
     });
-    game.mount(document.getElementById('game-root'));
-    document.getElementById('pause-btn').addEventListener('click', () => game.pause());
+    game.mount(document.getElementById('game-root'), { shell: { title: 'Lantern Lake', storageKey: 'basic' } });
+    pause.addEventListener('click', () => {
+      game.pause();
+      pause.textContent = game.IsPaused ? 'Resume' : 'Pause';
+      if (!game.IsPaused) game.Viewport.Canvas.focus();
+    });
   </script>
 </body>
 </html>

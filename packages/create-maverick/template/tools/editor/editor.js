@@ -17,7 +17,7 @@ import { hierarchyRows, editorView, setEditorFlag, reparentElements, translateEl
 import { applyIdeBundle, detectIdeService, runIdeCheck, runIdeRecover, downloadIdeWebExport, showIdeError } from './ide-service.mjs';
 import { setSceneLight, removeSceneLight } from './scene-lighting.mjs';
 import { attachPlayProfiler } from './play-profiler.mjs';
-import { attachSceneBreakpoints } from './play-breakpoints.mjs';
+import { attachSceneBreakpoints, breakpointKey, sceneHookLines } from './play-breakpoints.mjs';
 import { openBreakpointState } from './play-breakpoint-state.mjs';
 
 const TILE_SIZE = 32;
@@ -79,7 +79,9 @@ let restorePlayBreakpoints = null;
 let playStepping = false;
 let breakpointState = null;
 const playSourceLines = new Map();
+let sourceGeneration = 0;
 async function indexPlaySource(project, scenes) {
+  const generation = ++sourceGeneration;
   playSourceLines.clear();
   for (const scene of scenes) {
     const script = project?.index.resources.find(item => item.kind === 'scene' && item.id === scene.Id)?.script;
@@ -88,11 +90,9 @@ async function indexPlaySource(project, scenes) {
       const parts = script.split('/'); let folder = project.directory;
       for (const part of parts.slice(0, -1)) folder = await folder.getDirectoryHandle(part);
       const source = await (await (await folder.getFileHandle(parts.at(-1))).getFile()).text();
-      const lines = source.split('\n');
-      for (const method of ['update', 'draw']) {
-        const name = method === 'update' ? 'onUpdate' : 'onDraw';
-        const line = lines.findIndex(value => new RegExp(`\\b${name}\\s*\\(`).test(value));
-        if (line >= 0) playSourceLines.set(`${scene.Id}:${method}`, line + 1);
+      if (generation !== sourceGeneration) return;
+      for (const [method, line] of Object.entries(sceneHookLines(source))) {
+        playSourceLines.set(scene.Id + ':' + method, line);
       }
     } catch { /* Source links remain available without a line number. */ }
   }
@@ -202,14 +202,23 @@ function renderPlayInspector() {
   if (playTrace.length) lines.push('Recent behavior rules:', ...playTrace);
   output.textContent = lines.join('\n');
   const profile = document.getElementById('play-profile'); profile.replaceChildren();
-  for (const item of playProfiler?.report() ?? []) {
-    const row = document.createElement('div'); row.textContent = `${item.label}: avg ${item.average.toFixed(2)} ms, max ${item.maximum.toFixed(2)} ms (${item.count} samples)`;
+  for (const item of playProfiler?.report({ detailed: true }) ?? []) {
+    const row = document.createElement('div'); row.textContent = `${item.label}: self ${item.self.toFixed(2)} ms, avg ${item.average.toFixed(2)} ms, p95 ${item.p95.toFixed(2)} ms, max ${item.maximum.toFixed(2)} ms (${item.count} samples)`;
     const match = /^scene:([^ ]+) /.exec(item.label);
     const script = match && managedProject?.index.resources.find(resource => resource.kind === 'scene' && resource.id === match[1])?.script;
     if (script) { const link = document.createElement('a'); const method = item.label.endsWith(' update') ? 'update' : 'draw'; const line = playSourceLines.get(`${match[1]}:${method}`); link.href = `./code-studio.html?path=${encodeURIComponent(script)}${line ? `&line=${line}` : ''}`; link.textContent = ' Open source'; row.append(link); }
     profile.append(row);
   }
   renderCollisionOverlay(game);
+}
+function populateBreakpoints(select, ids, selected) {
+  select.replaceChildren(new Option('No breakpoint', ''));
+  select.setAttribute('aria-label', 'Pause after scene update or draw');
+  for (const id of ids) for (const phase of ['update', 'draw']) {
+    select.add(new Option('After ' + id + ' ' + phase, breakpointKey(id, phase)));
+  }
+  select.value = selected;
+  if (select.selectedIndex < 0) select.value = '';
 }
 function startPlayInspector() {
   clearInterval(playInspectorTimer);
@@ -218,17 +227,16 @@ function startPlayInspector() {
   if (!scenes.length && activePlayGame.Scenes.Current) scenes.push(activePlayGame.Scenes.Current);
   void indexPlaySource(managedProject, scenes);
   const breakSelect = document.getElementById('play-break-scene'), selectedBreak = breakSelect.value;
-  breakSelect.replaceChildren(new Option('No breakpoint', ''));
-  for (const candidate of scenes) breakSelect.add(new Option(`After ${candidate.Id} update`, candidate.Id));
-  if (scenes.some(candidate => candidate.Id === selectedBreak)) breakSelect.value = selectedBreak;
+  populateBreakpoints(breakSelect, scenes.map(scene => scene.Id), selectedBreak);
   playProfiler = attachPlayProfiler(activePlayGame, scenes);
   restorePlayBreakpoints = attachSceneBreakpoints(activePlayGame, scenes,
     id => !playStepping && !playPaused && document.getElementById('play-break-scene').value === id,
-    id => { if (!activePlayGame.IsPaused) activePlayGame.pause(); playPaused = true; pauseBtn.textContent = '▶ Resume'; statusEl.textContent = `Paused after scene ${id} update.`; renderPlayInspector(); });
+    (id, phase) => { if (!activePlayGame.IsPaused) activePlayGame.pause(); playPaused = true; pauseBtn.textContent = '▶ Resume'; statusEl.textContent = `Paused after scene ${id} ${phase}.`; renderPlayInspector(); });
   renderPlayInspector();
   playInspectorTimer = setInterval(renderPlayInspector, 200);
 }
 function stopPlayInspector() {
+  sourceGeneration++; playSourceLines.clear();
   clearInterval(playInspectorTimer); playInspectorTimer = null;
   restorePlayBreakpoints?.(); restorePlayBreakpoints = null;
   playProfiler?.dispose(); playProfiler = null;
@@ -417,8 +425,8 @@ document.getElementById('btn-open-project').addEventListener('click', async () =
       option.textContent = `${item.id} — ${item.path}`;
       projectScenesEl.appendChild(option);
     }
-    const breaks = document.getElementById('play-break-scene'); breaks.replaceChildren(new Option('No breakpoint', ''));
-    for (const item of project.scenes) breaks.add(new Option(`After ${item.id} update`, item.id));
+    const breaks = document.getElementById('play-break-scene');
+    populateBreakpoints(breaks, project.scenes.map(item => item.id), '');
     breakpointState?.close(); breakpointState = openBreakpointState(project.index.projectId, id => { breaks.value = id; }); breaks.value = breakpointState.value;
     projectScenesEl.disabled = false;
     projectScenesEl.value = project.scenes[0].id;

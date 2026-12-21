@@ -22,9 +22,10 @@ const packages = candidates.map(({directory, name, tag}) => {
   assert.equal(pack.name, name)
   assert.equal(digest(filename), integrity)
   const paths = files.map(file => file.path)
-  const allowed = name === base.name ? /^dist\/(?:esm\/index\.js|cjs\/index\.js|index\.d\.ts)$/ : /^dist\/[\w/-]+(?:\.d\.ts|\.js)$/
+  const allowed = name === base.name ? /^dist\/(?:esm\/index\.js|cjs\/index\.js|index\.d\.ts|physics\/index\.(?:[mc]js|d\.[mc]ts))$/ : /^dist\/[\w/-]+(?:\.d\.ts|\.js)$/
   for (const file of paths) assert.ok(['LICENSE','README.md','package.json'].includes(file) || allowed.test(file), file)
   for (const file of ['LICENSE','README.md','package.json','dist/index.d.ts']) assert.ok(paths.includes(file), file)
+  if(name===base.name)for(const file of read('package.json').files)assert.ok(paths.includes(file),file)
   console.log(name, version, size, integrity)
   return {name, version, filename, tag, integrity, size, files: paths}
 })
@@ -88,28 +89,75 @@ for (const three of [false,true]) {
   const run = (...args) => execFileSync(process.execPath,args,{cwd:dir,stdio:'inherit'})
   // Exercise each roadmap runtime family through installed public entries.
   const expected = {
-    [base.name]: 'Game GameLog Scene SceneManager SceneSerializer Camera2D GameViewport WebGL2Renderer InputManager CollisionSystem KinematicBody SpriteManager AnimationPlayer SoundMixer TileMap ManagedTileMap GridPathfinder worldToIso isoToWorld SaveManager AssetManifestLoader LoadingSession LoadingBatch LoadingError UIManager mountManagedUI mountManagedUIAccessibility createManagedLighting VisualBehaviorRunner createVisualSceneHost',
-    [renderer.name]: 'createViewport mountViewport createNative2D validateScreen validateFrame CharacterAnimator3D CharacterController3D NavigationAgent3D NavigationGrid3D prepareGLB prepareFrame',
-    [renderer.name+'/cinematic']: 'createCameraBank frameSeconds validateViews captureRange playback shutterSamples accumulate parseCube scopes safeAreas kelvin',
-    [renderer.name+'/xr']: 'createHeadset'
+    [base.name]: 'Game GameLog LoadingScreen pickRaisedSurface occupiedFootprintCells rotateFootprintOffset mountGameShell Scene SceneManager SceneSerializer Camera2D GameViewport WebGL2Renderer InputManager CollisionSystem PhysicsContacts2D sampleFramePhysics2D KinematicBody SpriteManager AnimationPlayer SoundMixer TileMap ManagedTileMap GridPathfinder worldToIso isoToWorld SaveManager AssetManifestLoader LoadingSession LoadingBatch LoadingError UIManager mountManagedUI mountManagedUIAccessibility createManagedLighting VisualBehaviorRunner createVisualSceneHost',
+    [renderer.name]: 'AssetError createViewport mountViewport createNative2D validateScreen validateFrame CharacterAnimator3D CharacterController3D NavigationAgent3D NavigationGrid3D prepareGLB prepareFrame',
+    [renderer.name+'/cinematic']: 'createCameraBank frameSeconds validateViews captureRange captureSequence playback shutterSamples accumulate parseCube scopes safeAreas kelvin',
+    [renderer.name+'/production']: 'CharacterPhysics3D SecondaryMesh3D TerrainGrid3D TerrainWalker3D CrowdPlanner3D CrowdDirector3D CastLibrary3D createRoomSimulation starterRoom roomDisplay prepareRoom bindPose3D performanceTrack ParticleEmitter3D particleSettings3D mountParticleEditor3D WaterSurface3D Breakable3D Wearable3D swapWardrobe3D landscapeNodes duplicateRoomObject',
+    [renderer.name+'/xr']: 'createHeadset attachXRInput'
   }
   for(const [entry,apis] of Object.entries(expected)){
     if(!three && entry!==base.name)continue
     run('--input-type=module','-e',`import * as api from '${entry}';
       for(const key of '${apis}'.split(' '))if(typeof api[key]!=='function')throw Error('Missing '+key)`)
   }
+  // Only original data crosses into this project. Validation runs in the installed SDK.
+  const kind=three?'rig':'sprite'
+  for(const part of ['physics','binding','manifest']){
+    const file=kind+'.'+part+'.json'
+    fs.copyFileSync('packages/physics-contract/fixtures/'+file,path.join(dir,file))
+  }
+  const snapshot=`
+    import assert from 'node:assert/strict'
+    import fs from 'node:fs'
+    import {PhysicsError,openPhysics,validatePhysics,physicsSchemas} from '@morvillestudios/maverick/physics'
+    const bytes=file=>fs.readFileSync(file)
+    const data=part=>JSON.parse(bytes('${kind}.'+part+'.json'))
+    const binding=data('binding'),descriptor=data('physics'),manifest=data('manifest')
+    const snapshot=validatePhysics(descriptor,binding,'combat')
+    assert.deepEqual(await openPhysics(manifest,binding,bytes,'combat'),snapshot)
+    assert.ok(Object.isFrozen(snapshot.descriptor.shapes))
+    for(const key of ['descriptor','binding','reference']){
+      assert.equal(physicsSchemas[key].$id,'urn:maverick:physics:1:'+key)
+      assert.ok(Object.isFrozen(physicsSchemas[key]))
+    }
+    assert.throws(()=>validatePhysics({...descriptor,version:2},binding),PhysicsError)
+    assert.throws(()=>validatePhysics(descriptor,{...binding,assetId:'wrong'}),PhysicsError)
+    await assert.rejects(openPhysics(manifest,binding,()=>new Uint8Array()),PhysicsError)
+    assert.equal(await openPhysics({},binding,()=>assert.fail()),null)
+  `
+  run('-e',`
+    const {validatePhysics}=require('@morvillestudios/maverick/physics')
+    const read=part=>require('./${kind}.'+part+'.json')
+    if(validatePhysics(read('physics'),read('binding'),'combat').profile.id!=='combat')throw Error('CJS physics')
+  `)
+  run('--input-type=module','-e',snapshot+(three ? `
+    import {CharacterPhysics3D} from '@morvillestudios/maverick-render3d/production'
+    const pose={root:{position:[0,0,0]},anchors:{
+      spine:{position:[0,1,0]},hand:{position:[.3,1.1,0]},
+      blade:{position:[.4,1.1,0]},braid:{position:[0,1.28,-.12]}
+    },clip:{id:'strike',frame:6}}
+    const actor=new CharacterPhysics3D(snapshot,pose)
+    if(actor.frame.shapes.length!==6)throw Error('Incomplete rig')
+    actor.dispose()
+  ` : `
+    import {GameElement,GameLog,GameLogLevels,samplePhysics2D} from '@morvillestudios/maverick'
+    class Sprite extends GameElement {onUpdate(){} onDraw(){}}
+    const element=new Sprite(new GameLog('test',GameLogLevels.warn),{name:'test',pos:{x:0,y:0}})
+    if(!samplePhysics2D({id:'test',snapshot,element,anchors:new Map([['hand',{x:10,y:-21}]])}).length)
+      throw Error('Empty sprite')
+  `))
   for (const spec of [base.name,base.name+'/dist']) {
     run('-e',`if(typeof require('${spec}').Game !== 'function') throw Error('CJS')`)
     run('--input-type=module','-e',`import {Game} from '${spec}'; if(typeof Game !== 'function') throw Error('ESM')`)
   }
-  fs.writeFileSync(path.join(dir,'check.cts'),`import sdk = require('${base.name}'); import dist = require('${base.name}/dist'); const Game: typeof sdk.Game = dist.Game`)
-  fs.writeFileSync(path.join(dir,'check.mts'),`import {Game} from '${base.name}'; import {Game as DistGame} from '${base.name}/dist';`+
-    (three ? `import {mountViewport,prepareFrame,prepareGLB} from '${renderer.name}'; import {createCameraBank} from '${renderer.name}/cinematic'; import {createHeadset} from '${renderer.name}/xr'; const view=mountViewport(document.body); const bank=createCameraBank(view); bank.dispose(); view.dispose()` : ''))
+  fs.writeFileSync(path.join(dir,'check.cts'),`import sdk = require('${base.name}'); import dist = require('${base.name}/dist'); import physics = require('@morvillestudios/maverick/physics'); const s:sdk.PhysicsSnapshot2D=physics.validatePhysics({},{}); const Game: typeof sdk.Game = dist.Game`)
+  fs.writeFileSync(path.join(dir,'check.mts'),`import {Game} from '${base.name}'; import {Game as DistGame} from '${base.name}/dist'; import {type PhysicsSnapshot, type PhysicsDescriptor, type PhysicsBinding,validatePhysics} from '@morvillestudios/maverick/physics'; declare const d:PhysicsDescriptor,b:PhysicsBinding; const state:PhysicsSnapshot=validatePhysics(d,b);`+
+    (three ? `import {mountViewport,prepareFrame,prepareGLB} from '${renderer.name}'; import {createCameraBank,captureSequence} from '${renderer.name}/cinematic'; import {createHeadset} from '${renderer.name}/xr'; import {type RigPhysicsSnapshot,ParticleEmitter3D,WaterSurface3D,starterRoom,createRoomSimulation} from '${renderer.name}/production'; const rig:RigPhysicsSnapshot=state; createRoomSimulation(starterRoom()).step(); const view=mountViewport(document.body); new ParticleEmitter3D({preset:'snow'}).attach(view).update(1); new WaterSurface3D({reflection:256}).attach(view); const bank=createCameraBank(view); bank.dispose(); view.dispose()` : ''))
   const tsc = path.join(root,'node_modules/typescript/bin/tsc')
   run(tsc,'--noEmit','--strict','--target','es2022','--module','nodenext','check.cts','check.mts')
   run(tsc,'--noEmit','-p','tsconfig.json')
   await build({root:dir,configFile:false,logLevel:'error'})
   if (three) await render(dir)
   fs.rmSync(dir,{recursive:true,force:true,maxRetries:4})
-  console.log(three?'Avatarium actor loading and Cinemo split camera passes verified':'Base-only consumer passed')
+  console.log(three?'3D package passed actor loading, camera, particle and environment checks':'Base-only consumer passed')
 }

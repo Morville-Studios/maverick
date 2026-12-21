@@ -78,6 +78,12 @@
     },
     {
       "kind": "ui",
+      "id": "overwrite",
+      "format": "maverick-ui-v1",
+      "data": "src/content/ui/overwrite.ui.json"
+    },
+    {
+      "kind": "ui",
       "id": "saves",
       "format": "maverick-ui-v1",
       "data": "src/content/ui/saves.ui.json"

@@ -1,5 +1,14 @@
-import type {Settings} from '@morvillestudios/maverick-render3d/cinematic'
+// The integration step disables these controls for pre-anime renderer pins.
+export const animeEnabled=true
+export const paints={
+ inkColor:['Ink color',0x19152c],shadowTint:['Shadow tint',0x8785d9]
+} as const
+export const animeRanges={
+ bands:['Paint bands',2,8,1,4],ink:['Ink strength',0,1,.05,.85],
+ inkWidth:['Ink width (px)',0,5,.1,1.5],brush:['Brush texture',0,1,.05,.35]
+} as const
 export const ranges = {
+ ...animeRanges,
  environment:['Environment',0,2,.05,0],hour:['Sun hour',0,24,.25,12],
  volume:['Spotlight mist',0,.3,.005,0],distortion:['Lens distortion',-.5,.5,.01,0],
  breathing:['Focus breathing',0,.2,.005,0],squeeze:['Bokeh width',.5,2,.05,1],
@@ -16,12 +25,14 @@ export const ranges = {
  rolloff:['Highlight roll-off',0,1,.05,0],bloom:['Bloom',0,2,.05,0],fog:['Haze',0,.25,.005,0],
  grain:['Grain',0,.15,.005,0],vignette:['Vignette',0,1,.05,0],outline:['Edge ink',0,1,.05,0]
 } as const
-export function validCinema(value:Settings|undefined){
+export function validCinema(value:unknown){
  if(value===undefined)return true
  if(!value||typeof value!=='object'||Array.isArray(value))return false
  return Object.entries(value).every(([key,n])=>{
    if(key==='cascades'||key==='detail')return typeof n==='boolean'
-   if(key==='look')return n==='cel'||n==='realistic'
+   if(key==='look')return n==='cel'||n==='realistic'||(animeEnabled&&n==='anime')
+   if(Object.hasOwn(paints,key))return animeEnabled&&typeof n==='number'&&Number.isInteger(n)&&n>=0&&n<=0xffffff
+   if(Object.hasOwn(animeRanges,key)&&(!animeEnabled||(key==='bands'&&!Number.isInteger(n))))return false
    if(!Object.hasOwn(ranges,key)||typeof n!=='number'||!Number.isFinite(n))return false
    const [,min,max]=ranges[key as keyof typeof ranges]
    return n>=min&&n<=max

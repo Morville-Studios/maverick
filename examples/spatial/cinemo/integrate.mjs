@@ -18,7 +18,7 @@ for(const file of fs.readdirSync(source)){
 const lock=JSON.parse(fs.readFileSync(path.join(dest,'package-lock.json')))
 // Accept a local pair only for an explicitly requested packed rehearsal.
 const release=process.argv[4] && JSON.parse(fs.readFileSync(process.argv[4],'utf8'))
-for(const [name,range] of [['maverick',/^0\.9\.\d+$/],['maverick-render3d',/^0\.1\.0-alpha\.(?:9|[1-9]\d+)$/]]){
+for(const [name,range] of [['maverick',/^0\.(?:9|[1-9]\d+)\.\d+$/],['maverick-render3d',/^0\.1\.0-alpha\.(?:9|[1-9]\d+)$/]]){
  const id='@morvillestudios/'+name
  const pin=lock.packages['node_modules/'+id]
  assert.ok(pin.integrity && !pin.link)
@@ -62,6 +62,8 @@ if(release){
 }
 add('src/Cinematography.tsx')
 add('src/cinematic.ts')
+if(pins['@morvillestudios/maverick-render3d']==='0.1.0-alpha.9')
+  change('src/cinematic.ts','export const animeEnabled=true','export const animeEnabled=false')
 add('verify-cinematic.mjs')
 add('verify-looks.mjs')
 change('src/stage.ts','shot: Shot, keepPassers = false) {','shot: Shot, keepPassers = false, sample=performanceAt(f,t,keepPassers)) {')

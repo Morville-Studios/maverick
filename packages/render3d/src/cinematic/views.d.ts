@@ -1,7 +1,15 @@
 import type {Frame3D,createViewport} from '../index.js'
 type Viewport=ReturnType<typeof createViewport>
 export type Settings={
-  look?:'realistic'|'cel'
+  look?:'realistic'|'cel'|'anime'
+  /** Anime only. 2–8 paint levels, ink and brush strengths 0–1, width in panel pixels 0–5. */
+  bands?:number;ink?:number;brush?:number;inkWidth?:number
+  /** sRGB hexadecimal colors, such as 0x19152c. */
+  inkColor?:number;shadowTint?:number
+  /** Backlit silhouette intensity in 0–1 and sRGB hex color. Anime beauty only. */
+  rim?:number;rimColor?:number
+  /** Directional shadow strength 0–1, bias -0.01 to 0.01 and normal offset 0–0.1 metres. */
+  shadowStrength?:number;shadowBias?:number;normalBias?:number
   roll?:number;shift?:number;focus?:number;aperture?:number;exposure?:number;temperature?:number;tint?:number;contrast?:number;saturation?:number;bloom?:number;vignette?:number;fog?:number;grain?:number;focusEnd?:number
   outline?:number;rolloff?:number;rise?:number;focalLength?:number;sensorHeight?:number;sensorWidth?:number;fit?:"horizontal"|"vertical"
   detail?:boolean;cascades?:boolean;environment?:number;hour?:number;halation?:number;distortion?:number
@@ -26,7 +34,7 @@ export type Pass='beauty'|'alpha'|'depth'|'normal'|'id'|'shadow'|'motion'
 export type Options={capture?:boolean;previous?:Map<string,unknown>;attachment?:{joint:string;actor:string;offset:number[];scale:number;children:number}}
 export type Pixels={width:number;height:number;rgba:Uint8Array|Uint8ClampedArray}
 export type ExposureSample={frame:Frame3D;views:readonly Panel[];options?:Options}
-export function createCameraBank(view:Viewport,renderer:unknown):{
+export function createCameraBank(view:Viewport,renderer:unknown,beforeDraw?:(scene:unknown,camera:unknown)=>void|(()=>void)):{
  readonly hdr:boolean
  readonly evaluations:number
  render(data:Frame3D,panels:readonly Panel[],options?:Options):ReturnType<Viewport['render']>

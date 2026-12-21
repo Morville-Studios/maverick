@@ -4,7 +4,7 @@ This is the current cross-product delivery plan for Maverick. It replaces the ol
 
 ## Game and scene loading
 
-[MAV-117](engineering/tasks/MAV-117.md) implements a [five-second launch splash and asset readiness lifecycle](SPEC-LOADING.md) for games and scenes. [ADR-0034](adr/0034-loading.md) was approved. [Tutorial 19](tutorial/19-loading.html) runs the local SDK. npm adoption requires a new release.
+[MAV-117](engineering/tasks/MAV-117.md) implements a [five-second launch splash and asset readiness lifecycle](SPEC-LOADING.md) for games and scenes. [ADR-0034](adr/0034-loading.md) was approved. [Tutorial 19](tutorial/19-loading.html) runs the local SDK. The loading API shipped with 0.9.0.
 
 ## Product and ownership
 
@@ -13,6 +13,10 @@ Maverick is a web-first engine and creator workspace for 2D, isometric 2.5D and 
 Maverick also supplies reusable rendering, animation, physics and playback capabilities to Avatarium and the planned Cinemo. Avatarium owns character and wardrobe authoring, fitting and character asset builds. Maverick owns engine runtime, shared rendering, simulation and game authoring. Cinemo owns directing, editing, voice production, encoding and production workflows. These products retain separate repositories, versioned dependencies and acceptance records. External Unity/Unreal import tests are character-package portability gates, not prerequisites for the basic Maverick or Avatarium renderer cutover.
 
 **Owner-directed target:** extend the existing `SceneManager`; use Three.js for 2D, isometric and 3D on one visible canvas, one WebGL context, one renderer and one host clock per unified game view. Keep caller-owned and engine-managed mounting. Legacy native Canvas 2D compatibility is a separate supported path and does not count as a unified pass. Preserve existing projects, saves, input, audio and public 2D behavior; do not retire an old path before the documented parity gates. The detailed architecture is proposed in [ADR-0032](adr/0032-physics-and-layers.md); final schema, APIs, physics backend and compatibility decisions still require their documented review before implementation.
+
+## 0.10.0 working tree
+
+[MAV-131](engineering/tasks/MAV-131.md) adds 3D effects, terrain authoring, wearable motion, animation tools and sequence rendering. [MAV-119](engineering/tasks/MAV-119.md) tracks the candidate against the gates below. [Room Studio](ROOM-STUDIO.md) consumes Avatarium exports. Existing projects keep their default renderer. Hardware, external host approval, Steam and third-party import tests have separate acceptance gates.
 
 ## Evidence and status
 
@@ -26,12 +30,12 @@ Status words refer to evidence, not intent: **implemented** requires working fun
 
 ### 1. Publish both npm packages
 
-The table records the last verified registry pair. [MAV-118](engineering/tasks/MAV-118.md) prepares automatic releases with managed loading, cinematic cameras and headset rendering. Keep 3D optional so a 2D game can install and use the base engine alone.
+The table records the last verified registry pair. [MAV-118](engineering/tasks/MAV-118.md) records [automatic publication](https://github.com/Morville-Studios/maverick/actions/runs/50709677427) with managed loading, cinematic cameras and headset rendering. Keep 3D optional so a 2D game can install and use the base engine alone.
 
 | Approved npm name | Published version | Verification |
 | --- | --- | --- |
-| `@morvillestudios/maverick` | [`0.8.2`](../package.json) | Registry integrity and base-only consumer passed |
-| `@morvillestudios/maverick-render3d` | [`0.1.0-alpha.8`](../packages/render3d/package.json) | Registry integrity, WebGL2 consumer and isolated Avatarium snapshot passed |
+| `@morvillestudios/maverick` | 0.9.0 | Registry integrity and installed consumer passed |
+| `@morvillestudios/maverick-render3d` | 0.1.0-alpha.9 | Registry integrity and installed consumer passed |
 
 [MAV-112](engineering/tasks/MAV-112.md) covers both package migrations, GitHub Actions verification and the initial protected publishing workflow. The owner manages the npm account and organization. The initial pair shipped as 0.8.1 and 0.1.0-alpha.7. The table records the subsequent pair. See the [lockfile](../examples/spatial/package-lock.json) for integrity and [MAV-113](engineering/tasks/MAV-113.md) for the isolated Avatarium migration snapshot. Repeat against its eventual commit.
 
@@ -80,7 +84,7 @@ The [adapter](../examples/spatial/cinemo/README.md) builds a separate Cinemo edi
 
 ### Separate follow-ups
 
-Desktop/Steam packaging and an engine-wide graphics settings menu remain independent follow-ups outside the npm release and VR demo. The demo’s render-scale and shadow experiments need no global settings menu.
+The [shared game window](GAME-DISPLAY.md) now provides fullscreen switching, audio controls and resolution scaling. The optional cinematic pipeline supports painted anime looks. Desktop and Steam packaging remain independent follow-ups.
 
 ## Supporting workstreams
 
@@ -118,7 +122,7 @@ These sections preserve the existing technical scope and evidence. The delivery 
 
 - Agree and validate a versioned character package: stable identities, rigs, dependency hashes, clips, materials, sockets, wardrobe, coverage, supported morphs and detail tiers. A clean game can load two distinct characters, change wardrobe mid-motion and reject incompatible assets without corrupting the current actor. Avatarium produces assets; Maverick consumes them.
 - Deliver retargeting, blending, events, facial/viseme controls, locomotion and interactions according to the 3D-4 gates. Keep live and baked effects under one explicit authority per channel.
-- P1 supplies the [shared shape definitions and validation fixtures](../packages/physics-contract/README.md). Implement P2 for compatible 2D frame and collision behavior, then P3 for 3D profiles, bone-bound volumes, ragdoll handoff and live/baked authority. Preserve per-instance state and fixed-tick event ordering. See [MAV-111](engineering/tasks/MAV-111.md).
+- P1 in the engine’s /physics entry supplies the [shared shape definitions and validation fixtures](../packages/physics-contract/README.md). The 0.10.0 candidates include P2 for compatible 2D frame and collision behavior and P3 for 3D profiles, bone-bound volumes, ragdoll handoff and live/baked authority. Preserve per-instance state and fixed-tick event ordering. See [MAV-111](engineering/tasks/MAV-111.md).
 - Follow the later 3D-5/6 gates for cloth, hair, secondary motion, collision, caching, streaming, LOD and measured crowds. The 1–200 actor sweep and exploratory larger RTS workloads are measurements, not a performance promise. Physics, outfit fitting and crowd certification do not gate the basic renderer migration in the shared viewport workstream.
 - **Exit:** independent editor and game consumers agree on pinned asset identity, pose, timings, shapes and supported profiles; failures and unsupported capabilities are explicit. Portability to Unity/Unreal requires separate verified importer fixtures.
 

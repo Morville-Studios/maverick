@@ -50,14 +50,21 @@ export function captureMaterials(renderer){
       try{
         scene.background=null
         renderer.setClearColor(pass==='depth'?0xffffff:0,pass==='alpha'||pass==='shadow'?0:1)
-        if(pass!=='alpha')scene.traverse(o=>{
+        if(pass!=='alpha')scene.traverseVisible(o=>{
           if(!o.isMesh)return
-          restored.push([o,o.material])
+          // Live crowds decode transforms in their own vertex shader.
+          if(o.geometry.isInstancedBufferGeometry)throw Error('Live crowd capture supports beauty and alpha only')
+          restored.push([o,o.material,o.instanceColor])
+          // Three multiplies the ID by each particle's tint even on a basic material.
+          if(pass==='id'&&o.isInstancedMesh)o.instanceColor=null
           o.material=pass==='shadow'?shadow:pass==='normal'?normal:pass==='depth'?depth:objectMaterial(o)
         })
         draw(lens)
       }finally{
-        for(const [o,m] of restored)o.material=m
+        for(const [o,m,tint] of restored){
+          o.material=m
+          if(pass==='id'&&o.isInstancedMesh)o.instanceColor=tint
+        }
         scene.background=bg;renderer.setClearColor(color,alpha)
       }
     },
@@ -91,15 +98,65 @@ export async function captureRange({start,end,rate,sample,render,write,signal,ch
   return {next,complete:next===end}
 }
 
+// One frame in flight. Progress is reported only after the writer confirms
+// ownership, so a failed or cancelled write never advances the checkpoint.
+export async function captureSequence({width,height,progress,yieldEvery=8,...plan}){
+  if(![width,height,yieldEvery].every(n=>Number.isSafeInteger(n)&&n>0)||
+    !Number.isSafeInteger(width*height*4)||!Number.isSafeInteger(Math.round(plan.end*(plan.audioRate??48000)/plan.rate)))
+    throw RangeError('Invalid sequence dimensions, cadence or audio range')
+  const started=performance.now()
+  let frames=0,bytes=0,slowestMs=0,frameStart=started
+  const report=next=>{
+    const elapsedMs=performance.now()-started
+    return {next,complete:next===plan.end,frames,bytes,elapsedMs,slowestMs,
+      fps:elapsedMs===0?0:frames*1000/elapsedMs}
+  }
+  const result=await captureRange({...plan,
+    sample(frame,seconds){
+      frameStart=performance.now()
+      return plan.sample(frame,seconds)
+    },
+    async render(state,pass){
+      const pixels=await plan.render(state,pass)
+      if(pixels.width!==width||pixels.height!==height||
+         !(pixels.rgba instanceof Uint8Array||pixels.rgba instanceof Uint8ClampedArray)||
+         pixels.rgba.length!==width*height*4)
+        throw RangeError('Unexpected '+pass+' frame dimensions or pixel format')
+      return pixels
+    },
+    async write(frame){
+      await plan.write(frame)
+      frames++
+      bytes+=width*height*4*Object.keys(frame.images).length
+      slowestMs=Math.max(slowestMs,performance.now()-frameStart)
+      await progress?.(report(frame.index+1))
+      // Let cancellation, paints and other browser input through even with a synchronous sink.
+      if(frames%yieldEvery===0&&frame.index+1<plan.end&&!plan.signal?.aborted)
+        await new Promise(resolve=>setTimeout(resolve,0))
+    }
+  })
+  return report(result.next)
+}
+
 export function playback({rate,end,restore,show,events=[]}){
   if(!(rate>0&&Number.isFinite(rate)&&Number.isSafeInteger(end)&&end>0))throw RangeError('Invalid take')
+  const ordered=[...events].sort((a,b)=>a.frame-b.frame)
+  if(ordered.some(e=>!Number.isSafeInteger(e.frame)||e.frame<0||typeof e.fire!=='function'))
+    throw RangeError('Invalid take event')
+  const fired=new Set()
   let cursor=-1,closed=false
   function stop(){if(closed)return;closed=true;restore()}
   function seek(index,emit=false){
     if(closed)return
     if(!Number.isSafeInteger(index)||index<0)throw RangeError('Invalid time')
     try{
-      if(emit)for(const event of events)if(event.frame>cursor&&event.frame<=index&&event.frame<end)event.fire()
+      if(emit)for(const event of ordered){
+        if(event.frame>index||event.frame>=end)break
+        if(event.frame<=cursor||fired.has(event))continue
+        fired.add(event)
+        event.fire()
+        if(closed)return
+      }
       cursor=index
       if(index>=end)stop()
       else show(index,index/rate)

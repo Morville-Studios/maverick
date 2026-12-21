@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "test": "tsc src/game/World.ts --strict --target es2020 --module nodenext --skipLibCheck --outDir .artifacts/rules && node --test test/world.test.mjs",
     "generate:project": "node tools/project.cjs generate",
     "check:project": "node tools/project.cjs check",
     "diagnose:project": "node tools/project.cjs diagnose",
@@ -16,7 +17,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@morvillestudios/maverick": "0.8.2"
+    "@morvillestudios/maverick": "0.10.0"
   },
   "devDependencies": {
     "typescript": "^5.0.4",

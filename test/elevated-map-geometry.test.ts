@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { occupiedFootprintCells, pickRaisedSurface, pickRaisedTopCell, raisedGroundAnchor, raisedTopVertex, rotateFootprintOffset, validateElevatedGridGeometry, type ElevatedGridGeometry } from '../src/ElevatedMapGeometry';
+import { occupiedFootprintCells, pickRaisedSurface, pickRaisedTopCell, raisedGroundAnchor, raisedTopVertex, rotateFootprintOffset, validateElevatedGridGeometry, type ElevatedGridGeometry } from '../src';
 
 function grid(orientation: 'orthogonal' | 'isometric', elevations: number[]): ElevatedGridGeometry {
   return { orientation, columns: 2, rows: 2, tileWidth: 64, tileHeight: orientation === 'isometric' ? 32 : 64,

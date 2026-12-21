@@ -11,10 +11,20 @@ export function frameSeconds(frame, rate) {
       !Number.isSafeInteger(rate.denominator)||rate.denominator<1) throw RangeError('Invalid frame or rate')
   return frame*rate.denominator/rate.numerator
 }
+function validateAnime(s={}){
+  for(const [key,lo,hi,integral] of [
+    ['rim',0,1],['rimColor',0,0xffffff,true],['bands',2,8,true],['ink',0,1],['brush',0,1],['inkWidth',0,5],
+    ['inkColor',0,0xffffff,true],['shadowTint',0,0xffffff,true]
+  ]){
+    const n=s[key]
+    if(n!==undefined&&(!Number.isFinite(n)||n<lo||n>hi||(integral&&!Number.isInteger(n))))
+      throw RangeError('Invalid anime '+key)
+  }
+}
 export function validateViews(views) {
   if(!Array.isArray(views)||!views.length) throw Error('Expected camera views')
   const ids=new Set()
-  for(const {id,position,target,fov,rect,look='realistic'} of views){
+  for(const {id,position,target,fov,rect,settings,look=settings?.look??'realistic'} of views){
     if(!id||ids.has(id))throw Error('Expected distinct camera IDs')
     ids.add(id)
     if(![position,target].every(a=>Array.isArray(a)&&a.length===3&&a.every(Number.isFinite))||
@@ -22,11 +32,16 @@ export function validateViews(views) {
     if(!Array.isArray(rect)||rect.length!==4||!rect.every(Number.isFinite))throw RangeError('Invalid view')
     const [x,y,w,h]=rect
     if(x<0||y<0||w<=0||h<=0||x+w>1||y+h>1)throw RangeError('View outside frame')
-    if(!['realistic','cel'].includes(look))throw Error('Unsupported look')
+    for(const [key,low,high] of [['shadowStrength',0,1],['shadowBias',-.01,.01],['normalBias',0,.1]]){
+      const value=settings?.[key]
+      if(value!==undefined&&(!Number.isFinite(value)||value<low||value>high))throw RangeError('Invalid '+key)
+    }
+    if(look==='anime')validateAnime(settings)
+    else if(!['realistic','cel'].includes(look))throw Error('Unsupported look')
   }
 }
 
-export function createCameraBank(viewport, renderer) {
+export function createCameraBank(viewport, renderer, beforeDraw) {
   if(renderer.present)throw Error('Surface occupied')
   let pass='beauty'
   const materials=captureMaterials(renderer)
@@ -41,7 +56,9 @@ export function createCameraBank(viewport, renderer) {
     try{
       scene.traverse(obj=>{
         const source=obj.material
-        if(!obj.isMesh||!source?.isMeshStandardMaterial)return
+        // Instanced skins carry their transforms and cel bands in LiveDraw.
+        // Replacing that material would collapse every actor onto the origin.
+        if(!obj.isMesh||!source?.isMeshStandardMaterial||obj.geometry?.isInstancedBufferGeometry)return
         let target=toon.get(source)
         if(!target){
           target=new T.MeshToonMaterial({gradientMap:gradient,map:source.map,side:source.side,
@@ -56,6 +73,11 @@ export function createCameraBank(viewport, renderer) {
   }
   function present(scene,camera,draw){
     if(!active){cached=undefined;return draw(camera)}
+    const restore=beforeDraw?.(scene,camera)
+    try{return drawPanels(scene,camera,draw)}
+    finally{restore?.()}
+  }
+  function drawPanels(scene,camera,draw){
     if(!cached){
       if(attachment){
         const {actor,joint,offset,scale,children}=attachment
@@ -74,6 +96,7 @@ export function createCameraBank(viewport, renderer) {
       renderer.autoClear=true
       renderer.setScissorTest(true)
       for(let view of active){
+        if(view.look===undefined&&view.settings?.look)view={...view,look:view.settings.look}
         const [x,y,w,h]=view.rect
         const left=Math.round(x*size.x),bottom=Math.round(y*size.y)
         const width=Math.round((x+w)*size.x)-left,height=Math.round((y+h)*size.y)-bottom
