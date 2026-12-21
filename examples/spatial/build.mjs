@@ -27,6 +27,9 @@ export async function bundle(name = 'town') {
       name:'viewport-surface',
       enforce:'pre',
       resolveId(id, importer) {
+        // Use the two new preload modules until they ship in the pinned npm pair.
+        if(name==='office'&&id==='/loading.js')return normalizePath(path.resolve(dir,'../../src/Loading.ts'))
+        if(name==='office'&&id==='/dist/preparation.js')return normalizePath(path.resolve(dir,'../../packages/render3d/src/preparation.ts'))
         if(id==='/graphics.js')return normalizePath(path.join(dir,'graphics.js'))
         if(!xr && id.endsWith('/webxr/WebXRManager.js')) return normalizePath(path.join(dir,'flat-manager.js'))
         if(id==='three' && !importer?.includes('@morvillestudios')) return normalizePath(path.join(dir,'node_modules/three/src/Three.js'))
@@ -56,9 +59,11 @@ function officeSource(){
   fs.mkdirSync(root,{recursive:true})
   const read=file=>fs.readFileSync(path.resolve(dir,'../office3d',file),'utf8')
   const write=(file,data)=>fs.writeFileSync(path.join(root,file),data)
+  fs.copyFileSync(path.resolve(dir,'../../docs/tutorial/logo.png'),path.join(root,'logo.png'))
   write('index.html',read('index.html').replace(/<script type="importmap">.*<\/script>/,'').replace('/office.mjs','./office.mjs'))
   write('office.mjs',read('office.mjs').replace("'/engine.js'","'@morvillestudios/maverick'")
-    .replace("'/office-simulation.mjs'","'./simulation.mjs'").replace('fetch(`/','fetch(`./'))
+    .replace("import { Game, Scene, LoadingSession }", "import { LoadingSession } from '/loading.js'; import { Game, Scene }")
+    .replace("'/office-simulation.mjs'","'./simulation.mjs'"))
   write('simulation.mjs',read('simulation.mjs').replaceAll(/\.\.\/\.\.\/packages\/render3d\/dist\/(?:character|navigation)\.js/g,'@morvillestudios/maverick-render3d'))
   return root
 }

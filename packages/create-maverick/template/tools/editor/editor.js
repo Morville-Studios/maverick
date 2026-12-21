@@ -1,3 +1,5 @@
+import { dependencies, loadingAssets, resolveBundles, assetFile } from './loading-project.mjs';
+import { inspectProjectResources } from './project-browser.mjs';
 import {
   Game,
   GameElement,
@@ -175,6 +177,10 @@ function renderPlayInspector() {
   const game = activePlayGame, current = game?.Scenes.Current;
   if (!game) { output.textContent = 'Start Play to inspect the active scene.'; document.getElementById('play-profile').replaceChildren(); return; }
   const lines = [`Game: ${game.Config.name}`, `Scene: ${current?.Id ?? 'none'}`, `Input focus: ${game.IsFocused ? 'yes' : 'no'}`];
+  if (loadingSnapshot) {
+    const {phase,stage,completed,total,error} = loadingSnapshot;
+    lines.push('Load: ' + phase + ' ' + (stage ?? '') + ' ' + completed + '/' + total + (error?.assetId ? ' ' + error.assetId : ''));
+  }
   if (current?.Map) lines.push(`Map: ${current.Map.Id} ${current.Map.Columns}×${current.Map.Rows}`);
   if (playDrawMs !== null) lines.push(`Last draw: ${playDrawMs.toFixed(2)} ms`);
   const heap = performance.memory?.usedJSHeapSize;
@@ -1186,11 +1192,92 @@ stepBtn.addEventListener('click', () => {
   statusEl.textContent = 'Stepped 1 fixed frame.';
 });
 
+let loadingSnapshot, unsubscribeLoading;
+const inspectionURLs = [];
+
+function observeLaunch(game, request, success) {
+  activePlayGame = game;
+  playBtn.textContent = 'Stop Scene';
+  statusEl.textContent = 'Preparing scene...';
+  startPlayInspector();
+  if (!request) {
+    statusEl.textContent = success;
+    pauseBtn.style.display = stepBtn.style.display = 'inline-block';
+    return;
+  }
+  unsubscribeLoading = game.Loading.subscribe(snapshot => {
+    if (activePlayGame !== game) return;
+    loadingSnapshot = snapshot;
+    const ready = snapshot.phase === 'active';
+    pauseBtn.style.display = stepBtn.style.display = ready ? 'inline-block' : 'none';
+    statusEl.textContent = ready ? success : snapshot.error?.message ?? 'Preparing scene...';
+    renderPlayInspector();
+  });
+  request.ready.catch(error => {
+    if (activePlayGame === game) showProjectError(error);
+  });
+}
+
+async function inspectionLaunch(game, data, quickPlay) {
+  const settings = managedProject?.index.loading ?? {};
+  const liveScene = hydrateEditorScene(data, game.Logger);
+  const local = settings.scenes?.[data.id];
+  const entries = [];
+  let logo;
+  if (managedProject) {
+    const resources = await inspectProjectResources(managedProject);
+    const refs = dependencies(resources, data.id);
+    const {fallback} = resolveBundles(managedProject.index,resources,{shared:[],scenes:{},...settings});
+    for (const key of fallback) refs.add(key);
+    for (const element of data.elements) {
+      if (element.sprite) refs.add('spritesheet:' + element.sprite.split('/')[0]);
+    }
+    const keys = new Set([...(settings.shared ?? []), ...(local?.required ?? [])]);
+    for (const key of loadingAssets(managedProject.index)) if (refs.has(key)) keys.add(key);
+    const all = new Set([...keys, ...(local?.optional ?? [])]);
+    if (settings.logo) all.add('spritesheet:' + settings.logo);
+    for (const key of all) {
+      try {
+        const url = URL.createObjectURL(await assetFile(managedProject, key));
+        inspectionURLs.push(url);
+        if (key === 'spritesheet:' + settings.logo) logo = url;
+        entries.push({ key, url, optional: !keys.has(key) });
+      } catch (error) { if (keys.has(key)) throw error; }
+    }
+  }
+  liveScene.onPreload = batch => {
+    for (const {key,url,optional} of entries) {
+      const kind = key.split(':')[0];
+      const method = { spritesheet:'image', sound:'audio', font:'font' }[kind];
+      batch[method](key,url,optional);
+    }
+  };
+  game.Scenes.add(liveScene);
+  if (typeof game.launch !== 'function') {
+    const initialize = game.onReady.bind(game);
+    game.onReady = () => { initialize(); game.Scenes.switchTo(data.id,game); };
+    game.mount(playRoot);
+    return null;
+  }
+  game.mount(playRoot, {deferStart:true});
+  return game.launch(data.id, {quickPlay, logo, logoAlt:settings.logoAlt, label:settings.label, accent:settings.accent, background:settings.background});
+}
+
+function releasePreview() {
+  unsubscribeLoading?.();
+  unsubscribeLoading = loadingSnapshot = undefined;
+  const managed = activePlayGame?.Loading;
+  activePlayGame?.unmount();
+  if (managed && activePlayGame.Loading === managed) activePlayGame.terminate();
+  activePlayGame = null;
+  for (const url of inspectionURLs.splice(0)) URL.revokeObjectURL(url);
+}
+
 playBtn.addEventListener('click', async () => {
+  const quickPlay = !document.getElementById('full-launch').checked;
   if (activePlayGame) {
     detachPlayTrace();
-    activePlayGame.unmount();
-    activePlayGame = null;
+    releasePreview();
     stopPlayInspector();
     playPaused = false;
     playRoot.style.display = 'none';
@@ -1218,6 +1305,14 @@ playBtn.addEventListener('click', async () => {
       game = new MyGame();
       canvas.style.display = 'none';
       playRoot.style.display = 'block';
+      if (typeof game.launchProject === 'function' && typeof game.launch === 'function') {
+        game.mount(playRoot, {deferStart:true});
+        const id = quickPlay ? managedSceneId : managedProject.index.startupSceneId;
+        const request = game.launchProject(id,quickPlay);
+        attachPlayTrace(game, managedProject);
+        observeLaunch(game, request, "Playing saved scene '" + id + "' with the project's real classes.");
+        return;
+      }
       game.mount(playRoot);
       if (!game.Scenes.has(managedSceneId)) throw new Error(`Scene '${managedSceneId}' is absent from the compiled game. Run check:project and rebuild.`);
       if (game.Scenes.Current?.Id !== managedSceneId) game.Scenes.switchTo(managedSceneId, game);
@@ -1246,9 +1341,6 @@ playBtn.addEventListener('click', async () => {
       this.Input.bindAction('right', ['ArrowRight', 'd', 'D']);
       this.Input.bindAction('up', ['ArrowUp', 'w', 'W']);
       this.Input.bindAction('down', ['ArrowDown', 's', 'S']);
-      const liveScene = hydrateEditorScene(serialized, this.Logger);
-      this.Scenes.add(liveScene);
-      this.Scenes.switchTo(liveScene.Id, this);
     }
     onDisengaged() {}
     onDraw(dt, perf) {
@@ -1267,17 +1359,21 @@ playBtn.addEventListener('click', async () => {
 
   canvas.style.display = 'none';
   playRoot.style.display = 'block';
-  activePlayGame = new PlayPreviewGame({
+  const preview = new PlayPreviewGame({
     name: 'EditorPreview',
     viewport: { width: 640, height: 384, fps: 60, bgColor: '#0a101d', showPerfStats: true },
   });
-  activePlayGame.mount(playRoot);
-  startPlayInspector();
-  pauseBtn.style.display = 'inline-block';
-  stepBtn.style.display = 'inline-block';
-  pauseBtn.textContent = '⏸ Pause';
-  playBtn.textContent = '■ Stop Scene';
-  statusEl.textContent = managedProject ? 'Inspection preview active. Build and run the managed project to test its real scene and object classes.' : 'Play mode active: click canvas and use WASD / Arrow Keys to test Hero!';
+  playBtn.disabled = true;
+  try {
+    const request = await inspectionLaunch(preview, serialized, quickPlay);
+    observeLaunch(preview,request,managedProject ? 'Inspection preview active. Build and run the managed project to test its real scene and object classes.' : 'Play mode active: click canvas and use WASD / Arrow Keys to test Hero!');
+  } catch (error) {
+    preview.unmount();
+    releasePreview();
+    playRoot.style.display = 'none';
+    canvas.style.display = 'block';
+    showProjectError(error);
+  } finally { playBtn.disabled = false; }
 });
 
 syncUI();

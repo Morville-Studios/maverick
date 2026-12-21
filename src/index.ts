@@ -1,3 +1,4 @@
+export * from './Loading';
 export * from './CacheBust';
 export * from './Camera2D';
 export * from './CollisionBox';

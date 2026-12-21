@@ -64,7 +64,7 @@
     .cabinet-btn:hover {
       filter: brightness(1.15);
     }
-    #game-root {
+    #game-root { position:relative;
       width: 100%;
       aspect-ratio: 256 / 240;
       background: #090d16;
@@ -164,7 +164,16 @@
         <span class="cabinet-title">CIRCUS CHARLIE — PLAYABLE DEMO</span>
         <button type="button" class="cabinet-btn" id="btn-max">⛶ Maximize</button>
       </div>
-      <div id="game-root"></div>
+      <div id="game-root"><div data-maverick-loading role="status" style="position:fixed;inset:0;z-index:10000;display:grid;place-content:center;justify-items:center;background:radial-gradient(ellipse,#152739,#050811 65%);color:#effaff;font:700 14px monospace;letter-spacing:.35em;gap:18px">
+  <img src="../../logo.png" alt="Maverick" style="width:min(70vw,410px);max-height:40vh;object-fit:contain">
+  Loading
+</div>
+<script>
+  requestAnimationFrame(function(){
+    const shell = document.querySelector('[data-maverick-loading]')
+    if (shell && !document.hidden && !shell.dataset.started) shell.dataset.started = String(performance.now())
+  })
+</script></div>
       <div class="status" id="status">Loading assets...</div>
       <div class="legend">
         <span>Move: <code>A</code> / <code>D</code> or <code>←</code> / <code>→</code></span>
@@ -210,9 +219,7 @@
     window.addEventListener('keydown', preventGameKeys, { capture: true, passive: false });
     window.addEventListener('keypress', preventGameKeys, { capture: true, passive: false });
 
-    await game.initialize();
-    game.mount(document.getElementById('game-root'));
-    focusGame();
+    game.launchCircus(document.getElementById('game-root'), focusGame);
     cabinet.addEventListener('pointerdown', focusGame);
 
     maxBtn.addEventListener('click', () => {

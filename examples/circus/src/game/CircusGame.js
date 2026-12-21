@@ -76,11 +76,39 @@ export class CircusGame extends Game {
     return entries;
   }
 
+  registerScenes() {
+    registerProject(this);
+  }
+
+  manifest() {
+    return createCircusManifest();
+  }
+
+  onPreload(batch) {
+    batch.manifest(this.manifest());
+    for (const id of Object.keys(this.Sprites.sources)) batch.task('sheet:' + id, () => this.Sprites.preload(id));
+    batch.task('cue:managed-stage-clear', () => this.Sounds.preload('managed-stage-clear'));
+  }
+
+  launchCircus(target, onActive) {
+    this.managedBoot = true;
+    this.registerScenes();
+    this.mount(target, { deferStart: true });
+    const request = this.launch('title', { target });
+    const unsubscribe = this.Assets.subscribe(state => {
+      if (state.phase !== 'active') return;
+      unsubscribe();
+      this.onStatus?.('Title screen ready \u2014 press Space or click to play!');
+      onActive?.(this.Viewport.Canvas);
+    });
+    return request;
+  }
+
   initialize() {
     if (this.loading) return this.loading;
     this.onStatus?.('Loading sprites and 8-bit audio...');
     this.loading = AssetManifestLoader.load(
-      createCircusManifest(),
+      this.manifest(),
       this.Sprites,
       this.Sounds
     ).then(() => {
@@ -94,13 +122,16 @@ export class CircusGame extends Game {
   }
 
   onReady() {
+    if (this.managedBoot && !this.assetsReady) { this.registerSprites(); this.assetsReady = true; }
     if (!this.assetsReady) throw new Error('Call and await initialize() before mounting Circus.');
     this.Input.bindAction('left', ['ArrowLeft', 'a', 'A']);
     this.Input.bindAction('right', ['ArrowRight', 'd', 'D']);
     this.Input.bindAction('jump', [' ', 'ArrowUp', 'w', 'W', 'z', 'Z']);
-    registerProject(this);
-    this.Scenes.switchTo('title', this);
-    this.onStatus?.('Title screen ready — press Space or click to play!');
+    if (!this.managedBoot) {
+      this.registerScenes();
+      this.Scenes.switchTo('title', this);
+    }
+    if (!this.managedBoot) this.onStatus?.('Title screen ready — press Space or click to play!');
   }
 
   onDisengaged() { this.UI.clear(); }

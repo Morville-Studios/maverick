@@ -1,3 +1,682 @@
+/******************************************************************************
+Copyright (c) Microsoft Corporation.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY
+AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
+OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+PERFORMANCE OF THIS SOFTWARE.
+***************************************************************************** */
+/* global Reflect, Promise */
+
+var extendStatics = function(d, b) {
+    extendStatics = Object.setPrototypeOf ||
+        ({ __proto__: [] } instanceof Array && function (d, b) { d.__proto__ = b; }) ||
+        function (d, b) { for (var p in b) if (Object.prototype.hasOwnProperty.call(b, p)) d[p] = b[p]; };
+    return extendStatics(d, b);
+};
+
+function __extends(d, b) {
+    if (typeof b !== "function" && b !== null)
+        throw new TypeError("Class extends value " + String(b) + " is not a constructor or null");
+    extendStatics(d, b);
+    function __() { this.constructor = d; }
+    d.prototype = b === null ? Object.create(b) : (__.prototype = b.prototype, new __());
+}
+
+var __assign = function() {
+    __assign = Object.assign || function __assign(t) {
+        for (var s, i = 1, n = arguments.length; i < n; i++) {
+            s = arguments[i];
+            for (var p in s) if (Object.prototype.hasOwnProperty.call(s, p)) t[p] = s[p];
+        }
+        return t;
+    };
+    return __assign.apply(this, arguments);
+};
+
+function __awaiter(thisArg, _arguments, P, generator) {
+    function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
+    return new (P || (P = Promise))(function (resolve, reject) {
+        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
+        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
+        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
+        step((generator = generator.apply(thisArg, _arguments || [])).next());
+    });
+}
+
+function __generator(thisArg, body) {
+    var _ = { label: 0, sent: function() { if (t[0] & 1) throw t[1]; return t[1]; }, trys: [], ops: [] }, f, y, t, g;
+    return g = { next: verb(0), "throw": verb(1), "return": verb(2) }, typeof Symbol === "function" && (g[Symbol.iterator] = function() { return this; }), g;
+    function verb(n) { return function (v) { return step([n, v]); }; }
+    function step(op) {
+        if (f) throw new TypeError("Generator is already executing.");
+        while (g && (g = 0, op[0] && (_ = 0)), _) try {
+            if (f = 1, y && (t = op[0] & 2 ? y["return"] : op[0] ? y["throw"] || ((t = y["return"]) && t.call(y), 0) : y.next) && !(t = t.call(y, op[1])).done) return t;
+            if (y = 0, t) op = [op[0] & 2, t.value];
+            switch (op[0]) {
+                case 0: case 1: t = op; break;
+                case 4: _.label++; return { value: op[1], done: false };
+                case 5: _.label++; y = op[1]; op = [0]; continue;
+                case 7: op = _.ops.pop(); _.trys.pop(); continue;
+                default:
+                    if (!(t = _.trys, t = t.length > 0 && t[t.length - 1]) && (op[0] === 6 || op[0] === 2)) { _ = 0; continue; }
+                    if (op[0] === 3 && (!t || (op[1] > t[0] && op[1] < t[3]))) { _.label = op[1]; break; }
+                    if (op[0] === 6 && _.label < t[1]) { _.label = t[1]; t = op; break; }
+                    if (t && _.label < t[2]) { _.label = t[2]; _.ops.push(op); break; }
+                    if (t[2]) _.ops.pop();
+                    _.trys.pop(); continue;
+            }
+            op = body.call(thisArg, _);
+        } catch (e) { op = [6, e]; y = 0; } finally { f = t = 0; }
+        if (op[0] & 5) throw op[1]; return { value: op[0] ? op[1] : void 0, done: true };
+    }
+}
+
+function __spreadArray(to, from, pack) {
+    if (pack || arguments.length === 2) for (var i = 0, l = from.length, ar; i < l; i++) {
+        if (ar || !(i in from)) {
+            if (!ar) ar = Array.prototype.slice.call(from, 0, i);
+            ar[i] = from[i];
+        }
+    }
+    return to.concat(ar || Array.prototype.slice.call(from));
+}
+
+// A small bundled mark keeps the presenter usable while offline.
+var mark = 'data:image/png;base64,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';
+var LoadingScreen = /** @class */ (function () {
+    function LoadingScreen(options) {
+        var _this = this;
+        this.options = options;
+        this.restorePosition = '';
+        this.remaining = 0;
+        this.listening = false;
+        this.clock = function () {
+            var _a, _b;
+            var now = performance.now();
+            if (_this.visibleSince !== undefined)
+                _this.remaining = Math.max(0, _this.remaining - (now - _this.visibleSince));
+            _this.visibleSince = document.hidden ? undefined : now;
+            clearTimeout(_this.timer);
+            if (!_this.remaining) {
+                (_a = _this.update) === null || _a === void 0 ? void 0 : _a.call(_this);
+                (_b = _this.release) === null || _b === void 0 ? void 0 : _b.call(_this);
+                _this.release = undefined;
+                _this.stopClock();
+            }
+            else if (!document.hidden)
+                _this.timer = setTimeout(_this.clock, Math.ceil(_this.remaining));
+        };
+    }
+    LoadingScreen.prototype.stopClock = function () {
+        if (this.listening)
+            document.removeEventListener('visibilitychange', this.clock);
+        this.listening = false;
+        if (this.frame !== undefined)
+            cancelAnimationFrame(this.frame);
+        this.frame = undefined;
+        this.visibleSince = undefined;
+        clearTimeout(this.timer);
+    };
+    LoadingScreen.prototype.start = function (boot, retry, back) {
+        var _this = this;
+        var _a, _b, _c, _d;
+        var parent = this.options.target;
+        if (!parent || typeof document === 'undefined')
+            return Promise.resolve();
+        this.parent = parent;
+        (_a = this.release) === null || _a === void 0 ? void 0 : _a.call(this);
+        this.release = undefined;
+        if (!boot)
+            clearTimeout(this.timer);
+        var shell = parent.querySelector(':scope > [data-maverick-loading]');
+        var started = Number(shell === null || shell === void 0 ? void 0 : shell.dataset.started);
+        var original = ((_b = shell === null || shell === void 0 ? void 0 : shell.querySelector('img')) === null || _b === void 0 ? void 0 : _b.src) || ((_d = (_c = shell === null || shell === void 0 ? void 0 : shell.shadowRoot) === null || _c === void 0 ? void 0 : _c.querySelector('img')) === null || _d === void 0 ? void 0 : _d.src) || mark;
+        if (!this.root) {
+            this.restorePosition = parent.style.position;
+            if (getComputedStyle(parent).position === 'static')
+                parent.style.position = 'relative';
+        }
+        var root = this.root = shell || document.createElement('div');
+        root.dataset.maverickLoading = '';
+        if (!shell)
+            parent.appendChild(root);
+        root.style.cssText = 'position:absolute;inset:0;z-index:2147483646;overflow:hidden;display:grid;place-items:center;color:#edfaff;font:14px system-ui;text-align:center;pointer-events:auto';
+        root.style.background = 'radial-gradient(ellipse,#162f42,#050811 70%)';
+        if (this.options.background && CSS.supports('color', this.options.background)) {
+            root.style.backgroundColor = this.options.background;
+            root.style.backgroundImage = 'none';
+        }
+        var accent = this.options.accent;
+        root.style.setProperty('--accent', accent && CSS.supports('color', accent) ? accent : '#29e5ff');
+        var shadow = root.shadowRoot || root.attachShadow({ mode: 'open' });
+        shadow.innerHTML = "<style>\n      section{width:min(72%,440px);position:relative}\n      section:before,section:after{content:\"\";position:absolute;top:-70vh;bottom:-70vh;width:3px;transform:skew(-24deg);background:var(--accent);left:-15%;box-shadow:-14px 0 0 9px #24c5ff22}\n      section:after{left:115%;background:#ff9137;box-shadow:14px 0 0 9px #ff913722}\n      img{max-width:100%;max-height:30vh;object-fit:contain}\n      strong{font:italic 900 clamp(20px,4vw,42px) system-ui;letter-spacing:.08em}\n      p{font:700 14px monospace;text-transform:uppercase;letter-spacing:.28em;overflow-wrap:anywhere}\n      aside{height:5px;overflow:hidden;transform:skew(-24deg);background:#344653;margin-bottom:10px}\n      i{display:block;width:35%;height:100%;background:linear-gradient(90deg,var(--accent),white,#ff9336);animation:slide 1.25s ease-in-out infinite alternate}\n      @keyframes slide{to{transform:translateX(185%)}}\n      @media(prefers-reduced-motion:reduce){i{animation:none;width:100%}}\n      button{font:inherit;padding:9px 18px;margin:4px;color:white;background:#162b43;border:1px solid var(--accent);cursor:pointer}\n    </style><section><img alt=\"Maverick\"><strong hidden>MAVERICK</strong><p role=\"status\"></p><aside><i></i></aside><span></span><div><button>Retry</button><button>Back</button></div></section>";
+        var img = shadow.querySelector('img');
+        var text = shadow.querySelector('p');
+        var buttons = shadow.querySelectorAll('button');
+        var controls = shadow.querySelector('div');
+        controls.hidden = true;
+        root.replaceChildren();
+        buttons[0].onclick = retry;
+        buttons[1].onclick = back;
+        var lateLogo = function () {
+            if (_this.options.logo) {
+                img.hidden = false;
+                shadow.querySelector('strong').hidden = true;
+                img.alt = _this.options.logoAlt || 'Game logo';
+                img.src = _this.options.logo;
+            }
+        };
+        img.onerror = function () {
+            if (img.src !== mark) {
+                img.src = mark;
+                img.alt = 'Maverick';
+            }
+            else {
+                img.hidden = true;
+                shadow.querySelector('strong').hidden = false;
+            }
+        };
+        img.src = original;
+        root.style.visibility = boot ? 'visible' : 'hidden';
+        if (!boot)
+            this.timer = setTimeout(function () { root.style.visibility = 'visible'; }, 150);
+        this.update = function () {
+            var _a, _b, _c;
+            if (!_this.remaining && _this.options.logo && img.getAttribute('src') === original)
+                lateLogo();
+            var state = _this.current;
+            var failed = (state === null || state === void 0 ? void 0 : state.phase) === 'failed';
+            controls.hidden = !failed;
+            buttons[1].hidden = boot || ((_a = state === null || state === void 0 ? void 0 : state.error) === null || _a === void 0 ? void 0 : _a.stage) === 'commit';
+            if (failed) {
+                root.style.visibility = 'visible';
+                buttons[0].textContent = ((_b = state === null || state === void 0 ? void 0 : state.error) === null || _b === void 0 ? void 0 : _b.stage) === 'commit' ? 'Restart' : 'Retry';
+            }
+            text.textContent = failed ? 'Unable to load' : _this.options.label || 'Loading';
+            shadow.querySelector('aside').hidden = failed;
+            shadow.querySelector('span').textContent = failed ? ((_c = state === null || state === void 0 ? void 0 : state.error) === null || _c === void 0 ? void 0 : _c.assetId) || 'Please try again' :
+                (state === null || state === void 0 ? void 0 : state.total) && state.completed < state.total ? state.completed + ' / ' + state.total : (state === null || state === void 0 ? void 0 : state.phase) === 'preparing' ? 'Preparing' : '';
+        };
+        if (boot && !this.options.quickPlay && !this.remaining && !this.current) {
+            this.remaining = 5000;
+            if (Number.isFinite(started) && started >= 0 && started <= performance.now() && !document.hidden)
+                this.visibleSince = started;
+            this.frame = requestAnimationFrame(function () {
+                _this.listening = true;
+                document.addEventListener('visibilitychange', _this.clock);
+                _this.clock();
+            });
+        }
+        this.update();
+        return this.remaining ? new Promise(function (resolve) { _this.release = resolve; }) : Promise.resolve();
+    };
+    LoadingScreen.prototype.attach = function (target) { this.options.target = target; };
+    LoadingScreen.prototype.hide = function () {
+        clearTimeout(this.timer);
+        if (this.root)
+            this.root.style.visibility = 'hidden';
+    };
+    LoadingScreen.prototype.show = function (state) { var _a; this.current = state; (_a = this.update) === null || _a === void 0 ? void 0 : _a.call(this); };
+    LoadingScreen.prototype.close = function () {
+        var _a, _b;
+        this.stopClock();
+        (_a = this.release) === null || _a === void 0 ? void 0 : _a.call(this);
+        this.release = undefined;
+        this.remaining = 0;
+        (_b = this.root) === null || _b === void 0 ? void 0 : _b.remove();
+        if (this.parent)
+            this.parent.style.position = this.restorePosition;
+        this.root = this.parent = this.update = undefined;
+    };
+    return LoadingScreen;
+}());
+
+var LoadingError = /** @class */ (function (_super) {
+    __extends(LoadingError, _super);
+    function LoadingError(stage, assetId, reason) {
+        var _this = _super.call(this, 'Loading ' + stage + (assetId ? ' (' + assetId + ')' : '')) || this;
+        _this.stage = stage;
+        _this.assetId = assetId;
+        _this.reason = reason;
+        _this.name = 'LoadingError';
+        Object.setPrototypeOf(_this, LoadingError.prototype);
+        return _this;
+    }
+    return LoadingError;
+}(Error));
+var LoadingBatch = /** @class */ (function () {
+    /** @internal */
+    function LoadingBatch(add, scope) {
+        this.add = add;
+        this.scope = scope;
+    }
+    LoadingBatch.prototype.image = function (id, url, optional) {
+        if (optional === void 0) { optional = false; }
+        this.add({ id: id, url: url, optional: optional, kind: 'image', scope: this.scope });
+    };
+    LoadingBatch.prototype.audio = function (id, url, optional) {
+        if (optional === void 0) { optional = false; }
+        this.add({ id: id, url: url, optional: optional, kind: 'audio', scope: this.scope });
+    };
+    LoadingBatch.prototype.json = function (id, url, optional) {
+        if (optional === void 0) { optional = false; }
+        this.add({ id: id, url: url, optional: optional, kind: 'json', scope: this.scope });
+    };
+    LoadingBatch.prototype.font = function (id, url, optional) {
+        if (optional === void 0) { optional = false; }
+        this.add({ id: id, url: url, optional: optional, kind: 'font', scope: this.scope });
+    };
+    LoadingBatch.prototype.task = function (id, task, optional, dispose) {
+        if (optional === void 0) { optional = false; }
+        this.add({ id: id, url: '', kind: 'task', task: task, optional: optional, dispose: dispose, scope: this.scope });
+    };
+    LoadingBatch.prototype.manifest = function (data) {
+        var versioned = function (url) {
+            if (!data.version || /^(data|blob):/.test(url))
+                return url;
+            var _a = url.split('#'), path = _a[0], hash = _a[1];
+            return path + (path.includes('?') ? '&' : '?') + encodeURIComponent(data.cacheBustParam || 'v') + '=' + encodeURIComponent(data.version) + (hash ? '#' + hash : '');
+        };
+        for (var _i = 0, _a = Object.keys(data.images || {}); _i < _a.length; _i++) {
+            var id = _a[_i];
+            this.image(id, versioned(data.images[id]));
+        }
+        for (var _b = 0, _c = Object.keys(data.sounds || {}); _b < _c.length; _b++) {
+            var id = _c[_b];
+            this.audio(id, versioned(data.sounds[id]));
+        }
+    };
+    return LoadingBatch;
+}());
+var empty = { phase: 'idle', target: '', stage: '', completed: 0, total: 0, requestId: 0, warnings: [] };
+var shared = '';
+/** Standalone managed launch for custom hosts, also used by Game.launch. */
+var LoadingSession = /** @class */ (function () {
+    function LoadingSession(options, adapter) {
+        if (options === void 0) { options = {}; }
+        var _a, _b;
+        this.options = options;
+        this.adapter = adapter;
+        this.state = empty;
+        this.listeners = new Set();
+        this.entries = new Map();
+        this.next = 0;
+        this.boot = true;
+        this.disposed = false;
+        this.committed = false;
+        this.limit = (_a = options.concurrency) !== null && _a !== void 0 ? _a : 4;
+        this.timeout = (_b = options.timeoutMs) !== null && _b !== void 0 ? _b : 30000;
+        if (!Number.isInteger(this.limit) || this.limit < 1 || this.limit > 64 || !Number.isFinite(this.timeout) || this.timeout <= 0)
+            throw new RangeError('Invalid loading budget');
+        this.screen = new LoadingScreen(options);
+    }
+    /** @internal */
+    LoadingSession.prototype.attach = function (target) { this.screen.attach(target); };
+    /** @internal */
+    LoadingSession.prototype.revealTransition = function () { this.screen.hide(); };
+    Object.defineProperty(LoadingSession.prototype, "snapshot", {
+        get: function () { return this.state; },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(LoadingSession.prototype, "busy", {
+        get: function () { return !!this.pending; },
+        enumerable: false,
+        configurable: true
+    });
+    LoadingSession.prototype.has = function (id) { return this.entries.has(id); };
+    LoadingSession.prototype.get = function (id) {
+        var entry = this.entries.get(id);
+        if (!entry)
+            throw new Error('Asset unavailable: ' + id);
+        return entry.value;
+    };
+    LoadingSession.prototype.subscribe = function (listener) {
+        var _this = this;
+        this.listeners.add(listener);
+        listener(this.state);
+        return function () { _this.listeners.delete(listener); };
+    };
+    LoadingSession.prototype.emit = function (change) {
+        var _this = this;
+        var state = this.state = Object.freeze(__assign(__assign({}, this.state), change));
+        this.screen.show(state);
+        this.listeners.forEach(function (listener) {
+            if (_this.state === state) {
+                try {
+                    listener(state);
+                }
+                catch (error) {
+                    console.error(error);
+                }
+            }
+        });
+    };
+    LoadingSession.prototype.release = function (item, value) {
+        var _a;
+        if (item.kind === 'task')
+            (_a = item.dispose) === null || _a === void 0 ? void 0 : _a.call(item, value);
+        else if (this.adapter)
+            this.adapter.release(item.kind, item.id, value);
+        else if (item.kind === 'font')
+            document.fonts.delete(value);
+    };
+    LoadingSession.prototype.drop = function (id, entry) {
+        this.entries.delete(id);
+        try {
+            this.release(entry.item, entry.value);
+        }
+        catch (error) {
+            console.error(error);
+        }
+    };
+    /** Release a scene after its exit hooks have finished. */
+    LoadingSession.prototype.releaseScene = function (id) {
+        var _this = this;
+        if (!id)
+            return;
+        this.entries.forEach(function (entry, key) {
+            if (entry.scopes.delete(id) && !entry.scopes.size)
+                _this.drop(key, entry);
+        });
+    };
+    LoadingSession.prototype.load = function (item, signal, pulse) {
+        return __awaiter(this, void 0, void 0, function () {
+            var font, image, response;
+            return __generator(this, function (_a) {
+                switch (_a.label) {
+                    case 0:
+                        if (item.task)
+                            return [2 /*return*/, item.task(signal, pulse)];
+                        if (this.adapter)
+                            return [2 /*return*/, this.adapter.load(item.kind, item.id, item.url, signal, pulse)];
+                        if (!(item.kind === 'font')) return [3 /*break*/, 2];
+                        return [4 /*yield*/, new FontFace(item.id, 'url(' + JSON.stringify(item.url) + ')').load()];
+                    case 1:
+                        font = _a.sent();
+                        if (!signal.aborted)
+                            document.fonts.add(font);
+                        return [2 /*return*/, font];
+                    case 2:
+                        if (!(item.kind === 'image')) return [3 /*break*/, 4];
+                        image = new Image();
+                        image.src = item.url;
+                        return [4 /*yield*/, image.decode()];
+                    case 3:
+                        _a.sent();
+                        return [2 /*return*/, image];
+                    case 4: return [4 /*yield*/, fetch(item.url, { signal: signal })];
+                    case 5:
+                        response = _a.sent();
+                        if (!response.ok)
+                            throw Error('HTTP ' + response.status);
+                        return [2 /*return*/, item.kind === 'json' ? response.json() : response.arrayBuffer()];
+                }
+            });
+        });
+    };
+    LoadingSession.prototype.run = function (target, declare, commit, common) {
+        var _this = this;
+        var _a, _b;
+        if (commit === void 0) { commit = function () { }; }
+        if (this.disposed || !target || this.committed || this.state.phase === "ready" || ((_a = this.state.error) === null || _a === void 0 ? void 0 : _a.stage) === "commit")
+            throw Error('Invalid loading request');
+        var boot = this.boot;
+        var previous = this.abandon;
+        (_b = this.pending) === null || _b === void 0 ? void 0 : _b.abort();
+        previous === null || previous === void 0 ? void 0 : previous();
+        var controller = this.pending = new AbortController();
+        var signal = controller.signal;
+        var requestId = ++this.next;
+        var valid = function () { return !signal.aborted && _this.pending === controller; };
+        var check = function () { if (!valid())
+            throw new LoadingError('cancelled'); };
+        var fresh = new Set();
+        this.entries.forEach(function (entry, id) { if (!entry.scopes.size)
+            fresh.add(id); });
+        var rejectStale = function () { return fresh.forEach(function (id) {
+            var entry = _this.entries.get(id);
+            if (entry && !entry.scopes.size)
+                _this.drop(id, entry);
+        }); };
+        this.abandon = rejectStale;
+        var cancel = function () {
+            var _a;
+            if (!valid() || _this.committed || _this.state.phase === 'ready' || ((_a = _this.state.error) === null || _a === void 0 ? void 0 : _a.stage) === 'commit')
+                return;
+            controller.abort();
+            rejectStale();
+            _this.pending = _this.abandon = undefined;
+            _this.screen.close();
+            _this.emit({ phase: 'cancelled', stage: 'cancelled' });
+        };
+        var retry = function () {
+            var _a;
+            if (!valid() || _this.state.phase !== 'failed' || ((_a = _this.state.error) === null || _a === void 0 ? void 0 : _a.stage) === 'commit')
+                throw Error('Request cannot retry');
+            _this.abandon = undefined;
+            return _this.run(target, declare, commit, common);
+        };
+        var gate = this.screen.start(boot, function () { var _a; if (((_a = _this.state.error) === null || _a === void 0 ? void 0 : _a.stage) === 'commit')
+            location.reload();
+        else
+            retry(); }, cancel);
+        var items = new Map();
+        var owners = new Map();
+        var sealed = false;
+        var add = function (item) {
+            var _a;
+            if (sealed || !item.id || (!item.task && !item.url))
+                throw new LoadingError('declaration', item.id);
+            if (item.url && (_this.options.baseURL || typeof document !== 'undefined'))
+                item.url = new URL(item.url, _this.options.baseURL || document.baseURI).href;
+            var prior = items.get(item.id) || ((_a = _this.entries.get(item.id)) === null || _a === void 0 ? void 0 : _a.item);
+            if (prior && (prior.kind !== item.kind || prior.url !== item.url || (item.task && prior.scope !== item.scope)))
+                throw new LoadingError('conflict', item.id);
+            if (!owners.has(item.id))
+                owners.set(item.id, new Set());
+            owners.get(item.id).add(item.scope);
+            if (!items.has(item.id) || !item.optional)
+                items.set(item.id, item);
+        };
+        this.emit(__assign(__assign({}, empty), { target: target, requestId: requestId, phase: 'loading', stage: 'declaration' }));
+        var perform = function () { return __awaiter(_this, void 0, void 0, function () {
+            var _i, _a, _b, hook, scope, result, groups, list, cursor, worker, results, failure, error_1;
+            var _this = this;
+            return __generator(this, function (_c) {
+                switch (_c.label) {
+                    case 0:
+                        check();
+                        for (_i = 0, _a = [[common, shared], [declare, target]]; _i < _a.length; _i++) {
+                            _b = _a[_i], hook = _b[0], scope = _b[1];
+                            result = hook === null || hook === void 0 ? void 0 : hook(new LoadingBatch(add, scope));
+                            if (result && typeof result.then === 'function') {
+                                sealed = true;
+                                void Promise.resolve(result).catch(function () { });
+                                throw new LoadingError('asynchronous declaration');
+                            }
+                        }
+                        sealed = true;
+                        groups = new Map();
+                        items.forEach(function (item) {
+                            var key = item.kind + ':' + (item.kind === 'task' || item.kind === 'font' ? item.id : item.url);
+                            if (!groups.has(key))
+                                groups.set(key, []);
+                            groups.get(key).push(item);
+                        });
+                        list = Array.from(groups.values());
+                        this.emit({ total: list.length, stage: 'assets' });
+                        cursor = 0;
+                        worker = function () { return __awaiter(_this, void 0, void 0, function () {
+                            var _loop_1, this_1;
+                            var _this = this;
+                            var _a, _b;
+                            return __generator(this, function (_c) {
+                                switch (_c.label) {
+                                    case 0:
+                                        _loop_1 = function () {
+                                            var group, item, cached, value, task_1, timer_1, finished_1, abort_1, value, error_2, source, _i, group_1, alias, value;
+                                            return __generator(this, function (_d) {
+                                                switch (_d.label) {
+                                                    case 0:
+                                                        check();
+                                                        group = list[cursor++];
+                                                        item = group.find(function (it) { return !it.optional; }) || group[0];
+                                                        if (item.url && item.kind !== 'font' && !this_1.entries.has(item.id)) {
+                                                            cached = Array.from(this_1.entries.values()).find(function (e) { return e.item.kind === item.kind && e.item.url === item.url; });
+                                                            if (cached) {
+                                                                value = ((_a = this_1.adapter) === null || _a === void 0 ? void 0 : _a.alias) ? this_1.adapter.alias(item.kind, cached.item.id, item.id, cached.value) : cached.value;
+                                                                this_1.entries.set(item.id, { item: item, value: value, scopes: new Set() });
+                                                                fresh.add(item.id);
+                                                            }
+                                                        }
+                                                        if (!!this_1.entries.has(item.id)) return [3 /*break*/, 5];
+                                                        task_1 = new AbortController();
+                                                        finished_1 = false;
+                                                        abort_1 = function () { return task_1.abort(); };
+                                                        signal.addEventListener('abort', abort_1);
+                                                        _d.label = 1;
+                                                    case 1:
+                                                        _d.trys.push([1, 3, 4, 5]);
+                                                        return [4 /*yield*/, new Promise(function (resolve, reject) {
+                                                                task_1.signal.addEventListener('abort', function () { return reject(new LoadingError(signal.aborted ? 'cancelled' : 'timeout', item.id)); }, { once: true });
+                                                                var pulse = function () {
+                                                                    clearTimeout(timer_1);
+                                                                    if (!finished_1 && !task_1.signal.aborted)
+                                                                        timer_1 = setTimeout(abort_1, _this.timeout);
+                                                                };
+                                                                pulse();
+                                                                _this.load(item, task_1.signal, pulse).then(function (result) {
+                                                                    if (task_1.signal.aborted)
+                                                                        _this.release(item, result);
+                                                                    else
+                                                                        resolve(result);
+                                                                }, reject);
+                                                            })];
+                                                    case 2:
+                                                        value = _d.sent();
+                                                        if (!valid()) {
+                                                            this_1.release(item, value);
+                                                            check();
+                                                        }
+                                                        this_1.entries.set(item.id, { item: item, value: value, scopes: new Set() });
+                                                        fresh.add(item.id);
+                                                        return [3 /*break*/, 5];
+                                                    case 3:
+                                                        error_2 = _d.sent();
+                                                        check();
+                                                        if (!item.optional)
+                                                            throw error_2 instanceof LoadingError ? error_2 : new LoadingError('asset', item.id, error_2);
+                                                        this_1.emit({ warnings: __spreadArray(__spreadArray([], this_1.state.warnings, true), [item.id], false) });
+                                                        return [3 /*break*/, 5];
+                                                    case 4:
+                                                        finished_1 = true;
+                                                        clearTimeout(timer_1);
+                                                        signal.removeEventListener('abort', abort_1);
+                                                        return [7 /*endfinally*/];
+                                                    case 5:
+                                                        check();
+                                                        source = this_1.entries.get(item.id);
+                                                        for (_i = 0, group_1 = group; _i < group_1.length; _i++) {
+                                                            alias = group_1[_i];
+                                                            if (!source || this_1.entries.has(alias.id))
+                                                                continue;
+                                                            value = ((_b = this_1.adapter) === null || _b === void 0 ? void 0 : _b.alias) ? this_1.adapter.alias(alias.kind, item.id, alias.id, source.value) : source.value;
+                                                            this_1.entries.set(alias.id, { item: alias, value: value, scopes: new Set() });
+                                                            fresh.add(alias.id);
+                                                        }
+                                                        this_1.emit({ completed: this_1.state.completed + 1 });
+                                                        return [2 /*return*/];
+                                                }
+                                            });
+                                        };
+                                        this_1 = this;
+                                        _c.label = 1;
+                                    case 1:
+                                        if (!(cursor < list.length)) return [3 /*break*/, 3];
+                                        return [5 /*yield**/, _loop_1()];
+                                    case 2:
+                                        _c.sent();
+                                        return [3 /*break*/, 1];
+                                    case 3: return [2 /*return*/];
+                                }
+                            });
+                        }); };
+                        return [4 /*yield*/, Promise.all(Array.from({ length: Math.min(list.length, this.limit) }, function () { return worker().then(function () { return undefined; }, function (error) { return error; }); }))];
+                    case 1:
+                        results = _c.sent();
+                        check();
+                        failure = results.find(Boolean);
+                        if (failure)
+                            throw failure;
+                        this.emit({ phase: 'preparing', stage: 'commit' });
+                        check();
+                        this.committed = true;
+                        _c.label = 2;
+                    case 2:
+                        _c.trys.push([2, 4, 5, 6]);
+                        return [4 /*yield*/, commit(signal)];
+                    case 3:
+                        _c.sent();
+                        return [3 /*break*/, 6];
+                    case 4:
+                        error_1 = _c.sent();
+                        throw new LoadingError('commit', undefined, error_1);
+                    case 5:
+                        this.committed = false;
+                        return [7 /*endfinally*/];
+                    case 6:
+                        check();
+                        owners.forEach(function (scopes, id) { return scopes.forEach(function (scope) { var _a; return (_a = _this.entries.get(id)) === null || _a === void 0 ? void 0 : _a.scopes.add(scope); }); });
+                        this.emit({ phase: 'ready', stage: 'presentation' });
+                        return [4 /*yield*/, gate];
+                    case 7:
+                        _c.sent();
+                        check();
+                        this.boot = false;
+                        this.pending = this.abandon = undefined;
+                        this.screen.close();
+                        this.emit({ phase: 'active', stage: 'active' });
+                        return [2 /*return*/];
+                }
+            });
+        }); };
+        var ready = Promise.resolve().then(perform).catch(function (error) {
+            check();
+            _this.entries.forEach(function (entry, id) { if (!entry.scopes.size)
+                fresh.add(id); });
+            var failure = error instanceof LoadingError ? error : new LoadingError('declaration', undefined, error);
+            _this.emit({ phase: 'failed', stage: failure.stage, error: failure });
+            throw failure;
+        });
+        // The presenter can own retry even when a caller only observes snapshots.
+        void ready.catch(function () { });
+        return { ready: ready, cancel: cancel, retry: retry };
+    };
+    LoadingSession.prototype.dispose = function () {
+        var _this = this;
+        var _a;
+        if (this.disposed)
+            return;
+        this.disposed = true;
+        (_a = this.pending) === null || _a === void 0 ? void 0 : _a.abort();
+        if (this.pending)
+            this.emit({ phase: 'cancelled', stage: 'cancelled' });
+        this.pending = this.abandon = undefined;
+        this.screen.close();
+        this.entries.forEach(function (entry, id) { return _this.drop(id, entry); });
+        this.listeners.clear();
+    };
+    return LoadingSession;
+}());
+
 /**
  * Appends or replaces a cache-busting query parameter on an asset or endpoint URL.
  * Special URIs (`data:`, `blob:`, `about:`, `javascript:`) are returned unchanged,
@@ -184,96 +863,6 @@ var Camera2D = /** @class */ (function () {
     };
     return Camera2D;
 }());
-
-/******************************************************************************
-Copyright (c) Microsoft Corporation.
-
-Permission to use, copy, modify, and/or distribute this software for any
-purpose with or without fee is hereby granted.
-
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
-REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY
-AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
-INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
-LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
-OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
-PERFORMANCE OF THIS SOFTWARE.
-***************************************************************************** */
-/* global Reflect, Promise */
-
-var extendStatics = function(d, b) {
-    extendStatics = Object.setPrototypeOf ||
-        ({ __proto__: [] } instanceof Array && function (d, b) { d.__proto__ = b; }) ||
-        function (d, b) { for (var p in b) if (Object.prototype.hasOwnProperty.call(b, p)) d[p] = b[p]; };
-    return extendStatics(d, b);
-};
-
-function __extends(d, b) {
-    if (typeof b !== "function" && b !== null)
-        throw new TypeError("Class extends value " + String(b) + " is not a constructor or null");
-    extendStatics(d, b);
-    function __() { this.constructor = d; }
-    d.prototype = b === null ? Object.create(b) : (__.prototype = b.prototype, new __());
-}
-
-var __assign = function() {
-    __assign = Object.assign || function __assign(t) {
-        for (var s, i = 1, n = arguments.length; i < n; i++) {
-            s = arguments[i];
-            for (var p in s) if (Object.prototype.hasOwnProperty.call(s, p)) t[p] = s[p];
-        }
-        return t;
-    };
-    return __assign.apply(this, arguments);
-};
-
-function __awaiter(thisArg, _arguments, P, generator) {
-    function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
-    return new (P || (P = Promise))(function (resolve, reject) {
-        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
-        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
-        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
-        step((generator = generator.apply(thisArg, _arguments || [])).next());
-    });
-}
-
-function __generator(thisArg, body) {
-    var _ = { label: 0, sent: function() { if (t[0] & 1) throw t[1]; return t[1]; }, trys: [], ops: [] }, f, y, t, g;
-    return g = { next: verb(0), "throw": verb(1), "return": verb(2) }, typeof Symbol === "function" && (g[Symbol.iterator] = function() { return this; }), g;
-    function verb(n) { return function (v) { return step([n, v]); }; }
-    function step(op) {
-        if (f) throw new TypeError("Generator is already executing.");
-        while (g && (g = 0, op[0] && (_ = 0)), _) try {
-            if (f = 1, y && (t = op[0] & 2 ? y["return"] : op[0] ? y["throw"] || ((t = y["return"]) && t.call(y), 0) : y.next) && !(t = t.call(y, op[1])).done) return t;
-            if (y = 0, t) op = [op[0] & 2, t.value];
-            switch (op[0]) {
-                case 0: case 1: t = op; break;
-                case 4: _.label++; return { value: op[1], done: false };
-                case 5: _.label++; y = op[1]; op = [0]; continue;
-                case 7: op = _.ops.pop(); _.trys.pop(); continue;
-                default:
-                    if (!(t = _.trys, t = t.length > 0 && t[t.length - 1]) && (op[0] === 6 || op[0] === 2)) { _ = 0; continue; }
-                    if (op[0] === 3 && (!t || (op[1] > t[0] && op[1] < t[3]))) { _.label = op[1]; break; }
-                    if (op[0] === 6 && _.label < t[1]) { _.label = t[1]; t = op; break; }
-                    if (t && _.label < t[2]) { _.label = t[2]; _.ops.push(op); break; }
-                    if (t[2]) _.ops.pop();
-                    _.trys.pop(); continue;
-            }
-            op = body.call(thisArg, _);
-        } catch (e) { op = [6, e]; y = 0; } finally { f = t = 0; }
-        if (op[0] & 5) throw op[1]; return { value: op[0] ? op[1] : void 0, done: true };
-    }
-}
-
-function __spreadArray(to, from, pack) {
-    if (pack || arguments.length === 2) for (var i = 0, l = from.length, ar; i < l; i++) {
-        if (ar || !(i in from)) {
-            if (!ar) ar = Array.prototype.slice.call(from, 0, i);
-            ar[i] = from[i];
-        }
-    }
-    return to.concat(ar || Array.prototype.slice.call(from));
-}
 
 var DEFAULT_CONFIG$5 = {
     xOffset: 0,
@@ -1077,6 +1666,108 @@ var KinematicBody = /** @class */ (function () {
     return KinematicBody;
 }());
 
+/** @internal Game registrations live for exactly as long as their last scene lease. */
+function gameAssets(game) {
+    return {
+        load: function (kind, id, url, signal, pulse) {
+            var _a, _b;
+            return __awaiter(this, void 0, void 0, function () {
+                var source, abandon, error_1, registration_1, abandon, error_2, face, response;
+                return __generator(this, function (_c) {
+                    switch (_c.label) {
+                        case 0:
+                            if (!(kind === 'image')) return [3 /*break*/, 6];
+                            if (game.Sprites.hasSource(id))
+                                throw Error('Duplicate sprite source');
+                            source = game.Sprites.addSource(id, url);
+                            abandon = function () {
+                                if (game.Sprites.hasSource(id))
+                                    game.Sprites.unload(id);
+                            };
+                            signal.addEventListener('abort', abandon);
+                            _c.label = 1;
+                        case 1:
+                            _c.trys.push([1, 4, 5, 6]);
+                            return [4 /*yield*/, game.Sprites.preload(id)];
+                        case 2:
+                            _c.sent();
+                            pulse();
+                            return [4 /*yield*/, ((_b = (_a = source.image) === null || _a === void 0 ? void 0 : _a.decode) === null || _b === void 0 ? void 0 : _b.call(_a))];
+                        case 3:
+                            _c.sent();
+                            return [2 /*return*/, source.image];
+                        case 4:
+                            error_1 = _c.sent();
+                            if (!signal.aborted)
+                                abandon();
+                            throw error_1;
+                        case 5:
+                            signal.removeEventListener('abort', abandon);
+                            return [7 /*endfinally*/];
+                        case 6:
+                            if (!(kind === 'audio')) return [3 /*break*/, 11];
+                            if (game.Sounds.getSourceRegistration(id))
+                                throw Error('Duplicate sound source');
+                            game.Sounds.addSource(id, url);
+                            registration_1 = game.Sounds.getSourceRegistration(id);
+                            abandon = function () { if (registration_1 === game.Sounds.getSourceRegistration(id))
+                                game.Sounds.unload(id); };
+                            signal.addEventListener('abort', abandon);
+                            _c.label = 7;
+                        case 7:
+                            _c.trys.push([7, 9, 10, 11]);
+                            return [4 /*yield*/, game.Sounds.preload(id, signal)];
+                        case 8:
+                            _c.sent();
+                            return [2 /*return*/, registration_1];
+                        case 9:
+                            error_2 = _c.sent();
+                            abandon();
+                            throw error_2;
+                        case 10:
+                            signal.removeEventListener('abort', abandon);
+                            return [7 /*endfinally*/];
+                        case 11:
+                            if (!(kind === 'font')) return [3 /*break*/, 13];
+                            if (game.Fonts.has(id))
+                                throw Error('Duplicate font');
+                            return [4 /*yield*/, new FontFace(id, 'url(' + JSON.stringify(url) + ')').load()];
+                        case 12:
+                            face = _c.sent();
+                            if (!signal.aborted) {
+                                document.fonts.add(face);
+                                game.Fonts.add(id, { family: id });
+                            }
+                            return [2 /*return*/, face];
+                        case 13: return [4 /*yield*/, fetch(url, { signal: signal })];
+                        case 14:
+                            response = _c.sent();
+                            if (!response.ok)
+                                throw Error('HTTP ' + response.status);
+                            pulse();
+                            return [2 /*return*/, response.json()];
+                    }
+                });
+            });
+        },
+        alias: function (kind, from, id, value) {
+            if (kind === 'audio')
+                return game.Sounds.aliasLoaded(from, id);
+            if (kind === 'image')
+                game.Sprites.aliasLoaded(from, id);
+            return value;
+        },
+        release: function (kind, id, value) {
+            if (kind === 'image' && game.Sprites.hasSource(id) && game.Sprites.getSource(id) === value)
+                game.Sprites.unload(id);
+            if (kind === 'audio' && game.Sounds.getSourceRegistration(id) === value)
+                game.Sounds.unload(id);
+            if (kind === 'font' && document.fonts.delete(value))
+                game.Fonts.remove(id);
+        }
+    };
+}
+
 var VS_SOURCE = "#version 300 es\nprecision mediump float;\nlayout(location = 0) in vec2 a_pos;\nlayout(location = 1) in vec2 a_uv;\nlayout(location = 2) in vec4 a_color;\nuniform vec2 u_resolution;\nout vec2 v_uv;\nout vec4 v_color;\nvoid main() {\n  vec2 clip = (a_pos / u_resolution) * 2.0 - 1.0;\n  gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);\n  v_uv = a_uv;\n  v_color = a_color;\n}";
 var FS_SOURCE = "#version 300 es\nprecision mediump float;\nin vec2 v_uv;\nin vec4 v_color;\nuniform sampler2D u_tex;\nuniform float u_useTex;\nout vec4 outColor;\nvoid main() {\n  vec4 texColor = u_useTex > 0.5 ? texture(u_tex, v_uv) : vec4(1.0);\n  outColor = texColor * v_color;\n}";
 var FLOATS_PER_VERTEX = 8; // x, y, u, v, r, g, b, a
@@ -1399,10 +2090,12 @@ var GameViewport = /** @class */ (function () {
     function GameViewport(sprites, logger, config) {
         if (config === void 0) { config = DEFAULT_CONFIG$4; }
         var _a;
+        this._native = null;
         this._overlayCanvas = null;
         this._glRenderer = null;
         this._activeRenderer = 'canvas2d';
         this._postProcess = { vignette: 0, glow: 0, tint: '#ffffff' };
+        this._resizeParticipants = new Set();
         this._id = Math.round(Math.random() * 1000);
         this._config = __assign(__assign({}, DEFAULT_CONFIG$4), config);
         this._canvas = null;
@@ -1412,6 +2105,11 @@ var GameViewport = /** @class */ (function () {
         this._dpr = (_a = this._config.dpr) !== null && _a !== void 0 ? _a : (typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1);
         this._logger.debug("GameViewport id#".concat(this._id, " created"));
     }
+    Object.defineProperty(GameViewport.prototype, "NativeSurface", {
+        get: function () { return this._native; },
+        enumerable: false,
+        configurable: true
+    });
     Object.defineProperty(GameViewport.prototype, "Config", {
         /** Viewport configuration (logical dimensions, FPS, DPR, debug flags). */
         get: function () {
@@ -1437,7 +2135,7 @@ var GameViewport = /** @class */ (function () {
         configurable: true
     });
     Object.defineProperty(GameViewport.prototype, "ActiveRenderer", {
-        /** Active rendering backend (`'canvas2d'` or `'webgl2'`). */
+        /** Active rendering backend (`'canvas2d'` or `'webgl2'`, or `'external'` for a caller-managed rendering surface). */
         get: function () {
             return this._activeRenderer;
         },
@@ -1452,19 +2150,74 @@ var GameViewport = /** @class */ (function () {
         enumerable: false,
         configurable: true
     });
+    /** Register a validation/commit pair for logical viewport changes. */
+    GameViewport.prototype.onResize = function (prepare) {
+        var _this = this;
+        this._resizeParticipants.add(prepare);
+        return function () { return _this._resizeParticipants.delete(prepare); };
+    };
+    /** Resize logical pixels and attached backing stores after all subscribers validate. */
+    GameViewport.prototype.resize = function (width, height) {
+        var _a, _b, _c, _d;
+        if (![width, height].every(Number.isFinite) || width <= 0 || height <= 0)
+            throw new Error('Viewport dimensions must be positive finite numbers.');
+        var commits = Array.from(this._resizeParticipants, function (prepare) { return prepare({ width: width, height: height }); });
+        this._config.width = width;
+        this._config.height = height;
+        if (this._canvas && this._activeRenderer !== 'external') {
+            this._canvas.width = Math.round(width * this._dpr);
+            this._canvas.height = Math.round(height * this._dpr);
+        }
+        if (this._overlayCanvas) {
+            this._overlayCanvas.width = Math.round(width * this._dpr);
+            this._overlayCanvas.height = Math.round(height * this._dpr);
+        }
+        (_a = this._native) === null || _a === void 0 ? void 0 : _a.resize(width, height, this._dpr);
+        (_b = this._glRenderer) === null || _b === void 0 ? void 0 : _b.resize(width, height);
+        (_d = (_c = this._canvas2DCtx) === null || _c === void 0 ? void 0 : _c.setTransform) === null || _d === void 0 ? void 0 : _d.call(_c, this._dpr, 0, 0, this._dpr, 0, 0);
+        for (var _i = 0, commits_1 = commits; _i < commits_1.length; _i++) {
+            var commit = commits_1[_i];
+            commit();
+        }
+    };
     /**
      * Attaches a `<canvas>` element, sizes its backing store for DPR, and configures the rendering backend.
      * @param canvas - Target HTML canvas element.
      */
     GameViewport.prototype.attachCanvas = function (canvas) {
-        var _a, _b, _c, _d;
+        var _a, _b, _c, _d, _e, _f, _g, _h;
+        if (this._config.renderer === 'external') {
+            // Keep input mapping in logical pixels. The renderer owns the backing store.
+            this.detachCanvas();
+            this._canvas = canvas;
+            this._activeRenderer = 'external';
+            if (this._config.native2D) {
+                if (this._config.present2D)
+                    throw new Error('Choose one external presenter.');
+                this._native = this._config.native2D(canvas);
+                this._native.resize((_a = this._config.width) !== null && _a !== void 0 ? _a : 360, (_b = this._config.height) !== null && _b !== void 0 ? _b : 270, this._dpr);
+                this._canvas2DCtx = this._native.context;
+            }
+            else if (this._config.present2D) {
+                var source = canvas.ownerDocument.createElement('canvas');
+                source.width = Math.round(((_c = this._config.width) !== null && _c !== void 0 ? _c : 360) * this._dpr);
+                source.height = Math.round(((_d = this._config.height) !== null && _d !== void 0 ? _d : 270) * this._dpr);
+                var ctx = source.getContext('2d');
+                if (!ctx)
+                    throw new Error('Cannot create compatibility drawing context.');
+                ctx.setTransform(this._dpr, 0, 0, this._dpr, 0, 0);
+                this._overlayCanvas = source;
+                this._canvas2DCtx = ctx;
+            }
+            return;
+        }
         this._canvas = canvas;
-        var logicalWidth = (_a = this._config.width) !== null && _a !== void 0 ? _a : (canvas.width || 360);
-        var logicalHeight = (_b = this._config.height) !== null && _b !== void 0 ? _b : (canvas.height || 270);
-        this._dpr = (_c = this._config.dpr) !== null && _c !== void 0 ? _c : (typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1);
+        var logicalWidth = (_e = this._config.width) !== null && _e !== void 0 ? _e : (canvas.width || 360);
+        var logicalHeight = (_f = this._config.height) !== null && _f !== void 0 ? _f : (canvas.height || 270);
+        this._dpr = (_g = this._config.dpr) !== null && _g !== void 0 ? _g : (typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1);
         canvas.width = Math.round(logicalWidth * this._dpr);
         canvas.height = Math.round(logicalHeight * this._dpr);
-        (_d = this._glRenderer) === null || _d === void 0 ? void 0 : _d.dispose();
+        (_h = this._glRenderer) === null || _h === void 0 ? void 0 : _h.dispose();
         this._glRenderer = null;
         this._overlayCanvas = null;
         this._activeRenderer = 'canvas2d';
@@ -1495,8 +2248,10 @@ var GameViewport = /** @class */ (function () {
     };
     /** Detaches the current `<canvas>` and releases renderer resources. */
     GameViewport.prototype.detachCanvas = function () {
-        var _a;
-        (_a = this._glRenderer) === null || _a === void 0 ? void 0 : _a.dispose();
+        var _a, _b;
+        (_a = this._native) === null || _a === void 0 ? void 0 : _a.dispose();
+        this._native = null;
+        (_b = this._glRenderer) === null || _b === void 0 ? void 0 : _b.dispose();
         this._glRenderer = null;
         this._overlayCanvas = null;
         this._activeRenderer = 'canvas2d';
@@ -1510,6 +2265,8 @@ var GameViewport = /** @class */ (function () {
          * @throws Error if no canvas is attached or 2D context acquisition fails.
          */
         get: function () {
+            if (this._activeRenderer === 'external' && !this._canvas2DCtx)
+                throw new Error('External renderer owns the canvas context.');
             if (this._canvas && !this._canvas2DCtx) {
                 this._canvas2DCtx = this._canvas.getContext('2d');
             }
@@ -1624,6 +2381,11 @@ var GameViewport = /** @class */ (function () {
     });
     /** Flushes batched WebGL2 draw calls and applies post-processing / 2D UI overlay. */
     GameViewport.prototype.flush = function () {
+        var _a, _b;
+        if (this._native) {
+            this._native.flush(this.PostProcess);
+            return;
+        }
         if (!this._glRenderer) {
             if (this._postProcess.vignette > 0 && this._canvas2DCtx && typeof this._canvas2DCtx.createRadialGradient === 'function') {
                 var w = this._config.width || 360;
@@ -1637,6 +2399,8 @@ var GameViewport = /** @class */ (function () {
                 ctx.fillRect(0, 0, w, h);
                 ctx.restore();
             }
+            if (this._activeRenderer === 'external' && this._overlayCanvas && this._canvas)
+                (_b = (_a = this._config).present2D) === null || _b === void 0 ? void 0 : _b.call(_a, this._overlayCanvas, this._canvas);
             return;
         }
         this._glRenderer.flush();
@@ -1916,10 +2680,6 @@ var DEFAULT_CONFIG$3 = {
 };
 /** Manages native `HTMLImageElement` loading and named `SpriteConfig` sub-rectangle definitions. */
 var SpriteManager = /** @class */ (function () {
-    /**
-     * Creates an empty sprite and image source manager.
-     * @param logger - Game logger instance.
-     */
     function SpriteManager(logger) {
         this._cacheBustToken = null;
         this._cacheBustParam = 'v';
@@ -1928,6 +2688,17 @@ var SpriteManager = /** @class */ (function () {
         this._logger = logger;
         this._loadPromises = Object.create(null);
     }
+    /**
+     * Creates an empty sprite and image source manager.
+     * @param logger - Game logger instance.
+     */
+    /** @internal */
+    SpriteManager.prototype.aliasLoaded = function (from, id) {
+        if (this.hasSource(id) || !this.getSource(from))
+            throw Error('Invalid image alias');
+        this.sources[id] = this.sources[from];
+        this._loadPromises[id] = Promise.resolve();
+    };
     /**
      * Configures a default cache-busting token appended to all subsequent `addSource()` URLs
      * (e.g., `?v=1.2.0`), preventing stale CDN/browser image caches across deployments.
@@ -2441,6 +3212,7 @@ var SoundMixer = /** @class */ (function () {
         this.activeMusicGain = null;
         this.cacheBustToken = null;
         this.cacheBustParam = 'v';
+        this.loading = false;
         this.logger = logger;
         this.sources = {};
         this.sourceRegistrations = {};
@@ -2497,11 +3269,34 @@ var SoundMixer = /** @class */ (function () {
         }
         this.buses[name] = { volume: volume, muted: false, gainNode: gainNode };
     };
+    /** @internal */
+    SoundMixer.prototype.aliasLoaded = function (from, id) {
+        if (this.sources[id] || this.sourceStates[from] !== 'ready')
+            throw Error('Invalid sound alias');
+        this.sources[id] = this.sources[from];
+        this.sourceStates[id] = 'ready';
+        if (this.buffers[from])
+            this.buffers[id] = this.buffers[from];
+        return this.sourceRegistrations[id] = {};
+    };
+    /** @internal */
+    SoundMixer.prototype.setLoading = function (active) {
+        this.loading = active;
+        for (var _i = 0, _a = this.channels; _i < _a.length; _i++) {
+            var channel = _a[_i];
+            if (channel.Status === 'playing')
+                active ? channel.mute() : channel.unmute();
+        }
+        for (var _b = 0, _c = Object.keys(this.buses); _b < _c.length; _b++) {
+            var name_1 = _c[_b];
+            this.applyBusGain(name_1);
+        }
+    };
     SoundMixer.prototype.applyBusGain = function (name) {
         var bus = this.buses[name];
         if (!bus || !bus.gainNode)
             return;
-        var target = bus.muted ? 0 : bus.volume;
+        var target = this.loading || bus.muted ? 0 : bus.volume;
         bus.gainNode.gain.value = target;
         if (this.audioCtx && typeof bus.gainNode.gain.setValueAtTime === 'function') {
             bus.gainNode.gain.setValueAtTime(target, this.audioCtx.currentTime);
@@ -2623,62 +3418,89 @@ var SoundMixer = /** @class */ (function () {
      * Fetches and decodes audio into `AudioBuffer` for low-latency Web Audio playback.
      * @param id - Optional sound ID; preloads all registered sources when omitted.
      */
-    SoundMixer.prototype.preload = function (id) {
+    SoundMixer.prototype.preload = function (id, signal) {
         return __awaiter(this, void 0, void 0, function () {
-            var ids, _i, ids_1, targetId, path, res, _a, arrayBuf, _b, _c, err_1;
-            return __generator(this, function (_d) {
-                switch (_d.label) {
+            var ids, _i, ids_1, targetId, path, response, res, _a, _b, arrayBuf, decoded, err_1;
+            return __generator(this, function (_c) {
+                switch (_c.label) {
                     case 0:
                         ids = id !== undefined ? [id] : Object.keys(this.sources);
                         _i = 0, ids_1 = ids;
-                        _d.label = 1;
+                        _c.label = 1;
                     case 1:
-                        if (!(_i < ids_1.length)) return [3 /*break*/, 11];
+                        if (!(_i < ids_1.length)) return [3 /*break*/, 18];
                         targetId = ids_1[_i];
                         path = this.sources[targetId];
                         if (!path) {
                             throw new Error("Sound source '".concat(targetId, "' does not exist"));
                         }
                         if (this.buffers[targetId])
-                            return [3 /*break*/, 10];
-                        if (!this.audioCtx || typeof fetch !== 'function') {
-                            this.sourceStates[targetId] = 'ready';
-                            return [3 /*break*/, 10];
-                        }
-                        this.sourceStates[targetId] = 'loading';
-                        _d.label = 2;
+                            return [3 /*break*/, 17];
+                        if (!(!this.audioCtx || typeof fetch !== 'function')) return [3 /*break*/, 5];
+                        if (!(signal && typeof fetch === 'function')) return [3 /*break*/, 4];
+                        return [4 /*yield*/, fetch(path, { signal: signal })];
                     case 2:
-                        _d.trys.push([2, 9, , 10]);
-                        if (!this.fetchCacheMode) return [3 /*break*/, 4];
-                        return [4 /*yield*/, fetch(path, { cache: this.fetchCacheMode })];
+                        response = _c.sent();
+                        if (!response.ok)
+                            throw Error('Audio unavailable');
+                        return [4 /*yield*/, response.arrayBuffer()];
                     case 3:
-                        _a = _d.sent();
-                        return [3 /*break*/, 6];
-                    case 4: return [4 /*yield*/, fetch(path)];
-                    case 5:
-                        _a = _d.sent();
-                        _d.label = 6;
-                    case 6:
-                        res = _a;
-                        return [4 /*yield*/, res.arrayBuffer()];
-                    case 7:
-                        arrayBuf = _d.sent();
-                        _b = this.buffers;
-                        _c = targetId;
-                        return [4 /*yield*/, this.audioCtx.decodeAudioData(arrayBuf)];
-                    case 8:
-                        _b[_c] = _d.sent();
+                        _c.sent();
+                        if (signal.aborted)
+                            return [2 /*return*/];
+                        _c.label = 4;
+                    case 4:
                         this.sourceStates[targetId] = 'ready';
-                        return [3 /*break*/, 10];
+                        return [3 /*break*/, 17];
+                    case 5:
+                        this.sourceStates[targetId] = 'loading';
+                        _c.label = 6;
+                    case 6:
+                        _c.trys.push([6, 16, , 17]);
+                        if (!signal) return [3 /*break*/, 8];
+                        return [4 /*yield*/, fetch(path, { cache: this.fetchCacheMode, signal: signal })];
+                    case 7:
+                        _a = _c.sent();
+                        return [3 /*break*/, 13];
+                    case 8:
+                        if (!this.fetchCacheMode) return [3 /*break*/, 10];
+                        return [4 /*yield*/, fetch(path, { cache: this.fetchCacheMode })];
                     case 9:
-                        err_1 = _d.sent();
+                        _b = _c.sent();
+                        return [3 /*break*/, 12];
+                    case 10: return [4 /*yield*/, fetch(path)];
+                    case 11:
+                        _b = _c.sent();
+                        _c.label = 12;
+                    case 12:
+                        _a = _b;
+                        _c.label = 13;
+                    case 13:
+                        res = _a;
+                        if (res.ok === false)
+                            throw Error('Audio unavailable');
+                        return [4 /*yield*/, res.arrayBuffer()];
+                    case 14:
+                        arrayBuf = _c.sent();
+                        return [4 /*yield*/, this.audioCtx.decodeAudioData(arrayBuf)];
+                    case 15:
+                        decoded = _c.sent();
+                        if (signal === null || signal === void 0 ? void 0 : signal.aborted)
+                            return [2 /*return*/];
+                        this.buffers[targetId] = decoded;
+                        this.sourceStates[targetId] = 'ready';
+                        return [3 /*break*/, 17];
+                    case 16:
+                        err_1 = _c.sent();
+                        if (signal === null || signal === void 0 ? void 0 : signal.aborted)
+                            return [2 /*return*/];
                         this.sourceStates[targetId] = 'error';
                         this.logger.warn("Failed to preload sound '".concat(targetId, "' from '").concat(path, "'."));
                         throw err_1;
-                    case 10:
+                    case 17:
                         _i++;
                         return [3 /*break*/, 1];
-                    case 11: return [2 /*return*/];
+                    case 18: return [2 /*return*/];
                 }
             });
         });
@@ -2704,6 +3526,8 @@ var SoundMixer = /** @class */ (function () {
                         if (typeof window === 'undefined') {
                             return [2 /*return*/, false];
                         }
+                        if (this.loading)
+                            return [2 /*return*/, false];
                         busName = (_a = options.bus) !== null && _a !== void 0 ? _a : 'sfx';
                         if (!this.buses[busName]) {
                             this.initBus(busName, 1);
@@ -3059,7 +3883,48 @@ var InputManager = /** @class */ (function () {
         this._touches = new Map();
         this._prevActions = new Set();
         this._currActions = new Set();
+        this._suppressed = false;
+        this._blockedKeys = new Set();
+        this._blockedMouse = new Set();
+        this._blockedGamepad = new Set();
+        this._blockedAxes = new Set();
+        this._blockedTouches = new Set();
     }
+    /** Whether a key must be released before it can become gameplay input again. */
+    InputManager.prototype.isKeyBlocked = function (key) { return this._suppressed || this._blockedKeys.has(key); };
+    /** Suppress gameplay input until modal ownership ends; held controls require release. */
+    InputManager.prototype.setSuppressed = function (suppressed) {
+        if (suppressed === this._suppressed)
+            return;
+        if (suppressed) {
+            for (var _i = 0, _a = Array.from(this._keysDown); _i < _a.length; _i++) {
+                var key = _a[_i];
+                this._blockedKeys.add(key);
+            }
+            for (var _b = 0, _c = Array.from(this._mouseDown); _b < _c.length; _b++) {
+                var button = _c[_b];
+                this._blockedMouse.add(button);
+            }
+            for (var _d = 0, _e = Array.from(this._gamepadDown); _d < _e.length; _d++) {
+                var _f = _e[_d], index = _f[0], buttons = _f[1];
+                for (var _g = 0, _h = Array.from(buttons); _g < _h.length; _g++) {
+                    var button = _h[_g];
+                    this._blockedGamepad.add("".concat(index, ":").concat(button));
+                }
+            }
+            for (var _j = 0, _k = Array.from(this._touches.keys()); _j < _k.length; _j++) {
+                var id = _k[_j];
+                this._blockedTouches.add(id);
+            }
+            this._keysDown.clear();
+            this._mouseDown.clear();
+            this._gamepadDown.clear();
+            this._touches.clear();
+            this._prevActions.clear();
+            this._currActions.clear();
+        }
+        this._suppressed = suppressed;
+    };
     /**
      * Binds a named gameplay action (e.g. `'jump'`, `'confirm'`) to one or more keys or mouse buttons.
      * @param action - Logical action name.
@@ -3076,6 +3941,12 @@ var InputManager = /** @class */ (function () {
     };
     /** Updates raw keyboard state (called automatically by `Game`). */
     InputManager.prototype.setKeyState = function (key, pressed) {
+        if (!pressed)
+            this._blockedKeys.delete(key);
+        if (pressed && this._suppressed)
+            this._blockedKeys.add(key);
+        if (pressed && (this._suppressed || this._blockedKeys.has(key)))
+            return;
         if (pressed) {
             this._keysDown.add(key);
         }
@@ -3085,6 +3956,12 @@ var InputManager = /** @class */ (function () {
     };
     /** Updates raw mouse button state (called automatically by `Game`). */
     InputManager.prototype.setMouseButtonState = function (button, pressed) {
+        if (!pressed)
+            this._blockedMouse.delete(button);
+        if (pressed && this._suppressed)
+            this._blockedMouse.add(button);
+        if (pressed && (this._suppressed || this._blockedMouse.has(button)))
+            return;
         if (pressed) {
             this._mouseDown.add(button);
         }
@@ -3095,6 +3972,13 @@ var InputManager = /** @class */ (function () {
     /** Updates raw gamepad button state (called automatically by `pollGamepads()` or tests). */
     InputManager.prototype.setGamepadButtonState = function (button, pressed, gamepadIndex) {
         if (gamepadIndex === void 0) { gamepadIndex = 0; }
+        var key = "".concat(gamepadIndex, ":").concat(button);
+        if (!pressed)
+            this._blockedGamepad.delete(key);
+        if (pressed && this._suppressed)
+            this._blockedGamepad.add(key);
+        if (pressed && (this._suppressed || this._blockedGamepad.has(key)))
+            return;
         var buttons = this._gamepadDown.get(gamepadIndex);
         if (!buttons) {
             buttons = new Set();
@@ -3107,9 +3991,16 @@ var InputManager = /** @class */ (function () {
             buttons.delete(button);
         }
     };
+    /** @internal Keep a layer-consumed button out of action bindings until release. */
+    InputManager.prototype.captureGamepadButton = function (button, gamepadIndex) {
+        var _a;
+        if (gamepadIndex === void 0) { gamepadIndex = 0; }
+        this._blockedGamepad.add("".concat(gamepadIndex, ":").concat(button));
+        (_a = this._gamepadDown.get(gamepadIndex)) === null || _a === void 0 ? void 0 : _a.delete(button);
+    };
     /** Polls connected browser gamepads via `navigator.getGamepads()` when available. */
     InputManager.prototype.pollGamepads = function () {
-        var _a, _b;
+        var _a, _b, _c;
         if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
             return;
         }
@@ -3123,6 +4014,11 @@ var InputManager = /** @class */ (function () {
             for (var b = 0; b < pad.buttons.length; b += 1) {
                 this.setGamepadButtonState(b, Boolean((_a = pad.buttons[b]) === null || _a === void 0 ? void 0 : _a.pressed), (_b = pad.index) !== null && _b !== void 0 ? _b : i);
             }
+            if (this._suppressed)
+                for (var axis = 0; axis < pad.axes.length; axis++) {
+                    if (Math.abs(pad.axes[axis]) >= 0.15)
+                        this._blockedAxes.add("".concat((_c = pad.index) !== null && _c !== void 0 ? _c : i, ":").concat(axis));
+                }
         }
     };
     /** Reads an analog stick axis in `[-1, 1]` with deadzone filtering (returns `0` if unavailable). */
@@ -3136,10 +4032,23 @@ var InputManager = /** @class */ (function () {
         var pads = navigator.getGamepads();
         var pad = pads === null || pads === void 0 ? void 0 : pads[gamepadIndex];
         var value = (_b = (_a = pad === null || pad === void 0 ? void 0 : pad.axes) === null || _a === void 0 ? void 0 : _a[axisIndex]) !== null && _b !== void 0 ? _b : 0;
+        var key = "".concat(gamepadIndex, ":").concat(axisIndex);
+        if (Math.abs(value) < deadzone)
+            this._blockedAxes.delete(key);
+        else if (this._suppressed)
+            this._blockedAxes.add(key);
+        if (this._suppressed || this._blockedAxes.has(key))
+            return 0;
         return Math.abs(value) < deadzone ? 0 : value;
     };
     /** Updates or removes an active touch point in logical canvas coordinates. */
     InputManager.prototype.setTouchPoint = function (id, x, y, active) {
+        if (!active)
+            this._blockedTouches.delete(id);
+        if (this._suppressed && active)
+            this._blockedTouches.add(id);
+        if (active && (this._suppressed || this._blockedTouches.has(id)))
+            return;
         if (!active) {
             this._touches.delete(id);
             return;
@@ -3193,6 +4102,11 @@ var InputManager = /** @class */ (function () {
         this._touches.clear();
         this._prevActions.clear();
         this._currActions.clear();
+        this._blockedKeys.clear();
+        this._blockedMouse.clear();
+        this._blockedGamepad.clear();
+        this._blockedAxes.clear();
+        this._blockedTouches.clear();
     };
     InputManager.prototype.evaluateAction = function (action) {
         var _a, _b;
@@ -3232,6 +4146,11 @@ var InputManager = /** @class */ (function () {
      * Called once per fixed simulation step by `Game.step`.
      */
     InputManager.prototype.update = function () {
+        if (this._suppressed) {
+            this._prevActions.clear();
+            this._currActions.clear();
+            return;
+        }
         this._prevActions = new Set(this._currActions);
         this._currActions.clear();
         var actions = Array.from(this._bindings.keys());
@@ -3277,8 +4196,230 @@ var SceneManager = /** @class */ (function () {
         this._current = null;
         this._activeGame = null;
         this._transition = null;
+        this.layers = [];
+        this.pending = [];
+        this.visiting = false;
+        this.inputRevision = 0;
         this._logger = logger;
     }
+    Object.defineProperty(SceneManager.prototype, "InputRevision", {
+        /** @internal Identifies the routing policy that received a press. */
+        get: function () { return this.inputRevision; },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(SceneManager.prototype, "LayerIds", {
+        /** Insertion order including the base. Returned arrays are independent snapshots. */
+        get: function () { return this.layers.map(function (layer) { return layer.scene.Id; }); },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(SceneManager.prototype, "HasModal", {
+        get: function () { return this.layers.some(function (layer) { return !!layer.modal || !!layer.pauseBelow; }); },
+        enumerable: false,
+        configurable: true
+    });
+    // Lifecycle callbacks and dispatches observe a stable stack. Flush in request order.
+    SceneManager.prototype.visit = function (run) {
+        if (this.visiting)
+            return run();
+        this.visiting = true;
+        try {
+            var result = run();
+            for (var i = 0; i < this.pending.length; ++i)
+                this.pending[i]();
+            return result;
+        }
+        finally {
+            this.pending.length = 0;
+            this.visiting = false;
+        }
+    };
+    SceneManager.prototype.mutate = function (change) {
+        if (this.visiting)
+            this.pending.push(change);
+        else
+            this.visit(change);
+    };
+    SceneManager.prototype.validateLayer = function (next, replacing) {
+        var _a, _b;
+        if (!Number.isFinite((_a = next.drawOrder) !== null && _a !== void 0 ? _a : 0) || !Number.isFinite((_b = next.updateOrder) !== null && _b !== void 0 ? _b : 0))
+            throw new RangeError('Invalid layer order');
+        for (var _i = 0, _c = this.layers; _i < _c.length; _i++) {
+            var layer = _c[_i];
+            if (layer === replacing)
+                continue;
+            if (layer.scene === next.scene)
+                throw new Error('Scene is already on the stack');
+            if (next.worldId !== undefined && next.worldId === layer.worldId &&
+                next.active !== false && layer.active !== false)
+                throw new Error('World already has an update owner');
+        }
+    };
+    SceneManager.prototype.refreshLayers = function () {
+        var _a, _b, _c;
+        this.inputRevision++;
+        var game = this._activeGame;
+        (_a = game === null || game === void 0 ? void 0 : game.setSceneInputSuppressed) === null || _a === void 0 ? void 0 : _a.call(game, this.HasModal);
+        var paused = false;
+        for (var i = this.layers.length - 1; i >= 0; --i) {
+            var layer = this.layers[i];
+            var running = !paused && layer.active !== false;
+            if (layer.running !== running) {
+                layer.running = running;
+                if (running)
+                    (_b = layer.onResume) === null || _b === void 0 ? void 0 : _b.call(layer);
+                else
+                    (_c = layer.onSuspend) === null || _c === void 0 ? void 0 : _c.call(layer);
+            }
+            if (layer.pauseBelow)
+                paused = true;
+        }
+    };
+    SceneManager.prototype.exitLayer = function (index) {
+        var layer = this.layers.splice(index, 1)[0];
+        try {
+            layer.scene.onExit(this._activeGame);
+        }
+        finally {
+            layer.scene.clearClocks();
+            layer.scene.deactivateVisualBehaviors();
+        }
+    };
+    SceneManager.prototype.enterLayer = function (id, options, replace) {
+        var _a;
+        var game = this._activeGame;
+        if (!game || !this._current)
+            throw new Error('Switch to a base scene first');
+        if (replace && this.layers.length < 2)
+            throw new Error('No overlay to replace');
+        (_a = game.assertPrepared) === null || _a === void 0 ? void 0 : _a.call(game, id);
+        var next = __assign(__assign({}, options), { scene: this.get(id), running: true });
+        this.validateLayer(next, replace ? this.layers[this.layers.length - 1] : undefined);
+        try {
+            if (replace)
+                this.exitLayer(this.layers.length - 1);
+            this.layers.push(next);
+            try {
+                next.scene.onEnter(game);
+                next.scene.activateVisualBehaviors();
+            }
+            catch (error) {
+                this.exitLayer(this.layers.length - 1);
+                throw error;
+            }
+        }
+        finally {
+            this.refreshLayers();
+        }
+    };
+    SceneManager.prototype.loadTo = function (id, game, options) {
+        if (options === void 0) { options = {}; }
+        if (game.Scenes !== this)
+            throw Error('Scene manager belongs to another game');
+        return game.prepareScene(id, options);
+    };
+    SceneManager.prototype.pushLayer = function (id, options) {
+        var _this = this;
+        if (options === void 0) { options = {}; }
+        this.mutate(function () { return _this.enterLayer(id, options, false); });
+    };
+    SceneManager.prototype.replaceLayer = function (id, options) {
+        var _this = this;
+        if (options === void 0) { options = {}; }
+        this.mutate(function () { return _this.enterLayer(id, options, true); });
+    };
+    /** Remove the most recently pushed overlay. The base uses switchTo or disposeLayers. */
+    SceneManager.prototype.popLayer = function () {
+        var _this = this;
+        this.mutate(function () {
+            var _a, _b, _c;
+            if (_this.layers.length < 2)
+                return;
+            if ((_a = _this._activeGame) === null || _a === void 0 ? void 0 : _a.IsLoading)
+                return;
+            var id = _this.layers[_this.layers.length - 1].scene.Id;
+            try {
+                _this.exitLayer(_this.layers.length - 1);
+                (_c = (_b = _this._activeGame) === null || _b === void 0 ? void 0 : _b.Loading) === null || _c === void 0 ? void 0 : _c.releaseScene(id);
+            }
+            finally {
+                _this.refreshLayers();
+            }
+        });
+    };
+    SceneManager.prototype.setLayer = function (id, options) {
+        var _this = this;
+        this.mutate(function () {
+            var layer = _this.layers.find(function (item) { return item.scene.Id === id; });
+            if (!layer)
+                throw new Error('Scene is not on the stack');
+            _this.validateLayer(__assign(__assign({}, layer), options), layer);
+            Object.assign(layer, options);
+            _this.refreshLayers();
+        });
+    };
+    /** Exit top to bottom. Registrations remain reusable. */
+    SceneManager.prototype.disposeLayers = function () {
+        var _this = this;
+        this.mutate(function () {
+            _this._transition = null;
+            var failure;
+            while (_this.layers.length) {
+                try {
+                    _this.exitLayer(_this.layers.length - 1);
+                }
+                catch (error) {
+                    failure = failure !== null && failure !== void 0 ? failure : error;
+                }
+            }
+            _this.refreshLayers();
+            _this._current = null;
+            _this._activeGame = null;
+            if (failure)
+                throw failure;
+        });
+    };
+    /** Offer host events front to back. True means gameplay must not see this event. */
+    SceneManager.prototype.dispatchInput = function (event) {
+        var _this = this;
+        var _a;
+        if ((_a = this._activeGame) === null || _a === void 0 ? void 0 : _a.IsLoading)
+            return true;
+        return this.visit(function () {
+            var _a, _b;
+            var ordered = _this.drawOrder();
+            for (var i = ordered.length - 1; i >= 0; --i) {
+                var layer = ordered[i];
+                if (((_a = layer.inputEnabled) !== null && _a !== void 0 ? _a : layer.running) && ((_b = layer.onInput) === null || _b === void 0 ? void 0 : _b.call(layer, event)))
+                    return true;
+                if (layer.modal || layer.pauseBelow)
+                    return true;
+            }
+            return false;
+        });
+    };
+    SceneManager.prototype.drawOrder = function () {
+        return this.layers.slice().sort(function (a, b) { var _a, _b; return ((_a = a.drawOrder) !== null && _a !== void 0 ? _a : 0) - ((_b = b.drawOrder) !== null && _b !== void 0 ? _b : 0); });
+    };
+    SceneManager.prototype.forRunning = function (fn) {
+        var _this = this;
+        if (!this.layers.length)
+            return;
+        if (this.layers.length === 1) {
+            if (this.layers[0].running)
+                this.visit(function () { return fn(_this.layers[0].scene); });
+            return;
+        }
+        this.visit(function () {
+            var ordered = _this.layers.filter(function (layer) { return layer.running; })
+                .sort(function (a, b) { var _a, _b; return ((_a = a.updateOrder) !== null && _a !== void 0 ? _a : 0) - ((_b = b.updateOrder) !== null && _b !== void 0 ? _b : 0); });
+            for (var _i = 0, ordered_1 = ordered; _i < ordered_1.length; _i++) {
+                var layer = ordered_1[_i];
+                fn(layer.scene);
+            }
+        });
+    };
     Object.defineProperty(SceneManager.prototype, "Current", {
         /** Currently active `Scene`, or `null` if none is active. */
         get: function () {
@@ -3328,17 +4469,43 @@ var SceneManager = /** @class */ (function () {
      * @param game - Optional `Game` instance passed to `onExit` if `id` is currently active.
      */
     SceneManager.prototype.remove = function (id, game) {
-        var _a;
+        var _this = this;
         if (!this._scenes[id]) {
             return false;
         }
-        if (((_a = this._current) === null || _a === void 0 ? void 0 : _a.Id) === id) {
+        if (this.visiting) {
+            this.pending.push(function () { return _this.removeNow(id, game); });
+            return true;
+        }
+        return this.visit(function () { return _this.removeNow(id, game); });
+    };
+    SceneManager.prototype.removeNow = function (id, game) {
+        var _a, _b, _c;
+        if (!this._scenes[id])
+            return false;
+        var owner = (_a = this._activeGame) === null || _a === void 0 ? void 0 : _a.Loading;
+        var before = this.LayerIds;
+        var index = this.layers.findIndex(function (layer) { return layer.scene.Id === id; });
+        if (index > 0) {
+            try {
+                this.exitLayer(index);
+            }
+            finally {
+                this.refreshLayers();
+            }
+        }
+        if (((_b = this._transition) === null || _b === void 0 ? void 0 : _b.targetId) === id)
+            this._transition = null;
+        if (((_c = this._current) === null || _c === void 0 ? void 0 : _c.Id) === id) {
+            this.clearOverlays();
+            this.layers.length = 0;
             var exitGame = game !== null && game !== void 0 ? game : this._activeGame;
             if (exitGame) {
                 try {
                     this._current.onExit(exitGame);
                 }
                 finally {
+                    this._current.clearClocks();
                     this._current.deactivateVisualBehaviors();
                 }
             }
@@ -3347,6 +4514,11 @@ var SceneManager = /** @class */ (function () {
         }
         this._scenes[id].disposeVisualBehaviors();
         delete this._scenes[id];
+        for (var _i = 0, before_1 = before; _i < before_1.length; _i++) {
+            var key = before_1[_i];
+            if (!this.LayerIds.includes(key))
+                owner === null || owner === void 0 ? void 0 : owner.releaseScene(key);
+        }
         return true;
     };
     /**
@@ -3357,6 +4529,26 @@ var SceneManager = /** @class */ (function () {
      * @param transition - Optional animated transition configuration.
      */
     SceneManager.prototype.switchTo = function (id, game, transition) {
+        var _this = this;
+        var _a;
+        (_a = game.assertPrepared) === null || _a === void 0 ? void 0 : _a.call(game, id);
+        var next = this.get(id);
+        if (this.visiting) {
+            this.pending.push(function () { return _this.switchNow(id, game, transition); });
+            return next;
+        }
+        return this.switchNow(id, game, transition);
+    };
+    SceneManager.prototype.clearOverlays = function () {
+        var _a, _b;
+        this.inputRevision++;
+        if (this.layers.length < 2 && !this.HasModal)
+            return;
+        while (this.layers.length > 1)
+            this.exitLayer(this.layers.length - 1);
+        (_b = (_a = this._activeGame) === null || _a === void 0 ? void 0 : _a.setSceneInputSuppressed) === null || _b === void 0 ? void 0 : _b.call(_a, false);
+    };
+    SceneManager.prototype.switchNow = function (id, game, transition) {
         var _a, _b, _c, _d;
         var next = this.get(id);
         if (transition && ((_a = transition.duration) !== null && _a !== void 0 ? _a : 0.4) > 0) {
@@ -3372,15 +4564,18 @@ var SceneManager = /** @class */ (function () {
             return next;
         }
         this._transition = null;
+        this.clearOverlays();
         if (this._current) {
             try {
                 this._current.onExit(game);
             }
             finally {
+                this._current.clearClocks();
                 this._current.deactivateVisualBehaviors();
             }
         }
         this._current = next;
+        this.layers = [{ scene: next, running: true }];
         this._activeGame = game;
         this._current.onEnter(game);
         if (this._current === next)
@@ -3390,22 +4585,41 @@ var SceneManager = /** @class */ (function () {
     };
     /** Updates the currently active scene and any active transition. */
     SceneManager.prototype.update = function (game, timeDelta) {
+        if (game.IsLoading)
+            return;
+        this.advanceTransition(timeDelta);
+        this.forRunning(function (scene) {
+            if (game.IsLoading)
+                return;
+            scene.Timers.update(timeDelta);
+            if (!game.IsLoading)
+                scene.Tweens.update(timeDelta);
+            if (!game.IsLoading)
+                scene.onUpdate(game, timeDelta);
+        });
+    };
+    /** @internal Only the transition clock advances during a managed handoff. */
+    SceneManager.prototype.advanceTransition = function (timeDelta, managed) {
         var _a;
-        if (this._transition) {
+        if (managed === void 0) { managed = false; }
+        if (this._transition && (managed || ((_a = this.layers[0]) === null || _a === void 0 ? void 0 : _a.running) !== false)) {
             var tr = this._transition;
             tr.elapsed += timeDelta;
             if (tr.phase === 'out' && tr.elapsed >= tr.halfDuration) {
+                this.clearOverlays();
                 var overflow = tr.elapsed - tr.halfDuration;
                 if (this._current) {
                     try {
                         this._current.onExit(tr.game);
                     }
                     finally {
+                        this._current.clearClocks();
                         this._current.deactivateVisualBehaviors();
                     }
                 }
                 var next = this.get(tr.targetId);
                 this._current = next;
+                this.layers = [{ scene: next, running: true }];
                 this._activeGame = tr.game;
                 this._current.onEnter(tr.game);
                 if (this._current === next)
@@ -3418,29 +4632,49 @@ var SceneManager = /** @class */ (function () {
                 this._transition = null;
             }
         }
-        (_a = this._current) === null || _a === void 0 ? void 0 : _a.onUpdate(game, timeDelta);
     };
     /** @internal Fixed-step visual rules run even when a game overrides onUpdate. */
-    SceneManager.prototype.updateVisualBehaviors = function (timeDelta) { var _a; (_a = this._current) === null || _a === void 0 ? void 0 : _a.tickVisualBehaviors(timeDelta); };
+    SceneManager.prototype.updateVisualBehaviors = function (timeDelta) { this.forRunning(function (scene) { return scene.tickVisualBehaviors(timeDelta); }); };
     /** @internal Samples current-scene contacts after authored movement. */
-    SceneManager.prototype.captureVisualContacts = function () { var _a; (_a = this._current) === null || _a === void 0 ? void 0 : _a.captureVisualContacts(); };
+    SceneManager.prototype.captureVisualContacts = function () { this.forRunning(function (scene) { return scene.captureVisualContacts(); }); };
+    /** @internal Reset scene-owned work when a game ends. */
+    SceneManager.prototype.clearClocks = function () { for (var _i = 0, _a = this.layers; _i < _a.length; _i++) {
+        var layer = _a[_i];
+        layer.scene.clearClocks();
+    } };
     /** @internal Game termination stops rule queues even when Scene.onExit is not called. */
-    SceneManager.prototype.deactivateVisualBehaviors = function () { var _a; (_a = this._current) === null || _a === void 0 ? void 0 : _a.deactivateVisualBehaviors(); };
+    SceneManager.prototype.deactivateVisualBehaviors = function () {
+        var _this = this;
+        this.visit(function () { return _this.layers.forEach(function (layer) { return layer.scene.deactivateVisualBehaviors(); }); });
+    };
     /** @internal A restarted game reactivates its retained current scene once. */
-    SceneManager.prototype.activateVisualBehaviors = function () { var _a; (_a = this._current) === null || _a === void 0 ? void 0 : _a.activateVisualBehaviors(); };
+    SceneManager.prototype.activateVisualBehaviors = function () {
+        var _this = this;
+        this.visit(function () { return _this.layers.forEach(function (layer) { return layer.scene.activateVisualBehaviors(); }); });
+    };
     /** Draws the currently active scene and any active transition overlay. */
-    SceneManager.prototype.draw = function (game, timeDelta) {
-        var _a, _b, _c;
+    SceneManager.prototype.draw = function (game, timeDelta, capture) {
+        var _this = this;
+        var _a, _b;
         if (timeDelta === void 0) { timeDelta = 0; }
-        (_a = this._current) === null || _a === void 0 ? void 0 : _a.onDraw(game, timeDelta);
+        if (capture === void 0) { capture = false; }
+        this.visit(function () {
+            for (var _i = 0, _a = _this.drawOrder(); _i < _a.length; _i++) {
+                var layer = _a[_i];
+                if (layer.visible !== false && (!capture || layer.capture !== false))
+                    layer.scene.onDraw(game, layer.running ? timeDelta : 0);
+            }
+        });
         if (!this._transition)
+            return;
+        if (game.Viewport.ActiveRenderer === 'external' && !game.Viewport.Config.present2D && !game.Viewport.NativeSurface)
             return;
         var ctx = game.Viewport.Canvas2DContext;
         if (!ctx)
             return;
         var tr = this._transition;
-        var w = (_b = game.Viewport.Config.width) !== null && _b !== void 0 ? _b : 360;
-        var h = (_c = game.Viewport.Config.height) !== null && _c !== void 0 ? _c : 360;
+        var w = (_a = game.Viewport.Config.width) !== null && _a !== void 0 ? _a : 360;
+        var h = (_b = game.Viewport.Config.height) !== null && _b !== void 0 ? _b : 360;
         var rawT = Math.min(1, Math.max(0, tr.elapsed / tr.halfDuration));
         var coverage = tr.phase === 'out' ? rawT : 1 - rawT;
         ctx.save();
@@ -3894,10 +5128,68 @@ var UIStack = /** @class */ (function (_super) {
 }(UINode));
 /** Manages retained Canvas UI nodes, z-ordered hit testing, focus, and pointer consumption. */
 var UIManager = /** @class */ (function () {
-    function UIManager() {
+    function UIManager(onModalChange) {
+        this.onModalChange = onModalChange;
         this._nodes = new Map();
         this._focusedNode = null;
+        this._modals = [];
     }
+    Object.defineProperty(UIManager.prototype, "HasModal", {
+        /** True while a modal UI scope owns input. */
+        get: function () { return this._modals.length > 0; },
+        enumerable: false,
+        configurable: true
+    });
+    /** Restricts UI input to registered root nodes until the returned scope is disposed. */
+    UIManager.prototype.pushModal = function (nodes) {
+        var _this = this;
+        var _a;
+        if (!nodes.length || nodes.some(function (node) { return _this._nodes.get(node.id) !== node; }))
+            throw new Error('Modal nodes must be registered UI roots.');
+        var scope = { nodes: new Set(nodes), previous: this._focusedNode };
+        for (var _i = 0, _b = this.getSortedNodesTopFirst(); _i < _b.length; _i++) {
+            var node = _b[_i];
+            node.isPressed = false;
+            node.isHovered = false;
+        }
+        this._modals.push(scope);
+        if (this._modals.length === 1)
+            (_a = this.onModalChange) === null || _a === void 0 ? void 0 : _a.call(this, true);
+        this.setFocus(null);
+        this.focusNext();
+        var closed = false;
+        return function () {
+            var _a;
+            if (closed)
+                return;
+            closed = true;
+            var index = _this._modals.indexOf(scope);
+            if (index < 0)
+                return;
+            var top = index === _this._modals.length - 1;
+            _this._modals.splice(index, 1);
+            if (!_this.HasModal)
+                (_a = _this.onModalChange) === null || _a === void 0 ? void 0 : _a.call(_this, false);
+            if (!top) {
+                var next = _this._modals[index];
+                if (next)
+                    next.previous = scope.previous;
+                return;
+            }
+            var available = _this.inputRoots().flatMap(function (root) { return _this.flatten(root); });
+            _this.setFocus(scope.previous && available.includes(scope.previous) && scope.previous.visible && scope.previous.enabled ? scope.previous : null);
+            if (!_this._focusedNode && _this.HasModal)
+                _this.focusNext();
+        };
+    };
+    UIManager.prototype.inputRoots = function () {
+        var scope = this._modals[this._modals.length - 1];
+        return Array.from(this._nodes.values()).filter(function (node) { return !scope || scope.nodes.has(node); });
+    };
+    UIManager.prototype.flatten = function (node) {
+        var _this = this;
+        return __spreadArray([node], ((node instanceof UIStack || node instanceof UIScrollView) ? node.Children.flatMap(function (child) { return _this.flatten(child); }) : []), true);
+    };
     /** Whether a root widget with this ID is registered. */
     UIManager.prototype.has = function (id) { return this._nodes.has(id); };
     /** Registers a `UINode` by its `id`. Throws if `id` is already registered. */
@@ -3922,20 +5214,28 @@ var UIManager = /** @class */ (function () {
         if (!existing)
             return false;
         var ownsFocus = function (node) { return node === _this._focusedNode ||
-            (node instanceof UIStack && node.Children.some(ownsFocus)); };
+            ((node instanceof UIStack || node instanceof UIScrollView) && node.Children.some(ownsFocus)); };
         if (ownsFocus(existing))
             this.setFocus(null);
         return this._nodes.delete(id);
     };
     /** Removes all UI nodes and clears focus. */
     UIManager.prototype.clear = function () {
+        var _a;
         if (this._focusedNode)
             this._focusedNode.isFocused = false;
         this._nodes.clear();
+        var hadModal = this.HasModal;
+        this._modals = [];
+        if (hadModal)
+            (_a = this.onModalChange) === null || _a === void 0 ? void 0 : _a.call(this, false);
         this._focusedNode = null;
     };
     /** Sets keyboard focus to `node` (or clears focus when `null`). */
     UIManager.prototype.setFocus = function (node) {
+        var _this = this;
+        if (node && this.HasModal && !this.inputRoots().some(function (root) { return _this.flatten(root).includes(node); }))
+            return;
         if (this._focusedNode && this._focusedNode !== node) {
             this._focusedNode.isFocused = false;
         }
@@ -3946,7 +5246,7 @@ var UIManager = /** @class */ (function () {
     };
     UIManager.prototype.getSortedNodesTopFirst = function () {
         var all = [];
-        var roots = Array.from(this._nodes.values());
+        var roots = this.inputRoots();
         var collect = function (node) {
             all.push(node);
             if (node instanceof UIStack) {
@@ -3965,6 +5265,7 @@ var UIManager = /** @class */ (function () {
     /** Updates hover states for pointer movement at logical `(x, y)`. Returns `true` if a node consumed the pointer. */
     UIManager.prototype.handlePointerMove = function (x, y) {
         var _a, _b, _c;
+        var hadModal = this.HasModal;
         var nodes = this.getSortedNodesTopFirst();
         var consumed = false;
         for (var _i = 0, nodes_1 = nodes; _i < nodes_1.length; _i++) {
@@ -3985,7 +5286,7 @@ var UIManager = /** @class */ (function () {
                 consumed = true;
             }
         }
-        return consumed;
+        return consumed || hadModal || this.HasModal;
     };
     /** Dispatches pointer-down at logical `(x, y)`. Returns `true` if consumed by an interactive UI node. */
     UIManager.prototype.handlePointerDown = function (x, y) {
@@ -4003,11 +5304,12 @@ var UIManager = /** @class */ (function () {
             }
         }
         this.setFocus(null);
-        return false;
+        return this.HasModal;
     };
     /** Dispatches pointer-up at logical `(x, y)`. Fires `onClick` if released over the pressed node. */
     UIManager.prototype.handlePointerUp = function (x, y) {
         var _a, _b;
+        var hadModal = this.HasModal;
         var nodes = this.getSortedNodesTopFirst();
         var consumed = false;
         for (var _i = 0, nodes_3 = nodes; _i < nodes_3.length; _i++) {
@@ -4022,8 +5324,13 @@ var UIManager = /** @class */ (function () {
                 }
             }
         }
-        return consumed;
+        return consumed || hadModal || this.HasModal;
     };
+    /** Cancel a pointer gesture without activating a widget. */
+    UIManager.prototype.cancelPointer = function () { for (var _i = 0, _a = this.getSortedNodesTopFirst(); _i < _a.length; _i++) {
+        var node = _a[_i];
+        node.isPressed = false;
+    } };
     /** Moves focus through visible, enabled keyboard widgets in registration order. */
     UIManager.prototype.focusNext = function (reverse) {
         if (reverse === void 0) { reverse = false; }
@@ -4039,14 +5346,14 @@ var UIManager = /** @class */ (function () {
                     collect(child);
                 }
         };
-        for (var _i = 0, _a = Array.from(this._nodes.values()); _i < _a.length; _i++) {
+        for (var _i = 0, _a = this.inputRoots(); _i < _a.length; _i++) {
             var node = _a[_i];
             collect(node);
         }
         candidates.sort(function (a, b) { var _a, _b; return ((_a = a.focusOrder) !== null && _a !== void 0 ? _a : Number.MAX_SAFE_INTEGER) - ((_b = b.focusOrder) !== null && _b !== void 0 ? _b : Number.MAX_SAFE_INTEGER); });
         if (!candidates.length) {
             this.setFocus(null);
-            return false;
+            return this.HasModal;
         }
         var current = candidates.indexOf(this._focusedNode);
         var next = current < 0 ? (reverse ? candidates.length - 1 : 0)
@@ -4059,15 +5366,16 @@ var UIManager = /** @class */ (function () {
         var _this = this;
         var _a, _b;
         if (shiftKey === void 0) { shiftKey = false; }
+        var hadModal = this.HasModal;
         if (key === 'Tab')
             return this.focusNext(shiftKey);
         var available = function (node) { return node.visible && node.enabled &&
-            (node === _this._focusedNode || (node instanceof UIStack && node.Children.some(available))); };
-        if (this._focusedNode && !Array.from(this._nodes.values()).some(available))
+            (node === _this._focusedNode || ((node instanceof UIStack || node instanceof UIScrollView) && node.Children.some(available))); };
+        if (this._focusedNode && !this.inputRoots().some(available))
             this.setFocus(null);
         if (this._focusedNode)
-            return Boolean((_b = (_a = this._focusedNode).onKeyDown) === null || _b === void 0 ? void 0 : _b.call(_a, key));
-        return false;
+            return Boolean((_b = (_a = this._focusedNode).onKeyDown) === null || _b === void 0 ? void 0 : _b.call(_a, key)) || hadModal || this.HasModal;
+        return hadModal || this.HasModal;
     };
     /** Draws all registered UI nodes ordered by `zIndex` ascending. */
     UIManager.prototype.draw = function (viewport) {
@@ -4613,8 +5921,13 @@ var Game = /** @class */ (function () {
     function Game(config, state) {
         if (config === void 0) { config = DEFAULT_CONFIG$1; }
         if (state === void 0) { state = {}; }
+        var _this = this;
         var _a;
+        this._uiGamepadButtons = new Set();
+        this._resetFrameTime = false;
         this._isFocused = false;
+        this.detached = false;
+        this.launchPause = false;
         this._config = __assign(__assign({}, DEFAULT_CONFIG$1), config);
         this.instanceID = Math.round(Math.random() * 1000);
         this._logger = new GameLog(this.instanceID.toString(), (_a = this._config.logLevel) !== null && _a !== void 0 ? _a : GameLogLevels.info);
@@ -4624,8 +5937,9 @@ var Game = /** @class */ (function () {
         this._viewport = new GameViewport(this._sprites, this._logger, config.viewport);
         this._elements = new GameElementManager(this._logger);
         this._scenes = new SceneManager(this._logger);
-        this._ui = new UIManager();
         this._input = new InputManager();
+        this._ui = new UIManager(function (active) { _this._input.setSuppressed(active || _this._scenes.HasModal); if (active)
+            _this._pressedKeys.clear(); });
         this._timers = new TimerManager();
         this._tweens = new TweenManager();
         this._fonts = new GameFontManager(this._logger);
@@ -4650,6 +5964,12 @@ var Game = /** @class */ (function () {
         get: function () {
             return this._isRunning && (this._rafId !== null || this._timeoutId !== null);
         },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(Game.prototype, "IsPaused", {
+        /** Whether simulation updates are currently paused. */
+        get: function () { return this._isPaused; },
         enumerable: false,
         configurable: true
     });
@@ -4688,10 +6008,20 @@ var Game = /** @class */ (function () {
             this._ownsCanvas = true;
         }
         this._mountedCanvas = canvas;
-        this._viewport.attachCanvas(canvas);
-        this.bindCanvasEvents(canvas);
         try {
-            this.start();
+            this._viewport.attachCanvas(canvas);
+            this.bindCanvasEvents(canvas);
+            if (this.detached && this.managed) {
+                this.detached = false;
+                if (canvas.parentElement)
+                    this.managed.attach(canvas.parentElement);
+                this._sounds.reopen();
+                this._resetFrameTime = true;
+                if (this._isRunning)
+                    this.startGameLoop();
+            }
+            else if (!options.deferStart)
+                this.start();
         }
         catch (error) {
             this._scenes.deactivateVisualBehaviors();
@@ -4704,7 +6034,12 @@ var Game = /** @class */ (function () {
      * Unmounts the game from its canvas, removes DOM listeners, stops the loop, and detaches owned canvas elements.
      */
     Game.prototype.unmount = function () {
-        this.terminate();
+        if (this.managed && !this.IsLoading && this._isRunning) {
+            this.detached = true;
+            this.stopLoop();
+        }
+        else
+            this.terminate();
         this.cleanupMountResources();
     };
     Game.prototype.cleanupMountResources = function () {
@@ -4715,6 +6050,7 @@ var Game = /** @class */ (function () {
         }
         this._pressedKeys.clear();
         this._input.clearAll();
+        this._uiGamepadButtons.clear();
         this._sounds.dispose();
         this._viewport.detachCanvas();
         if (this._ownsCanvas && ((_a = this._mountedCanvas) === null || _a === void 0 ? void 0 : _a.parentNode)) {
@@ -4723,8 +6059,173 @@ var Game = /** @class */ (function () {
         this._mountedCanvas = null;
         this._ownsCanvas = false;
     };
+    Object.defineProperty(Game.prototype, "Loading", {
+        get: function () { return this.managed; },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(Game.prototype, "Assets", {
+        get: function () {
+            if (!this.managed)
+                throw Error('Use Game.launch before accessing managed assets');
+            return this.managed;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(Game.prototype, "IsLoading", {
+        get: function () { var _a; return !!((_a = this.managed) === null || _a === void 0 ? void 0 : _a.busy); },
+        enumerable: false,
+        configurable: true
+    });
+    /** Start a managed game after mounting with deferStart, or headlessly. */
+    Game.prototype.launch = function (initialSceneId, options) {
+        var _this = this;
+        var _a, _b;
+        if (options === void 0) { options = {}; }
+        if (this.managed || this._isRunning)
+            throw Error('Terminate the active game before launch');
+        this.Scenes.get(initialSceneId);
+        this._sounds.reopen();
+        this.launchPause = false;
+        var session = this.managed = new LoadingSession(__assign({ target: (_b = (_a = this._mountedCanvas) === null || _a === void 0 ? void 0 : _a.parentElement) !== null && _b !== void 0 ? _b : undefined }, options), gameAssets(this));
+        var previous = '';
+        session.subscribe(function (state) {
+            var _a;
+            if (previous && previous !== state.target && _this.Scenes.has(previous))
+                _this.Scenes.get(previous).setLoading(__assign(__assign({}, state), { target: previous, phase: 'cancelled', stage: 'cancelled' }));
+            previous = session.busy ? state.target : '';
+            if (_this.Scenes.has(state.target))
+                _this.Scenes.get(state.target).setLoading(state);
+            if (state.phase === 'idle')
+                return;
+            if (state.phase === 'loading' && state.stage === 'declaration') {
+                (_a = _this.clearCaptured) === null || _a === void 0 ? void 0 : _a.call(_this);
+                _this._input.clearAll();
+                _this._pressedKeys.clear();
+                _this._uiGamepadButtons.clear();
+                _this._sounds.setLoading(true);
+            }
+            if (!session.busy) {
+                _this._sounds.setLoading(false);
+                _this._resetFrameTime = true;
+                _this._accumulator = 0;
+            }
+        });
+        return this.prepareScene(initialSceneId, {}, true);
+    };
+    /** @internal SceneManager is the public transition entry point. */
+    Game.prototype.prepareScene = function (id, options, boot) {
+        var _this = this;
+        var _a;
+        if (boot === void 0) { boot = false; }
+        var scene = this.Scenes.get(id);
+        var session = this.Assets;
+        if (!boot && !this._isRunning)
+            throw Error('Await game launch before changing scenes');
+        if (((_a = options.transition) === null || _a === void 0 ? void 0 : _a.duration) !== undefined && !Number.isFinite(options.transition.duration))
+            throw RangeError("Invalid transition duration");
+        var old = this.Scenes.LayerIds;
+        var request = session.run(id, function (batch) { var _a; return (_a = scene.onPreload) === null || _a === void 0 ? void 0 : _a.call(scene, batch); }, function (signal) { return __awaiter(_this, void 0, void 0, function () {
+            var fps, draw, previous_1, now;
+            var _this = this;
+            return __generator(this, function (_a) {
+                switch (_a.label) {
+                    case 0:
+                        if (this.Scenes.get(id) !== scene)
+                            throw Error('Scene registration changed');
+                        if (boot) {
+                            this.startInternal();
+                            if (this.launchPause)
+                                this._isPaused = true;
+                        }
+                        if (signal.aborted)
+                            return [2 /*return*/];
+                        this.allowCommit = id;
+                        try {
+                            if (options.mode === 'push')
+                                this.Scenes.pushLayer(id, options.layer);
+                            else if (options.mode === 'replace')
+                                this.Scenes.replaceLayer(id, options.layer);
+                            else
+                                this.Scenes.switchTo(id, this, options.transition);
+                        }
+                        finally {
+                            this.allowCommit = undefined;
+                        }
+                        if (signal.aborted)
+                            return [2 /*return*/];
+                        fps = this.Viewport.Config.fps || 60;
+                        draw = function () {
+                            _this.onDraw(0, { frameCurrent: 1, frameMax: fps, fps: fps });
+                            _this.Viewport.flush();
+                        };
+                        if (!(options.transition && this.Scenes.IsTransitioning)) return [3 /*break*/, 6];
+                        session.revealTransition();
+                        previous_1 = performance.now();
+                        _a.label = 1;
+                    case 1:
+                        if (!(this.Scenes.IsTransitioning && !signal.aborted)) return [3 /*break*/, 5];
+                        if (!(typeof requestAnimationFrame === 'undefined')) return [3 /*break*/, 2];
+                        this.Scenes.advanceTransition(Number.MAX_VALUE, true);
+                        return [3 /*break*/, 4];
+                    case 2: return [4 /*yield*/, new Promise(function (resolve) {
+                            var frame = requestAnimationFrame(function (time) {
+                                signal.removeEventListener('abort', cancel);
+                                resolve(time);
+                            });
+                            var cancel = function () { cancelAnimationFrame(frame); resolve(previous_1); };
+                            signal.addEventListener('abort', cancel, { once: true });
+                        })];
+                    case 3:
+                        now = _a.sent();
+                        if (signal.aborted)
+                            return [2 /*return*/];
+                        this.Scenes.advanceTransition(Math.max(0, now - previous_1) / 1000, true);
+                        previous_1 = now;
+                        _a.label = 4;
+                    case 4:
+                        draw();
+                        return [3 /*break*/, 1];
+                    case 5: return [3 /*break*/, 7];
+                    case 6:
+                        draw();
+                        _a.label = 7;
+                    case 7: return [2 /*return*/];
+                }
+            });
+        }); }, boot ? function (batch) { var _a; return (_a = _this.onPreload) === null || _a === void 0 ? void 0 : _a.call(_this, batch); } : undefined);
+        var off;
+        off = session.subscribe(function (state) {
+            if (state.phase === 'active' || state.phase === 'cancelled') {
+                for (var _i = 0, old_1 = old; _i < old_1.length; _i++) {
+                    var key = old_1[_i];
+                    if (!_this.Scenes.LayerIds.includes(key))
+                        session.releaseScene(key);
+                }
+                off === null || off === void 0 ? void 0 : off();
+            }
+        });
+        return request;
+    };
+    /** @internal */
+    Game.prototype.assertPrepared = function (id) {
+        if (!this.managed)
+            return;
+        if (this.allowCommit === id) {
+            this.allowCommit = undefined;
+            return;
+        }
+        if (this.IsLoading || this.Scenes.get(id).onPreload)
+            throw Error('Use Scenes.loadTo for managed scenes');
+    };
     /** Starts or restarts the game loop */
     Game.prototype.start = function () {
+        if (this.managed)
+            throw Error('Terminate the managed game before starting again');
+        this.startInternal();
+    };
+    Game.prototype.startInternal = function () {
         this._logger.info('Game is starting...');
         this._isPaused = true;
         this._isRunning = false;
@@ -4763,11 +6264,31 @@ var Game = /** @class */ (function () {
     };
     /** Call this to pause or unpause the game */
     Game.prototype.pause = function () {
+        if (this.IsLoading && !this._isRunning) {
+            this.launchPause = !this.launchPause;
+            return;
+        }
         this._isPaused = !this._isPaused;
         this._logger.info("Game is ".concat(this._isPaused ? 'paused' : 'unpaused', "."));
     };
     /** Terminate the game and stop the game loop */
     Game.prototype.terminate = function () {
+        var teardownError;
+        if (this.managed) {
+            var session = this.managed;
+            this.managed = undefined;
+            this.detached = false;
+            this._sounds.setLoading(false);
+            try {
+                this.Scenes.disposeLayers();
+            }
+            catch (error) {
+                teardownError = error;
+            }
+            finally {
+                session.dispose();
+            }
+        }
         this._logger.info('Game is terminating...');
         this.cleanupRunResources(true);
         var terminatedGeneration = this._loopGeneration;
@@ -4779,6 +6300,8 @@ var Game = /** @class */ (function () {
             var lifecycleReentered = this._loopGeneration !== terminatedGeneration || this._isRunning || !this._isPaused;
             this.cleanupRunResources(lifecycleReentered);
         }
+        if (teardownError)
+            throw teardownError;
         this._logger.info('Game is terminated!');
     };
     Game.prototype.cleanupRunResources = function (stopAudio) {
@@ -4791,9 +6314,11 @@ var Game = /** @class */ (function () {
         }
         this._pressedKeys.clear();
         this._input.clearAll();
+        this._uiGamepadButtons.clear();
         this._timers.clear();
         this._tweens.clear();
         this._scenes.deactivateVisualBehaviors();
+        this._scenes.clearClocks();
         if (stopAudio) {
             this._sounds.stopAll();
         }
@@ -4805,7 +6330,7 @@ var Game = /** @class */ (function () {
      */
     Game.prototype.step = function (deltaSeconds) {
         var _a;
-        if (this._isPaused) {
+        if (this._isPaused || this.IsLoading || this.detached) {
             return 0;
         }
         var runGeneration = this._loopGeneration;
@@ -4817,6 +6342,7 @@ var Game = /** @class */ (function () {
         while (this._accumulator >= fixedStep && steps < MAX_SUBSTEPS_PER_FRAME) {
             this._accumulator -= fixedStep;
             this._input.pollGamepads();
+            this.pollModalGamepad();
             this._input.update();
             this._timers.update(fixedStep);
             if (this.isStepInterrupted(runGeneration)) {
@@ -4859,14 +6385,30 @@ var Game = /** @class */ (function () {
             return steps;
         }
         this.onDraw(clampedDelta, perf);
-        if (this._viewport.Config.showPerfStats && this._viewport.Canvas) {
+        if ((this._viewport.ActiveRenderer !== 'external' || this._viewport.Config.present2D || this._viewport.NativeSurface) && this._viewport.Config.showPerfStats && this._viewport.Canvas) {
             this._viewport.drawText("FPS: ".concat(perf.fps, " (").concat(perf.frameCurrent, "/").concat(perf.frameMax, ")"), { x: 8, y: 8 }, { family: 'monospace', size: '12px', color: '#0f0' });
         }
-        if (this._viewport.Config.showFocusIndicator !== false && this._viewport.Canvas) {
+        if ((this._viewport.ActiveRenderer !== 'external' || this._viewport.Config.present2D || this._viewport.NativeSurface) && this._viewport.Config.showFocusIndicator !== false && this._viewport.Canvas) {
             this.drawFocusIndicator();
         }
         this._viewport.flush();
         return steps;
+    };
+    /** Advance one requested interval while paused, then remain paused. */
+    Game.prototype.stepOnce = function (deltaSeconds) {
+        if (this.IsLoading)
+            return 0;
+        if (!this._isRunning || !this._isPaused)
+            throw new Error('Single-step requires a running, paused game.');
+        var generation = this._loopGeneration;
+        this._isPaused = false;
+        try {
+            return this.step(deltaSeconds);
+        }
+        finally {
+            if (this._isRunning && this._loopGeneration === generation)
+                this._isPaused = true;
+        }
     };
     Object.defineProperty(Game.prototype, "IsFocused", {
         /** Whether the mounted `<canvas>` currently has keyboard focus. */
@@ -4906,6 +6448,48 @@ var Game = /** @class */ (function () {
         enumerable: false,
         configurable: true
     });
+    /** @internal Combine stacked scene capture with managed widget capture. */
+    Game.prototype.setSceneInputSuppressed = function (active) {
+        this._input.setSuppressed(active || this._ui.HasModal);
+        if (active) {
+            this._pressedKeys.clear();
+            this._ui.cancelPointer();
+        }
+    };
+    Game.prototype.pollModalGamepad = function () {
+        var _a, _b;
+        if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function')
+            return;
+        var current = new Set();
+        for (var _i = 0, _c = Array.from((_a = navigator.getGamepads()) !== null && _a !== void 0 ? _a : []); _i < _c.length; _i++) {
+            var pad = _c[_i];
+            if (!pad)
+                continue;
+            for (var button = 0; button < pad.buttons.length; button++) {
+                var id = "".concat(pad.index, ":").concat(button);
+                if (!((_b = pad.buttons[button]) === null || _b === void 0 ? void 0 : _b.pressed))
+                    continue;
+                current.add(id);
+                if (this._uiGamepadButtons.has(id))
+                    continue;
+                if (this._scenes.dispatchInput({ type: 'gamepad', button: button, index: pad.index })) {
+                    this._input.captureGamepadButton(button, pad.index);
+                    continue;
+                }
+                if (this._ui.HasModal && [0, 12, 13, 14, 15].includes(button)) {
+                    if (button === 12 || button === 13)
+                        this._ui.focusNext(button === 12);
+                    else
+                        this._ui.handleKeyDown(button === 0 ? 'Enter' : button === 14 ? 'ArrowLeft' : 'ArrowRight');
+                }
+            }
+        }
+        this._uiGamepadButtons.clear();
+        for (var _d = 0, _e = Array.from(current); _d < _e.length; _d++) {
+            var id = _e[_d];
+            this._uiGamepadButtons.add(id);
+        }
+    };
     Object.defineProperty(Game.prototype, "Timers", {
         /** Pause-aware simulation timer manager. */
         get: function () { return this._timers; },
@@ -4983,6 +6567,7 @@ var Game = /** @class */ (function () {
             }
             else if (pausedByVisibility && !document.hidden && _this._config.autoResumeOnFocus) {
                 pausedByVisibility = false;
+                _this._resetFrameTime = true;
                 _this._isPaused = false;
                 _this.Logger.info('Game resumed as tab returned to focus');
             }
@@ -5033,8 +6618,28 @@ var Game = /** @class */ (function () {
     };
     Game.prototype.bindCanvasEvents = function (canvas) {
         var _this = this;
+        var suppressNextClick = false;
+        // A closing press and its matching release belong to the same interaction.
+        var capturedKeys = new Map();
+        var capturedButtons = new Map();
+        var capturedTouches = new Map();
+        var uiTouchId = null;
+        this.clearCaptured = function () {
+            capturedKeys.clear();
+            capturedButtons.clear();
+            capturedTouches.clear();
+            uiTouchId = null;
+            suppressNextClick = false;
+        };
+        this._cleanupListeners.push(function () { _this.clearCaptured = undefined; });
         var onClick = function (e) {
+            if (_this.IsLoading)
+                return;
             e.preventDefault();
+            if (suppressNextClick || _this._scenes.HasModal) {
+                suppressNextClick = false;
+                return;
+            }
             var logical = _this._viewport.clientToLogical(e.clientX, e.clientY);
             if (_this._ui.handlePointerMove(logical.x, logical.y)) {
                 return;
@@ -5060,21 +6665,36 @@ var Game = /** @class */ (function () {
             _this._logger.debug('Canvas lost focus');
             _this._pressedKeys.clear();
             _this._input.clearAll();
+            capturedKeys.clear();
+            capturedButtons.clear();
+            capturedTouches.clear();
             _this._ui.setFocus(null);
             _this._state.isPlaying = false;
         };
         var onMouseMove = function (e) {
+            if (_this.IsLoading)
+                return;
             var logical = _this._viewport.clientToLogical(e.clientX, e.clientY);
-            _this._ui.handlePointerMove(logical.x, logical.y);
+            if (!_this._scenes.dispatchInput(e))
+                _this._ui.handlePointerMove(logical.x, logical.y);
         };
         var onMouseDown = function (e) {
+            if (_this.IsLoading)
+                return;
             e.preventDefault();
+            suppressNextClick = _this._ui.HasModal;
             if (typeof canvas.focus === 'function') {
                 canvas.focus();
             }
             _this._isFocused = true;
             void _this._sounds.unlock();
             var ev = _this.generateCanvasMouseEvent(e);
+            var owner = _this._scenes.InputRevision;
+            if (_this._scenes.dispatchInput(e)) {
+                capturedButtons.set(e.button, owner);
+                suppressNextClick = true;
+                return;
+            }
             if (_this._ui.handlePointerDown(ev.x, ev.y)) {
                 return;
             }
@@ -5085,9 +6705,18 @@ var Game = /** @class */ (function () {
             }
         };
         var onMouseUp = function (e) {
+            if (_this.IsLoading)
+                return;
             e.preventDefault();
+            suppressNextClick || (suppressNextClick = _this._ui.HasModal);
             var ev = _this.generateCanvasMouseEvent(e);
             _this._input.setMouseButtonState(ev.button, false);
+            var owner = capturedButtons.get(e.button);
+            capturedButtons.delete(e.button);
+            if (owner !== undefined && owner !== _this._scenes.InputRevision)
+                return;
+            if (_this._scenes.dispatchInput(e) || owner !== undefined)
+                return;
             if (_this._ui.handlePointerUp(ev.x, ev.y)) {
                 return;
             }
@@ -5097,7 +6726,30 @@ var Game = /** @class */ (function () {
             }
         };
         var onKeyDown = function (e) {
+            if (_this.IsLoading)
+                return;
             void _this._sounds.unlock();
+            var keyId = e.code || e.key;
+            if (capturedKeys.has(keyId) && e.repeat) {
+                e.preventDefault();
+                return;
+            }
+            if (_this._scenes.HasModal)
+                _this._input.setKeyState(e.key, true);
+            var owner = _this._scenes.InputRevision;
+            if (_this._scenes.dispatchInput(e)) {
+                capturedKeys.set(keyId, owner);
+                e.preventDefault();
+                return;
+            }
+            if (_this._ui.HasModal) {
+                _this._input.setKeyState(e.key, true);
+                if (_this._ui.handleKeyDown(e.key, e.shiftKey) && e.key === 'Tab')
+                    e.preventDefault();
+                return;
+            }
+            if (_this._input.isKeyBlocked(e.key))
+                return;
             _this._pressedKeys.add(e.key);
             if (_this._ui.handleKeyDown(e.key, e.shiftKey)) {
                 if (e.key === 'Tab')
@@ -5110,6 +6762,8 @@ var Game = /** @class */ (function () {
             }
         };
         var onKeyUp = function (e) {
+            if (_this.IsLoading)
+                return;
             _this._pressedKeys.delete(e.key);
             _this._input.setKeyState(e.key, false);
             if (e.key.length === 1) {
@@ -5120,11 +6774,18 @@ var Game = /** @class */ (function () {
                 _this._input.setKeyState(lower, false);
                 _this._input.setKeyState(upper, false);
             }
-            if (_this.onKeyUp) {
+            var owner = capturedKeys.get(e.code || e.key);
+            var captured = capturedKeys.delete(e.code || e.key);
+            if (captured && owner !== _this._scenes.InputRevision)
+                return;
+            if (!_this._scenes.dispatchInput(e) && !captured && !_this._ui.HasModal && _this.onKeyUp) {
                 _this.onKeyUp(_this.generateKeyEvent(e));
             }
         };
         var onWindowKeyUp = function (e) {
+            if (_this.IsLoading)
+                return;
+            capturedKeys.delete(e.code || e.key);
             _this._pressedKeys.delete(e.key);
             _this._input.setKeyState(e.key, false);
             if (e.key.length === 1) {
@@ -5141,35 +6802,73 @@ var Game = /** @class */ (function () {
             canvas.style.touchAction = 'none';
         }
         var onTouchStart = function (e) {
+            if (_this.IsLoading)
+                return;
+            var owner = _this._scenes.InputRevision;
+            if (_this._scenes.dispatchInput(e)) {
+                for (var i = 0; i < e.changedTouches.length; ++i)
+                    capturedTouches.set(e.changedTouches[i].identifier, owner);
+                e.preventDefault();
+                return;
+            }
             e.preventDefault();
             void _this._sounds.unlock();
             for (var i = 0; i < e.changedTouches.length; i += 1) {
                 var t = e.changedTouches[i];
                 var logical = _this._viewport.clientToLogical(t.clientX, t.clientY);
-                if (i === 0 && _this._ui.handlePointerDown(logical.x, logical.y)) {
+                if (uiTouchId === null && _this._ui.handlePointerDown(logical.x, logical.y)) {
+                    uiTouchId = t.identifier;
+                    if (_this._ui.HasModal)
+                        _this._input.setTouchPoint(t.identifier, logical.x, logical.y, true);
                     continue;
                 }
                 _this._input.setTouchPoint(t.identifier, logical.x, logical.y, true);
             }
         };
+        var changedOwner = function (e) {
+            for (var i = 0; i < e.changedTouches.length; ++i) {
+                var owner = capturedTouches.get(e.changedTouches[i].identifier);
+                if (owner !== undefined && owner !== _this._scenes.InputRevision)
+                    return true;
+            }
+            return false;
+        };
         var onTouchMove = function (e) {
+            if (_this.IsLoading)
+                return;
+            if (changedOwner(e) || _this._scenes.dispatchInput(e)) {
+                e.preventDefault();
+                return;
+            }
             e.preventDefault();
             for (var i = 0; i < e.changedTouches.length; i += 1) {
                 var t = e.changedTouches[i];
                 var logical = _this._viewport.clientToLogical(t.clientX, t.clientY);
-                if (i === 0)
+                if (capturedTouches.has(t.identifier))
+                    continue;
+                if (t.identifier === uiTouchId)
                     _this._ui.handlePointerMove(logical.x, logical.y);
-                _this._input.setTouchPoint(t.identifier, logical.x, logical.y, true);
+                else
+                    _this._input.setTouchPoint(t.identifier, logical.x, logical.y, true);
             }
         };
         var onTouchEnd = function (e) {
+            if (_this.IsLoading)
+                return;
+            var captured = changedOwner(e) || _this._scenes.dispatchInput(e);
             e.preventDefault();
             for (var i = 0; i < e.changedTouches.length; i += 1) {
                 var t = e.changedTouches[i];
                 var logical = _this._viewport.clientToLogical(t.clientX, t.clientY);
+                capturedTouches.delete(t.identifier);
                 _this._input.setTouchPoint(t.identifier, logical.x, logical.y, false);
-                if (i === 0)
-                    _this._ui.handlePointerUp(logical.x, logical.y);
+                if (t.identifier === uiTouchId) {
+                    uiTouchId = null;
+                    if (captured || e.type === 'touchcancel')
+                        _this._ui.cancelPointer();
+                    else
+                        _this._ui.handlePointerUp(logical.x, logical.y);
+                }
             }
         };
         canvas.addEventListener('click', onClick);
@@ -5270,7 +6969,8 @@ var Game = /** @class */ (function () {
             }
             _this._rafId = null;
             _this._timeoutId = null;
-            var deltaSeconds = (now - previousTimestamp) / 1000;
+            var deltaSeconds = _this._resetFrameTime ? 0 : (now - previousTimestamp) / 1000;
+            _this._resetFrameTime = false;
             previousTimestamp = now;
             _this.step(deltaSeconds);
             if (!_this._isRunning || generation !== _this._loopGeneration) {
@@ -5291,7 +6991,7 @@ var Game = /** @class */ (function () {
         }
     };
     Game.prototype.isStepInterrupted = function (generation) {
-        return this._isPaused || !this._isRunning || generation !== this._loopGeneration;
+        return this.IsLoading || this._isPaused || !this._isRunning || generation !== this._loopGeneration;
     };
     /** Optional hook invoked when the canvas is clicked. */
     Game.prototype.onMouseClick = function (e) { };
@@ -6134,6 +7834,18 @@ var Lighting2D = /** @class */ (function () {
         var _a, _b, _c, _d;
         var width = (_a = viewport.Config.width) !== null && _a !== void 0 ? _a : 360;
         var height = (_b = viewport.Config.height) !== null && _b !== void 0 ? _b : 270;
+        if (viewport.NativeSurface) {
+            var lights = Array.from(this._lights.values())
+                .filter(function (light) { return light.enabled !== false && light.radius > 0; })
+                .map(function (light) {
+                var _a, _b;
+                var _c = camera ? camera.worldToScreen(light) : light, x = _c.x, y = _c.y;
+                return { x: x, y: y, radius: light.radius * ((_a = camera === null || camera === void 0 ? void 0 : camera.zoom) !== null && _a !== void 0 ? _a : 1),
+                    intensity: Math.min(1, Math.max(0, (_b = light.intensity) !== null && _b !== void 0 ? _b : 1)), color: light.color || '#000000' };
+            });
+            viewport.NativeSurface.lighting(this.ambientColor, this.ambientAlpha, lights);
+            return;
+        }
         var ctx = viewport.Canvas2DContext;
         if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
             if (!this._lightmap) {
@@ -7103,6 +8815,9 @@ var Scene = /** @class */ (function () {
      * @param config - Scene identifier, `depthSort` option, and metadata.
      */
     function Scene(logger, config) {
+        /** Local clocks advance only while this layer runs. */
+        this.Timers = new TimerManager();
+        this.Tweens = new TweenManager();
         this._map = null;
         this._camera = null;
         this._objectDefinitions = new Map();
@@ -7115,6 +8830,18 @@ var Scene = /** @class */ (function () {
         this._config = __assign({ depthSort: false }, config);
         this._elements = new GameElementManager(logger);
     }
+    Object.defineProperty(Scene.prototype, "Loading", {
+        get: function () { return this.loadingState; },
+        enumerable: false,
+        configurable: true
+    });
+    /** @internal */
+    Scene.prototype.setLoading = function (state) { this.loadingState = state; };
+    /** @internal Release callbacks when leaving this scene. */
+    Scene.prototype.clearClocks = function () {
+        this.Timers.clear();
+        this.Tweens.clear();
+    };
     Object.defineProperty(Scene.prototype, "Id", {
         /** Unique scene identifier. */
         get: function () {
@@ -7891,7 +9618,7 @@ var TileMap = /** @class */ (function () {
             }
             var prevAlpha = ctx.globalAlpha;
             ctx.globalAlpha = (_a = layer.alpha) !== null && _a !== void 0 ? _a : 1;
-            if (this._config.orientation === 'orthogonal' && typeof document !== 'undefined') {
+            if (!viewport.NativeSurface && this._config.orientation === 'orthogonal' && typeof document !== 'undefined') {
                 this.drawOrthogonalChunked(ctx, layer, sprites, camera);
             }
             else {
@@ -8272,6 +9999,230 @@ var ManagedTileMap = /** @class */ (function () {
     return ManagedTileMap;
 }());
 
+var modalHosts = new WeakMap();
+function setHostModal(host, root, active) {
+    var state = modalHosts.get(host);
+    if (!state) {
+        state = { roots: [], original: new Map() };
+        modalHosts.set(host, state);
+    }
+    if (active)
+        state.roots.push(root);
+    else
+        state.roots = state.roots.filter(function (value) { return value !== root; });
+    for (var _i = 0, _a = Array.from(host.children); _i < _a.length; _i++) {
+        var child = _a[_i];
+        if (!state.original.has(child))
+            state.original.set(child, child.inert);
+        child.inert = state.roots.length ? child !== state.roots[state.roots.length - 1] : state.original.get(child);
+    }
+    if (!state.roots.length)
+        modalHosts.delete(host);
+}
+/** Connects a mounted managed layout to native browser controls for assistive technology. */
+function mountManagedUIAccessibility(game, layout, mounted, host) {
+    var _a, _b;
+    var document = host.ownerDocument;
+    var root = document.createElement('section');
+    root.setAttribute('aria-label', layout.id);
+    if (layout.modal) {
+        root.setAttribute('role', 'dialog');
+        root.setAttribute('aria-modal', 'true');
+    }
+    var elements = new Map();
+    var previouslyFocused = document.activeElement instanceof ((_b = (_a = document.defaultView) === null || _a === void 0 ? void 0 : _a.HTMLElement) !== null && _b !== void 0 ? _b : HTMLElement) ? document.activeElement : null;
+    var childIds = new Set(layout.nodes.filter(function (item) { return item.type === 'scroll'; }).flatMap(function (item) { var _a; return (_a = item.children) !== null && _a !== void 0 ? _a : []; }));
+    var make = function (id) {
+        var _a;
+        var item = layout.nodes.find(function (value) { return value.id === id; });
+        var node = mounted.nodes.get(id);
+        var element;
+        if (node instanceof UIButton) {
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.addEventListener('click', function () { var _a; if (node.enabled && node.visible)
+                (_a = node.onClick) === null || _a === void 0 ? void 0 : _a.call(node); });
+            element = button;
+        }
+        else if (node instanceof UICheckbox) {
+            var input_1 = document.createElement('input');
+            input_1.type = 'checkbox';
+            input_1.addEventListener('change', function () { if (node.enabled && node.visible && input_1.checked !== node.checked)
+                node.onClick(); });
+            element = input_1;
+        }
+        else if (node instanceof UISlider) {
+            var input_2 = document.createElement('input');
+            input_2.type = 'range';
+            input_2.addEventListener('input', function () { if (node.enabled && node.visible)
+                node.Value = Number(input_2.value); });
+            element = input_2;
+        }
+        else if (node instanceof UITextInput) {
+            var input_3 = document.createElement('input');
+            input_3.type = 'text';
+            input_3.addEventListener('input', function () { var _a; if (node.enabled && node.visible && node.value !== input_3.value) {
+                node.value = input_3.value.slice(0, node.maxLength);
+                (_a = node.onChange) === null || _a === void 0 ? void 0 : _a.call(node, node.value);
+            } });
+            element = input_3;
+        }
+        else if (node instanceof UIProgressBar)
+            element = document.createElement('progress');
+        else if (node instanceof UIDialogBox) {
+            var dialog_1 = document.createElement('div');
+            dialog_1.setAttribute('role', 'group');
+            var text = document.createElement('p');
+            text.dataset.dialogText = 'true';
+            dialog_1.append(text);
+            var advance = document.createElement('button');
+            advance.type = 'button';
+            advance.textContent = 'Continue';
+            advance.addEventListener('click', function () { if (node.visible && node.enabled)
+                node.skipOrAdvance(); });
+            dialog_1.append(advance);
+            node.choices.forEach(function (choice, index) { var button = document.createElement('button'); button.type = 'button'; button.textContent = choice.label; button.addEventListener('click', function () { if (node.visible && node.enabled)
+                node.selectChoice(index); }); dialog_1.append(button); });
+            element = dialog_1;
+        }
+        else if (node instanceof UILabel)
+            element = document.createElement('p');
+        else {
+            element = document.createElement('div');
+            if (node instanceof UIScrollView) {
+                element.setAttribute('role', 'region');
+                element.tabIndex = 0;
+                for (var _i = 0, _b = (_a = item.children) !== null && _a !== void 0 ? _a : []; _i < _b.length; _i++) {
+                    var child = _b[_i];
+                    element.append(make(child));
+                }
+            }
+        }
+        elements.set(id, element);
+        element.dataset.maverickNode = id;
+        if (item.focusOrder !== undefined && (node instanceof UIButton || node instanceof UICheckbox || node instanceof UISlider || node instanceof UITextInput || node instanceof UIScrollView))
+            element.tabIndex = item.focusOrder + 1;
+        element.addEventListener('focus', function () { return game.UI.setFocus(node); });
+        return element;
+    };
+    for (var _i = 0, _c = layout.nodes; _i < _c.length; _i++) {
+        var item = _c[_i];
+        if (!childIds.has(item.id))
+            root.append(make(item.id));
+    }
+    host.append(root);
+    if (layout.modal)
+        setHostModal(host, root, true);
+    else if (modalHosts.has(host)) {
+        modalHosts.get(host).original.set(root, root.inert);
+        root.inert = true;
+    }
+    var trapFocus = function (event) {
+        if (!layout.modal || event.key !== 'Tab')
+            return;
+        var candidates = Array.from(root.querySelectorAll('button:not([disabled]),input:not([disabled]),[tabindex]')).filter(function (element) { return element.tabIndex >= 0 && !element.hidden && !element.closest('[hidden]'); });
+        candidates.sort(function (a, b) { return (a.tabIndex > 0 ? a.tabIndex : Number.MAX_SAFE_INTEGER) - (b.tabIndex > 0 ? b.tabIndex : Number.MAX_SAFE_INTEGER); });
+        if (!candidates.length) {
+            event.preventDefault();
+            return;
+        }
+        var index = candidates.indexOf(document.activeElement);
+        var next = index < 0 ? (event.shiftKey ? candidates.length - 1 : 0) : (index + (event.shiftKey ? -1 : 1) + candidates.length) % candidates.length;
+        event.preventDefault();
+        candidates[next].focus();
+    };
+    root.addEventListener('keydown', trapFocus);
+    var disposed = false;
+    var sync = function () {
+        if (disposed)
+            return;
+        var _loop_1 = function (item) {
+            var node = mounted.nodes.get(item.id), element = elements.get(item.id);
+            element.hidden = !node.visible;
+            var name_1 = node.ariaLabel || (node instanceof UIButton || node instanceof UICheckbox ? node.label : node instanceof UILabel ? node.text : '') || item.text || item.id;
+            element.setAttribute('aria-label', name_1);
+            if (node instanceof UIButton || node instanceof UICheckbox || node instanceof UISlider || node instanceof UITextInput)
+                element.disabled = !node.enabled;
+            if (node instanceof UIButton)
+                element.textContent = node.label;
+            else if (node instanceof UILabel)
+                element.textContent = node.text;
+            else if (node instanceof UICheckbox)
+                element.checked = node.checked;
+            else if (node instanceof UISlider) {
+                var input = element;
+                input.min = String(node.min);
+                input.max = String(node.max);
+                input.step = node.step ? String(node.step) : 'any';
+                input.value = String(node.Value);
+            }
+            else if (node instanceof UITextInput) {
+                var input = element;
+                input.maxLength = node.maxLength;
+                input.placeholder = node.placeholder;
+                if (input.value !== node.value)
+                    input.value = node.value;
+            }
+            else if (node instanceof UIProgressBar) {
+                var progress = element;
+                progress.max = 1;
+                progress.value = node.Value;
+            }
+            else if (node instanceof UIDialogBox) {
+                var text = element.querySelector('[data-dialog-text]');
+                if (text)
+                    text.textContent = [node.speaker, node.VisibleText].filter(Boolean).join(': ');
+                var buttons = element.querySelectorAll('button');
+                var _loop_2 = function () {
+                    var index = buttons.length - 1, button = document.createElement('button');
+                    button.type = 'button';
+                    button.addEventListener('click', function () { if (node.visible && node.enabled)
+                        node.selectChoice(index); });
+                    element.append(button);
+                    buttons = element.querySelectorAll('button');
+                };
+                while (buttons.length < node.choices.length + 1) {
+                    _loop_2();
+                }
+                buttons.forEach(function (button, index) { button.disabled = !node.enabled || (index > 0 && node.IsTyping); if (index === 0)
+                    button.hidden = !node.IsTyping && node.choices.length > 0;
+                else {
+                    button.hidden = index > node.choices.length;
+                    if (node.choices[index - 1])
+                        button.textContent = node.choices[index - 1].label;
+                } });
+            }
+        };
+        for (var _i = 0, _a = layout.nodes; _i < _a.length; _i++) {
+            var item = _a[_i];
+            _loop_1(item);
+        }
+        if (root.contains(document.activeElement)) {
+            var focused = layout.nodes.find(function (item) { var _a; return (_a = mounted.nodes.get(item.id)) === null || _a === void 0 ? void 0 : _a.isFocused; });
+            var element = focused && elements.get(focused.id);
+            if (element && element !== document.activeElement && element.tabIndex >= 0 && !element.hidden)
+                element.focus();
+        }
+    };
+    var dispose = function () { if (!disposed) {
+        disposed = true;
+        root.removeEventListener('keydown', trapFocus);
+        root.remove();
+        if (layout.modal)
+            setHostModal(host, root, false);
+        if (layout.modal && (previouslyFocused === null || previouslyFocused === void 0 ? void 0 : previouslyFocused.isConnected) && !previouslyFocused.closest('[inert]'))
+            previouslyFocused.focus();
+    } };
+    try {
+        sync();
+    }
+    catch (error) {
+        dispose();
+        throw error;
+    }
+    return { sync: sync, dispose: dispose };
+}
+
 var idPattern = /^[a-z][a-z0-9-]*$/;
 var keyPattern = /^[a-z][a-z0-9.-]*$/;
 var widgetTypes = new Set(['panel', 'label', 'button', 'progress', 'slider', 'checkbox', 'text-input', 'scroll', 'dialog']);
@@ -8285,6 +10236,8 @@ function validateManagedUILayout(value) {
     }
     if (data.referenceSize !== undefined && (!data.referenceSize || ![data.referenceSize.width, data.referenceSize.height].every(Number.isFinite) || data.referenceSize.width <= 0 || data.referenceSize.height <= 0))
         throw new Error("ui:".concat(data.id, ": invalid referenceSize"));
+    if (data.modal !== undefined && typeof data.modal !== 'boolean')
+        throw new Error("ui:".concat(data.id, ": invalid modal flag"));
     var ids = new Set();
     for (var _i = 0, _c = data.nodes; _i < _c.length; _i++) {
         var node = _c[_i];
@@ -8512,8 +10465,8 @@ function mountManagedUI(game, source, bindings) {
         if (item.type === 'scroll') {
             var scroll_1 = nodes.get(item.id);
             var children_2 = item.children.map(function (id) { return nodes.get(id); });
-            for (var _s = 0, children_1 = children_2; _s < children_1.length; _s++) {
-                var child = children_1[_s];
+            for (var _u = 0, children_1 = children_2; _u < children_1.length; _u++) {
+                var child = children_1[_u];
                 scroll_1.addChild(child);
             }
             var down_1 = null, lastY_1 = 0, moved_1 = false, selected_1 = -1;
@@ -8588,21 +10541,82 @@ function mountManagedUI(game, source, bindings) {
         }
         throw error;
     }
+    var closeModal = layout.modal ? game.UI.pushModal(added.map(function (id) { return game.UI.get(id); })) : undefined;
+    var accessibility;
+    try {
+        if (bindings.accessibilityHost)
+            accessibility = mountManagedUIAccessibility(game, layout, { nodes: nodes }, bindings.accessibilityHost);
+    }
+    catch (error) {
+        closeModal === null || closeModal === void 0 ? void 0 : closeModal();
+        for (var _s = 0, _t = added.reverse(); _s < _t.length; _s++) {
+            var id = _t[_s];
+            game.UI.remove(id);
+        }
+        throw error;
+    }
     var disposed = false;
-    return { nodes: nodes, update: function (dt) { for (var _i = 0, _a = Array.from(nodes.values()); _i < _a.length; _i++) {
+    var prepareReflow = function (target) {
+        var next = resolveValidatedBounds(layout, target);
+        return function () {
+            for (var _i = 0, _a = Array.from(nodes); _i < _a.length; _i++) {
+                var _b = _a[_i], id = _b[0], node = _b[1];
+                node.bounds = next.get(id);
+            }
+            for (var _c = 0, _d = Array.from(nodes.values()); _c < _d.length; _c++) {
+                var node = _d[_c];
+                if (node instanceof UIScrollView)
+                    node.scrollTo(node.ScrollY);
+            }
+            accessibility === null || accessibility === void 0 ? void 0 : accessibility.sync();
+        };
+    };
+    var unsubscribeResize = game.Viewport.onResize(prepareReflow);
+    return { nodes: nodes, reflow: function (target) {
+            if (disposed)
+                throw new Error("ui:".concat(layout.id, ": cannot reflow a disposed layout"));
+            prepareReflow(target)();
+        }, update: function (dt) { for (var _i = 0, _a = Array.from(nodes.values()); _i < _a.length; _i++) {
             var node = _a[_i];
             if (node instanceof UIDialogBox)
                 node.update(dt);
-        } }, dispose: function () {
+        } accessibility === null || accessibility === void 0 ? void 0 : accessibility.sync(); }, dispose: function () {
             if (disposed)
                 return;
             disposed = true;
+            unsubscribeResize();
+            accessibility === null || accessibility === void 0 ? void 0 : accessibility.dispose();
+            closeModal === null || closeModal === void 0 ? void 0 : closeModal();
             for (var _i = 0, _a = Array.from(nodes); _i < _a.length; _i++) {
                 var _b = _a[_i], id = _b[0], node = _b[1];
                 if (!childIds.has(id) && game.UI.has(node.id) && game.UI.get(node.id) === node)
                     game.UI.remove(node.id);
             }
         } };
+}
+
+function validateManagedLighting(value) {
+    var data = value;
+    if (!data || typeof data !== 'object' || data.format !== 'maverick-lighting-v1' || !/^#[0-9a-f]{6}$/i.test(data.ambientColor) || !Number.isFinite(data.ambientAlpha) || data.ambientAlpha < 0 || data.ambientAlpha > 1 || !Array.isArray(data.lights) || data.lights.length > 64)
+        throw new Error('Invalid scene lighting.');
+    var ids = new Set();
+    for (var _i = 0, _a = data.lights; _i < _a.length; _i++) {
+        var light = _a[_i];
+        if (!light || !/^[a-z][a-z0-9-]*$/.test(light.id) || ids.has(light.id) || !Number.isFinite(light.x) || !Number.isFinite(light.y) || !Number.isFinite(light.radius) || light.radius <= 0 || (light.color !== undefined && !/^#[0-9a-f]{6}$/i.test(light.color)) || (light.intensity !== undefined && (!Number.isFinite(light.intensity) || light.intensity < 0 || light.intensity > 1)) || (light.enabled !== undefined && typeof light.enabled !== 'boolean'))
+            throw new Error("Invalid scene light ".concat(String(light === null || light === void 0 ? void 0 : light.id), "."));
+        ids.add(light.id);
+    }
+    return data;
+}
+/** Creates a lighting renderer without retaining mutable authored data. */
+function createManagedLighting(value) {
+    var data = validateManagedLighting(value);
+    var lighting = new Lighting2D({ ambientColor: data.ambientColor, ambientAlpha: data.ambientAlpha });
+    for (var _i = 0, _a = data.lights; _i < _a.length; _i++) {
+        var light = _a[_i];
+        lighting.addLight(__assign({}, light));
+    }
+    return lighting;
 }
 
 var ID = /^[a-z][a-z0-9-]*$/;
@@ -9325,7 +11339,7 @@ var ManagedVisualScene = /** @class */ (function (_super) {
                     _loop_2(choice);
                 }
             }
-            this.mountedUi = mountManagedUI(this.game, this.layout, { commands: commands });
+            this.mountedUi = mountManagedUI(this.game, this.layout, { commands: commands, accessibilityHost: this.game.Config.accessibilityHost });
         }
         catch (error) {
             _super.prototype.deactivateVisualBehaviors.call(this);
@@ -9395,7 +11409,10 @@ function createVisualSceneHost(game, scene, playSound, frameSheets, saves, owner
         },
         moveGridObject: function (name, dc, dr) { return scene.tryMoveGridObject(resolve(name), dc, dr); },
         interactGrid: function (actor, target) { return scene.canInteractGrid(resolve(actor), resolve(target)); },
-        switchScene: function (id) { game.Scenes.switchTo(id, game); },
+        switchScene: function (id) { if (game.Loading)
+            game.Scenes.loadTo(id, game);
+        else
+            game.Scenes.switchTo(id, game); },
         playSound: playSound !== null && playSound !== void 0 ? playSound : (function (id) { void game.Sounds.play(id).catch(function (error) { return game.Logger.warn("Visual sound ".concat(id, ": ").concat(String(error))); }); }),
         setSprite: function (name, frame) {
             var element = scene.Elements.get(resolve(name));
@@ -9443,5 +11460,5 @@ function createVisualSceneHost(game, scene, playSound, frameSheets, saves, owner
     };
 }
 
-export { AnimationPlayer, AnimationTimeline, AssetManifestLoader, Blackboard, Camera2D, CollisionBox, CollisionSets, CollisionSystem, DialogRunner, Easing, FrameAnimationController, Game, GameElement, GameElementManager, GameFontManager, GameLog, GameLogLevels, GameMouseButtons, GameViewport, GridPathfinder, InputManager, KinematicBody, Lighting2D, LocalizationManager, ManagedTileMap, ManagedVisualElement, ManagedVisualScene, ObjectPool, ParallaxLayer, ParticleEmitter, PrefabRegistry, SCENE_SCHEMA_VERSION, SaveManager, Scene, SceneManager, SceneSerializer, Signal, SoundChannel, SoundMixer, SpatialHash, SpriteManager, StateMachine, TileMap, TimerManager, TweenManager, UIButton, UICheckbox, UIDialogBox, UILabel, UIManager, UINode, UIPanel, UIProgressBar, UIScrollView, UISlider, UIStack, UITextInput, VersionChecker, VisualBehaviorRunner, WebGL2Renderer, appendCacheBust, boxesOverlap, createVisualSceneHost, drawNineSlice, frameRegionToWorld, frameRegionToWorldAt, frameRegionsOverlap, generateConfig, isoToWorld, mountManagedUI, parseCssColorRgba, resolveManagedUIBounds, validateManagedUILayout, validateVisualBehavior, worldToIso };
+export { AnimationPlayer, AnimationTimeline, AssetManifestLoader, Blackboard, Camera2D, CollisionBox, CollisionSets, CollisionSystem, DialogRunner, Easing, FrameAnimationController, Game, GameElement, GameElementManager, GameFontManager, GameLog, GameLogLevels, GameMouseButtons, GameViewport, GridPathfinder, InputManager, KinematicBody, Lighting2D, LoadingBatch, LoadingError, LoadingSession, LocalizationManager, ManagedTileMap, ManagedVisualElement, ManagedVisualScene, ObjectPool, ParallaxLayer, ParticleEmitter, PrefabRegistry, SCENE_SCHEMA_VERSION, SaveManager, Scene, SceneManager, SceneSerializer, Signal, SoundChannel, SoundMixer, SpatialHash, SpriteManager, StateMachine, TileMap, TimerManager, TweenManager, UIButton, UICheckbox, UIDialogBox, UILabel, UIManager, UINode, UIPanel, UIProgressBar, UIScrollView, UISlider, UIStack, UITextInput, VersionChecker, VisualBehaviorRunner, WebGL2Renderer, appendCacheBust, boxesOverlap, createManagedLighting, createVisualSceneHost, drawNineSlice, frameRegionToWorld, frameRegionToWorldAt, frameRegionsOverlap, generateConfig, isoToWorld, mountManagedUI, mountManagedUIAccessibility, parseCssColorRgba, resolveManagedUIBounds, validateManagedLighting, validateManagedUILayout, validateVisualBehavior, worldToIso };
 //# sourceMappingURL=index.js.map

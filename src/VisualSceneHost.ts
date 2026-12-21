@@ -38,7 +38,7 @@ export function createVisualSceneHost(
     },
     moveGridObject(name, dc, dr) { return scene.tryMoveGridObject(resolve(name), dc, dr); },
     interactGrid(actor, target) { return scene.canInteractGrid(resolve(actor), resolve(target)); },
-    switchScene(id) { game.Scenes.switchTo(id, game); },
+    switchScene(id) { if (game.Loading) game.Scenes.loadTo(id, game); else game.Scenes.switchTo(id, game); },
     playSound: playSound ?? (id => { void game.Sounds.play(id).catch(error => game.Logger.warn(`Visual sound ${id}: ${String(error)}`)); }),
     setSprite(name, frame) {
       const element = scene.Elements.get(resolve(name));

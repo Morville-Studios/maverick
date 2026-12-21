@@ -37,3 +37,9 @@ node examples/office3d/browser.test.mjs
 ```
 
 The browser check uses Edge on Windows by default. Set `EDGE` to another Chromium executable or `MAVERICK_ROOT` to the checkout when running it from a copied example. `OFFICE_SCREENSHOT` optionally chooses where to write the captured image.
+
+## Startup
+
+The HTML shell shows the Maverick mark during module loading. LoadingSession prepares Rowan and Amara concurrently, verifies animation clips and submits the first room frame under the cover. Controls and simulation start after the assets are ready and the five-second intro is complete. Retry keeps already prepared characters. The flat test scene skips both GLBs. Closing the demo releases the assets and viewport.
+
+The Office export in examples/spatial/build.mjs combines the pinned engine and renderer with Maverick's new loading and preparation source modules. Regenerate with the spatial export audit and portal sync whenever either module changes. The browser test injects a single Amara failure, clicks Retry and verifies that only Amara was requested twice before checking movement and the UI.

@@ -6,6 +6,10 @@
 
 It renders to an HTML `<canvas>` using an object-oriented `Game` and `GameElement` model without any UI framework dependency. The [feature inventory](docs/FEATURES.md) separates working behavior from partial APIs and planned capabilities.
 
+## Managed loading
+
+[Game and scene loading](docs/tutorial/19-loading.html) covers the five-second intro, shared and scene assets, project branding and recovery. The [IDE](tools/editor/README.md) supports quick play and full launch. This feature requires a build containing MAV-117. The original npm version 0.8.2 retains synchronous startup.
+
 ## Current capabilities (`v0.8.2`)
 
 - **Core Runtime & Loop:** Subclass `Game`, mount to any `<canvas>` or container via `game.mount(...)`, and step deterministically with `game.step(dt)` or `requestAnimationFrame`.

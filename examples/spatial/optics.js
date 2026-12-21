@@ -1,0 +1,206 @@
+import {studio} from './lighting.js'
+import {kelvin} from './finishing.js'
+import * as T from 'three'
+import {RectAreaLightUniformsLib} from 'three/addons/lights/RectAreaLightUniformsLib.js'
+
+// All color operations happen in linear light before the final display conversion.
+const fragmentShader=`
+varying vec2 uv0;
+uniform sampler2D image,depth;
+uniform vec2 clip,pixel;
+uniform float exposure,temperature,tint,contrast,saturation,focus,blur,bloom,contacts,vignette,grain,fog,rolloff,seed,outline;
+uniform vec3 cameraWorld;
+#include <packing>
+precision highp sampler3D;
+uniform sampler3D cubeGrade;
+uniform sampler2D shadowDepth;
+uniform vec3 lutLo,lutHi,lightPos,lightDir,lightTint;
+uniform float lutSize,lutMix,distortion,squeeze,halation,volume,cone,useShadow;
+uniform mat4 toWorld,worldToShadow;
+vec3 scatter(vec2 coord,float z){
+  vec4 ray=toWorld*vec4(coord*2.-1.,1.,1.);
+  vec3 path=ray.xyz-cameraWorld*ray.w;
+  float lengthRay=min(z,40.)*length(path);
+  vec3 stepRay=normalize(path)*lengthRay/24.;
+  vec3 p=cameraWorld+stepRay*.5;
+  float acc=0.;
+  for(int j=0;j<24;j++){
+    vec3 delta=p-lightPos;
+    float beam=smoothstep(cone,min(1.,cone+.12),dot(normalize(delta),lightDir));
+    if(useShadow>.5){
+      vec4 proj=worldToShadow*vec4(p,1.);
+      vec3 q=proj.xyz/proj.w;
+      if(q.z>unpackRGBAToDepth(texture2D(shadowDepth,q.xy))+.0005)beam=0.;
+    }
+    float d=(float(j)+.5)*lengthRay/24.;
+    acc+=beam*exp(-volume*d)/max(.1,dot(delta,delta));
+    p+=stepRay;
+  }
+  return lightTint*acc*volume*lengthRay/24.;
+}
+float metres(vec2 uv){
+ float d=texture2D(depth,uv).r;
+ return clip.x*clip.y/(clip.y-d*(clip.y-clip.x));
+}
+void main(){
+ vec2 offset=uv0-.5;
+ vec2 coord=.5+offset*(1.+distortion*dot(offset,offset));
+ if(any(lessThan(coord,vec2(0.)))||any(greaterThan(coord,vec2(1.)))){gl_FragColor=vec4(0.);return;}
+ vec4 source=texture2D(image,coord);
+ float z=metres(coord);
+ float radius=clamp(blur*abs(1.0-focus/z),0.0,15.0);
+ vec3 color=source.rgb,light=vec3(0.);
+ float occ=0.,weight=1.,edge=0.;
+ if(radius>.25||bloom>0.||contacts>0.||outline>0.||halation>0.){
+   for(int i=0;i<16;i++){
+     float n=float(i)+.5;
+     vec2 dir=vec2(cos(n*2.4),sin(n*2.4))*sqrt(n/16.);
+     vec2 p=coord+dir*pixel*vec2(squeeze,1.)*max(radius,3.);
+     float t=metres(p);
+     float delta=z-t;
+     float keep=step(.25,radius)*(1.-smoothstep(.015,.12,abs(delta))*step(.01,focus-t)*step(.01,z-focus));
+     vec3 c=texture2D(image,p).rgb;
+     color+=c*keep;weight+=keep;
+     occ+=smoothstep(.004,.06,delta)*(1.-smoothstep(.08,.28,delta));
+     edge=max(edge,smoothstep(.03,.2,abs(delta)));
+     light+=max(c-.85,0.);
+   }
+ }
+ color=color/weight*(1.-contacts*occ/16.)*(1.-outline*edge)+light*(bloom/16.);
+ color=mix(color,vec3(.32,.39,.51),1.-exp(-fog*z));
+ if(volume>0.)color+=scatter(coord,z);
+ color+=halation*vec3(1.,.125,.035)*dot(light,vec3(.2126,.7152,.0722))/16.;
+ color*=exp2(exposure)*vec3(exp2(temperature),exp2(tint),exp2(-temperature));
+ color=mix(vec3(dot(color,vec3(.2126,.7152,.0722))),color,saturation);
+ color=max(vec3(0.),(color-.18)*contrast+.18);
+ vec3 high=max(vec3(0),color-.65);
+ color=mix(color,min(color,vec3(.65))+.35*(1.-exp(-high/.35)),rolloff);
+ if(lutMix>0.){
+   vec3 uvw=(clamp((color-lutLo)/(lutHi-lutLo),0.,1.)*(lutSize-1.)+.5)/lutSize;
+   color=mix(color,texture(cubeGrade,uvw).rgb,lutMix);
+ }
+ color*=1.-vignette*smoothstep(.12,.72,length(uv0-.5));
+ color+=grain*(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233))+seed)*43758.5453)-.5);
+ gl_FragColor=vec4(max(color,vec3(0.)),source.a);
+ #include <colorspace_fragment>
+}`
+
+export function projection(lens,view,width,height){
+  const s=view.settings??{}
+  lens.position.fromArray(view.position)
+  lens.lookAt(...view.target)
+  lens.rotateZ(T.MathUtils.degToRad(s.roll??0))
+  lens.aspect=width/height
+  const sensor=s.sensorHeight??20.25
+  const fit=s.fit==='horizontal'?(s.sensorWidth??36)/lens.aspect:sensor
+  const fov=s.focalLength?2*Math.atan(fit/(2*s.focalLength)):view.fov
+  lens.fov=T.MathUtils.radToDeg(2*Math.atan(Math.tan(fov/2)/(1+(s.breathing??0)/Math.max(.2,s.focus??3))))
+  lens.updateProjectionMatrix()
+  lens.projectionMatrix.elements[8]+=2*((s.shift??0)+(view.jitter?.[0]??0)/width)
+  lens.projectionMatrix.elements[9]+=2*((s.rise??0)+(view.jitter?.[1]??0)/height)
+  lens.projectionMatrixInverse.copy(lens.projectionMatrix).invert()
+}
+
+export function createOptics(renderer){
+  let buffer,material,plane
+  const stage=new T.Scene(),screen=new T.OrthographicCamera(-1,1,1,-1,0,1)
+  const hdr=!!renderer.extensions.has('EXT_color_buffer_float')
+  const lighting=studio(renderer)
+  const lamps=new Map()
+  function addLight(spec,i,group){
+    const {kind,position,color,intensity,target=[0,1,0]}=spec
+    if(!intensity)return
+    const id=i+':'+kind
+    let l=lamps.get(id)
+    if(!l){
+      if(kind==='area')RectAreaLightUniformsLib.init()
+      l=kind==='spot'?new T.SpotLight():kind==='area'?new T.RectAreaLight():
+        kind==='sky'?new T.HemisphereLight():new T.PointLight()
+      lamps.set(id,l)
+    }
+    l.intensity=intensity;l.color.set(spec.kelvin?kelvin(spec.kelvin):color)
+    l.position.fromArray(position)
+    if(kind==='sky')l.groundColor.set(spec.ground??0x825647)
+    else if(kind==='area'){
+      l.width=spec.width??2;l.height=spec.height??2;l.lookAt(...target)
+    }else{
+      l.distance=spec.distance??9;l.decay=spec.decay??2
+      if(kind==='spot'){
+        l.angle=spec.angle??.7;l.penumbra=spec.softness??.65
+        l.target.position.fromArray(target);group.add(l.target)
+      }
+      l.castShadow=!!spec.shadows
+      l.shadow.bias=spec.bias??-.00025
+      const resolution=spec.shadowSize??512
+      if(![256,512,1024,2048].includes(resolution))throw RangeError('Invalid shadow resolution')
+      if(l.shadow.mapSize.x!==resolution){
+        l.shadow.map?.dispose();l.shadow.map=null;l.shadow.mapSize.set(resolution,resolution)
+      }
+      l.shadow.normalBias=.008
+      l.shadow.radius=spec.radius??3
+    }
+    group.add(l)
+  }
+  function allocate(){
+    buffer=new T.WebGLRenderTarget(1,1,{type:hdr?T.HalfFloatType:T.UnsignedByteType,
+      depthTexture:new T.DepthTexture(1,1),samples:Math.min(4,renderer.capabilities.maxSamples)})
+    material=new T.ShaderMaterial({
+      vertexShader:'varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}',
+      fragmentShader,depthWrite:false,depthTest:false
+    })
+    plane=new T.PlaneGeometry(2,2)
+    stage.add(new T.Mesh(plane,material))
+  }
+  const group=new T.Group()
+  function apply(scene,lens,view,width,height,paint,draw){
+    const s=view.settings??{}
+    if(!view.settings&&!view.lights&&!view.lut&&!view.environment&&!view.surfaces&&!view.flags)return paint()
+    const old=renderer.getRenderTarget()
+    try{
+      const lights=view.lights??[
+        {kind:'point',position:[-1.4,1.8,1.25],color:0xffb26f,intensity:s.lamp},
+        {kind:'area',position:[2,2.35,1],target:[0,1,0],color:0x9dccff,intensity:s.window},
+        {kind:'sky',position:[0,1,0],color:0xc8dfff,intensity:s.fill},
+        {kind:'spot',position:[-.8,3.1,2.6],color:0xffead4,intensity:s.key,shadows:true}
+      ]
+      lights.forEach((l,i)=>addLight(l,i,group))
+      scene.add(group)
+      if(!view.settings&&!view.lut)return lighting.apply(scene,lens,view,paint)
+      if(!buffer)allocate()
+      buffer.setSize(width,height)
+      renderer.setRenderTarget(buffer)
+      lighting.apply(scene,lens,view,paint)
+      renderer.setRenderTarget(old)
+      const sensor=s.sensorHeight??20.25
+      const focal=.001*sensor/(2*Math.tan(T.MathUtils.degToRad(lens.fov)*.5))
+      const focus=Math.max(focal+.001,s.focus??3)
+      const spot=group.children.find(o=>o.isSpotLight)
+      const lut=view.lut
+      const values={
+        cameraWorld:lens.position,toWorld:new T.Matrix4().multiplyMatrices(lens.matrixWorld,lens.projectionMatrixInverse),
+        lightPos:spot?.position??new T.Vector3(),lightTint:spot?.color.clone().multiplyScalar(spot.intensity)??new T.Color(0),
+        lightDir:spot?spot.target.position.clone().sub(spot.position).normalize():new T.Vector3(0,-1,0),
+        cone:spot?Math.cos(spot.angle):0,volume:spot?s.volume??0:0,
+        worldToShadow:spot?.shadow.matrix??new T.Matrix4(),shadowDepth:spot?.shadow.map?.texture??null,
+        useShadow:spot?.castShadow&&spot.shadow.map?1:0,
+        cubeGrade:lut?.texture??null,lutMix:lut?s.lutMix??1:0,lutSize:lut?.size??2,
+        lutLo:lut?.lo??[0,0,0],lutHi:lut?.hi??[1,1,1],
+        distortion:s.distortion??0,squeeze:s.squeeze??1,halation:s.halation??0,
+        image:buffer.texture,depth:buffer.depthTexture,clip:[lens.near,lens.far],pixel:[1/width,1/height],
+        focus,blur:s.aperture?height*500*focal*focal/(sensor*s.aperture*(focus-focal)):0,
+        exposure:s.exposure??0,temperature:((s.temperature??6500)-6500)/6000,tint:s.tint??0,
+        contrast:s.contrast??1,saturation:s.saturation??1,bloom:s.bloom??0,contacts:s.contacts??0,
+        vignette:s.vignette??0,grain:s.grain??0,fog:s.fog??0,rolloff:s.rolloff??0,seed:view.seed??0,outline:s.outline??0}
+      for(const [k,value] of Object.entries(values))(material.uniforms[k]??={}).value=value
+      material.uniformsNeedUpdate=true
+      draw(screen,stage)
+    }finally{
+      renderer.setRenderTarget(old)
+      group.removeFromParent();group.clear()
+    }
+  }
+  return {apply,hdr,dispose(){
+    for(const l of lamps.values())l.shadow?.dispose()
+    lighting.dispose();lamps.clear();material?.dispose();plane?.dispose();buffer?.dispose()
+  }}
+}

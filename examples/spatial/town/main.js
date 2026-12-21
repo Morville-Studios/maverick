@@ -89,7 +89,7 @@ function frame(ms) {
   const position=[x,1.64,z]
   const target=[x-Math.sin(yaw)*Math.cos(pitch),1.64+Math.sin(pitch),z-Math.cos(yaw)*Math.cos(pitch)]
   const stats=view.render({camera:{kind:'perspective',position,target,fov:1.15,near:.04,far:80},
-    nodes:[],actors:current,sun:{position:[5,9,5],intensity:2.15,shadows:scale===1},ambient:1.65,background:0x8dd8f5})
+    nodes:[],actors:current,sun:{position:[5,9,5],intensity:2.15,shadows:scale>=1},ambient:1.65,background:0x8dd8f5})
   const moving=session && xr.turning
   if(session && !stats.draws)throw Error('Empty headset frame')
   if(session && capture){
@@ -135,7 +135,7 @@ $('right').onclick=()=>turn(-1)
 $('report').onclick=()=>{
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([JSON.stringify({agent:navigator.userAgent,desktop:desktopTiming.report(),
-    sessions:sessions.map(({scale,input,timing,size,drawn,error})=>({size,drawn,error,scale,shadows:scale===1,input:[...input],frames:timing.report()}))},null,2)],{type:'application/json'}))
+    sessions:sessions.map(({scale,preset,input,timing,size,drawn,error})=>({size,drawn,error,scale,preset,shadows:scale>=1,input:[...input],frames:timing.report()}))},null,2)],{type:'application/json'}))
   a.download='town-timings.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)
 }
 const enter=$('enter'),quality=$('quality')
@@ -165,8 +165,10 @@ enter.onclick=async()=>{
     active=session
     session.addEventListener('end',()=>resume(session),{once:true})
     cancelAnimationFrame(raf);up(desktop);previous=undefined;drag=null
-    quality.disabled=true;scale=Number(quality.value)
-    capture={scale,input:new Set(),timing:timing(),drawn:0}
+    quality.disabled=true
+    const direct=quality.value==='direct'
+    scale=direct?1:Number(quality.value)
+    capture={scale,preset:quality.value,input:new Set(),timing:timing(),drawn:0}
     sessions.push(capture)
     const guard=()=>{
       clearTimeout(capture.timer)
@@ -179,7 +181,7 @@ enter.onclick=async()=>{
     if(!gl.getContextAttributes()?.xrCompatible)await gl.makeXRCompatible()
     const space=await session.requestReferenceSpace('local-floor')
     if(active!==session)return
-    capture.size=headsetView.start(session,scale,space)
+    capture.size=headsetView.start(session,scale,space,direct)
     enter.disabled=false;enter.textContent='Exit VR'
     function render(ms,xrFrame){
       if(session!==active||capture.error)return

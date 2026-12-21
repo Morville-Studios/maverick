@@ -1,3 +1,6 @@
+import { LoadingSession, LoadingOptions, LoadingBatch, LoadRequest } from './Loading';
+import { gameAssets } from './GameAssets';
+import type { ManagedSceneOptions } from './SceneManager';
 import { GameViewport, ViewPortConfig } from './GameViewport';
 import { SpriteManager } from './SpriteManager';
 import { GameElementManager } from './GameElementManager';
@@ -71,6 +74,7 @@ export interface GameConfig {
 
 /** Options when mounting a `Game` into a container element. */
 export interface MountOptions {
+  deferStart?: boolean;
   /** Custom `id` prefix for a newly created `<canvas>` element. */
   id?: string;
   /** Optional CSS class name applied to a newly created `<canvas>` element. */
@@ -219,7 +223,13 @@ export abstract class Game {
     try {
       this._viewport.attachCanvas(canvas);
       this.bindCanvasEvents(canvas);
-      this.start();
+      if (this.detached && this.managed) {
+        this.detached = false;
+        if (canvas.parentElement) this.managed.attach(canvas.parentElement);
+        this._sounds.reopen();
+        this._resetFrameTime = true;
+        if (this._isRunning) this.startGameLoop();
+      } else if (!options.deferStart) this.start();
     } catch (error) {
       this._scenes.deactivateVisualBehaviors();
       this.cleanupMountResources();
@@ -232,7 +242,10 @@ export abstract class Game {
    * Unmounts the game from its canvas, removes DOM listeners, stops the loop, and detaches owned canvas elements.
    */
   unmount() {
-    this.terminate();
+    if (this.managed && !this.IsLoading && this._isRunning) {
+      this.detached = true;
+      this.stopLoop();
+    } else this.terminate();
     this.cleanupMountResources();
   }
 
@@ -252,8 +265,127 @@ export abstract class Game {
     this._ownsCanvas = false;
   }
 
+  private managed?: LoadingSession
+  private clearCaptured?:()=>void
+  private detached = false
+  private launchPause = false
+  private allowCommit?: string
+
+  /** Declare shared resources once before managed startup. */
+  onPreload?(batch: LoadingBatch): void
+
+  get Loading() { return this.managed }
+  get Assets(): LoadingSession {
+    if (!this.managed) throw Error('Use Game.launch before accessing managed assets')
+    return this.managed
+  }
+  get IsLoading() { return !!this.managed?.busy }
+
+  /** Start a managed game after mounting with deferStart, or headlessly. */
+  launch(initialSceneId: string, options: LoadingOptions = {}): LoadRequest {
+    if (this.managed || this._isRunning) throw Error('Terminate the active game before launch')
+    this.Scenes.get(initialSceneId)
+    this._sounds.reopen()
+    this.launchPause = false
+    const session = this.managed = new LoadingSession({
+      target: this._mountedCanvas?.parentElement ?? undefined, ...options
+    },gameAssets(this))
+    let previous = ''
+    session.subscribe(state => {
+      if (previous && previous !== state.target && this.Scenes.has(previous))
+        this.Scenes.get(previous).setLoading({...state,target:previous,phase:'cancelled',stage:'cancelled'})
+      previous = session.busy ? state.target : ''
+      if (this.Scenes.has(state.target)) this.Scenes.get(state.target).setLoading(state)
+      if (state.phase === 'idle') return
+      if (state.phase === 'loading' && state.stage === 'declaration') {
+        this.clearCaptured?.()
+        this._input.clearAll()
+        this._pressedKeys.clear()
+        this._uiGamepadButtons.clear()
+        this._sounds.setLoading(true)
+      }
+      if (!session.busy) {
+        this._sounds.setLoading(false)
+        this._resetFrameTime = true
+        this._accumulator = 0
+      }
+    })
+    return this.prepareScene(initialSceneId,{},true)
+  }
+
+  /** @internal SceneManager is the public transition entry point. */
+  prepareScene(id:string, options:ManagedSceneOptions, boot=false):LoadRequest {
+    const scene = this.Scenes.get(id)
+    const session = this.Assets
+    if (!boot && !this._isRunning) throw Error('Await game launch before changing scenes')
+    if (options.transition?.duration !== undefined && !Number.isFinite(options.transition.duration)) throw RangeError("Invalid transition duration")
+    const old = this.Scenes.LayerIds
+    const request = session.run(id,batch=>scene.onPreload?.(batch),async signal=>{
+      if (this.Scenes.get(id) !== scene) throw Error('Scene registration changed')
+      if (boot) {
+        this.startInternal()
+        if (this.launchPause) this._isPaused = true
+      }
+      if (signal.aborted) return
+      this.allowCommit = id
+      try {
+        if (options.mode === 'push') this.Scenes.pushLayer(id,options.layer)
+        else if (options.mode === 'replace') this.Scenes.replaceLayer(id,options.layer)
+        else this.Scenes.switchTo(id,this,options.transition)
+      } finally { this.allowCommit = undefined }
+      if (signal.aborted) return
+      const fps = this.Viewport.Config.fps || 60
+      const draw = () => {
+        this.onDraw(0,{frameCurrent:1,frameMax:fps,fps})
+        this.Viewport.flush()
+      }
+      if (options.transition && this.Scenes.IsTransitioning) {
+        session.revealTransition()
+        let previous = performance.now()
+        while (this.Scenes.IsTransitioning && !signal.aborted) {
+          if (typeof requestAnimationFrame === 'undefined') {
+            this.Scenes.advanceTransition(Number.MAX_VALUE,true)
+          } else {
+            const now = await new Promise<number>(resolve=>{
+              const frame = requestAnimationFrame(time=>{
+                signal.removeEventListener('abort',cancel)
+                resolve(time)
+              })
+              const cancel = () => { cancelAnimationFrame(frame); resolve(previous) }
+              signal.addEventListener('abort',cancel,{once:true})
+            })
+            if (signal.aborted) return
+            this.Scenes.advanceTransition(Math.max(0,now-previous)/1000,true)
+            previous = now
+          }
+          draw()
+        }
+      } else draw()
+    },boot ? batch=>this.onPreload?.(batch) : undefined)
+    let off: (()=>void) | undefined
+    off = session.subscribe(state=>{
+      if (state.phase === 'active' || state.phase === 'cancelled') {
+        for (const key of old) if (!this.Scenes.LayerIds.includes(key)) session.releaseScene(key)
+        off?.()
+      }
+    })
+    return request
+  }
+
+  /** @internal */
+  assertPrepared(id: string) {
+    if (!this.managed) return
+    if (this.allowCommit === id) { this.allowCommit = undefined; return }
+    if (this.IsLoading || this.Scenes.get(id).onPreload) throw Error('Use Scenes.loadTo for managed scenes')
+  }
+
   /** Starts or restarts the game loop */
   start() {
+    if (this.managed) throw Error('Terminate the managed game before starting again');
+    this.startInternal();
+  }
+
+  private startInternal() {
     this._logger.info('Game is starting...');
     this._isPaused = true;
     this._isRunning = false;
@@ -292,12 +424,21 @@ export abstract class Game {
 
   /** Call this to pause or unpause the game */
   pause() {
+    if (this.IsLoading && !this._isRunning) { this.launchPause = !this.launchPause; return; }
     this._isPaused = !this._isPaused;
     this._logger.info(`Game is ${this._isPaused ? 'paused' : 'unpaused'}.`);
   }
 
   /** Terminate the game and stop the game loop */
   terminate() {
+    let teardownError:unknown;
+    if (this.managed) {
+      const session = this.managed;
+      this.managed = undefined;
+      this.detached = false;
+      this._sounds.setLoading(false);
+      try { this.Scenes.disposeLayers(); } catch(error) { teardownError = error; } finally { session.dispose(); }
+    }
     this._logger.info('Game is terminating...');
     this.cleanupRunResources(true);
     const terminatedGeneration = this._loopGeneration;
@@ -309,6 +450,7 @@ export abstract class Game {
         this._loopGeneration !== terminatedGeneration || this._isRunning || !this._isPaused;
       this.cleanupRunResources(lifecycleReentered);
     }
+    if (teardownError) throw teardownError;
     this._logger.info('Game is terminated!');
   }
 
@@ -338,7 +480,7 @@ export abstract class Game {
    * @returns Number of fixed simulation substeps executed.
    */
   step(deltaSeconds: number): number {
-    if (this._isPaused) {
+    if (this._isPaused || this.IsLoading || this.detached) {
       return 0;
     }
     const runGeneration = this._loopGeneration;
@@ -418,6 +560,7 @@ export abstract class Game {
 
   /** Advance one requested interval while paused, then remain paused. */
   stepOnce(deltaSeconds: number): number {
+    if (this.IsLoading) return 0;
     if (!this._isRunning || !this._isPaused) throw new Error('Single-step requires a running, paused game.');
     const generation = this._loopGeneration;
     this._isPaused = false;
@@ -585,7 +728,13 @@ export abstract class Game {
     const capturedButtons = new Map<number, number>();
     const capturedTouches = new Map<number, number>();
     let uiTouchId: number | null = null;
+    this.clearCaptured = () => {
+      capturedKeys.clear(); capturedButtons.clear(); capturedTouches.clear();
+      uiTouchId = null; suppressNextClick = false;
+    };
+    this._cleanupListeners.push(() => { this.clearCaptured = undefined; });
     const onClick = (e: MouseEvent) => {
+      if (this.IsLoading) return;
       e.preventDefault();
       if (suppressNextClick || this._scenes.HasModal) { suppressNextClick = false; return; }
       const logical = this._viewport.clientToLogical(e.clientX, e.clientY);
@@ -623,11 +772,13 @@ export abstract class Game {
     };
 
     const onMouseMove = (e: MouseEvent) => {
+      if (this.IsLoading) return;
       const logical = this._viewport.clientToLogical(e.clientX, e.clientY);
       if (!this._scenes.dispatchInput(e)) this._ui.handlePointerMove(logical.x, logical.y);
     };
 
     const onMouseDown = (e: MouseEvent) => {
+      if (this.IsLoading) return;
       e.preventDefault();
       suppressNextClick = this._ui.HasModal;
       if (typeof canvas.focus === 'function') {
@@ -649,6 +800,7 @@ export abstract class Game {
     };
 
     const onMouseUp = (e: MouseEvent) => {
+      if (this.IsLoading) return;
       e.preventDefault();
       suppressNextClick ||= this._ui.HasModal;
       const ev = this.generateCanvasMouseEvent(e);
@@ -667,6 +819,7 @@ export abstract class Game {
     };
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (this.IsLoading) return;
       void this._sounds.unlock();
       const keyId = e.code || e.key;
       if (capturedKeys.has(keyId) && e.repeat) { e.preventDefault(); return; }
@@ -691,6 +844,7 @@ export abstract class Game {
     };
 
     const onKeyUp = (e: KeyboardEvent) => {
+      if (this.IsLoading) return;
       this._pressedKeys.delete(e.key);
       this._input.setKeyState(e.key, false);
       if (e.key.length === 1) {
@@ -710,6 +864,7 @@ export abstract class Game {
     };
 
     const onWindowKeyUp = (e: KeyboardEvent) => {
+      if (this.IsLoading) return;
       capturedKeys.delete(e.code || e.key);
       this._pressedKeys.delete(e.key);
       this._input.setKeyState(e.key, false);
@@ -730,6 +885,7 @@ export abstract class Game {
     }
 
     const onTouchStart = (e: TouchEvent) => {
+      if (this.IsLoading) return;
       const owner = this._scenes.InputRevision;
       if (this._scenes.dispatchInput(e)) {
         for (let i = 0; i < e.changedTouches.length; ++i) capturedTouches.set(e.changedTouches[i].identifier, owner);
@@ -758,6 +914,7 @@ export abstract class Game {
       return false;
     };
     const onTouchMove = (e: TouchEvent) => {
+      if (this.IsLoading) return;
       if (changedOwner(e) || this._scenes.dispatchInput(e)) { e.preventDefault(); return; }
       e.preventDefault();
       for (let i = 0; i < e.changedTouches.length; i += 1) {
@@ -770,6 +927,7 @@ export abstract class Game {
     };
 
     const onTouchEnd = (e: TouchEvent) => {
+      if (this.IsLoading) return;
       const captured = changedOwner(e) || this._scenes.dispatchInput(e);
       e.preventDefault();
       for (let i = 0; i < e.changedTouches.length; i += 1) {
@@ -908,7 +1066,7 @@ export abstract class Game {
   }
 
   private isStepInterrupted(generation: number): boolean {
-    return this._isPaused || !this._isRunning || generation !== this._loopGeneration;
+    return this.IsLoading || this._isPaused || !this._isRunning || generation !== this._loopGeneration;
   }
 
   /** Optional hook invoked when the canvas is clicked. */

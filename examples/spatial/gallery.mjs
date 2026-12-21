@@ -9,27 +9,27 @@ const sync=process.argv.includes('--sync-portal')
 const dest=sync?path.resolve('docs/tutorial'):fs.mkdtempSync(path.join(output,'../gallery-'))
 const inventory=JSON.parse(fs.readFileSync(path.join(output,'inventory.json')))
 const portal=path.resolve('docs/tutorial')
-for(const name of (sync?['town','office']:['town','office','circus','kungfu'])){
+for(const name of (sync?['cinema','town','office']:['cinema','town','office','circus','kungfu'])){
   const {files,requests}=inventory[name]
   assert.ok(requests?.includes('index.html'),'Run the browser export audit first')
   for(const {file,sha256} of files){
     assert.ok(file.split('/').every(part=>/^[\w.-]+$/.test(part)&&!part.startsWith('.')))
     const data=fs.readFileSync(path.join(output,name,file))
     assert.equal(createHash('sha256').update(data).digest('hex'),sha256)
-    const target=path.join(dest,['town','office'].includes(name)?'':'examples',name,file)
+    const target=path.join(dest,['cinema','town','office'].includes(name)?'':'examples',name,file)
     fs.mkdirSync(path.dirname(target),{recursive:true})
     fs.writeFileSync(target,data)
   }
 }
 if(sync)console.log('Updated portal demos',dest)
 else {
-  for(const file of ['town-preview.png','office3d/preview.png']){
+  for(const file of ['cinema-preview.png','town-preview.png','office3d/preview.png']){
     const target=path.join(dest,'examples',file)
     fs.mkdirSync(path.dirname(target),{recursive:true})
     fs.copyFileSync(path.join(portal,'examples',file),target)
   }
   const page=fs.readFileSync(path.join(portal,'examples.html'),'utf8')
-  assert.equal(page.match(/<article class="showcase-card"/g)?.length,5)
+  assert.equal(page.match(/<article class="showcase-card"/g)?.length,6)
   fs.writeFileSync(path.join(dest,'examples.html'),page)
   console.log('Portal overlay',dest)
 }

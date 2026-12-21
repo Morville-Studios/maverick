@@ -8,6 +8,7 @@ export async function serve(port=0){
   const routes=new Map([
     ['/graphics.js',new URL('examples/spatial/graphics.js',root)],
     ['/','demo.html'],['/stage.js','stage.js'],['/probe.js','test/probe.js'],
+    ['/logo.png',new URL('docs/tutorial/logo.png',root)],
     ['/office',new URL('examples/office3d/index.html',root)],
     ['/office.mjs',new URL('examples/office3d/office.mjs',root)],
     ['/office-simulation.mjs',new URL('examples/office3d/simulation.mjs',root)],
@@ -16,7 +17,7 @@ export async function serve(port=0){
     ['/three.module.js','node_modules/three/build/three.module.js'],
     ['/three.core.js','node_modules/three/build/three.core.js']
   ])
-  for(const file of ['actors','preflight','live','studio','character','navigation','passes','effects','native2d']) routes.set('/dist/'+file+'.js','dist/'+file+'.js')
+  for(const file of ['actors','preflight','live','studio','character','navigation','passes','effects','native2d','preparation']) routes.set('/dist/'+file+'.js','dist/'+file+'.js')
   routes.set('/packages/render3d/dist/character.js','dist/character.js')
   routes.set('/packages/render3d/dist/navigation.js','dist/navigation.js')
   for(const file of ['loaders/GLTFLoader','utils/BufferGeometryUtils','utils/SkeletonUtils'])

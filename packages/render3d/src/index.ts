@@ -10,6 +10,7 @@ export * from './scene.js'
 export {createNative2D} from './native2d.js'
 export * from './character.js'
 export * from './navigation.js'
+export {prepareGLB, prepareFrame} from './preparation.js'
 
 export type Status = 'ready' | 'suspended' | 'lost' | 'disposed'
 export interface Stats {

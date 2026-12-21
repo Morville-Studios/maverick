@@ -72,11 +72,20 @@ export class CircusGame extends Game {
     return entries;
   }
 
-  initialize() {
-    if (this.loading) return this.loading;
-    this.onStatus?.('Loading sprites and 8-bit audio...');
-    this.loading = AssetManifestLoader.load(
-      {
+  registerScenes() {
+    if (!this.Scenes.has('title')) {
+      this.Scenes.add(new TitleScene(this));
+      this.Scenes.add(new Stage1LionScene(this));
+      this.Scenes.add(new Stage2TightropeScene(this));
+      this.Scenes.add(new Stage3BallScene(this));
+      this.Scenes.add(new Stage4HorseScene(this));
+      this.Scenes.add(new Stage5TrapezeScene(this));
+      this.Scenes.add(new GameOverScene(this));
+    }
+  }
+
+  manifest() {
+    return {
         version: '0.8.31',
         images: {
           logo: './assets/sprites/logo.png',
@@ -108,7 +117,32 @@ export class CircusGame extends Game {
           clear: './assets/audio/clear.wav',
           gameover: './assets/audio/gameover.wav',
         },
-      },
+      };
+  }
+
+  onPreload(batch) {
+    batch.manifest(this.manifest());
+  }
+
+  launchCircus(target, onActive) {
+    this.managedBoot = true;
+    this.registerScenes();
+    this.mount(target, { deferStart: true });
+    const request = this.launch('title', { target });
+    const unsubscribe = this.Assets.subscribe(state => {
+      if (state.phase !== 'active') return;
+      unsubscribe();
+      this.onStatus?.('Title screen ready \u2014 press Space or click to play!');
+      onActive?.(this.Viewport.Canvas);
+    });
+    return request;
+  }
+
+  initialize() {
+    if (this.loading) return this.loading;
+    this.onStatus?.('Loading sprites and 8-bit audio...');
+    this.loading = AssetManifestLoader.load(
+      this.manifest(),
       this.Sprites,
       this.Sounds
     ).then(() => {
@@ -122,21 +156,16 @@ export class CircusGame extends Game {
   }
 
   onReady() {
+    if (this.managedBoot && !this.assetsReady) { this.registerSprites(); this.assetsReady = true; }
     if (!this.assetsReady) throw new Error('Call and await initialize() before mounting Circus.');
     this.Input.bindAction('left', ['ArrowLeft', 'a', 'A']);
     this.Input.bindAction('right', ['ArrowRight', 'd', 'D']);
     this.Input.bindAction('jump', [' ', 'ArrowUp', 'w', 'W', 'z', 'Z']);
-    if (!this.Scenes.has('title')) {
-      this.Scenes.add(new TitleScene(this));
-      this.Scenes.add(new Stage1LionScene(this));
-      this.Scenes.add(new Stage2TightropeScene(this));
-      this.Scenes.add(new Stage3BallScene(this));
-      this.Scenes.add(new Stage4HorseScene(this));
-      this.Scenes.add(new Stage5TrapezeScene(this));
-      this.Scenes.add(new GameOverScene(this));
+    if (!this.managedBoot) {
+      this.registerScenes();
+      this.Scenes.switchTo('title', this);
     }
-    this.Scenes.switchTo('title', this);
-    this.onStatus?.('Title screen ready — press Space or click to play!');
+    if (!this.managedBoot) this.onStatus?.('Title screen ready — press Space or click to play!');
   }
 
   onDisengaged() { this.UI.clear(); }

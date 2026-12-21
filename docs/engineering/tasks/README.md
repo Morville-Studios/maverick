@@ -8,7 +8,13 @@ The historical Circus delegation order and worker boundaries are in [the 2026-11
 
 ## Current records
 
-- [MAV-114 — Cinematography direction for Cinemo](MAV-114.md) — documentation proposal for the existing post-audit Cinemo milestone. Implementation remains unscheduled.
+- [MAV-117 - Game and scene loading](MAV-117.md) is verified locally across the engine, IDE, demos and packed SDK.
+
+- [MAV-116 - Cinematic finishing](MAV-116.md) covers per-camera lighting, optics and capture.
+
+- [MAV-115 - Cinemo integration and cinematic rendering](MAV-115.md) covers the host adapter, rendering passes and camera study.
+
+- [MAV-114 — Cinematography direction for Cinemo](MAV-114.md) — documentation proposal for the existing post-audit Cinemo milestone. See MAV-115 for the implemented subset.
 
 - [MAV-113 - Town Square and downstream checks](MAV-113.md) covers desktop verification, pending device runs, export evidence and the camera fixture.
 

@@ -15,7 +15,7 @@ export class WebGLRenderer extends T.WebGLRenderer {
     const draw = this.render.bind(this)
     this.render = (scene, camera) => {
       if (!this.present) return draw(scene, camera)
-      this.present(scene, camera, (view = camera) => draw(scene, view))
+      this.present(scene, camera, (view = camera, content = scene) => draw(content, view))
     }
   }
 }

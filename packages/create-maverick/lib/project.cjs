@@ -484,6 +484,60 @@ function renderGenerated(index) {
   return lines.join('\n');
 }
 
+function projectLoading(index) {
+  const assets = new Map(index.resources.filter(r => r.asset && ['spritesheet','font','sound'].includes(r.kind)).map(r => [r.kind + ':' + r.id, r]));
+  const loading = index.loading ?? {};
+  if (!loading || typeof loading !== 'object' || Array.isArray(loading)) fail('Invalid loading settings');
+  const bundles = loading.scenes ?? {};
+  if (typeof bundles !== 'object' || Array.isArray(bundles)) fail('Invalid scene loading settings');
+  const assigned = new Set();
+  function check(keys) {
+    if (!Array.isArray(keys) || new Set(keys).size !== keys.length) fail('Invalid or duplicate loading references');
+    for (const key of keys) {
+      if (!assets.has(key)) fail('Missing loading resource: ' + key);
+      assigned.add(key);
+    }
+  }
+  check(loading.shared ?? []);
+  for (const [id, value] of Object.entries(bundles)) {
+    if (!index.resources.some(r => r.kind === 'scene' && r.id === id)) fail('Missing loading scene: ' + id);
+    if (!value || typeof value !== 'object' || Array.isArray(value)) fail('Invalid loading bundle: ' + id);
+    check(value.required ?? []);
+    check(value.optional ?? []);
+    if ((value.optional ?? []).some(key => value.required?.includes(key) || loading.shared?.includes(key))) fail('Ambiguous loading reference in ' + id);
+  }
+  if (loading.logo && !assets.has('spritesheet:' + loading.logo)) fail('Missing loading logo: ' + loading.logo);
+  for (const key of ['background','accent']) if (loading[key] != null && !/^#[a-f0-9]{6}$/i.test(loading[key])) fail('Invalid loading color: ' + key);
+  if (loading.logoAlt != null && typeof loading.logoAlt !== 'string') fail('Invalid loading logo text');
+  if (loading.label != null && (typeof loading.label !== 'string' || !loading.label.trim())) fail('Invalid loading label');
+  const shared = [...(loading.shared ?? []), ...[...assets.keys()].filter(key => !assigned.has(key))];
+  return {assets, shared, bundles, loading};
+}
+
+function renderLoading(index, lines, fonts, sounds) {
+  const { assets, shared, bundles, loading } = projectLoading(index);
+  const url = r => fonts.includes(r) ? 'fontUrl' + fonts.indexOf(r) : sounds.includes(r) ? 'soundUrl' + sounds.indexOf(r) : 'new URL(' + JSON.stringify('../' + r.asset.slice(4)) + ', import.meta.url).href';
+  lines.push('export function getLoadingPlan(game: Game) {', '  return {',
+    '    settings: ' + JSON.stringify({logoAlt:loading.logoAlt,background:loading.background,accent:loading.accent,label:loading.label}) + ',',
+    '    logo: ' + (loading.logo ? url(assets.get('spritesheet:' + loading.logo)) : 'undefined') + ',',
+    '    shared: ' + JSON.stringify(shared) + ' as string[],',
+    '    scenes: ' + JSON.stringify(bundles) + ' as Record<string, {required?:string[];optional?:string[]}>,',
+    '    media: new Map<string, {url:string; font?:()=>Promise<void>; frames?:()=>void}>([');
+  for (const [key,item] of assets) {
+    let fields = '';
+    if (item.kind === 'font') {
+      const i = fonts.indexOf(item), id = JSON.stringify(item.id);
+      fields = ', font: () => loadFont(' + id + ', getManagedFont(' + id + ').family, fontUrl' + i + ', fontData' + i + '.weight, fontData' + i + '.style)';
+    }
+    if (item.kind === 'spritesheet' && item.format === 'maverick-frames-v1') {
+      const id = JSON.stringify(item.id);
+      fields = ', frames: () => { const sheet = getManagedSheet(' + id + '); for (const frame of sheet.frames) { const name = ' + id + ' + "/" + frame.id; if (!game.Sprites.hasSprite(name)) game.Sprites.addSprite(name, ' + id + ', { source:' + id + ', spriteCoordinates:frame.rect, renderOffset:{x:-frame.pivot.x*sheet.renderScale,y:-frame.pivot.y*sheet.renderScale}, scale:sheet.renderScale }); } }';
+    }
+    lines.push('      [' + JSON.stringify(key) + ', { url:' + url(item) + fields + ' }],');
+  }
+  lines.push('    ])', '  };', '}', '');
+}
+
 function renderGeneratedV2(index) {
   const scenes = index.resources.filter(item => item.kind === 'scene');
   const objects = index.resources.filter(item => item.kind === 'object');
@@ -576,6 +630,7 @@ function renderGeneratedV2(index) {
     fonts.forEach((item, i) => lines.push(`    loadFont(${JSON.stringify(item.id)}, ${JSON.stringify(`maverick-${index.projectId}-${item.id}`)}, fontUrl${i}, fontData${i}.weight, fontData${i}.style),`));
     lines.push('  ]);', '}', '');
   }
+  renderLoading(index, lines, fonts, sounds);
   lines.push(
     behaviors.length ? 'export function registerProject(game: Game, visualExtensions: Record<string, VisualExtension> = {}): void {' : 'export function registerProject(game: Game): void {',
     '  const prefabs = new PrefabRegistry();');
@@ -652,8 +707,11 @@ function renderGeneratedV2(index) {
     lines.push('  const addedFonts: string[] = [];');
   }
   lines.push('  const added: Scene[] = [];', '  try {');
+  if (sounds.length) lines.push('    if (!(game as {managedLaunch?: boolean}).managedLaunch) {');
   sounds.forEach((item, i) => lines.push(`    if (!game.Sounds.getSourceRegistration(${JSON.stringify(item.id)})) {`, `      game.Sounds.addSource(${JSON.stringify(item.id)}, soundUrl${i});`, `      addedSounds.push(${JSON.stringify(item.id)});`, '    }'));
+  if (sounds.length) lines.push('    }');
   fonts.forEach(item => lines.push(`    if (!game.Fonts.has(${JSON.stringify(item.id)})) {`, `      game.Fonts.add(${JSON.stringify(item.id)}, getManagedFont(${JSON.stringify(item.id)}));`, `      addedFonts.push(${JSON.stringify(item.id)});`, '    }'));
+  if (sheets.length) lines.push('    if (!(game as {managedLaunch?: boolean}).managedLaunch) {');
   sheets.forEach((item, i) => {
     lines.push(`    if (!game.Sprites.hasSource(${JSON.stringify(item.id)})) {`);
     lines.push(`      game.Sprites.addSource(${JSON.stringify(item.id)}, new URL(${JSON.stringify('../' + item.asset.slice(4))}, import.meta.url).href);`);
@@ -664,6 +722,7 @@ function renderGeneratedV2(index) {
     lines.push(`        game.Sprites.addSprite(id, ${JSON.stringify(item.id)}, { source: ${JSON.stringify(item.id)}, spriteCoordinates: frame.rect, renderOffset: { x: -frame.pivot.x * sheetData${i}.renderScale, y: -frame.pivot.y * sheetData${i}.renderScale }, scale: sheetData${i}.renderScale });`);
     lines.push('        addedSprites.push(id);', '      }', '    }');
   });
+  if (sheets.length) lines.push('    }');
   lines.push('    for (const scene of toAdd) {',
     '      game.Scenes.add(scene);', '      added.push(scene);', '    }',
     '  } catch (error) {', '    for (const scene of added.reverse()) game.Scenes.remove(scene.Id);',
@@ -699,6 +758,7 @@ function validateIndex(root, index, options = {}) {
   if (typeof index.projectId !== 'string' || !/^[a-z][a-z0-9-]*$/.test(index.projectId)) fail('Invalid projectId');
   if (!Array.isArray(index.resources)) fail('resources must be an array');
   if (index.schemaVersion >= 2 && (typeof index.startupSceneId !== 'string' || !index.resources.some(item => item.kind === 'scene' && item.id === index.startupSceneId))) fail('startupSceneId must reference an indexed scene');
+  if (index.loading !== undefined) projectLoading(index);
   const ids = new Set();
   const files = new Set();
   for (const item of index.resources) {

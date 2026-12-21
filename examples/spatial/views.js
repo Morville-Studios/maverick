@@ -1,3 +1,7 @@
+import {snapshot,vectors} from './motion.js'
+import {accumulate,shutterSamples} from './capture.js'
+import {captureMaterials,readPixels,passes} from './capture.js'
+import {projection,createOptics} from './optics.js'
 import * as T from 'three'
 
 // Host-owned time and rectangles. The viewport evaluates one immutable frame;
@@ -24,11 +28,14 @@ export function validateViews(views) {
 
 export function createCameraBank(viewport, renderer) {
   if(renderer.present)throw Error('Surface occupied')
+  let pass='beauty'
+  const materials=captureMaterials(renderer)
+  const optics=createOptics(renderer)
   const toon=new Map()
   const gradient=new T.DataTexture(new Uint8Array([60,145,218,255]),4,1,T.RedFormat)
   gradient.needsUpdate=true
   const lens=new T.PerspectiveCamera()
-  let active,cached,disposed=false, evaluations=0
+  let reference,previous,attachment,active,cached,disposed=false, evaluations=0
   function drawStylized(scene,draw){
     const restore=[]
     try{
@@ -49,7 +56,16 @@ export function createCameraBank(viewport, renderer) {
   }
   function present(scene,camera,draw){
     if(!active){cached=undefined;return draw(camera)}
-    if(!cached)cached={scene,camera,draw}
+    if(!cached){
+      if(attachment){
+        const {actor,joint,offset,scale,children}=attachment
+        const point=viewport.joints(actor)[joint]
+        const props=scene.children.filter(o=>o.isGroup&&o.scale.x===scale&&o.children.length===children)
+        if(!point||props.length!==1)throw Error('Ambiguous or missing attachment '+actor+'/'+joint)
+        props[0].position.fromArray(point.map((n,i)=>n+offset[i]))
+      }
+      cached={scene,camera,draw}
+    }
     const vp=renderer.getViewport(new T.Vector4()), sc=renderer.getScissor(new T.Vector4())
     const clipped=renderer.getScissorTest(),size=renderer.getSize(new T.Vector2())
     const auto=renderer.autoClear
@@ -57,18 +73,42 @@ export function createCameraBank(viewport, renderer) {
       renderer.setScissorTest(false);renderer.clear()
       renderer.autoClear=true
       renderer.setScissorTest(true)
-      for(const view of active){
+      for(let view of active){
         const [x,y,w,h]=view.rect
         const left=Math.round(x*size.x),bottom=Math.round(y*size.y)
         const width=Math.round((x+w)*size.x)-left,height=Math.round((y+h)*size.y)-bottom
         if(width<1||height<1)throw RangeError('View smaller than one pixel')
         renderer.setViewport(left,bottom,width,height)
         renderer.setScissor(left,bottom,width,height)
-        lens.position.set(...view.position);lens.lookAt(...view.target)
-        lens.fov=T.MathUtils.radToDeg(view.fov);lens.aspect=width/height
-        lens.near=camera.near;lens.far=camera.far;lens.updateProjectionMatrix()
-        if(view.look==='cel')drawStylized(scene,draw)
-        else draw(lens)
+        lens.near=camera.near;lens.far=camera.far
+        if(view.track){
+          const {actor,joint,offset=[0,0,0],boom}=view.track
+          const origin=viewport.joints(actor)?.[joint]
+          if(!origin)throw Error('Missing rig target '+actor+'/'+joint)
+          const target=offset.map((v,i)=>origin[i]+v)
+          view={...view,target,position:boom?boom.map((v,i)=>target[i]+v):view.position}
+          validateViews([view])
+        }
+        const mark=view.focusOn
+        if(mark){
+          const joint=viewport.joints(mark.actor)?.[mark.joint]
+          if(!joint)throw Error('Missing joint '+mark.actor+'/'+mark.joint)
+          const delta=new T.Vector3().fromArray(joint).sub(new T.Vector3().fromArray(view.position))
+          const direction=new T.Vector3().fromArray(view.target).sub(new T.Vector3().fromArray(view.position)).normalize()
+          view={...view,settings:{...view.settings,focus:Math.max(.001,delta.dot(direction))}}
+        }
+        projection(lens,view,width,height)
+        if(reference)reference.set(view.id,snapshot(scene,lens))
+        if(pass==='motion'){vectors(renderer,scene,lens,previous?.get(view.id),draw);continue}
+        const paint=()=>view.look==='cel'?drawStylized(scene,draw):draw(lens)
+        if(pass!=='beauty')materials.draw(pass,scene,lens,draw)
+        else{
+          const bg=scene.background,alpha=renderer.getClearAlpha()
+          try{
+            if(view.transparent){scene.background=null;renderer.setClearAlpha(0)}
+            optics.apply(scene,lens,view,width,height,paint,draw)
+          }finally{scene.background=bg;renderer.setClearAlpha(alpha)}
+        }
       }
     } finally {
       renderer.setViewport(vp);renderer.setScissor(sc);renderer.setScissorTest(clipped)
@@ -77,10 +117,31 @@ export function createCameraBank(viewport, renderer) {
   }
   renderer.present=present
   return {
+    reference(frame,views,options={}){
+      reference=new Map()
+      try{this.render(frame,views,options);return reference}finally{reference=null}
+    },
+    async expose(params,sample){
+      return accumulate(shutterSamples(params),async mark=>{
+        const {frame,views,options}=await sample(mark.seconds)
+        return this.capture(frame,views.map(v=>({...v,jitter:mark.jitter})),'beauty',options)
+      })
+    },
+    capture(frame,views,channel='beauty',options={}){
+      if(!passes.includes(channel))throw Error('Unsupported capture pass')
+      previous=options.previous
+      pass=channel
+      try{
+        this.render(frame,views,{...options,capture:true})
+        return {...readPixels(renderer,channel),labels:channel==='id'?Object.fromEntries(materials.labels):undefined}
+      }finally{pass='beauty';previous=null}
+    },
+    get hdr(){return optics.hdr},
     get evaluations(){return evaluations},
-    render(frame,views){
+    render(frame,views,options={}){
       if(disposed||active)throw Error('Camera bank unavailable')
       validateViews(views)
+      attachment=options.attachment
       active=views
       try{
         if(cached?.frame===frame && viewport.status==='ready'){
@@ -88,7 +149,7 @@ export function createCameraBank(viewport, renderer) {
           return cached.stats
         }
         cached=undefined
-        const stats=viewport.render(frame)
+        const stats=viewport.render(frame,{capture:!!options.capture})
         evaluations++
         if(cached)Object.assign(cached,{frame,stats})
         return stats
@@ -100,7 +161,7 @@ export function createCameraBank(viewport, renderer) {
       disposed=true;cached=undefined
       if(renderer.present===present)delete renderer.present
       for(const material of toon.values())material.dispose()
-      gradient.dispose();toon.clear()
+      materials.dispose();optics.dispose();gradient.dispose();toon.clear()
     }
   }
 }

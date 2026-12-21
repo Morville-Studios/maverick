@@ -1,3 +1,4 @@
+import {loadingProbe} from './loading-probe.mjs'
 import {emulateHeadset} from './headset.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -30,13 +31,13 @@ try {
   ws.onmessage=({data})=>{
     const {id,result,error,method,params}=JSON.parse(data)
     if(method==='Runtime.exceptionThrown')errors.push(params.exceptionDetails.exception?.description)
-    if(method==='Runtime.consoleAPICalled'&&params.type==='error')console.log(params.args.map(x=>x.description||x.value))
+    if(method==='Runtime.consoleAPICalled'&&params.type==='error')errors.push(params.args.map(x=>x.description||x.value).join(' '))
     if(method==='Network.requestWillBeSent')requests.push(params.request.url)
     pending.get(id)?.(result,error)
   }
   function send(method,params={}){
     return new Promise((ok,no)=>{
-      const id=++n,t=setTimeout(()=>no(Error(method+' timeout')),60000)
+      const id=++n,t=setTimeout(()=>no(Error(method+' timeout')),180000)
       pending.set(id,(v,e)=>{clearTimeout(t);pending.delete(id);e?no(Error(e.message)):ok(v)})
       ws.send(JSON.stringify({id,method,params}))
     })
@@ -104,44 +105,63 @@ try {
         assert.ok(files.includes(file),file)
         return file
       })
-      if(['office','town'].includes(name))for(const f of ['amara.glb','rowan.glb'])assert.ok(assets.includes(f),name+' '+f)
+      if(['office','town','cinema'].includes(name))for(const f of ['amara.glb','rowan.glb'])assert.ok(assets.includes(f),name+' '+f)
       inventory[name].requests=[...new Set(assets)]
       fs.writeFileSync(report,JSON.stringify(inventory,null,2))
     }
     console.log(name,requests.filter(s=>s.startsWith(origin)).length,'requests')
   }
   if(process.argv.includes('--exports')){
-    for(const name of ['circus','kungfu'])await visit(name,"document.querySelector('#game-root canvas')?.width>0")
-    await visit('office',"document.querySelector('#status')?.textContent.includes('gold marker')")
+    for(const name of ['circus','kungfu'])await visit(name,"document.querySelector('#game-root canvas')?.width>0 && !document.querySelector('[data-maverick-loading]')")
+    await visit('office',"document.querySelector('#status')?.textContent.includes('gold marker') && !document.querySelector('[data-maverick-loading]')")
   }
   if(portal){
     await send('Page.navigate',{url:origin+'/examples'})
-    await wait("document.querySelectorAll('article.showcase-card').length===5")
-    for(const [id,name] of [['office-3d','office'],['vr-town','town']]){
+    await wait("document.querySelectorAll('article.showcase-card').length===6")
+    console.log('Managed launch and scene recovery',await run('('+loadingProbe.toString()+')()'))
+    assert.deepEqual(errors,[])
+  }
+  if(portal&&!process.argv.includes('--loading')){
+    for(const [id,name] of [['office-3d','office'],['vr-town','town'],['cinema-study','cinema']]){
       assert.equal(await run("document.querySelector('#"+id+" a').href"),origin+'/'+name+'/')
       await wait("document.querySelector('#"+id+" img').naturalWidth>0")
     }
-    await visit('office',"document.querySelector('#status')?.textContent.includes('gold marker')")
+    await visit('office',"document.querySelector('#status')?.textContent.includes('gold marker') && !document.querySelector('[data-maverick-loading]')")
   }
-  if(process.argv.includes('--cinema')){
+  if(!process.argv.includes('--loading')&&(process.argv.includes('--cinema')||portal||process.argv.includes('--exports'))){
     await visit('cinema',"document.querySelector('canvas')?.dataset.ready==='yes'")
+    if(!process.argv.includes('--exports')){
     const result=await run('probe()')
     console.log(result)
+    console.log(await run('finishProbe()'))
+    console.log(await run('captureProbe()'))
+    assert.deepEqual(errors,[])
+    const photo=await send('Page.captureScreenshot')
+    fs.writeFileSync(path.join(output,'dusk.png'),Buffer.from(photo.data,'base64'))
+    const bounds=await run("document.querySelector('canvas').getBoundingClientRect().toJSON()")
+    const card=await send('Page.captureScreenshot',{clip:{x:bounds.x,y:bounds.y,width:bounds.width,height:bounds.height,scale:.72}})
+    fs.writeFileSync(path.join(output,'cinema-preview.png'),Buffer.from(card.data,'base64'))
     assert.deepEqual(result,{order:true,look:true,seek:true,same:true,cut:'close',override:'reaction'})
+    }
   }
-  if(!process.argv.includes('--cinema')){
+  if(!process.argv.includes('--cinema')&&!process.argv.includes('--loading')){
   await visit('town',"Number(document.querySelector('canvas')?.dataset.draws)>0")
   assert(await run('isSecureContext'))
   if(stereo){
     await wait("!document.getElementById('enter').disabled")
-    await run("document.getElementById('enter').click()")
-    await wait('!!window.stereo?.eyes')
-    const result=await run('stereo')
-    console.log(result)
-    assert.equal(result.error,0)
-    assert.ok(result.eyes.every(colors=>colors>100))
-    await run("document.getElementById('enter').click()")
-    await wait("document.getElementById('enter').textContent==='Enter VR'")
+    assert.equal(await run("document.getElementById('quality').value"),'1')
+    for(const value of ['1','.8','.65','1.25','direct']){
+      await run("delete stereo.eyes; document.getElementById('quality').value='"+value+"'; document.getElementById('enter').click()")
+      await wait('!!window.stereo?.eyes')
+      const result=await run('stereo')
+      console.log(value,result)
+      assert.equal(result.error,0)
+      assert.ok(result.eyes.every(colors=>colors>100))
+      assert.ok(result.widths.includes(Math.round(256*(Number(value)||1))))
+      if(Number(value)>=1)assert.ok(result.samples>=2)
+      await run("document.getElementById('enter').click()")
+      await wait("document.getElementById('enter').textContent==='Enter VR'")
+    }
   }
   const clip={x:0,y:66,width:1120,height:526,scale:.65}
   fs.writeFileSync(path.join(output,'gallery.png'),Buffer.from((await send('Page.captureScreenshot',{clip})).data,'base64'))

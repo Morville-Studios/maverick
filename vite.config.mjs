@@ -18,7 +18,7 @@ function localExamples() {
     ['/three.module.js', [path.join(renderer, 'node_modules/three/build/three.module.js'), 'text/javascript; charset=utf-8']],
     ['/three.core.js', [path.join(renderer, 'node_modules/three/build/three.core.js'), 'text/javascript; charset=utf-8']],
   ]);
-  for (const name of ['index', 'scene', 'actors', 'preflight', 'live', 'studio', 'character', 'navigation', 'passes','effects','native2d']) routes.set(`/dist/${name}.js`, [path.join(renderer, `dist/${name}.js`), 'text/javascript; charset=utf-8']);
+  for (const name of ['index', 'scene', 'actors', 'preflight', 'live', 'studio', 'character', 'navigation', 'passes','effects','native2d','preparation']) routes.set(`/dist/${name}.js`, [path.join(renderer, `dist/${name}.js`), 'text/javascript; charset=utf-8']);
   routes.set('/packages/render3d/dist/character.js', [path.join(renderer, 'dist/character.js'), 'text/javascript; charset=utf-8']);
   routes.set('/packages/render3d/dist/navigation.js', [path.join(renderer, 'dist/navigation.js'), 'text/javascript; charset=utf-8']);
   for (const name of ['loaders/GLTFLoader', 'utils/BufferGeometryUtils', 'utils/SkeletonUtils']) routes.set(`/addons/${name}.js`, [path.join(renderer, `node_modules/three/examples/jsm/${name}.js`), 'text/javascript; charset=utf-8']);

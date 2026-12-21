@@ -2,6 +2,10 @@
 
 This is the current cross-product delivery plan for Maverick. It replaces the old version-based modernization backlog, retained as [historical context](ROADMAP-modernization-history.md). The historical document is not a work queue or evidence of current status. Detailed contracts and task records remain authoritative for their own acceptance criteria; this roadmap coordinates their order and dependencies.
 
+## Game and scene loading
+
+[MAV-117](engineering/tasks/MAV-117.md) implements a [five-second launch splash and asset readiness lifecycle](SPEC-LOADING.md) for games and scenes. [ADR-0034](adr/0034-loading.md) was approved. [Tutorial 19](tutorial/19-loading.html) runs the local SDK. npm adoption requires a new release.
+
 ## Product and ownership
 
 Maverick is a web-first engine and creator workspace for 2D, isometric 2.5D and 3D games. It must support visual, low-code creators and developers using TypeScript in the same project. Circus, Kung Fu, a Maverick-native management-game pilot and Office provide different acceptance workloads. Ekonomiya informs generic requirements; its migration and editor retirement happen later, and work on this plan does not change that repository.
@@ -18,7 +22,7 @@ Status words refer to evidence, not intent: **implemented** requires working fun
 
 ## Delivery order
 
-[Local verification](engineering/tasks/MAV-113.md) covers the npm pair, Town Square desktop interactions, four exports, the synchronized camera fixture and Windows packaging. Public hosting, physical headset results, Cinemo host integration and Steam client verification remain open.
+[Local verification](engineering/tasks/MAV-113.md) covers the npm pair, Town Square desktop interactions, four exports, the synchronized camera fixture and Windows packaging. [MAV-115](engineering/tasks/MAV-115.md) adds a tested Cinemo integration in a separate working copy and the cinematic camera study. [MAV-116](engineering/tasks/MAV-116.md) extends the private renderer with cinematic finishing and sampled capture. Host adoption, physical qualification and Steam client verification remain open.
 
 ### 1. Publish both npm packages
 
@@ -45,7 +49,7 @@ Record a separate on-device result for each row. Include build URL and revision,
 
 | Reference headset | Browser | Controllers and comfort | Hands | Frame pacing |
 | --- | --- | --- | --- | --- |
-| Original PICO 4 | PICO Browser (target, actual browser unconfirmed) | Black screen on Enter VR reported on original build. [Retest pending](engineering/tasks/MAV-113.md#pico-4-retest). | Blocked | Blocked |
+| Original PICO 4 | PICO Browser (target, actual browser unconfirmed) | Owner entered VR at 100% with pixelation. 65% and 80% exited on entry. [Revised presets await retest](engineering/tasks/MAV-113.md#pico-4-retest). | Untested | Unmeasured |
 | Quest 3 | Meta Quest Browser | Untested | Untested | Untested |
 
 **Performance acceptance.** Compare frame times with the active headset refresh budget. Record spikes during head turns, NPC movement, selection and teleporting. If needed, try lower render scale and simpler shadows, rerun the same interactions and record the chosen settings. Check that labels, pointers, selection feedback, teleport targets and the exit remain easy to see.
@@ -64,7 +68,7 @@ Apply the same rule to every optional feature. A feature that is disabled at run
 
 ### 4. Integrate Cinemo after VR and packaging cleanup
 
-Build the Cinemo timeline adapter against compatible pinned npm releases. Keep the engine tools usable independently. The film timeline and directing logic stay in Cinemo.
+The [adapter](../examples/spatial/cinemo/README.md) builds a separate Cinemo editor against pinned npm packages. Keep the engine tools usable independently. The film timeline and directing logic stay in Cinemo.
 
 | Owner | Responsibilities |
 | --- | --- |
@@ -120,7 +124,7 @@ These sections preserve the existing technical scope and evidence. The delivery 
 
 ### Cinematic production and playback
 
-Review the [cinematography wishlist and shot tests](CINEMATOGRAPHY.md) during Cinemo integration after VR and the packaging audit. Start with faces, practical lighting and contact shadows before lens effects. This proposal preserves the existing delivery order.
+The [cinematography review shots](CINEMATOGRAPHY.md) guide production review. The [private adapter](../examples/spatial/cinemo/README.md) is ready for integration in the active Cinemo editor.
 
 - Deliver the planned camera, lighting, rendering and post-processing capabilities; deterministic sequence sampling, seeking and in-game cutscene playback; then offscreen output and pass capture. Cinemo retains authoring, queues and encoding.
 - Preserve the original 3D-4 conversation and 3D-5 in-game replay gates. Use two pinned characters, a walk-in, gesture, dialogue, reaction and mid-line camera cut; compare sequential playback, seeking and restart, and confirm skip restores gameplay input once. Test fixed-frame offline output, alpha/passes, backpressure and recovery as specified in [3D production](SPEC-3D-PRODUCTION.md).

@@ -67,3 +67,7 @@ For engine developers, [Circus lessons and the proposed OOP project workflow](..
 - `ParallaxLayer` (scrolling tent crowd)
 - `AssetManifestLoader` (`version` cache-busting) & `SaveManager` (persistent `HI-SCORE`)
 - `SoundMixer` (`playMusic`, `playSpatial` stereo panning, `setBusMuted`)
+
+## Loading
+
+The browser mounts a covered canvas and launches the title scene through Maverick. The loading batch prepares the versioned sprite and audio manifest, managed sheets and stage-clear cue during the splash. The title becomes interactive after the first frame and the visible five-second floor. The older initialize method remains for the headless stage fixtures.

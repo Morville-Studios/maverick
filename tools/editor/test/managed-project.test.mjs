@@ -1,3 +1,4 @@
+import {defaults,loadingOperation} from '../loading-project.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -532,4 +533,20 @@ test('object duplicate and source rename keep stable IDs and reject stale or uns
   project = await openManagedProject(directoryHandle(root));
   applyOperation(root, await deleteManagedResourceOperation(project, 'object', 'marker-copy'));
   assert.equal(validate(root).index.resources.some(item => item.kind === 'object' && item.id === 'marker-copy'), false);
+});
+
+test('loading settings round-trip through CLI validation, generated startup and the IDE', async t => {
+  const root = starter(t);
+  const project = await openManagedProject(directoryHandle(root));
+  const settings = { ...defaults, label:'Preparing the stage', logo:'marker', shared:[],
+    scenes:{ starter:{ required:['spritesheet:marker'], optional:[] } } };
+  const operation = loadingOperation(project,'starter',settings);
+  applyOperation(root,operation);
+  const reopened = await openManagedProject(directoryHandle(root));
+  assert.deepEqual(reopened.index.loading,settings);
+  const generated = fs.readFileSync(path.join(root,'src/generated/registerProject.ts'),'utf8');
+  assert.match(generated,/Preparing the stage/);
+  assert.match(generated,/spritesheet:marker/);
+  assert.throws(()=>applyOperation(root,operation));
+  validate(root);
 });

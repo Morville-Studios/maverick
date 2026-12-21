@@ -350,7 +350,7 @@ function renderGeneratedV2(index) {
   sheets.forEach((item, i) => lines.push(`import sheetData${i} from ${JSON.stringify('../' + item.data.slice(4))};`));
   clips.forEach((item, i) => lines.push(`import clipData${i} from ${JSON.stringify('../' + item.data.slice(4))};`));
   maps.forEach((item, i) => lines.push(`import mapData${i} from ${JSON.stringify('../' + item.data.slice(4))};`));
-  sounds.forEach((item, i) => { lines.push(`import soundData${i} from ${JSON.stringify('../' + item.data.slice(4))};`); lines.push(`import soundUrl${i} from ${JSON.stringify('../' + item.asset.slice(4) + '?url')};`); });
+  sounds.forEach((item, i) => { lines.push(`import soundData${i} from ${JSON.stringify('../' + item.data.slice(4))};`); lines.push(`const soundUrl${i} = new URL(${JSON.stringify('../' + item.asset.slice(4))}, import.meta.url).href;`); });
   fonts.forEach((item, i) => { lines.push(`import fontData${i} from ${JSON.stringify('../' + item.data.slice(4))};`); lines.push(`import fontUrl${i} from ${JSON.stringify('../' + item.asset.slice(4) + '?url')};`); });
   layouts.forEach((item, i) => lines.push(`import uiData${i} from ${JSON.stringify('../' + item.data.slice(4))};`));
   lines.push('', 'const ownedScenes = new WeakSet<Scene>();', '',

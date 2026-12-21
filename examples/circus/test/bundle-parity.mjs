@@ -1,4 +1,4 @@
-import { copyFile, readFile } from 'node:fs/promises';
+import { writeFile, readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { resolve } from 'node:path';
 
@@ -12,12 +12,13 @@ if (mode !== '--check' && mode !== '--sync') {
   process.exitCode = 2;
 } else {
   try {
+    const built = (await readFile(source, 'utf8')).replaceAll('\r\n','\n');
     if (mode === '--sync') {
-      await copyFile(source, target);
+      await writeFile(target, built);
       console.log(`Synced Circus bundle from ${source} to ${target}`);
     } else {
-      const [built, checkedIn] = await Promise.all([readFile(source), readFile(target)]);
-      if (!built.equals(checkedIn)) {
+      const checkedIn = (await readFile(target, 'utf8')).replaceAll('\r\n','\n');
+      if (built !== checkedIn) {
         console.error('Circus engine bundle is stale. Run npm run sync:circus-bundle after npm run build.');
         process.exitCode = 1;
       } else {

@@ -80,6 +80,13 @@ export class SpriteManager {
    * Creates an empty sprite and image source manager.
    * @param logger - Game logger instance.
    */
+  /** @internal */
+  aliasLoaded(from:string,id:string) {
+    if (this.hasSource(id) || !this.getSource(from)) throw Error('Invalid image alias')
+    this.sources[id] = this.sources[from]
+    this._loadPromises[id] = Promise.resolve()
+  }
+
   constructor(logger: GameLog) {
     this.sources = Object.create(null);
     this.sprites = Object.create(null);

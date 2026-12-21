@@ -1,6 +1,6 @@
 # Cinematography for Cinemo
 
-**Proposal for the [Cinemo milestone](ROADMAP.md#cinematic-production-and-playback).** Review after VR and the packaging audit, in the existing delivery order. These are suggested shots and review criteria for [3D production](SPEC-3D-PRODUCTION.md), with additional ideas for consideration. They do not change milestone dependencies, select a new renderer or authorize implementation.
+[MAV-115](engineering/tasks/MAV-115.md) and [MAV-116](engineering/tasks/MAV-116.md) implement the private camera bank and finishing controls. See the [integration guide](../examples/spatial/cinemo/README.md) for current usage. The baseline describes the pinned public package. The shot reviews remain production acceptance guidance.
 
 ## Start with a room at dusk
 
@@ -8,7 +8,7 @@ In *The Bedtime Record*, the audience should see Leo notice the children before 
 
 Start with a locked camera, neutral grade and no lens effects. Compare the same frame after each change. Prioritize the light on faces, believable materials and contact with the room before adding optical effects. Use a small redistributable two-actor fixture for engine checks. Keep the full episode and its editorial decisions in Cinemo.
 
-## What limits the shot today
+## Public package baseline
 
 Baseline reviewed at Maverick `86b17a5` and the public viewport contract consumed by Cinemo with `@morvillestudios/maverick-render3d@0.1.0-alpha.8`. These observations concern the exposed 3D path. They do not describe every capability of Three.js or a measured GPU limit.
 
@@ -19,9 +19,9 @@ Baseline reviewed at Maverick `86b17a5` and the public viewport contract consume
 | Faces and sets | [Studio shading](../packages/render3d/src/studio.ts) already treats surfaces differently. GLB actors can have material color overrides. Simple scene nodes expose color, roughness and metalness on boxes and spheres. | Evaluate skin, eyes, hair and cloth under changing light. The live skin material/cel/clay choice is separate from per-camera treatment of an entire GLB set and cast. Cinemo’s placeholder furniture also needs authored geometry and textures. |
 | Finishing | [Render passes](../packages/render3d/src/passes.ts) can omit marked overlays from capture. Cinemo can already encode frames. | Capture does not supply a per-camera photographic grade, lens simulation, motion vectors or a compositing pass set. Rendering successive frames alone does not certify identical performance across cameras or deterministic recovery. |
 
-The [browser probe](../packages/render3d/test/probe.js) exercises existing depth, live shading, shadows and compositing. Keep it as regression coverage. The following film checks are proposed and have not been run.
+The [browser probe](../packages/render3d/test/probe.js) exercises existing depth, live shading, shadows and compositing. Keep it as regression coverage. See the task records for individual checks and limits.
 
-## Wishlist in order of visual impact
+## Production review in order of visual impact
 
 ### 1. Light the actors and the set together · 3D-4A and 3D-7A
 
@@ -51,7 +51,7 @@ The [browser probe](../packages/render3d/test/probe.js) exercises existing depth
 ### 5. Deliver repeatable frames · 3D-8A, 3D-8B and 3D-9
 
 - Sample one performance for wide, close-up and reaction cameras. Request views in different orders with independent grades. Verify identical actor and simulation state and event counts. Include a split-screen assembled in Cinemo.
-- Request offscreen frame ranges, seeded supersampling and explicit completion, cancellation, backpressure and recovery. Prioritize beauty, alpha, depth with documented units, normals with documented space and stable object IDs. Consider motion vectors and shadow mattes later.
+- Request offscreen frame ranges, seeded supersampling and explicit completion, cancellation, backpressure and recovery. Prioritize beauty, alpha, depth with documented units, normals with documented space and stable object IDs. Verify motion vectors and shadow mattes on continuous takes.
 - **Review** the existing 240-frame, 24 fps conversation. Compare frame 120 after sequential playback, direct seek and restart. Interrupt and resume a 1080p render. Check frame order, audio alignment, transparency edges and resource release. Try 4K only on supported hardware. Report unsupported passes and limits before starting a long job.
 
 ## Optional finishing work

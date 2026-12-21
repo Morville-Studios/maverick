@@ -1,3 +1,4 @@
+import type { LoadRequest } from './Loading';
 import { Game } from './Game';
 import { GameLog } from './GameLog';
 import { Scene } from './Scene';
@@ -34,6 +35,12 @@ export interface SceneLayerOptions {
   /** Save focus or suspend host audio without exiting the scene. */
   onSuspend?: () => void;
   onResume?: () => void;
+}
+
+export interface ManagedSceneOptions {
+  mode?: 'switch'|'push'|'replace';
+  layer?: SceneLayerOptions;
+  transition?: SceneTransitionOptions;
 }
 
 interface Layer extends SceneLayerOptions {
@@ -137,6 +144,7 @@ export class SceneManager {
     const game = this._activeGame;
     if (!game || !this._current) throw new Error('Switch to a base scene first');
     if (replace && this.layers.length < 2) throw new Error('No overlay to replace');
+    game.assertPrepared?.(id);
     const next = { ...options, scene: this.get(id), running: true };
     this.validateLayer(next, replace ? this.layers[this.layers.length - 1] : undefined);
     try {
@@ -152,6 +160,11 @@ export class SceneManager {
     } finally { this.refreshLayers(); }
   }
 
+  loadTo(id:string,game:Game,options:ManagedSceneOptions={}):LoadRequest {
+    if (game.Scenes !== this) throw Error('Scene manager belongs to another game');
+    return game.prepareScene(id,options);
+  }
+
   pushLayer(id: string, options: SceneLayerOptions = {}): void {
     this.mutate(() => this.enterLayer(id, options, false));
   }
@@ -164,7 +177,9 @@ export class SceneManager {
   popLayer(): void {
     this.mutate(() => {
       if (this.layers.length < 2) return;
-      try { this.exitLayer(this.layers.length - 1); }
+      if (this._activeGame?.IsLoading) return;
+      const id = this.layers[this.layers.length-1].scene.Id;
+      try { this.exitLayer(this.layers.length - 1); this._activeGame?.Loading?.releaseScene(id); }
       finally { this.refreshLayers(); }
     });
   }
@@ -197,6 +212,7 @@ export class SceneManager {
 
   /** Offer host events front to back. True means gameplay must not see this event. */
   dispatchInput(event: unknown): boolean {
+    if (this._activeGame?.IsLoading) return true;
     return this.visit(() => {
       const ordered = this.drawOrder();
       for (let i = ordered.length - 1; i >= 0; --i) {
@@ -283,6 +299,8 @@ export class SceneManager {
 
   private removeNow(id: string, game?: Game): boolean {
     if (!this._scenes[id]) return false;
+    const owner = this._activeGame?.Loading;
+    const before = this.LayerIds;
     const index = this.layers.findIndex(layer => layer.scene.Id === id);
     if (index > 0) {
       try { this.exitLayer(index); }
@@ -302,6 +320,7 @@ export class SceneManager {
     }
     this._scenes[id].disposeVisualBehaviors();
     delete this._scenes[id];
+    for (const key of before) if (!this.LayerIds.includes(key)) owner?.releaseScene(key);
     return true;
   }
 
@@ -313,6 +332,7 @@ export class SceneManager {
    * @param transition - Optional animated transition configuration.
    */
   switchTo(id: string, game: Game, transition?: SceneTransitionOptions): Scene {
+    game.assertPrepared?.(id);
     const next = this.get(id);
     if (this.visiting) {
       this.pending.push(() => this.switchNow(id, game, transition));
@@ -360,7 +380,19 @@ export class SceneManager {
 
   /** Updates the currently active scene and any active transition. */
   update(game: Game, timeDelta: number) {
-    if (this._transition && this.layers[0]?.running !== false) {
+    if (game.IsLoading) return;
+    this.advanceTransition(timeDelta);
+    this.forRunning(scene => {
+      if (game.IsLoading) return;
+      scene.Timers.update(timeDelta);
+      if (!game.IsLoading) scene.Tweens.update(timeDelta);
+      if (!game.IsLoading) scene.onUpdate(game, timeDelta);
+    });
+  }
+
+  /** @internal Only the transition clock advances during a managed handoff. */
+  advanceTransition(timeDelta:number, managed=false) {
+    if (this._transition && (managed || this.layers[0]?.running !== false)) {
       const tr = this._transition;
       tr.elapsed += timeDelta;
       if (tr.phase === 'out' && tr.elapsed >= tr.halfDuration) {
@@ -384,11 +416,6 @@ export class SceneManager {
         this._transition = null;
       }
     }
-    this.forRunning(scene => {
-      scene.Timers.update(timeDelta);
-      scene.Tweens.update(timeDelta);
-      scene.onUpdate(game, timeDelta);
-    });
   }
 
   /** @internal Fixed-step visual rules run even when a game overrides onUpdate. */

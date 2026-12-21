@@ -1,3 +1,4 @@
+import type { LoadingBatch, LoadingSnapshot } from './Loading';
 import { TimerManager, TweenManager } from './TimersAndTweens';
 import { Game } from './Game';
 import { ManagedTileMap } from './ManagedTileMap';
@@ -81,6 +82,11 @@ export interface SceneConfig {
 
 /** Represents an isolated game scene/level with its own element registry and lifecycle. */
 export class Scene {
+  onPreload?(batch: LoadingBatch): void;
+  private loadingState?: LoadingSnapshot;
+  get Loading() { return this.loadingState; }
+  /** @internal */
+  setLoading(state: LoadingSnapshot) { this.loadingState = state; }
   /** Local clocks advance only while this layer runs. */
   readonly Timers = new TimerManager();
   readonly Tweens = new TweenManager();

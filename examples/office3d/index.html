@@ -21,6 +21,11 @@
     .controls button:active { background: #487e73; }
     .up { grid-column: 2; } .left { grid-column: 1; }
     a { color: #a0e6d3; }
+    main > [data-maverick-loading]:not([style]) { position:absolute;z-index:2;inset:0;display:grid;place-items:center;align-content:center;gap:16px;background:radial-gradient(#152739,#050811);letter-spacing:.38em;text-transform:uppercase;font:bold 14px monospace }
+    main > [data-maverick-loading]:not([style]) img { width:min(66%,440px);height:auto }
+    main > [data-maverick-loading]:not([style])::after { content:"";width:16%;height:4px;transform:skewX(-24deg);background:linear-gradient(90deg,#08bbf3,#89ffff,#ff9231) }
+    @media(prefers-reduced-motion:no-preference){main > [data-maverick-loading]:not([style])::after {animation:sweep 1.2s ease-in-out infinite alternate} }
+    @keyframes sweep { from{transform:translateX(-120%) skewX(-24deg)}to{transform:translateX(120%) skewX(-24deg)} }
   </style>
 </head>
 <body>
@@ -28,6 +33,16 @@
     <header><h1>Maverick Office</h1><span>A small 3D movement demo</span></header>
     <main>
       <canvas id="hud" tabindex="0" aria-label="Office controls. Enter opens dialogue, Escape pauses. Use arrow keys or WASD to move, Shift to run, Space to jump, mouse wheel to zoom and right mouse drag to rotate the camera."></canvas>
+      <div data-maverick-loading role="status">
+        <img src="./logo.png" alt="Maverick" width="1024" height="341">
+        Loading
+      </div>
+      <script>
+        requestAnimationFrame(function start(t){
+          const cover=document.querySelector('[data-maverick-loading]');
+          if(cover&&!document.hidden) cover.dataset.started=String(t);
+        });
+      </script>
     </main>
     <footer>
       <p id="status" role="status">Starting office…</p>

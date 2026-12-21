@@ -1,6 +1,10 @@
 # Feature inventory: `0.8.2` source
 
+**Game and scene loading.** [MAV-117](engineering/tasks/MAV-117.md) adds managed launch and transitions, progress, retry, cancellation, project branding, asset bundles and optional GLB preparation. [Tutorial 19](tutorial/19-loading.html) uses the local SDK. Existing npm versions retain their original startup behavior.
+
 [Spatial examples and tools](../examples/spatial/README.md) include a desktop and WebXR Town Square, a synchronized camera fixture, an optional graphics dialog, a game export audit and Windows packaging. These run outside the published SDK. [Local results and limits](engineering/tasks/MAV-113.md) include pending headset checks.
+
+[Cinemo integration](../examples/spatial/cinemo/README.md) builds a separate working editor with shared frame sampling, independent camera looks and editable lights, focus and color. The [camera study](tutorial/cinema/index.html) demonstrates matched views. [MAV-115](engineering/tasks/MAV-115.md) records the initial scope. [MAV-116](engineering/tasks/MAV-116.md) adds tracking, close-up shading, lighting, LUTs, lens effects and seven capture passes.
 
 **Separate experimental package.** [@morvillestudios/maverick-render3d](../packages/render3d/README.md) has a WebGL2 canvas, box and sphere hierarchies, orthographic and perspective cameras, PBR surface settings, directional shadows, explicit frame sampling and context recovery. [MAV-103](engineering/tasks/MAV-103.md) records the verification. This optional ESM package is outside the root SDK. [3D-2](engineering/tasks/MAV-104.md) adds embedded skinned GLBs, independent actors, named joint inspection, a skeleton overlay and explicit walk/run blending. [3D-3](engineering/tasks/MAV-105.md) accepts live mesh buffers and skin matrices from Avatarium. [3D-3B](engineering/tasks/MAV-106.md) shares studio lighting and skin, eye, hair and fabric shading between live and exported characters.
 

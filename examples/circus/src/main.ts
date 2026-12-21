@@ -8,12 +8,12 @@ const game = new CircusGame((msg: string) => {
 
 (async () => {
   try {
-    await game.initialize();
     const root = document.getElementById('game-root');
     if (root) {
-      const canvas = game.mount(root);
-      canvas.focus();
-      graphics({canvas, key:'circus', settings:['filter','brightness']});
+      await game.launchCircus(root, (canvas: HTMLCanvasElement) => {
+        canvas.focus();
+        graphics({canvas, key:'circus', settings:['filter','brightness']});
+      }).ready;
     }
   } catch (error) {
     if (statusEl) {

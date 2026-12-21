@@ -14,11 +14,14 @@ const example=readFileSync('README.md','utf8').replaceAll('\r\n','\n').split('``
 writeFileSync(resolve(temp,'package.json'),'{"private":true,"type":"module"}')
 writeFileSync(resolve(temp,'example.ts'),example)
 writeFileSync(resolve(temp,'mounted.ts'),`
-import {createNative2D, mountViewport, type ScreenPass, type MountedViewport3D} from '@morvillestudios/maverick-render3d'
+import {prepareGLB, prepareFrame, createNative2D, mountViewport, type ScreenPass, type MountedViewport3D} from '@morvillestudios/maverick-render3d'
 const view: MountedViewport3D = mountViewport(document.body, {studio: true})
 view.canvas.addEventListener('pointerdown', event => console.log(event.clientX))
 view.resize(100, 60, 2)
 const pass: ScreenPass = {width: 100, height: 60, items: [{x:5,y:5,width:8,height:8,color:0xff0000}]}
+prepareFrame(view, pass)
+const lease = await prepareGLB(view, 'actor', './actor.glb', {clips:['walk']})
+lease.release()
 view.render2D(pass)
 view.pickScreen(.5, .5)
 view.dispose()

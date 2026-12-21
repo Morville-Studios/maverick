@@ -12,21 +12,28 @@ const repo = process.env.MAVERICK_ROOT ?? path.resolve(here, '../..');
 const renderer = process.env.OFFICE_RENDERER ?? path.join(repo, 'packages/render3d');
 const fixtures = process.env.OFFICE_FIXTURES ?? path.join(repo, 'tools/benchmarks/3d-0/data');
 const routes = new Map([
+  ['/logo.png',path.join(repo,'docs/tutorial/logo.png')],
   ['/graphics.js', path.join(repo,'examples/spatial/graphics.js')],
   ['/', path.join(here, 'index.html')], ['/office.mjs', path.join(here, 'office.mjs')],
   ['/office-simulation.mjs', path.join(here, 'simulation.mjs')], ['/engine.js', path.join(repo, 'dist/esm/index.js')],
   ['/three.module.js', path.join(renderer, 'node_modules/three/build/three.module.js')],
   ['/three.core.js', path.join(renderer, 'node_modules/three/build/three.core.js')],
-  ...['index', 'scene', 'actors', 'preflight', 'live', 'studio', 'character', 'navigation', 'passes','effects','native2d'].map(name => [`/dist/${name}.js`, path.join(renderer, `dist/${name}.js`)]),
+  ...['index', 'scene', 'actors', 'preflight', 'live', 'studio', 'character', 'navigation', 'passes','effects','native2d','preparation'].map(name => [`/dist/${name}.js`, path.join(renderer, `dist/${name}.js`)]),
   ['/packages/render3d/dist/character.js', path.join(renderer, 'dist/character.js')],
   ['/packages/render3d/dist/navigation.js', path.join(renderer, 'dist/navigation.js')],
   ...['loaders/GLTFLoader', 'utils/BufferGeometryUtils', 'utils/SkeletonUtils'].map(name => [`/addons/${name}.js`, path.join(renderer, `node_modules/three/examples/jsm/${name}.js`)]),
   ...['rowan', 'amara'].map(name => [`/${name}.glb`, path.join(fixtures, `${name}.glb`)]),
 ]);
+let failAmara = false, amaraRequests = 0, rowanRequests = 0;
 const server = http.createServer((request, response) => {
   const pathname = new URL(request.url, 'http://localhost').pathname, file = routes.get(pathname);
+  if(pathname==='/rowan.glb') rowanRequests++;
+  if(pathname==='/amara.glb'){
+    amaraRequests++;
+    if(failAmara){ failAmara=false; response.writeHead(503); response.end(); return; }
+  }
   if (!file || !fs.existsSync(file)) { response.writeHead(404); response.end(); return; }
-  response.writeHead(200, { 'content-type': pathname === '/' ? 'text/html' : pathname.endsWith('.glb') ? 'model/gltf-binary' : 'text/javascript' });
+  response.writeHead(200, { 'content-type': pathname === '/' ? 'text/html' : pathname.endsWith('.png') ? 'image/png' : pathname.endsWith('.glb') ? 'model/gltf-binary' : 'text/javascript' });
   if(pathname==='/'&&/^\/\?(bench|profile)=/.test(request.url)){
     const html=fs.readFileSync(file,'utf8').replace('<script type="module" src="/office.mjs"></script>',
       request.url.includes('profile=')?'':'<script type="module">import "/engine.js";import "@morvillestudios/maverick-render3d";</script>');
@@ -69,9 +76,19 @@ try {
     };
     window.__surfaceCounts=()=>[surfaces.size,contexts.size,subscriptions];
   `});
+  failAmara=true;
   await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/?test` });
+  const retry='document.querySelector("[data-maverick-loading]")?.shadowRoot?.querySelector("button")';
+  for(let i=0;i<200&&!await evaluate(retry+'?.offsetWidth');i++) await new Promise(resolve=>setTimeout(resolve,100));
+  assert.equal(await evaluate('!!window.__officeTest'),false);
+  assert.ok(await evaluate(retry+'?.offsetWidth'),errors.join('\n') || 'Expected Retry after missing Amara');
+  await evaluate(retry+'.click()');
   for (let i = 0; i < 200 && !await evaluate('!!window.__officeTest'); i++) await new Promise(resolve => setTimeout(resolve, 100));
   assert.equal(await evaluate('!!window.__officeTest'), true, await evaluate('document.getElementById("status").textContent'));
+  assert.equal(await evaluate('document.querySelector("[data-maverick-loading]") === null'),true);
+  assert.equal(await evaluate('__officeTest.phases.includes("loading") && __officeTest.phases.includes("active") && __officeTest.activated >= 5000'),true);
+  assert.deepEqual([rowanRequests,amaraRequests],[1,2]);
+  assert.ok(await evaluate('__officeTest.phases.includes("failed")'));
   const before = await evaluate('({x:__officeTest.world.player.x,z:__officeTest.world.player.z,time:__officeTest.world.time,npc:__officeTest.world.people[0].distance,ready:__officeTest.viewport.status})');
   await evaluate('document.getElementById("hud").focus()');
   await send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'ArrowUp', code: 'ArrowUp', windowsVirtualKeyCode: 38 });

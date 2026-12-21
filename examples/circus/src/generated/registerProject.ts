@@ -35,7 +35,7 @@ import clipData5 from "../content/animations/horse-managed-cycle.json";
 import clipData6 from "../content/animations/monkey-managed-cycle.json";
 import clipData7 from "../content/animations/trapeze-managed-cycle.json";
 import soundData0 from "../content/audio/managed-stage-clear.sound.json";
-import soundUrl0 from "../content/audio/managed-stage-clear.wav?url";
+const soundUrl0 = new URL("../content/audio/managed-stage-clear.wav", import.meta.url).href;
 import uiData0 from "../content/ui/managed-stage-select.ui.json";
 import uiData1 from "../content/ui/managed-title.ui.json";
 import uiData2 from "../content/ui/managed-results.ui.json";

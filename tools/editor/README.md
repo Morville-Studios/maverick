@@ -2,7 +2,15 @@
 
 The static editor supports standalone SceneSerializer JSON import/export and reads indexed scene data from a managed Maverick project. The managed runtime path is tracked in [MAV-046](../../docs/engineering/tasks/MAV-046.md).
 
-Open `project-browser.html` to inspect every indexed resource's exact source paths and known references from managed scene, map and animation data. It is read only. TypeScript references are not scanned, so an empty reference list does not authorize deletion.
+Open `project-browser.html` to inspect every indexed resource's exact source paths and known references from managed scene, map and animation data. TypeScript references are not scanned, so an empty reference list does not authorize deletion.
+
+## Project settings / Loading
+
+Select **Loading** in the scene editor, open the project folder and expand **Project settings / Loading**. Choose the launch scene, an imported PNG logo, an accessible label and colors. The first five visible seconds of game startup use Maverick branding. The project logo takes over for any remaining wait and later scenes.
+
+**Edit scene bundle** lists assets and the known byte total. The editor follows managed scene, map, UI, behavior and animation references. Assets referenced by the scene are required. Assign additional assets for scripts as required or optional per scene, or shared across the game. Unassigned assets default to shared for existing code. Selecting shared removes duplicate per-scene assignments. Save to the local IDE service or apply the downloaded operation bundle with the project CLI. Reopen the project after applying changes.
+
+**Play Scene** loads the selected scene without a minimum wait. Check **Full launch** before Play to run the hosted game's startup scene and splash. The standalone editor simulates startup with the inspected scene. The Play inspector shows phase and item counts. A generated project must use the loading-capable SDK and launchProject template to run the managed path. Older SDK versions retain synchronous play.
 
 Open `new-project.html` to create a schema-v4 managed project in a user-granted empty folder. Choose a folder name matching the project name, then run the shown install/check/dev commands there. The wizard scaffold is checked for byte parity with the CLI and never overwrites an existing folder.
 

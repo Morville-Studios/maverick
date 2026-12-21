@@ -6,7 +6,11 @@ export class TitleScene extends Scene {
 
   onUpdate(game: Game, dt: number): void {
     super.onUpdate(game, dt);
-    if (game.Input.isActionJustPressed('confirm')) game.Scenes.switchTo('starter', game);
+    if (game.Input.isActionJustPressed('confirm')) {
+      const scenes = game.Scenes as typeof game.Scenes & {loadTo?(id: string, game: Game): unknown};
+      if (scenes.loadTo) scenes.loadTo('starter', game);
+      else scenes.switchTo('starter', game);
+    }
   }
 
   onDraw(game: Game, dt: number): void {

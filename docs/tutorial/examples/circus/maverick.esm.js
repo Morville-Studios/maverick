@@ -1,3 +1,682 @@
+/******************************************************************************
+Copyright (c) Microsoft Corporation.
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
+REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY
+AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
+INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
+LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
+OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
+PERFORMANCE OF THIS SOFTWARE.
+***************************************************************************** */
+/* global Reflect, Promise */
+
+var extendStatics = function(d, b) {
+    extendStatics = Object.setPrototypeOf ||
+        ({ __proto__: [] } instanceof Array && function (d, b) { d.__proto__ = b; }) ||
+        function (d, b) { for (var p in b) if (Object.prototype.hasOwnProperty.call(b, p)) d[p] = b[p]; };
+    return extendStatics(d, b);
+};
+
+function __extends(d, b) {
+    if (typeof b !== "function" && b !== null)
+        throw new TypeError("Class extends value " + String(b) + " is not a constructor or null");
+    extendStatics(d, b);
+    function __() { this.constructor = d; }
+    d.prototype = b === null ? Object.create(b) : (__.prototype = b.prototype, new __());
+}
+
+var __assign = function() {
+    __assign = Object.assign || function __assign(t) {
+        for (var s, i = 1, n = arguments.length; i < n; i++) {
+            s = arguments[i];
+            for (var p in s) if (Object.prototype.hasOwnProperty.call(s, p)) t[p] = s[p];
+        }
+        return t;
+    };
+    return __assign.apply(this, arguments);
+};
+
+function __awaiter(thisArg, _arguments, P, generator) {
+    function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
+    return new (P || (P = Promise))(function (resolve, reject) {
+        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
+        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
+        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
+        step((generator = generator.apply(thisArg, _arguments || [])).next());
+    });
+}
+
+function __generator(thisArg, body) {
+    var _ = { label: 0, sent: function() { if (t[0] & 1) throw t[1]; return t[1]; }, trys: [], ops: [] }, f, y, t, g;
+    return g = { next: verb(0), "throw": verb(1), "return": verb(2) }, typeof Symbol === "function" && (g[Symbol.iterator] = function() { return this; }), g;
+    function verb(n) { return function (v) { return step([n, v]); }; }
+    function step(op) {
+        if (f) throw new TypeError("Generator is already executing.");
+        while (g && (g = 0, op[0] && (_ = 0)), _) try {
+            if (f = 1, y && (t = op[0] & 2 ? y["return"] : op[0] ? y["throw"] || ((t = y["return"]) && t.call(y), 0) : y.next) && !(t = t.call(y, op[1])).done) return t;
+            if (y = 0, t) op = [op[0] & 2, t.value];
+            switch (op[0]) {
+                case 0: case 1: t = op; break;
+                case 4: _.label++; return { value: op[1], done: false };
+                case 5: _.label++; y = op[1]; op = [0]; continue;
+                case 7: op = _.ops.pop(); _.trys.pop(); continue;
+                default:
+                    if (!(t = _.trys, t = t.length > 0 && t[t.length - 1]) && (op[0] === 6 || op[0] === 2)) { _ = 0; continue; }
+                    if (op[0] === 3 && (!t || (op[1] > t[0] && op[1] < t[3]))) { _.label = op[1]; break; }
+                    if (op[0] === 6 && _.label < t[1]) { _.label = t[1]; t = op; break; }
+                    if (t && _.label < t[2]) { _.label = t[2]; _.ops.push(op); break; }
+                    if (t[2]) _.ops.pop();
+                    _.trys.pop(); continue;
+            }
+            op = body.call(thisArg, _);
+        } catch (e) { op = [6, e]; y = 0; } finally { f = t = 0; }
+        if (op[0] & 5) throw op[1]; return { value: op[0] ? op[1] : void 0, done: true };
+    }
+}
+
+function __spreadArray(to, from, pack) {
+    if (pack || arguments.length === 2) for (var i = 0, l = from.length, ar; i < l; i++) {
+        if (ar || !(i in from)) {
+            if (!ar) ar = Array.prototype.slice.call(from, 0, i);
+            ar[i] = from[i];
+        }
+    }
+    return to.concat(ar || Array.prototype.slice.call(from));
+}
+
+// A small bundled mark keeps the presenter usable while offline.
+var mark = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAEAAAABACAYAAACqaXHeAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAACIZSURBVHhe7Zt3XBbXtvf303novfdeBaQjvQsIUkR6ERCQIh0pGrFiw4IlGmONxt67sZeoiSb2HpWgRpNojMa6fjPvB2/u5ybknHvOPZ97zvt+zpvvf8+evWfWb81+1sxeew1jf/Inf/Inf/J/DX3GmAtjzI8x5s8Y688Ys2SMKfbt+O+GkrGR8Wc+voHPo2IS+MSUoXzCkHQ+fGA87+0X8NrK0uZbdXWV3L6D/p2o8fYZwF+5dpu/dutb/mb3d/ztnsfc+Rv3+K+v3uHHT5rOy2TSJ2pqahp9B/47oCQUCrtHtY3n73z/DCe/vo5TF27i9MVbOHjqAnYd+ZK27TsBZxd3XioVj+o7+O9A0LfhX4UKY2wIY8yk74HfIhYLq0zNrfgDR8/gzNW7OHDmEg6dvojDZy5i58HPsWbHIdp95EuMqKznRULRQ8aYrO85foM2YyyFMabV98C/mnATE7NrxcOreF//0MeMsaq+HRhj/RhjExhjT3Lyi3DxRjcdOXcVpy7ewukLN3Gk1wEHPseGXYdp2dpdNGveUujpGfKMsfW/Bsi+pOvqGd9LG5rH21jb3RMxlti3w78EBQWFejd3L75kRAM/cXIXrd+wgy8aXsGrqGkcYYx5iUSiaMbYXgNDU4oaGM8XlYzgd+w5RKfO36Azl27Rlds9uPPtI3zT/ZBOf32Ftuw7RtPnLqOJU+ehuLic/ANDeVsHF15RRfUoY2ywhoaSs0Ao2eLW35dfvnIdv//QaYyfPIt3cfXgpVLpmL72/VNRU1NbEBQcxZdVtfBpOWWIS8lFfctEOvb5Ocycs4DX1zfkTIzN+PqGVv6Lcxf4G3fv05HPv6I9h87QmUt3cKP7Me4/ekLfP/6RvuvpoatXbtChY2do8apt1DRmGuUOq6Sc/DKqbRrLDSuu5G1tnXgFuTKlpmbzJ06e406c/gqzFizD5M65aP5gMu83IIRXVlJe0tfOfwYiNTX11UPTc/kJHbO4IdmlGJiYhfiUPAzNLUfjuFk4cuo8rVu/jd+0fS/37aOn9Pz1Ozx/+RqHj5+hrplzaGJLG40vzKPFRRG0oyaADrWGYnu5P81JD6W27AyqLS1DcWEZFQyvoRHVLTRp+nzqmr+S65g6lz/95UXs2nuUFiz5FOOmz0dJTQuyS2tQ3TqBC4uI5dXV1Nf2hpu+Rv9vIdHT01+VOjSHnzh1LkZUN6O4oh5puaUYmjcCg1JzUVTRhNmLPsXmPcdx7NwVXLz1LY6eOotRraPh4+WNfrrqNMmV0cUPGD3fpU3ctRHEdS8g7rQ7PV3N6IsRDHnmAjhaWJB/2EAU14/F3KUbaPueIzhx+jy27jyEroWrqH3KPBSPbEHm8GoMyizC0PxSFJbVwdc/hLfQVvoy01ayr8BeeCTXTrh/iL1wW4CR6GNrZWGTiLFBfytY/1XkcunIgAFBfMuYycgrHknlta2ITUxFamoOsoZVI2t4DRWVN1Hr+Fn4+JPt2Lb3CJVWVkPH0BRiBRWYmlhgsI87pkYZYcMwHdpa5UwHJkfRoZkJ2FbjhU+Hm9HKdC3UBdnC2cEZqjrGkOoYwz0mmeZ8spmOn7qApZ9sRsesxShvmoCE/Cp4x+Uiq7CS/AaEUHxKDuXmlVKoiy2fYy3kO/2F/J4EEX9nmJD/sUrAX60U8ltyRHx7qPDnZCPB7r76/iYymSzf2NCITxuag7TsQmQNK4O9swc+238Mn65YTRERCTQ4oxSVjZPRNnYqnPt5kERBiQyMzMjBw4/sfYLIxtmNLO2dyM4njEILy6l6wQJM2bABSS1t5J+cTlaegTBxcIOlmy8cfUJg5uIDqZ4FBEb2lNU8EQtXbkRZ42T4Dq2EZWgelm8/Rrev3iB7GycKi0mimPAYzlhD5S1joiGMiZLM5IKp4brCa/P9RfybKgFxY4XEzxbxz+fLep8y/2OUlJVUetzdvfjMvBIKjoiFo7MHXbt+lziOo01rNyM0LA7BkQnQ1jEkDU1dsu/nSQ4e/qRr7UiKFg6kEBRL2q1TyXbvCfK9+wjNbzksIg5Jz17B7osrUJ27ipRyayB1DSQ1U3tYuAXAzi8KOhZOYEpacIjLgHvBeLjnd+Dg6asgcHT2i/Pk4tSfPH0CycvVjVdTlB7vY7dMJhJMaHAQcNQsBDoE4D4SoE+fvw+ZTDZFX0+Pj4xOgI1DP0pIGEpHT1+kM19dx8s3HC5dvoHIsHBiTEJmNs6wdHCDqp4JZM6+pJhSQvL6yaRS0w7lYRWkkVlEhmkF0M8ohMaQfCgOLYC0uB6yigkky20mqf9gkps7k5a5I3Rd/CEzciCmYE3RzR/izpNf8I7rvd5NLF25iZKTM8ncxIwsDA14FSV5dV+7GWNxlY5C7u00EdcrHhvYP+YAxpipXK7wwtLaltczNKOGxg9o0brd6FiwGg+++xEPfvgF3z99gTFjxkNVXRdKKprQdfKCVvRQUgqJI7GdC0n0zUhiYEliM0eSuPiT1D8aYkdvkpg7QWxoDaGRLYncgkghPIs0glJJbOFKTN2KmHMSjf70MDiOw9s3b/GOOCxbuRHN7Z0oLakmbSVFXltV+bVMJjP/jb36TjI2u8NfQD91iDhuvZhwVAF0We8fdoC1hqbmC//AEE5X14A65yympo55KGuehkMnv8aLV+/w/dOXvX8J7Nm1G45OrqSgbQZlcwdItQwhMbAimZ0HFL0jSR6WTIqpw0m9rBkKqUWQhAwmifMAkli7k1DPgoT6NiRxCCBmPAA6A6ux+XLP+/Ny9O69E+7e60F10yRUj5qE1rYOmBmZcoZ6+u9kMlGkHmNKMYbCDyYHCR53Nwl5fq2I5zZKQPuUQJ9rALes/jEHyGSytSHh0fyA4HCyt3ehj5ZvQEXrVDRMnIfOj9fjwXc/AODw9u1/GNl9r5tSh2SBCVUhNHaAzGkAZAEJpJRfR8q140i5fSbpL1lLKpMWkGL9BFLMrSFJYBKJ7PyJ6TsRU3TGgKoPcfa7X/DTk5/R3fMYPz9/BdA7fLJ6I6pHTUZ5/ThMmfYh+rt5w9bOiVdXVz9kJmeD0y2Er5dECfgD6UL+boWQo8kC0BwGWstAX4n+IQe4GJmYcelZhZyugQlSkzJo5fo9aJw0D+NnLcGcpRuwff8JPH78BK9fv8ODR0/f/yV+eslh+pyPILPxB+sfS5LEYhJlVJOoop1knctJe/0+Ek5ZDHHFOJIUNJAsu56Yawwx2wQqXbAPPc9e4cKl2zhx9jou3XyAnodPsHPnfkzt/BCjJ3ehrm0qOmYuRkJ8MlnZOMDZzp5XELKMXxdpAQYiNmOovvCXB3UCjlvNQPuE4M4o/88dIJVKP/EfEMoPjE8lJWV1TJk0HR+v2YHJc1ega+kGLF+/B1v2HsPxM5fom7sP8OjH57jR8xTX7z/DG46j3lWfS1wRWFAesdYuUt53mjy6H6P4+Rty6/mBFHefJFY9hVhEIWkOrMT8/efx47Ofcfv2PRz74irOXbuPG9/04OChY7Rw8WrMnrcMU2YvRtvE2Rg/dT7qymtIR0eXgry9eV0V+bnf2j5YT/Dg6VQhz+0VgDsjxs+TJfTb438PnsrKyq+ioxM4Z1cvMjc2w/bt+zB/2QZ0LVmHpet2Yeve4zjy+Xm63f2IuhYswZQZC/D46Ut8++QNbj96gRcchx+ev0bx9NXExq0g2ZnrZHqthwbceUw2V7tJ5dwtYnM3U//SKdh65Dy+OHsRR06ew6Wrt/Hto2f46usrKMzOp7179mHf/iNYuXoz5n/0CaZ0LkLHrI/x8dwFsDPUo0BPTziZGfU+55N6DTdnwsq9GQKeO8jAXZLQLwtF/GQb9ne9BxgwxgqNLax3+YVE/BIZE89HRsaTgaEJxQ/wo88Pn8S6rfuxav0ubNtzFMdPncfVG910t/s+JaemITEpG2PHTkP3wx/x0xsOd394hUcv8T42rNh/jrSWHKLgH37BxxxH+a/ektrhC5SyYDtt2HIAy1ZuwZJV27B++0FcvtWDL09/gbTYQeRq44B1a9ah+85dHD5wGJs3bcfijz55/zTYveoTinEyIxdrS4r2duNcrYxf2SlLd8/0Yz9xOwXg7qoRv0HGT3MTfO+hwn43Q/6Aqqp6mY9/4E/Dqhv4urEdfGPbRD49Zzh5ePtDS1OL2ouyadnsebR7zyEcPX4WJ059javXvsHrN++wfu16cnHpj5EjapGbOQx11a04f/EGfn73H07o/ukNiONw7eFThO+7DOvbP5DFubvUvPEg5s9fgaaxMzFhxkfonLcKh06ex+4t25E9MAYZEZEU5+eH3KxcvH7+DDcuXsDJw0exa8tu2rtjH+a1NWF08gB4GGlQdlB/ak0I5FcNlPJvNynw3I9+xG3V5hZ6C17KGfMM0Gc1fTX/DnV1rdN5xeX8sLIaRMYkwss3GD4DwsjNw5cstNXooxFJtLJrIU2ZOJ1OHj+Db3se4enTn8BxQGn+MDg69sPohmaMq2+h8txCVBVW4PiRU3hBHLqfvMbN71/i6RsOz1+8RtuJa2hYtA5N1W3IL21EWW07qlunY+O2g9iwZAmKYqOoPGEgdRYPRW50IOysHOjG5Yt4+fMT3LtxHRdPn8HM0a2YUV2KPU3RFGKiQMP7G9HeREbcIWPi3haA22HCfezDYCgUpvXqC9CV9AbJv4qinoFBd2j0IN4nIJyCwgdSQHAEfP2D4dDPk4Lt9WhFSSx9sf8ArflkI61YsoauXLn5fmqf/+IMRXp7QV9Xj3R19NA5bjwWTZ6E1opKtIyoxq4N2/Dkl3e4++QNrj98ge/fcPTkwUPkZRYhZWghsvIrkFvWjOWrtuKTmdNRGR+BDzKTaEtLIdUkeEJTRZmsrexp6qTJ798Jnj1+QLsWz8OcplocWLGILo4JpFp7Rsdz2Dvu6zDiMBZYb0Lb4xS4EMP3kd+xr9i/hJWlheWrQYlpfEBwRG9mhgKCwigwMAROTm40Kt6O9jRl0J5PVtHFr67Qxcs36cbNOwDeYWprMyK8PUlNVYMYE5KWnhE6RrfRptnTaX5bC2Y0NGLT8tX4/skL9DwjdD99R9dv3aPUIXlISMp6n1P4cOEKrJw4GqPT4jCnYAiOTSnDqOxgCIUCkogk5O/hSYnhEfT9/XvoOX+MPt+6Gmf3bcG13cvx3ThnfD+REfddPXGvptLLxVpYHCTHYFcruJrq8CpSNrCv2L+Et7WlFT8oMZkLCougoNAICg+PRHhoONyszLG+2InOzmzC9DHjseLDZfRDzwM8uHcPJw4cQFZcDDy8AomJZCSSqxITKZJM04TGjx5NX66eT1tmjMWy9iZsXjAXD3se4Nk7jm7dvU8JSZkUm5xPH85egBUt1ejMTcK6kVm4MK8C9blhYCIpCRVUiIkVKMDVCSHubrR77XJwrx7g5bNu/HjhEB7ODAY2WYF7MxXctyXoaWKYE6BGQz0sKdbbFW5WJrxcypL7iv1LhDjYWPI56alIiIulmOhoxEZGICooGCluhngwL4bOzGnD6MqRVFZSg/axHVi2eCW6pnTSoIgYMrd1JSZRJomaLkm0TIgp6xFTNkJjfR16dn2Es4vHYu+cMdj94Qw8+OYW3b3/mFIzh2NR52ysaanEshEZODCmAN+urKeqrDBiIjkJNAxJomUEJlclNytjSh7gjdktlbh5ZDt69i3Gq1UBoDNR4J63gvZ50MEUhtr+ukhyt6RYDwfE+3v13jxeKnqfSf6bhLnamvPjS4agJHkg5SdEUs6gSCT6e2FiohW4/Y20fnQ1cpKSkZVThPT8coxsbEddVQNioxOhoW1ITFmHpHrmJDbvD+GAHLB+0WBKxqisrsGb00vo8faJdHHVRDqxbBrdPneC1i9ciOV1JVhfPwxfdpbj0ZYWFKdHEVPQJOYcQiIbH5Ia20CqqUsm2ipUEtKPJmTF4dasLHq20hbc/Qxwd9LArTKm0+lqlGiihIFuloh0d6SA/q4YFB6GfrbWvQ5I6Cv2D4jFLMjJ0phfVBvDrW4eSF0lkdQ2NAqZnvbYWe8G7ngHJhTlIzk+kZJTMhE/OB3VtW3IKRwJz6BYEihqkEjbjGSmjiS28YMweyrkB+4Q6xdJTMuasmtb8Pb6Rrw7M52+OziXvvtyJw4umIxNY0bg8oI6+nH3GBSkRIApaJGkoIUkXTshsAmEzNqVNA2NoCFXxJhgI5xr1AX3pSe47xPB7XJD93hr7GhIoqVDfSjaUpU87G0oyNsHoUEhNDAkmLc0MuDFYrHnrzIV+sj+L9TUmIaWqtIJKz01PjvAmJ9T6EorqoJRN8CcvlkYSD1bxlNJUhJSEpIoZfAQJCUMQWNNCyLTS0i/nx8JlLRIYmBNEs9IEnomEotqg8t9QLljDTETN2KGLoipasXz706D69mH199+gS/XzMWdDR347sAsDEkIB9M0BLMOJb1j35Dyh1tJ5BJGOl4DyNlID6N8hHi0XAvcIxdwp5zxdLY1dpX6oWVILKoz0mhTbT5lOOuSnYUl+Tg7c44WZry2uuobZWXFWb/ZbMnpI/sPiMViYbmKRHxbV0mBXIzVqdpPk17tzaADM5upYFAssgcnI3twKsqz8tBc20zeAzNIzdACInV9iE2dIIvJIcW6GcS8R8J483XE3HkGFtdAAhsfYibu8B/xAT18cg/c20f46dw2XDuxlgIGxZNA14SYUzApV80lk+5fiKWPJO2AOKoaFo5zHWrgbhmD+9oYl5sVsSnXGZ15yagYHIOixHhU5ebRrglNNDXaFiYaqtBQlJGyTLxWSSLp3Zz5TwRS2e/XCv8dmnKx4I6VioybnGBC3MlazBtZjOLEOJSnpaIiLQ1zmurRWFYG5wHRJFZUh0TDABJzZ0gDkiEbs5wE4eUQ5CyksIdvYLL9LLGIMmLOgcQcgmBXOR0Pfn6By5fOwiwlD8zcmQTeMSTO+4Csb78kwdz15B/ihZ3jTcBdMQN30ww3Jiij3k2ANCcDpIX4ojItBbnx8RiWkoLKzCxsnDgWu8uC4Kwj5+UySe+OVF9iAkLi/661gKqNmnB7oqkYxhJGKxoD6O2BiZgyLBN1GckYk5+BScOysWFKO0amp8DRqR8J5aok1dDvzeyQ0MoTwrgiCJLLwLzSIBuzAW6vONgcvU6CtGZi/ilgflmwmrEVxvUzwXxiweILiY2aQ3ZXniBm5w7Ma7UH95kquMuauDtfHeMGSOCtLoa6RExeViYU4uuFEfn5KEgdgorMTLTk52Hd5PG4OzODS7aX94oM7iuKCaR75y/d+DcdoOulIzw120/Me+uIeTNFMV1bMxT3t07CtII0TCzMwNyKfGxuq8TuznZUxoXCTF+XFFS1SUnXhCTaxpAY2ULkGgzRpCUQD2sHC8iHuHoB3K59R+Y9P5P93nOk0rkKbNqnYDNXQenjLdA8ep3CLl2k5QdG4vkOxfdL13vrHNCZaoYgEw2YaqpBW12F1JXkZGliAg9Pn/ezr214McYWF6Kzogybpo3D008bMT1ah5cwVtBHl5utZxj37Je3/60DNPx1heeODxLw2VYingnEW5OcNJ+/u9jAfbW0DXNKs7CopghbWobT420z8NnUWlSEe0BZUQmq2oakbWYPRS0DkutbkMzKhaRxhZCuOkaivAZi/ROJpTRBad1RDHz4hIpfAxNecKh6yiHj5nlsPl4J7rgmuMMMtyZL0Vg7EI7FNdC3ticzA20y1FInDV19qGhoUe+izMfLnybU1WLdpHZ0VY/AitZaHOgai2cH5uN4oztvp8jW/FaYQKS8rGPZNv7i/Ud/NSEi6acmOHolR8B3+Qp5kUA0vTcX0JJoAe7xHO7zrmasrMvHgY5qurVxFj6eUI+JGaHIC7AhoViBNHUMyMjBA9qWztTrBGUzO1Kx6UfKcdmkMH4JiTtWQDi4hFjCCGIN80i2bA9qD6/FnkNDgANK4HYwnJ2kjNLBLtCrHguVlpnQ8/SHmpEZqekZkpq2HnRMbaCmbUAKCnIaFBqJ1OgYzG8fjcPzptD+aaNwfuUEPP9yHX5cm84PspZ09+7p9ApTZMxAzcrjRUDnRl6UNekvzwAjqeCjU3lC/kGhgLdTEl3pbdNkrHp9ewzPfb+Gzs2tp6urxtHZT2dQXX4mBTg5kJ2RAWmrqpCKsur7vQB9czuy8Y8hXTt3UtU2IF0bR6hZOpCCfxxJmmeTxoqD5LHkU6qYkEqnV1iA28aAtQwbx9th0JAoaKWVQ9w6D/IJc6AaMhCqxpakom9Cihq60HXsDwM7N9LQ1icFuRJpqavD1swMHo7OmFJTiju7FuGHA/Px/OIucBfGcQ0Rmr1CvXt1aCkoj1JIqOJZ5gc8c4r8owNEjKXODhXyXKeQa+8v6O0Q29vupCDcenH7JJ778TCeHF9MG2aNoaGhgeRtY0FGWuoQCwUw1jckRxsHUtPUIW09Y7L1CYPX8CZYhkaTmpYBSXQsYWhiibQAE6yZ60c440DcYWVwR/rjzIlJGHrkMFS2fQ7Zwo2k0bGQ1HPKSM3GCRoOrlC26Qe5lglp+w+EWdhg6Jnbvb+GqpoWqatrQi6TwdrYCD4OdhiZmYhbB1eBe3ET3ItdWFXnzCv9WrOgoWl0VWbg9KNA0WC+mIn/UHegmGgouP1mioB/0yLgkwwEN35tl0RZa915+egM/+z+ZeqoKqKBLg7kYmpASjIJ5BIxtNVUoK+pgYSYeHJxdCMDfSOytLAjt5RCRJY2IDXcHV1ZctzpEoPbJwK3ToAjDcpUVZlAEau2ofDSfYSfukhWC1eQTkkNaQwIJ3UrR1IzsYaSliHk/YOhM30RzNtmQd8jEHq9M0LLkNx9AuHi4g4VJWXIpBJoq6rA08YcGcE+2L9yHjjuGS5vLuZd5GxnrxC5qqqnEmN6v5f9KxqMZaxJFfLcWgFejhbyyQaC99O/t3StPiWUnty+wNemJJKvtRkZqCqRkkRIplpqZKKlDjNdbZgZGsHVzpma8oZRrKsThvtoYUmOInV/qEHcNhG4LQq42KGOiREyBNsYQNfWDSp+0aQZkwqVtEKoRaeQhnsAqTu4k4qVI6kaWZCKvhmp9POHetMMOH1+iVyHV5GxrTtUDSzJ2ScYqbnDYWRsDhNj0978A9RVVUhdrgB7YwM+vr8T1k4Zh7d31/GDnVQfMcaUf6tXlDiyt3jjv/BRFq240y7iuZ0C4hYLuI0JQr4/Y6N7S16mFGXwozLSyFBDjSRCUW82laRCGTnoaFGgsRZiLLVQ6qNLs5PV6eokHeLW64Bbw8AtZXSjTURzEjWoOH4AuXoFkIaTL2m4+UHHzQsa9v2g7OYLlcgEqPmEoFe8qo0zadi7k5aTN2n7RJB+UjFpJBeRduBAMolKJ3XPUPINT8TocTPg6uYNB8d+sLVzIGsbe7I2MyUNJTmvIBLwptpqfIi1Cb95xihuYl7YH94HRCm1i3/7mwWoibc9nijkueMiwiEJcVsZrjUyflEY4yf7ySnZmNEgA0aZtkIqchFSW4iQNhVL6fZ0OV4ul4DbJAC3juHpbAF9VinDjhpflHqYkaOWBpmaWJGRuQ0Zu3uTVVwaOQyrhkvrFHKZv5zCNu9GycmvMWDjDvLqnEue1c1wyy2HbXgSabsHkoaLD9Ts+kPR0o2kTv40uLEdk2fOh/+AcDg4ucPL2x/e3n7k5eZGelqavW9+25UVFIIVJII5qgqS1z4Wxnx5pCtvoqU27neC+2IiFJZtShHx3D4Rx91SI+5bO+K+9eb4uyE8d9oW3Alj4j7XJ+6kHsefVOW5EzJwOxXweJEcR0bKMX2gIjIdNSjMwhCexoYIc+2HxqIiCguOeB+xdcxsyNTRlZydXeDh5we/9AIkdi1G+5mz+OzhQzSePkXDuuZQbM4weAdHwNbNG3q2/aBp5QKZoTW0nbwpo24MdUyfRxFRg+DlHwz/oDB4+wYgNCwSFsZGvFwmPdG7g/2fmpSlUnsFiWi2ua7GS3MD3UO/V/xHxL6qghUfDxLzD+Yo8O/2G/H81348fymWf3eiP//zFmP+zhx1/lCtIr9siPinEf2ElGihSsEWxrDSN4apoSlsrG3h7+qEKB83RAUGIiYihprqm2h4aQV5+AaSqakFRbvY0ihvTawcLMaydB3srnDBha5EbKvyxMfpeliRqoAyN0242TuQnpkNGTv1h+/gdORVN1NsUgY5uHhSeHQsogYmIDQyBkEh4YiMjoeLSz9eKhat7CvqPVKpja6upm/f5r+IJmNRCZqCaSMd2ZY2T7b3g/5sR5UtW5quwcbFSFieFmOejAlzNJSUuFAXW7i79CNPTy/yCwhCRGQUYuMGYVBiCpKHZGJwWjalDM2lhlHj0LVgKdXUjUJGfDwmRprStVYh/bRagncnY8Ddmgx8EYtXWxXQPY5hQrAuIgKCkZSaRZmFZRSZkEYurj7k5OpJvgEhCI+OQ2RMPCKi4xAdOwix8YlISEjm9XR1X77fB/lnoyQVr4gL8OUzh6QhMCTiv4wYnIL0zBykZ2Yjp6CYaupaqW1sB9onzED9qDGor29GS00TFkzowOopHTjYOQqXPirDo70NuLOmBmdnlWLN6GrMGtOG6mEFiB44CP29/OHu6UfB4bEUHhWPmLjB7+9+3KBkxCemUHxCMmJiB6G4qBQxEVG8TCLq7Gvv/zpqSrJ2WwtzPn1oJp+TV0wJg9OQlp6NrKx85BUUo7GpmSZP7KCggGAkD07hpk3rxIRJ01BeUYvU1Cxkp2ViVEUVutrHYHXXTNqxcjkWTu/EpKZGjCwsxJDUdMRHRiEmPAq9AsPCo+Ds7Ias7GFUMqKaklLTkZqWicysXKSlZ6GgsAQZQzN4W3NzXklJqa6vvf8UxELhB/q6unzy4BS+srKB8gvKkF9QRmPbJ9HU8eMpwMePV5TLealUxpubW/OREdF8ako6CgvLkJdXjJKiEpSXlKG6tBz1I+tQWlyGwmHFKCgoRkHRCGRk5lN4cATn5u7J6+rqvT+XlbUDX11Vg7Fj2ik3rxAFhcWoGllDQ9LSeQMDfV4sFrb1tfOfikQoTFdVVn4WFhbJt7aN4+bO/ZBam0bB2d6BV1JShkQiGi8UCjOkUukeuVzxrVyuyPdzdUN17SgML63EiPJqVFRUo7KqBmVlFRgxohLlFdUoGT6CtLW0eRUVFV5RUfGCglTaIJdJxsvlcjI0MORLh5dS1+wutLa0ISYqmtdQV30mFArT+9r3L0EiYc5SqeRof3d3flhuLm9ibNpbtnpaLP5Dja+9SCRYqq2lw1dX16NxVBtqahtQNbIW1SPrUFVVg5rqBoz9YDwNTU3nJGLJi9465N9WgIvFYn8FBdkpHW1dPjUllffy9OJlUumx3uXK7y/1r0cgFgtHyaTSM4oKCk2MMWHfDr+iLpPKfs7Jzudnz+rqjRWobxiFuvom1NU1YvTosZg1s4u8PH14sVi0vO/gXxEpKiq2yGSyM2KxsLnvwf/nEYkEi318fPltW3Zg3vyFmDt3ARZ8uBBdXfOwbNlydHbO5nS0dXrT172f0vz70ZuX19PT41OTkviS4hK+srySr64ayRcOK+KHpqXzAf4DeDUVldN9x/1boaysXCoUCrdKJNLTMonsskQiuyaVyr4SCsWfScXihbq66r0fU/1/Q2+Q+6dVd//Jn/zJn/w1/g8uJtfIUQhaDwAAAABJRU5ErkJggg==';
+var LoadingScreen = /** @class */ (function () {
+    function LoadingScreen(options) {
+        var _this = this;
+        this.options = options;
+        this.restorePosition = '';
+        this.remaining = 0;
+        this.listening = false;
+        this.clock = function () {
+            var _a, _b;
+            var now = performance.now();
+            if (_this.visibleSince !== undefined)
+                _this.remaining = Math.max(0, _this.remaining - (now - _this.visibleSince));
+            _this.visibleSince = document.hidden ? undefined : now;
+            clearTimeout(_this.timer);
+            if (!_this.remaining) {
+                (_a = _this.update) === null || _a === void 0 ? void 0 : _a.call(_this);
+                (_b = _this.release) === null || _b === void 0 ? void 0 : _b.call(_this);
+                _this.release = undefined;
+                _this.stopClock();
+            }
+            else if (!document.hidden)
+                _this.timer = setTimeout(_this.clock, Math.ceil(_this.remaining));
+        };
+    }
+    LoadingScreen.prototype.stopClock = function () {
+        if (this.listening)
+            document.removeEventListener('visibilitychange', this.clock);
+        this.listening = false;
+        if (this.frame !== undefined)
+            cancelAnimationFrame(this.frame);
+        this.frame = undefined;
+        this.visibleSince = undefined;
+        clearTimeout(this.timer);
+    };
+    LoadingScreen.prototype.start = function (boot, retry, back) {
+        var _this = this;
+        var _a, _b, _c, _d;
+        var parent = this.options.target;
+        if (!parent || typeof document === 'undefined')
+            return Promise.resolve();
+        this.parent = parent;
+        (_a = this.release) === null || _a === void 0 ? void 0 : _a.call(this);
+        this.release = undefined;
+        if (!boot)
+            clearTimeout(this.timer);
+        var shell = parent.querySelector(':scope > [data-maverick-loading]');
+        var started = Number(shell === null || shell === void 0 ? void 0 : shell.dataset.started);
+        var original = ((_b = shell === null || shell === void 0 ? void 0 : shell.querySelector('img')) === null || _b === void 0 ? void 0 : _b.src) || ((_d = (_c = shell === null || shell === void 0 ? void 0 : shell.shadowRoot) === null || _c === void 0 ? void 0 : _c.querySelector('img')) === null || _d === void 0 ? void 0 : _d.src) || mark;
+        if (!this.root) {
+            this.restorePosition = parent.style.position;
+            if (getComputedStyle(parent).position === 'static')
+                parent.style.position = 'relative';
+        }
+        var root = this.root = shell || document.createElement('div');
+        root.dataset.maverickLoading = '';
+        if (!shell)
+            parent.appendChild(root);
+        root.style.cssText = 'position:absolute;inset:0;z-index:2147483646;overflow:hidden;display:grid;place-items:center;color:#edfaff;font:14px system-ui;text-align:center;pointer-events:auto';
+        root.style.background = 'radial-gradient(ellipse,#162f42,#050811 70%)';
+        if (this.options.background && CSS.supports('color', this.options.background)) {
+            root.style.backgroundColor = this.options.background;
+            root.style.backgroundImage = 'none';
+        }
+        var accent = this.options.accent;
+        root.style.setProperty('--accent', accent && CSS.supports('color', accent) ? accent : '#29e5ff');
+        var shadow = root.shadowRoot || root.attachShadow({ mode: 'open' });
+        shadow.innerHTML = "<style>\n      section{width:min(72%,440px);position:relative}\n      section:before,section:after{content:\"\";position:absolute;top:-70vh;bottom:-70vh;width:3px;transform:skew(-24deg);background:var(--accent);left:-15%;box-shadow:-14px 0 0 9px #24c5ff22}\n      section:after{left:115%;background:#ff9137;box-shadow:14px 0 0 9px #ff913722}\n      img{max-width:100%;max-height:30vh;object-fit:contain}\n      strong{font:italic 900 clamp(20px,4vw,42px) system-ui;letter-spacing:.08em}\n      p{font:700 14px monospace;text-transform:uppercase;letter-spacing:.28em;overflow-wrap:anywhere}\n      aside{height:5px;overflow:hidden;transform:skew(-24deg);background:#344653;margin-bottom:10px}\n      i{display:block;width:35%;height:100%;background:linear-gradient(90deg,var(--accent),white,#ff9336);animation:slide 1.25s ease-in-out infinite alternate}\n      @keyframes slide{to{transform:translateX(185%)}}\n      @media(prefers-reduced-motion:reduce){i{animation:none;width:100%}}\n      button{font:inherit;padding:9px 18px;margin:4px;color:white;background:#162b43;border:1px solid var(--accent);cursor:pointer}\n    </style><section><img alt=\"Maverick\"><strong hidden>MAVERICK</strong><p role=\"status\"></p><aside><i></i></aside><span></span><div><button>Retry</button><button>Back</button></div></section>";
+        var img = shadow.querySelector('img');
+        var text = shadow.querySelector('p');
+        var buttons = shadow.querySelectorAll('button');
+        var controls = shadow.querySelector('div');
+        controls.hidden = true;
+        root.replaceChildren();
+        buttons[0].onclick = retry;
+        buttons[1].onclick = back;
+        var lateLogo = function () {
+            if (_this.options.logo) {
+                img.hidden = false;
+                shadow.querySelector('strong').hidden = true;
+                img.alt = _this.options.logoAlt || 'Game logo';
+                img.src = _this.options.logo;
+            }
+        };
+        img.onerror = function () {
+            if (img.src !== mark) {
+                img.src = mark;
+                img.alt = 'Maverick';
+            }
+            else {
+                img.hidden = true;
+                shadow.querySelector('strong').hidden = false;
+            }
+        };
+        img.src = original;
+        root.style.visibility = boot ? 'visible' : 'hidden';
+        if (!boot)
+            this.timer = setTimeout(function () { root.style.visibility = 'visible'; }, 150);
+        this.update = function () {
+            var _a, _b, _c;
+            if (!_this.remaining && _this.options.logo && img.getAttribute('src') === original)
+                lateLogo();
+            var state = _this.current;
+            var failed = (state === null || state === void 0 ? void 0 : state.phase) === 'failed';
+            controls.hidden = !failed;
+            buttons[1].hidden = boot || ((_a = state === null || state === void 0 ? void 0 : state.error) === null || _a === void 0 ? void 0 : _a.stage) === 'commit';
+            if (failed) {
+                root.style.visibility = 'visible';
+                buttons[0].textContent = ((_b = state === null || state === void 0 ? void 0 : state.error) === null || _b === void 0 ? void 0 : _b.stage) === 'commit' ? 'Restart' : 'Retry';
+            }
+            text.textContent = failed ? 'Unable to load' : _this.options.label || 'Loading';
+            shadow.querySelector('aside').hidden = failed;
+            shadow.querySelector('span').textContent = failed ? ((_c = state === null || state === void 0 ? void 0 : state.error) === null || _c === void 0 ? void 0 : _c.assetId) || 'Please try again' :
+                (state === null || state === void 0 ? void 0 : state.total) && state.completed < state.total ? state.completed + ' / ' + state.total : (state === null || state === void 0 ? void 0 : state.phase) === 'preparing' ? 'Preparing' : '';
+        };
+        if (boot && !this.options.quickPlay && !this.remaining && !this.current) {
+            this.remaining = 5000;
+            if (Number.isFinite(started) && started >= 0 && started <= performance.now() && !document.hidden)
+                this.visibleSince = started;
+            this.frame = requestAnimationFrame(function () {
+                _this.listening = true;
+                document.addEventListener('visibilitychange', _this.clock);
+                _this.clock();
+            });
+        }
+        this.update();
+        return this.remaining ? new Promise(function (resolve) { _this.release = resolve; }) : Promise.resolve();
+    };
+    LoadingScreen.prototype.attach = function (target) { this.options.target = target; };
+    LoadingScreen.prototype.hide = function () {
+        clearTimeout(this.timer);
+        if (this.root)
+            this.root.style.visibility = 'hidden';
+    };
+    LoadingScreen.prototype.show = function (state) { var _a; this.current = state; (_a = this.update) === null || _a === void 0 ? void 0 : _a.call(this); };
+    LoadingScreen.prototype.close = function () {
+        var _a, _b;
+        this.stopClock();
+        (_a = this.release) === null || _a === void 0 ? void 0 : _a.call(this);
+        this.release = undefined;
+        this.remaining = 0;
+        (_b = this.root) === null || _b === void 0 ? void 0 : _b.remove();
+        if (this.parent)
+            this.parent.style.position = this.restorePosition;
+        this.root = this.parent = this.update = undefined;
+    };
+    return LoadingScreen;
+}());
+
+var LoadingError = /** @class */ (function (_super) {
+    __extends(LoadingError, _super);
+    function LoadingError(stage, assetId, reason) {
+        var _this = _super.call(this, 'Loading ' + stage + (assetId ? ' (' + assetId + ')' : '')) || this;
+        _this.stage = stage;
+        _this.assetId = assetId;
+        _this.reason = reason;
+        _this.name = 'LoadingError';
+        Object.setPrototypeOf(_this, LoadingError.prototype);
+        return _this;
+    }
+    return LoadingError;
+}(Error));
+var LoadingBatch = /** @class */ (function () {
+    /** @internal */
+    function LoadingBatch(add, scope) {
+        this.add = add;
+        this.scope = scope;
+    }
+    LoadingBatch.prototype.image = function (id, url, optional) {
+        if (optional === void 0) { optional = false; }
+        this.add({ id: id, url: url, optional: optional, kind: 'image', scope: this.scope });
+    };
+    LoadingBatch.prototype.audio = function (id, url, optional) {
+        if (optional === void 0) { optional = false; }
+        this.add({ id: id, url: url, optional: optional, kind: 'audio', scope: this.scope });
+    };
+    LoadingBatch.prototype.json = function (id, url, optional) {
+        if (optional === void 0) { optional = false; }
+        this.add({ id: id, url: url, optional: optional, kind: 'json', scope: this.scope });
+    };
+    LoadingBatch.prototype.font = function (id, url, optional) {
+        if (optional === void 0) { optional = false; }
+        this.add({ id: id, url: url, optional: optional, kind: 'font', scope: this.scope });
+    };
+    LoadingBatch.prototype.task = function (id, task, optional, dispose) {
+        if (optional === void 0) { optional = false; }
+        this.add({ id: id, url: '', kind: 'task', task: task, optional: optional, dispose: dispose, scope: this.scope });
+    };
+    LoadingBatch.prototype.manifest = function (data) {
+        var versioned = function (url) {
+            if (!data.version || /^(data|blob):/.test(url))
+                return url;
+            var _a = url.split('#'), path = _a[0], hash = _a[1];
+            return path + (path.includes('?') ? '&' : '?') + encodeURIComponent(data.cacheBustParam || 'v') + '=' + encodeURIComponent(data.version) + (hash ? '#' + hash : '');
+        };
+        for (var _i = 0, _a = Object.keys(data.images || {}); _i < _a.length; _i++) {
+            var id = _a[_i];
+            this.image(id, versioned(data.images[id]));
+        }
+        for (var _b = 0, _c = Object.keys(data.sounds || {}); _b < _c.length; _b++) {
+            var id = _c[_b];
+            this.audio(id, versioned(data.sounds[id]));
+        }
+    };
+    return LoadingBatch;
+}());
+var empty = { phase: 'idle', target: '', stage: '', completed: 0, total: 0, requestId: 0, warnings: [] };
+var shared = '';
+/** Standalone managed launch for custom hosts, also used by Game.launch. */
+var LoadingSession = /** @class */ (function () {
+    function LoadingSession(options, adapter) {
+        if (options === void 0) { options = {}; }
+        var _a, _b;
+        this.options = options;
+        this.adapter = adapter;
+        this.state = empty;
+        this.listeners = new Set();
+        this.entries = new Map();
+        this.next = 0;
+        this.boot = true;
+        this.disposed = false;
+        this.committed = false;
+        this.limit = (_a = options.concurrency) !== null && _a !== void 0 ? _a : 4;
+        this.timeout = (_b = options.timeoutMs) !== null && _b !== void 0 ? _b : 30000;
+        if (!Number.isInteger(this.limit) || this.limit < 1 || this.limit > 64 || !Number.isFinite(this.timeout) || this.timeout <= 0)
+            throw new RangeError('Invalid loading budget');
+        this.screen = new LoadingScreen(options);
+    }
+    /** @internal */
+    LoadingSession.prototype.attach = function (target) { this.screen.attach(target); };
+    /** @internal */
+    LoadingSession.prototype.revealTransition = function () { this.screen.hide(); };
+    Object.defineProperty(LoadingSession.prototype, "snapshot", {
+        get: function () { return this.state; },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(LoadingSession.prototype, "busy", {
+        get: function () { return !!this.pending; },
+        enumerable: false,
+        configurable: true
+    });
+    LoadingSession.prototype.has = function (id) { return this.entries.has(id); };
+    LoadingSession.prototype.get = function (id) {
+        var entry = this.entries.get(id);
+        if (!entry)
+            throw new Error('Asset unavailable: ' + id);
+        return entry.value;
+    };
+    LoadingSession.prototype.subscribe = function (listener) {
+        var _this = this;
+        this.listeners.add(listener);
+        listener(this.state);
+        return function () { _this.listeners.delete(listener); };
+    };
+    LoadingSession.prototype.emit = function (change) {
+        var _this = this;
+        var state = this.state = Object.freeze(__assign(__assign({}, this.state), change));
+        this.screen.show(state);
+        this.listeners.forEach(function (listener) {
+            if (_this.state === state) {
+                try {
+                    listener(state);
+                }
+                catch (error) {
+                    console.error(error);
+                }
+            }
+        });
+    };
+    LoadingSession.prototype.release = function (item, value) {
+        var _a;
+        if (item.kind === 'task')
+            (_a = item.dispose) === null || _a === void 0 ? void 0 : _a.call(item, value);
+        else if (this.adapter)
+            this.adapter.release(item.kind, item.id, value);
+        else if (item.kind === 'font')
+            document.fonts.delete(value);
+    };
+    LoadingSession.prototype.drop = function (id, entry) {
+        this.entries.delete(id);
+        try {
+            this.release(entry.item, entry.value);
+        }
+        catch (error) {
+            console.error(error);
+        }
+    };
+    /** Release a scene after its exit hooks have finished. */
+    LoadingSession.prototype.releaseScene = function (id) {
+        var _this = this;
+        if (!id)
+            return;
+        this.entries.forEach(function (entry, key) {
+            if (entry.scopes.delete(id) && !entry.scopes.size)
+                _this.drop(key, entry);
+        });
+    };
+    LoadingSession.prototype.load = function (item, signal, pulse) {
+        return __awaiter(this, void 0, void 0, function () {
+            var font, image, response;
+            return __generator(this, function (_a) {
+                switch (_a.label) {
+                    case 0:
+                        if (item.task)
+                            return [2 /*return*/, item.task(signal, pulse)];
+                        if (this.adapter)
+                            return [2 /*return*/, this.adapter.load(item.kind, item.id, item.url, signal, pulse)];
+                        if (!(item.kind === 'font')) return [3 /*break*/, 2];
+                        return [4 /*yield*/, new FontFace(item.id, 'url(' + JSON.stringify(item.url) + ')').load()];
+                    case 1:
+                        font = _a.sent();
+                        if (!signal.aborted)
+                            document.fonts.add(font);
+                        return [2 /*return*/, font];
+                    case 2:
+                        if (!(item.kind === 'image')) return [3 /*break*/, 4];
+                        image = new Image();
+                        image.src = item.url;
+                        return [4 /*yield*/, image.decode()];
+                    case 3:
+                        _a.sent();
+                        return [2 /*return*/, image];
+                    case 4: return [4 /*yield*/, fetch(item.url, { signal: signal })];
+                    case 5:
+                        response = _a.sent();
+                        if (!response.ok)
+                            throw Error('HTTP ' + response.status);
+                        return [2 /*return*/, item.kind === 'json' ? response.json() : response.arrayBuffer()];
+                }
+            });
+        });
+    };
+    LoadingSession.prototype.run = function (target, declare, commit, common) {
+        var _this = this;
+        var _a, _b;
+        if (commit === void 0) { commit = function () { }; }
+        if (this.disposed || !target || this.committed || this.state.phase === "ready" || ((_a = this.state.error) === null || _a === void 0 ? void 0 : _a.stage) === "commit")
+            throw Error('Invalid loading request');
+        var boot = this.boot;
+        var previous = this.abandon;
+        (_b = this.pending) === null || _b === void 0 ? void 0 : _b.abort();
+        previous === null || previous === void 0 ? void 0 : previous();
+        var controller = this.pending = new AbortController();
+        var signal = controller.signal;
+        var requestId = ++this.next;
+        var valid = function () { return !signal.aborted && _this.pending === controller; };
+        var check = function () { if (!valid())
+            throw new LoadingError('cancelled'); };
+        var fresh = new Set();
+        this.entries.forEach(function (entry, id) { if (!entry.scopes.size)
+            fresh.add(id); });
+        var rejectStale = function () { return fresh.forEach(function (id) {
+            var entry = _this.entries.get(id);
+            if (entry && !entry.scopes.size)
+                _this.drop(id, entry);
+        }); };
+        this.abandon = rejectStale;
+        var cancel = function () {
+            var _a;
+            if (!valid() || _this.committed || _this.state.phase === 'ready' || ((_a = _this.state.error) === null || _a === void 0 ? void 0 : _a.stage) === 'commit')
+                return;
+            controller.abort();
+            rejectStale();
+            _this.pending = _this.abandon = undefined;
+            _this.screen.close();
+            _this.emit({ phase: 'cancelled', stage: 'cancelled' });
+        };
+        var retry = function () {
+            var _a;
+            if (!valid() || _this.state.phase !== 'failed' || ((_a = _this.state.error) === null || _a === void 0 ? void 0 : _a.stage) === 'commit')
+                throw Error('Request cannot retry');
+            _this.abandon = undefined;
+            return _this.run(target, declare, commit, common);
+        };
+        var gate = this.screen.start(boot, function () { var _a; if (((_a = _this.state.error) === null || _a === void 0 ? void 0 : _a.stage) === 'commit')
+            location.reload();
+        else
+            retry(); }, cancel);
+        var items = new Map();
+        var owners = new Map();
+        var sealed = false;
+        var add = function (item) {
+            var _a;
+            if (sealed || !item.id || (!item.task && !item.url))
+                throw new LoadingError('declaration', item.id);
+            if (item.url && (_this.options.baseURL || typeof document !== 'undefined'))
+                item.url = new URL(item.url, _this.options.baseURL || document.baseURI).href;
+            var prior = items.get(item.id) || ((_a = _this.entries.get(item.id)) === null || _a === void 0 ? void 0 : _a.item);
+            if (prior && (prior.kind !== item.kind || prior.url !== item.url || (item.task && prior.scope !== item.scope)))
+                throw new LoadingError('conflict', item.id);
+            if (!owners.has(item.id))
+                owners.set(item.id, new Set());
+            owners.get(item.id).add(item.scope);
+            if (!items.has(item.id) || !item.optional)
+                items.set(item.id, item);
+        };
+        this.emit(__assign(__assign({}, empty), { target: target, requestId: requestId, phase: 'loading', stage: 'declaration' }));
+        var perform = function () { return __awaiter(_this, void 0, void 0, function () {
+            var _i, _a, _b, hook, scope, result, groups, list, cursor, worker, results, failure, error_1;
+            var _this = this;
+            return __generator(this, function (_c) {
+                switch (_c.label) {
+                    case 0:
+                        check();
+                        for (_i = 0, _a = [[common, shared], [declare, target]]; _i < _a.length; _i++) {
+                            _b = _a[_i], hook = _b[0], scope = _b[1];
+                            result = hook === null || hook === void 0 ? void 0 : hook(new LoadingBatch(add, scope));
+                            if (result && typeof result.then === 'function') {
+                                sealed = true;
+                                void Promise.resolve(result).catch(function () { });
+                                throw new LoadingError('asynchronous declaration');
+                            }
+                        }
+                        sealed = true;
+                        groups = new Map();
+                        items.forEach(function (item) {
+                            var key = item.kind + ':' + (item.kind === 'task' || item.kind === 'font' ? item.id : item.url);
+                            if (!groups.has(key))
+                                groups.set(key, []);
+                            groups.get(key).push(item);
+                        });
+                        list = Array.from(groups.values());
+                        this.emit({ total: list.length, stage: 'assets' });
+                        cursor = 0;
+                        worker = function () { return __awaiter(_this, void 0, void 0, function () {
+                            var _loop_1, this_1;
+                            var _this = this;
+                            var _a, _b;
+                            return __generator(this, function (_c) {
+                                switch (_c.label) {
+                                    case 0:
+                                        _loop_1 = function () {
+                                            var group, item, cached, value, task_1, timer_1, finished_1, abort_1, value, error_2, source, _i, group_1, alias, value;
+                                            return __generator(this, function (_d) {
+                                                switch (_d.label) {
+                                                    case 0:
+                                                        check();
+                                                        group = list[cursor++];
+                                                        item = group.find(function (it) { return !it.optional; }) || group[0];
+                                                        if (item.url && item.kind !== 'font' && !this_1.entries.has(item.id)) {
+                                                            cached = Array.from(this_1.entries.values()).find(function (e) { return e.item.kind === item.kind && e.item.url === item.url; });
+                                                            if (cached) {
+                                                                value = ((_a = this_1.adapter) === null || _a === void 0 ? void 0 : _a.alias) ? this_1.adapter.alias(item.kind, cached.item.id, item.id, cached.value) : cached.value;
+                                                                this_1.entries.set(item.id, { item: item, value: value, scopes: new Set() });
+                                                                fresh.add(item.id);
+                                                            }
+                                                        }
+                                                        if (!!this_1.entries.has(item.id)) return [3 /*break*/, 5];
+                                                        task_1 = new AbortController();
+                                                        finished_1 = false;
+                                                        abort_1 = function () { return task_1.abort(); };
+                                                        signal.addEventListener('abort', abort_1);
+                                                        _d.label = 1;
+                                                    case 1:
+                                                        _d.trys.push([1, 3, 4, 5]);
+                                                        return [4 /*yield*/, new Promise(function (resolve, reject) {
+                                                                task_1.signal.addEventListener('abort', function () { return reject(new LoadingError(signal.aborted ? 'cancelled' : 'timeout', item.id)); }, { once: true });
+                                                                var pulse = function () {
+                                                                    clearTimeout(timer_1);
+                                                                    if (!finished_1 && !task_1.signal.aborted)
+                                                                        timer_1 = setTimeout(abort_1, _this.timeout);
+                                                                };
+                                                                pulse();
+                                                                _this.load(item, task_1.signal, pulse).then(function (result) {
+                                                                    if (task_1.signal.aborted)
+                                                                        _this.release(item, result);
+                                                                    else
+                                                                        resolve(result);
+                                                                }, reject);
+                                                            })];
+                                                    case 2:
+                                                        value = _d.sent();
+                                                        if (!valid()) {
+                                                            this_1.release(item, value);
+                                                            check();
+                                                        }
+                                                        this_1.entries.set(item.id, { item: item, value: value, scopes: new Set() });
+                                                        fresh.add(item.id);
+                                                        return [3 /*break*/, 5];
+                                                    case 3:
+                                                        error_2 = _d.sent();
+                                                        check();
+                                                        if (!item.optional)
+                                                            throw error_2 instanceof LoadingError ? error_2 : new LoadingError('asset', item.id, error_2);
+                                                        this_1.emit({ warnings: __spreadArray(__spreadArray([], this_1.state.warnings, true), [item.id], false) });
+                                                        return [3 /*break*/, 5];
+                                                    case 4:
+                                                        finished_1 = true;
+                                                        clearTimeout(timer_1);
+                                                        signal.removeEventListener('abort', abort_1);
+                                                        return [7 /*endfinally*/];
+                                                    case 5:
+                                                        check();
+                                                        source = this_1.entries.get(item.id);
+                                                        for (_i = 0, group_1 = group; _i < group_1.length; _i++) {
+                                                            alias = group_1[_i];
+                                                            if (!source || this_1.entries.has(alias.id))
+                                                                continue;
+                                                            value = ((_b = this_1.adapter) === null || _b === void 0 ? void 0 : _b.alias) ? this_1.adapter.alias(alias.kind, item.id, alias.id, source.value) : source.value;
+                                                            this_1.entries.set(alias.id, { item: alias, value: value, scopes: new Set() });
+                                                            fresh.add(alias.id);
+                                                        }
+                                                        this_1.emit({ completed: this_1.state.completed + 1 });
+                                                        return [2 /*return*/];
+                                                }
+                                            });
+                                        };
+                                        this_1 = this;
+                                        _c.label = 1;
+                                    case 1:
+                                        if (!(cursor < list.length)) return [3 /*break*/, 3];
+                                        return [5 /*yield**/, _loop_1()];
+                                    case 2:
+                                        _c.sent();
+                                        return [3 /*break*/, 1];
+                                    case 3: return [2 /*return*/];
+                                }
+                            });
+                        }); };
+                        return [4 /*yield*/, Promise.all(Array.from({ length: Math.min(list.length, this.limit) }, function () { return worker().then(function () { return undefined; }, function (error) { return error; }); }))];
+                    case 1:
+                        results = _c.sent();
+                        check();
+                        failure = results.find(Boolean);
+                        if (failure)
+                            throw failure;
+                        this.emit({ phase: 'preparing', stage: 'commit' });
+                        check();
+                        this.committed = true;
+                        _c.label = 2;
+                    case 2:
+                        _c.trys.push([2, 4, 5, 6]);
+                        return [4 /*yield*/, commit(signal)];
+                    case 3:
+                        _c.sent();
+                        return [3 /*break*/, 6];
+                    case 4:
+                        error_1 = _c.sent();
+                        throw new LoadingError('commit', undefined, error_1);
+                    case 5:
+                        this.committed = false;
+                        return [7 /*endfinally*/];
+                    case 6:
+                        check();
+                        owners.forEach(function (scopes, id) { return scopes.forEach(function (scope) { var _a; return (_a = _this.entries.get(id)) === null || _a === void 0 ? void 0 : _a.scopes.add(scope); }); });
+                        this.emit({ phase: 'ready', stage: 'presentation' });
+                        return [4 /*yield*/, gate];
+                    case 7:
+                        _c.sent();
+                        check();
+                        this.boot = false;
+                        this.pending = this.abandon = undefined;
+                        this.screen.close();
+                        this.emit({ phase: 'active', stage: 'active' });
+                        return [2 /*return*/];
+                }
+            });
+        }); };
+        var ready = Promise.resolve().then(perform).catch(function (error) {
+            check();
+            _this.entries.forEach(function (entry, id) { if (!entry.scopes.size)
+                fresh.add(id); });
+            var failure = error instanceof LoadingError ? error : new LoadingError('declaration', undefined, error);
+            _this.emit({ phase: 'failed', stage: failure.stage, error: failure });
+            throw failure;
+        });
+        // The presenter can own retry even when a caller only observes snapshots.
+        void ready.catch(function () { });
+        return { ready: ready, cancel: cancel, retry: retry };
+    };
+    LoadingSession.prototype.dispose = function () {
+        var _this = this;
+        var _a;
+        if (this.disposed)
+            return;
+        this.disposed = true;
+        (_a = this.pending) === null || _a === void 0 ? void 0 : _a.abort();
+        if (this.pending)
+            this.emit({ phase: 'cancelled', stage: 'cancelled' });
+        this.pending = this.abandon = undefined;
+        this.screen.close();
+        this.entries.forEach(function (entry, id) { return _this.drop(id, entry); });
+        this.listeners.clear();
+    };
+    return LoadingSession;
+}());
+
 /**
  * Appends or replaces a cache-busting query parameter on an asset or endpoint URL.
  * Special URIs (`data:`, `blob:`, `about:`, `javascript:`) are returned unchanged,
@@ -185,96 +864,6 @@ var Camera2D = /** @class */ (function () {
     return Camera2D;
 }());
 
-/******************************************************************************
-Copyright (c) Microsoft Corporation.
-
-Permission to use, copy, modify, and/or distribute this software for any
-purpose with or without fee is hereby granted.
-
-THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH
-REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY
-AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR ANY SPECIAL, DIRECT,
-INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES WHATSOEVER RESULTING FROM
-LOSS OF USE, DATA OR PROFITS, WHETHER IN AN ACTION OF CONTRACT, NEGLIGENCE OR
-OTHER TORTIOUS ACTION, ARISING OUT OF OR IN CONNECTION WITH THE USE OR
-PERFORMANCE OF THIS SOFTWARE.
-***************************************************************************** */
-/* global Reflect, Promise */
-
-var extendStatics = function(d, b) {
-    extendStatics = Object.setPrototypeOf ||
-        ({ __proto__: [] } instanceof Array && function (d, b) { d.__proto__ = b; }) ||
-        function (d, b) { for (var p in b) if (Object.prototype.hasOwnProperty.call(b, p)) d[p] = b[p]; };
-    return extendStatics(d, b);
-};
-
-function __extends(d, b) {
-    if (typeof b !== "function" && b !== null)
-        throw new TypeError("Class extends value " + String(b) + " is not a constructor or null");
-    extendStatics(d, b);
-    function __() { this.constructor = d; }
-    d.prototype = b === null ? Object.create(b) : (__.prototype = b.prototype, new __());
-}
-
-var __assign = function() {
-    __assign = Object.assign || function __assign(t) {
-        for (var s, i = 1, n = arguments.length; i < n; i++) {
-            s = arguments[i];
-            for (var p in s) if (Object.prototype.hasOwnProperty.call(s, p)) t[p] = s[p];
-        }
-        return t;
-    };
-    return __assign.apply(this, arguments);
-};
-
-function __awaiter(thisArg, _arguments, P, generator) {
-    function adopt(value) { return value instanceof P ? value : new P(function (resolve) { resolve(value); }); }
-    return new (P || (P = Promise))(function (resolve, reject) {
-        function fulfilled(value) { try { step(generator.next(value)); } catch (e) { reject(e); } }
-        function rejected(value) { try { step(generator["throw"](value)); } catch (e) { reject(e); } }
-        function step(result) { result.done ? resolve(result.value) : adopt(result.value).then(fulfilled, rejected); }
-        step((generator = generator.apply(thisArg, _arguments || [])).next());
-    });
-}
-
-function __generator(thisArg, body) {
-    var _ = { label: 0, sent: function() { if (t[0] & 1) throw t[1]; return t[1]; }, trys: [], ops: [] }, f, y, t, g;
-    return g = { next: verb(0), "throw": verb(1), "return": verb(2) }, typeof Symbol === "function" && (g[Symbol.iterator] = function() { return this; }), g;
-    function verb(n) { return function (v) { return step([n, v]); }; }
-    function step(op) {
-        if (f) throw new TypeError("Generator is already executing.");
-        while (g && (g = 0, op[0] && (_ = 0)), _) try {
-            if (f = 1, y && (t = op[0] & 2 ? y["return"] : op[0] ? y["throw"] || ((t = y["return"]) && t.call(y), 0) : y.next) && !(t = t.call(y, op[1])).done) return t;
-            if (y = 0, t) op = [op[0] & 2, t.value];
-            switch (op[0]) {
-                case 0: case 1: t = op; break;
-                case 4: _.label++; return { value: op[1], done: false };
-                case 5: _.label++; y = op[1]; op = [0]; continue;
-                case 7: op = _.ops.pop(); _.trys.pop(); continue;
-                default:
-                    if (!(t = _.trys, t = t.length > 0 && t[t.length - 1]) && (op[0] === 6 || op[0] === 2)) { _ = 0; continue; }
-                    if (op[0] === 3 && (!t || (op[1] > t[0] && op[1] < t[3]))) { _.label = op[1]; break; }
-                    if (op[0] === 6 && _.label < t[1]) { _.label = t[1]; t = op; break; }
-                    if (t && _.label < t[2]) { _.label = t[2]; _.ops.push(op); break; }
-                    if (t[2]) _.ops.pop();
-                    _.trys.pop(); continue;
-            }
-            op = body.call(thisArg, _);
-        } catch (e) { op = [6, e]; y = 0; } finally { f = t = 0; }
-        if (op[0] & 5) throw op[1]; return { value: op[0] ? op[1] : void 0, done: true };
-    }
-}
-
-function __spreadArray(to, from, pack) {
-    if (pack || arguments.length === 2) for (var i = 0, l = from.length, ar; i < l; i++) {
-        if (ar || !(i in from)) {
-            if (!ar) ar = Array.prototype.slice.call(from, 0, i);
-            ar[i] = from[i];
-        }
-    }
-    return to.concat(ar || Array.prototype.slice.call(from));
-}
-
 var DEFAULT_CONFIG$5 = {
     xOffset: 0,
     yOffset: 0,
@@ -429,6 +1018,7 @@ var CollisionSets = /** @class */ (function () {
     function CollisionSets(layer, mask) {
         if (layer === void 0) { layer = 1; }
         if (mask === void 0) { mask = 0xffffffff; }
+        this.ownedBoxes = new Map();
         this.boxes = [];
         this.isActive = false;
         this.layer = layer;
@@ -460,6 +1050,28 @@ var CollisionSets = /** @class */ (function () {
      */
     CollisionSets.prototype.addBox = function (cbox) {
         this.boxes.push(cbox);
+    };
+    /** Replaces only boxes installed by `owner`, preserving script boxes, other owners and callbacks. */
+    CollisionSets.prototype.replaceOwnedBoxes = function (owner, next) {
+        var _a;
+        var _b;
+        var previous = (_b = this.ownedBoxes.get(owner)) !== null && _b !== void 0 ? _b : [];
+        for (var _i = 0, next_1 = next; _i < next_1.length; _i++) {
+            var box = next_1[_i];
+            if (this.boxes.includes(box) && !previous.includes(box))
+                throw new Error('Collision box is already owned by another source.');
+        }
+        for (var _c = 0, previous_1 = previous; _c < previous_1.length; _c++) {
+            var box = previous_1[_c];
+            var index = this.boxes.indexOf(box);
+            if (index >= 0)
+                this.boxes.splice(index, 1);
+        }
+        (_a = this.boxes).push.apply(_a, next);
+        if (next.length)
+            this.ownedBoxes.set(owner, __spreadArray([], next, true));
+        else
+            this.ownedBoxes.delete(owner);
     };
     /** Returns `true` if `this` and `other` have compatible `layer`/`mask` bitmasks. */
     CollisionSets.prototype.canCollideWith = function (other) {
@@ -1054,6 +1666,108 @@ var KinematicBody = /** @class */ (function () {
     return KinematicBody;
 }());
 
+/** @internal Game registrations live for exactly as long as their last scene lease. */
+function gameAssets(game) {
+    return {
+        load: function (kind, id, url, signal, pulse) {
+            var _a, _b;
+            return __awaiter(this, void 0, void 0, function () {
+                var source, abandon, error_1, registration_1, abandon, error_2, face, response;
+                return __generator(this, function (_c) {
+                    switch (_c.label) {
+                        case 0:
+                            if (!(kind === 'image')) return [3 /*break*/, 6];
+                            if (game.Sprites.hasSource(id))
+                                throw Error('Duplicate sprite source');
+                            source = game.Sprites.addSource(id, url);
+                            abandon = function () {
+                                if (game.Sprites.hasSource(id))
+                                    game.Sprites.unload(id);
+                            };
+                            signal.addEventListener('abort', abandon);
+                            _c.label = 1;
+                        case 1:
+                            _c.trys.push([1, 4, 5, 6]);
+                            return [4 /*yield*/, game.Sprites.preload(id)];
+                        case 2:
+                            _c.sent();
+                            pulse();
+                            return [4 /*yield*/, ((_b = (_a = source.image) === null || _a === void 0 ? void 0 : _a.decode) === null || _b === void 0 ? void 0 : _b.call(_a))];
+                        case 3:
+                            _c.sent();
+                            return [2 /*return*/, source.image];
+                        case 4:
+                            error_1 = _c.sent();
+                            if (!signal.aborted)
+                                abandon();
+                            throw error_1;
+                        case 5:
+                            signal.removeEventListener('abort', abandon);
+                            return [7 /*endfinally*/];
+                        case 6:
+                            if (!(kind === 'audio')) return [3 /*break*/, 11];
+                            if (game.Sounds.getSourceRegistration(id))
+                                throw Error('Duplicate sound source');
+                            game.Sounds.addSource(id, url);
+                            registration_1 = game.Sounds.getSourceRegistration(id);
+                            abandon = function () { if (registration_1 === game.Sounds.getSourceRegistration(id))
+                                game.Sounds.unload(id); };
+                            signal.addEventListener('abort', abandon);
+                            _c.label = 7;
+                        case 7:
+                            _c.trys.push([7, 9, 10, 11]);
+                            return [4 /*yield*/, game.Sounds.preload(id, signal)];
+                        case 8:
+                            _c.sent();
+                            return [2 /*return*/, registration_1];
+                        case 9:
+                            error_2 = _c.sent();
+                            abandon();
+                            throw error_2;
+                        case 10:
+                            signal.removeEventListener('abort', abandon);
+                            return [7 /*endfinally*/];
+                        case 11:
+                            if (!(kind === 'font')) return [3 /*break*/, 13];
+                            if (game.Fonts.has(id))
+                                throw Error('Duplicate font');
+                            return [4 /*yield*/, new FontFace(id, 'url(' + JSON.stringify(url) + ')').load()];
+                        case 12:
+                            face = _c.sent();
+                            if (!signal.aborted) {
+                                document.fonts.add(face);
+                                game.Fonts.add(id, { family: id });
+                            }
+                            return [2 /*return*/, face];
+                        case 13: return [4 /*yield*/, fetch(url, { signal: signal })];
+                        case 14:
+                            response = _c.sent();
+                            if (!response.ok)
+                                throw Error('HTTP ' + response.status);
+                            pulse();
+                            return [2 /*return*/, response.json()];
+                    }
+                });
+            });
+        },
+        alias: function (kind, from, id, value) {
+            if (kind === 'audio')
+                return game.Sounds.aliasLoaded(from, id);
+            if (kind === 'image')
+                game.Sprites.aliasLoaded(from, id);
+            return value;
+        },
+        release: function (kind, id, value) {
+            if (kind === 'image' && game.Sprites.hasSource(id) && game.Sprites.getSource(id) === value)
+                game.Sprites.unload(id);
+            if (kind === 'audio' && game.Sounds.getSourceRegistration(id) === value)
+                game.Sounds.unload(id);
+            if (kind === 'font' && document.fonts.delete(value))
+                game.Fonts.remove(id);
+        }
+    };
+}
+
 var VS_SOURCE = "#version 300 es\nprecision mediump float;\nlayout(location = 0) in vec2 a_pos;\nlayout(location = 1) in vec2 a_uv;\nlayout(location = 2) in vec4 a_color;\nuniform vec2 u_resolution;\nout vec2 v_uv;\nout vec4 v_color;\nvoid main() {\n  vec2 clip = (a_pos / u_resolution) * 2.0 - 1.0;\n  gl_Position = vec4(clip.x, -clip.y, 0.0, 1.0);\n  v_uv = a_uv;\n  v_color = a_color;\n}";
 var FS_SOURCE = "#version 300 es\nprecision mediump float;\nin vec2 v_uv;\nin vec4 v_color;\nuniform sampler2D u_tex;\nuniform float u_useTex;\nout vec4 outColor;\nvoid main() {\n  vec4 texColor = u_useTex > 0.5 ? texture(u_tex, v_uv) : vec4(1.0);\n  outColor = texColor * v_color;\n}";
 var FLOATS_PER_VERTEX = 8; // x, y, u, v, r, g, b, a
@@ -1376,10 +2090,12 @@ var GameViewport = /** @class */ (function () {
     function GameViewport(sprites, logger, config) {
         if (config === void 0) { config = DEFAULT_CONFIG$4; }
         var _a;
+        this._native = null;
         this._overlayCanvas = null;
         this._glRenderer = null;
         this._activeRenderer = 'canvas2d';
         this._postProcess = { vignette: 0, glow: 0, tint: '#ffffff' };
+        this._resizeParticipants = new Set();
         this._id = Math.round(Math.random() * 1000);
         this._config = __assign(__assign({}, DEFAULT_CONFIG$4), config);
         this._canvas = null;
@@ -1389,6 +2105,11 @@ var GameViewport = /** @class */ (function () {
         this._dpr = (_a = this._config.dpr) !== null && _a !== void 0 ? _a : (typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1);
         this._logger.debug("GameViewport id#".concat(this._id, " created"));
     }
+    Object.defineProperty(GameViewport.prototype, "NativeSurface", {
+        get: function () { return this._native; },
+        enumerable: false,
+        configurable: true
+    });
     Object.defineProperty(GameViewport.prototype, "Config", {
         /** Viewport configuration (logical dimensions, FPS, DPR, debug flags). */
         get: function () {
@@ -1414,7 +2135,7 @@ var GameViewport = /** @class */ (function () {
         configurable: true
     });
     Object.defineProperty(GameViewport.prototype, "ActiveRenderer", {
-        /** Active rendering backend (`'canvas2d'` or `'webgl2'`). */
+        /** Active rendering backend (`'canvas2d'` or `'webgl2'`, or `'external'` for a caller-managed rendering surface). */
         get: function () {
             return this._activeRenderer;
         },
@@ -1429,19 +2150,74 @@ var GameViewport = /** @class */ (function () {
         enumerable: false,
         configurable: true
     });
+    /** Register a validation/commit pair for logical viewport changes. */
+    GameViewport.prototype.onResize = function (prepare) {
+        var _this = this;
+        this._resizeParticipants.add(prepare);
+        return function () { return _this._resizeParticipants.delete(prepare); };
+    };
+    /** Resize logical pixels and attached backing stores after all subscribers validate. */
+    GameViewport.prototype.resize = function (width, height) {
+        var _a, _b, _c, _d;
+        if (![width, height].every(Number.isFinite) || width <= 0 || height <= 0)
+            throw new Error('Viewport dimensions must be positive finite numbers.');
+        var commits = Array.from(this._resizeParticipants, function (prepare) { return prepare({ width: width, height: height }); });
+        this._config.width = width;
+        this._config.height = height;
+        if (this._canvas && this._activeRenderer !== 'external') {
+            this._canvas.width = Math.round(width * this._dpr);
+            this._canvas.height = Math.round(height * this._dpr);
+        }
+        if (this._overlayCanvas) {
+            this._overlayCanvas.width = Math.round(width * this._dpr);
+            this._overlayCanvas.height = Math.round(height * this._dpr);
+        }
+        (_a = this._native) === null || _a === void 0 ? void 0 : _a.resize(width, height, this._dpr);
+        (_b = this._glRenderer) === null || _b === void 0 ? void 0 : _b.resize(width, height);
+        (_d = (_c = this._canvas2DCtx) === null || _c === void 0 ? void 0 : _c.setTransform) === null || _d === void 0 ? void 0 : _d.call(_c, this._dpr, 0, 0, this._dpr, 0, 0);
+        for (var _i = 0, commits_1 = commits; _i < commits_1.length; _i++) {
+            var commit = commits_1[_i];
+            commit();
+        }
+    };
     /**
      * Attaches a `<canvas>` element, sizes its backing store for DPR, and configures the rendering backend.
      * @param canvas - Target HTML canvas element.
      */
     GameViewport.prototype.attachCanvas = function (canvas) {
-        var _a, _b, _c, _d;
+        var _a, _b, _c, _d, _e, _f, _g, _h;
+        if (this._config.renderer === 'external') {
+            // Keep input mapping in logical pixels. The renderer owns the backing store.
+            this.detachCanvas();
+            this._canvas = canvas;
+            this._activeRenderer = 'external';
+            if (this._config.native2D) {
+                if (this._config.present2D)
+                    throw new Error('Choose one external presenter.');
+                this._native = this._config.native2D(canvas);
+                this._native.resize((_a = this._config.width) !== null && _a !== void 0 ? _a : 360, (_b = this._config.height) !== null && _b !== void 0 ? _b : 270, this._dpr);
+                this._canvas2DCtx = this._native.context;
+            }
+            else if (this._config.present2D) {
+                var source = canvas.ownerDocument.createElement('canvas');
+                source.width = Math.round(((_c = this._config.width) !== null && _c !== void 0 ? _c : 360) * this._dpr);
+                source.height = Math.round(((_d = this._config.height) !== null && _d !== void 0 ? _d : 270) * this._dpr);
+                var ctx = source.getContext('2d');
+                if (!ctx)
+                    throw new Error('Cannot create compatibility drawing context.');
+                ctx.setTransform(this._dpr, 0, 0, this._dpr, 0, 0);
+                this._overlayCanvas = source;
+                this._canvas2DCtx = ctx;
+            }
+            return;
+        }
         this._canvas = canvas;
-        var logicalWidth = (_a = this._config.width) !== null && _a !== void 0 ? _a : (canvas.width || 360);
-        var logicalHeight = (_b = this._config.height) !== null && _b !== void 0 ? _b : (canvas.height || 270);
-        this._dpr = (_c = this._config.dpr) !== null && _c !== void 0 ? _c : (typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1);
+        var logicalWidth = (_e = this._config.width) !== null && _e !== void 0 ? _e : (canvas.width || 360);
+        var logicalHeight = (_f = this._config.height) !== null && _f !== void 0 ? _f : (canvas.height || 270);
+        this._dpr = (_g = this._config.dpr) !== null && _g !== void 0 ? _g : (typeof window !== 'undefined' && window.devicePixelRatio ? window.devicePixelRatio : 1);
         canvas.width = Math.round(logicalWidth * this._dpr);
         canvas.height = Math.round(logicalHeight * this._dpr);
-        (_d = this._glRenderer) === null || _d === void 0 ? void 0 : _d.dispose();
+        (_h = this._glRenderer) === null || _h === void 0 ? void 0 : _h.dispose();
         this._glRenderer = null;
         this._overlayCanvas = null;
         this._activeRenderer = 'canvas2d';
@@ -1472,8 +2248,10 @@ var GameViewport = /** @class */ (function () {
     };
     /** Detaches the current `<canvas>` and releases renderer resources. */
     GameViewport.prototype.detachCanvas = function () {
-        var _a;
-        (_a = this._glRenderer) === null || _a === void 0 ? void 0 : _a.dispose();
+        var _a, _b;
+        (_a = this._native) === null || _a === void 0 ? void 0 : _a.dispose();
+        this._native = null;
+        (_b = this._glRenderer) === null || _b === void 0 ? void 0 : _b.dispose();
         this._glRenderer = null;
         this._overlayCanvas = null;
         this._activeRenderer = 'canvas2d';
@@ -1487,6 +2265,8 @@ var GameViewport = /** @class */ (function () {
          * @throws Error if no canvas is attached or 2D context acquisition fails.
          */
         get: function () {
+            if (this._activeRenderer === 'external' && !this._canvas2DCtx)
+                throw new Error('External renderer owns the canvas context.');
             if (this._canvas && !this._canvas2DCtx) {
                 this._canvas2DCtx = this._canvas.getContext('2d');
             }
@@ -1601,6 +2381,11 @@ var GameViewport = /** @class */ (function () {
     });
     /** Flushes batched WebGL2 draw calls and applies post-processing / 2D UI overlay. */
     GameViewport.prototype.flush = function () {
+        var _a, _b;
+        if (this._native) {
+            this._native.flush(this.PostProcess);
+            return;
+        }
         if (!this._glRenderer) {
             if (this._postProcess.vignette > 0 && this._canvas2DCtx && typeof this._canvas2DCtx.createRadialGradient === 'function') {
                 var w = this._config.width || 360;
@@ -1614,6 +2399,8 @@ var GameViewport = /** @class */ (function () {
                 ctx.fillRect(0, 0, w, h);
                 ctx.restore();
             }
+            if (this._activeRenderer === 'external' && this._overlayCanvas && this._canvas)
+                (_b = (_a = this._config).present2D) === null || _b === void 0 ? void 0 : _b.call(_a, this._overlayCanvas, this._canvas);
             return;
         }
         this._glRenderer.flush();
@@ -1679,16 +2466,13 @@ var GameViewport = /** @class */ (function () {
      * @param pos - Optional position override in logical canvas pixels.
      */
     GameViewport.prototype.drawElement = function (element, pos) {
-        var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k;
+        var _a, _b, _c, _d, _e, _f, _g;
         var ctx = this.Canvas2DContext;
-        var drawPos = pos !== null && pos !== void 0 ? pos : {
-            x: (_b = (_a = element.Config.pos) === null || _a === void 0 ? void 0 : _a.x) !== null && _b !== void 0 ? _b : 0,
-            y: (_d = (_c = element.Config.pos) === null || _c === void 0 ? void 0 : _c.y) !== null && _d !== void 0 ? _d : 0,
-        };
-        var rotation = (_e = element.Config.rotation) !== null && _e !== void 0 ? _e : 0;
-        var flipX = (_f = element.Config.flipX) !== null && _f !== void 0 ? _f : false;
-        var flipY = (_g = element.Config.flipY) !== null && _g !== void 0 ? _g : false;
-        var alpha = (_h = element.Config.alpha) !== null && _h !== void 0 ? _h : 1;
+        var drawPos = pos !== null && pos !== void 0 ? pos : element.getWorldPosition();
+        var rotation = (_a = element.Config.rotation) !== null && _a !== void 0 ? _a : 0;
+        var flipX = (_b = element.Config.flipX) !== null && _b !== void 0 ? _b : false;
+        var flipY = (_c = element.Config.flipY) !== null && _c !== void 0 ? _c : false;
+        var alpha = (_d = element.Config.alpha) !== null && _d !== void 0 ? _d : 1;
         var hasTransform = rotation !== 0 || flipX || flipY || alpha !== 1;
         var spriteKey = element.Config.sprite;
         if (spriteKey) {
@@ -1709,10 +2493,11 @@ var GameViewport = /** @class */ (function () {
                 var sprite = this._sprites.getSprite(spriteKey);
                 var image = this._sprites.getSource(sprite.source);
                 if (image) {
-                    var _l = sprite.spriteCoordinates, sx = _l.x, sy = _l.y, sw = _l.width, sh = _l.height;
-                    var scale = (_j = sprite.scale) !== null && _j !== void 0 ? _j : 1;
-                    var dx = targetX + sprite.renderOffset.x;
-                    var dy = targetY + sprite.renderOffset.y;
+                    var _h = sprite.spriteCoordinates, sx = _h.x, sy = _h.y, sw = _h.width, sh = _h.height;
+                    var spriteScale = (_e = element.Config.spriteScale) !== null && _e !== void 0 ? _e : 1;
+                    var scale = ((_f = sprite.scale) !== null && _f !== void 0 ? _f : 1) * spriteScale;
+                    var dx = targetX + sprite.renderOffset.x * spriteScale;
+                    var dy = targetY + sprite.renderOffset.y * spriteScale;
                     ctx.drawImage(image, sx, sy, sw, sh, dx, dy, sw * scale, sh * scale);
                 }
             }
@@ -1726,9 +2511,9 @@ var GameViewport = /** @class */ (function () {
                 ctx.restore();
             }
         }
-        if (this._config.showCollisions && ((_k = element.Config.collisions) === null || _k === void 0 ? void 0 : _k.Active)) {
-            for (var _i = 0, _m = element.Config.collisions.Boxes; _i < _m.length; _i++) {
-                var bx = _m[_i];
+        if (this._config.showCollisions && ((_g = element.Config.collisions) === null || _g === void 0 ? void 0 : _g.Active)) {
+            for (var _i = 0, _j = element.Config.collisions.Boxes; _i < _j.length; _i++) {
+                var bx = _j[_i];
                 ctx.beginPath();
                 ctx.strokeStyle = bx.Color;
                 ctx.rect(bx.XPos, bx.YPos, bx.Width, bx.Height);
@@ -1895,18 +2680,25 @@ var DEFAULT_CONFIG$3 = {
 };
 /** Manages native `HTMLImageElement` loading and named `SpriteConfig` sub-rectangle definitions. */
 var SpriteManager = /** @class */ (function () {
+    function SpriteManager(logger) {
+        this._cacheBustToken = null;
+        this._cacheBustParam = 'v';
+        this.sources = Object.create(null);
+        this.sprites = Object.create(null);
+        this._logger = logger;
+        this._loadPromises = Object.create(null);
+    }
     /**
      * Creates an empty sprite and image source manager.
      * @param logger - Game logger instance.
      */
-    function SpriteManager(logger) {
-        this._cacheBustToken = null;
-        this._cacheBustParam = 'v';
-        this.sources = {};
-        this.sprites = {};
-        this._logger = logger;
-        this._loadPromises = {};
-    }
+    /** @internal */
+    SpriteManager.prototype.aliasLoaded = function (from, id) {
+        if (this.hasSource(id) || !this.getSource(from))
+            throw Error('Invalid image alias');
+        this.sources[id] = this.sources[from];
+        this._loadPromises[id] = Promise.resolve();
+    };
     /**
      * Configures a default cache-busting token appended to all subsequent `addSource()` URLs
      * (e.g., `?v=1.2.0`), preventing stale CDN/browser image caches across deployments.
@@ -1986,6 +2778,10 @@ var SpriteManager = /** @class */ (function () {
         }
         return null;
     };
+    /** Returns whether a source ID is registered, regardless of load state. */
+    SpriteManager.prototype.hasSource = function (id) {
+        return Boolean(this.sources[id]);
+    };
     /**
      * Returns the current loading state (`'idle' | 'loading' | 'ready' | 'error'`) for `id`.
      * @param id - Registered source ID.
@@ -2053,6 +2849,13 @@ var SpriteManager = /** @class */ (function () {
         }
         return this.sprites[id];
     };
+    /** Removes a named sprite definition without unloading its shared source image. */
+    SpriteManager.prototype.removeSprite = function (id) {
+        if (!this.sprites[id])
+            return false;
+        delete this.sprites[id];
+        return true;
+    };
     /**
      * Unloads a registered image source and removes any sprites referencing it.
      * @returns `true` if `sourceId` existed and was unloaded.
@@ -2062,6 +2865,7 @@ var SpriteManager = /** @class */ (function () {
             return false;
         }
         delete this.sources[sourceId];
+        delete this._loadPromises[sourceId];
         var spriteKeys = Object.keys(this.sprites);
         for (var i = 0; i < spriteKeys.length; i += 1) {
             var k = spriteKeys[i];
@@ -2074,8 +2878,9 @@ var SpriteManager = /** @class */ (function () {
     };
     /** Unloads all registered image sources and sprite definitions. */
     SpriteManager.prototype.unloadAll = function () {
-        this.sources = {};
-        this.sprites = {};
+        this.sources = Object.create(null);
+        this.sprites = Object.create(null);
+        this._loadPromises = Object.create(null);
     };
     return SpriteManager;
 }());
@@ -2087,7 +2892,7 @@ var GameElementManager = /** @class */ (function () {
      * @param logger - Game logger instance.
      */
     function GameElementManager(logger) {
-        this._elements = {};
+        this._elements = Object.create(null);
         this._elementIndex = [];
         this._logger = logger;
     }
@@ -2146,7 +2951,7 @@ var GameElementManager = /** @class */ (function () {
         for (var i = 0; i < this._elementIndex.length; i += 1) {
             this._elementIndex[i].setWorldPositionResolver(null);
         }
-        this._elements = {};
+        this._elements = Object.create(null);
         this._elementIndex = [];
         this._logger.debug('Cleared all GameElements from manager.');
     };
@@ -2270,6 +3075,16 @@ var GameFontManager = /** @class */ (function () {
             throw new Error("Font '".concat(id, "' not set"));
         }
         return this._fonts[id];
+    };
+    /** Whether a named font configuration is registered. */
+    GameFontManager.prototype.has = function (id) { return Boolean(this._fonts[id]); };
+    /** Removes a named configuration; the built-in `default` font is retained. */
+    GameFontManager.prototype.remove = function (id) {
+        if (id === 'default')
+            return false;
+        var existed = this.has(id);
+        delete this._fonts[id];
+        return existed;
     };
     return GameFontManager;
 }());
@@ -2397,8 +3212,10 @@ var SoundMixer = /** @class */ (function () {
         this.activeMusicGain = null;
         this.cacheBustToken = null;
         this.cacheBustParam = 'v';
+        this.loading = false;
         this.logger = logger;
         this.sources = {};
+        this.sourceRegistrations = {};
         this.sourceStates = {};
         this.buffers = {};
         this.channels = [];
@@ -2452,11 +3269,34 @@ var SoundMixer = /** @class */ (function () {
         }
         this.buses[name] = { volume: volume, muted: false, gainNode: gainNode };
     };
+    /** @internal */
+    SoundMixer.prototype.aliasLoaded = function (from, id) {
+        if (this.sources[id] || this.sourceStates[from] !== 'ready')
+            throw Error('Invalid sound alias');
+        this.sources[id] = this.sources[from];
+        this.sourceStates[id] = 'ready';
+        if (this.buffers[from])
+            this.buffers[id] = this.buffers[from];
+        return this.sourceRegistrations[id] = {};
+    };
+    /** @internal */
+    SoundMixer.prototype.setLoading = function (active) {
+        this.loading = active;
+        for (var _i = 0, _a = this.channels; _i < _a.length; _i++) {
+            var channel = _a[_i];
+            if (channel.Status === 'playing')
+                active ? channel.mute() : channel.unmute();
+        }
+        for (var _b = 0, _c = Object.keys(this.buses); _b < _c.length; _b++) {
+            var name_1 = _c[_b];
+            this.applyBusGain(name_1);
+        }
+    };
     SoundMixer.prototype.applyBusGain = function (name) {
         var bus = this.buses[name];
         if (!bus || !bus.gainNode)
             return;
-        var target = bus.muted ? 0 : bus.volume;
+        var target = this.loading || bus.muted ? 0 : bus.volume;
         bus.gainNode.gain.value = target;
         if (this.audioCtx && typeof bus.gainNode.gain.setValueAtTime === 'function') {
             bus.gainNode.gain.setValueAtTime(target, this.audioCtx.currentTime);
@@ -2531,6 +3371,11 @@ var SoundMixer = /** @class */ (function () {
         }
         return (_a = this.sourceStates[id]) !== null && _a !== void 0 ? _a : 'idle';
     };
+    /** Stable identity of a registered source, or null if absent. Useful to reconcile generated registrations. */
+    SoundMixer.prototype.getSourceRegistration = function (id) {
+        var _a;
+        return (_a = this.sourceRegistrations[id]) !== null && _a !== void 0 ? _a : null;
+    };
     SoundMixer.prototype.getNextAvailableChannel = function () {
         var index = this.channels.findIndex(function (c) { return c.Status === 'ready'; });
         if (index < 0)
@@ -2565,6 +3410,7 @@ var SoundMixer = /** @class */ (function () {
         var param = (_b = options.cacheBustParam) !== null && _b !== void 0 ? _b : this.cacheBustParam;
         var resolvedPath = appendCacheBust(path, token, param);
         this.sources[id] = resolvedPath;
+        this.sourceRegistrations[id] = Object.freeze({ url: resolvedPath });
         this.sourceStates[id] = 'idle';
         this.logger.debug("Added sound '".concat(id, "' with source '").concat(resolvedPath, "'"));
     };
@@ -2572,60 +3418,89 @@ var SoundMixer = /** @class */ (function () {
      * Fetches and decodes audio into `AudioBuffer` for low-latency Web Audio playback.
      * @param id - Optional sound ID; preloads all registered sources when omitted.
      */
-    SoundMixer.prototype.preload = function (id) {
+    SoundMixer.prototype.preload = function (id, signal) {
         return __awaiter(this, void 0, void 0, function () {
-            var ids, _i, ids_1, targetId, path, res, _a, arrayBuf, _b, _c, err_1;
-            return __generator(this, function (_d) {
-                switch (_d.label) {
+            var ids, _i, ids_1, targetId, path, response, res, _a, _b, arrayBuf, decoded, err_1;
+            return __generator(this, function (_c) {
+                switch (_c.label) {
                     case 0:
                         ids = id !== undefined ? [id] : Object.keys(this.sources);
                         _i = 0, ids_1 = ids;
-                        _d.label = 1;
+                        _c.label = 1;
                     case 1:
-                        if (!(_i < ids_1.length)) return [3 /*break*/, 11];
+                        if (!(_i < ids_1.length)) return [3 /*break*/, 18];
                         targetId = ids_1[_i];
                         path = this.sources[targetId];
                         if (!path) {
                             throw new Error("Sound source '".concat(targetId, "' does not exist"));
                         }
-                        if (!this.audioCtx || typeof fetch !== 'function') {
-                            this.sourceStates[targetId] = 'ready';
-                            return [3 /*break*/, 10];
-                        }
-                        this.sourceStates[targetId] = 'loading';
-                        _d.label = 2;
+                        if (this.buffers[targetId])
+                            return [3 /*break*/, 17];
+                        if (!(!this.audioCtx || typeof fetch !== 'function')) return [3 /*break*/, 5];
+                        if (!(signal && typeof fetch === 'function')) return [3 /*break*/, 4];
+                        return [4 /*yield*/, fetch(path, { signal: signal })];
                     case 2:
-                        _d.trys.push([2, 9, , 10]);
-                        if (!this.fetchCacheMode) return [3 /*break*/, 4];
-                        return [4 /*yield*/, fetch(path, { cache: this.fetchCacheMode })];
+                        response = _c.sent();
+                        if (!response.ok)
+                            throw Error('Audio unavailable');
+                        return [4 /*yield*/, response.arrayBuffer()];
                     case 3:
-                        _a = _d.sent();
-                        return [3 /*break*/, 6];
-                    case 4: return [4 /*yield*/, fetch(path)];
-                    case 5:
-                        _a = _d.sent();
-                        _d.label = 6;
-                    case 6:
-                        res = _a;
-                        return [4 /*yield*/, res.arrayBuffer()];
-                    case 7:
-                        arrayBuf = _d.sent();
-                        _b = this.buffers;
-                        _c = targetId;
-                        return [4 /*yield*/, this.audioCtx.decodeAudioData(arrayBuf)];
-                    case 8:
-                        _b[_c] = _d.sent();
+                        _c.sent();
+                        if (signal.aborted)
+                            return [2 /*return*/];
+                        _c.label = 4;
+                    case 4:
                         this.sourceStates[targetId] = 'ready';
-                        return [3 /*break*/, 10];
+                        return [3 /*break*/, 17];
+                    case 5:
+                        this.sourceStates[targetId] = 'loading';
+                        _c.label = 6;
+                    case 6:
+                        _c.trys.push([6, 16, , 17]);
+                        if (!signal) return [3 /*break*/, 8];
+                        return [4 /*yield*/, fetch(path, { cache: this.fetchCacheMode, signal: signal })];
+                    case 7:
+                        _a = _c.sent();
+                        return [3 /*break*/, 13];
+                    case 8:
+                        if (!this.fetchCacheMode) return [3 /*break*/, 10];
+                        return [4 /*yield*/, fetch(path, { cache: this.fetchCacheMode })];
                     case 9:
-                        err_1 = _d.sent();
+                        _b = _c.sent();
+                        return [3 /*break*/, 12];
+                    case 10: return [4 /*yield*/, fetch(path)];
+                    case 11:
+                        _b = _c.sent();
+                        _c.label = 12;
+                    case 12:
+                        _a = _b;
+                        _c.label = 13;
+                    case 13:
+                        res = _a;
+                        if (res.ok === false)
+                            throw Error('Audio unavailable');
+                        return [4 /*yield*/, res.arrayBuffer()];
+                    case 14:
+                        arrayBuf = _c.sent();
+                        return [4 /*yield*/, this.audioCtx.decodeAudioData(arrayBuf)];
+                    case 15:
+                        decoded = _c.sent();
+                        if (signal === null || signal === void 0 ? void 0 : signal.aborted)
+                            return [2 /*return*/];
+                        this.buffers[targetId] = decoded;
+                        this.sourceStates[targetId] = 'ready';
+                        return [3 /*break*/, 17];
+                    case 16:
+                        err_1 = _c.sent();
+                        if (signal === null || signal === void 0 ? void 0 : signal.aborted)
+                            return [2 /*return*/];
                         this.sourceStates[targetId] = 'error';
                         this.logger.warn("Failed to preload sound '".concat(targetId, "' from '").concat(path, "'."));
                         throw err_1;
-                    case 10:
+                    case 17:
                         _i++;
                         return [3 /*break*/, 1];
-                    case 11: return [2 /*return*/];
+                    case 18: return [2 /*return*/];
                 }
             });
         });
@@ -2651,6 +3526,8 @@ var SoundMixer = /** @class */ (function () {
                         if (typeof window === 'undefined') {
                             return [2 /*return*/, false];
                         }
+                        if (this.loading)
+                            return [2 /*return*/, false];
                         busName = (_a = options.bus) !== null && _a !== void 0 ? _a : 'sfx';
                         if (!this.buses[busName]) {
                             this.initBus(busName, 1);
@@ -2907,10 +3784,29 @@ var SoundMixer = /** @class */ (function () {
         }
         this.audioCtx = null;
     };
+    /** Recreates the Web Audio context after disposal, preserving registered assets and bus settings. */
+    SoundMixer.prototype.reopen = function () {
+        if (this.audioCtx)
+            return;
+        var settings = Object.entries(this.buses).map(function (_a) {
+            var id = _a[0], bus = _a[1];
+            return ({ id: id, volume: bus.volume, muted: bus.muted });
+        });
+        this.audioCtx = this.createAudioContext();
+        if (!this.audioCtx)
+            return;
+        this.buses = {};
+        for (var _i = 0, _a = settings.sort(function (a, b) { return Number(b.id === 'master') - Number(a.id === 'master'); }); _i < _a.length; _i++) {
+            var _b = _a[_i], id = _b.id, volume = _b.volume, muted = _b.muted;
+            this.initBus(id, volume);
+            this.setBusMuted(id, muted);
+        }
+    };
     /** Unloads a registered sound source and its decoded `AudioBuffer`. */
     SoundMixer.prototype.unload = function (id) {
         var existed = Boolean(this.sources[id]);
         delete this.sources[id];
+        delete this.sourceRegistrations[id];
         delete this.sourceStates[id];
         delete this.buffers[id];
         return existed;
@@ -2919,6 +3815,7 @@ var SoundMixer = /** @class */ (function () {
     SoundMixer.prototype.unloadAll = function () {
         this.stopAll();
         this.sources = {};
+        this.sourceRegistrations = {};
         this.sourceStates = {};
         this.buffers = {};
     };
@@ -2986,7 +3883,48 @@ var InputManager = /** @class */ (function () {
         this._touches = new Map();
         this._prevActions = new Set();
         this._currActions = new Set();
+        this._suppressed = false;
+        this._blockedKeys = new Set();
+        this._blockedMouse = new Set();
+        this._blockedGamepad = new Set();
+        this._blockedAxes = new Set();
+        this._blockedTouches = new Set();
     }
+    /** Whether a key must be released before it can become gameplay input again. */
+    InputManager.prototype.isKeyBlocked = function (key) { return this._suppressed || this._blockedKeys.has(key); };
+    /** Suppress gameplay input until modal ownership ends; held controls require release. */
+    InputManager.prototype.setSuppressed = function (suppressed) {
+        if (suppressed === this._suppressed)
+            return;
+        if (suppressed) {
+            for (var _i = 0, _a = Array.from(this._keysDown); _i < _a.length; _i++) {
+                var key = _a[_i];
+                this._blockedKeys.add(key);
+            }
+            for (var _b = 0, _c = Array.from(this._mouseDown); _b < _c.length; _b++) {
+                var button = _c[_b];
+                this._blockedMouse.add(button);
+            }
+            for (var _d = 0, _e = Array.from(this._gamepadDown); _d < _e.length; _d++) {
+                var _f = _e[_d], index = _f[0], buttons = _f[1];
+                for (var _g = 0, _h = Array.from(buttons); _g < _h.length; _g++) {
+                    var button = _h[_g];
+                    this._blockedGamepad.add("".concat(index, ":").concat(button));
+                }
+            }
+            for (var _j = 0, _k = Array.from(this._touches.keys()); _j < _k.length; _j++) {
+                var id = _k[_j];
+                this._blockedTouches.add(id);
+            }
+            this._keysDown.clear();
+            this._mouseDown.clear();
+            this._gamepadDown.clear();
+            this._touches.clear();
+            this._prevActions.clear();
+            this._currActions.clear();
+        }
+        this._suppressed = suppressed;
+    };
     /**
      * Binds a named gameplay action (e.g. `'jump'`, `'confirm'`) to one or more keys or mouse buttons.
      * @param action - Logical action name.
@@ -2995,12 +3933,20 @@ var InputManager = /** @class */ (function () {
     InputManager.prototype.bindAction = function (action, bindings) {
         this._bindings.set(action, __spreadArray([], bindings, true));
     };
+    /** Returns whether a named action has been bound before gameplay starts. */
+    InputManager.prototype.hasAction = function (action) { return this._bindings.has(action); };
     /** Removes all bindings for `action`. */
     InputManager.prototype.unbindAction = function (action) {
         this._bindings.delete(action);
     };
     /** Updates raw keyboard state (called automatically by `Game`). */
     InputManager.prototype.setKeyState = function (key, pressed) {
+        if (!pressed)
+            this._blockedKeys.delete(key);
+        if (pressed && this._suppressed)
+            this._blockedKeys.add(key);
+        if (pressed && (this._suppressed || this._blockedKeys.has(key)))
+            return;
         if (pressed) {
             this._keysDown.add(key);
         }
@@ -3010,6 +3956,12 @@ var InputManager = /** @class */ (function () {
     };
     /** Updates raw mouse button state (called automatically by `Game`). */
     InputManager.prototype.setMouseButtonState = function (button, pressed) {
+        if (!pressed)
+            this._blockedMouse.delete(button);
+        if (pressed && this._suppressed)
+            this._blockedMouse.add(button);
+        if (pressed && (this._suppressed || this._blockedMouse.has(button)))
+            return;
         if (pressed) {
             this._mouseDown.add(button);
         }
@@ -3020,6 +3972,13 @@ var InputManager = /** @class */ (function () {
     /** Updates raw gamepad button state (called automatically by `pollGamepads()` or tests). */
     InputManager.prototype.setGamepadButtonState = function (button, pressed, gamepadIndex) {
         if (gamepadIndex === void 0) { gamepadIndex = 0; }
+        var key = "".concat(gamepadIndex, ":").concat(button);
+        if (!pressed)
+            this._blockedGamepad.delete(key);
+        if (pressed && this._suppressed)
+            this._blockedGamepad.add(key);
+        if (pressed && (this._suppressed || this._blockedGamepad.has(key)))
+            return;
         var buttons = this._gamepadDown.get(gamepadIndex);
         if (!buttons) {
             buttons = new Set();
@@ -3032,9 +3991,16 @@ var InputManager = /** @class */ (function () {
             buttons.delete(button);
         }
     };
+    /** @internal Keep a layer-consumed button out of action bindings until release. */
+    InputManager.prototype.captureGamepadButton = function (button, gamepadIndex) {
+        var _a;
+        if (gamepadIndex === void 0) { gamepadIndex = 0; }
+        this._blockedGamepad.add("".concat(gamepadIndex, ":").concat(button));
+        (_a = this._gamepadDown.get(gamepadIndex)) === null || _a === void 0 ? void 0 : _a.delete(button);
+    };
     /** Polls connected browser gamepads via `navigator.getGamepads()` when available. */
     InputManager.prototype.pollGamepads = function () {
-        var _a, _b;
+        var _a, _b, _c;
         if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
             return;
         }
@@ -3048,6 +4014,11 @@ var InputManager = /** @class */ (function () {
             for (var b = 0; b < pad.buttons.length; b += 1) {
                 this.setGamepadButtonState(b, Boolean((_a = pad.buttons[b]) === null || _a === void 0 ? void 0 : _a.pressed), (_b = pad.index) !== null && _b !== void 0 ? _b : i);
             }
+            if (this._suppressed)
+                for (var axis = 0; axis < pad.axes.length; axis++) {
+                    if (Math.abs(pad.axes[axis]) >= 0.15)
+                        this._blockedAxes.add("".concat((_c = pad.index) !== null && _c !== void 0 ? _c : i, ":").concat(axis));
+                }
         }
     };
     /** Reads an analog stick axis in `[-1, 1]` with deadzone filtering (returns `0` if unavailable). */
@@ -3061,10 +4032,23 @@ var InputManager = /** @class */ (function () {
         var pads = navigator.getGamepads();
         var pad = pads === null || pads === void 0 ? void 0 : pads[gamepadIndex];
         var value = (_b = (_a = pad === null || pad === void 0 ? void 0 : pad.axes) === null || _a === void 0 ? void 0 : _a[axisIndex]) !== null && _b !== void 0 ? _b : 0;
+        var key = "".concat(gamepadIndex, ":").concat(axisIndex);
+        if (Math.abs(value) < deadzone)
+            this._blockedAxes.delete(key);
+        else if (this._suppressed)
+            this._blockedAxes.add(key);
+        if (this._suppressed || this._blockedAxes.has(key))
+            return 0;
         return Math.abs(value) < deadzone ? 0 : value;
     };
     /** Updates or removes an active touch point in logical canvas coordinates. */
     InputManager.prototype.setTouchPoint = function (id, x, y, active) {
+        if (!active)
+            this._blockedTouches.delete(id);
+        if (this._suppressed && active)
+            this._blockedTouches.add(id);
+        if (active && (this._suppressed || this._blockedTouches.has(id)))
+            return;
         if (!active) {
             this._touches.delete(id);
             return;
@@ -3118,6 +4102,11 @@ var InputManager = /** @class */ (function () {
         this._touches.clear();
         this._prevActions.clear();
         this._currActions.clear();
+        this._blockedKeys.clear();
+        this._blockedMouse.clear();
+        this._blockedGamepad.clear();
+        this._blockedAxes.clear();
+        this._blockedTouches.clear();
     };
     InputManager.prototype.evaluateAction = function (action) {
         var _a, _b;
@@ -3157,6 +4146,11 @@ var InputManager = /** @class */ (function () {
      * Called once per fixed simulation step by `Game.step`.
      */
     InputManager.prototype.update = function () {
+        if (this._suppressed) {
+            this._prevActions.clear();
+            this._currActions.clear();
+            return;
+        }
         this._prevActions = new Set(this._currActions);
         this._currActions.clear();
         var actions = Array.from(this._bindings.keys());
@@ -3178,6 +4172,16 @@ var InputManager = /** @class */ (function () {
     InputManager.prototype.isActionJustReleased = function (action) {
         return !this._currActions.has(action) && this._prevActions.has(action);
     };
+    /** Read-only state of every bound action after the latest fixed simulation step. */
+    InputManager.prototype.getActionStates = function () {
+        var _this = this;
+        return Array.from(this._bindings.keys(), function (action) { return ({
+            action: action,
+            pressed: _this.isActionPressed(action),
+            justPressed: _this.isActionJustPressed(action),
+            justReleased: _this.isActionJustReleased(action),
+        }); });
+    };
     return InputManager;
 }());
 
@@ -3188,12 +4192,234 @@ var SceneManager = /** @class */ (function () {
      * @param logger - Game logger instance.
      */
     function SceneManager(logger) {
-        this._scenes = {};
+        this._scenes = Object.create(null);
         this._current = null;
         this._activeGame = null;
         this._transition = null;
+        this.layers = [];
+        this.pending = [];
+        this.visiting = false;
+        this.inputRevision = 0;
         this._logger = logger;
     }
+    Object.defineProperty(SceneManager.prototype, "InputRevision", {
+        /** @internal Identifies the routing policy that received a press. */
+        get: function () { return this.inputRevision; },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(SceneManager.prototype, "LayerIds", {
+        /** Insertion order including the base. Returned arrays are independent snapshots. */
+        get: function () { return this.layers.map(function (layer) { return layer.scene.Id; }); },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(SceneManager.prototype, "HasModal", {
+        get: function () { return this.layers.some(function (layer) { return !!layer.modal || !!layer.pauseBelow; }); },
+        enumerable: false,
+        configurable: true
+    });
+    // Lifecycle callbacks and dispatches observe a stable stack. Flush in request order.
+    SceneManager.prototype.visit = function (run) {
+        if (this.visiting)
+            return run();
+        this.visiting = true;
+        try {
+            var result = run();
+            for (var i = 0; i < this.pending.length; ++i)
+                this.pending[i]();
+            return result;
+        }
+        finally {
+            this.pending.length = 0;
+            this.visiting = false;
+        }
+    };
+    SceneManager.prototype.mutate = function (change) {
+        if (this.visiting)
+            this.pending.push(change);
+        else
+            this.visit(change);
+    };
+    SceneManager.prototype.validateLayer = function (next, replacing) {
+        var _a, _b;
+        if (!Number.isFinite((_a = next.drawOrder) !== null && _a !== void 0 ? _a : 0) || !Number.isFinite((_b = next.updateOrder) !== null && _b !== void 0 ? _b : 0))
+            throw new RangeError('Invalid layer order');
+        for (var _i = 0, _c = this.layers; _i < _c.length; _i++) {
+            var layer = _c[_i];
+            if (layer === replacing)
+                continue;
+            if (layer.scene === next.scene)
+                throw new Error('Scene is already on the stack');
+            if (next.worldId !== undefined && next.worldId === layer.worldId &&
+                next.active !== false && layer.active !== false)
+                throw new Error('World already has an update owner');
+        }
+    };
+    SceneManager.prototype.refreshLayers = function () {
+        var _a, _b, _c;
+        this.inputRevision++;
+        var game = this._activeGame;
+        (_a = game === null || game === void 0 ? void 0 : game.setSceneInputSuppressed) === null || _a === void 0 ? void 0 : _a.call(game, this.HasModal);
+        var paused = false;
+        for (var i = this.layers.length - 1; i >= 0; --i) {
+            var layer = this.layers[i];
+            var running = !paused && layer.active !== false;
+            if (layer.running !== running) {
+                layer.running = running;
+                if (running)
+                    (_b = layer.onResume) === null || _b === void 0 ? void 0 : _b.call(layer);
+                else
+                    (_c = layer.onSuspend) === null || _c === void 0 ? void 0 : _c.call(layer);
+            }
+            if (layer.pauseBelow)
+                paused = true;
+        }
+    };
+    SceneManager.prototype.exitLayer = function (index) {
+        var layer = this.layers.splice(index, 1)[0];
+        try {
+            layer.scene.onExit(this._activeGame);
+        }
+        finally {
+            layer.scene.clearClocks();
+            layer.scene.deactivateVisualBehaviors();
+        }
+    };
+    SceneManager.prototype.enterLayer = function (id, options, replace) {
+        var _a;
+        var game = this._activeGame;
+        if (!game || !this._current)
+            throw new Error('Switch to a base scene first');
+        if (replace && this.layers.length < 2)
+            throw new Error('No overlay to replace');
+        (_a = game.assertPrepared) === null || _a === void 0 ? void 0 : _a.call(game, id);
+        var next = __assign(__assign({}, options), { scene: this.get(id), running: true });
+        this.validateLayer(next, replace ? this.layers[this.layers.length - 1] : undefined);
+        try {
+            if (replace)
+                this.exitLayer(this.layers.length - 1);
+            this.layers.push(next);
+            try {
+                next.scene.onEnter(game);
+                next.scene.activateVisualBehaviors();
+            }
+            catch (error) {
+                this.exitLayer(this.layers.length - 1);
+                throw error;
+            }
+        }
+        finally {
+            this.refreshLayers();
+        }
+    };
+    SceneManager.prototype.loadTo = function (id, game, options) {
+        if (options === void 0) { options = {}; }
+        if (game.Scenes !== this)
+            throw Error('Scene manager belongs to another game');
+        return game.prepareScene(id, options);
+    };
+    SceneManager.prototype.pushLayer = function (id, options) {
+        var _this = this;
+        if (options === void 0) { options = {}; }
+        this.mutate(function () { return _this.enterLayer(id, options, false); });
+    };
+    SceneManager.prototype.replaceLayer = function (id, options) {
+        var _this = this;
+        if (options === void 0) { options = {}; }
+        this.mutate(function () { return _this.enterLayer(id, options, true); });
+    };
+    /** Remove the most recently pushed overlay. The base uses switchTo or disposeLayers. */
+    SceneManager.prototype.popLayer = function () {
+        var _this = this;
+        this.mutate(function () {
+            var _a, _b, _c;
+            if (_this.layers.length < 2)
+                return;
+            if ((_a = _this._activeGame) === null || _a === void 0 ? void 0 : _a.IsLoading)
+                return;
+            var id = _this.layers[_this.layers.length - 1].scene.Id;
+            try {
+                _this.exitLayer(_this.layers.length - 1);
+                (_c = (_b = _this._activeGame) === null || _b === void 0 ? void 0 : _b.Loading) === null || _c === void 0 ? void 0 : _c.releaseScene(id);
+            }
+            finally {
+                _this.refreshLayers();
+            }
+        });
+    };
+    SceneManager.prototype.setLayer = function (id, options) {
+        var _this = this;
+        this.mutate(function () {
+            var layer = _this.layers.find(function (item) { return item.scene.Id === id; });
+            if (!layer)
+                throw new Error('Scene is not on the stack');
+            _this.validateLayer(__assign(__assign({}, layer), options), layer);
+            Object.assign(layer, options);
+            _this.refreshLayers();
+        });
+    };
+    /** Exit top to bottom. Registrations remain reusable. */
+    SceneManager.prototype.disposeLayers = function () {
+        var _this = this;
+        this.mutate(function () {
+            _this._transition = null;
+            var failure;
+            while (_this.layers.length) {
+                try {
+                    _this.exitLayer(_this.layers.length - 1);
+                }
+                catch (error) {
+                    failure = failure !== null && failure !== void 0 ? failure : error;
+                }
+            }
+            _this.refreshLayers();
+            _this._current = null;
+            _this._activeGame = null;
+            if (failure)
+                throw failure;
+        });
+    };
+    /** Offer host events front to back. True means gameplay must not see this event. */
+    SceneManager.prototype.dispatchInput = function (event) {
+        var _this = this;
+        var _a;
+        if ((_a = this._activeGame) === null || _a === void 0 ? void 0 : _a.IsLoading)
+            return true;
+        return this.visit(function () {
+            var _a, _b;
+            var ordered = _this.drawOrder();
+            for (var i = ordered.length - 1; i >= 0; --i) {
+                var layer = ordered[i];
+                if (((_a = layer.inputEnabled) !== null && _a !== void 0 ? _a : layer.running) && ((_b = layer.onInput) === null || _b === void 0 ? void 0 : _b.call(layer, event)))
+                    return true;
+                if (layer.modal || layer.pauseBelow)
+                    return true;
+            }
+            return false;
+        });
+    };
+    SceneManager.prototype.drawOrder = function () {
+        return this.layers.slice().sort(function (a, b) { var _a, _b; return ((_a = a.drawOrder) !== null && _a !== void 0 ? _a : 0) - ((_b = b.drawOrder) !== null && _b !== void 0 ? _b : 0); });
+    };
+    SceneManager.prototype.forRunning = function (fn) {
+        var _this = this;
+        if (!this.layers.length)
+            return;
+        if (this.layers.length === 1) {
+            if (this.layers[0].running)
+                this.visit(function () { return fn(_this.layers[0].scene); });
+            return;
+        }
+        this.visit(function () {
+            var ordered = _this.layers.filter(function (layer) { return layer.running; })
+                .sort(function (a, b) { var _a, _b; return ((_a = a.updateOrder) !== null && _a !== void 0 ? _a : 0) - ((_b = b.updateOrder) !== null && _b !== void 0 ? _b : 0); });
+            for (var _i = 0, ordered_1 = ordered; _i < ordered_1.length; _i++) {
+                var layer = ordered_1[_i];
+                fn(layer.scene);
+            }
+        });
+    };
     Object.defineProperty(SceneManager.prototype, "Current", {
         /** Currently active `Scene`, or `null` if none is active. */
         get: function () {
@@ -3243,19 +4469,56 @@ var SceneManager = /** @class */ (function () {
      * @param game - Optional `Game` instance passed to `onExit` if `id` is currently active.
      */
     SceneManager.prototype.remove = function (id, game) {
-        var _a;
+        var _this = this;
         if (!this._scenes[id]) {
             return false;
         }
-        if (((_a = this._current) === null || _a === void 0 ? void 0 : _a.Id) === id) {
+        if (this.visiting) {
+            this.pending.push(function () { return _this.removeNow(id, game); });
+            return true;
+        }
+        return this.visit(function () { return _this.removeNow(id, game); });
+    };
+    SceneManager.prototype.removeNow = function (id, game) {
+        var _a, _b, _c;
+        if (!this._scenes[id])
+            return false;
+        var owner = (_a = this._activeGame) === null || _a === void 0 ? void 0 : _a.Loading;
+        var before = this.LayerIds;
+        var index = this.layers.findIndex(function (layer) { return layer.scene.Id === id; });
+        if (index > 0) {
+            try {
+                this.exitLayer(index);
+            }
+            finally {
+                this.refreshLayers();
+            }
+        }
+        if (((_b = this._transition) === null || _b === void 0 ? void 0 : _b.targetId) === id)
+            this._transition = null;
+        if (((_c = this._current) === null || _c === void 0 ? void 0 : _c.Id) === id) {
+            this.clearOverlays();
+            this.layers.length = 0;
             var exitGame = game !== null && game !== void 0 ? game : this._activeGame;
             if (exitGame) {
-                this._current.onExit(exitGame);
+                try {
+                    this._current.onExit(exitGame);
+                }
+                finally {
+                    this._current.clearClocks();
+                    this._current.deactivateVisualBehaviors();
+                }
             }
             this._current = null;
             this._activeGame = null;
         }
+        this._scenes[id].disposeVisualBehaviors();
         delete this._scenes[id];
+        for (var _i = 0, before_1 = before; _i < before_1.length; _i++) {
+            var key = before_1[_i];
+            if (!this.LayerIds.includes(key))
+                owner === null || owner === void 0 ? void 0 : owner.releaseScene(key);
+        }
         return true;
     };
     /**
@@ -3266,6 +4529,26 @@ var SceneManager = /** @class */ (function () {
      * @param transition - Optional animated transition configuration.
      */
     SceneManager.prototype.switchTo = function (id, game, transition) {
+        var _this = this;
+        var _a;
+        (_a = game.assertPrepared) === null || _a === void 0 ? void 0 : _a.call(game, id);
+        var next = this.get(id);
+        if (this.visiting) {
+            this.pending.push(function () { return _this.switchNow(id, game, transition); });
+            return next;
+        }
+        return this.switchNow(id, game, transition);
+    };
+    SceneManager.prototype.clearOverlays = function () {
+        var _a, _b;
+        this.inputRevision++;
+        if (this.layers.length < 2 && !this.HasModal)
+            return;
+        while (this.layers.length > 1)
+            this.exitLayer(this.layers.length - 1);
+        (_b = (_a = this._activeGame) === null || _a === void 0 ? void 0 : _a.setSceneInputSuppressed) === null || _b === void 0 ? void 0 : _b.call(_a, false);
+    };
+    SceneManager.prototype.switchNow = function (id, game, transition) {
         var _a, _b, _c, _d;
         var next = this.get(id);
         if (transition && ((_a = transition.duration) !== null && _a !== void 0 ? _a : 0.4) > 0) {
@@ -3281,30 +4564,66 @@ var SceneManager = /** @class */ (function () {
             return next;
         }
         this._transition = null;
+        this.clearOverlays();
         if (this._current) {
-            this._current.onExit(game);
+            try {
+                this._current.onExit(game);
+            }
+            finally {
+                this._current.clearClocks();
+                this._current.deactivateVisualBehaviors();
+            }
         }
         this._current = next;
+        this.layers = [{ scene: next, running: true }];
         this._activeGame = game;
         this._current.onEnter(game);
+        if (this._current === next)
+            next.activateVisualBehaviors();
         this._logger.info("Switched to Scene '".concat(id, "'."));
         return next;
     };
     /** Updates the currently active scene and any active transition. */
     SceneManager.prototype.update = function (game, timeDelta) {
+        if (game.IsLoading)
+            return;
+        this.advanceTransition(timeDelta);
+        this.forRunning(function (scene) {
+            if (game.IsLoading)
+                return;
+            scene.Timers.update(timeDelta);
+            if (!game.IsLoading)
+                scene.Tweens.update(timeDelta);
+            if (!game.IsLoading)
+                scene.onUpdate(game, timeDelta);
+        });
+    };
+    /** @internal Only the transition clock advances during a managed handoff. */
+    SceneManager.prototype.advanceTransition = function (timeDelta, managed) {
         var _a;
-        if (this._transition) {
+        if (managed === void 0) { managed = false; }
+        if (this._transition && (managed || ((_a = this.layers[0]) === null || _a === void 0 ? void 0 : _a.running) !== false)) {
             var tr = this._transition;
             tr.elapsed += timeDelta;
             if (tr.phase === 'out' && tr.elapsed >= tr.halfDuration) {
+                this.clearOverlays();
                 var overflow = tr.elapsed - tr.halfDuration;
                 if (this._current) {
-                    this._current.onExit(tr.game);
+                    try {
+                        this._current.onExit(tr.game);
+                    }
+                    finally {
+                        this._current.clearClocks();
+                        this._current.deactivateVisualBehaviors();
+                    }
                 }
                 var next = this.get(tr.targetId);
                 this._current = next;
+                this.layers = [{ scene: next, running: true }];
                 this._activeGame = tr.game;
                 this._current.onEnter(tr.game);
+                if (this._current === next)
+                    next.activateVisualBehaviors();
                 this._logger.info("Switched to Scene '".concat(tr.targetId, "'."));
                 tr.phase = 'in';
                 tr.elapsed = overflow;
@@ -3313,21 +4632,49 @@ var SceneManager = /** @class */ (function () {
                 this._transition = null;
             }
         }
-        (_a = this._current) === null || _a === void 0 ? void 0 : _a.onUpdate(game, timeDelta);
+    };
+    /** @internal Fixed-step visual rules run even when a game overrides onUpdate. */
+    SceneManager.prototype.updateVisualBehaviors = function (timeDelta) { this.forRunning(function (scene) { return scene.tickVisualBehaviors(timeDelta); }); };
+    /** @internal Samples current-scene contacts after authored movement. */
+    SceneManager.prototype.captureVisualContacts = function () { this.forRunning(function (scene) { return scene.captureVisualContacts(); }); };
+    /** @internal Reset scene-owned work when a game ends. */
+    SceneManager.prototype.clearClocks = function () { for (var _i = 0, _a = this.layers; _i < _a.length; _i++) {
+        var layer = _a[_i];
+        layer.scene.clearClocks();
+    } };
+    /** @internal Game termination stops rule queues even when Scene.onExit is not called. */
+    SceneManager.prototype.deactivateVisualBehaviors = function () {
+        var _this = this;
+        this.visit(function () { return _this.layers.forEach(function (layer) { return layer.scene.deactivateVisualBehaviors(); }); });
+    };
+    /** @internal A restarted game reactivates its retained current scene once. */
+    SceneManager.prototype.activateVisualBehaviors = function () {
+        var _this = this;
+        this.visit(function () { return _this.layers.forEach(function (layer) { return layer.scene.activateVisualBehaviors(); }); });
     };
     /** Draws the currently active scene and any active transition overlay. */
-    SceneManager.prototype.draw = function (game, timeDelta) {
-        var _a, _b, _c;
+    SceneManager.prototype.draw = function (game, timeDelta, capture) {
+        var _this = this;
+        var _a, _b;
         if (timeDelta === void 0) { timeDelta = 0; }
-        (_a = this._current) === null || _a === void 0 ? void 0 : _a.onDraw(game, timeDelta);
+        if (capture === void 0) { capture = false; }
+        this.visit(function () {
+            for (var _i = 0, _a = _this.drawOrder(); _i < _a.length; _i++) {
+                var layer = _a[_i];
+                if (layer.visible !== false && (!capture || layer.capture !== false))
+                    layer.scene.onDraw(game, layer.running ? timeDelta : 0);
+            }
+        });
         if (!this._transition)
+            return;
+        if (game.Viewport.ActiveRenderer === 'external' && !game.Viewport.Config.present2D && !game.Viewport.NativeSurface)
             return;
         var ctx = game.Viewport.Canvas2DContext;
         if (!ctx)
             return;
         var tr = this._transition;
-        var w = (_b = game.Viewport.Config.width) !== null && _b !== void 0 ? _b : 360;
-        var h = (_c = game.Viewport.Config.height) !== null && _c !== void 0 ? _c : 360;
+        var w = (_a = game.Viewport.Config.width) !== null && _a !== void 0 ? _a : 360;
+        var h = (_b = game.Viewport.Config.height) !== null && _b !== void 0 ? _b : 360;
         var rawT = Math.min(1, Math.max(0, tr.elapsed / tr.halfDuration));
         var coverage = tr.phase === 'out' ? rawT : 1 - rawT;
         ctx.save();
@@ -3572,6 +4919,7 @@ var UINode = /** @class */ (function () {
         this.visible = (_a = config.visible) !== null && _a !== void 0 ? _a : true;
         this.enabled = (_b = config.enabled) !== null && _b !== void 0 ? _b : true;
         this.zIndex = (_c = config.zIndex) !== null && _c !== void 0 ? _c : 0;
+        this.focusOrder = config.focusOrder;
         this.consumePointer = (_d = config.consumePointer) !== null && _d !== void 0 ? _d : true;
         this.ariaLabel = config.ariaLabel;
     }
@@ -3780,10 +5128,70 @@ var UIStack = /** @class */ (function (_super) {
 }(UINode));
 /** Manages retained Canvas UI nodes, z-ordered hit testing, focus, and pointer consumption. */
 var UIManager = /** @class */ (function () {
-    function UIManager() {
+    function UIManager(onModalChange) {
+        this.onModalChange = onModalChange;
         this._nodes = new Map();
         this._focusedNode = null;
+        this._modals = [];
     }
+    Object.defineProperty(UIManager.prototype, "HasModal", {
+        /** True while a modal UI scope owns input. */
+        get: function () { return this._modals.length > 0; },
+        enumerable: false,
+        configurable: true
+    });
+    /** Restricts UI input to registered root nodes until the returned scope is disposed. */
+    UIManager.prototype.pushModal = function (nodes) {
+        var _this = this;
+        var _a;
+        if (!nodes.length || nodes.some(function (node) { return _this._nodes.get(node.id) !== node; }))
+            throw new Error('Modal nodes must be registered UI roots.');
+        var scope = { nodes: new Set(nodes), previous: this._focusedNode };
+        for (var _i = 0, _b = this.getSortedNodesTopFirst(); _i < _b.length; _i++) {
+            var node = _b[_i];
+            node.isPressed = false;
+            node.isHovered = false;
+        }
+        this._modals.push(scope);
+        if (this._modals.length === 1)
+            (_a = this.onModalChange) === null || _a === void 0 ? void 0 : _a.call(this, true);
+        this.setFocus(null);
+        this.focusNext();
+        var closed = false;
+        return function () {
+            var _a;
+            if (closed)
+                return;
+            closed = true;
+            var index = _this._modals.indexOf(scope);
+            if (index < 0)
+                return;
+            var top = index === _this._modals.length - 1;
+            _this._modals.splice(index, 1);
+            if (!_this.HasModal)
+                (_a = _this.onModalChange) === null || _a === void 0 ? void 0 : _a.call(_this, false);
+            if (!top) {
+                var next = _this._modals[index];
+                if (next)
+                    next.previous = scope.previous;
+                return;
+            }
+            var available = _this.inputRoots().flatMap(function (root) { return _this.flatten(root); });
+            _this.setFocus(scope.previous && available.includes(scope.previous) && scope.previous.visible && scope.previous.enabled ? scope.previous : null);
+            if (!_this._focusedNode && _this.HasModal)
+                _this.focusNext();
+        };
+    };
+    UIManager.prototype.inputRoots = function () {
+        var scope = this._modals[this._modals.length - 1];
+        return Array.from(this._nodes.values()).filter(function (node) { return !scope || scope.nodes.has(node); });
+    };
+    UIManager.prototype.flatten = function (node) {
+        var _this = this;
+        return __spreadArray([node], ((node instanceof UIStack || node instanceof UIScrollView) ? node.Children.flatMap(function (child) { return _this.flatten(child); }) : []), true);
+    };
+    /** Whether a root widget with this ID is registered. */
+    UIManager.prototype.has = function (id) { return this._nodes.has(id); };
     /** Registers a `UINode` by its `id`. Throws if `id` is already registered. */
     UIManager.prototype.add = function (node) {
         if (this._nodes.has(node.id)) {
@@ -3801,21 +5209,33 @@ var UIManager = /** @class */ (function () {
     };
     /** Removes a `UINode` by `id`. */
     UIManager.prototype.remove = function (id) {
+        var _this = this;
         var existing = this._nodes.get(id);
         if (!existing)
             return false;
-        if (this._focusedNode === existing) {
-            this._focusedNode = null;
-        }
+        var ownsFocus = function (node) { return node === _this._focusedNode ||
+            ((node instanceof UIStack || node instanceof UIScrollView) && node.Children.some(ownsFocus)); };
+        if (ownsFocus(existing))
+            this.setFocus(null);
         return this._nodes.delete(id);
     };
     /** Removes all UI nodes and clears focus. */
     UIManager.prototype.clear = function () {
+        var _a;
+        if (this._focusedNode)
+            this._focusedNode.isFocused = false;
         this._nodes.clear();
+        var hadModal = this.HasModal;
+        this._modals = [];
+        if (hadModal)
+            (_a = this.onModalChange) === null || _a === void 0 ? void 0 : _a.call(this, false);
         this._focusedNode = null;
     };
     /** Sets keyboard focus to `node` (or clears focus when `null`). */
     UIManager.prototype.setFocus = function (node) {
+        var _this = this;
+        if (node && this.HasModal && !this.inputRoots().some(function (root) { return _this.flatten(root).includes(node); }))
+            return;
         if (this._focusedNode && this._focusedNode !== node) {
             this._focusedNode.isFocused = false;
         }
@@ -3826,7 +5246,7 @@ var UIManager = /** @class */ (function () {
     };
     UIManager.prototype.getSortedNodesTopFirst = function () {
         var all = [];
-        var roots = Array.from(this._nodes.values());
+        var roots = this.inputRoots();
         var collect = function (node) {
             all.push(node);
             if (node instanceof UIStack) {
@@ -3845,6 +5265,7 @@ var UIManager = /** @class */ (function () {
     /** Updates hover states for pointer movement at logical `(x, y)`. Returns `true` if a node consumed the pointer. */
     UIManager.prototype.handlePointerMove = function (x, y) {
         var _a, _b, _c;
+        var hadModal = this.HasModal;
         var nodes = this.getSortedNodesTopFirst();
         var consumed = false;
         for (var _i = 0, nodes_1 = nodes; _i < nodes_1.length; _i++) {
@@ -3865,7 +5286,7 @@ var UIManager = /** @class */ (function () {
                 consumed = true;
             }
         }
-        return consumed;
+        return consumed || hadModal || this.HasModal;
     };
     /** Dispatches pointer-down at logical `(x, y)`. Returns `true` if consumed by an interactive UI node. */
     UIManager.prototype.handlePointerDown = function (x, y) {
@@ -3883,11 +5304,12 @@ var UIManager = /** @class */ (function () {
             }
         }
         this.setFocus(null);
-        return false;
+        return this.HasModal;
     };
     /** Dispatches pointer-up at logical `(x, y)`. Fires `onClick` if released over the pressed node. */
     UIManager.prototype.handlePointerUp = function (x, y) {
         var _a, _b;
+        var hadModal = this.HasModal;
         var nodes = this.getSortedNodesTopFirst();
         var consumed = false;
         for (var _i = 0, nodes_3 = nodes; _i < nodes_3.length; _i++) {
@@ -3902,15 +5324,58 @@ var UIManager = /** @class */ (function () {
                 }
             }
         }
-        return consumed;
+        return consumed || hadModal || this.HasModal;
     };
-    /** Forwards a key-down event to the currently focused UI node. Returns `true` if handled. */
-    UIManager.prototype.handleKeyDown = function (key) {
-        var _a, _b;
-        if (this._focusedNode && this._focusedNode.visible && this._focusedNode.enabled) {
-            return Boolean((_b = (_a = this._focusedNode).onKeyDown) === null || _b === void 0 ? void 0 : _b.call(_a, key));
+    /** Cancel a pointer gesture without activating a widget. */
+    UIManager.prototype.cancelPointer = function () { for (var _i = 0, _a = this.getSortedNodesTopFirst(); _i < _a.length; _i++) {
+        var node = _a[_i];
+        node.isPressed = false;
+    } };
+    /** Moves focus through visible, enabled keyboard widgets in registration order. */
+    UIManager.prototype.focusNext = function (reverse) {
+        if (reverse === void 0) { reverse = false; }
+        var candidates = [];
+        var collect = function (node) {
+            if (!node.visible || !node.enabled)
+                return;
+            if (node.onKeyDown)
+                candidates.push(node);
+            if (node instanceof UIStack)
+                for (var _i = 0, _a = node.Children; _i < _a.length; _i++) {
+                    var child = _a[_i];
+                    collect(child);
+                }
+        };
+        for (var _i = 0, _a = this.inputRoots(); _i < _a.length; _i++) {
+            var node = _a[_i];
+            collect(node);
         }
-        return false;
+        candidates.sort(function (a, b) { var _a, _b; return ((_a = a.focusOrder) !== null && _a !== void 0 ? _a : Number.MAX_SAFE_INTEGER) - ((_b = b.focusOrder) !== null && _b !== void 0 ? _b : Number.MAX_SAFE_INTEGER); });
+        if (!candidates.length) {
+            this.setFocus(null);
+            return this.HasModal;
+        }
+        var current = candidates.indexOf(this._focusedNode);
+        var next = current < 0 ? (reverse ? candidates.length - 1 : 0)
+            : (current + (reverse ? -1 : 1) + candidates.length) % candidates.length;
+        this.setFocus(candidates[next]);
+        return true;
+    };
+    /** Forwards a key-down event to UI; Tab cycles keyboard widgets. Returns `true` if handled. */
+    UIManager.prototype.handleKeyDown = function (key, shiftKey) {
+        var _this = this;
+        var _a, _b;
+        if (shiftKey === void 0) { shiftKey = false; }
+        var hadModal = this.HasModal;
+        if (key === 'Tab')
+            return this.focusNext(shiftKey);
+        var available = function (node) { return node.visible && node.enabled &&
+            (node === _this._focusedNode || ((node instanceof UIStack || node instanceof UIScrollView) && node.Children.some(available))); };
+        if (this._focusedNode && !this.inputRoots().some(available))
+            this.setFocus(null);
+        if (this._focusedNode)
+            return Boolean((_b = (_a = this._focusedNode).onKeyDown) === null || _b === void 0 ? void 0 : _b.call(_a, key)) || hadModal || this.HasModal;
+        return hadModal || this.HasModal;
     };
     /** Draws all registered UI nodes ordered by `zIndex` ascending. */
     UIManager.prototype.draw = function (viewport) {
@@ -3924,9 +5389,12 @@ var UIManager = /** @class */ (function () {
 }());
 /** Draws a nine-slice stretched panel without distorting corners. */
 function drawNineSlice(ctx, slice, bounds) {
+    var _a, _b, _c, _d, _e, _f, _g, _h;
     var image = slice.image, border = slice.border;
-    var sw = image.width;
-    var sh = image.height;
+    var sx = (_b = (_a = slice.source) === null || _a === void 0 ? void 0 : _a.x) !== null && _b !== void 0 ? _b : 0;
+    var sy = (_d = (_c = slice.source) === null || _c === void 0 ? void 0 : _c.y) !== null && _d !== void 0 ? _d : 0;
+    var sw = (_f = (_e = slice.source) === null || _e === void 0 ? void 0 : _e.width) !== null && _f !== void 0 ? _f : image.width;
+    var sh = (_h = (_g = slice.source) === null || _g === void 0 ? void 0 : _g.height) !== null && _h !== void 0 ? _h : image.height;
     var b = Math.max(1, Math.min(border, Math.floor(sw / 2), Math.floor(sh / 2)));
     var db = Math.min(b, Math.floor(bounds.width / 2), Math.floor(bounds.height / 2));
     var midSW = Math.max(0, sw - b * 2);
@@ -3935,22 +5403,22 @@ function drawNineSlice(ctx, slice, bounds) {
     var midDH = Math.max(0, bounds.height - db * 2);
     var x = bounds.x, y = bounds.y, width = bounds.width, height = bounds.height;
     // Corners
-    ctx.drawImage(image, 0, 0, b, b, x, y, db, db);
-    ctx.drawImage(image, sw - b, 0, b, b, x + width - db, y, db, db);
-    ctx.drawImage(image, 0, sh - b, b, b, x, y + height - db, db, db);
-    ctx.drawImage(image, sw - b, sh - b, b, b, x + width - db, y + height - db, db, db);
+    ctx.drawImage(image, sx, sy, b, b, x, y, db, db);
+    ctx.drawImage(image, sx + sw - b, sy, b, b, x + width - db, y, db, db);
+    ctx.drawImage(image, sx, sy + sh - b, b, b, x, y + height - db, db, db);
+    ctx.drawImage(image, sx + sw - b, sy + sh - b, b, b, x + width - db, y + height - db, db, db);
     // Edges
     if (midDW > 0) {
-        ctx.drawImage(image, b, 0, midSW, b, x + db, y, midDW, db);
-        ctx.drawImage(image, b, sh - b, midSW, b, x + db, y + height - db, midDW, db);
+        ctx.drawImage(image, sx + b, sy, midSW, b, x + db, y, midDW, db);
+        ctx.drawImage(image, sx + b, sy + sh - b, midSW, b, x + db, y + height - db, midDW, db);
     }
     if (midDH > 0) {
-        ctx.drawImage(image, 0, b, b, midSH, x, y + db, db, midDH);
-        ctx.drawImage(image, sw - b, b, b, midSH, x + width - db, y + db, db, midDH);
+        ctx.drawImage(image, sx, sy + b, b, midSH, x, y + db, db, midDH);
+        ctx.drawImage(image, sx + sw - b, sy + b, b, midSH, x + width - db, y + db, db, midDH);
     }
     // Center
     if (midDW > 0 && midDH > 0) {
-        ctx.drawImage(image, b, b, midSW, midSH, x + db, y + db, midDW, midDH);
+        ctx.drawImage(image, sx + b, sy + b, midSW, midSH, x + db, y + db, midDW, midDH);
     }
 }
 /** Interactive horizontal slider widget supporting pointer drag and Left/Right keys. */
@@ -4453,8 +5921,13 @@ var Game = /** @class */ (function () {
     function Game(config, state) {
         if (config === void 0) { config = DEFAULT_CONFIG$1; }
         if (state === void 0) { state = {}; }
+        var _this = this;
         var _a;
+        this._uiGamepadButtons = new Set();
+        this._resetFrameTime = false;
         this._isFocused = false;
+        this.detached = false;
+        this.launchPause = false;
         this._config = __assign(__assign({}, DEFAULT_CONFIG$1), config);
         this.instanceID = Math.round(Math.random() * 1000);
         this._logger = new GameLog(this.instanceID.toString(), (_a = this._config.logLevel) !== null && _a !== void 0 ? _a : GameLogLevels.info);
@@ -4464,8 +5937,9 @@ var Game = /** @class */ (function () {
         this._viewport = new GameViewport(this._sprites, this._logger, config.viewport);
         this._elements = new GameElementManager(this._logger);
         this._scenes = new SceneManager(this._logger);
-        this._ui = new UIManager();
         this._input = new InputManager();
+        this._ui = new UIManager(function (active) { _this._input.setSuppressed(active || _this._scenes.HasModal); if (active)
+            _this._pressedKeys.clear(); });
         this._timers = new TimerManager();
         this._tweens = new TweenManager();
         this._fonts = new GameFontManager(this._logger);
@@ -4490,6 +5964,12 @@ var Game = /** @class */ (function () {
         get: function () {
             return this._isRunning && (this._rafId !== null || this._timeoutId !== null);
         },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(Game.prototype, "IsPaused", {
+        /** Whether simulation updates are currently paused. */
+        get: function () { return this._isPaused; },
         enumerable: false,
         configurable: true
     });
@@ -4528,12 +6008,23 @@ var Game = /** @class */ (function () {
             this._ownsCanvas = true;
         }
         this._mountedCanvas = canvas;
-        this._viewport.attachCanvas(canvas);
-        this.bindCanvasEvents(canvas);
         try {
-            this.start();
+            this._viewport.attachCanvas(canvas);
+            this.bindCanvasEvents(canvas);
+            if (this.detached && this.managed) {
+                this.detached = false;
+                if (canvas.parentElement)
+                    this.managed.attach(canvas.parentElement);
+                this._sounds.reopen();
+                this._resetFrameTime = true;
+                if (this._isRunning)
+                    this.startGameLoop();
+            }
+            else if (!options.deferStart)
+                this.start();
         }
         catch (error) {
+            this._scenes.deactivateVisualBehaviors();
             this.cleanupMountResources();
             throw error;
         }
@@ -4543,7 +6034,12 @@ var Game = /** @class */ (function () {
      * Unmounts the game from its canvas, removes DOM listeners, stops the loop, and detaches owned canvas elements.
      */
     Game.prototype.unmount = function () {
-        this.terminate();
+        if (this.managed && !this.IsLoading && this._isRunning) {
+            this.detached = true;
+            this.stopLoop();
+        }
+        else
+            this.terminate();
         this.cleanupMountResources();
     };
     Game.prototype.cleanupMountResources = function () {
@@ -4554,6 +6050,8 @@ var Game = /** @class */ (function () {
         }
         this._pressedKeys.clear();
         this._input.clearAll();
+        this._uiGamepadButtons.clear();
+        this._sounds.dispose();
         this._viewport.detachCanvas();
         if (this._ownsCanvas && ((_a = this._mountedCanvas) === null || _a === void 0 ? void 0 : _a.parentNode)) {
             this._mountedCanvas.parentNode.removeChild(this._mountedCanvas);
@@ -4561,14 +6059,180 @@ var Game = /** @class */ (function () {
         this._mountedCanvas = null;
         this._ownsCanvas = false;
     };
+    Object.defineProperty(Game.prototype, "Loading", {
+        get: function () { return this.managed; },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(Game.prototype, "Assets", {
+        get: function () {
+            if (!this.managed)
+                throw Error('Use Game.launch before accessing managed assets');
+            return this.managed;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(Game.prototype, "IsLoading", {
+        get: function () { var _a; return !!((_a = this.managed) === null || _a === void 0 ? void 0 : _a.busy); },
+        enumerable: false,
+        configurable: true
+    });
+    /** Start a managed game after mounting with deferStart, or headlessly. */
+    Game.prototype.launch = function (initialSceneId, options) {
+        var _this = this;
+        var _a, _b;
+        if (options === void 0) { options = {}; }
+        if (this.managed || this._isRunning)
+            throw Error('Terminate the active game before launch');
+        this.Scenes.get(initialSceneId);
+        this._sounds.reopen();
+        this.launchPause = false;
+        var session = this.managed = new LoadingSession(__assign({ target: (_b = (_a = this._mountedCanvas) === null || _a === void 0 ? void 0 : _a.parentElement) !== null && _b !== void 0 ? _b : undefined }, options), gameAssets(this));
+        var previous = '';
+        session.subscribe(function (state) {
+            var _a;
+            if (previous && previous !== state.target && _this.Scenes.has(previous))
+                _this.Scenes.get(previous).setLoading(__assign(__assign({}, state), { target: previous, phase: 'cancelled', stage: 'cancelled' }));
+            previous = session.busy ? state.target : '';
+            if (_this.Scenes.has(state.target))
+                _this.Scenes.get(state.target).setLoading(state);
+            if (state.phase === 'idle')
+                return;
+            if (state.phase === 'loading' && state.stage === 'declaration') {
+                (_a = _this.clearCaptured) === null || _a === void 0 ? void 0 : _a.call(_this);
+                _this._input.clearAll();
+                _this._pressedKeys.clear();
+                _this._uiGamepadButtons.clear();
+                _this._sounds.setLoading(true);
+            }
+            if (!session.busy) {
+                _this._sounds.setLoading(false);
+                _this._resetFrameTime = true;
+                _this._accumulator = 0;
+            }
+        });
+        return this.prepareScene(initialSceneId, {}, true);
+    };
+    /** @internal SceneManager is the public transition entry point. */
+    Game.prototype.prepareScene = function (id, options, boot) {
+        var _this = this;
+        var _a;
+        if (boot === void 0) { boot = false; }
+        var scene = this.Scenes.get(id);
+        var session = this.Assets;
+        if (!boot && !this._isRunning)
+            throw Error('Await game launch before changing scenes');
+        if (((_a = options.transition) === null || _a === void 0 ? void 0 : _a.duration) !== undefined && !Number.isFinite(options.transition.duration))
+            throw RangeError("Invalid transition duration");
+        var old = this.Scenes.LayerIds;
+        var request = session.run(id, function (batch) { var _a; return (_a = scene.onPreload) === null || _a === void 0 ? void 0 : _a.call(scene, batch); }, function (signal) { return __awaiter(_this, void 0, void 0, function () {
+            var fps, draw, previous_1, now;
+            var _this = this;
+            return __generator(this, function (_a) {
+                switch (_a.label) {
+                    case 0:
+                        if (this.Scenes.get(id) !== scene)
+                            throw Error('Scene registration changed');
+                        if (boot) {
+                            this.startInternal();
+                            if (this.launchPause)
+                                this._isPaused = true;
+                        }
+                        if (signal.aborted)
+                            return [2 /*return*/];
+                        this.allowCommit = id;
+                        try {
+                            if (options.mode === 'push')
+                                this.Scenes.pushLayer(id, options.layer);
+                            else if (options.mode === 'replace')
+                                this.Scenes.replaceLayer(id, options.layer);
+                            else
+                                this.Scenes.switchTo(id, this, options.transition);
+                        }
+                        finally {
+                            this.allowCommit = undefined;
+                        }
+                        if (signal.aborted)
+                            return [2 /*return*/];
+                        fps = this.Viewport.Config.fps || 60;
+                        draw = function () {
+                            _this.onDraw(0, { frameCurrent: 1, frameMax: fps, fps: fps });
+                            _this.Viewport.flush();
+                        };
+                        if (!(options.transition && this.Scenes.IsTransitioning)) return [3 /*break*/, 6];
+                        session.revealTransition();
+                        previous_1 = performance.now();
+                        _a.label = 1;
+                    case 1:
+                        if (!(this.Scenes.IsTransitioning && !signal.aborted)) return [3 /*break*/, 5];
+                        if (!(typeof requestAnimationFrame === 'undefined')) return [3 /*break*/, 2];
+                        this.Scenes.advanceTransition(Number.MAX_VALUE, true);
+                        return [3 /*break*/, 4];
+                    case 2: return [4 /*yield*/, new Promise(function (resolve) {
+                            var frame = requestAnimationFrame(function (time) {
+                                signal.removeEventListener('abort', cancel);
+                                resolve(time);
+                            });
+                            var cancel = function () { cancelAnimationFrame(frame); resolve(previous_1); };
+                            signal.addEventListener('abort', cancel, { once: true });
+                        })];
+                    case 3:
+                        now = _a.sent();
+                        if (signal.aborted)
+                            return [2 /*return*/];
+                        this.Scenes.advanceTransition(Math.max(0, now - previous_1) / 1000, true);
+                        previous_1 = now;
+                        _a.label = 4;
+                    case 4:
+                        draw();
+                        return [3 /*break*/, 1];
+                    case 5: return [3 /*break*/, 7];
+                    case 6:
+                        draw();
+                        _a.label = 7;
+                    case 7: return [2 /*return*/];
+                }
+            });
+        }); }, boot ? function (batch) { var _a; return (_a = _this.onPreload) === null || _a === void 0 ? void 0 : _a.call(_this, batch); } : undefined);
+        var off;
+        off = session.subscribe(function (state) {
+            if (state.phase === 'active' || state.phase === 'cancelled') {
+                for (var _i = 0, old_1 = old; _i < old_1.length; _i++) {
+                    var key = old_1[_i];
+                    if (!_this.Scenes.LayerIds.includes(key))
+                        session.releaseScene(key);
+                }
+                off === null || off === void 0 ? void 0 : off();
+            }
+        });
+        return request;
+    };
+    /** @internal */
+    Game.prototype.assertPrepared = function (id) {
+        if (!this.managed)
+            return;
+        if (this.allowCommit === id) {
+            this.allowCommit = undefined;
+            return;
+        }
+        if (this.IsLoading || this.Scenes.get(id).onPreload)
+            throw Error('Use Scenes.loadTo for managed scenes');
+    };
     /** Starts or restarts the game loop */
     Game.prototype.start = function () {
+        if (this.managed)
+            throw Error('Terminate the managed game before starting again');
+        this.startInternal();
+    };
+    Game.prototype.startInternal = function () {
         this._logger.info('Game is starting...');
         this._isPaused = true;
         this._isRunning = false;
         this.stopLoop();
         this._timers.clear();
         this._tweens.clear();
+        this._sounds.reopen();
         this._accumulator = 0;
         this._frameCounter = 0;
         this._fpsElapsed = 0;
@@ -4579,6 +6243,7 @@ var Game = /** @class */ (function () {
             this.onReady();
         }
         catch (error) {
+            this._scenes.deactivateVisualBehaviors();
             if (this._cleanupVisibility) {
                 this._cleanupVisibility();
                 this._cleanupVisibility = null;
@@ -4591,6 +6256,7 @@ var Game = /** @class */ (function () {
         if (startupGeneration !== this._loopGeneration) {
             return;
         }
+        this._scenes.activateVisualBehaviors();
         this._isPaused = false;
         this._isRunning = true;
         this.startGameLoop();
@@ -4598,11 +6264,31 @@ var Game = /** @class */ (function () {
     };
     /** Call this to pause or unpause the game */
     Game.prototype.pause = function () {
+        if (this.IsLoading && !this._isRunning) {
+            this.launchPause = !this.launchPause;
+            return;
+        }
         this._isPaused = !this._isPaused;
         this._logger.info("Game is ".concat(this._isPaused ? 'paused' : 'unpaused', "."));
     };
     /** Terminate the game and stop the game loop */
     Game.prototype.terminate = function () {
+        var teardownError;
+        if (this.managed) {
+            var session = this.managed;
+            this.managed = undefined;
+            this.detached = false;
+            this._sounds.setLoading(false);
+            try {
+                this.Scenes.disposeLayers();
+            }
+            catch (error) {
+                teardownError = error;
+            }
+            finally {
+                session.dispose();
+            }
+        }
         this._logger.info('Game is terminating...');
         this.cleanupRunResources(true);
         var terminatedGeneration = this._loopGeneration;
@@ -4614,6 +6300,8 @@ var Game = /** @class */ (function () {
             var lifecycleReentered = this._loopGeneration !== terminatedGeneration || this._isRunning || !this._isPaused;
             this.cleanupRunResources(lifecycleReentered);
         }
+        if (teardownError)
+            throw teardownError;
         this._logger.info('Game is terminated!');
     };
     Game.prototype.cleanupRunResources = function (stopAudio) {
@@ -4626,8 +6314,11 @@ var Game = /** @class */ (function () {
         }
         this._pressedKeys.clear();
         this._input.clearAll();
+        this._uiGamepadButtons.clear();
         this._timers.clear();
         this._tweens.clear();
+        this._scenes.deactivateVisualBehaviors();
+        this._scenes.clearClocks();
         if (stopAudio) {
             this._sounds.stopAll();
         }
@@ -4639,7 +6330,7 @@ var Game = /** @class */ (function () {
      */
     Game.prototype.step = function (deltaSeconds) {
         var _a;
-        if (this._isPaused) {
+        if (this._isPaused || this.IsLoading || this.detached) {
             return 0;
         }
         var runGeneration = this._loopGeneration;
@@ -4651,6 +6342,7 @@ var Game = /** @class */ (function () {
         while (this._accumulator >= fixedStep && steps < MAX_SUBSTEPS_PER_FRAME) {
             this._accumulator -= fixedStep;
             this._input.pollGamepads();
+            this.pollModalGamepad();
             this._input.update();
             this._timers.update(fixedStep);
             if (this.isStepInterrupted(runGeneration)) {
@@ -4660,8 +6352,16 @@ var Game = /** @class */ (function () {
             if (this.isStepInterrupted(runGeneration)) {
                 return steps;
             }
+            this._scenes.updateVisualBehaviors(fixedStep);
+            if (this.isStepInterrupted(runGeneration)) {
+                return steps;
+            }
             this.onUpdate(fixedStep);
             steps += 1;
+            if (this.isStepInterrupted(runGeneration)) {
+                return steps;
+            }
+            this._scenes.captureVisualContacts();
             if (this.isStepInterrupted(runGeneration)) {
                 return steps;
             }
@@ -4685,14 +6385,30 @@ var Game = /** @class */ (function () {
             return steps;
         }
         this.onDraw(clampedDelta, perf);
-        if (this._viewport.Config.showPerfStats && this._viewport.Canvas) {
+        if ((this._viewport.ActiveRenderer !== 'external' || this._viewport.Config.present2D || this._viewport.NativeSurface) && this._viewport.Config.showPerfStats && this._viewport.Canvas) {
             this._viewport.drawText("FPS: ".concat(perf.fps, " (").concat(perf.frameCurrent, "/").concat(perf.frameMax, ")"), { x: 8, y: 8 }, { family: 'monospace', size: '12px', color: '#0f0' });
         }
-        if (this._viewport.Config.showFocusIndicator !== false && this._viewport.Canvas) {
+        if ((this._viewport.ActiveRenderer !== 'external' || this._viewport.Config.present2D || this._viewport.NativeSurface) && this._viewport.Config.showFocusIndicator !== false && this._viewport.Canvas) {
             this.drawFocusIndicator();
         }
         this._viewport.flush();
         return steps;
+    };
+    /** Advance one requested interval while paused, then remain paused. */
+    Game.prototype.stepOnce = function (deltaSeconds) {
+        if (this.IsLoading)
+            return 0;
+        if (!this._isRunning || !this._isPaused)
+            throw new Error('Single-step requires a running, paused game.');
+        var generation = this._loopGeneration;
+        this._isPaused = false;
+        try {
+            return this.step(deltaSeconds);
+        }
+        finally {
+            if (this._isRunning && this._loopGeneration === generation)
+                this._isPaused = true;
+        }
     };
     Object.defineProperty(Game.prototype, "IsFocused", {
         /** Whether the mounted `<canvas>` currently has keyboard focus. */
@@ -4732,6 +6448,48 @@ var Game = /** @class */ (function () {
         enumerable: false,
         configurable: true
     });
+    /** @internal Combine stacked scene capture with managed widget capture. */
+    Game.prototype.setSceneInputSuppressed = function (active) {
+        this._input.setSuppressed(active || this._ui.HasModal);
+        if (active) {
+            this._pressedKeys.clear();
+            this._ui.cancelPointer();
+        }
+    };
+    Game.prototype.pollModalGamepad = function () {
+        var _a, _b;
+        if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function')
+            return;
+        var current = new Set();
+        for (var _i = 0, _c = Array.from((_a = navigator.getGamepads()) !== null && _a !== void 0 ? _a : []); _i < _c.length; _i++) {
+            var pad = _c[_i];
+            if (!pad)
+                continue;
+            for (var button = 0; button < pad.buttons.length; button++) {
+                var id = "".concat(pad.index, ":").concat(button);
+                if (!((_b = pad.buttons[button]) === null || _b === void 0 ? void 0 : _b.pressed))
+                    continue;
+                current.add(id);
+                if (this._uiGamepadButtons.has(id))
+                    continue;
+                if (this._scenes.dispatchInput({ type: 'gamepad', button: button, index: pad.index })) {
+                    this._input.captureGamepadButton(button, pad.index);
+                    continue;
+                }
+                if (this._ui.HasModal && [0, 12, 13, 14, 15].includes(button)) {
+                    if (button === 12 || button === 13)
+                        this._ui.focusNext(button === 12);
+                    else
+                        this._ui.handleKeyDown(button === 0 ? 'Enter' : button === 14 ? 'ArrowLeft' : 'ArrowRight');
+                }
+            }
+        }
+        this._uiGamepadButtons.clear();
+        for (var _d = 0, _e = Array.from(current); _d < _e.length; _d++) {
+            var id = _e[_d];
+            this._uiGamepadButtons.add(id);
+        }
+    };
     Object.defineProperty(Game.prototype, "Timers", {
         /** Pause-aware simulation timer manager. */
         get: function () { return this._timers; },
@@ -4809,6 +6567,7 @@ var Game = /** @class */ (function () {
             }
             else if (pausedByVisibility && !document.hidden && _this._config.autoResumeOnFocus) {
                 pausedByVisibility = false;
+                _this._resetFrameTime = true;
                 _this._isPaused = false;
                 _this.Logger.info('Game resumed as tab returned to focus');
             }
@@ -4859,8 +6618,28 @@ var Game = /** @class */ (function () {
     };
     Game.prototype.bindCanvasEvents = function (canvas) {
         var _this = this;
+        var suppressNextClick = false;
+        // A closing press and its matching release belong to the same interaction.
+        var capturedKeys = new Map();
+        var capturedButtons = new Map();
+        var capturedTouches = new Map();
+        var uiTouchId = null;
+        this.clearCaptured = function () {
+            capturedKeys.clear();
+            capturedButtons.clear();
+            capturedTouches.clear();
+            uiTouchId = null;
+            suppressNextClick = false;
+        };
+        this._cleanupListeners.push(function () { _this.clearCaptured = undefined; });
         var onClick = function (e) {
+            if (_this.IsLoading)
+                return;
             e.preventDefault();
+            if (suppressNextClick || _this._scenes.HasModal) {
+                suppressNextClick = false;
+                return;
+            }
             var logical = _this._viewport.clientToLogical(e.clientX, e.clientY);
             if (_this._ui.handlePointerMove(logical.x, logical.y)) {
                 return;
@@ -4886,21 +6665,36 @@ var Game = /** @class */ (function () {
             _this._logger.debug('Canvas lost focus');
             _this._pressedKeys.clear();
             _this._input.clearAll();
+            capturedKeys.clear();
+            capturedButtons.clear();
+            capturedTouches.clear();
             _this._ui.setFocus(null);
             _this._state.isPlaying = false;
         };
         var onMouseMove = function (e) {
+            if (_this.IsLoading)
+                return;
             var logical = _this._viewport.clientToLogical(e.clientX, e.clientY);
-            _this._ui.handlePointerMove(logical.x, logical.y);
+            if (!_this._scenes.dispatchInput(e))
+                _this._ui.handlePointerMove(logical.x, logical.y);
         };
         var onMouseDown = function (e) {
+            if (_this.IsLoading)
+                return;
             e.preventDefault();
+            suppressNextClick = _this._ui.HasModal;
             if (typeof canvas.focus === 'function') {
                 canvas.focus();
             }
             _this._isFocused = true;
             void _this._sounds.unlock();
             var ev = _this.generateCanvasMouseEvent(e);
+            var owner = _this._scenes.InputRevision;
+            if (_this._scenes.dispatchInput(e)) {
+                capturedButtons.set(e.button, owner);
+                suppressNextClick = true;
+                return;
+            }
             if (_this._ui.handlePointerDown(ev.x, ev.y)) {
                 return;
             }
@@ -4911,9 +6705,18 @@ var Game = /** @class */ (function () {
             }
         };
         var onMouseUp = function (e) {
+            if (_this.IsLoading)
+                return;
             e.preventDefault();
+            suppressNextClick || (suppressNextClick = _this._ui.HasModal);
             var ev = _this.generateCanvasMouseEvent(e);
             _this._input.setMouseButtonState(ev.button, false);
+            var owner = capturedButtons.get(e.button);
+            capturedButtons.delete(e.button);
+            if (owner !== undefined && owner !== _this._scenes.InputRevision)
+                return;
+            if (_this._scenes.dispatchInput(e) || owner !== undefined)
+                return;
             if (_this._ui.handlePointerUp(ev.x, ev.y)) {
                 return;
             }
@@ -4923,9 +6726,34 @@ var Game = /** @class */ (function () {
             }
         };
         var onKeyDown = function (e) {
+            if (_this.IsLoading)
+                return;
             void _this._sounds.unlock();
+            var keyId = e.code || e.key;
+            if (capturedKeys.has(keyId) && e.repeat) {
+                e.preventDefault();
+                return;
+            }
+            if (_this._scenes.HasModal)
+                _this._input.setKeyState(e.key, true);
+            var owner = _this._scenes.InputRevision;
+            if (_this._scenes.dispatchInput(e)) {
+                capturedKeys.set(keyId, owner);
+                e.preventDefault();
+                return;
+            }
+            if (_this._ui.HasModal) {
+                _this._input.setKeyState(e.key, true);
+                if (_this._ui.handleKeyDown(e.key, e.shiftKey) && e.key === 'Tab')
+                    e.preventDefault();
+                return;
+            }
+            if (_this._input.isKeyBlocked(e.key))
+                return;
             _this._pressedKeys.add(e.key);
-            if (_this._ui.handleKeyDown(e.key)) {
+            if (_this._ui.handleKeyDown(e.key, e.shiftKey)) {
+                if (e.key === 'Tab')
+                    e.preventDefault();
                 return;
             }
             _this._input.setKeyState(e.key, true);
@@ -4934,6 +6762,8 @@ var Game = /** @class */ (function () {
             }
         };
         var onKeyUp = function (e) {
+            if (_this.IsLoading)
+                return;
             _this._pressedKeys.delete(e.key);
             _this._input.setKeyState(e.key, false);
             if (e.key.length === 1) {
@@ -4944,11 +6774,18 @@ var Game = /** @class */ (function () {
                 _this._input.setKeyState(lower, false);
                 _this._input.setKeyState(upper, false);
             }
-            if (_this.onKeyUp) {
+            var owner = capturedKeys.get(e.code || e.key);
+            var captured = capturedKeys.delete(e.code || e.key);
+            if (captured && owner !== _this._scenes.InputRevision)
+                return;
+            if (!_this._scenes.dispatchInput(e) && !captured && !_this._ui.HasModal && _this.onKeyUp) {
                 _this.onKeyUp(_this.generateKeyEvent(e));
             }
         };
         var onWindowKeyUp = function (e) {
+            if (_this.IsLoading)
+                return;
+            capturedKeys.delete(e.code || e.key);
             _this._pressedKeys.delete(e.key);
             _this._input.setKeyState(e.key, false);
             if (e.key.length === 1) {
@@ -4965,35 +6802,73 @@ var Game = /** @class */ (function () {
             canvas.style.touchAction = 'none';
         }
         var onTouchStart = function (e) {
+            if (_this.IsLoading)
+                return;
+            var owner = _this._scenes.InputRevision;
+            if (_this._scenes.dispatchInput(e)) {
+                for (var i = 0; i < e.changedTouches.length; ++i)
+                    capturedTouches.set(e.changedTouches[i].identifier, owner);
+                e.preventDefault();
+                return;
+            }
             e.preventDefault();
             void _this._sounds.unlock();
             for (var i = 0; i < e.changedTouches.length; i += 1) {
                 var t = e.changedTouches[i];
                 var logical = _this._viewport.clientToLogical(t.clientX, t.clientY);
-                if (i === 0 && _this._ui.handlePointerDown(logical.x, logical.y)) {
+                if (uiTouchId === null && _this._ui.handlePointerDown(logical.x, logical.y)) {
+                    uiTouchId = t.identifier;
+                    if (_this._ui.HasModal)
+                        _this._input.setTouchPoint(t.identifier, logical.x, logical.y, true);
                     continue;
                 }
                 _this._input.setTouchPoint(t.identifier, logical.x, logical.y, true);
             }
         };
+        var changedOwner = function (e) {
+            for (var i = 0; i < e.changedTouches.length; ++i) {
+                var owner = capturedTouches.get(e.changedTouches[i].identifier);
+                if (owner !== undefined && owner !== _this._scenes.InputRevision)
+                    return true;
+            }
+            return false;
+        };
         var onTouchMove = function (e) {
+            if (_this.IsLoading)
+                return;
+            if (changedOwner(e) || _this._scenes.dispatchInput(e)) {
+                e.preventDefault();
+                return;
+            }
             e.preventDefault();
             for (var i = 0; i < e.changedTouches.length; i += 1) {
                 var t = e.changedTouches[i];
                 var logical = _this._viewport.clientToLogical(t.clientX, t.clientY);
-                if (i === 0)
+                if (capturedTouches.has(t.identifier))
+                    continue;
+                if (t.identifier === uiTouchId)
                     _this._ui.handlePointerMove(logical.x, logical.y);
-                _this._input.setTouchPoint(t.identifier, logical.x, logical.y, true);
+                else
+                    _this._input.setTouchPoint(t.identifier, logical.x, logical.y, true);
             }
         };
         var onTouchEnd = function (e) {
+            if (_this.IsLoading)
+                return;
+            var captured = changedOwner(e) || _this._scenes.dispatchInput(e);
             e.preventDefault();
             for (var i = 0; i < e.changedTouches.length; i += 1) {
                 var t = e.changedTouches[i];
                 var logical = _this._viewport.clientToLogical(t.clientX, t.clientY);
+                capturedTouches.delete(t.identifier);
                 _this._input.setTouchPoint(t.identifier, logical.x, logical.y, false);
-                if (i === 0)
-                    _this._ui.handlePointerUp(logical.x, logical.y);
+                if (t.identifier === uiTouchId) {
+                    uiTouchId = null;
+                    if (captured || e.type === 'touchcancel')
+                        _this._ui.cancelPointer();
+                    else
+                        _this._ui.handlePointerUp(logical.x, logical.y);
+                }
             }
         };
         canvas.addEventListener('click', onClick);
@@ -5094,7 +6969,8 @@ var Game = /** @class */ (function () {
             }
             _this._rafId = null;
             _this._timeoutId = null;
-            var deltaSeconds = (now - previousTimestamp) / 1000;
+            var deltaSeconds = _this._resetFrameTime ? 0 : (now - previousTimestamp) / 1000;
+            _this._resetFrameTime = false;
             previousTimestamp = now;
             _this.step(deltaSeconds);
             if (!_this._isRunning || generation !== _this._loopGeneration) {
@@ -5115,7 +6991,7 @@ var Game = /** @class */ (function () {
         }
     };
     Game.prototype.isStepInterrupted = function (generation) {
-        return this._isPaused || !this._isRunning || generation !== this._loopGeneration;
+        return this.IsLoading || this._isPaused || !this._isRunning || generation !== this._loopGeneration;
     };
     /** Optional hook invoked when the canvas is clicked. */
     Game.prototype.onMouseClick = function (e) { };
@@ -5133,6 +7009,7 @@ var Game = /** @class */ (function () {
 var DEFAULT_CONFIG = {
     name: 'Unnamed Element',
     sprite: '',
+    spriteScale: 1,
     pos: { x: 0, y: 0 },
     size: { width: 10, height: 10, scale: 1 },
     zIndex: 0,
@@ -5231,6 +7108,443 @@ var GameElement = /** @class */ (function () {
         }
     };
     return GameElement;
+}());
+
+/** Deterministic frame-based sprite animation state machine. */
+var AnimationPlayer = /** @class */ (function () {
+    function AnimationPlayer() {
+        this._clips = Object.create(null);
+        this._currentClipId = null;
+        this._frameIndex = 0;
+        this._elapsed = 0;
+        this._isPlaying = false;
+        this._direction = 'default';
+    }
+    /**
+     * Registers an `AnimationClip`.
+     * @param clip - Clip definition with non-empty `frames` and `fps > 0`.
+     * @throws Error if `frames` is empty, `fps <= 0`, or `clip.id` is already registered.
+     */
+    AnimationPlayer.prototype.addClip = function (clip) {
+        var _a, _b, _c;
+        if (this._clips[clip.id]) {
+            throw new Error("Animation clip '".concat(clip.id, "' is already registered."));
+        }
+        if (!clip.frames.length || clip.directions && Object.values(clip.directions).some(function (frames) { return !frames.length; })) {
+            throw new Error("Animation clip '".concat(clip.id, "' must contain at least one frame."));
+        }
+        if (!Number.isFinite(clip.fps) || clip.fps <= 0) {
+            throw new Error("Animation clip '".concat(clip.id, "' fps must be greater than 0."));
+        }
+        for (var _i = 0, _d = Object.entries((_a = clip.directions) !== null && _a !== void 0 ? _a : {}); _i < _d.length; _i++) {
+            var _e = _d[_i], direction = _e[0], frames_1 = _e[1];
+            if (!/^[a-z][a-z0-9-]*$/.test(direction) || direction === 'default' || !Array.isArray(frames_1) || !frames_1.length)
+                throw new Error("Animation clip '".concat(clip.id, "' has invalid direction '").concat(direction, "'."));
+        }
+        var lengths = __spreadArray([clip.frames.length], Object.values((_b = clip.directions) !== null && _b !== void 0 ? _b : {}).map(function (frames) { return frames.length; }), true);
+        var eventIds = new Set();
+        var _loop_1 = function (event_1) {
+            if (!/^[a-z][a-z0-9-]*$/.test(event_1.id) || eventIds.has(event_1.id) || !Number.isInteger(event_1.startFrame) || !Number.isInteger(event_1.endFrame) || event_1.startFrame < 0 || event_1.endFrame < event_1.startFrame || lengths.some(function (length) { return event_1.endFrame >= length; }))
+                throw new Error("Animation clip '".concat(clip.id, "' has invalid event window '").concat(event_1.id, "'."));
+            eventIds.add(event_1.id);
+        };
+        for (var _f = 0, _g = (_c = clip.events) !== null && _c !== void 0 ? _c : []; _f < _g.length; _f++) {
+            var event_1 = _g[_f];
+            _loop_1(event_1);
+        }
+        this._clips[clip.id] = __assign({ loop: true }, clip);
+    };
+    /**
+     * Starts playing a registered clip.
+     * @param id - Clip identifier.
+     * @param restart - If true, resets to frame `0` even if `id` is already active.
+     * @throws Error if `id` is not registered.
+     */
+    AnimationPlayer.prototype.play = function (id, restart, direction) {
+        var _a;
+        if (restart === void 0) { restart = false; }
+        if (direction === void 0) { direction = 'default'; }
+        if (!this._clips[id]) {
+            throw new Error("Animation clip '".concat(id, "' does not exist."));
+        }
+        if (direction !== 'default' && !((_a = this._clips[id].directions) === null || _a === void 0 ? void 0 : _a[direction]))
+            throw new Error("Animation clip '".concat(id, "' has no direction '").concat(direction, "'."));
+        if (this._currentClipId !== id || restart || this._direction !== direction) {
+            this._currentClipId = id;
+            this._direction = direction;
+            this._frameIndex = 0;
+            this._elapsed = 0;
+            this._isPlaying = true;
+            this.emitFrameEvents();
+        }
+        this._isPlaying = true;
+    };
+    /** Switches the active clip to a named direction and restarts at its first frame. */
+    AnimationPlayer.prototype.setDirection = function (direction) {
+        if (!this._currentClipId)
+            throw new Error('Play a clip before selecting a direction.');
+        this.play(this._currentClipId, true, direction);
+    };
+    /** Pauses playback while preserving the current clip and frame index. */
+    AnimationPlayer.prototype.stop = function () {
+        this._isPlaying = false;
+    };
+    Object.defineProperty(AnimationPlayer.prototype, "CurrentClipId", {
+        /** Currently active clip ID, or `null` if none has been played. */
+        get: function () {
+            return this._currentClipId;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(AnimationPlayer.prototype, "FrameIndex", {
+        /** Zero-based index of the active frame within the current clip. */
+        get: function () {
+            return this._frameIndex;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(AnimationPlayer.prototype, "CurrentDirection", {
+        get: function () { return this._direction; },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(AnimationPlayer.prototype, "ActiveEvents", {
+        /** Event windows containing the current frame, even when playback is paused. */
+        get: function () {
+            var _this = this;
+            var _a;
+            if (!this._currentClipId)
+                return [];
+            return ((_a = this._clips[this._currentClipId].events) !== null && _a !== void 0 ? _a : []).filter(function (event) { return _this._frameIndex >= event.startFrame && _this._frameIndex <= event.endFrame; });
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(AnimationPlayer.prototype, "CurrentFrame", {
+        /** Sprite ID of the active frame, or `null` if no clip is active. */
+        get: function () {
+            var _a;
+            if (!this._currentClipId) {
+                return null;
+            }
+            return (_a = this.activeFrames(this._clips[this._currentClipId])[this._frameIndex]) !== null && _a !== void 0 ? _a : null;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(AnimationPlayer.prototype, "IsPlaying", {
+        /** True while the player is actively advancing frames. */
+        get: function () {
+            return this._isPlaying;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    /**
+     * Advances animation timing by `timeDelta` seconds.
+     * @param timeDelta - Simulation step duration in seconds.
+     */
+    AnimationPlayer.prototype.update = function (timeDelta) {
+        var _a;
+        if (!this._isPlaying || !this._currentClipId || timeDelta <= 0) {
+            return;
+        }
+        var clip = this._clips[this._currentClipId];
+        var frames = this.activeFrames(clip);
+        var frameDuration = 1 / clip.fps;
+        this._elapsed += timeDelta;
+        while (this._elapsed >= frameDuration) {
+            this._elapsed -= frameDuration;
+            if (this._frameIndex + 1 < frames.length) {
+                this._frameIndex += 1;
+                this.emitFrameEvents();
+            }
+            else if (clip.loop !== false) {
+                this._frameIndex = 0;
+                this.emitFrameEvents();
+            }
+            else {
+                this._isPlaying = false;
+                this._elapsed = 0;
+                (_a = this.onComplete) === null || _a === void 0 ? void 0 : _a.call(this, clip.id);
+                break;
+            }
+        }
+    };
+    AnimationPlayer.prototype.activeFrames = function (clip) { return this._direction === 'default' ? clip.frames : clip.directions[this._direction]; };
+    AnimationPlayer.prototype.emitFrameEvents = function () {
+        var _a, _b;
+        if (!this._currentClipId)
+            return;
+        var clip = this._clips[this._currentClipId];
+        for (var _i = 0, _c = (_a = clip.events) !== null && _a !== void 0 ? _a : []; _i < _c.length; _i++) {
+            var event_2 = _c[_i];
+            if (event_2.startFrame === this._frameIndex)
+                (_b = this.onEvent) === null || _b === void 0 ? void 0 : _b.call(this, clip.id, event_2, this._direction);
+        }
+    };
+    return AnimationPlayer;
+}());
+/** Multi-property keyframe and event timeline for cutscenes and coordinated animations. */
+var AnimationTimeline = /** @class */ (function () {
+    function AnimationTimeline(duration, loop) {
+        if (loop === void 0) { loop = false; }
+        this._tracks = [];
+        this._cues = [];
+        this._firedCues = new Set();
+        this._elapsed = 0;
+        this._isPlaying = false;
+        this._duration = Math.max(0.0001, duration);
+        this._loop = loop;
+    }
+    Object.defineProperty(AnimationTimeline.prototype, "Elapsed", {
+        get: function () {
+            return this._elapsed;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(AnimationTimeline.prototype, "IsPlaying", {
+        get: function () {
+            return this._isPlaying;
+        },
+        enumerable: false,
+        configurable: true
+    });
+    AnimationTimeline.prototype.addTrack = function (track) {
+        var sorted = __spreadArray([], track.keyframes, true).sort(function (a, b) { return a.time - b.time; });
+        this._tracks.push(__assign(__assign({}, track), { keyframes: sorted }));
+    };
+    AnimationTimeline.prototype.addCue = function (time, callback) {
+        this._cues.push({ time: time, callback: callback });
+    };
+    AnimationTimeline.prototype.play = function (restart) {
+        if (restart === void 0) { restart = true; }
+        if (restart) {
+            this._elapsed = 0;
+            this._firedCues.clear();
+        }
+        this._isPlaying = true;
+    };
+    AnimationTimeline.prototype.stop = function () {
+        this._isPlaying = false;
+    };
+    AnimationTimeline.prototype.update = function (dt) {
+        var _a;
+        if (!this._isPlaying || dt <= 0)
+            return;
+        var prev = this._elapsed;
+        this._elapsed = Math.min(this._duration, this._elapsed + dt);
+        for (var i = 0; i < this._tracks.length; i += 1) {
+            var tr = this._tracks[i];
+            if (tr.keyframes.length === 0)
+                continue;
+            tr.target[tr.property] = this.sampleTrack(tr.keyframes, this._elapsed);
+        }
+        for (var i = 0; i < this._cues.length; i += 1) {
+            var cue = this._cues[i];
+            if (!this._firedCues.has(i) && cue.time >= prev && cue.time <= this._elapsed) {
+                this._firedCues.add(i);
+                cue.callback();
+            }
+        }
+        if (this._elapsed >= this._duration) {
+            if (this._loop) {
+                this._elapsed = 0;
+                this._firedCues.clear();
+            }
+            else {
+                this._isPlaying = false;
+                (_a = this.onComplete) === null || _a === void 0 ? void 0 : _a.call(this);
+            }
+        }
+    };
+    AnimationTimeline.prototype.sampleTrack = function (kfs, t) {
+        if (t <= kfs[0].time)
+            return kfs[0].value;
+        var last = kfs[kfs.length - 1];
+        if (t >= last.time)
+            return last.value;
+        for (var i = 0; i < kfs.length - 1; i += 1) {
+            var a = kfs[i];
+            var b = kfs[i + 1];
+            if (t >= a.time && t <= b.time) {
+                var span = Math.max(1e-6, b.time - a.time);
+                var u = (t - a.time) / span;
+                return a.value + (b.value - a.value) * u;
+            }
+        }
+        return last.value;
+    };
+    return AnimationTimeline;
+}());
+
+/** Converts an authored region using the same pivot, flip and scale as managed sprite drawing. */
+function frameRegionToWorld(element, sheet, frame, region) {
+    var _a;
+    if (((_a = element.Config.rotation) !== null && _a !== void 0 ? _a : 0) !== 0)
+        throw new Error("Frame regions do not support rotation on '".concat(element.Config.name, "'."));
+    return frameRegionToWorldAt(element.getWorldPosition(), sheet, frame, region, {
+        flipX: element.Config.flipX, flipY: element.Config.flipY, spriteScale: element.Config.spriteScale,
+    });
+}
+/** Pure world transform for simulations that keep their own actor state. */
+function frameRegionToWorldAt(origin, sheet, frame, region, options) {
+    var _a;
+    if (options === void 0) { options = {}; }
+    var instanceScale = (_a = options.spriteScale) !== null && _a !== void 0 ? _a : 1;
+    if (!Number.isFinite(sheet.renderScale) || sheet.renderScale <= 0 || !Number.isFinite(instanceScale) || instanceScale <= 0)
+        throw new Error("Invalid sprite scale for frame '".concat(sheet.id, "/").concat(frame.id, "'."));
+    var scale = sheet.renderScale * instanceScale;
+    return __assign(__assign({}, region), { frameId: "".concat(sheet.id, "/").concat(frame.id), x: origin.x + (options.flipX ? frame.pivot.x - region.x - region.width : region.x - frame.pivot.x) * scale, y: origin.y + (options.flipY ? frame.pivot.y - region.y - region.height : region.y - frame.pivot.y) * scale, width: region.width * scale, height: region.height * scale });
+}
+/** Role-filtered, inclusive-edge AABB contact with caller-owned layer/mask policy. */
+function frameRegionsOverlap(left, right, leftRole, rightRole, leftLayer, leftMask, rightLayer, rightMask) {
+    var _a, _b, _c, _d;
+    if (leftLayer === void 0) { leftLayer = 1; }
+    if (leftMask === void 0) { leftMask = 0xffffffff; }
+    if (rightLayer === void 0) { rightLayer = 1; }
+    if (rightMask === void 0) { rightMask = 0xffffffff; }
+    for (var _i = 0, left_1 = left; _i < left_1.length; _i++) {
+        var a = left_1[_i];
+        if (a.role !== leftRole || a.enabled === false)
+            continue;
+        for (var _e = 0, right_1 = right; _e < right_1.length; _e++) {
+            var b = right_1[_e];
+            if (b.role !== rightRole || b.enabled === false)
+                continue;
+            if ((((_a = a.layer) !== null && _a !== void 0 ? _a : leftLayer) & ((_b = b.mask) !== null && _b !== void 0 ? _b : rightMask)) === 0 || (((_c = b.layer) !== null && _c !== void 0 ? _c : rightLayer) & ((_d = a.mask) !== null && _d !== void 0 ? _d : leftMask)) === 0)
+                continue;
+            if (a.x <= b.x + b.width && a.x + a.width >= b.x && a.y <= b.y + b.height && a.y + a.height >= b.y)
+                return true;
+        }
+    }
+    return false;
+}
+/** Advances sprite and authored regions together when called from a fixed-step object update. */
+var FrameAnimationController = /** @class */ (function () {
+    function FrameAnimationController(element, Sheet, clips) {
+        var _this = this;
+        var _a;
+        this.element = element;
+        this.Sheet = Sheet;
+        this.Player = new AnimationPlayer();
+        this.owner = Symbol('frame-body');
+        this.frames = new Map();
+        this.currentFrame = null;
+        this.disposed = false;
+        this.initialSprite = element.Config.sprite;
+        for (var _i = 0, _b = Sheet.frames; _i < _b.length; _i++) {
+            var frame = _b[_i];
+            this.frames.set("".concat(Sheet.id, "/").concat(frame.id), frame);
+        }
+        for (var _c = 0, clips_1 = clips; _c < clips_1.length; _c++) {
+            var clip = clips_1[_c];
+            if (__spreadArray([clip.frames], Object.values((_a = clip.directions) !== null && _a !== void 0 ? _a : {}), true).some(function (sequence) { return sequence.some(function (id) { return !_this.frames.has(id); }); }))
+                throw new Error("Animation clip '".concat(clip.id, "' references a frame outside sheet '").concat(Sheet.id, "'."));
+            this.Player.addClip(clip);
+        }
+    }
+    /** Selects a clip and its first frame immediately. */
+    FrameAnimationController.prototype.play = function (id, restart, direction) {
+        if (restart === void 0) { restart = false; }
+        if (direction === void 0) { direction = 'default'; }
+        this.ensureActive();
+        this.Player.play(id, restart, direction);
+        this.syncFrame();
+    };
+    /** Advances by fixed-step seconds; call before movement and overlap queries. */
+    FrameAnimationController.prototype.update = function (dtSeconds) {
+        this.ensureActive();
+        this.Player.update(dtSeconds);
+        this.syncFrame();
+    };
+    Object.defineProperty(FrameAnimationController.prototype, "CurrentFrameId", {
+        get: function () { return this.Player.CurrentFrame; },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(FrameAnimationController.prototype, "FrameIndex", {
+        get: function () { return this.Player.FrameIndex; },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(FrameAnimationController.prototype, "CurrentDirection", {
+        get: function () { return this.Player.CurrentDirection; },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(FrameAnimationController.prototype, "ActiveEventIds", {
+        get: function () { return this.Player.ActiveEvents.map(function (event) { return event.id; }); },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(FrameAnimationController.prototype, "onEvent", {
+        /** Game-owned cue hook; called by the fixed-step player when a window begins. */
+        set: function (callback) { this.Player.onEvent = callback; },
+        enumerable: false,
+        configurable: true
+    });
+    /** Selects a directional frame list and immediately updates the sprite and body regions. */
+    FrameAnimationController.prototype.setDirection = function (direction) {
+        this.ensureActive();
+        this.Player.setDirection(direction);
+        this.syncFrame();
+    };
+    Object.defineProperty(FrameAnimationController.prototype, "WorldRegions", {
+        /** Current authored regions in world pixels; body and role regions remain distinct. */
+        get: function () {
+            var _this = this;
+            this.ensureActive();
+            if (!this.currentFrame)
+                return [];
+            return this.currentFrame.regions.filter(function (region) { return region.enabled !== false; })
+                .map(function (region) { return frameRegionToWorld(_this.element, _this.Sheet, _this.currentFrame, region); });
+        },
+        enumerable: false,
+        configurable: true
+    });
+    /** Removes only this controller's body boxes and stops its animation. */
+    FrameAnimationController.prototype.dispose = function () {
+        var _a;
+        if (this.disposed)
+            return;
+        (_a = this.element.Config.collisions) === null || _a === void 0 ? void 0 : _a.replaceOwnedBoxes(this.owner, []);
+        if (this.element.Config.sprite === this.Player.CurrentFrame)
+            this.element.Config.sprite = this.initialSprite;
+        this.Player.stop();
+        this.currentFrame = null;
+        this.disposed = true;
+    };
+    FrameAnimationController.prototype.ensureActive = function () {
+        if (this.disposed)
+            throw new Error('FrameAnimationController is disposed.');
+    };
+    FrameAnimationController.prototype.syncFrame = function () {
+        var _this = this;
+        var _a;
+        var id = this.Player.CurrentFrame;
+        if (!id)
+            return;
+        var frame = this.frames.get(id);
+        if (!frame)
+            throw new Error("Unknown managed sprite frame '".concat(id, "'."));
+        var body = frame.regions.filter(function (region) { return region.role === 'body' && region.enabled !== false; })
+            .map(function (region) {
+            var world = frameRegionToWorld(_this.element, _this.Sheet, frame, region);
+            var origin = _this.element.getWorldPosition();
+            return new CollisionBox(_this.element, {
+                xOffset: world.x - origin.x, yOffset: world.y - origin.y,
+                width: world.width, height: world.height, color: '#22c55e',
+            });
+        });
+        (_a = this.element.Config.collisions) === null || _a === void 0 ? void 0 : _a.replaceOwnedBoxes(this.owner, body);
+        this.element.Config.sprite = id;
+        this.currentFrame = frame;
+    };
+    return FrameAnimationController;
 }());
 
 /**
@@ -5520,6 +7834,18 @@ var Lighting2D = /** @class */ (function () {
         var _a, _b, _c, _d;
         var width = (_a = viewport.Config.width) !== null && _a !== void 0 ? _a : 360;
         var height = (_b = viewport.Config.height) !== null && _b !== void 0 ? _b : 270;
+        if (viewport.NativeSurface) {
+            var lights = Array.from(this._lights.values())
+                .filter(function (light) { return light.enabled !== false && light.radius > 0; })
+                .map(function (light) {
+                var _a, _b;
+                var _c = camera ? camera.worldToScreen(light) : light, x = _c.x, y = _c.y;
+                return { x: x, y: y, radius: light.radius * ((_a = camera === null || camera === void 0 ? void 0 : camera.zoom) !== null && _a !== void 0 ? _a : 1),
+                    intensity: Math.min(1, Math.max(0, (_b = light.intensity) !== null && _b !== void 0 ? _b : 1)), color: light.color || '#000000' };
+            });
+            viewport.NativeSurface.lighting(this.ambientColor, this.ambientAlpha, lights);
+            return;
+        }
         var ctx = viewport.Canvas2DContext;
         if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
             if (!this._lightmap) {
@@ -6216,10 +8542,236 @@ var VersionChecker = /** @class */ (function () {
     return VersionChecker;
 }());
 
+function validateElevatedGridGeometry(grid) {
+    var _a, _b;
+    if (!grid || !['orthogonal', 'isometric'].includes(grid.orientation) ||
+        !Number.isSafeInteger(grid.columns) || grid.columns <= 0 || !Number.isSafeInteger(grid.rows) || grid.rows <= 0 ||
+        !Number.isSafeInteger(grid.columns * grid.rows) ||
+        !Number.isSafeInteger(grid.tileWidth) || grid.tileWidth <= 0 || !Number.isSafeInteger(grid.tileHeight) || grid.tileHeight <= 0 ||
+        !Number.isFinite((_a = grid.origin) === null || _a === void 0 ? void 0 : _a.x) || !Number.isFinite((_b = grid.origin) === null || _b === void 0 ? void 0 : _b.y) ||
+        !Number.isSafeInteger(grid.elevationStepPixels) || grid.elevationStepPixels <= 0 ||
+        !Array.isArray(grid.elevationSteps) || grid.elevationSteps.length !== grid.columns * grid.rows ||
+        grid.elevationSteps.some(function (height) { return !Number.isSafeInteger(height) || height < 0; }) ||
+        (grid.orientation === 'isometric' && grid.tileWidth !== 2 * grid.tileHeight)) {
+        throw new Error('Invalid elevated grid geometry.');
+    }
+}
+function cellHeight(grid, col, row) {
+    if (!Number.isInteger(col) || !Number.isInteger(row) || col < 0 || row < 0 || col >= grid.columns || row >= grid.rows) {
+        throw new RangeError("Grid cell (".concat(col, ", ").concat(row, ") is out of bounds."));
+    }
+    return grid.elevationSteps[row * grid.columns + col];
+}
+/** Top vertex for isometric cells; top-left corner for orthogonal cells. */
+function raisedTopVertex(grid, col, row) {
+    var height = cellHeight(grid, col, row) * grid.elevationStepPixels;
+    if (grid.orientation === 'isometric') {
+        return { x: grid.origin.x + (col - row) * grid.tileWidth / 2,
+            y: grid.origin.y + (col + row) * grid.tileHeight / 2 - height };
+    }
+    return { x: grid.origin.x + col * grid.tileWidth, y: grid.origin.y + row * grid.tileHeight - height };
+}
+/** Stable ground anchor for visual placement and depth, independent of sprite height. */
+function raisedGroundAnchor(grid, col, row) {
+    var top = raisedTopVertex(grid, col, row);
+    return { x: top.x + (grid.orientation === 'orthogonal' ? grid.tileWidth / 2 : 0), y: top.y + grid.tileHeight / 2 };
+}
+function flatInverse(grid, x, y) {
+    if (grid.orientation === 'orthogonal')
+        return { col: Math.floor((x - grid.origin.x) / grid.tileWidth), row: Math.floor((y - grid.origin.y) / grid.tileHeight) };
+    var rx = (x - grid.origin.x) / (grid.tileWidth / 2);
+    var ry = (y - grid.origin.y) / (grid.tileHeight / 2);
+    return { col: Math.floor((rx + ry) / 2), row: Math.floor((ry - rx) / 2) };
+}
+/** Picks the frontmost visible raised top; returns null when no top contains the world point. */
+function pickRaisedTopCell(grid, x, y) {
+    if (!Number.isFinite(x) || !Number.isFinite(y))
+        throw new Error('Pick coordinates must be finite world pixels.');
+    validateElevatedGridGeometry(grid);
+    var flat = flatInverse(grid, x, y);
+    var hits = [];
+    var epsilon = 1e-9;
+    for (var row = 0; row < grid.rows; row++)
+        for (var col = 0; col < grid.columns; col++) {
+            var top_1 = raisedTopVertex(grid, col, row);
+            var inside = grid.orientation === 'orthogonal'
+                ? x >= top_1.x - epsilon && x <= top_1.x + grid.tileWidth + epsilon && y >= top_1.y - epsilon && y <= top_1.y + grid.tileHeight + epsilon
+                : Math.abs((x - top_1.x) / (grid.tileWidth / 2)) + Math.abs((y - top_1.y - grid.tileHeight / 2) / (grid.tileHeight / 2)) <= 1 + epsilon;
+            if (inside)
+                hits.push({ cell: { col: col, row: row, elevationSteps: cellHeight(grid, col, row), surface: 'top' }, depth: raisedGroundAnchor(grid, col, row).y });
+        }
+    if (!hits.length)
+        return null;
+    // Preserve the existing inverse-floor ownership on shared edges at equal elevation.
+    if (hits.every(function (hit) { return hit.cell.elevationSteps === hits[0].cell.elevationSteps; })) {
+        var owned = hits.find(function (hit) { return hit.cell.col === flat.col && hit.cell.row === flat.row; });
+        if (owned)
+            return owned.cell;
+    }
+    hits.sort(function (a, b) { return b.depth - a.depth || b.cell.row - a.cell.row || b.cell.col - a.cell.col; });
+    return hits[0].cell;
+}
+/** Returns a visible raised top or exposed front face. The caller supplies world pixels. */
+function pickRaisedSurface(grid, x, y) {
+    var _a, _b;
+    var top = pickRaisedTopCell(grid, x, y);
+    var candidates = [];
+    if (top)
+        candidates.push({ pick: top, depth: raisedGroundAnchor(grid, top.col, top.row).y, rank: 1 });
+    if (grid.orientation === 'isometric') {
+        for (var row = 0; row < grid.rows; row++)
+            for (var col = 0; col < grid.columns; col++) {
+                var height = cellHeight(grid, col, row);
+                var vertex = raisedTopVertex(grid, col, row);
+                for (var _i = 0, _c = [['west', col - 1, row], ['east', col, row + 1]]; _i < _c.length; _i++) {
+                    var _d = _c[_i], side = _d[0], neighborCol = _d[1], neighborRow = _d[2];
+                    var neighbor = neighborCol < 0 || neighborRow >= grid.rows ? 0 : cellHeight(grid, neighborCol, neighborRow);
+                    var drop = (height - neighbor) * grid.elevationStepPixels;
+                    if (drop <= 0)
+                        continue;
+                    var left = side === 'west'
+                        ? { x: vertex.x - grid.tileWidth / 2, y: vertex.y + grid.tileHeight / 2 }
+                        : { x: vertex.x, y: vertex.y + grid.tileHeight };
+                    var right = side === 'west'
+                        ? { x: vertex.x, y: vertex.y + grid.tileHeight }
+                        : { x: vertex.x + grid.tileWidth / 2, y: vertex.y + grid.tileHeight / 2 };
+                    var cross = function (px, py, ax, bx) {
+                        return (bx.x - ax.x) * (py - ax.y) - (bx.y - ax.y) * (px - ax.x);
+                    };
+                    var upper = cross(x, y, left, right);
+                    var lower = cross(x, y, { x: left.x, y: left.y + drop }, { x: right.x, y: right.y + drop });
+                    var along = x >= Math.min(left.x, right.x) - 1e-9 && x <= Math.max(left.x, right.x) + 1e-9;
+                    if (along && upper >= -1e-9 && lower <= 1e-9) {
+                        candidates.push({ pick: { col: col, row: row, elevationSteps: height, surface: side },
+                            depth: raisedGroundAnchor(grid, col, row).y, rank: 0 });
+                    }
+                }
+            }
+    }
+    candidates.sort(function (a, b) { return b.depth - a.depth || b.rank - a.rank || b.pick.row - a.pick.row || b.pick.col - a.pick.col; });
+    return (_b = (_a = candidates[0]) === null || _a === void 0 ? void 0 : _a.pick) !== null && _b !== void 0 ? _b : null;
+}
+/** Clockwise quarter-turn in map grid axes: `(dx,dy) → (-dy,dx)`. */
+function rotateFootprintOffset(dx, dy, quarterTurns) {
+    if (!Number.isSafeInteger(dx) || !Number.isSafeInteger(dy) || ![0, 1, 2, 3].includes(quarterTurns))
+        throw new Error('Invalid footprint offset or quarter-turn.');
+    switch (quarterTurns) {
+        case 0: return { dx: dx, dy: dy };
+        case 1: return { dx: -dy || 0, dy: dx };
+        case 2: return { dx: -dx || 0, dy: -dy || 0 };
+        case 3: return { dx: dy, dy: -dx || 0 };
+    }
+}
+/** Rotated occupied cells; missing offsets remain passable cutouts. */
+function occupiedFootprintCells(anchor, cells, quarterTurns) {
+    if (!Number.isSafeInteger(anchor.col) || !Number.isSafeInteger(anchor.row) || !Array.isArray(cells) || !cells.length)
+        throw new Error('Invalid footprint anchor or cells.');
+    var seen = new Set();
+    return cells.map(function (cell) {
+        if (!cell || typeof cell.solid !== 'boolean' || typeof cell.interaction !== 'boolean')
+            throw new Error('Invalid footprint cell flags.');
+        var offset = rotateFootprintOffset(cell.dx, cell.dy, quarterTurns);
+        var col = anchor.col + offset.dx, row = anchor.row + offset.dy;
+        if (!Number.isSafeInteger(col) || !Number.isSafeInteger(row) || seen.has("".concat(col, ",").concat(row)))
+            throw new Error('Duplicate or unsafe rotated footprint cell.');
+        seen.add("".concat(col, ",").concat(row));
+        return { col: col, row: row, solid: cell.solid, interaction: cell.interaction };
+    });
+}
+
+/** Maverick-owned scene object for projects whose objects are authored entirely as data. */
+var ManagedVisualElement = /** @class */ (function (_super) {
+    __extends(ManagedVisualElement, _super);
+    function ManagedVisualElement(logger, config, state) {
+        if (state === void 0) { state = {}; }
+        var _this = _super.call(this, logger, config, state) || this;
+        _this.animation = null;
+        _this.staticBodyOwner = Symbol('managed-static-body');
+        _this.frameSheets = new Map();
+        _this.staticFrameKey = null;
+        return _this;
+    }
+    ManagedVisualElement.prototype.onUpdate = function (_game, deltaSeconds) {
+        if (this.animation)
+            this.animation.update(deltaSeconds);
+        else
+            this.syncStaticBody();
+    };
+    /** Registers authored frame metadata for static body regions and later visual clip actions. */
+    ManagedVisualElement.prototype.configureManagedFrames = function (sheets) {
+        this.frameSheets = new Map(sheets.map(function (sheet) { return [sheet.id, sheet]; }));
+        this.staticFrameKey = null;
+        if (!this.animation)
+            this.syncStaticBody();
+    };
+    /** Starts a checked managed clip and applies its first frame and body regions. */
+    ManagedVisualElement.prototype.playManagedAnimation = function (sheet, clip, restart, direction) {
+        var _this = this;
+        var _a, _b, _c;
+        if (restart === void 0) { restart = false; }
+        if (direction === void 0) { direction = 'default'; }
+        if (((_a = this.animation) === null || _a === void 0 ? void 0 : _a.Sheet.id) === sheet.id && this.animation.Player.CurrentClipId === clip.id) {
+            this.animation.play(clip.id, restart, direction);
+            return;
+        }
+        (_b = this.animation) === null || _b === void 0 ? void 0 : _b.dispose();
+        (_c = this.Config.collisions) === null || _c === void 0 ? void 0 : _c.replaceOwnedBoxes(this.staticBodyOwner, []);
+        this.staticFrameKey = null;
+        this.animation = new FrameAnimationController(this, sheet, [clip]);
+        this.animation.onEvent = function (_clipId, cue) { var _a; return (_a = _this.onAnimationEvent) === null || _a === void 0 ? void 0 : _a.call(_this, cue.id); };
+        this.animation.play(clip.id, false, direction);
+        this.Config.collisions.Active = true;
+    };
+    /** Stops clip playback before selecting a frame directly. */
+    ManagedVisualElement.prototype.setManagedFrame = function (frame) {
+        var _a;
+        (_a = this.animation) === null || _a === void 0 ? void 0 : _a.dispose();
+        this.animation = null;
+        this.Config.sprite = frame;
+        this.staticFrameKey = null;
+        this.syncStaticBody();
+    };
+    Object.defineProperty(ManagedVisualElement.prototype, "CurrentManagedClipId", {
+        get: function () { var _a, _b; return (_b = (_a = this.animation) === null || _a === void 0 ? void 0 : _a.Player.CurrentClipId) !== null && _b !== void 0 ? _b : null; },
+        enumerable: false,
+        configurable: true
+    });
+    ManagedVisualElement.prototype.syncStaticBody = function () {
+        var _this = this;
+        var _a, _b, _c, _d, _e;
+        var sprite = (_a = this.Config.sprite) !== null && _a !== void 0 ? _a : '';
+        var key = "".concat(sprite, "|").concat((_b = this.Config.spriteScale) !== null && _b !== void 0 ? _b : 1, "|").concat((_c = this.Config.flipX) !== null && _c !== void 0 ? _c : false, "|").concat((_d = this.Config.flipY) !== null && _d !== void 0 ? _d : false);
+        if (key === this.staticFrameKey)
+            return;
+        var separator = sprite.indexOf('/');
+        var sheet = this.frameSheets.get(sprite.slice(0, separator));
+        var frame = sheet === null || sheet === void 0 ? void 0 : sheet.frames.find(function (candidate) { return candidate.id === sprite.slice(separator + 1); });
+        var origin = this.getWorldPosition();
+        var boxes = sheet && frame ? frame.regions.filter(function (region) { return region.role === 'body' && region.enabled !== false; })
+            .map(function (region) {
+            var world = frameRegionToWorld(_this, sheet, frame, region);
+            return new CollisionBox(_this, { xOffset: world.x - origin.x, yOffset: world.y - origin.y,
+                width: world.width, height: world.height, color: '#22c55e' });
+        }) : [];
+        (_e = this.Config.collisions) === null || _e === void 0 ? void 0 : _e.replaceOwnedBoxes(this.staticBodyOwner, boxes);
+        if (boxes.length)
+            this.Config.collisions.Active = true;
+        this.staticFrameKey = key;
+    };
+    ManagedVisualElement.prototype.onDraw = function (game, _deltaSeconds) {
+        if (this.Config.sprite)
+            return game.Viewport.drawElement(this);
+        var pos = this.getWorldPosition(), size = this.Config.size;
+        var color = typeof this.State.color === 'string' ? this.State.color : '#38bdf8';
+        game.Viewport.drawRect(pos.x, pos.y, size.width * size.scale, size.height * size.scale, color);
+    };
+    return ManagedVisualElement;
+}(GameElement));
+
 /** Registry of reusable entity/prefab factories keyed by `type`. */
 var PrefabRegistry = /** @class */ (function () {
     function PrefabRegistry() {
-        this._factories = {};
+        this._factories = Object.create(null);
     }
     /**
      * Registers a prefab factory under `type`.
@@ -6263,10 +8815,33 @@ var Scene = /** @class */ (function () {
      * @param config - Scene identifier, `depthSort` option, and metadata.
      */
     function Scene(logger, config) {
+        /** Local clocks advance only while this layer runs. */
+        this.Timers = new TimerManager();
+        this.Tweens = new TweenManager();
+        this._map = null;
+        this._camera = null;
+        this._objectDefinitions = new Map();
+        this._visualBehaviors = new Map();
+        this._objectVisualBehaviors = new Map();
+        this._visualPhysics = new Map();
+        this._visualCollision = new CollisionSystem();
+        this._visualBehaviorsActive = false;
         this._logger = logger;
         this._config = __assign({ depthSort: false }, config);
         this._elements = new GameElementManager(logger);
     }
+    Object.defineProperty(Scene.prototype, "Loading", {
+        get: function () { return this.loadingState; },
+        enumerable: false,
+        configurable: true
+    });
+    /** @internal */
+    Scene.prototype.setLoading = function (state) { this.loadingState = state; };
+    /** @internal Release callbacks when leaving this scene. */
+    Scene.prototype.clearClocks = function () {
+        this.Timers.clear();
+        this.Tweens.clear();
+    };
     Object.defineProperty(Scene.prototype, "Id", {
         /** Unique scene identifier. */
         get: function () {
@@ -6299,16 +8874,376 @@ var Scene = /** @class */ (function () {
         enumerable: false,
         configurable: true
     });
+    /** Attaches a visual rule runner to this scene without changing scripted scene hooks. */
+    Scene.prototype.addVisualBehavior = function (runner) {
+        if (this._visualBehaviors.has(runner.Id) || runner.IsDisposed)
+            throw new Error("Invalid or duplicate visual behavior '".concat(runner.Id, "' in scene '").concat(this.Id, "'."));
+        this._visualBehaviors.set(runner.Id, runner);
+        if (this._visualBehaviorsActive)
+            runner.enter();
+    };
+    /** Returns an attached rule runner, or undefined when the scene has no such behavior. */
+    Scene.prototype.getVisualBehavior = function (id) { return this._visualBehaviors.get(id); };
+    /** Queues a named cue for scene rules and, when supplied, rules attached to one exact object. */
+    Scene.prototype.emitVisualSignal = function (signal, ownerObject) {
+        var _a, _b;
+        if (!this._visualBehaviorsActive)
+            return;
+        for (var _i = 0, _c = Array.from(this._visualBehaviors.values()); _i < _c.length; _i++) {
+            var runner = _c[_i];
+            runner.emit(signal);
+        }
+        if (!ownerObject)
+            return;
+        this.pruneObjectVisualBehaviors();
+        for (var _d = 0, _e = Array.from((_b = (_a = this._objectVisualBehaviors.get(ownerObject)) === null || _a === void 0 ? void 0 : _a.values()) !== null && _b !== void 0 ? _b : []); _d < _e.length; _d++) {
+            var runner = _e[_d].runner;
+            runner.emit(signal);
+        }
+    };
+    /** Attaches a rule program to the exact named object instance currently in this scene. */
+    Scene.prototype.addObjectVisualBehavior = function (name, runner) {
+        var _a;
+        var element = this._elements.get(name);
+        var owned = (_a = this._objectVisualBehaviors.get(name)) !== null && _a !== void 0 ? _a : new Map();
+        if (owned.has(runner.Id) || runner.IsDisposed)
+            throw new Error("Invalid or duplicate visual behavior '".concat(runner.Id, "' on '").concat(name, "'."));
+        owned.set(runner.Id, { element: element, runner: runner });
+        this._objectVisualBehaviors.set(name, owned);
+        if (this._visualBehaviorsActive)
+            runner.enter();
+    };
+    /** Returns the active program attached to one object instance. */
+    Scene.prototype.getObjectVisualBehavior = function (name, id) {
+        var _a, _b;
+        this.pruneObjectVisualBehaviors();
+        return (_b = (_a = this._objectVisualBehaviors.get(name)) === null || _a === void 0 ? void 0 : _a.get(id)) === null || _b === void 0 ? void 0 : _b.runner;
+    };
+    /** Enables opt-in 2D kinematics for one exact Maverick-owned visual object. */
+    Scene.prototype.addVisualPhysics = function (name, config) {
+        var element = this._elements.get(name);
+        if (!(element instanceof ManagedVisualElement) || this._visualPhysics.has(name) || !config ||
+            Object.entries(config).some(function (_a) {
+                var key = _a[0], value = _a[1];
+                return !['vx', 'vy', 'gravityX', 'gravityY', 'frictionX', 'frictionY', 'bounce', 'maxSpeedX', 'maxSpeedY', 'solidMask'].includes(key) || typeof value !== 'number' || !Number.isFinite(value);
+            }) ||
+            ['frictionX', 'frictionY', 'maxSpeedX', 'maxSpeedY'].some(function (key) { return config[key] !== undefined && config[key] < 0; }) ||
+            (config.bounce !== undefined && (config.bounce < 0 || config.bounce > 1)) ||
+            (config.solidMask !== undefined && (!Number.isSafeInteger(config.solidMask) || config.solidMask < 0 || config.solidMask > 0xffffffff)))
+            throw new Error("Scene '".concat(this.Id, "': invalid visual physics owner '").concat(name, "'."));
+        this._visualPhysics.set(name, { element: element, body: new KinematicBody(config), onFloor: false });
+    };
+    /** Sets selected velocity axes in logical pixels per second. */
+    Scene.prototype.setVisualVelocity = function (name, vx, vy) {
+        var _a;
+        this.pruneVisualPhysics();
+        var body = (_a = this._visualPhysics.get(name)) === null || _a === void 0 ? void 0 : _a.body;
+        if (!body || (vx === undefined && vy === undefined) || (vx !== undefined && !Number.isFinite(vx)) || (vy !== undefined && !Number.isFinite(vy)))
+            throw new Error("Scene '".concat(this.Id, "': unavailable visual body '").concat(name, "'."));
+        if (vx !== undefined)
+            body.vx = vx;
+        if (vy !== undefined)
+            body.vy = vy;
+    };
+    /** Applies an upward jump only after a prior fixed step reported a floor contact. */
+    Scene.prototype.jumpVisualObject = function (name, speed) {
+        this.pruneVisualPhysics();
+        var binding = this._visualPhysics.get(name);
+        if (!binding || !Number.isFinite(speed) || speed <= 0)
+            throw new Error("Scene '".concat(this.Id, "': unavailable jump body '").concat(name, "'."));
+        if (!binding.onFloor)
+            return false;
+        binding.body.vy = -speed;
+        binding.onFloor = false;
+        return true;
+    };
+    /** Read-only motion snapshot for code-owned rules and the Play inspector. */
+    Scene.prototype.getVisualPhysics = function (name) {
+        this.pruneVisualPhysics();
+        var binding = this._visualPhysics.get(name);
+        return binding ? { vx: binding.body.vx, vy: binding.body.vy, onFloor: binding.onFloor } : undefined;
+    };
+    Scene.prototype.pruneVisualPhysics = function () {
+        for (var _i = 0, _a = Array.from(this._visualPhysics); _i < _a.length; _i++) {
+            var _b = _a[_i], name_1 = _b[0], binding = _b[1];
+            if (!this._elements.has(name_1) || this._elements.get(name_1) !== binding.element)
+                this._visualPhysics.delete(name_1);
+        }
+    };
+    Scene.prototype.pruneObjectVisualBehaviors = function () {
+        for (var _i = 0, _a = Array.from(this._objectVisualBehaviors); _i < _a.length; _i++) {
+            var _b = _a[_i], name_2 = _b[0], owned = _b[1];
+            var current = this._elements.has(name_2) ? this._elements.get(name_2) : null;
+            for (var _c = 0, _d = Array.from(owned); _c < _d.length; _c++) {
+                var _e = _d[_c], id = _e[0], binding = _e[1];
+                if (current !== binding.element) {
+                    binding.runner.dispose();
+                    owned.delete(id);
+                }
+            }
+            if (!owned.size)
+                this._objectVisualBehaviors.delete(name_2);
+        }
+    };
+    /** @internal Called at the actual scene activation point by SceneManager. */
+    Scene.prototype.activateVisualBehaviors = function () {
+        if (this._visualBehaviorsActive)
+            return;
+        this._visualBehaviorsActive = true;
+        for (var _i = 0, _a = Array.from(this._visualBehaviors.values()); _i < _a.length; _i++) {
+            var runner = _a[_i];
+            runner.enter();
+        }
+        this.pruneObjectVisualBehaviors();
+        for (var _b = 0, _c = Array.from(this._objectVisualBehaviors.values()); _b < _c.length; _b++) {
+            var owned = _c[_b];
+            for (var _d = 0, _e = Array.from(owned.values()); _d < _e.length; _d++) {
+                var runner = _e[_d].runner;
+                runner.enter();
+            }
+        }
+    };
+    /** @internal Called on scene exit, game termination, and preview stop. */
+    Scene.prototype.deactivateVisualBehaviors = function () {
+        this._visualBehaviorsActive = false;
+        for (var _i = 0, _a = Array.from(this._visualBehaviors.values()); _i < _a.length; _i++) {
+            var runner = _a[_i];
+            runner.leave();
+        }
+        for (var _b = 0, _c = Array.from(this._objectVisualBehaviors.values()); _b < _c.length; _b++) {
+            var owned = _c[_b];
+            for (var _d = 0, _e = Array.from(owned.values()); _d < _e.length; _d++) {
+                var runner = _e[_d].runner;
+                runner.leave();
+            }
+        }
+    };
+    /** @internal Runs inside Game.step, before authored onUpdate hooks. */
+    Scene.prototype.tickVisualBehaviors = function (deltaSeconds) {
+        if (!this._visualBehaviorsActive)
+            return;
+        this.pruneObjectVisualBehaviors();
+        for (var _i = 0, _a = Array.from(this._visualBehaviors.values()); _i < _a.length; _i++) {
+            var runner = _a[_i];
+            if (!this._visualBehaviorsActive)
+                break;
+            runner.tick(deltaSeconds);
+        }
+        for (var _b = 0, _c = Array.from(this._objectVisualBehaviors.values()); _b < _c.length; _b++) {
+            var owned = _c[_b];
+            for (var _d = 0, _e = Array.from(owned.values()); _d < _e.length; _d++) {
+                var runner = _e[_d].runner;
+                if (!this._visualBehaviorsActive)
+                    return;
+                runner.tick(deltaSeconds);
+            }
+        }
+    };
+    /** @internal Captures post-movement frame contacts for delivery on the next fixed step. */
+    Scene.prototype.captureVisualContacts = function () {
+        if (!this._visualBehaviorsActive)
+            return;
+        this.pruneObjectVisualBehaviors();
+        for (var _i = 0, _a = Array.from(this._visualBehaviors.values()); _i < _a.length; _i++) {
+            var runner = _a[_i];
+            if (!this._visualBehaviorsActive)
+                break;
+            runner.captureContacts();
+        }
+        for (var _b = 0, _c = Array.from(this._objectVisualBehaviors.values()); _b < _c.length; _b++) {
+            var owned = _c[_b];
+            for (var _d = 0, _e = Array.from(owned.values()); _d < _e.length; _d++) {
+                var runner = _e[_d].runner;
+                if (!this._visualBehaviorsActive)
+                    return;
+                runner.captureContacts();
+            }
+        }
+    };
+    /** @internal Disposes runners when the scene registration is removed. */
+    Scene.prototype.disposeVisualBehaviors = function () {
+        this.deactivateVisualBehaviors();
+        for (var _i = 0, _a = Array.from(this._visualBehaviors.values()); _i < _a.length; _i++) {
+            var runner = _a[_i];
+            runner.dispose();
+        }
+        this._visualBehaviors.clear();
+        for (var _b = 0, _c = Array.from(this._objectVisualBehaviors.values()); _b < _c.length; _b++) {
+            var owned = _c[_b];
+            for (var _d = 0, _e = Array.from(owned.values()); _d < _e.length; _d++) {
+                var runner = _e[_d].runner;
+                runner.dispose();
+            }
+        }
+        this._objectVisualBehaviors.clear();
+        this._visualPhysics.clear();
+    };
+    Object.defineProperty(Scene.prototype, "Map", {
+        /** Scene-owned managed ground map, if attached by game code or generated registration. */
+        get: function () { return this._map; },
+        enumerable: false,
+        configurable: true
+    });
+    /** Attaches a map before scene registration; replacing one releases its cached canvases. */
+    Scene.prototype.setMap = function (map) {
+        if (this._map && this._map !== map)
+            this._map.dispose();
+        this._map = map;
+    };
+    Object.defineProperty(Scene.prototype, "Camera", {
+        /** Optional world camera for map and actor drawing in this scene. */
+        get: function () { return this._camera; },
+        enumerable: false,
+        configurable: true
+    });
+    Scene.prototype.setCamera = function (camera) { this._camera = camera; };
+    /** Picks a raised top or exposed face after converting logical screen pixels to world pixels. */
+    Scene.prototype.pickMapSurface = function (screenX, screenY) {
+        var _a, _b;
+        if (!this._map)
+            return null;
+        var world = (_b = (_a = this._camera) === null || _a === void 0 ? void 0 : _a.screenToWorld({ x: screenX, y: screenY })) !== null && _b !== void 0 ? _b : { x: screenX, y: screenY };
+        return this._map.pickSurface(world.x, world.y);
+    };
+    Scene.prototype.registerObjectDefinition = function (definition) {
+        if (definition.schemaVersion !== 1 || this._objectDefinitions.has(definition.id) || !definition.footprint.length) {
+            throw new Error("Invalid or duplicate managed object definition '".concat(definition.id, "'."));
+        }
+        this._objectDefinitions.set(definition.id, __assign(__assign({}, definition), { footprint: definition.footprint.map(function (cell) { return (__assign({}, cell)); }) }));
+    };
+    Scene.prototype.getObjectDefinition = function (id) { return this._objectDefinitions.get(id); };
+    /** Current grid occupants, including cutout and interaction-only cells. */
+    Scene.prototype.occupantsAt = function (col, row) {
+        var _a;
+        var occupants = [];
+        for (var _i = 0, _b = this._elements.All; _i < _b.length; _i++) {
+            var element = _b[_i];
+            var placement = element.Config.gridPlacement;
+            var definition = this._objectDefinitions.get((_a = element.Config.type) !== null && _a !== void 0 ? _a : '');
+            if (!placement || !definition)
+                continue;
+            for (var _c = 0, _d = occupiedFootprintCells(placement, definition.footprint, placement.quarterTurns); _c < _d.length; _c++) {
+                var cell = _d[_c];
+                if (cell.col === col && cell.row === row)
+                    occupants.push({ name: element.Config.name, solid: cell.solid, interaction: cell.interaction });
+            }
+        }
+        return occupants;
+    };
+    /** Terrain plus explicit solid footprint cells. Physics boxes remain independent. */
+    Scene.prototype.isCellTraversable = function (col, row, excludeElementName) {
+        var _a;
+        return !!((_a = this._map) === null || _a === void 0 ? void 0 : _a.isWalkable(col, row)) && !this.occupantsAt(col, row).some(function (item) { return item.solid && item.name !== excludeElementName; });
+    };
+    /** Move an indexed footprint by whole cells and keep its drawn anchor in sync. */
+    Scene.prototype.tryMoveGridObject = function (name, dc, dr) {
+        var _this = this;
+        var _a;
+        var element = this._elements.get(name), placement = element.Config.gridPlacement;
+        var definition = this._objectDefinitions.get((_a = element.Config.type) !== null && _a !== void 0 ? _a : '');
+        if (!this._map || !placement || !definition || !Number.isSafeInteger(dc) || !Number.isSafeInteger(dr)) {
+            throw new Error("Grid movement needs a mapped, placed object and integer cell offset: ".concat(name));
+        }
+        var next = { col: placement.col + dc, row: placement.row + dr, quarterTurns: placement.quarterTurns };
+        if (occupiedFootprintCells(next, definition.footprint, next.quarterTurns)
+            .some(function (cell) { return !_this.isCellTraversable(cell.col, cell.row, name); }))
+            return false;
+        element.Config.gridPlacement = next;
+        element.Config.pos = this._map.groundAnchor(next.col, next.row);
+        return true;
+    };
+    /** Check an actor footprint against a nearby interaction-enabled footprint. */
+    Scene.prototype.canInteractGrid = function (actorName, targetName) {
+        var _a, _b;
+        if (!this._map)
+            throw new Error('Grid interaction needs a mapped scene.');
+        var actor = this._elements.get(actorName), target = this._elements.get(targetName);
+        var actorPlacement = actor.Config.gridPlacement, targetPlacement = target.Config.gridPlacement;
+        var actorDefinition = this._objectDefinitions.get((_a = actor.Config.type) !== null && _a !== void 0 ? _a : '');
+        var targetDefinition = this._objectDefinitions.get((_b = target.Config.type) !== null && _b !== void 0 ? _b : '');
+        if (!actorPlacement || !targetPlacement || !actorDefinition || !targetDefinition) {
+            throw new Error("Grid interaction needs placed managed objects: ".concat(actorName, ", ").concat(targetName));
+        }
+        var actorCells = occupiedFootprintCells(actorPlacement, actorDefinition.footprint, actorPlacement.quarterTurns);
+        var targetCells = occupiedFootprintCells(targetPlacement, targetDefinition.footprint, targetPlacement.quarterTurns)
+            .filter(function (cell) { return cell.interaction; });
+        return actorCells.some(function (actorCell) { return targetCells.some(function (targetCell) {
+            return Math.abs(actorCell.col - targetCell.col) + Math.abs(actorCell.row - targetCell.row) <= 1;
+        }); });
+    };
     /** Called when `SceneManager.switchTo` activates this scene. */
     Scene.prototype.onEnter = function (_game) { };
     /** Called when `SceneManager.switchTo` leaves this scene. */
     Scene.prototype.onExit = function (_game) { };
     /** Updates all elements in this scene. */
     Scene.prototype.onUpdate = function (game, timeDelta) {
+        var _a;
         this._elements.update(game, timeDelta);
+        this.pruneVisualPhysics();
+        var _loop_1 = function (name_3, binding) {
+            if (!this_1._elements.has(name_3) || this_1._elements.get(name_3) !== binding.element) {
+                this_1._visualPhysics.delete(name_3);
+                return "continue";
+            }
+            var solids = this_1._elements.All.filter(function (element) { var _a; return element !== binding.element && ((_a = element.Config.collisions) === null || _a === void 0 ? void 0 : _a.Active); });
+            binding.onFloor = binding.body.step(binding.element, solids, timeDelta, this_1._visualCollision).onFloor;
+        };
+        var this_1 = this;
+        for (var _i = 0, _b = Array.from(this._visualPhysics); _i < _b.length; _i++) {
+            var _c = _b[_i], name_3 = _c[0], binding = _c[1];
+            _loop_1(name_3, binding);
+        }
+        (_a = this._camera) === null || _a === void 0 ? void 0 : _a.update(timeDelta);
     };
     /** Draws all elements in this scene (depth-sorted when `Config.depthSort` is true). */
     Scene.prototype.onDraw = function (game, timeDelta) {
+        if (this._camera)
+            game.Viewport.beginCamera(this._camera);
+        try {
+            this.drawWorld(game, timeDelta);
+        }
+        finally {
+            if (this._camera)
+                game.Viewport.endCamera();
+        }
+    };
+    Scene.prototype.drawWorld = function (game, timeDelta) {
+        var _a, _b, _c, _d, _e;
+        if ((_a = this._map) === null || _a === void 0 ? void 0 : _a.IsElevated) {
+            var map_1 = this._map;
+            var entries = [];
+            var _loop_2 = function (row) {
+                var _loop_4 = function (col) {
+                    entries.push({ y: map_1.groundAnchor(col, row).y, rank: 0, id: "".concat(row.toString().padStart(8, '0'), ":").concat(col.toString().padStart(8, '0')),
+                        draw: function () { return map_1.drawGroundCell(col, row, game.Viewport, game.Sprites); } });
+                };
+                for (var col = 0; col < map_1.Columns; col++) {
+                    _loop_4(col);
+                }
+            };
+            for (var row = 0; row < map_1.Rows; row++) {
+                _loop_2(row);
+            }
+            var _loop_3 = function (element) {
+                entries.push({ y: element.Config.gridPlacement
+                        ? map_1.groundAnchor(element.Config.gridPlacement.col, element.Config.gridPlacement.row).y
+                        : (_c = (_b = element.Config.pos) === null || _b === void 0 ? void 0 : _b.y) !== null && _c !== void 0 ? _c : 0,
+                    rank: 1 + ((_d = element.Config.zIndex) !== null && _d !== void 0 ? _d : 0), id: element.Config.name,
+                    draw: function () { return element.onDraw(game, timeDelta); } });
+            };
+            for (var _i = 0, _f = this._elements.All; _i < _f.length; _i++) {
+                var element = _f[_i];
+                _loop_3(element);
+            }
+            entries.sort(function (a, b) { return a.y - b.y || a.rank - b.rank || a.id.localeCompare(b.id); });
+            for (var _g = 0, entries_1 = entries; _g < entries_1.length; _g++) {
+                var entry = entries_1[_g];
+                entry.draw();
+            }
+            map_1.drawForeground(game.Viewport, game.Sprites);
+            return;
+        }
+        (_e = this._map) === null || _e === void 0 ? void 0 : _e.draw(game.Viewport, game.Sprites);
         if (this._config.depthSort) {
             this._elements.redrawSorted(game, timeDelta);
         }
@@ -6320,7 +9255,7 @@ var Scene = /** @class */ (function () {
 }());
 
 /** Current schema version produced by `SceneSerializer.serialize`. */
-var SCENE_SCHEMA_VERSION = 1;
+var SCENE_SCHEMA_VERSION = 2;
 var DEFAULT_MIGRATIONS = {
     0: function (data) {
         var _a;
@@ -6350,23 +9285,152 @@ var DEFAULT_MIGRATIONS = {
                 : [],
         });
     },
+    1: function (data) { return (__assign(__assign({}, data), { version: 2 })); },
 };
 /** Serializes and deserializes `Scene` instances with versioned schema migrations. */
 var SceneSerializer = /** @class */ (function () {
     function SceneSerializer() {
     }
     /**
+     * Populates a newly constructed, unregistered scene from authored data.
+     * Validates identity, names, prefab types and parent chains before mutation.
+     * Factories must not create external effects before scene entry.
+     */
+    SceneSerializer.populate = function (scene, raw, prefabs) {
+        var _a, _b, _c;
+        if (!raw || ![1, SCENE_SCHEMA_VERSION].includes(raw.version)) {
+            throw new Error("Scene '".concat(scene.Id, "': authored data must use SceneSerializer v1 or v").concat(SCENE_SCHEMA_VERSION, "."));
+        }
+        var data = SceneSerializer.migrate(raw);
+        if (data.id !== scene.Id || !Array.isArray(data.elements)) {
+            throw new Error("Scene '".concat(scene.Id, "': authored data must have matching id and elements."));
+        }
+        var names = new Set(scene.Elements.All.map(function (element) { return element.Config.name; }));
+        var parents = new Map();
+        for (var _i = 0, _d = scene.Elements.All; _i < _d.length; _i++) {
+            var element = _d[_i];
+            parents.set(element.Config.name, element.Config.parent);
+        }
+        var _loop_1 = function (item) {
+            if (!item || typeof item.name !== 'string' || !item.name || typeof item.type !== 'string' || !item.type) {
+                throw new Error("Scene '".concat(scene.Id, "': element requires a name and prefab type."));
+            }
+            if (names.has(item.name))
+                throw new Error("Scene '".concat(scene.Id, "': duplicate element '").concat(item.name, "'."));
+            if (!prefabs.has(item.type))
+                throw new Error("Scene '".concat(scene.Id, "': prefab '").concat(item.type, "' is not registered for '").concat(item.name, "'."));
+            if (item.behaviorIds !== undefined && (!Array.isArray(item.behaviorIds) ||
+                item.behaviorIds.some(function (id) { return typeof id !== 'string' || !/^[a-z][a-z0-9-]*$/.test(id); }) ||
+                new Set(item.behaviorIds).size !== item.behaviorIds.length)) {
+                throw new Error("Scene '".concat(scene.Id, "': invalid behavior IDs for '").concat(item.name, "'."));
+            }
+            if (item.visualPhysics !== undefined && (!item.visualPhysics || typeof item.visualPhysics !== 'object' || Array.isArray(item.visualPhysics) ||
+                Object.entries(item.visualPhysics).some(function (_a) {
+                    var key = _a[0], value = _a[1];
+                    return !['vx', 'vy', 'gravityX', 'gravityY', 'frictionX', 'frictionY', 'bounce', 'maxSpeedX', 'maxSpeedY', 'solidMask'].includes(key) ||
+                        typeof value !== 'number' || !Number.isFinite(value);
+                }) ||
+                ['frictionX', 'frictionY', 'maxSpeedX', 'maxSpeedY'].some(function (key) { var _a; return ((_a = item.visualPhysics) === null || _a === void 0 ? void 0 : _a[key]) !== undefined && item.visualPhysics[key] < 0; }) ||
+                (item.visualPhysics.bounce !== undefined && (item.visualPhysics.bounce < 0 || item.visualPhysics.bounce > 1)) ||
+                (item.visualPhysics.solidMask !== undefined && (!Number.isSafeInteger(item.visualPhysics.solidMask) || item.visualPhysics.solidMask < 0 || item.visualPhysics.solidMask > 0xffffffff)))) {
+                throw new Error("Scene '".concat(scene.Id, "': invalid visual physics for '").concat(item.name, "'."));
+            }
+            if (!item.pos || !Number.isFinite(item.pos.x) || !Number.isFinite(item.pos.y) ||
+                !item.size || !Number.isFinite(item.size.width) || !Number.isFinite(item.size.height) || !Number.isFinite(item.size.scale)) {
+                throw new Error("Scene '".concat(scene.Id, "': invalid transform for '").concat(item.name, "'."));
+            }
+            if (item.spriteScale !== undefined && (!Number.isFinite(item.spriteScale) || item.spriteScale <= 0)) {
+                throw new Error("Scene '".concat(scene.Id, "': invalid sprite scale for '").concat(item.name, "'."));
+            }
+            if (item.gridPlacement !== undefined) {
+                var placement = item.gridPlacement;
+                var definition = scene.getObjectDefinition(item.type);
+                if (!scene.Map || !Number.isSafeInteger(placement === null || placement === void 0 ? void 0 : placement.col) || !Number.isSafeInteger(placement === null || placement === void 0 ? void 0 : placement.row) ||
+                    ![0, 1, 2, 3].includes(placement === null || placement === void 0 ? void 0 : placement.quarterTurns) || placement.col < 0 || placement.row < 0 ||
+                    placement.col >= scene.Map.Columns || placement.row >= scene.Map.Rows || ((_a = item.rotation) !== null && _a !== void 0 ? _a : 0) !== 0 || !definition) {
+                    throw new Error("Scene '".concat(scene.Id, "': invalid grid placement for '").concat(item.name, "'."));
+                }
+                var cells = occupiedFootprintCells(placement, definition.footprint, placement.quarterTurns);
+                if (cells.some(function (cell) { return cell.col < 0 || cell.row < 0 || cell.col >= scene.Map.Columns || cell.row >= scene.Map.Rows; })) {
+                    throw new Error("Scene '".concat(scene.Id, "': footprint for '").concat(item.name, "' extends outside the map."));
+                }
+            }
+            names.add(item.name);
+            parents.set(item.name, item.parent);
+        };
+        for (var _e = 0, _f = data.elements; _e < _f.length; _e++) {
+            var item = _f[_e];
+            _loop_1(item);
+        }
+        for (var _g = 0, _h = Array.from(names); _g < _h.length; _g++) {
+            var name_1 = _h[_g];
+            var seen = new Set();
+            var current = name_1;
+            while (current) {
+                if (!names.has(current))
+                    throw new Error("Scene '".concat(scene.Id, "': missing parent '").concat(current, "' for '").concat(name_1, "'."));
+                if (seen.has(current))
+                    throw new Error("Scene '".concat(scene.Id, "': cyclic parent chain at '").concat(current, "'."));
+                seen.add(current);
+                current = parents.get(current);
+            }
+        }
+        var created = data.elements.map(function (item) {
+            var _a;
+            return prefabs.create(item.type, scene.Logger, {
+                name: item.name,
+                type: item.type,
+                parent: item.parent,
+                behaviorIds: item.behaviorIds ? __spreadArray([], item.behaviorIds, true) : undefined,
+                visualPhysics: item.visualPhysics ? __assign({}, item.visualPhysics) : undefined,
+                sprite: item.sprite,
+                spriteScale: item.spriteScale,
+                pos: item.gridPlacement ? scene.Map.groundAnchor(item.gridPlacement.col, item.gridPlacement.row) : __assign({}, item.pos),
+                gridPlacement: item.gridPlacement ? __assign({}, item.gridPlacement) : undefined,
+                size: __assign({}, item.size),
+                rotation: item.rotation,
+                flipX: item.flipX,
+                flipY: item.flipY,
+                alpha: item.alpha,
+                zIndex: item.zIndex,
+            }, (_a = item.state) !== null && _a !== void 0 ? _a : {});
+        });
+        created.forEach(function (element, index) {
+            var item = data.elements[index];
+            if (!(element instanceof GameElement) || element.Config.name !== item.name || element.Config.type !== item.type || element.Config.parent !== item.parent) {
+                throw new Error("Scene '".concat(scene.Id, "': prefab '").concat(item.type, "' returned an incompatible element for '").concat(item.name, "'."));
+            }
+        });
+        var added = [];
+        try {
+            for (var _j = 0, created_1 = created; _j < created_1.length; _j++) {
+                var element = created_1[_j];
+                scene.Elements.add(element);
+                added.push(element.Config.name);
+            }
+            scene.Config.depthSort = (_b = data.depthSort) !== null && _b !== void 0 ? _b : scene.Config.depthSort;
+            scene.Config.metadata = (_c = data.metadata) !== null && _c !== void 0 ? _c : scene.Config.metadata;
+        }
+        catch (error) {
+            for (var _k = 0, _l = added.reverse(); _k < _l.length; _k++) {
+                var name_2 = _l[_k];
+                scene.Elements.remove(name_2);
+            }
+            throw error;
+        }
+    };
+    /**
      * Exports a `Scene` and its elements into a `SerializedScene` JSON payload.
      * @param scene - Scene instance to serialize.
      */
     SceneSerializer.serialize = function (scene) {
         return __assign(__assign({ version: SCENE_SCHEMA_VERSION, id: scene.Id, depthSort: Boolean(scene.Config.depthSort) }, (scene.Config.metadata ? { metadata: scene.Config.metadata } : {})), { elements: scene.Elements.All.map(function (el) {
-                var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m;
-                return (__assign(__assign(__assign(__assign(__assign(__assign(__assign(__assign({ name: el.Config.name, type: (_a = el.Config.type) !== null && _a !== void 0 ? _a : 'default' }, (el.Config.parent ? { parent: el.Config.parent } : {})), (el.Config.sprite ? { sprite: el.Config.sprite } : {})), { pos: { x: (_c = (_b = el.Config.pos) === null || _b === void 0 ? void 0 : _b.x) !== null && _c !== void 0 ? _c : 0, y: (_e = (_d = el.Config.pos) === null || _d === void 0 ? void 0 : _d.y) !== null && _e !== void 0 ? _e : 0 }, size: {
-                        width: (_g = (_f = el.Config.size) === null || _f === void 0 ? void 0 : _f.width) !== null && _g !== void 0 ? _g : 10,
-                        height: (_j = (_h = el.Config.size) === null || _h === void 0 ? void 0 : _h.height) !== null && _j !== void 0 ? _j : 10,
-                        scale: (_l = (_k = el.Config.size) === null || _k === void 0 ? void 0 : _k.scale) !== null && _l !== void 0 ? _l : 1,
-                    } }), (el.Config.rotation !== undefined && el.Config.rotation !== 0 ? { rotation: el.Config.rotation } : {})), (el.Config.flipX ? { flipX: true } : {})), (el.Config.flipY ? { flipY: true } : {})), (el.Config.alpha !== undefined && el.Config.alpha !== 1 ? { alpha: el.Config.alpha } : {})), { zIndex: (_m = el.Config.zIndex) !== null && _m !== void 0 ? _m : 0, state: __assign({}, el.State) }));
+                var _a, _b, _c, _d, _e, _f, _g, _h, _j, _k, _l, _m, _o;
+                return (__assign(__assign(__assign(__assign(__assign(__assign(__assign(__assign(__assign(__assign(__assign(__assign(__assign({ name: el.Config.name, type: (_a = el.Config.type) !== null && _a !== void 0 ? _a : 'default' }, (el.Config.parent ? { parent: el.Config.parent } : {})), (((_b = el.Config.behaviorIds) === null || _b === void 0 ? void 0 : _b.length) ? { behaviorIds: __spreadArray([], el.Config.behaviorIds, true) } : {})), (el.Config.visualPhysics ? { visualPhysics: __assign({}, el.Config.visualPhysics) } : {})), (el.Config.sprite ? { sprite: el.Config.sprite } : {})), (el.Config.spriteScale !== undefined && el.Config.spriteScale !== 1 ? { spriteScale: el.Config.spriteScale } : {})), { pos: { x: (_d = (_c = el.Config.pos) === null || _c === void 0 ? void 0 : _c.x) !== null && _d !== void 0 ? _d : 0, y: (_f = (_e = el.Config.pos) === null || _e === void 0 ? void 0 : _e.y) !== null && _f !== void 0 ? _f : 0 }, size: {
+                        width: (_h = (_g = el.Config.size) === null || _g === void 0 ? void 0 : _g.width) !== null && _h !== void 0 ? _h : 10,
+                        height: (_k = (_j = el.Config.size) === null || _j === void 0 ? void 0 : _j.height) !== null && _k !== void 0 ? _k : 10,
+                        scale: (_m = (_l = el.Config.size) === null || _l === void 0 ? void 0 : _l.scale) !== null && _m !== void 0 ? _m : 1,
+                    } }), (el.Config.rotation !== undefined && el.Config.rotation !== 0 ? { rotation: el.Config.rotation } : {})), (el.Config.flipX ? { flipX: true } : {})), (el.Config.flipY ? { flipY: true } : {})), (el.Config.alpha !== undefined && el.Config.alpha !== 1 ? { alpha: el.Config.alpha } : {})), { zIndex: (_o = el.Config.zIndex) !== null && _o !== void 0 ? _o : 0 }), (el.Config.gridPlacement ? { gridPlacement: __assign({}, el.Config.gridPlacement) } : {})), { state: __assign({}, el.State) }));
             }) });
     };
     /**
@@ -6411,221 +9475,13 @@ var SceneSerializer = /** @class */ (function () {
         });
         for (var _i = 0, _b = migrated.elements; _i < _b.length; _i++) {
             var item = _b[_i];
-            var config = __assign(__assign(__assign(__assign(__assign({ name: item.name, type: item.type, parent: item.parent, sprite: item.sprite, pos: { x: item.pos.x, y: item.pos.y }, size: { width: item.size.width, height: item.size.height, scale: item.size.scale } }, (item.rotation !== undefined ? { rotation: item.rotation } : {})), (item.flipX !== undefined ? { flipX: item.flipX } : {})), (item.flipY !== undefined ? { flipY: item.flipY } : {})), (item.alpha !== undefined ? { alpha: item.alpha } : {})), { zIndex: item.zIndex });
+            var config = __assign(__assign(__assign(__assign(__assign({ name: item.name, type: item.type, parent: item.parent, sprite: item.sprite, spriteScale: item.spriteScale, pos: item.gridPlacement && scene.Map ? scene.Map.groundAnchor(item.gridPlacement.col, item.gridPlacement.row) : { x: item.pos.x, y: item.pos.y }, gridPlacement: item.gridPlacement ? __assign({}, item.gridPlacement) : undefined, size: { width: item.size.width, height: item.size.height, scale: item.size.scale } }, (item.rotation !== undefined ? { rotation: item.rotation } : {})), (item.flipX !== undefined ? { flipX: item.flipX } : {})), (item.flipY !== undefined ? { flipY: item.flipY } : {})), (item.alpha !== undefined ? { alpha: item.alpha } : {})), { zIndex: item.zIndex });
             var el = prefabs.create(item.type, logger, config, (_a = item.state) !== null && _a !== void 0 ? _a : {});
             scene.Elements.add(el);
         }
         return scene;
     };
     return SceneSerializer;
-}());
-
-/** Deterministic frame-based sprite animation state machine. */
-var AnimationPlayer = /** @class */ (function () {
-    function AnimationPlayer() {
-        this._clips = {};
-        this._currentClipId = null;
-        this._frameIndex = 0;
-        this._elapsed = 0;
-        this._isPlaying = false;
-    }
-    /**
-     * Registers an `AnimationClip`.
-     * @param clip - Clip definition with non-empty `frames` and `fps > 0`.
-     * @throws Error if `frames` is empty, `fps <= 0`, or `clip.id` is already registered.
-     */
-    AnimationPlayer.prototype.addClip = function (clip) {
-        if (this._clips[clip.id]) {
-            throw new Error("Animation clip '".concat(clip.id, "' is already registered."));
-        }
-        if (!clip.frames.length) {
-            throw new Error("Animation clip '".concat(clip.id, "' must contain at least one frame."));
-        }
-        if (clip.fps <= 0) {
-            throw new Error("Animation clip '".concat(clip.id, "' fps must be greater than 0."));
-        }
-        this._clips[clip.id] = __assign({ loop: true }, clip);
-    };
-    /**
-     * Starts playing a registered clip.
-     * @param id - Clip identifier.
-     * @param restart - If true, resets to frame `0` even if `id` is already active.
-     * @throws Error if `id` is not registered.
-     */
-    AnimationPlayer.prototype.play = function (id, restart) {
-        if (restart === void 0) { restart = false; }
-        if (!this._clips[id]) {
-            throw new Error("Animation clip '".concat(id, "' does not exist."));
-        }
-        if (this._currentClipId !== id || restart) {
-            this._currentClipId = id;
-            this._frameIndex = 0;
-            this._elapsed = 0;
-        }
-        this._isPlaying = true;
-    };
-    /** Pauses playback while preserving the current clip and frame index. */
-    AnimationPlayer.prototype.stop = function () {
-        this._isPlaying = false;
-    };
-    Object.defineProperty(AnimationPlayer.prototype, "CurrentClipId", {
-        /** Currently active clip ID, or `null` if none has been played. */
-        get: function () {
-            return this._currentClipId;
-        },
-        enumerable: false,
-        configurable: true
-    });
-    Object.defineProperty(AnimationPlayer.prototype, "FrameIndex", {
-        /** Zero-based index of the active frame within the current clip. */
-        get: function () {
-            return this._frameIndex;
-        },
-        enumerable: false,
-        configurable: true
-    });
-    Object.defineProperty(AnimationPlayer.prototype, "CurrentFrame", {
-        /** Sprite ID of the active frame, or `null` if no clip is active. */
-        get: function () {
-            var _a;
-            if (!this._currentClipId) {
-                return null;
-            }
-            return (_a = this._clips[this._currentClipId].frames[this._frameIndex]) !== null && _a !== void 0 ? _a : null;
-        },
-        enumerable: false,
-        configurable: true
-    });
-    Object.defineProperty(AnimationPlayer.prototype, "IsPlaying", {
-        /** True while the player is actively advancing frames. */
-        get: function () {
-            return this._isPlaying;
-        },
-        enumerable: false,
-        configurable: true
-    });
-    /**
-     * Advances animation timing by `timeDelta` seconds.
-     * @param timeDelta - Simulation step duration in seconds.
-     */
-    AnimationPlayer.prototype.update = function (timeDelta) {
-        var _a;
-        if (!this._isPlaying || !this._currentClipId || timeDelta <= 0) {
-            return;
-        }
-        var clip = this._clips[this._currentClipId];
-        var frameDuration = 1 / clip.fps;
-        this._elapsed += timeDelta;
-        while (this._elapsed >= frameDuration) {
-            this._elapsed -= frameDuration;
-            if (this._frameIndex + 1 < clip.frames.length) {
-                this._frameIndex += 1;
-            }
-            else if (clip.loop !== false) {
-                this._frameIndex = 0;
-            }
-            else {
-                this._isPlaying = false;
-                this._elapsed = 0;
-                (_a = this.onComplete) === null || _a === void 0 ? void 0 : _a.call(this, clip.id);
-                break;
-            }
-        }
-    };
-    return AnimationPlayer;
-}());
-/** Multi-property keyframe and event timeline for cutscenes and coordinated animations. */
-var AnimationTimeline = /** @class */ (function () {
-    function AnimationTimeline(duration, loop) {
-        if (loop === void 0) { loop = false; }
-        this._tracks = [];
-        this._cues = [];
-        this._firedCues = new Set();
-        this._elapsed = 0;
-        this._isPlaying = false;
-        this._duration = Math.max(0.0001, duration);
-        this._loop = loop;
-    }
-    Object.defineProperty(AnimationTimeline.prototype, "Elapsed", {
-        get: function () {
-            return this._elapsed;
-        },
-        enumerable: false,
-        configurable: true
-    });
-    Object.defineProperty(AnimationTimeline.prototype, "IsPlaying", {
-        get: function () {
-            return this._isPlaying;
-        },
-        enumerable: false,
-        configurable: true
-    });
-    AnimationTimeline.prototype.addTrack = function (track) {
-        var sorted = __spreadArray([], track.keyframes, true).sort(function (a, b) { return a.time - b.time; });
-        this._tracks.push(__assign(__assign({}, track), { keyframes: sorted }));
-    };
-    AnimationTimeline.prototype.addCue = function (time, callback) {
-        this._cues.push({ time: time, callback: callback });
-    };
-    AnimationTimeline.prototype.play = function (restart) {
-        if (restart === void 0) { restart = true; }
-        if (restart) {
-            this._elapsed = 0;
-            this._firedCues.clear();
-        }
-        this._isPlaying = true;
-    };
-    AnimationTimeline.prototype.stop = function () {
-        this._isPlaying = false;
-    };
-    AnimationTimeline.prototype.update = function (dt) {
-        var _a;
-        if (!this._isPlaying || dt <= 0)
-            return;
-        var prev = this._elapsed;
-        this._elapsed = Math.min(this._duration, this._elapsed + dt);
-        for (var i = 0; i < this._tracks.length; i += 1) {
-            var tr = this._tracks[i];
-            if (tr.keyframes.length === 0)
-                continue;
-            tr.target[tr.property] = this.sampleTrack(tr.keyframes, this._elapsed);
-        }
-        for (var i = 0; i < this._cues.length; i += 1) {
-            var cue = this._cues[i];
-            if (!this._firedCues.has(i) && cue.time >= prev && cue.time <= this._elapsed) {
-                this._firedCues.add(i);
-                cue.callback();
-            }
-        }
-        if (this._elapsed >= this._duration) {
-            if (this._loop) {
-                this._elapsed = 0;
-                this._firedCues.clear();
-            }
-            else {
-                this._isPlaying = false;
-                (_a = this.onComplete) === null || _a === void 0 ? void 0 : _a.call(this);
-            }
-        }
-    };
-    AnimationTimeline.prototype.sampleTrack = function (kfs, t) {
-        if (t <= kfs[0].time)
-            return kfs[0].value;
-        var last = kfs[kfs.length - 1];
-        if (t >= last.time)
-            return last.value;
-        for (var i = 0; i < kfs.length - 1; i += 1) {
-            var a = kfs[i];
-            var b = kfs[i + 1];
-            if (t >= a.time && t <= b.time) {
-                var span = Math.max(1e-6, b.time - a.time);
-                var u = (t - a.time) / span;
-                return a.value + (b.value - a.value) * u;
-            }
-        }
-        return last.value;
-    };
-    return AnimationTimeline;
 }());
 
 /** Grid-based 2D/isometric tilemap with chunked offscreen caching. */
@@ -6635,7 +9491,7 @@ var TileMap = /** @class */ (function () {
      * @param config - Grid dimensions, tile pixel size, orientation, and tile palette.
      */
     function TileMap(config) {
-        var _a, _b, _c;
+        var _a, _b, _c, _d, _e, _f, _g;
         this._layers = new Map();
         this._dirtyChunks = new Set();
         this._chunkCache = new Map();
@@ -6647,6 +9503,7 @@ var TileMap = /** @class */ (function () {
             orientation: (_a = config.orientation) !== null && _a !== void 0 ? _a : 'orthogonal',
             chunkSize: Math.max(1, (_b = config.chunkSize) !== null && _b !== void 0 ? _b : 16),
             tilePalette: __assign({}, ((_c = config.tilePalette) !== null && _c !== void 0 ? _c : {})),
+            origin: { x: (_e = (_d = config.origin) === null || _d === void 0 ? void 0 : _d.x) !== null && _e !== void 0 ? _e : 0, y: (_g = (_f = config.origin) === null || _f === void 0 ? void 0 : _f.y) !== null && _g !== void 0 ? _g : 0 },
         };
     }
     Object.defineProperty(TileMap.prototype, "Config", {
@@ -6712,14 +9569,15 @@ var TileMap = /** @class */ (function () {
      */
     TileMap.prototype.tileToWorld = function (col, row) {
         if (this._config.orientation === 'isometric') {
-            return worldToIso(col, row, 0, {
+            var projected = worldToIso(col, row, 0, {
                 tileWidth: this._config.tileWidth,
                 tileHeight: this._config.tileHeight,
             });
+            return { x: projected.x + this._config.origin.x, y: projected.y + this._config.origin.y };
         }
         return {
-            x: col * this._config.tileWidth,
-            y: row * this._config.tileHeight,
+            x: this._config.origin.x + col * this._config.tileWidth,
+            y: this._config.origin.y + row * this._config.tileHeight,
         };
     };
     /**
@@ -6727,15 +9585,15 @@ var TileMap = /** @class */ (function () {
      */
     TileMap.prototype.worldToTile = function (worldX, worldY) {
         if (this._config.orientation === 'isometric') {
-            var w = isoToWorld(worldX, worldY, {
+            var w = isoToWorld(worldX - this._config.origin.x, worldY - this._config.origin.y, {
                 tileWidth: this._config.tileWidth,
                 tileHeight: this._config.tileHeight,
             });
             return { x: Math.floor(w.x), y: Math.floor(w.y) };
         }
         return {
-            x: Math.floor(worldX / this._config.tileWidth),
-            y: Math.floor(worldY / this._config.tileHeight),
+            x: Math.floor((worldX - this._config.origin.x) / this._config.tileWidth),
+            y: Math.floor((worldY - this._config.origin.y) / this._config.tileHeight),
         };
     };
     /** Invalidates all cached offscreen chunks so they rebuild on next `draw`. */
@@ -6760,7 +9618,7 @@ var TileMap = /** @class */ (function () {
             }
             var prevAlpha = ctx.globalAlpha;
             ctx.globalAlpha = (_a = layer.alpha) !== null && _a !== void 0 ? _a : 1;
-            if (this._config.orientation === 'orthogonal' && typeof document !== 'undefined') {
+            if (!viewport.NativeSurface && this._config.orientation === 'orthogonal' && typeof document !== 'undefined') {
                 this.drawOrthogonalChunked(ctx, layer, sprites, camera);
             }
             else {
@@ -6823,8 +9681,8 @@ var TileMap = /** @class */ (function () {
         var chunkPixelH = cs * this._config.tileHeight;
         for (var cy = 0; cy < chunksY; cy += 1) {
             for (var cx = 0; cx < chunksX; cx += 1) {
-                var worldX = cx * chunkPixelW;
-                var worldY = cy * chunkPixelH;
+                var worldX = this._config.origin.x + cx * chunkPixelW;
+                var worldY = this._config.origin.y + cy * chunkPixelH;
                 if (camera &&
                     !camera.isVisible({ x: worldX, y: worldY, width: chunkPixelW, height: chunkPixelH })) {
                     continue;
@@ -6966,5 +9824,1641 @@ var TileMap = /** @class */ (function () {
     return TileMap;
 }());
 
-export { AnimationPlayer, AnimationTimeline, AssetManifestLoader, Blackboard, Camera2D, CollisionBox, CollisionSets, CollisionSystem, DialogRunner, Easing, Game, GameElement, GameElementManager, GameFontManager, GameLog, GameLogLevels, GameMouseButtons, GameViewport, GridPathfinder, InputManager, KinematicBody, Lighting2D, LocalizationManager, ObjectPool, ParallaxLayer, ParticleEmitter, PrefabRegistry, SCENE_SCHEMA_VERSION, SaveManager, Scene, SceneManager, SceneSerializer, Signal, SoundChannel, SoundMixer, SpatialHash, SpriteManager, StateMachine, TileMap, TimerManager, TweenManager, UIButton, UICheckbox, UIDialogBox, UILabel, UIManager, UINode, UIPanel, UIProgressBar, UIScrollView, UISlider, UIStack, UITextInput, VersionChecker, WebGL2Renderer, appendCacheBust, boxesOverlap, drawNineSlice, generateConfig, isoToWorld, parseCssColorRgba, worldToIso };
+/** A scene-owned map with tile drawing and explicit solid-tile walkability. */
+var ManagedTileMap = /** @class */ (function () {
+    function ManagedTileMap(data) {
+        var _a, _b;
+        this.definitions = new Map();
+        if (![1, 2].includes(data.schemaVersion) || !Number.isInteger(data.columns) || data.columns <= 0 || !Number.isInteger(data.rows) || data.rows <= 0 || !Number.isFinite((_a = data.origin) === null || _a === void 0 ? void 0 : _a.x) || !Number.isFinite((_b = data.origin) === null || _b === void 0 ? void 0 : _b.y)) {
+            throw new Error("Invalid managed map '".concat(data.id, "'."));
+        }
+        if (data.schemaVersion === 2)
+            validateElevatedGridGeometry(data);
+        this.Id = data.id;
+        this.elevated = data.schemaVersion === 2 ? __assign(__assign({}, data), { elevationSteps: __spreadArray([], data.elevationSteps, true) }) : null;
+        this.layers = data.layers.map(function (layer) { return (__assign(__assign({}, layer), { data: __spreadArray([], layer.data, true) })); });
+        var tilePalette = Object.create(null);
+        for (var _i = 0, _c = data.palette; _i < _c.length; _i++) {
+            var tile = _c[_i];
+            if (this.definitions.has(tile.id))
+                throw new Error("Map '".concat(data.id, "' has duplicate tile '").concat(tile.id, "'."));
+            this.definitions.set(tile.id, __assign({}, tile));
+            tilePalette[tile.id] = tile.sprite;
+        }
+        this.TileMap = new TileMap({ columns: data.columns, rows: data.rows, tileWidth: data.tileWidth, tileHeight: data.tileHeight,
+            orientation: data.orientation, origin: data.origin, tilePalette: tilePalette });
+        for (var _d = 0, _e = this.layers; _d < _e.length; _d++) {
+            var layer = _e[_d];
+            this.TileMap.addLayer({ name: layer.id, data: layer.data, visible: layer.visible, alpha: layer.alpha });
+        }
+    }
+    ManagedTileMap.prototype.tileToWorld = function (col, row) { return this.elevated ? raisedTopVertex(this.elevated, col, row) : this.TileMap.tileToWorld(col, row); };
+    ManagedTileMap.prototype.worldToTile = function (x, y) {
+        var cell = this.elevated ? pickRaisedTopCell(this.elevated, x, y) : null;
+        return cell ? { x: cell.col, y: cell.row } : this.TileMap.worldToTile(x, y);
+    };
+    /** Raised top hit, or null outside every visible top. World pixels are expected. */
+    ManagedTileMap.prototype.pickTopCell = function (x, y) { return this.elevated ? pickRaisedTopCell(this.elevated, x, y) : null; };
+    /** Identifies visible top or exposed west/east face for editor inspection. */
+    ManagedTileMap.prototype.pickSurface = function (x, y) { return this.elevated ? pickRaisedSurface(this.elevated, x, y) : null; };
+    /** World-pixel pivot for an actor anchored to a grid cell. */
+    ManagedTileMap.prototype.groundAnchor = function (col, row) {
+        if (this.elevated)
+            return raisedGroundAnchor(this.elevated, col, row);
+        var top = this.TileMap.tileToWorld(col, row);
+        return { x: top.x + (this.TileMap.Config.orientation === 'orthogonal' ? this.TileMap.Config.tileWidth / 2 : 0), y: top.y + this.TileMap.Config.tileHeight / 2 };
+    };
+    Object.defineProperty(ManagedTileMap.prototype, "IsElevated", {
+        get: function () { return this.elevated !== null; },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(ManagedTileMap.prototype, "Columns", {
+        get: function () { return this.TileMap.Config.columns; },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(ManagedTileMap.prototype, "Rows", {
+        get: function () { return this.TileMap.Config.rows; },
+        enumerable: false,
+        configurable: true
+    });
+    ManagedTileMap.prototype.getTile = function (layerId, col, row) {
+        var tile = this.TileMap.getTile(layerId, col, row);
+        return typeof tile === 'string' ? tile : null;
+    };
+    ManagedTileMap.prototype.isWalkable = function (col, row) {
+        var _this = this;
+        if (!Number.isInteger(col) || !Number.isInteger(row) || col < 0 || row < 0 || col >= this.TileMap.Config.columns || row >= this.TileMap.Config.rows)
+            return false;
+        return !this.layers.some(function (layer) { var _a, _b; return layer.collisionEnabled && ((_b = _this.definitions.get((_a = _this.getTile(layer.id, col, row)) !== null && _a !== void 0 ? _a : '')) === null || _b === void 0 ? void 0 : _b.solid) === true; });
+    };
+    ManagedTileMap.prototype.draw = function (viewport, sprites, camera) {
+        if (!this.elevated) {
+            this.TileMap.draw(viewport, sprites, camera);
+            return;
+        }
+        for (var row = 0; row < this.Rows; row++)
+            for (var col = 0; col < this.Columns; col++)
+                this.drawGroundCell(col, row, viewport, sprites);
+        this.drawForeground(viewport, sprites);
+    };
+    /** Draws one raised ground cell; scene depth passes may interleave actors. */
+    ManagedTileMap.prototype.drawGroundCell = function (col, row, viewport, sprites) {
+        var _a;
+        if (!this.elevated)
+            return;
+        var top = raisedTopVertex(this.elevated, col, row);
+        var ctx = viewport.Canvas2DContext;
+        var _b = this.elevated, width = _b.tileWidth, height = _b.tileHeight, orientation = _b.orientation;
+        var x = top.x - (orientation === 'isometric' ? width / 2 : 0);
+        this.drawFaces(col, row, viewport, sprites);
+        for (var _i = 0, _c = this.layers; _i < _c.length; _i++) {
+            var layer = _c[_i];
+            if (!layer.visible || layer.pass === 'foreground')
+                continue;
+            var tile = this.definitions.get((_a = layer.data[row * this.Columns + col]) !== null && _a !== void 0 ? _a : '');
+            if (!tile)
+                continue;
+            var alpha = ctx.globalAlpha;
+            ctx.globalAlpha *= layer.alpha;
+            this.drawSprite(tile.sprite, x, top.y, width, height, ctx, sprites);
+            ctx.globalAlpha = alpha;
+        }
+    };
+    ManagedTileMap.prototype.drawForeground = function (viewport, sprites) {
+        var _a;
+        if (!this.elevated)
+            return;
+        var ctx = viewport.Canvas2DContext;
+        for (var _i = 0, _b = this.layers; _i < _b.length; _i++) {
+            var layer = _b[_i];
+            if (!layer.visible || layer.pass !== 'foreground')
+                continue;
+            var alpha = ctx.globalAlpha;
+            ctx.globalAlpha *= layer.alpha;
+            for (var row = 0; row < this.Rows; row++)
+                for (var col = 0; col < this.Columns; col++) {
+                    var tile = this.definitions.get((_a = layer.data[row * this.Columns + col]) !== null && _a !== void 0 ? _a : '');
+                    if (!tile)
+                        continue;
+                    var top_1 = raisedTopVertex(this.elevated, col, row);
+                    this.drawSprite(tile.sprite, top_1.x - (this.elevated.orientation === 'isometric' ? this.elevated.tileWidth / 2 : 0), top_1.y, this.elevated.tileWidth, this.elevated.tileHeight, ctx, sprites);
+                }
+            ctx.globalAlpha = alpha;
+        }
+    };
+    ManagedTileMap.prototype.drawFaces = function (col, row, viewport, sprites) {
+        var grid = this.elevated;
+        if (!grid || grid.orientation !== 'isometric' || !grid.cliffFaceFrames)
+            return;
+        var top = raisedTopVertex(grid, col, row);
+        var height = grid.elevationSteps[row * grid.columns + col];
+        var ctx = viewport.Canvas2DContext;
+        for (var _i = 0, _a = [['west', col - 1, row], ['east', col, row + 1]]; _i < _a.length; _i++) {
+            var _b = _a[_i], side = _b[0], neighborCol = _b[1], neighborRow = _b[2];
+            var frame = grid.cliffFaceFrames[side];
+            if (!frame)
+                continue;
+            var neighbor = neighborCol < 0 || neighborRow >= grid.rows ? 0 : grid.elevationSteps[neighborRow * grid.columns + neighborCol];
+            var faceHeight = (height - neighbor) * grid.elevationStepPixels;
+            if (faceHeight <= 0)
+                continue;
+            var startX = side === 'west' ? top.x - grid.tileWidth / 2 : top.x;
+            var startY = side === 'west' ? top.y + grid.tileHeight / 2 : top.y + grid.tileHeight;
+            var endY = side === 'west' ? top.y + grid.tileHeight : top.y + grid.tileHeight / 2;
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(startX, startY);
+            ctx.lineTo(startX + grid.tileWidth / 2, endY);
+            ctx.lineTo(startX + grid.tileWidth / 2, endY + faceHeight);
+            ctx.lineTo(startX, startY + faceHeight);
+            ctx.closePath();
+            ctx.clip();
+            this.drawSprite(frame, startX, Math.min(startY, endY), grid.tileWidth / 2, grid.tileHeight / 2 + faceHeight, ctx, sprites);
+            ctx.restore();
+        }
+    };
+    ManagedTileMap.prototype.drawSprite = function (key, x, y, width, height, ctx, sprites) {
+        var _a, _b;
+        if (sprites.hasSprite(key)) {
+            var sprite = sprites.getSprite(key);
+            var image_1 = sprites.getSource(sprite.source);
+            if (!image_1)
+                return;
+            var _c = sprite.spriteCoordinates, sx = _c.x, sy = _c.y, sw = _c.width, sh = _c.height;
+            ctx.drawImage(image_1, sx, sy, sw, sh, x + sprite.renderOffset.x, y + sprite.renderOffset.y, sw * ((_a = sprite.scale) !== null && _a !== void 0 ? _a : 1), sh * ((_b = sprite.scale) !== null && _b !== void 0 ? _b : 1));
+            return;
+        }
+        var image = sprites.getSource(key);
+        if (image)
+            ctx.drawImage(image, x, y, width, height);
+    };
+    /** Releases cached canvases; the map can rebuild them on its next draw. */
+    ManagedTileMap.prototype.dispose = function () { this.TileMap.invalidateAllChunks(); };
+    return ManagedTileMap;
+}());
+
+var modalHosts = new WeakMap();
+function setHostModal(host, root, active) {
+    var state = modalHosts.get(host);
+    if (!state) {
+        state = { roots: [], original: new Map() };
+        modalHosts.set(host, state);
+    }
+    if (active)
+        state.roots.push(root);
+    else
+        state.roots = state.roots.filter(function (value) { return value !== root; });
+    for (var _i = 0, _a = Array.from(host.children); _i < _a.length; _i++) {
+        var child = _a[_i];
+        if (!state.original.has(child))
+            state.original.set(child, child.inert);
+        child.inert = state.roots.length ? child !== state.roots[state.roots.length - 1] : state.original.get(child);
+    }
+    if (!state.roots.length)
+        modalHosts.delete(host);
+}
+/** Connects a mounted managed layout to native browser controls for assistive technology. */
+function mountManagedUIAccessibility(game, layout, mounted, host) {
+    var _a, _b;
+    var document = host.ownerDocument;
+    var root = document.createElement('section');
+    root.setAttribute('aria-label', layout.id);
+    if (layout.modal) {
+        root.setAttribute('role', 'dialog');
+        root.setAttribute('aria-modal', 'true');
+    }
+    var elements = new Map();
+    var previouslyFocused = document.activeElement instanceof ((_b = (_a = document.defaultView) === null || _a === void 0 ? void 0 : _a.HTMLElement) !== null && _b !== void 0 ? _b : HTMLElement) ? document.activeElement : null;
+    var childIds = new Set(layout.nodes.filter(function (item) { return item.type === 'scroll'; }).flatMap(function (item) { var _a; return (_a = item.children) !== null && _a !== void 0 ? _a : []; }));
+    var make = function (id) {
+        var _a;
+        var item = layout.nodes.find(function (value) { return value.id === id; });
+        var node = mounted.nodes.get(id);
+        var element;
+        if (node instanceof UIButton) {
+            var button = document.createElement('button');
+            button.type = 'button';
+            button.addEventListener('click', function () { var _a; if (node.enabled && node.visible)
+                (_a = node.onClick) === null || _a === void 0 ? void 0 : _a.call(node); });
+            element = button;
+        }
+        else if (node instanceof UICheckbox) {
+            var input_1 = document.createElement('input');
+            input_1.type = 'checkbox';
+            input_1.addEventListener('change', function () { if (node.enabled && node.visible && input_1.checked !== node.checked)
+                node.onClick(); });
+            element = input_1;
+        }
+        else if (node instanceof UISlider) {
+            var input_2 = document.createElement('input');
+            input_2.type = 'range';
+            input_2.addEventListener('input', function () { if (node.enabled && node.visible)
+                node.Value = Number(input_2.value); });
+            element = input_2;
+        }
+        else if (node instanceof UITextInput) {
+            var input_3 = document.createElement('input');
+            input_3.type = 'text';
+            input_3.addEventListener('input', function () { var _a; if (node.enabled && node.visible && node.value !== input_3.value) {
+                node.value = input_3.value.slice(0, node.maxLength);
+                (_a = node.onChange) === null || _a === void 0 ? void 0 : _a.call(node, node.value);
+            } });
+            element = input_3;
+        }
+        else if (node instanceof UIProgressBar)
+            element = document.createElement('progress');
+        else if (node instanceof UIDialogBox) {
+            var dialog_1 = document.createElement('div');
+            dialog_1.setAttribute('role', 'group');
+            var text = document.createElement('p');
+            text.dataset.dialogText = 'true';
+            dialog_1.append(text);
+            var advance = document.createElement('button');
+            advance.type = 'button';
+            advance.textContent = 'Continue';
+            advance.addEventListener('click', function () { if (node.visible && node.enabled)
+                node.skipOrAdvance(); });
+            dialog_1.append(advance);
+            node.choices.forEach(function (choice, index) { var button = document.createElement('button'); button.type = 'button'; button.textContent = choice.label; button.addEventListener('click', function () { if (node.visible && node.enabled)
+                node.selectChoice(index); }); dialog_1.append(button); });
+            element = dialog_1;
+        }
+        else if (node instanceof UILabel)
+            element = document.createElement('p');
+        else {
+            element = document.createElement('div');
+            if (node instanceof UIScrollView) {
+                element.setAttribute('role', 'region');
+                element.tabIndex = 0;
+                for (var _i = 0, _b = (_a = item.children) !== null && _a !== void 0 ? _a : []; _i < _b.length; _i++) {
+                    var child = _b[_i];
+                    element.append(make(child));
+                }
+            }
+        }
+        elements.set(id, element);
+        element.dataset.maverickNode = id;
+        if (item.focusOrder !== undefined && (node instanceof UIButton || node instanceof UICheckbox || node instanceof UISlider || node instanceof UITextInput || node instanceof UIScrollView))
+            element.tabIndex = item.focusOrder + 1;
+        element.addEventListener('focus', function () { return game.UI.setFocus(node); });
+        return element;
+    };
+    for (var _i = 0, _c = layout.nodes; _i < _c.length; _i++) {
+        var item = _c[_i];
+        if (!childIds.has(item.id))
+            root.append(make(item.id));
+    }
+    host.append(root);
+    if (layout.modal)
+        setHostModal(host, root, true);
+    else if (modalHosts.has(host)) {
+        modalHosts.get(host).original.set(root, root.inert);
+        root.inert = true;
+    }
+    var trapFocus = function (event) {
+        if (!layout.modal || event.key !== 'Tab')
+            return;
+        var candidates = Array.from(root.querySelectorAll('button:not([disabled]),input:not([disabled]),[tabindex]')).filter(function (element) { return element.tabIndex >= 0 && !element.hidden && !element.closest('[hidden]'); });
+        candidates.sort(function (a, b) { return (a.tabIndex > 0 ? a.tabIndex : Number.MAX_SAFE_INTEGER) - (b.tabIndex > 0 ? b.tabIndex : Number.MAX_SAFE_INTEGER); });
+        if (!candidates.length) {
+            event.preventDefault();
+            return;
+        }
+        var index = candidates.indexOf(document.activeElement);
+        var next = index < 0 ? (event.shiftKey ? candidates.length - 1 : 0) : (index + (event.shiftKey ? -1 : 1) + candidates.length) % candidates.length;
+        event.preventDefault();
+        candidates[next].focus();
+    };
+    root.addEventListener('keydown', trapFocus);
+    var disposed = false;
+    var sync = function () {
+        if (disposed)
+            return;
+        var _loop_1 = function (item) {
+            var node = mounted.nodes.get(item.id), element = elements.get(item.id);
+            element.hidden = !node.visible;
+            var name_1 = node.ariaLabel || (node instanceof UIButton || node instanceof UICheckbox ? node.label : node instanceof UILabel ? node.text : '') || item.text || item.id;
+            element.setAttribute('aria-label', name_1);
+            if (node instanceof UIButton || node instanceof UICheckbox || node instanceof UISlider || node instanceof UITextInput)
+                element.disabled = !node.enabled;
+            if (node instanceof UIButton)
+                element.textContent = node.label;
+            else if (node instanceof UILabel)
+                element.textContent = node.text;
+            else if (node instanceof UICheckbox)
+                element.checked = node.checked;
+            else if (node instanceof UISlider) {
+                var input = element;
+                input.min = String(node.min);
+                input.max = String(node.max);
+                input.step = node.step ? String(node.step) : 'any';
+                input.value = String(node.Value);
+            }
+            else if (node instanceof UITextInput) {
+                var input = element;
+                input.maxLength = node.maxLength;
+                input.placeholder = node.placeholder;
+                if (input.value !== node.value)
+                    input.value = node.value;
+            }
+            else if (node instanceof UIProgressBar) {
+                var progress = element;
+                progress.max = 1;
+                progress.value = node.Value;
+            }
+            else if (node instanceof UIDialogBox) {
+                var text = element.querySelector('[data-dialog-text]');
+                if (text)
+                    text.textContent = [node.speaker, node.VisibleText].filter(Boolean).join(': ');
+                var buttons = element.querySelectorAll('button');
+                var _loop_2 = function () {
+                    var index = buttons.length - 1, button = document.createElement('button');
+                    button.type = 'button';
+                    button.addEventListener('click', function () { if (node.visible && node.enabled)
+                        node.selectChoice(index); });
+                    element.append(button);
+                    buttons = element.querySelectorAll('button');
+                };
+                while (buttons.length < node.choices.length + 1) {
+                    _loop_2();
+                }
+                buttons.forEach(function (button, index) { button.disabled = !node.enabled || (index > 0 && node.IsTyping); if (index === 0)
+                    button.hidden = !node.IsTyping && node.choices.length > 0;
+                else {
+                    button.hidden = index > node.choices.length;
+                    if (node.choices[index - 1])
+                        button.textContent = node.choices[index - 1].label;
+                } });
+            }
+        };
+        for (var _i = 0, _a = layout.nodes; _i < _a.length; _i++) {
+            var item = _a[_i];
+            _loop_1(item);
+        }
+        if (root.contains(document.activeElement)) {
+            var focused = layout.nodes.find(function (item) { var _a; return (_a = mounted.nodes.get(item.id)) === null || _a === void 0 ? void 0 : _a.isFocused; });
+            var element = focused && elements.get(focused.id);
+            if (element && element !== document.activeElement && element.tabIndex >= 0 && !element.hidden)
+                element.focus();
+        }
+    };
+    var dispose = function () { if (!disposed) {
+        disposed = true;
+        root.removeEventListener('keydown', trapFocus);
+        root.remove();
+        if (layout.modal)
+            setHostModal(host, root, false);
+        if (layout.modal && (previouslyFocused === null || previouslyFocused === void 0 ? void 0 : previouslyFocused.isConnected) && !previouslyFocused.closest('[inert]'))
+            previouslyFocused.focus();
+    } };
+    try {
+        sync();
+    }
+    catch (error) {
+        dispose();
+        throw error;
+    }
+    return { sync: sync, dispose: dispose };
+}
+
+var idPattern = /^[a-z][a-z0-9-]*$/;
+var keyPattern = /^[a-z][a-z0-9.-]*$/;
+var widgetTypes = new Set(['panel', 'label', 'button', 'progress', 'slider', 'checkbox', 'text-input', 'scroll', 'dialog']);
+var interactive = new Set(['button', 'slider', 'checkbox', 'text-input', 'scroll', 'dialog']);
+/** Validates a versioned layout without executing authored strings. */
+function validateManagedUILayout(value) {
+    var _a, _b;
+    var data = value;
+    if (!data || data.schemaVersion !== 1 || !idPattern.test(data.id) || !Array.isArray(data.nodes) || !data.nodes.length) {
+        throw new Error('Managed UI layout requires schema v1, a lowercase ID and at least one node.');
+    }
+    if (data.referenceSize !== undefined && (!data.referenceSize || ![data.referenceSize.width, data.referenceSize.height].every(Number.isFinite) || data.referenceSize.width <= 0 || data.referenceSize.height <= 0))
+        throw new Error("ui:".concat(data.id, ": invalid referenceSize"));
+    if (data.modal !== undefined && typeof data.modal !== 'boolean')
+        throw new Error("ui:".concat(data.id, ": invalid modal flag"));
+    var ids = new Set();
+    for (var _i = 0, _c = data.nodes; _i < _c.length; _i++) {
+        var node = _c[_i];
+        var label = "ui:".concat(data.id, ":").concat(String(node === null || node === void 0 ? void 0 : node.id));
+        if (!node || !idPattern.test(node.id) || ids.has(node.id) || !widgetTypes.has(node.type))
+            throw new Error("".concat(label, ": invalid or duplicate widget ID/type"));
+        ids.add(node.id);
+        var rect = node.bounds;
+        if (!rect || ![rect.x, rect.y, rect.width, rect.height].every(Number.isFinite) || rect.width <= 0 || rect.height <= 0)
+            throw new Error("".concat(label, ": invalid bounds"));
+        if (node.anchors !== undefined) {
+            var anchors = node.anchors;
+            if (!data.referenceSize || !anchors || typeof anchors !== 'object' || Array.isArray(anchors) || Object.keys(anchors).some(function (key) { return !['horizontal', 'vertical'].includes(key); }) ||
+                (anchors.horizontal !== undefined && !['left', 'center', 'right', 'stretch'].includes(anchors.horizontal)) ||
+                (anchors.vertical !== undefined && !['top', 'center', 'bottom', 'stretch'].includes(anchors.vertical)))
+                throw new Error("".concat(label, ": invalid anchors or missing referenceSize"));
+        }
+        if (node.zIndex !== undefined && !Number.isFinite(node.zIndex))
+            throw new Error("".concat(label, ": invalid zIndex"));
+        if (node.focusOrder !== undefined && (!interactive.has(node.type) || !Number.isSafeInteger(node.focusOrder) || node.focusOrder < 0))
+            throw new Error("".concat(label, ": focusOrder requires an interactive widget and a nonnegative integer"));
+        if (node.visible !== undefined && typeof node.visible !== 'boolean')
+            throw new Error("".concat(label, ": invalid visible flag"));
+        if (node.enabled !== undefined && typeof node.enabled !== 'boolean')
+            throw new Error("".concat(label, ": invalid enabled flag"));
+        if (node.ariaLabel !== undefined && typeof node.ariaLabel !== 'string')
+            throw new Error("".concat(label, ": invalid accessibility label"));
+        if (node.text !== undefined && typeof node.text !== 'string')
+            throw new Error("".concat(label, ": invalid text"));
+        if (node.variableBinding !== undefined && (node.type !== 'label' || typeof node.variableBinding !== 'string' || !/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(node.variableBinding) || node.text === undefined))
+            throw new Error("".concat(label, ": variableBinding needs a label text prefix and behavior.variable ID"));
+        if (node.textKey !== undefined && (typeof node.textKey !== 'string' || !keyPattern.test(node.textKey)))
+            throw new Error("".concat(label, ": invalid localization key"));
+        if (node.text !== undefined && node.textKey !== undefined)
+            throw new Error("".concat(label, ": use text or textKey, not both"));
+        if (node.fontId !== undefined && (typeof node.fontId !== 'string' || !idPattern.test(node.fontId) || !['label', 'button', 'dialog'].includes(node.type)))
+            throw new Error("".concat(label, ": invalid font ID"));
+        if (node.color !== undefined && (typeof node.color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(node.color) || !['panel', 'progress'].includes(node.type)))
+            throw new Error("".concat(label, ": invalid color"));
+        if (['button', 'slider', 'checkbox', 'text-input'].includes(node.type) && (typeof node.command !== 'string' || !idPattern.test(node.command)))
+            throw new Error("".concat(label, ": interactive widget requires a command ID"));
+        if (!['button', 'slider', 'checkbox', 'text-input', 'dialog'].includes(node.type) && node.command !== undefined)
+            throw new Error("".concat(label, ": command is not supported on ").concat(node.type));
+        if (node.type === 'dialog' && node.command !== undefined && (typeof node.command !== 'string' || !idPattern.test(node.command)))
+            throw new Error("".concat(label, ": invalid dialog advance command"));
+        if (['label', 'button', 'dialog'].includes(node.type) && node.text === undefined && node.textKey === undefined)
+            throw new Error("".concat(label, ": text or textKey is required"));
+        if (node.type === 'slider' && ((node.min !== undefined && !Number.isFinite(node.min)) || (node.max !== undefined && !Number.isFinite(node.max)) || (node.step !== undefined && (!Number.isFinite(node.step) || node.step < 0)) || (node.value !== undefined && (typeof node.value !== 'number' || !Number.isFinite(node.value))) || ((_a = node.min) !== null && _a !== void 0 ? _a : 0) >= ((_b = node.max) !== null && _b !== void 0 ? _b : 1)))
+            throw new Error("".concat(label, ": invalid slider range"));
+        if (node.type === 'progress' && (node.value !== undefined && (typeof node.value !== 'number' || !Number.isFinite(node.value) || node.value < 0 || node.value > 1)))
+            throw new Error("".concat(label, ": progress value must be 0..1"));
+        if (node.type === 'checkbox' && node.checked !== undefined && typeof node.checked !== 'boolean')
+            throw new Error("".concat(label, ": invalid checked flag"));
+        if (node.type === 'text-input' && ((node.value !== undefined && typeof node.value !== 'string') || (node.placeholder !== undefined && typeof node.placeholder !== 'string') || (node.maxLength !== undefined && (!Number.isInteger(node.maxLength) || node.maxLength < 1 || node.maxLength > 1024))))
+            throw new Error("".concat(label, ": invalid text input"));
+        if (node.type === 'scroll' && (!Array.isArray(node.children) || node.children.length === 0 || node.children.some(function (id) { return typeof id !== 'string' || !idPattern.test(id); }) || !Number.isFinite(node.contentHeight) || node.contentHeight < rect.height))
+            throw new Error("".concat(label, ": scroll needs child IDs and contentHeight at least its height"));
+        if (node.type !== 'scroll' && (node.children !== undefined || node.contentHeight !== undefined))
+            throw new Error("".concat(label, ": scroll fields require a scroll widget"));
+        if (node.type === 'dialog' && ((node.speaker !== undefined && typeof node.speaker !== 'string') || (node.charsPerSecond !== undefined && (!Number.isFinite(node.charsPerSecond) || node.charsPerSecond <= 0)) || !Array.isArray(node.choices) || node.choices.length > 6 || node.choices.some(function (choice) { return !choice || typeof choice.label !== 'string' || !choice.label.trim() || typeof choice.command !== 'string' || !idPattern.test(choice.command); }) || (!node.choices.length && !node.command)))
+            throw new Error("".concat(label, ": dialog needs valid choices or an advance command"));
+        if (node.type !== 'dialog' && (node.speaker !== undefined || node.charsPerSecond !== undefined || node.choices !== undefined))
+            throw new Error("".concat(label, ": dialog fields require a dialog widget"));
+        if (node.nineSlice !== undefined && (node.type !== 'panel' || !node.nineSlice || typeof node.nineSlice.frame !== 'string' || !/^[a-z][a-z0-9-]*\/[a-z][a-z0-9-]*$/.test(node.nineSlice.frame) || !Number.isSafeInteger(node.nineSlice.border) || node.nineSlice.border < 1))
+            throw new Error("".concat(label, ": invalid nine-slice frame or border"));
+    }
+    var childOwners = new Set();
+    for (var _d = 0, _e = data.nodes; _d < _e.length; _d++) {
+        var node = _e[_d];
+        if (node.type === 'scroll') {
+            var _loop_1 = function (id) {
+                var child = data.nodes.find(function (candidate) { return candidate.id === id; });
+                if (!child || child.type === 'scroll' || id === node.id || childOwners.has(id))
+                    throw new Error("ui:".concat(data.id, ":").concat(node.id, ": invalid or multiply owned scroll child ").concat(id));
+                childOwners.add(id);
+            };
+            for (var _f = 0, _g = node.children; _f < _g.length; _f++) {
+                var id = _g[_f];
+                _loop_1(id);
+            }
+        }
+    }
+    return data;
+}
+function resolveValidatedBounds(layout, target) {
+    var _a, _b;
+    if (!target || ![target.width, target.height].every(Number.isFinite) || target.width <= 0 || target.height <= 0)
+        throw new Error("ui:".concat(layout.id, ": invalid target viewport"));
+    var result = new Map();
+    for (var _i = 0, _c = layout.nodes; _i < _c.length; _i++) {
+        var item = _c[_i];
+        var bounds = __assign({}, item.bounds);
+        if (item.anchors) {
+            var dx = target.width - layout.referenceSize.width;
+            var dy = target.height - layout.referenceSize.height;
+            var horizontal = (_a = item.anchors.horizontal) !== null && _a !== void 0 ? _a : 'left';
+            var vertical = (_b = item.anchors.vertical) !== null && _b !== void 0 ? _b : 'top';
+            if (horizontal === 'center')
+                bounds.x += dx / 2;
+            if (horizontal === 'right')
+                bounds.x += dx;
+            if (horizontal === 'stretch')
+                bounds.width += dx;
+            if (vertical === 'center')
+                bounds.y += dy / 2;
+            if (vertical === 'bottom')
+                bounds.y += dy;
+            if (vertical === 'stretch')
+                bounds.height += dy;
+            if (![bounds.x, bounds.y, bounds.width, bounds.height].every(Number.isFinite) || bounds.width <= 0 || bounds.height <= 0)
+                throw new Error("ui:".concat(layout.id, ":").concat(item.id, ": anchors resolve to invalid or nonpositive bounds"));
+        }
+        result.set(item.id, bounds);
+    }
+    return result;
+}
+/** Resolves a layout's logical bounds for a target viewport without changing source data. */
+function resolveManagedUIBounds(source, target) {
+    return resolveValidatedBounds(validateManagedUILayout(source), target);
+}
+/** Mounts one layout into game.UI and returns an identity-safe disposal handle. */
+function mountManagedUI(game, source, bindings) {
+    var _a, _b, _c, _d;
+    var layout = validateManagedUILayout(source);
+    var bounds = resolveValidatedBounds(layout, { width: (_a = game.Viewport.Config.width) !== null && _a !== void 0 ? _a : 360, height: (_b = game.Viewport.Config.height) !== null && _b !== void 0 ? _b : 270 });
+    if (!bindings || !bindings.commands || typeof bindings.commands !== 'object')
+        throw new Error("ui:".concat(layout.id, ": command bindings are required"));
+    var nodes = new Map();
+    for (var _i = 0, _e = layout.nodes; _i < _e.length; _i++) {
+        var item = _e[_i];
+        var label = "ui:".concat(layout.id, ":").concat(item.id);
+        var id = "".concat(layout.id, "/").concat(item.id);
+        if (game.UI.has(id))
+            throw new Error("".concat(label, ": widget ID already registered"));
+        if (item.command && typeof bindings.commands[item.command] !== 'function')
+            throw new Error("".concat(label, ": missing command ").concat(item.command));
+        for (var _f = 0, _g = (_c = item.choices) !== null && _c !== void 0 ? _c : []; _f < _g.length; _f++) {
+            var choice = _g[_f];
+            if (typeof bindings.commands[choice.command] !== 'function')
+                throw new Error("".concat(label, ": missing choice command ").concat(choice.command));
+        }
+        if (item.textKey && typeof bindings.resolveText !== 'function')
+            throw new Error("".concat(label, ": missing text resolver for ").concat(item.textKey));
+        if (item.fontId && !game.Fonts.has(item.fontId))
+            throw new Error("".concat(label, ": unknown font ").concat(item.fontId));
+        if (item.nineSlice) {
+            if (!game.Sprites.hasSprite(item.nineSlice.frame))
+                throw new Error("".concat(label, ": unknown nine-slice frame ").concat(item.nineSlice.frame));
+            var frame = game.Sprites.getSprite(item.nineSlice.frame).spriteCoordinates;
+            if (item.nineSlice.border * 2 >= Math.min(frame.width, frame.height))
+                throw new Error("".concat(label, ": nine-slice border exceeds frame center"));
+        }
+    }
+    var caption = function (item) { var _a; return item.textKey ? bindings.resolveText(item.textKey) : (_a = item.text) !== null && _a !== void 0 ? _a : ''; };
+    var _loop_2 = function (item) {
+        var id = "".concat(layout.id, "/").concat(item.id);
+        var base = { id: id, bounds: bounds.get(item.id), zIndex: item.zIndex, focusOrder: item.focusOrder, visible: item.visible, enabled: item.enabled, ariaLabel: item.ariaLabel };
+        var run = function (value) { return bindings.commands[item.command](value, item.id); };
+        var font = item.fontId ? game.Fonts.get(item.fontId) : undefined;
+        var node = void 0;
+        switch (item.type) {
+            case 'panel': {
+                if (!item.nineSlice)
+                    node = new UIPanel(__assign(__assign({}, base), { consumePointer: false, backgroundColor: item.color }));
+                else {
+                    var skin_1 = item.nineSlice;
+                    node = new /** @class */ (function (_super) {
+                        __extends(class_1, _super);
+                        function class_1() {
+                            return _super !== null && _super.apply(this, arguments) || this;
+                        }
+                        class_1.prototype.draw = function (viewport) {
+                            if (!this.visible)
+                                return;
+                            var frame = game.Sprites.getSprite(skin_1.frame);
+                            var image = game.Sprites.getSource(frame.source);
+                            if (!image) {
+                                _super.prototype.draw.call(this, viewport);
+                                return;
+                            }
+                            drawNineSlice(viewport.Canvas2DContext, { image: image, border: skin_1.border, source: frame.spriteCoordinates }, this.bounds);
+                        };
+                        return class_1;
+                    }(UIPanel))(__assign(__assign({}, base), { consumePointer: false, backgroundColor: item.color }));
+                }
+                break;
+            }
+            case 'label':
+                node = new UILabel(__assign(__assign({}, base), { text: caption(item), font: font }));
+                break;
+            case 'button':
+                node = new UIButton(__assign(__assign({}, base), { label: caption(item), font: font, onClick: function () { return run(undefined); } }));
+                break;
+            case 'progress':
+                node = new UIProgressBar(__assign(__assign({}, base), { value: item.value, fillColor: item.color }));
+                break;
+            case 'slider':
+                node = new UISlider(__assign(__assign({}, base), { min: item.min, max: item.max, step: item.step, value: item.value, onChange: run }));
+                break;
+            case 'checkbox':
+                node = new UICheckbox(__assign(__assign({}, base), { label: caption(item), checked: item.checked, onChange: run }));
+                break;
+            case 'text-input':
+                node = new UITextInput(__assign(__assign({}, base), { value: item.value, placeholder: item.placeholder, maxLength: item.maxLength, onChange: run }));
+                break;
+            case 'scroll':
+                node = new UIScrollView(__assign(__assign({}, base), { consumePointer: true, contentHeight: item.contentHeight }));
+                break;
+            case 'dialog': {
+                var dialog = new UIDialogBox(__assign(__assign({}, base), { charsPerSecond: item.charsPerSecond, font: font, onAdvance: item.command ? function () { return run(undefined); } : undefined }));
+                dialog.show(caption(item), (_d = item.speaker) !== null && _d !== void 0 ? _d : '', item.choices.map(function (choice) { return ({ label: choice.label,
+                    onSelect: function () { return bindings.commands[choice.command](undefined, item.id); } }); }));
+                node = dialog;
+                break;
+            }
+        }
+        nodes.set(item.id, node);
+    };
+    for (var _h = 0, _j = layout.nodes; _h < _j.length; _h++) {
+        var item = _j[_h];
+        _loop_2(item);
+    }
+    var childIds = new Set(layout.nodes.filter(function (item) { return item.type === 'scroll'; }).flatMap(function (item) { var _a; return (_a = item.children) !== null && _a !== void 0 ? _a : []; }));
+    var _loop_3 = function (item) {
+        if (item.type === 'scroll') {
+            var scroll_1 = nodes.get(item.id);
+            var children_2 = item.children.map(function (id) { return nodes.get(id); });
+            for (var _u = 0, children_1 = children_2; _u < children_1.length; _u++) {
+                var child = children_1[_u];
+                scroll_1.addChild(child);
+            }
+            var down_1 = null, lastY_1 = 0, moved_1 = false, selected_1 = -1;
+            var interactiveChildren_1 = children_2.filter(function (child) { return child.consumePointer && child.enabled && child.visible; });
+            var hit_1 = function (x, y) { var _a; return (_a = children_2.slice().reverse().find(function (child) { return child.visible && child.enabled && child.containsPoint(x, y + scroll_1.ScrollY); })) !== null && _a !== void 0 ? _a : null; };
+            scroll_1.onPointerDown = function (x, y) { var _a; lastY_1 = y; moved_1 = false; down_1 = hit_1(x, y); (_a = down_1 === null || down_1 === void 0 ? void 0 : down_1.onPointerDown) === null || _a === void 0 ? void 0 : _a.call(down_1, x, y + scroll_1.ScrollY); };
+            scroll_1.onPointerMove = function (x, y) {
+                var _a, _b;
+                if (scroll_1.isPressed) {
+                    if (Math.abs(y - lastY_1) > 2)
+                        moved_1 = true;
+                    if (moved_1)
+                        scroll_1.scrollBy(lastY_1 - y);
+                    lastY_1 = y;
+                }
+                else
+                    (_b = (_a = hit_1(x, y)) === null || _a === void 0 ? void 0 : _a.onPointerMove) === null || _b === void 0 ? void 0 : _b.call(_a, x, y + scroll_1.ScrollY);
+            };
+            scroll_1.onPointerUp = function (x, y) {
+                var _a, _b;
+                var target = hit_1(x, y);
+                if (!moved_1 && target && target === down_1) {
+                    (_a = target.onPointerUp) === null || _a === void 0 ? void 0 : _a.call(target, x, y + scroll_1.ScrollY);
+                    (_b = target.onClick) === null || _b === void 0 ? void 0 : _b.call(target);
+                }
+                down_1 = null;
+                moved_1 = false;
+            };
+            scroll_1.onKeyDown = function (key) {
+                var _a, _b;
+                if (key === 'PageDown' || key === 'PageUp') {
+                    scroll_1.scrollBy((key === 'PageDown' ? 1 : -1) * scroll_1.bounds.height * 0.8);
+                    return true;
+                }
+                if ((key === 'ArrowDown' || key === 'ArrowUp') && interactiveChildren_1.length) {
+                    selected_1 = (selected_1 + (key === 'ArrowDown' ? 1 : -1) + interactiveChildren_1.length) % interactiveChildren_1.length;
+                    var child = interactiveChildren_1[selected_1];
+                    if (child.bounds.y < scroll_1.bounds.y + scroll_1.ScrollY)
+                        scroll_1.scrollTo(child.bounds.y - scroll_1.bounds.y);
+                    if (child.bounds.y + child.bounds.height > scroll_1.bounds.y + scroll_1.ScrollY + scroll_1.bounds.height)
+                        scroll_1.scrollTo(child.bounds.y + child.bounds.height - scroll_1.bounds.y - scroll_1.bounds.height);
+                    return true;
+                }
+                if ((key === 'Enter' || key === ' ') && selected_1 >= 0) {
+                    var child = interactiveChildren_1[selected_1];
+                    if (!((_a = child.onKeyDown) === null || _a === void 0 ? void 0 : _a.call(child, key)))
+                        (_b = child.onClick) === null || _b === void 0 ? void 0 : _b.call(child);
+                    return true;
+                }
+                return false;
+            };
+        }
+    };
+    for (var _k = 0, _l = layout.nodes; _k < _l.length; _k++) {
+        var item = _l[_k];
+        _loop_3(item);
+    }
+    var added = [];
+    try {
+        for (var _m = 0, _o = Array.from(nodes); _m < _o.length; _m++) {
+            var _p = _o[_m], id = _p[0], node = _p[1];
+            if (!childIds.has(id)) {
+                game.UI.add(node);
+                added.push(node.id);
+            }
+        }
+    }
+    catch (error) {
+        for (var _q = 0, _r = added.reverse(); _q < _r.length; _q++) {
+            var id = _r[_q];
+            game.UI.remove(id);
+        }
+        throw error;
+    }
+    var closeModal = layout.modal ? game.UI.pushModal(added.map(function (id) { return game.UI.get(id); })) : undefined;
+    var accessibility;
+    try {
+        if (bindings.accessibilityHost)
+            accessibility = mountManagedUIAccessibility(game, layout, { nodes: nodes }, bindings.accessibilityHost);
+    }
+    catch (error) {
+        closeModal === null || closeModal === void 0 ? void 0 : closeModal();
+        for (var _s = 0, _t = added.reverse(); _s < _t.length; _s++) {
+            var id = _t[_s];
+            game.UI.remove(id);
+        }
+        throw error;
+    }
+    var disposed = false;
+    var prepareReflow = function (target) {
+        var next = resolveValidatedBounds(layout, target);
+        return function () {
+            for (var _i = 0, _a = Array.from(nodes); _i < _a.length; _i++) {
+                var _b = _a[_i], id = _b[0], node = _b[1];
+                node.bounds = next.get(id);
+            }
+            for (var _c = 0, _d = Array.from(nodes.values()); _c < _d.length; _c++) {
+                var node = _d[_c];
+                if (node instanceof UIScrollView)
+                    node.scrollTo(node.ScrollY);
+            }
+            accessibility === null || accessibility === void 0 ? void 0 : accessibility.sync();
+        };
+    };
+    var unsubscribeResize = game.Viewport.onResize(prepareReflow);
+    return { nodes: nodes, reflow: function (target) {
+            if (disposed)
+                throw new Error("ui:".concat(layout.id, ": cannot reflow a disposed layout"));
+            prepareReflow(target)();
+        }, update: function (dt) { for (var _i = 0, _a = Array.from(nodes.values()); _i < _a.length; _i++) {
+            var node = _a[_i];
+            if (node instanceof UIDialogBox)
+                node.update(dt);
+        } accessibility === null || accessibility === void 0 ? void 0 : accessibility.sync(); }, dispose: function () {
+            if (disposed)
+                return;
+            disposed = true;
+            unsubscribeResize();
+            accessibility === null || accessibility === void 0 ? void 0 : accessibility.dispose();
+            closeModal === null || closeModal === void 0 ? void 0 : closeModal();
+            for (var _i = 0, _a = Array.from(nodes); _i < _a.length; _i++) {
+                var _b = _a[_i], id = _b[0], node = _b[1];
+                if (!childIds.has(id) && game.UI.has(node.id) && game.UI.get(node.id) === node)
+                    game.UI.remove(node.id);
+            }
+        } };
+}
+
+function validateManagedLighting(value) {
+    var data = value;
+    if (!data || typeof data !== 'object' || data.format !== 'maverick-lighting-v1' || !/^#[0-9a-f]{6}$/i.test(data.ambientColor) || !Number.isFinite(data.ambientAlpha) || data.ambientAlpha < 0 || data.ambientAlpha > 1 || !Array.isArray(data.lights) || data.lights.length > 64)
+        throw new Error('Invalid scene lighting.');
+    var ids = new Set();
+    for (var _i = 0, _a = data.lights; _i < _a.length; _i++) {
+        var light = _a[_i];
+        if (!light || !/^[a-z][a-z0-9-]*$/.test(light.id) || ids.has(light.id) || !Number.isFinite(light.x) || !Number.isFinite(light.y) || !Number.isFinite(light.radius) || light.radius <= 0 || (light.color !== undefined && !/^#[0-9a-f]{6}$/i.test(light.color)) || (light.intensity !== undefined && (!Number.isFinite(light.intensity) || light.intensity < 0 || light.intensity > 1)) || (light.enabled !== undefined && typeof light.enabled !== 'boolean'))
+            throw new Error("Invalid scene light ".concat(String(light === null || light === void 0 ? void 0 : light.id), "."));
+        ids.add(light.id);
+    }
+    return data;
+}
+/** Creates a lighting renderer without retaining mutable authored data. */
+function createManagedLighting(value) {
+    var data = validateManagedLighting(value);
+    var lighting = new Lighting2D({ ambientColor: data.ambientColor, ambientAlpha: data.ambientAlpha });
+    for (var _i = 0, _a = data.lights; _i < _a.length; _i++) {
+        var light = _a[_i];
+        lighting.addLight(__assign({}, light));
+    }
+    return lighting;
+}
+
+var ID = /^[a-z][a-z0-9-]*$/;
+var MAX_EVENTS_PER_TICK = 128;
+var MAX_ACTIONS_PER_TICK = 512;
+function fail(message) { throw new Error("Visual behavior: ".concat(message)); }
+function scalarType(value) {
+    if (typeof value === 'string')
+        return 'string';
+    if (typeof value === 'boolean')
+        return 'boolean';
+    return typeof value === 'number' && Number.isFinite(value) ? 'number' : null;
+}
+function id(value, label) {
+    if (typeof value !== 'string' || !ID.test(value))
+        fail("".concat(label, " must be a stable lowercase ID"));
+}
+function valueFor(variable, value, label) {
+    if (scalarType(value) !== variable.type)
+        fail("".concat(label, " must be ").concat(variable.type));
+}
+/** Validates a program and all extension references before it is used. */
+function validateVisualBehavior(program, extensions) {
+    var _a, _b, _c, _d;
+    if (extensions === void 0) { extensions = {}; }
+    if (!program || program.schemaVersion !== 1)
+        fail('unsupported program schema');
+    id(program.id, 'Program ID');
+    if (!Array.isArray(program.variables) || !Array.isArray(program.rules))
+        fail("".concat(program.id, ": variables and rules must be arrays"));
+    var declaredExtensions = new Map();
+    if (program.requiredExtensions !== undefined) {
+        if (!Array.isArray(program.requiredExtensions))
+            fail("".concat(program.id, ": requiredExtensions must be an array"));
+        for (var _i = 0, _e = program.requiredExtensions; _i < _e.length; _i++) {
+            var entry = _e[_i];
+            id(entry === null || entry === void 0 ? void 0 : entry.id, "".concat(program.id, " extension ID"));
+            if (declaredExtensions.has(entry.id) || !entry.parameters || typeof entry.parameters !== 'object' || Array.isArray(entry.parameters))
+                fail("".concat(program.id, ": invalid extension declaration ").concat(String(entry === null || entry === void 0 ? void 0 : entry.id)));
+            for (var _f = 0, _g = Object.entries(entry.parameters); _f < _g.length; _f++) {
+                var _h = _g[_f], name_1 = _h[0], type = _h[1];
+                id(name_1, "".concat(program.id, "/").concat(entry.id, " parameter ID"));
+                if (!['string', 'number', 'boolean'].includes(type))
+                    fail("".concat(program.id, "/").concat(entry.id, ": invalid parameter type ").concat(name_1));
+            }
+            declaredExtensions.set(entry.id, entry.parameters);
+            var runtime = extensions[entry.id];
+            if (!runtime || typeof runtime.run !== 'function' || JSON.stringify(Object.entries((_a = runtime.parameters) !== null && _a !== void 0 ? _a : {}).sort()) !== JSON.stringify(Object.entries(entry.parameters).sort()))
+                fail("".concat(program.id, ": missing or incompatible extension ").concat(entry.id));
+        }
+    }
+    var variables = new Map();
+    for (var _j = 0, _k = program.variables; _j < _k.length; _j++) {
+        var variable = _k[_j];
+        id(variable === null || variable === void 0 ? void 0 : variable.id, "".concat(program.id, " variable ID"));
+        if (variables.has(variable.id))
+            fail("".concat(program.id, ": duplicate variable ").concat(variable.id));
+        if (!['string', 'number', 'boolean'].includes(variable.type) || !['scene', 'save'].includes(variable.scope))
+            fail("".concat(program.id, ": invalid variable ").concat(variable.id));
+        valueFor(variable, variable.initial, "".concat(program.id, " variable ").concat(variable.id, " initial value"));
+        variables.set(variable.id, variable);
+    }
+    var timelines = new Set();
+    if (program.timelines !== undefined) {
+        if (!Array.isArray(program.timelines))
+            fail("".concat(program.id, ": timelines must be an array"));
+        for (var _l = 0, _m = program.timelines; _l < _m.length; _l++) {
+            var timeline = _m[_l];
+            id(timeline === null || timeline === void 0 ? void 0 : timeline.id, "".concat(program.id, " timeline ID"));
+            if (timelines.has(timeline.id) || !Number.isFinite(timeline.duration) || timeline.duration <= 0 || timeline.duration > 3600 ||
+                typeof timeline.loop !== 'boolean' || !Array.isArray(timeline.tracks) || !Array.isArray(timeline.cues) ||
+                !timeline.tracks.length && !timeline.cues.length || timeline.tracks.length > 64 || timeline.cues.length > 128)
+                fail("".concat(program.id, ": invalid timeline ").concat(timeline.id));
+            timelines.add(timeline.id);
+            var targets = new Set();
+            for (var _o = 0, _p = timeline.tracks; _o < _p.length; _o++) {
+                var track = _p[_o];
+                id(track === null || track === void 0 ? void 0 : track.object, "".concat(program.id, "/").concat(timeline.id, " track object"));
+                var key = "".concat(track.object, "/").concat(track.property);
+                if (!['x', 'y', 'alpha', 'rotation', 'scale'].includes(track.property) || targets.has(key) || !Array.isArray(track.keyframes) || !track.keyframes.length || track.keyframes.length > 128)
+                    fail("".concat(program.id, "/").concat(timeline.id, ": invalid or duplicate track ").concat(key));
+                targets.add(key);
+                var previous = -1;
+                for (var _q = 0, _r = track.keyframes; _q < _r.length; _q++) {
+                    var frame = _r[_q];
+                    if (!Number.isFinite(frame === null || frame === void 0 ? void 0 : frame.time) || !Number.isFinite(frame === null || frame === void 0 ? void 0 : frame.value) || frame.time < 0 || frame.time > timeline.duration || frame.time <= previous ||
+                        (previous < 0 && frame.time !== 0) || (track.property === 'alpha' && (frame.value < 0 || frame.value > 1)) || (track.property === 'scale' && frame.value <= 0))
+                        fail("".concat(program.id, "/").concat(timeline.id, ": invalid keyframe for ").concat(key));
+                    previous = frame.time;
+                }
+            }
+            for (var _s = 0, _t = timeline.cues; _s < _t.length; _s++) {
+                var cue = _t[_s];
+                if (!Number.isFinite(cue === null || cue === void 0 ? void 0 : cue.time) || cue.time < 0 || cue.time > timeline.duration)
+                    fail("".concat(program.id, "/").concat(timeline.id, ": invalid cue time"));
+                id(cue.signal, "".concat(program.id, "/").concat(timeline.id, " cue signal"));
+            }
+        }
+    }
+    var ruleIds = new Set();
+    var signalEdges = new Map();
+    var timers = new Set();
+    for (var _u = 0, _v = program.rules; _u < _v.length; _u++) {
+        var rule = _v[_u];
+        if (((_b = rule === null || rule === void 0 ? void 0 : rule.event) === null || _b === void 0 ? void 0 : _b.kind) === 'timer') {
+            id(rule.event.id, "".concat(program.id, "/").concat(rule.id, " timer ID"));
+            if (timers.has(rule.event.id) || !Number.isFinite(rule.event.seconds) || rule.event.seconds <= 0 ||
+                typeof rule.event.repeat !== 'boolean' || (rule.event.autostart !== undefined && typeof rule.event.autostart !== 'boolean'))
+                fail("".concat(program.id, "/").concat(rule.id, ": invalid or duplicate timer"));
+            timers.add(rule.event.id);
+        }
+    }
+    for (var _w = 0, _x = program.rules; _w < _x.length; _w++) {
+        var rule = _x[_w];
+        id(rule === null || rule === void 0 ? void 0 : rule.id, "".concat(program.id, " rule ID"));
+        if (ruleIds.has(rule.id))
+            fail("".concat(program.id, ": duplicate rule ").concat(rule.id));
+        ruleIds.add(rule.id);
+        if (!rule.event || !['enter', 'exit', 'tick', 'signal', 'input', 'contact', 'timer'].includes(rule.event.kind))
+            fail("".concat(program.id, "/").concat(rule.id, ": invalid event"));
+        if (rule.event.kind === 'signal')
+            id(rule.event.id, "".concat(program.id, "/").concat(rule.id, " signal ID"));
+        if (rule.event.kind === 'input') {
+            id(rule.event.action, "".concat(program.id, "/").concat(rule.id, " input action"));
+            if (!['pressed', 'just-pressed', 'just-released'].includes(rule.event.phase))
+                fail("".concat(program.id, "/").concat(rule.id, ": invalid input phase"));
+        }
+        if (rule.event.kind === 'contact') {
+            id(rule.event.left, "".concat(program.id, "/").concat(rule.id, " contact left object"));
+            id(rule.event.right, "".concat(program.id, "/").concat(rule.id, " contact right object"));
+            if (rule.event.left === rule.event.right || !['body', 'hurt', 'hit', 'trigger', 'interaction'].includes(rule.event.leftRole) ||
+                !['body', 'hurt', 'hit', 'trigger', 'interaction'].includes(rule.event.rightRole) || !['enter', 'stay', 'exit'].includes(rule.event.phase))
+                fail("".concat(program.id, "/").concat(rule.id, ": invalid contact event"));
+        }
+        if (!Array.isArray(rule.conditions) || !Array.isArray(rule.actions))
+            fail("".concat(program.id, "/").concat(rule.id, ": conditions and actions must be arrays"));
+        for (var _y = 0, _z = rule.conditions; _y < _z.length; _y++) {
+            var condition = _z[_y];
+            var variable = variables.get(condition === null || condition === void 0 ? void 0 : condition.variable);
+            if (!variable)
+                fail("".concat(program.id, "/").concat(rule.id, ": unknown condition variable ").concat(String(condition === null || condition === void 0 ? void 0 : condition.variable)));
+            if (!['eq', 'ne', 'lt', 'lte', 'gt', 'gte'].includes(condition.operator))
+                fail("".concat(program.id, "/").concat(rule.id, ": invalid condition operator"));
+            valueFor(variable, condition.value, "".concat(program.id, "/").concat(rule.id, " condition value"));
+            if (!['eq', 'ne'].includes(condition.operator) && variable.type !== 'number')
+                fail("".concat(program.id, "/").concat(rule.id, ": ordered comparison requires a number"));
+        }
+        for (var _0 = 0, _1 = rule.actions; _0 < _1.length; _0++) {
+            var action = _1[_0];
+            if (rule.event.kind === 'exit' && (action === null || action === void 0 ? void 0 : action.kind) === 'switch-scene')
+                fail("".concat(program.id, "/").concat(rule.id, ": exit cannot switch scenes"));
+            if ((action === null || action === void 0 ? void 0 : action.kind) === 'set' || (action === null || action === void 0 ? void 0 : action.kind) === 'add') {
+                var variable = variables.get(action.variable);
+                if (!variable)
+                    fail("".concat(program.id, "/").concat(rule.id, ": unknown action variable ").concat(String(action.variable)));
+                if (action.kind === 'set')
+                    valueFor(variable, action.value, "".concat(program.id, "/").concat(rule.id, " set value"));
+                else if (variable.type !== 'number' || !Number.isFinite(action.value))
+                    fail("".concat(program.id, "/").concat(rule.id, ": add requires a finite numeric variable and value"));
+            }
+            else if ((action === null || action === void 0 ? void 0 : action.kind) === 'emit') {
+                id(action.signal, "".concat(program.id, "/").concat(rule.id, " emitted signal"));
+                if (rule.event.kind === 'signal') {
+                    var edges = (_c = signalEdges.get(rule.event.id)) !== null && _c !== void 0 ? _c : new Set();
+                    edges.add(action.signal);
+                    signalEdges.set(rule.event.id, edges);
+                }
+            }
+            else if ((action === null || action === void 0 ? void 0 : action.kind) === 'move-object') {
+                id(action.object, "".concat(program.id, "/").concat(rule.id, " object name"));
+                if (!Number.isFinite(action.vx) || !Number.isFinite(action.vy))
+                    fail("".concat(program.id, "/").concat(rule.id, ": move-object needs finite speeds"));
+            }
+            else if ((action === null || action === void 0 ? void 0 : action.kind) === 'move-grid-object') {
+                id(action.object, "".concat(program.id, "/").concat(rule.id, " grid object"));
+                if (!Number.isSafeInteger(action.dc) || !Number.isSafeInteger(action.dr) ||
+                    Math.abs(action.dc) + Math.abs(action.dr) !== 1)
+                    fail("".concat(program.id, "/").concat(rule.id, ": move-grid-object needs one cardinal cell"));
+            }
+            else if ((action === null || action === void 0 ? void 0 : action.kind) === 'interact-grid') {
+                id(action.actor, "".concat(program.id, "/").concat(rule.id, " grid actor"));
+                id(action.target, "".concat(program.id, "/").concat(rule.id, " grid target"));
+                id(action.signal, "".concat(program.id, "/").concat(rule.id, " interaction signal"));
+                if (rule.event.kind === 'signal') {
+                    var edges = (_d = signalEdges.get(rule.event.id)) !== null && _d !== void 0 ? _d : new Set();
+                    edges.add(action.signal);
+                    signalEdges.set(rule.event.id, edges);
+                }
+            }
+            else if ((action === null || action === void 0 ? void 0 : action.kind) === 'switch-scene') {
+                id(action.scene, "".concat(program.id, "/").concat(rule.id, " scene ID"));
+            }
+            else if ((action === null || action === void 0 ? void 0 : action.kind) === 'play-sound') {
+                id(action.sound, "".concat(program.id, "/").concat(rule.id, " sound ID"));
+            }
+            else if ((action === null || action === void 0 ? void 0 : action.kind) === 'set-sprite') {
+                id(action.object, "".concat(program.id, "/").concat(rule.id, " sprite object"));
+                if (typeof action.frame !== 'string' || !/^[a-z][a-z0-9-]*\/[a-z][a-z0-9-]*$/.test(action.frame))
+                    fail("".concat(program.id, "/").concat(rule.id, ": invalid managed frame ID"));
+            }
+            else if ((action === null || action === void 0 ? void 0 : action.kind) === 'play-animation') {
+                id(action.object, "".concat(program.id, "/").concat(rule.id, " animation object"));
+                id(action.clip, "".concat(program.id, "/").concat(rule.id, " animation clip"));
+                if (action.restart !== undefined && typeof action.restart !== 'boolean')
+                    fail("".concat(program.id, "/").concat(rule.id, ": restart must be boolean"));
+            }
+            else if ((action === null || action === void 0 ? void 0 : action.kind) === 'set-velocity') {
+                id(action.object, "".concat(program.id, "/").concat(rule.id, " velocity object"));
+                if (!['x', 'y'].includes(action.axis) || !Number.isFinite(action.value))
+                    fail("".concat(program.id, "/").concat(rule.id, ": invalid set-velocity action"));
+            }
+            else if ((action === null || action === void 0 ? void 0 : action.kind) === 'jump-object') {
+                id(action.object, "".concat(program.id, "/").concat(rule.id, " jump object"));
+                if (!Number.isFinite(action.speed) || action.speed <= 0)
+                    fail("".concat(program.id, "/").concat(rule.id, ": jump speed must be positive"));
+            }
+            else if ((action === null || action === void 0 ? void 0 : action.kind) === 'start-timer') {
+                id(action.timer, "".concat(program.id, "/").concat(rule.id, " timer"));
+                if (!timers.has(action.timer) || (action.restart !== undefined && typeof action.restart !== 'boolean'))
+                    fail("".concat(program.id, "/").concat(rule.id, ": unknown or invalid timer ").concat(action.timer));
+            }
+            else if ((action === null || action === void 0 ? void 0 : action.kind) === 'stop-timer') {
+                id(action.timer, "".concat(program.id, "/").concat(rule.id, " timer"));
+                if (!timers.has(action.timer))
+                    fail("".concat(program.id, "/").concat(rule.id, ": unknown timer ").concat(action.timer));
+            }
+            else if ((action === null || action === void 0 ? void 0 : action.kind) === 'save-state' || (action === null || action === void 0 ? void 0 : action.kind) === 'load-state') {
+                id(action.slot, "".concat(program.id, "/").concat(rule.id, " save slot"));
+            }
+            else if ((action === null || action === void 0 ? void 0 : action.kind) === 'play-timeline' || (action === null || action === void 0 ? void 0 : action.kind) === 'stop-timeline') {
+                id(action.timeline, "".concat(program.id, "/").concat(rule.id, " timeline ID"));
+                if (!timelines.has(action.timeline) || action.kind === 'play-timeline' && action.restart !== undefined && typeof action.restart !== 'boolean')
+                    fail("".concat(program.id, "/").concat(rule.id, ": unknown or invalid timeline ").concat(action.timeline));
+            }
+            else if ((action === null || action === void 0 ? void 0 : action.kind) === 'extension') {
+                id(action.id, "".concat(program.id, "/").concat(rule.id, " extension ID"));
+                if (program.requiredExtensions !== undefined && !declaredExtensions.has(action.id))
+                    fail("".concat(program.id, "/").concat(rule.id, ": undeclared extension ").concat(action.id));
+                var extension = extensions[action.id];
+                if (!extension || typeof extension.run !== 'function' || !extension.parameters || typeof extension.parameters !== 'object')
+                    fail("".concat(program.id, "/").concat(rule.id, ": missing extension ").concat(action.id));
+                var expected = Object.keys(extension.parameters).sort();
+                var supplied = action.args && typeof action.args === 'object' ? Object.keys(action.args).sort() : [];
+                if (expected.join('|') !== supplied.join('|'))
+                    fail("".concat(program.id, "/").concat(rule.id, ": extension ").concat(action.id, " arguments do not match its contract"));
+                for (var _2 = 0, expected_1 = expected; _2 < expected_1.length; _2++) {
+                    var key = expected_1[_2];
+                    if (scalarType(action.args[key]) !== extension.parameters[key])
+                        fail("".concat(program.id, "/").concat(rule.id, ": extension ").concat(action.id, ".").concat(key, " has the wrong type"));
+                }
+            }
+            else
+                fail("".concat(program.id, "/").concat(rule.id, ": unknown action kind"));
+        }
+    }
+    var visited = new Set(), visiting = new Set();
+    var visit = function (signal) {
+        var _a;
+        if (visiting.has(signal))
+            fail("".concat(program.id, ": signal cycle involving ").concat(signal));
+        if (visited.has(signal))
+            return;
+        visiting.add(signal);
+        for (var _i = 0, _b = Array.from((_a = signalEdges.get(signal)) !== null && _a !== void 0 ? _a : []); _i < _b.length; _i++) {
+            var target = _b[_i];
+            visit(target);
+        }
+        visiting.delete(signal);
+        visited.add(signal);
+    };
+    for (var _3 = 0, _4 = Array.from(signalEdges.keys()); _3 < _4.length; _3++) {
+        var signal = _4[_3];
+        visit(signal);
+    }
+}
+/** Fixed-step rule runner. Signals queue until the next tick; they never reenter a rule. */
+var VisualBehaviorRunner = /** @class */ (function () {
+    function VisualBehaviorRunner(program, extensions, host) {
+        if (extensions === void 0) { extensions = {}; }
+        if (host === void 0) { host = {}; }
+        var _a, _b;
+        this.values = new Map();
+        this.queue = [];
+        this.contactState = new Map();
+        this.timerState = new Map();
+        this.timelineState = new Map();
+        this.active = false;
+        this.disposed = false;
+        validateVisualBehavior(program, extensions);
+        if (program.rules.some(function (rule) { return rule.event.kind === 'input'; }) && !host.input)
+            fail("".concat(program.id, ": input rules need an input host"));
+        for (var _i = 0, _c = program.rules; _i < _c.length; _i++) {
+            var rule = _c[_i];
+            if (rule.event.kind === 'input' && ((_a = host.input) === null || _a === void 0 ? void 0 : _a.hasAction) && !host.input.hasAction(rule.event.action))
+                fail("".concat(program.id, "/").concat(rule.id, ": input action ").concat(rule.event.action, " is not bound"));
+        }
+        for (var _d = 0, _e = program.rules; _d < _e.length; _d++) {
+            var rule = _e[_d];
+            for (var _f = 0, _g = rule.actions; _f < _g.length; _f++) {
+                var action = _g[_f];
+                if (action.kind === 'move-object' && !host.moveObject)
+                    fail("".concat(program.id, ": move-object needs a scene host"));
+                if (action.kind === 'move-grid-object' && !host.moveGridObject)
+                    fail("".concat(program.id, ": move-grid-object needs a map host"));
+                if (action.kind === 'interact-grid' && !host.interactGrid)
+                    fail("".concat(program.id, ": interact-grid needs a map host"));
+                if (action.kind === 'switch-scene' && !host.switchScene)
+                    fail("".concat(program.id, ": switch-scene needs a scene host"));
+                if (action.kind === 'play-sound' && !host.playSound)
+                    fail("".concat(program.id, ": play-sound needs an audio host"));
+                if (action.kind === 'set-sprite' && !host.setSprite)
+                    fail("".concat(program.id, ": set-sprite needs a scene host"));
+                if (action.kind === 'play-animation' && !host.playAnimation)
+                    fail("".concat(program.id, ": play-animation needs an animation host"));
+                if (action.kind === 'set-velocity' && !host.setVelocity)
+                    fail("".concat(program.id, ": set-velocity needs a kinematic host"));
+                if (action.kind === 'jump-object' && !host.jumpObject)
+                    fail("".concat(program.id, ": jump-object needs a kinematic host"));
+                if (action.kind === 'save-state' && !host.saveState)
+                    fail("".concat(program.id, ": save-state needs a persistence host"));
+                if (action.kind === 'load-state' && !host.loadState)
+                    fail("".concat(program.id, ": load-state needs a persistence host"));
+            }
+        }
+        if (program.rules.some(function (rule) { return rule.event.kind === 'contact'; }) && !host.contact)
+            fail("".concat(program.id, ": contact rules need a frame-region host"));
+        if (((_b = program.timelines) === null || _b === void 0 ? void 0 : _b.length) && !host.setTimelineProperty)
+            fail("".concat(program.id, ": timelines need an object property host"));
+        this.program = structuredClone(program);
+        this.extensions = __assign({}, extensions);
+        this.host = host;
+        this.definitions = new Map(this.program.variables.map(function (variable) { return [variable.id, variable]; }));
+        for (var _h = 0, _j = this.program.variables; _h < _j.length; _h++) {
+            var variable = _j[_h];
+            this.values.set(variable.id, variable.initial);
+        }
+    }
+    Object.defineProperty(VisualBehaviorRunner.prototype, "Id", {
+        get: function () { return this.program.id; },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(VisualBehaviorRunner.prototype, "IsActive", {
+        get: function () { return this.active; },
+        enumerable: false,
+        configurable: true
+    });
+    Object.defineProperty(VisualBehaviorRunner.prototype, "IsDisposed", {
+        get: function () { return this.disposed; },
+        enumerable: false,
+        configurable: true
+    });
+    VisualBehaviorRunner.prototype.enter = function () {
+        if (this.disposed)
+            fail("".concat(this.Id, ": cannot enter a disposed runner"));
+        if (this.active)
+            return;
+        for (var _i = 0, _a = this.program.variables; _i < _a.length; _i++) {
+            var variable = _a[_i];
+            if (variable.scope === 'scene')
+                this.values.set(variable.id, variable.initial);
+        }
+        this.queue.length = 0;
+        this.contactState.clear();
+        this.timerState.clear();
+        this.timelineState.clear();
+        for (var _b = 0, _c = this.program.rules; _b < _c.length; _b++) {
+            var rule = _c[_b];
+            if (rule.event.kind === 'timer')
+                this.timerState.set(rule.event.id, { remaining: rule.event.seconds, active: rule.event.autostart !== false });
+        }
+        this.active = true;
+        this.queue.push({ event: { kind: 'enter' }, deltaSeconds: 0 });
+    };
+    VisualBehaviorRunner.prototype.leave = function () {
+        var _this = this;
+        var _a;
+        if (this.active) {
+            try {
+                var event_1 = { kind: 'exit' };
+                for (var _i = 0, _b = this.program.rules; _i < _b.length; _i++) {
+                    var rule = _b[_i];
+                    if (rule.event.kind === 'exit' && rule.conditions.every(function (condition) { return _this.check(condition); })) {
+                        (_a = this.onTrace) === null || _a === void 0 ? void 0 : _a.call(this, rule.id, event_1);
+                        for (var _c = 0, _d = rule.actions; _c < _d.length; _c++) {
+                            var action = _d[_c];
+                            this.run(action, 0);
+                        }
+                    }
+                }
+            }
+            finally {
+                this.clearActive();
+            }
+        }
+        else
+            this.clearActive();
+    };
+    VisualBehaviorRunner.prototype.clearActive = function () {
+        this.active = false;
+        this.queue.length = 0;
+        this.contactState.clear();
+        this.timerState.clear();
+        for (var _i = 0, _a = Array.from(this.timelineState.values()); _i < _a.length; _i++) {
+            var timeline = _a[_i];
+            timeline.stop();
+        }
+        this.timelineState.clear();
+    };
+    VisualBehaviorRunner.prototype.dispose = function () { this.leave(); this.disposed = true; this.onTrace = undefined; };
+    VisualBehaviorRunner.prototype.get = function (variable) {
+        if (!this.definitions.has(variable))
+            fail("".concat(this.Id, ": unknown variable ").concat(variable));
+        return this.values.get(variable);
+    };
+    VisualBehaviorRunner.prototype.set = function (variable, value) {
+        var definition = this.definitions.get(variable);
+        if (!definition)
+            fail("".concat(this.Id, ": unknown variable ").concat(variable));
+        valueFor(definition, value, "".concat(this.Id, " variable ").concat(variable));
+        this.values.set(variable, value);
+    };
+    VisualBehaviorRunner.prototype.emit = function (signal) {
+        id(signal, "".concat(this.Id, " signal ID"));
+        if (this.active) {
+            if (this.queue.length >= MAX_EVENTS_PER_TICK) {
+                this.clearActive();
+                fail("".concat(this.Id, ": signal queue budget exceeded"));
+            }
+            this.queue.push({ event: { kind: 'signal', id: signal }, deltaSeconds: 0 });
+        }
+    };
+    /** Samples managed frame contacts after authored movement; matching events run next fixed step. */
+    VisualBehaviorRunner.prototype.captureContacts = function () {
+        var _a;
+        if (!this.active || this.disposed)
+            return;
+        var samples = new Map();
+        for (var _i = 0, _b = this.program.rules; _i < _b.length; _i++) {
+            var rule = _b[_i];
+            if (rule.event.kind === 'contact') {
+                var event_2 = rule.event;
+                var key = [event_2.left, event_2.right, event_2.leftRole, event_2.rightRole].join('|');
+                if (!samples.has(key))
+                    samples.set(key, { event: event_2, touching: this.host.contact(event_2.left, event_2.right, event_2.leftRole, event_2.rightRole) });
+            }
+        }
+        var _loop_1 = function (key, sample) {
+            var wasTouching = (_a = this_1.contactState.get(key)) !== null && _a !== void 0 ? _a : false;
+            var phase = sample.touching ? wasTouching ? 'stay' : 'enter' : wasTouching ? 'exit' : null;
+            this_1.contactState.set(key, sample.touching);
+            if (!phase)
+                return "continue";
+            var event_3 = __assign(__assign({}, sample.event), { phase: phase });
+            if (!this_1.program.rules.some(function (rule) { return rule.event.kind === 'contact' && rule.event.left === event_3.left && rule.event.right === event_3.right &&
+                rule.event.leftRole === event_3.leftRole && rule.event.rightRole === event_3.rightRole && rule.event.phase === phase; }))
+                return "continue";
+            if (this_1.queue.length >= MAX_EVENTS_PER_TICK) {
+                this_1.clearActive();
+                fail("".concat(this_1.Id, ": contact queue budget exceeded"));
+            }
+            this_1.queue.push({ event: event_3, deltaSeconds: 0 });
+        };
+        var this_1 = this;
+        for (var _c = 0, _d = Array.from(samples.entries()); _c < _d.length; _c++) {
+            var _e = _d[_c], key = _e[0], sample = _e[1];
+            _loop_1(key, sample);
+        }
+    };
+    VisualBehaviorRunner.prototype.tick = function (deltaSeconds) {
+        var _this = this;
+        var _a;
+        if (!this.active || this.disposed)
+            return;
+        if (!Number.isFinite(deltaSeconds) || deltaSeconds < 0)
+            fail("".concat(this.Id, ": invalid fixed delta"));
+        var ready = this.queue.splice(0);
+        var _loop_2 = function (rule) {
+            if (rule.event.kind === 'input') {
+                var _m = rule.event, action_1 = _m.action, phase_1 = _m.phase;
+                var input = this_2.host.input;
+                var active = phase_1 === 'pressed' ? input.isActionPressed(action_1) : phase_1 === 'just-pressed' ? input.isActionJustPressed(action_1) : input.isActionJustReleased(action_1);
+                if (active && !ready.some(function (item) { return item.event.kind === 'input' && item.event.action === action_1 && item.event.phase === phase_1; }))
+                    ready.push({ event: rule.event, deltaSeconds: deltaSeconds });
+            }
+        };
+        var this_2 = this;
+        for (var _i = 0, _b = this.program.rules; _i < _b.length; _i++) {
+            var rule = _b[_i];
+            _loop_2(rule);
+        }
+        for (var _c = 0, _d = this.program.rules; _c < _d.length; _c++) {
+            var rule = _d[_c];
+            if (rule.event.kind === 'timer') {
+                var state = this.timerState.get(rule.event.id);
+                if (!state.active)
+                    continue;
+                state.remaining -= deltaSeconds;
+                if (state.remaining > 0)
+                    continue;
+                ready.push({ event: rule.event, deltaSeconds: deltaSeconds });
+                if (rule.event.repeat)
+                    state.remaining = rule.event.seconds - ((-state.remaining) % rule.event.seconds);
+                else
+                    state.active = false;
+            }
+        }
+        ready.push({ event: { kind: 'tick' }, deltaSeconds: deltaSeconds });
+        var events = 0, actions = 0;
+        try {
+            for (var _e = 0, _f = Array.from(this.timelineState.values()); _e < _f.length; _e++) {
+                var timeline = _f[_e];
+                timeline.update(deltaSeconds);
+            }
+            for (var _g = 0, ready_1 = ready; _g < ready_1.length; _g++) {
+                var current = ready_1[_g];
+                if (!this.active)
+                    break;
+                if (++events > MAX_EVENTS_PER_TICK)
+                    fail("".concat(this.Id, ": event budget exceeded"));
+                for (var _h = 0, _j = this.program.rules; _h < _j.length; _h++) {
+                    var rule = _j[_h];
+                    if (!this.active)
+                        break;
+                    if (rule.event.kind !== current.event.kind || (rule.event.kind === 'signal' && rule.event.id !== current.event.id) ||
+                        (rule.event.kind === 'input' && (rule.event.action !== current.event.action || rule.event.phase !== current.event.phase)) ||
+                        (rule.event.kind === 'timer' && rule.event.id !== current.event.id) ||
+                        (rule.event.kind === 'contact' && (rule.event.left !== current.event.left || rule.event.right !== current.event.right ||
+                            rule.event.leftRole !== current.event.leftRole || rule.event.rightRole !== current.event.rightRole ||
+                            rule.event.phase !== current.event.phase)))
+                        continue;
+                    if (!rule.conditions.every(function (condition) { return _this.check(condition); }))
+                        continue;
+                    (_a = this.onTrace) === null || _a === void 0 ? void 0 : _a.call(this, rule.id, current.event);
+                    for (var _k = 0, _l = rule.actions; _k < _l.length; _k++) {
+                        var action = _l[_k];
+                        if (!this.active)
+                            break;
+                        if (++actions > MAX_ACTIONS_PER_TICK)
+                            fail("".concat(this.Id, ": action budget exceeded at ").concat(rule.id));
+                        try {
+                            this.run(action, current.deltaSeconds);
+                        }
+                        catch (error) {
+                            throw new Error("".concat(this.Id, "/").concat(rule.id, ": ").concat(error instanceof Error ? error.message : String(error)));
+                        }
+                    }
+                }
+            }
+        }
+        catch (error) {
+            this.clearActive();
+            throw error;
+        }
+    };
+    VisualBehaviorRunner.prototype.snapshot = function () {
+        var variables = {};
+        for (var _i = 0, _a = this.program.variables; _i < _a.length; _i++) {
+            var definition = _a[_i];
+            if (definition.scope === 'save')
+                variables[definition.id] = this.get(definition.id);
+        }
+        return { schemaVersion: 1, programId: this.Id, variables: variables };
+    };
+    VisualBehaviorRunner.prototype.restore = function (snapshot) {
+        if ((snapshot === null || snapshot === void 0 ? void 0 : snapshot.schemaVersion) !== 1 || snapshot.programId !== this.Id || !snapshot.variables || typeof snapshot.variables !== 'object')
+            fail("".concat(this.Id, ": incompatible saved state"));
+        var saved = this.program.variables.filter(function (variable) { return variable.scope === 'save'; });
+        if (Object.keys(snapshot.variables).sort().join('|') !== saved.map(function (variable) { return variable.id; }).sort().join('|'))
+            fail("".concat(this.Id, ": saved variable set changed"));
+        for (var _i = 0, saved_1 = saved; _i < saved_1.length; _i++) {
+            var variable = saved_1[_i];
+            valueFor(variable, snapshot.variables[variable.id], "".concat(this.Id, " saved ").concat(variable.id));
+        }
+        for (var _a = 0, saved_2 = saved; _a < saved_2.length; _a++) {
+            var variable = saved_2[_a];
+            this.values.set(variable.id, snapshot.variables[variable.id]);
+        }
+    };
+    VisualBehaviorRunner.prototype.check = function (condition) {
+        var left = this.get(condition.variable), right = condition.value;
+        switch (condition.operator) {
+            case 'eq': return left === right;
+            case 'ne': return left !== right;
+            case 'lt': return left < right;
+            case 'lte': return left <= right;
+            case 'gt': return left > right;
+            case 'gte': return left >= right;
+        }
+    };
+    VisualBehaviorRunner.prototype.getTimeline = function (id) {
+        var _this = this;
+        var existing = this.timelineState.get(id);
+        if (existing)
+            return existing;
+        var definition = this.program.timelines.find(function (item) { return item.id === id; });
+        var timeline = new AnimationTimeline(definition.duration, definition.loop);
+        var _loop_3 = function (track) {
+            var target = {};
+            Object.defineProperty(target, 'value', { set: function (value) { return _this.host.setTimelineProperty(track.object, track.property, value); } });
+            timeline.addTrack({ target: target, property: 'value', keyframes: track.keyframes });
+        };
+        for (var _i = 0, _a = definition.tracks; _i < _a.length; _i++) {
+            var track = _a[_i];
+            _loop_3(track);
+        }
+        var _loop_4 = function (cue) {
+            timeline.addCue(cue.time, function () { return _this.emit(cue.signal); });
+        };
+        for (var _b = 0, _c = definition.cues; _b < _c.length; _b++) {
+            var cue = _c[_b];
+            _loop_4(cue);
+        }
+        this.timelineState.set(id, timeline);
+        return timeline;
+    };
+    VisualBehaviorRunner.prototype.run = function (action, deltaSeconds) {
+        var _this = this;
+        var _a, _b;
+        if (action.kind === 'set')
+            this.set(action.variable, action.value);
+        else if (action.kind === 'add')
+            this.set(action.variable, this.get(action.variable) + action.value);
+        else if (action.kind === 'emit')
+            this.emit(action.signal);
+        else if (action.kind === 'move-object')
+            this.host.moveObject(action.object, action.vx * deltaSeconds, action.vy * deltaSeconds);
+        else if (action.kind === 'move-grid-object')
+            this.host.moveGridObject(action.object, action.dc, action.dr);
+        else if (action.kind === 'interact-grid') {
+            if (this.host.interactGrid(action.actor, action.target))
+                this.emit(action.signal);
+        }
+        else if (action.kind === 'switch-scene')
+            this.host.switchScene(action.scene);
+        else if (action.kind === 'play-sound')
+            this.host.playSound(action.sound);
+        else if (action.kind === 'set-sprite')
+            this.host.setSprite(action.object, action.frame);
+        else if (action.kind === 'play-animation')
+            this.host.playAnimation(action.object, action.clip, (_a = action.restart) !== null && _a !== void 0 ? _a : false, action.direction);
+        else if (action.kind === 'set-velocity')
+            this.host.setVelocity(action.object, action.axis, action.value);
+        else if (action.kind === 'jump-object')
+            this.host.jumpObject(action.object, action.speed);
+        else if (action.kind === 'start-timer') {
+            var timer = this.timerState.get(action.timer);
+            if (!timer.active || action.restart) {
+                timer.remaining = this.program.rules.find(function (rule) { return rule.event.kind === 'timer' && rule.event.id === action.timer; }).event.seconds;
+                timer.active = true;
+            }
+        }
+        else if (action.kind === 'stop-timer')
+            this.timerState.get(action.timer).active = false;
+        else if (action.kind === 'play-timeline')
+            this.getTimeline(action.timeline).play((_b = action.restart) !== null && _b !== void 0 ? _b : true);
+        else if (action.kind === 'stop-timeline')
+            this.getTimeline(action.timeline).stop();
+        else if (action.kind === 'save-state')
+            this.host.saveState(action.slot, this.snapshot());
+        else if (action.kind === 'load-state') {
+            var saved = this.host.loadState(action.slot, this.Id);
+            if (!saved)
+                fail("".concat(this.Id, ": no saved state in slot ").concat(action.slot));
+            this.restore(saved);
+        }
+        else
+            this.extensions[action.id].run({ deltaSeconds: deltaSeconds, get: function (name) { return _this.get(name); }, set: function (name, value) { return _this.set(name, value); }, emit: function (signal) { return _this.emit(signal); } }, Object.freeze(__assign({}, action.args)));
+    };
+    return VisualBehaviorRunner;
+}());
+
+/** Data-only scene that owns one managed UI layout and forwards its commands to visual rules. */
+var ManagedVisualScene = /** @class */ (function (_super) {
+    __extends(ManagedVisualScene, _super);
+    function ManagedVisualScene(logger, id, game, layout, behaviorIds) {
+        var _this = _super.call(this, logger, { id: id }) || this;
+        _this.game = game;
+        _this.layout = layout;
+        _this.behaviorIds = behaviorIds;
+        _this.mountedUi = null;
+        return _this;
+    }
+    ManagedVisualScene.prototype.activateVisualBehaviors = function () {
+        var _this = this;
+        var _a;
+        if (this.mountedUi)
+            return;
+        _super.prototype.activateVisualBehaviors.call(this);
+        try {
+            var commands = {};
+            var _loop_1 = function (node) {
+                if (node.command) {
+                    commands[node.command] = function () {
+                        var _a;
+                        for (var _i = 0, _b = _this.behaviorIds; _i < _b.length; _i++) {
+                            var id = _b[_i];
+                            (_a = _this.getVisualBehavior(id)) === null || _a === void 0 ? void 0 : _a.emit(node.command);
+                        }
+                    };
+                }
+            };
+            for (var _i = 0, _b = this.layout.nodes; _i < _b.length; _i++) {
+                var node = _b[_i];
+                _loop_1(node);
+            }
+            for (var _c = 0, _d = this.layout.nodes; _c < _d.length; _c++) {
+                var node = _d[_c];
+                var _loop_2 = function (choice) {
+                    commands[choice.command] = function () {
+                        var _a;
+                        for (var _i = 0, _b = _this.behaviorIds; _i < _b.length; _i++) {
+                            var id = _b[_i];
+                            (_a = _this.getVisualBehavior(id)) === null || _a === void 0 ? void 0 : _a.emit(choice.command);
+                        }
+                    };
+                };
+                for (var _e = 0, _f = (_a = node.choices) !== null && _a !== void 0 ? _a : []; _e < _f.length; _e++) {
+                    var choice = _f[_e];
+                    _loop_2(choice);
+                }
+            }
+            this.mountedUi = mountManagedUI(this.game, this.layout, { commands: commands, accessibilityHost: this.game.Config.accessibilityHost });
+        }
+        catch (error) {
+            _super.prototype.deactivateVisualBehaviors.call(this);
+            throw error;
+        }
+    };
+    ManagedVisualScene.prototype.deactivateVisualBehaviors = function () {
+        var _a;
+        (_a = this.mountedUi) === null || _a === void 0 ? void 0 : _a.dispose();
+        this.mountedUi = null;
+        _super.prototype.deactivateVisualBehaviors.call(this);
+    };
+    ManagedVisualScene.prototype.onUpdate = function (game, deltaSeconds) {
+        var _a;
+        _super.prototype.onUpdate.call(this, game, deltaSeconds);
+        (_a = this.mountedUi) === null || _a === void 0 ? void 0 : _a.update(deltaSeconds);
+    };
+    ManagedVisualScene.prototype.onDraw = function (game, deltaSeconds) {
+        _super.prototype.onDraw.call(this, game, deltaSeconds);
+        this.refreshVisualLabels();
+        game.UI.draw(game.Viewport);
+    };
+    /** @internal Synchronizes attached visual variables before UI drawing. */
+    ManagedVisualScene.prototype.refreshVisualLabels = function () {
+        var _a, _b;
+        for (var _i = 0, _c = this.layout.nodes; _i < _c.length; _i++) {
+            var node = _c[_i];
+            if (node.variableBinding) {
+                var _d = node.variableBinding.split('.'), behaviorId = _d[0], variableId = _d[1];
+                var runner = this.getVisualBehavior(behaviorId);
+                var label = (_a = this.mountedUi) === null || _a === void 0 ? void 0 : _a.nodes.get(node.id);
+                if (!runner || !(label instanceof UILabel))
+                    throw new Error("Visual UI ".concat(this.Id, "/").concat(node.id, ": unavailable binding ").concat(node.variableBinding));
+                label.text = ((_b = node.text) !== null && _b !== void 0 ? _b : '') + String(runner.get(variableId));
+            }
+        }
+    };
+    return ManagedVisualScene;
+}(Scene));
+
+/** Binds built-in visual rules to one scene and the existing fixed-step game input. */
+function createVisualSceneHost(game, scene, playSound, frameSheets, saves, ownerObject, clips) {
+    if (frameSheets === void 0) { frameSheets = []; }
+    if (clips === void 0) { clips = []; }
+    var resolve = function (name) { return name === 'self' && ownerObject ? ownerObject : name; };
+    var sheets = new Map(frameSheets.map(function (sheet) { return [sheet.id, sheet]; }));
+    var animations = new Map(clips.map(function (clip) { return [clip.id, clip]; }));
+    var worldRegions = function (name) {
+        var element = scene.Elements.get(resolve(name));
+        var sprite = element.Config.sprite;
+        if (!sprite)
+            return [];
+        var separator = sprite.indexOf('/');
+        var sheet = sheets.get(sprite.slice(0, separator));
+        var frame = sheet === null || sheet === void 0 ? void 0 : sheet.frames.find(function (candidate) { return candidate.id === sprite.slice(separator + 1); });
+        if (!sheet || !frame)
+            throw new Error("Visual contact ".concat(name, ": unknown managed frame ").concat(sprite));
+        return frame.regions.map(function (region) { return frameRegionToWorld(element, sheet, frame, region); });
+    };
+    return {
+        input: game.Input,
+        moveObject: function (name, dx, dy) {
+            var _a;
+            var element = scene.Elements.get(resolve(name));
+            var pos = (_a = element.Config.pos) !== null && _a !== void 0 ? _a : { x: 0, y: 0 };
+            element.Config.pos = { x: pos.x + dx, y: pos.y + dy };
+        },
+        moveGridObject: function (name, dc, dr) { return scene.tryMoveGridObject(resolve(name), dc, dr); },
+        interactGrid: function (actor, target) { return scene.canInteractGrid(resolve(actor), resolve(target)); },
+        switchScene: function (id) { if (game.Loading)
+            game.Scenes.loadTo(id, game);
+        else
+            game.Scenes.switchTo(id, game); },
+        playSound: playSound !== null && playSound !== void 0 ? playSound : (function (id) { void game.Sounds.play(id).catch(function (error) { return game.Logger.warn("Visual sound ".concat(id, ": ").concat(String(error))); }); }),
+        setSprite: function (name, frame) {
+            var element = scene.Elements.get(resolve(name));
+            if (element instanceof ManagedVisualElement)
+                element.setManagedFrame(frame);
+            else
+                element.Config.sprite = frame;
+        },
+        playAnimation: function (name, clipId, restart, direction) {
+            var _a;
+            var element = scene.Elements.get(resolve(name));
+            var clip = animations.get(clipId);
+            var sheet = clip && sheets.get((_a = clip.frames[0]) === null || _a === void 0 ? void 0 : _a.split('/')[0]);
+            if (!(element instanceof ManagedVisualElement) || !clip || !sheet)
+                throw new Error("Visual animation ".concat(name, ": unavailable managed clip ").concat(clipId));
+            element.onAnimationEvent = function (id) { return scene.emitVisualSignal(id, element.Config.name); };
+            element.playManagedAnimation(sheet, clip, restart, direction);
+        },
+        setVelocity: function (name, axis, value) { scene.setVisualVelocity(resolve(name), axis === 'x' ? value : undefined, axis === 'y' ? value : undefined); },
+        jumpObject: function (name, speed) { return scene.jumpVisualObject(resolve(name), speed); },
+        setTimelineProperty: function (name, property, value) {
+            var _a, _b;
+            var resolved = resolve(name);
+            if (!scene.Elements.has(resolved))
+                return; // The target may have been removed during a running scene.
+            var config = scene.Elements.get(resolved).Config;
+            if (property === 'x' || property === 'y') {
+                (_a = config.pos) !== null && _a !== void 0 ? _a : (config.pos = { x: 0, y: 0 });
+                config.pos[property] = value;
+            }
+            else if (property === 'scale') {
+                (_b = config.size) !== null && _b !== void 0 ? _b : (config.size = { width: 10, height: 10, scale: 1 });
+                config.size.scale = value;
+            }
+            else
+                config[property] = value;
+        },
+        contact: function (left, right, leftRole, rightRole) {
+            var _a, _b, _c, _d, _e, _f, _g, _h;
+            var a = scene.Elements.get(resolve(left)), b = scene.Elements.get(resolve(right));
+            return frameRegionsOverlap(worldRegions(left), worldRegions(right), leftRole, rightRole, (_b = (_a = a.Config.collisions) === null || _a === void 0 ? void 0 : _a.layer) !== null && _b !== void 0 ? _b : 1, (_d = (_c = a.Config.collisions) === null || _c === void 0 ? void 0 : _c.mask) !== null && _d !== void 0 ? _d : 0xffffffff, (_f = (_e = b.Config.collisions) === null || _e === void 0 ? void 0 : _e.layer) !== null && _f !== void 0 ? _f : 1, (_h = (_g = b.Config.collisions) === null || _g === void 0 ? void 0 : _g.mask) !== null && _h !== void 0 ? _h : 0xffffffff);
+        },
+        saveState: saves ? function (slot, snapshot) { saves.save("".concat(scene.Id, "/").concat(ownerObject ? "".concat(encodeURIComponent(ownerObject), "/") : '').concat(snapshot.programId, "/").concat(slot), snapshot); } : undefined,
+        loadState: saves ? function (slot, programId) { var _a, _b; return (_b = (_a = saves.load("".concat(scene.Id, "/").concat(ownerObject ? "".concat(encodeURIComponent(ownerObject), "/") : '').concat(programId, "/").concat(slot))) === null || _a === void 0 ? void 0 : _a.data) !== null && _b !== void 0 ? _b : null; } : undefined,
+    };
+}
+
+export { AnimationPlayer, AnimationTimeline, AssetManifestLoader, Blackboard, Camera2D, CollisionBox, CollisionSets, CollisionSystem, DialogRunner, Easing, FrameAnimationController, Game, GameElement, GameElementManager, GameFontManager, GameLog, GameLogLevels, GameMouseButtons, GameViewport, GridPathfinder, InputManager, KinematicBody, Lighting2D, LoadingBatch, LoadingError, LoadingSession, LocalizationManager, ManagedTileMap, ManagedVisualElement, ManagedVisualScene, ObjectPool, ParallaxLayer, ParticleEmitter, PrefabRegistry, SCENE_SCHEMA_VERSION, SaveManager, Scene, SceneManager, SceneSerializer, Signal, SoundChannel, SoundMixer, SpatialHash, SpriteManager, StateMachine, TileMap, TimerManager, TweenManager, UIButton, UICheckbox, UIDialogBox, UILabel, UIManager, UINode, UIPanel, UIProgressBar, UIScrollView, UISlider, UIStack, UITextInput, VersionChecker, VisualBehaviorRunner, WebGL2Renderer, appendCacheBust, boxesOverlap, createManagedLighting, createVisualSceneHost, drawNineSlice, frameRegionToWorld, frameRegionToWorldAt, frameRegionsOverlap, generateConfig, isoToWorld, mountManagedUI, mountManagedUIAccessibility, parseCssColorRgba, resolveManagedUIBounds, validateManagedLighting, validateManagedUILayout, validateVisualBehavior, worldToIso };
 //# sourceMappingURL=index.js.map

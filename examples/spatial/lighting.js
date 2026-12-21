@@ -1,0 +1,178 @@
+import * as T from 'three'
+import {CSM} from 'three/addons/csm/CSM.js'
+import {CSMShader} from 'three/addons/csm/CSMShader.js'
+import {kelvin} from './finishing.js'
+
+// Keep cascades local to this draw. Three's default helper replaces global chunks.
+class LocalCSM extends CSM {
+  _injectInclude(){}
+}
+
+function physical(source){
+  const p=new T.MeshPhysicalMaterial()
+  if(source.isMeshPhysicalMaterial)p.copy(source)
+  else T.MeshStandardMaterial.prototype.copy.call(p,source)
+  p.defines={STANDARD:'',PHYSICAL:''}
+  return p
+}
+
+function finish(m,name){
+  if(/skin/i.test(name)){
+    m.roughness=Math.max(m.roughness,.52)
+    m.specularIntensity=.5
+    return 'skin'
+  }
+  if(/eyeball|^eye$|cornea/i.test(name)){
+    m.clearcoat=1;m.clearcoatRoughness=.07;m.roughness=.22;m.ior=1.38
+  }else if(/glass|eyewear/i.test(name)){
+    m.clearcoat=1;m.clearcoatRoughness=.1;m.roughness=.14;m.ior=1.5
+    if(/lens|glass/i.test(name)){m.transparent=true;m.opacity=Math.min(m.opacity,.25);m.depthWrite=false}
+  }else if(/hair|braid|cropMat|browMat/i.test(name)){
+    m.anisotropy=.68;m.anisotropyRotation=Math.PI/2;m.sheen=.28
+    m.sheenColor.copy(m.color).lerp(new T.Color(.5,.42,.37),.25)
+    if(m.alphaMap||m.transparent){m.alphaTest=Math.max(m.alphaTest,.12);m.alphaToCoverage=true}
+  }else if(/fabric|top|cloth|hood|shirt|denim|swimwear/i.test(name)){
+    m.sheen=.32;m.sheenColor.copy(m.color);m.sheenRoughness=.68
+    return 'fabric'
+  }else if(/metal|buckle|eyelets|brass/i.test(name)){
+    m.metalness=.87;m.roughness=.28
+  }
+  return 'standard'
+}
+
+function decorate(m,role,csm){
+  if(csm)csm.setupMaterial(m)
+  const layers={cosmetics:{value:null},wrinkles:{value:null},makeup:{value:0},crease:{value:0}}
+  m.userData.layers=layers
+  const compile=m.onBeforeCompile
+  m.customProgramCacheKey=()=>role+(csm?'cascades':'single')
+  m.onBeforeCompile=function(shader,renderer){
+    compile.call(this,shader,renderer)
+    if(csm)shader.fragmentShader=shader.fragmentShader
+      .replace('#include <lights_fragment_begin>',CSMShader.lights_fragment_begin)
+      .replace('#include <lights_pars_begin>',CSMShader.lights_pars_begin)
+    if(role==='skin'){
+      // Broad red-biased diffusion lobe plus forward transmission on grazing light.
+      Object.assign(shader.uniforms,layers)
+      shader.vertexShader='varying vec2 skinUV;\n'+shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nskinUV=uv;')
+      shader.fragmentShader='varying vec2 skinUV;uniform sampler2D cosmetics,wrinkles;uniform float makeup,crease;\n'+shader.fragmentShader.replace('#include <color_fragment>',[
+        '#include <color_fragment>',
+        'if(makeup>0.){vec4 layer=texture2D(cosmetics,skinUV);diffuseColor.rgb=mix(diffuseColor.rgb,layer.rgb,makeup*layer.a);}',
+        'if(crease>0.)diffuseColor.rgb*=1.-.35*crease*texture2D(wrinkles,skinUV).r;',
+        'vec2 cell=skinUV*1200.;float fine=1.-smoothstep(.25,1.,length(fwidth(cell)));',
+        'diffuseColor.rgb*=1.+.035*fine*(fract(sin(dot(floor(cell),vec2(17.,31.)))*895.6)-.5);'
+      ].join('\n'))
+      const body=T.ShaderChunk.lights_physical_pars_fragment.replace(
+        'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',
+        `float wrap = max(0.0,(dot(geometryNormal,directLight.direction)+.35)/1.35);
+         float back = pow(max(0.,dot(geometryViewDir,-directLight.direction)),4.);
+         vec3 scatter=directLight.color*(wrap*.36+back*.13)*vec3(1.,.46,.26);
+         reflectedLight.directDiffuse += (irradiance*vec3(.72,.86,.91)+scatter)*BRDF_Lambert(material.diffuseColor);`)
+      shader.fragmentShader=shader.fragmentShader.replace('#include <lights_physical_pars_fragment>',body)
+    }
+    if(role==='fabric'){
+      shader.vertexShader='varying vec2 weaveUV;\n'+shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\nweaveUV=uv*680.;')
+      shader.fragmentShader='varying vec2 weaveUV;\n'+shader.fragmentShader.replace('#include <color_fragment>',
+        '#include <color_fragment>\nfloat fadeWeave=1.-smoothstep(.25,2.,length(fwidth(weaveUV)));diffuseColor.rgb*=1.+.07*fadeWeave*sin(weaveUV.x)*sin(weaveUV.y);')
+    }
+  }
+}
+
+function skyMap(){
+  const w=128,h=64,data=new Uint8Array(w*h*4)
+  for(let i=0;i<w*h;i++){
+    const y=Math.floor(i/w)/h,x=(i%w)/w
+    const panel=Math.abs(y-.58)<.14&&(Math.abs(x-.18)<.07||Math.abs(x-.75)<.03)
+    data.set(panel?[255,237,210,255]:y>.5?[63,96,157,255]:[63,43,31,255],i*4)
+  }
+  const sky=new T.DataTexture(data,w,h)
+  sky.mapping=T.EquirectangularReflectionMapping;sky.needsUpdate=true
+  return sky
+}
+
+export function studio(renderer){
+  let sky,csm
+  const bank=new Map(),rig=new T.Group()
+  const blockers=new T.Group(),geo=new T.BoxGeometry()
+  const flag=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false})
+  function apply(scene,camera,view,paint){
+    const s=view.settings??{}
+    if(!s.detail&&!s.cascades&&!s.environment&&!view.environment&&!view.surfaces&&!view.flags&&s.hour==null)return paint()
+    const saved=[],sun=scene.children.find(l=>l.isDirectionalLight)
+    const environment=scene.environment,amount=scene.environmentIntensity
+    const old=sun&&[sun.visible,sun.position.clone(),sun.color.clone(),sun.intensity]
+    const shadow=renderer.shadowMap.enabled
+    try{
+      if(s.environment||view.environment){
+        scene.environment=view.environment??(sky??=skyMap())
+        scene.environmentIntensity=s.environment??1
+      }
+      if(s.hour!=null&&sun){
+        const a=(s.hour-6)*Math.PI/12,alt=Math.sin(a)
+        sun.position.set(6*Math.cos(a),Math.max(.1,alt*7),2)
+        sun.color.copy(kelvin(alt<0?9700:2400+4100*alt))
+        sun.intensity*=Math.max(.08,alt)
+      }
+      const cascades=s.cascades&&sun&&view.look!=='cel'
+      if(cascades){
+        camera.updateMatrixWorld(true)
+        csm??=new LocalCSM({camera,parent:rig,cascades:3,shadowMapSize:1024,maxFar:60,lightMargin:30})
+        sun.visible=false;renderer.shadowMap.enabled=true
+        csm.lightDirection.copy(sun.position).normalize().negate()
+        for(const light of csm.lights){
+          light.color.copy(sun.color);light.intensity=sun.intensity
+          light.shadow.normalBias=.008;light.shadow.bias=-.00025
+        }
+        csm.updateFrustums();csm.update()
+        scene.add(rig)
+      }
+      for(const f of view.flags??[]){
+        const mesh=new T.Mesh(geo,flag)
+        mesh.position.fromArray(f.position);mesh.scale.fromArray(f.size)
+        mesh.rotation.set(...(f.rotation??[0,0,0]));mesh.castShadow=true
+        blockers.add(mesh)
+      }
+      if(blockers.children.length)scene.add(blockers)
+      scene.traverse(obj=>{
+        const original=obj.material
+        if(!obj.isMesh||!original?.isMeshStandardMaterial)return
+        const surface=view.surfaces?.[original.name]
+        if(!surface&&!cascades&&!s.detail)return
+        const key=original.uuid+':'+!!cascades+':'+!!s.detail
+        let mat=bank.get(key)
+        if(!mat){
+          mat=physical(original)
+          const role=s.detail?finish(mat,original.userData.surface||original.name):'plain'
+          decorate(mat,role,cascades?csm:null)
+          bank.set(key,mat)
+        }
+        const layers=mat.userData.layers
+        layers.cosmetics.value=surface?.cosmetics??null
+        layers.wrinkles.value=surface?.wrinkles??null
+        layers.makeup.value=surface?.cosmetics?surface.makeup??1:0
+        layers.crease.value=surface?.wrinkles?surface.crease??1:0
+        mat.color.copy(original.color)
+        mat.emissive.copy(original.emissive)
+        if(surface?.emission!=null)mat.emissive.set(surface.emission)
+        mat.emissiveIntensity=surface?.intensity??original.emissiveIntensity
+        const map=surface?.lightMap??original.lightMap
+        if(mat.lightMap!==map){mat.lightMap=map;mat.needsUpdate=true}
+        mat.lightMapIntensity=surface?.bounce??original.lightMapIntensity
+        saved.push([obj,original]);obj.material=mat
+      })
+      return paint()
+    }finally{
+      for(const [obj,original] of saved)obj.material=original
+      if(old){sun.visible=old[0];sun.position.copy(old[1]);sun.color.copy(old[2]);sun.intensity=old[3]}
+      renderer.shadowMap.enabled=shadow
+      scene.environment=environment;scene.environmentIntensity=amount
+      rig.removeFromParent();blockers.removeFromParent();blockers.clear()
+    }
+  }
+  return {apply,dispose(){
+    for(const light of csm?.lights??[])light.shadow.dispose()
+    csm?.dispose();sky?.dispose();geo.dispose();flag.dispose()
+    for(const mat of bank.values())mat.dispose()
+    bank.clear()
+  }}
+}

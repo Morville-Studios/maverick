@@ -8,6 +8,8 @@ small{color:#82e8c8;letter-spacing:2px}h1{font-size:24px;margin:0 auto 0 0}butto
 <body><main><small>CINEMO / INTEGRATION FIXTURE</small>
 <header><h1>One performance · Three cameras</h1>
 <label>Director <select id="shot"><option value="auto">Suggested cut</option><option value="wide">Wide</option><option value="close">Speaker</option><option value="reaction">Reaction</option><option value="split" selected>Split screen</option></select></label>
-<label><input type="checkbox" id="cel" checked> Cel reaction</label></header>
+<label><input type="checkbox" id="cel" checked> Cel reaction</label><label>Look <select id="grade"><option value="clean">Neutral</option><option value="portrait">Portrait</option><option value="sun">Late sun</option><option value="dusk">Dusk</option><option value="window">Window</option><option value="lamp">Lamp</option></select></label></header>
 <canvas width="1200" height="600"></canvas><footer><button id="play">Play</button><button id="restart">Restart</button><input aria-label="Frame" id="frame" type="range" min="0" max="144" value="84"><output id="status">Loading actors…</output></footer>
+<footer><label>Focus <select id="subject"><option value="">Manual</option><option value="speaker">Speaker</option><option value="listener">Listener</option></select></label>
+<label>Color LUT <input type="file" accept=".cube" id="lut"></label><button id="clear">Clear LUT</button><button id="still">Save still</button></footer>
 <script type="module" src="./main.js"></script></main></body></html>

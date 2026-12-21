@@ -153,3 +153,15 @@ For a custom Game, import `createNative2D` from `@morvillestudios/maverick-rende
 The adapter records Maverick primitives in logical pixels. Cropped sprites, affine transforms, particles, full circles, clips, transitions and normal, additive and multiply blends use GPU batches. Labels, rounded controls and gradient strips use individual raster textures. Linear and nearest sampling can share a source. Lighting2D finishes the current pass so subsequent HUD items stay unlit. Vignette, tint and glow apply at flush. Direct ScreenPass callers can set effects with ambient and tint as RGB integers, darkness, glow and vignette in [0,1], and lights with logical x, y, radius, RGB color and intensity. Effects require an RGBA framebuffer.
 
 Canvas2DContext here is a command adapter for engine drawing. For arbitrary Canvas paths, patterns, filters, pixel readback or a real browser 2D context, keep Canvas 2D or use present2D for detached drawing. Projects requiring the visible 2D context or devices without WebGL2 should use Canvas 2D. Existing projects retain their chosen backend.
+
+## Loading preparation
+
+The worktree adds prepareGLB and prepareFrame for launch and scene transitions. In a loading batch, pass the task's signal and progress callback to prepareGLB. The viewport owns the GLB after decode. Keep the returned lease until the scene exits. Its release function is idempotent. Use distinct IDs per viewport and let the loading session share leases. The self-contained GLB profile still applies.
+
+```ts
+batch.task('pilot', (signal, progress) =>
+  prepareGLB(view, 'pilot', './pilot.glb', {signal, progress, clips: ['idle']}),
+  false, lease => lease.release())
+```
+
+Resize before calling prepareFrame(view, firstFrame) under the cover. This submits the initial materials, textures and geometry for rendering and rejects an unavailable surface. It does not wait for a GPU fence or compile future scene variants. See the Office example for a complete launch and retry flow.

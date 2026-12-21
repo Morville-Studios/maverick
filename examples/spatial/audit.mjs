@@ -22,9 +22,9 @@ export function check(name,paths,text,modules=[]) {
 
 export async function audit() {
   const inventory={}
-  for(const name of ['circus','kungfu','office','town']){
+  for(const name of ['circus','kungfu','office','town','cinema']){
     const outDir=path.join(output,name)
-    const spatial=name==='office'||name==='town'
+    const spatial=['office','town','cinema'].includes(name)
     const result=spatial?await bundle(name):await build({configFile:false,root:path.resolve('examples',name),
       base:'./',logLevel:'error',build:{outDir,emptyOutDir:true}})
     const modules=result.output.filter(o=>o.type==='chunk').flatMap(o=>Object.entries(o.modules)

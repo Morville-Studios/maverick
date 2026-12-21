@@ -126,10 +126,29 @@ export class SoundMixer {
     this.buses[name] = { volume, muted: false, gainNode };
   }
 
+  /** @internal */
+  aliasLoaded(from:string,id:string) {
+    if (this.sources[id] || this.sourceStates[from] !== 'ready') throw Error('Invalid sound alias')
+    this.sources[id] = this.sources[from]
+    this.sourceStates[id] = 'ready'
+    if (this.buffers[from]) this.buffers[id] = this.buffers[from]
+    return this.sourceRegistrations[id] = {}
+  }
+
+  private loading = false;
+  /** @internal */
+  setLoading(active:boolean) {
+    this.loading = active;
+    for (const channel of this.channels) {
+      if (channel.Status === 'playing') active ? channel.mute() : channel.unmute();
+    }
+    for (const name of Object.keys(this.buses)) this.applyBusGain(name);
+  }
+
   private applyBusGain(name: string) {
     const bus = this.buses[name];
     if (!bus || !bus.gainNode) return;
-    const target = bus.muted ? 0 : bus.volume;
+    const target = this.loading || bus.muted ? 0 : bus.volume;
     bus.gainNode.gain.value = target;
     if (this.audioCtx && typeof bus.gainNode.gain.setValueAtTime === 'function') {
       bus.gainNode.gain.setValueAtTime(target, this.audioCtx.currentTime);
@@ -241,7 +260,7 @@ export class SoundMixer {
    * Fetches and decodes audio into `AudioBuffer` for low-latency Web Audio playback.
    * @param id - Optional sound ID; preloads all registered sources when omitted.
    */
-  async preload(id?: string): Promise<void> {
+  async preload(id?: string, signal?: AbortSignal): Promise<void> {
     const ids = id !== undefined ? [id] : Object.keys(this.sources);
     for (const targetId of ids) {
       const path = this.sources[targetId];
@@ -250,18 +269,28 @@ export class SoundMixer {
       }
       if (this.buffers[targetId]) continue;
       if (!this.audioCtx || typeof fetch !== 'function') {
+        if (signal && typeof fetch === 'function') {
+          const response = await fetch(path,{signal})
+          if (!response.ok) throw Error('Audio unavailable')
+          await response.arrayBuffer()
+          if (signal.aborted) return
+        }
         this.sourceStates[targetId] = 'ready';
         continue;
       }
       this.sourceStates[targetId] = 'loading';
       try {
-        const res = this.fetchCacheMode
+        const res = signal ? await fetch(path,{cache:this.fetchCacheMode,signal}) : this.fetchCacheMode
           ? await fetch(path, { cache: this.fetchCacheMode })
           : await fetch(path);
+        if (res.ok === false) throw Error('Audio unavailable')
         const arrayBuf = await res.arrayBuffer();
-        this.buffers[targetId] = await this.audioCtx.decodeAudioData(arrayBuf);
+        const decoded = await this.audioCtx.decodeAudioData(arrayBuf);
+        if (signal?.aborted) return;
+        this.buffers[targetId] = decoded;
         this.sourceStates[targetId] = 'ready';
       } catch (err) {
+        if (signal?.aborted) return;
         this.sourceStates[targetId] = 'error';
         this.logger.warn(`Failed to preload sound '${targetId}' from '${path}'.`);
         throw err;
@@ -283,6 +312,7 @@ export class SoundMixer {
       return false;
     }
 
+    if (this.loading) return false;
     const busName = options.bus ?? 'sfx';
     if (!this.buses[busName]) {
       this.initBus(busName, 1);

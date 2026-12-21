@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Maverick | Loading study</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#050811;color:#effaff;font:14px system-ui}
+main{min-height:100svh;display:grid;place-items:center;position:relative;overflow:hidden;isolation:isolate;background:radial-gradient(ellipse at center,#152739,transparent 62%)}
+main:before,main:after{content:"";position:absolute;z-index:-1;width:38vw;height:145%;transform:skewX(-26deg);border-inline:1px solid #5ceaff38;background:repeating-linear-gradient(90deg,#9dfaff09 0 1px,transparent 1px 28px)}
+main:before{left:-25%;box-shadow:18px 0 #0af1,22px 0 #00e7ff}
+main:after{right:-25%;box-shadow:-18px 0 #ff722018,-22px 0 #ff8838}
+section{width:min(73vw,450px);text-align:center}
+figure{margin:0;position:relative;overflow:hidden}
+figure:after{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 43%,#aff9 50%,transparent 57%);mix-blend-mode:overlay;animation:scan 2.6s ease-in-out infinite}
+img{width:100%;height:clamp(84px,30vh,176px);object-fit:contain}
+h1{font:700 14px monospace;letter-spacing:.42em;text-transform:uppercase;margin:30px 0 16px}
+aside{height:5px;background:#22374b;transform:skewX(-24deg);overflow:hidden}
+i{display:block;height:100%;background:linear-gradient(90deg,#08bbf3,#89ffff 80%,#ff9231);width:35%;animation:slide 1.4s ease-in-out infinite alternate}
+@keyframes slide{to{transform:translateX(185%)}}
+section:has(aside[hidden]) figure:after{display:none}
+@keyframes scan{from{transform:translateX(-105%)}to{transform:translateX(300%)}}
+figure:after{width:65%}
+nav{position:absolute;bottom:3%;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px}
+button,label{font:inherit;border:1px solid #39556a;background:#101a2a;border-radius:5px;padding:7px;color:#cbeeff;cursor:pointer}
+label:focus-within,button:focus-visible{outline:2px solid #8fe}
+input{position:absolute;width:1px;height:1px;opacity:0}
+@media(prefers-reduced-motion:reduce){i,figure:after{animation:none}figure:after{display:none}i{width:100%;background:#6ff}}
+@media(max-height:400px){nav{position:static}main{align-content:center;gap:16px}h1{margin:8px}}
+</style>
+<main><section><figure><img alt="Maverick" src="../tutorial/logo.png"></figure>
+<h1 role="status">Loading</h1><aside aria-hidden="true"><i></i></aside></section>
+<nav aria-label="Prototype simulations"><button data-ms="500">Fast start</button><button data-ms="8000">Slow start</button><button data-ms="1800">Scene</button><label>Replace logo<input type="file" accept="image/png,image/webp,image/jpeg"></label></nav></main>
+<script>
+const logo=document.querySelector('img'),statusText=document.querySelector('h1'),bar=document.querySelector('aside')
+let custom,raf
+function run(ms){
+  cancelAnimationFrame(raf)
+  const boot=ms!==1800
+  let visible=0,previous
+  const start=performance.now()
+  logo.src=boot||!custom?'../tutorial/logo.png':custom
+  logo.alt=boot||!custom?'Maverick':'Game logo'
+  bar.hidden=false
+  statusText.textContent='Loading'
+  function tick(now){
+    if(previous!==undefined&&!document.hidden)visible+=now-previous
+    previous=now
+    if(boot&&visible>=5000&&custom&&logo.src!==custom){logo.src=custom;logo.alt='Game logo'}
+    if(now-start>=ms&&(!boot||visible>=5000)){
+      bar.hidden=true
+      statusText.textContent='Ready'
+    }else raf=requestAnimationFrame(tick)
+  }
+  document.onvisibilitychange=()=>{previous=undefined}
+  raf=requestAnimationFrame(tick)
+}
+for(const b of document.querySelectorAll('button'))b.onclick=()=>run(Number(b.dataset.ms))
+document.querySelector('input').onchange=async e=>{
+  const file=e.target.files[0]
+  if(!file)return
+  const url=URL.createObjectURL(file),test=new Image()
+  test.src=url
+  try{await test.decode()}catch{URL.revokeObjectURL(url);return}
+  if(custom)URL.revokeObjectURL(custom)
+  custom=url
+  run(1800)
+}
+run(500)
+</script></html>

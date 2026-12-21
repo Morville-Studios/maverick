@@ -1,6 +1,7 @@
 import { graphics } from '/graphics.js';
 let quality={scale:1,shadows:true}, removeMenu;
-import { Game, Scene } from '/engine.js';
+import { Game, Scene, LoadingSession } from '/engine.js';
+import { prepareGLB, prepareFrame } from '/dist/preparation.js';
 import { createViewport } from '@morvillestudios/maverick-render3d';
 import { createOffice, DESKS, updateOffice } from '/office-simulation.mjs';
 
@@ -10,7 +11,6 @@ const status = document.getElementById('status');
 const held = new Set();
 const world = createOffice();
 let viewport;
-const info = new Map();
 let game, observer;
 const controls = new AbortController();
 const listen = (target,type,callback,options={}) => target.addEventListener(type,callback,{...options,signal:controls.signal});
@@ -197,73 +197,94 @@ class OfficeGame extends Game {
     }else return viewport.render({...frame(),screens:[monitor()],overlays});
   }
   onDisengaged() {
-    controls.abort();
     this.Scenes.disposeLayers();
     releaseControls();
-    observer?.disconnect();
-    removeMenu?.();
-    viewport.dispose();
+    cleanup();
   }
 }
 
-try {
-  viewport = createViewport(worldCanvas, { studio: true });
-  status.textContent = 'Loading Avatarium characters…';
-  for (const id of flat ? [] : ['rowan', 'amara']) {
-    const response = await fetch(`/${id}.glb`);
-    if (!response.ok) throw new Error('Character fixtures are missing. Generate them using the command in the office demo README.');
-    info.set(id, await viewport.loadGLB(id, await response.arrayBuffer()));
-  }
-  if (!flat && !['idle','walk','run','jump'].every(name => info.get('rowan').clips.some(clip => clip.name === name))) throw new Error('Office characters need updated animation fixtures. Regenerate them using the office demo README.');
-  resize();
-  observer = new ResizeObserver(resize); observer.observe(worldCanvas);
-  game = new OfficeGame({ name: 'Maverick Office', autoResumeOnFocus: true, viewport: { renderer:'external', width: 960, height: 640, dpr: 1, bgColor: 'transparent', showFocusIndicator: false } });
-  game.mount(hud);
-  removeMenu=graphics({canvas:hud,key:'office',settings:['scale','shadows','brightness'],
-    onChange(value){quality=value;resize();}});
-  status.textContent = flat ? 'Tap the gold square to score. Enter opens dialogue and Escape pauses.' : 'Click the office to focus. Move the character under the gold marker with WASD or arrows; hold Shift to run, press Space to jump. Scroll to zoom and drag with the right mouse button to rotate.';
-  for (const button of document.querySelectorAll('[data-direction]')) {
-    const direction = button.dataset.direction;
-    const release = () => held.delete(direction);
-    listen(button,'pointerdown', event => { event.preventDefault(); if(game.Scenes.HasModal)return; button.setPointerCapture(event.pointerId); held.add(direction); });
-    listen(button,'pointerup', release); listen(button,'pointercancel', release); listen(button,'lostpointercapture', release);
-    listen(button,'keydown', event => { if (!game.Scenes.HasModal && (event.key === ' ' || event.key === 'Enter')) { event.preventDefault(); held.add(direction); } });
-    listen(button,'keyup', event => { if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); release(); } });
-    listen(button,'blur', release);
-  }
-  listen(hud,'keydown', event => {
-    if (game.Scenes.HasModal||event.repeat) return;
-    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(event.key)) event.preventDefault();
-    if (event.key === 'Shift') held.add('run');
-    if (event.code === 'Space' && !event.repeat) jumpQueued = true;
-  });
-  listen(hud,'keyup', event => { if (event.key === 'Shift') held.delete('run'); });
-  listen(hud,'blur', () => { held.delete('run'); jumpQueued = false; dragging = false; });
-  listen(hud,'contextmenu', event => event.preventDefault());
-  listen(hud,'pointerdown', event => {
-    if (game.Scenes.HasModal || event.button !== 2) return;
-    event.preventDefault(); hud.focus(); dragging = true; lastX = event.clientX; lastY = event.clientY;
-    hud.setPointerCapture(event.pointerId);
-  });
-  listen(hud,'pointermove', event => {
-    if (!dragging) return;
-    camera.yaw -= (event.clientX - lastX) * .008;
-    camera.pitch = Math.max(.18, Math.min(1.35, camera.pitch + (event.clientY - lastY) * .008));
-    lastX = event.clientX; lastY = event.clientY;
-  });
-  for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) listen(hud,type, () => { dragging = false; });
-  listen(hud,'wheel', event => {
-    event.preventDefault();
-    if(game.Scenes.HasModal)return;
-    camera.distance = Math.max(5, Math.min(27, camera.distance * Math.exp(event.deltaY * .001)));
-  }, { passive: false });
-  listen(document,'visibilitychange',()=>{
-    if (!speech) return;
-    if (document.hidden) speechEngine.pause();
-    else if (game.Scenes.LayerIds.at(-1)==='dialogue') speechEngine.resume();
-  });
-  if (new URLSearchParams(location.search).has('test')) window.__officeTest = { world, game, viewport, camera, frame, state };
-} catch (error) {
-  controls.abort(); observer?.disconnect(); viewport?.dispose(); status.textContent = error.message;
+const loading = new LoadingSession({target:hud.parentElement});
+const testing = new URLSearchParams(location.search).has('test');
+const phases = [];
+function cleanup() {
+  loading.dispose();
+  controls.abort();
+  observer?.disconnect();
+  removeMenu?.();
+  viewport?.dispose();
 }
-listen(window,'pagehide', () => { if (game) game.unmount(); else { observer?.disconnect(); viewport?.dispose(); } }, { once: true });
+listen(window,'pagehide', () => game ? game.unmount() : cleanup(), {once:true});
+
+function launch() {
+  try {
+    observer = new ResizeObserver(resize); observer.observe(worldCanvas);
+    game = new OfficeGame({ name: 'Maverick Office', autoResumeOnFocus: true, viewport: { renderer:'external', width: 960, height: 640, dpr: 1, bgColor: 'transparent', showFocusIndicator: false } });
+    game.mount(hud);
+    removeMenu=graphics({canvas:hud,key:'office',settings:['scale','shadows','brightness'],
+      onChange(value){quality=value;resize();}});
+    status.textContent = flat ? 'Tap the gold square to score. Enter opens dialogue and Escape pauses.' : 'Click the office to focus. Move the character under the gold marker with WASD or arrows; hold Shift to run, press Space to jump. Scroll to zoom and drag with the right mouse button to rotate.';
+    for (const button of document.querySelectorAll('[data-direction]')) {
+      const direction = button.dataset.direction;
+      const release = () => held.delete(direction);
+      listen(button,'pointerdown', event => { event.preventDefault(); if(game.Scenes.HasModal)return; button.setPointerCapture(event.pointerId); held.add(direction); });
+      listen(button,'pointerup', release); listen(button,'pointercancel', release); listen(button,'lostpointercapture', release);
+      listen(button,'keydown', event => { if (!game.Scenes.HasModal && (event.key === ' ' || event.key === 'Enter')) { event.preventDefault(); held.add(direction); } });
+      listen(button,'keyup', event => { if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); release(); } });
+      listen(button,'blur', release);
+    }
+    listen(hud,'keydown', event => {
+      if (game.Scenes.HasModal||event.repeat) return;
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(event.key)) event.preventDefault();
+      if (event.key === 'Shift') held.add('run');
+      if (event.code === 'Space' && !event.repeat) jumpQueued = true;
+    });
+    listen(hud,'keyup', event => { if (event.key === 'Shift') held.delete('run'); });
+    listen(hud,'blur', () => { held.delete('run'); jumpQueued = false; dragging = false; });
+    listen(hud,'contextmenu', event => event.preventDefault());
+    listen(hud,'pointerdown', event => {
+      if (game.Scenes.HasModal || event.button !== 2) return;
+      event.preventDefault(); hud.focus(); dragging = true; lastX = event.clientX; lastY = event.clientY;
+      hud.setPointerCapture(event.pointerId);
+    });
+    listen(hud,'pointermove', event => {
+      if (!dragging) return;
+      camera.yaw -= (event.clientX - lastX) * .008;
+      camera.pitch = Math.max(.18, Math.min(1.35, camera.pitch + (event.clientY - lastY) * .008));
+      lastX = event.clientX; lastY = event.clientY;
+    });
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) listen(hud,type, () => { dragging = false; });
+    listen(hud,'wheel', event => {
+      event.preventDefault();
+      if(game.Scenes.HasModal)return;
+      camera.distance = Math.max(5, Math.min(27, camera.distance * Math.exp(event.deltaY * .001)));
+    }, { passive: false });
+    listen(document,'visibilitychange',()=>{
+      if (!speech) return;
+      if (document.hidden) speechEngine.pause();
+      else if (game.Scenes.LayerIds.at(-1)==='dialogue') speechEngine.resume();
+    });
+    if (testing) window.__officeTest = { world, game, viewport, camera, frame, state, phases, activated:performance.now() };
+  } catch (error) {
+    cleanup();
+    status.textContent = error.message;
+  }
+}
+
+loading.subscribe(({phase}) => {
+  if (testing) phases.push(phase);
+  if (phase === 'active' && !game) launch();
+});
+loading.run('boot',batch=>{
+  viewport ??= createViewport(worldCanvas, {studio:true});
+  status.textContent = 'Loading Avatarium characters...';
+  for (const id of flat ? [] : ['rowan','amara']) {
+    batch.task(id,(signal,progress)=>prepareGLB(viewport,id,`./${id}.glb`,{
+      signal,progress,clips:id==='rowan'?['idle','walk','run','jump']:['idle','walk']
+    }),false,lease=>lease.release());
+  }
+},async ()=>{
+  resize();
+  prepareFrame(viewport,flat ? pass(monitor().items) : {...frame(),screens:[monitor()]});
+}).ready.catch(error=>{
+  if (!controls.signal.aborted) status.textContent=error.message;
+});

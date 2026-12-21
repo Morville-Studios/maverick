@@ -1238,3 +1238,21 @@ test('recovery is repeatable after interruption and rejects symlinks or invalid 
   assert.throws(() => recover(root), /symlink not allowed/);
   fs.rmSync(journal, { recursive: true, force: true });
 });
+
+test('loading plans include unmanaged starter assets and reject broken or ambiguous references', t => {
+  const index = validate(project(t)).index;
+  const key = 'spritesheet:marker';
+  assert.match(renderGenerated(index), /shared: \["spritesheet:marker"\]/);
+  index.loading = { logo: 'marker', scenes: { starter: { required: [key] } } };
+  const code = renderGenerated(index);
+  assert.match(code, /shared: \[\]/);
+  assert.match(code, /logo: new URL/);
+  index.loading.scenes.starter.optional = [key];
+  assert.throws(() => renderGenerated(index), /Ambiguous loading/);
+  index.loading.scenes.starter.optional = ['sound:missing'];
+  assert.throws(() => renderGenerated(index), /Missing loading resource/);
+  index.loading.scenes = { gone: {} };
+  assert.throws(() => renderGenerated(index), /Missing loading scene/);
+  index.loading = { logo: 'missing' };
+  assert.throws(() => renderGenerated(index), /Missing loading logo/);
+});

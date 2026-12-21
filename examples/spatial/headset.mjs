@@ -9,8 +9,23 @@ export function emulateHeadset(){
   let gl,layer
   delete window.XRWebGLBinding
   WebGL2RenderingContext.prototype.makeXRCompatible=async()=>{}
+  const storage=WebGL2RenderingContext.prototype.renderbufferStorageMultisample
+  WebGL2RenderingContext.prototype.renderbufferStorageMultisample=function(type,samples,...args){
+    result.samples=Math.max(result.samples||0,samples)
+    return storage.call(this,type,samples,...args)
+  }
+  const viewport=WebGL2RenderingContext.prototype.viewport
+  WebGL2RenderingContext.prototype.viewport=function(x,y,w,h){
+    if(result.widths && !result.widths.includes(w))result.widths.push(w)
+    return viewport.call(this,x,y,w,h)
+  }
   window.XRWebGLLayer=class {
-    constructor(session,context){
+    constructor(session,context,options){
+      if(options.framebufferScaleFactor!==1)throw Error('Unsupported XR layer scale')
+      result.samples=0
+      result.frames=0
+      result.widths=[]
+      delete result.eyes
       layer=this;gl=context
       this.framebufferWidth=512;this.framebufferHeight=256
       this.framebuffer=gl.createFramebuffer()
