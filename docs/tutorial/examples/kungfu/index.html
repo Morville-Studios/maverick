@@ -3,133 +3,29 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Yie Ar Kung-Fu — Maverick Game Engine™ Example Demo | Morville Studios</title>
-  <link rel="icon" type="image/png" href="../../logo.png" />
-  <link rel="stylesheet" href="../../styles.css" />
-  <style>
-    .demo-page-main {
-      max-width: 820px;
-      width: 100%;
-      margin: 0 auto;
-      padding: 14px 20px 24px;
-      flex: 1;
-    }
-    .demo-breadcrumb {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      margin-bottom: 10px;
-      flex-wrap: wrap;
-    }
-    .demo-breadcrumb a {
-      font-weight: 600;
-      font-size: 0.92rem;
-    }
-    .cabinet {
-      container-type: inline-size;
-      width: 100%;
-      max-width: 460px;
-      margin: 0 auto;
-      background: #0f172a;
-      border: 2px solid #334155;
-      border-radius: 14px;
-      padding: 12px;
-      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
-      display: flex;
-      flex-direction: column;
-    }
-    #game-root {
-      position: relative;
-      width: 100%;
-      height: calc(93.75cqw + 44px);
-    }
-    #game-root canvas {
-      width: 100% !important;
-      height: 100% !important;
-      display: block;
-    }
-    .status {
-      margin-top: 10px;
-      padding: 8px 10px;
-      border-radius: 8px;
-      background: #070b12;
-      border: 1px solid #1e293b;
-      font-family: monospace;
-      font-size: 12px;
-      color: #94a3b8;
-    }
-    .legend {
-      margin-top: 10px;
-      font-size: 12px;
-      color: #cbd5e1;
-      display: flex;
-      justify-content: space-between;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-    .tribute {
-      margin-top: 10px;
-      padding-top: 10px;
-      border-top: 1px solid #1e293b;
-      font-size: 11px;
-      line-height: 1.45;
-      color: #94a3b8;
-      text-align: center;
-    }
-    .tribute strong { color: #fde047; }
-    .cabinet code {
-      background: #1e293b;
-      padding: 1px 5px;
-      border-radius: 4px;
-      color: #38bdf8;
-    }
-  </style>
-  <script type="module" crossorigin src="./assets/index-D4TRPaiZ.js"></script>
+  <title>Yie Ar Kung-Fu — Maverick Engine Showcase</title>
+  <style>*{box-sizing:border-box}body{color:#f8fafc;background:radial-gradient(circle at top,#1f1215,#070b12 65%);place-items:center;min-height:100vh;margin:0;padding:24px;font-family:system-ui,-apple-system,sans-serif;display:grid}.cabinet{background:#0f172a;border:2px solid #334155;border-radius:14px;width:100%;max-width:560px;padding:16px;box-shadow:0 20px 60px #0000008c;container-type:inline-size}#game-root{width:100%;height:calc(93.75cqw + 44px);position:relative}#game-root canvas{display:block;width:100%!important;height:100%!important}.status{color:#94a3b8;background:#070b12;border:1px solid #1e293b;border-radius:8px;margin-top:10px;padding:8px 10px;font-family:monospace;font-size:12px}.legend{color:#cbd5e1;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-top:10px;font-size:12px;display:flex}.tribute{color:#94a3b8;text-align:center;border-top:1px solid #1e293b;margin-top:10px;padding-top:10px;font-size:11px;line-height:1.45}.tribute strong{color:#fde047}code{color:#38bdf8;background:#1e293b;border-radius:4px;padding:1px 5px}</style>
+  <script type="module" crossorigin src="./assets/index-Mwv7wYNy.js"></script>
 </head>
 <body>
-  <header class="site-header">
-    <div class="header-inner">
-      <a class="brand-link" href="../../index.html" aria-label="Maverick Game Engine™ Home">
-        <img class="brand-logo" src="../../logo.png" alt="Maverick Game Engine™" />
-      </a>
-      <nav class="header-nav" aria-label="Primary">
-        <a href="../../index.html">Home</a>
-        <a href="../../index.html#features">Features</a>
-        <a href="../../01-quick-start.html">Tutorials</a>
-        <a class="active" href="../../examples.html">Examples</a>
-        <a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub</a>
-        <a class="header-cta" href="../../01-quick-start.html">Start Building →</a>
-      </nav>
+  <div class="cabinet">
+    <div id="game-root"></div>
+    <div class="status" id="status">Loading sprites and audio...</div>
+    <div class="legend">
+      <span>Left stick or D-pad: choose difficulty, move, jump or crouch</span>
+      <span>A / Cross: start, jump or continue</span>
+      <span>Menu / Options: start or pause</span>
+      <span>View / Create: restart run</span>
+      <span>Move/Jump/Crouch: <code>←/→/↑/↓</code> or <code>WASD</code></span>
+      <span>Kick (B / Circle): <code>Z</code> / <code>K</code></span>
+      <span>Punch (X / Square): <code>X</code> / <code>J</code></span>
+      <span>Title difficulty: click <code>Normal</code> / <code>Hard</code> or press <code>←</code> / <code>→</code></span>
+      <span>Start/Pause: <code>Enter</code> / <code>Space</code></span>
     </div>
-  </header>
-
-  <main class="demo-page-main">
-    <div class="demo-breadcrumb">
-      <a href="../../examples.html">← Back to Examples</a>
-      <span style="color: var(--muted); font-size: 0.85rem;">Yie Ar Kung-Fu • 5-Opponent Arcade Showcase</span>
+    <div class="tribute">
+      An original six-fighter martial-arts game built with <strong>Maverick Game Engine</strong> and TypeScript.
     </div>
+  </div>
 
-    <div class="cabinet" id="cabinet">
-      <div id="game-root"></div>
-      <div class="status" id="status">Loading sprites and audio...</div>
-      <div class="legend">
-        <span>Move/Jump/Crouch: <code>←</code>/<code>→</code>/<code>↑</code>/<code>↓</code> or <code>WASD</code></span>
-        <span>Kick (A): <code>Z</code> / <code>K</code></span>
-        <span>Punch (B): <code>X</code> / <code>J</code></span>
-        <span>Title difficulty: click <code>Normal</code> / <code>Hard</code> or press <code>←</code> / <code>→</code></span>
-        <span>Start/Pause: <code>Enter</code> / <code>Space</code></span>
-      </div>
-      <div class="tribute">
-        An original six-fighter martial arts game built with <strong>Maverick Game Engine™</strong> and TypeScript.
-      </div>
-    </div>
-  </main>
-
-  <script type="module">
-    document.getElementById('game-root').addEventListener('keydown', e => {
-      if (e.target instanceof HTMLCanvasElement && [' ', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) e.preventDefault();
-    });
-  </script>
 </body>
 </html>

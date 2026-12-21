@@ -147,7 +147,7 @@ write('package.json', json({
     preview: 'vite preview',
   },
   devDependencies: {
-    '@morvillestudios/maverick': '0.11.0',
+    '@morvillestudios/maverick': '0.12.0',
     typescript: '^5.0.4', vite: '^8.4.4',
   },
 }));
@@ -159,6 +159,8 @@ for (const relative of ['src/content/objects', 'src/content/systems', 'src/conte
 }
 fs.copyFileSync(path.join(__dirname, '../lib/project.cjs'), path.join(targetDir, 'tools/project.cjs'));
 write('README.md', `# ${path.basename(targetDir)}
+
+Before implementing a feature, follow [AGENTS.md](AGENTS.md) to check what Maverick already provides. Use those APIs and keep game rules in this project.
 
 Run \`npm install\`, then \`npm run dev\` for local play. Run \`npm run build\` from this directory to create a distributable \`dist/index.html\`; \`npm run preview\` serves the built game.
 

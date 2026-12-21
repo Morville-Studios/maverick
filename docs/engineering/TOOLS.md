@@ -1,6 +1,6 @@
 # Tools and provider compatibility
 
-Canonical instructions: root AGENTS.md. Canonical skills: `.agents/skills/<name>/SKILL.md`. Skill format: https://agentskills.io/specification. Discovery and agent configuration are client-specific; verify your installed version before relying on them.
+Use the root AGENTS.md as the canonical project instructions. CLAUDE.md, GEMINI.md and .github/copilot-instructions.md point to it in the repository and generated projects. Canonical skills: `.agents/skills/<name>/SKILL.md`. Skill format: https://agentskills.io/specification. Discovery and agent configuration are client-specific; verify your installed version before relying on them.
 
 | Capability | Preferred tool | Notes |
 | --- | --- | --- |

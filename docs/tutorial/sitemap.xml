@@ -96,4 +96,5 @@
     <priority>0.85</priority>
   </url>
   <url><loc>https://maverick.morvillestudios.com/19-loading.html</loc><changefreq>weekly</changefreq><priority>0.85</priority></url>
+  <url><loc>https://maverick.morvillestudios.com/controller/</loc></url>
 </urlset>

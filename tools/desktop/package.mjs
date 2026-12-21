@@ -5,8 +5,8 @@ import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 
 const [name,app,depot]=process.argv.slice(2)
-const games=['circus','kungfu','office','town']
-assert.ok(games.includes(name),'Choose circus, kungfu, office or town')
+const games=['circus','kungfu','office','town','cinema']
+assert.ok(games.includes(name),'Choose circus, kungfu, office, town or cinema')
 if(app||depot)for(const id of [app,depot])assert.match(id??'',/^[1-9]\d{0,9}$/)
 const exportsDir=path.resolve('.artifacts/spatial')
 const {files}=JSON.parse(fs.readFileSync(path.join(exportsDir,'inventory.json')))[name]

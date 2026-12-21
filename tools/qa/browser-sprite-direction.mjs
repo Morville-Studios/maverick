@@ -18,7 +18,7 @@ for (const name of owned) {
   let source = fs.readFileSync(path.join(repo, 'packages/create-maverick/template/tools/editor', name), 'utf8');
   fs.writeFileSync(target, source);
 }
-for (const name of ['ide-service.cjs', 'ide-definition.cjs', 'ide-code-wiring.cjs', 'ide-export.cjs']) {
+for (const name of ['ide-service.cjs', 'ide-definition.cjs', 'play-debug.cjs', 'play-breakpoints.mjs', 'ide-code-wiring.cjs', 'ide-export.cjs']) {
   const target = path.join(project, 'tools/editor', name);
   backups.set(target, fs.existsSync(target) ? fs.readFileSync(target) : null);
   fs.copyFileSync(path.join(repo, 'packages/create-maverick/template/tools/editor', name), target);

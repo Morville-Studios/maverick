@@ -45,7 +45,8 @@ export class TitleScene extends Scene {
 
   onUpdate(_g, dt) {
     this.blink += dt;
-    if (this.game.Input.isActionJustPressed('jump')) this.startRun();
+    const input = this.game.Input;
+    if (input.isActionJustPressed('jump') || input.isActionJustPressed('confirm') || input.isActionJustPressed('menu')) this.startRun();
   }
 
   onDraw() {

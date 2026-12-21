@@ -16,6 +16,7 @@ export function check(name,paths,text,modules=[]) {
   assert.deepEqual(paths.filter(f=>/\.(glb|gltf)$/i.test(f)).sort(),spatial?['amara.glb','rowan.glb']:[])
   for(const file of paths){
     if(['index.html','LICENSE.txt','rowan.glb','amara.glb'].includes(file))continue
+    if(name==='circus' && file==='test/stage-smoke.html')continue
     assert.ok(text.includes(path.basename(file)),name+' unreferenced file '+file)
     if(!vr)assert.doesNotMatch(file,/(^|[\W_])(vr|xr|town|headset|teleport)([\W_]|$)/i)
   }
@@ -35,7 +36,9 @@ export async function audit() {
             return normalizePath(fileURLToPath(import.meta.resolve('@morvillestudios/maverick')))
         }
       }],
-      base:'./',logLevel:'error',build:{outDir,emptyOutDir:true}})
+      base:'./',logLevel:'error',build:{outDir,emptyOutDir:true,
+        rollupOptions:name==='circus'?{input:['index.html','test/stage-smoke.html'].map(file=>path.resolve('examples/circus',file))}:{}
+      }})
     const modules=result.output.filter(o=>o.type==='chunk').flatMap(o=>Object.entries(o.modules)
       .filter(([,m])=>m.renderedLength).map(([id])=>path.relative(process.cwd(),id).replaceAll('\\','/')))
     assert.ok(modules.some(id=>id.includes('examples/spatial/node_modules/@morvillestudios/maverick/dist/')),name+' bypassed the installed package')

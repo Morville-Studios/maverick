@@ -1,5 +1,9 @@
 # Common rules for Maverick Game Engine agents and contributors
 
+## Check Maverick first
+
+For every request, apply the [reuse checklist](../AI-GUIDE.md#first-step-for-every-task) before design, implementation or review. Include the existing package API or verified gap in the task record. Reject duplicate engine implementations in applications, demos and templates.
+
 ## Orientation
 
 Start at `AGENTS.md` and `docs/PROJECT.md`. Use `docs/FEATURES.md` for what exists and `docs/ROADMAP.md` for proposals. Inspect the affected code before changing it. Avoid loading unrelated reference material into every task.

@@ -13,7 +13,7 @@ const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
 const edge = process.env.EDGE ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 let browser, socket;
 try {
-  for (const route of ['/', '/examples', '/examples/', '/examples/circus/index.html', '/examples/kungfu/index.html', '/examples/basic/index.html', '/office', '/office.mjs', '/office-simulation.mjs', '/engine.js', '/dist/index.js', '/three.module.js', '/addons/loaders/GLTFLoader.js', '/rowan.glb', '/amara.glb']) {
+  for (const route of ['/', '/examples', '/examples/', '/examples/circus/index.html', '/examples/kungfu/index.html', '/examples/basic/index.html', '/controller/', '/controller/play.js', '/office', '/office.mjs', '/office-simulation.mjs', '/engine.js', '/dist/index.js', '/three.module.js', '/addons/loaders/GLTFLoader.js', '/rowan.glb', '/amara.glb']) {
     const response = await fetch(origin + route, { method: 'HEAD' }); assert.equal(response.status, 200, `${route}: ${response.status}`);
   }
   const examples = await (await fetch(origin + '/examples')).text();

@@ -1,5 +1,5 @@
 import { openCodeProject, readCodeSource, createCodeSaveBundle, createSystemScriptBundle } from './code-project.mjs';
-import { resolveIdeDefinition, wireIdeInputSignal, saveIdeOrExport, showIdeGates } from './ide-service.mjs';
+import { setIdeBreakpoint, resolveIdeDefinition, wireIdeInputSignal, saveIdeOrExport, showIdeGates } from './ide-service.mjs';
 import { highlightTokens } from './code-highlight.mjs';
 import { breakpointKey, sceneHookLines } from './play-breakpoints.mjs';
 import { openBreakpointState } from './play-breakpoint-state.mjs';
@@ -41,7 +41,7 @@ async function selectSource(relative) {
   const { source } = await readCodeSource(project, relative);
   selected = relative; $('source').value = drafts.get(relative) ?? source; $('source').disabled = false; $('export').disabled = false; $('definition').disabled = false;
   renderHighlight();
-  renderBreakpoint();
+  renderBreakpoint(); updateCursor();
   $('path').textContent = relative; dirty = drafts.size > 0; document.title = dirty ? '* Maverick Code Studio' : 'Maverick Code Studio';
   status(`Opened ${relative}. Save a checked bundle after editing.`);
   await renderWiring();
@@ -80,6 +80,7 @@ function moveCursor(position) {
   const at = Math.max(0, Math.min(Number(position) || 0, $('source').value.length));
   $('source').focus(); $('source').setSelectionRange(at, at);
   const line = $('source').value.slice(0, at).split('\n').length;
+  updateCursor();
   const rowHeight = Number.parseFloat(getComputedStyle($('source')).lineHeight) || 20;
   $('source').scrollTop = Math.max(0, (line - 4) * rowHeight);
 }
@@ -197,3 +198,42 @@ $('export').onclick = async () => { try {
   else status(`Downloaded checked save bundle for ${selected}. Apply it and reopen the project.`);
 } catch (error) { status(error.message, true); } };
 window.addEventListener('beforeunload', event => { if (dirty) { event.preventDefault(); event.returnValue = ''; } });
+
+function cursorLine() {
+  return $('source').value.slice(0, $('source').selectionStart).split('\n').length;
+}
+function updateCursor() {
+  $('line-number').value = cursorLine();
+}
+$('source').addEventListener('click', updateCursor);
+$('source').addEventListener('keyup', updateCursor);
+$('source').addEventListener('input', updateCursor);
+$('go-line').onclick = () => {
+  const line = $('line-number').valueAsNumber;
+  const rows = $('source').value.split('\n');
+  if (!Number.isSafeInteger(line) || line < 1 || line > rows.length) return status('Choose a line from 1 to ' + rows.length + '.', true);
+  moveCursor(rows.slice(0, line - 1).reduce((offset, row) => offset + row.length + 1, 0));
+};
+$('find-next').onclick = () => {
+  const query = $('find-text').value;
+  if (!query) return;
+  const source = $('source');
+  let start = source.value.indexOf(query, source.selectionEnd);
+  if (start < 0) start = source.value.indexOf(query);
+  if (start < 0) return status('No match.', true);
+  moveCursor(start);
+  source.setSelectionRange(start, start + query.length);
+};
+async function setLine(clear) {
+  if (!project || (!clear && !selected)) return status('Open a project and select a saved source file.', true);
+  if (!clear && drafts.has(selected)) return status('Save changes before setting a breakpoint.', true);
+  try {
+    const { location } = await setIdeBreakpoint(project, clear ? { clear } : {
+      path: selected, source: $('source').value, line: cursorLine(), devtools: $('stop-devtools').checked,
+    });
+    status((location ? 'Breakpoint before ' + location.path + ':' + location.line + '.' : 'Line breakpoint cleared.')
+      + ' Open or reload Scene Editor and start Play to apply the change.');
+  } catch (error) { status(error.message, true); }
+}
+$('break-line').onclick = () => setLine(false);
+$('clear-line').onclick = () => setLine(true);

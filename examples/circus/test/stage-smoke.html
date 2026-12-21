@@ -2,7 +2,6 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <base href="../" />
   <title>Circus stage visual smoke</title>
   <style>
     body { margin: 0; background: #090d16; }
@@ -13,7 +12,7 @@
 <body>
   <div id="root"></div>
   <script type="module">
-    import { CircusGame } from './src/game/CircusGame.js';
+    import { CircusGame } from '../src/game/CircusGame.js';
     const requested = Number(new URLSearchParams(location.search).get('stage') ?? 1);
     const stage = Math.min(5, Math.max(1, Math.floor(requested) || 1));
     const game = new CircusGame();

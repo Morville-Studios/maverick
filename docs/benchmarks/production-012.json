@@ -1,0 +1,323 @@
+{
+  "version": "0.12.0",
+  "integrity": "sha512-eeilwoa2AS4lghAK3YhFotd8+0lWDMri/pok+k2FR1LLIzDytLUoSQ8fYcHbKuSl+XWTm7shdZGUt0L19cAvsA==",
+  "cpu": "AMD Ryzen 7 5700G with Radeon Graphics",
+  "software": false,
+  "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+  "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+  "warmup": 5,
+  "samples": 30,
+  "assets": [
+    {
+      "id": "rowan",
+      "bytes": 18621812,
+      "fetchMs": 232.8,
+      "decodeMs": 308.6,
+      "joints": 55
+    },
+    {
+      "id": "amara",
+      "bytes": 18101052,
+      "fetchMs": 222.5,
+      "decodeMs": 245.1,
+      "joints": 55
+    },
+    {
+      "id": "rowan",
+      "bytes": 18621812,
+      "fetchMs": 955.3,
+      "decodeMs": 296.7,
+      "joints": 55
+    },
+    {
+      "id": "amara",
+      "bytes": 18101052,
+      "fetchMs": 974.6,
+      "decodeMs": 271,
+      "joints": 55
+    }
+  ],
+  "loads": [
+    {
+      "firstDrawMs": 3614.7,
+      "geometryBytes": 7414184,
+      "textureBytesRGBA8": 371195904
+    },
+    {
+      "firstDrawMs": 1086.3,
+      "geometryBytes": 7414184,
+      "textureBytesRGBA8": 371195904
+    }
+  ],
+  "crowds": [
+    {
+      "count": 1,
+      "single": false,
+      "draws": 26,
+      "triangles": 56776,
+      "geometries": 48,
+      "textures": 73,
+      "geometryBytes": 3780160,
+      "textureBytesRGBA8": 210763776,
+      "frameCompletionMs": {
+        "p50": 6.4,
+        "p95": 7.5,
+        "max": 7.7
+      },
+      "submitMs": {
+        "p50": 2,
+        "p95": 3.5,
+        "max": 3.9
+      }
+    },
+    {
+      "count": 2,
+      "single": false,
+      "draws": 52,
+      "triangles": 107948,
+      "geometries": 48,
+      "textures": 97,
+      "geometryBytes": 7414184,
+      "textureBytesRGBA8": 371195904,
+      "frameCompletionMs": {
+        "p50": 7.8,
+        "p95": 9.2,
+        "max": 9.5
+      },
+      "submitMs": {
+        "p50": 2.9,
+        "p95": 4.4,
+        "max": 4.4
+      }
+    },
+    {
+      "count": 12,
+      "single": false,
+      "draws": 312,
+      "triangles": 647688,
+      "geometries": 48,
+      "textures": 337,
+      "geometryBytes": 7414184,
+      "textureBytesRGBA8": 371195904,
+      "frameCompletionMs": {
+        "p50": 18.3,
+        "p95": 28.7,
+        "max": 29.4
+      },
+      "submitMs": {
+        "p50": 13.1,
+        "p95": 21.3,
+        "max": 25.4
+      }
+    },
+    {
+      "count": 50,
+      "single": false,
+      "draws": 1300,
+      "triangles": 2698700,
+      "geometries": 48,
+      "textures": 1249,
+      "geometryBytes": 7414184,
+      "textureBytesRGBA8": 371195904,
+      "frameCompletionMs": {
+        "p50": 63.7,
+        "p95": 73.6,
+        "max": 74.9
+      },
+      "submitMs": {
+        "p50": 49.9,
+        "p95": 61,
+        "max": 63.6
+      }
+    },
+    {
+      "count": 100,
+      "single": false,
+      "draws": 2600,
+      "triangles": 5397400,
+      "geometries": 48,
+      "textures": 2449,
+      "geometryBytes": 7414184,
+      "textureBytesRGBA8": 371195904,
+      "frameCompletionMs": {
+        "p50": 122.8,
+        "p95": 151.5,
+        "max": 167.7
+      },
+      "submitMs": {
+        "p50": 98,
+        "p95": 131.6,
+        "max": 147.4
+      }
+    },
+    {
+      "count": 200,
+      "single": false,
+      "draws": 5200,
+      "triangles": 10794800,
+      "geometries": 48,
+      "textures": 4849,
+      "geometryBytes": 7414184,
+      "textureBytesRGBA8": 371195904,
+      "frameCompletionMs": {
+        "p50": 205.3,
+        "p95": 230.5,
+        "max": 240.1
+      },
+      "submitMs": {
+        "p50": 173,
+        "p95": 211.9,
+        "max": 212.8
+      }
+    },
+    {
+      "count": 1,
+      "single": true,
+      "draws": 26,
+      "triangles": 56776,
+      "geometries": 48,
+      "textures": 73,
+      "geometryBytes": 3780160,
+      "textureBytesRGBA8": 210763776,
+      "frameCompletionMs": {
+        "p50": 4.6,
+        "p95": 6.5,
+        "max": 7
+      },
+      "submitMs": {
+        "p50": 1.1,
+        "p95": 1.6,
+        "max": 1.8
+      }
+    },
+    {
+      "count": 2,
+      "single": true,
+      "draws": 52,
+      "triangles": 113552,
+      "geometries": 48,
+      "textures": 97,
+      "geometryBytes": 3780160,
+      "textureBytesRGBA8": 210763776,
+      "frameCompletionMs": {
+        "p50": 5.7,
+        "p95": 7.2,
+        "max": 7.6
+      },
+      "submitMs": {
+        "p50": 1.7,
+        "p95": 2.7,
+        "max": 3.1
+      }
+    },
+    {
+      "count": 12,
+      "single": true,
+      "draws": 312,
+      "triangles": 681312,
+      "geometries": 48,
+      "textures": 337,
+      "geometryBytes": 3780160,
+      "textureBytesRGBA8": 210763776,
+      "frameCompletionMs": {
+        "p50": 14.9,
+        "p95": 24,
+        "max": 37.5
+      },
+      "submitMs": {
+        "p50": 10.3,
+        "p95": 16.8,
+        "max": 28.3
+      }
+    },
+    {
+      "count": 50,
+      "single": true,
+      "draws": 1300,
+      "triangles": 2838800,
+      "geometries": 48,
+      "textures": 1249,
+      "geometryBytes": 3780160,
+      "textureBytesRGBA8": 210763776,
+      "frameCompletionMs": {
+        "p50": 43.6,
+        "p95": 70.2,
+        "max": 71.8
+      },
+      "submitMs": {
+        "p50": 38.5,
+        "p95": 59,
+        "max": 59.2
+      }
+    },
+    {
+      "count": 100,
+      "single": true,
+      "draws": 2600,
+      "triangles": 5677600,
+      "geometries": 48,
+      "textures": 2449,
+      "geometryBytes": 3780160,
+      "textureBytesRGBA8": 210763776,
+      "frameCompletionMs": {
+        "p50": 99.7,
+        "p95": 109.8,
+        "max": 114.1
+      },
+      "submitMs": {
+        "p50": 89.4,
+        "p95": 99.5,
+        "max": 99.7
+      }
+    },
+    {
+      "count": 200,
+      "single": true,
+      "draws": 5200,
+      "triangles": 11355200,
+      "geometries": 48,
+      "textures": 4849,
+      "geometryBytes": 3780160,
+      "textureBytesRGBA8": 210763776,
+      "frameCompletionMs": {
+        "p50": 201.4,
+        "p95": 263.6,
+        "max": 266.5
+      },
+      "submitMs": {
+        "p50": 186,
+        "p95": 244.8,
+        "max": 254.9
+      }
+    }
+  ],
+  "captures": [
+    {
+      "width": 1920,
+      "height": 1080,
+      "completed": 240,
+      "resumedAt": 125,
+      "audioEnd": 490490,
+      "frameMs": {
+        "p50": 14.6,
+        "p95": 19.8,
+        "max": 110.7
+      },
+      "rgbaBytes": 8294400
+    },
+    {
+      "width": 3840,
+      "height": 2160,
+      "completed": 240,
+      "resumedAt": 125,
+      "audioEnd": 490490,
+      "frameMs": {
+        "p50": 45.4,
+        "p95": 87.5,
+        "max": 196.1
+      },
+      "rgbaBytes": 33177600
+    }
+  ],
+  "released": true
+}

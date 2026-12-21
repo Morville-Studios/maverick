@@ -17,7 +17,7 @@ fs.writeFileSync(generatedPath, renderGenerated(JSON.parse(originalIndex.toStrin
 const generatedFiles = ['market.sound.json', 'market.wav', 'theme.sound.json', 'theme.wav'].map(name => path.join(project, 'src/content/audio', name));
 const backups = new Map();
 for (const name of ['audio-studio.html', 'audio-studio.js', 'audio-project.mjs', 'ide-service.mjs', 'managed-project.mjs',
-  'ide-service.cjs', 'ide-definition.cjs', 'ide-code-wiring.cjs', 'ide-export.cjs']) {
+  'ide-service.cjs', 'ide-definition.cjs', 'play-debug.cjs', 'play-breakpoints.mjs', 'ide-code-wiring.cjs', 'ide-export.cjs']) {
   const target = path.join(project, 'tools/editor', name);
   backups.set(target, fs.existsSync(target) ? fs.readFileSync(target) : null);
   fs.copyFileSync(path.join(repo, 'packages/create-maverick/template/tools/editor', name), target);

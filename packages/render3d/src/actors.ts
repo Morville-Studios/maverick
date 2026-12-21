@@ -10,6 +10,31 @@ import { preflight } from './preflight.js'
 import { AssetError } from './scene.js'
 export { AssetError } from './scene.js'
 
+/** Validate before mutating the renderer or committing a streamed variant. */
+export function validateActorPose(actor: Actor3D, info: AssetInfo) {
+  if (actor.blend && (!actor.motion || actor.blend.clip === actor.motion.clip ||
+    !(actor.blend.weight >= 0 && actor.blend.weight <= 1))) throw new RangeError('Invalid crossfade')
+  if (actor.motions && (actor.motion || actor.blend || !actor.motions.length ||
+    new Set(actor.motions.map(m => m.clip)).size !== actor.motions.length ||
+    actor.motions.some(m => !Number.isFinite(m.weight) || m.weight < 0 || m.weight > 1) ||
+    Math.abs(actor.motions.reduce((sum,m) => sum + m.weight, 0) - 1) > 1e-6))
+    throw new RangeError('Invalid weighted motions')
+  for (const m of [...(actor.motions ?? []), actor.motion, actor.blend]) {
+    if (m && (!Number.isFinite(m.seconds) || !info.clips.some(c => c.name === m.clip)))
+      throw new AssetError(actor.asset, 'invalid clip or seconds for ' + m.clip)
+  }
+  for(const [name,value] of Object.entries(actor.morphs??{}))
+    if(!info.morphs?.includes(name)||!Number.isFinite(value)||Math.abs(value)>1)
+      throw new AssetError(actor.asset,'invalid morph '+name)
+  for(const [name,value] of Object.entries(actor.jointOffsets??{}))
+    if(!info.joints.includes(name)||!Array.isArray(value)||value.length!==3||!value.every(Number.isFinite))
+      throw new AssetError(actor.asset,'invalid joint '+name)
+  for (const [name, color] of Object.entries(actor.colors ?? {})) {
+    if (!info.materials.includes(name) || !Number.isInteger(color) || color < 0 || color > 0xffffff)
+      throw new AssetError(actor.asset, 'invalid material override ' + name)
+  }
+}
+
 function resources(root: Object3D) {
   const materials = new Set<Material>(), textures = new Set<Texture>()
   const meshes: Mesh[] = [], bones: Bone[] = []
@@ -227,27 +252,7 @@ export class Cast {
       if (!asset) throw new AssetError(actor.asset, 'not loaded')
       if (!actor.id || ids.has(actor.id)) throw new RangeError('Duplicate or empty actor ID')
       ids.add(actor.id)
-      if (actor.blend && (!actor.motion || actor.blend.clip === actor.motion.clip ||
-        !(actor.blend.weight >= 0 && actor.blend.weight <= 1))) throw new RangeError('Invalid crossfade')
-      if (actor.motions && (actor.motion || actor.blend || !actor.motions.length ||
-        new Set(actor.motions.map(m => m.clip)).size !== actor.motions.length ||
-        actor.motions.some(m => !Number.isFinite(m.weight) || m.weight < 0 || m.weight > 1) ||
-        Math.abs(actor.motions.reduce((sum,m) => sum + m.weight, 0) - 1) > 1e-6))
-        throw new RangeError('Invalid weighted motions')
-      for (const m of [...(actor.motions ?? []), actor.motion, actor.blend]) {
-        if (m && (!Number.isFinite(m.seconds) || !asset.info.clips.some(c => c.name === m.clip)))
-          throw new AssetError(actor.asset, 'invalid clip or seconds for ' + m.clip)
-      }
-      for(const [name,value] of Object.entries(actor.morphs??{}))
-        if(!asset.info.morphs?.includes(name)||!Number.isFinite(value)||Math.abs(value)>1)
-          throw new AssetError(actor.asset,'invalid morph '+name)
-      for(const [name,value] of Object.entries(actor.jointOffsets??{}))
-        if(!asset.info.joints.includes(name)||!Array.isArray(value)||value.length!==3||!value.every(Number.isFinite))
-          throw new AssetError(actor.asset,'invalid joint '+name)
-      for (const [name, color] of Object.entries(actor.colors ?? {})) {
-        if (!asset.info.materials.includes(name) || !Number.isInteger(color) || color < 0 || color > 0xffffff)
-          throw new AssetError(actor.asset, 'invalid material override ' + name)
-      }
+      validateActorPose(actor, asset.info)
     }
     for (const [id, actor] of this.actors) {
       if (!ids.has(id)) { actor.dispose(); this.actors.delete(id) }

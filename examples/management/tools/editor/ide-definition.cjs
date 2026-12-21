@@ -82,4 +82,4 @@ function resolveDefinition(root, index, input, typescript) {
   } finally { service.dispose(); }
 }
 
-module.exports = { resolveDefinition };
+module.exports = { resolveDefinition, authoredPaths };

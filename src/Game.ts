@@ -1,3 +1,4 @@
+import { hasNativeTabStops } from './ManagedUIAccessibility';
 import { LoadingSession, LoadingOptions, LoadingBatch, LoadRequest } from './Loading';
 import { gameAssets } from './GameAssets';
 import type { ManagedSceneOptions } from './SceneManager';
@@ -884,6 +885,7 @@ export abstract class Game {
         if (this._ui.handleKeyDown(e.key, e.shiftKey) && e.key === 'Tab') e.preventDefault();
         return;
       }
+      if (e.key === 'Tab' && hasNativeTabStops(this)) return;
       if (this._input.isKeyBlocked(e.key)) return;
       this._pressedKeys.add(e.key);
       if (this._ui.handleKeyDown(e.key, e.shiftKey)) {

@@ -1,6 +1,9 @@
 import {
   AnimationPlayer,
   Camera2D,
+  GameElement,
+  CollisionBox,
+  CollisionSystem,
   ObjectPool,
   ParallaxLayer,
   Scene,
@@ -8,6 +11,18 @@ import {
 } from '../../../maverick.esm.js';
 import { GOAL_X, GRAVITY, H, SPRITE_SCALE, W } from './constants.js';
 import { CircusPlayer } from '../objects/CircusPlayer.js';
+
+export class StageCollider extends GameElement {
+  constructor(logger, name, y, width, height, oneWay = false) {
+    super(logger, { name, pos: { x: 0, y } });
+    this.Config.collisions.Active = true;
+    this.Config.collisions.addBox(new CollisionBox(this, {
+      xOffset: 0, yOffset: 0, width, height, oneWay, color: '#0f0',
+    }));
+  }
+  onUpdate() {}
+  onDraw() {}
+}
 
 export class BaseStageScene extends Scene {
   constructor(gameOrLogger, { id, stageNum, bgmKey, title, grassY = 172, groundY = 204, playerH = 24 }) {
@@ -31,6 +46,7 @@ export class BaseStageScene extends Scene {
 
     this.crowdAnim = new AnimationPlayer();
     this.crowdAnim.addClip({ id: 'cheer', frames: ['crowd_0', 'crowd_1'], fps: 2 });
+    this.paused = false;
     this.crowdAnim.play('cheer');
     this.crowdLayer = new ParallaxLayer({
       tileWidth: 128,
@@ -56,7 +72,9 @@ export class BaseStageScene extends Scene {
     this.anim = new AnimationPlayer();
     this.setupAnimations(this.anim);
 
-    this.player = new CircusPlayer(gameOrLogger, 40, groundY - playerH);
+    this.physics = new CollisionSystem();
+    this.floor = [new StageCollider(this.Logger, 'floor', groundY, GOAL_X + 2 * W, 32, true)];
+    this.player = new CircusPlayer(gameOrLogger, 40, groundY - playerH, playerH, GRAVITY);
     this.Elements.add(this.player);
 
     this.flameClock = 0;
@@ -104,7 +122,7 @@ export class BaseStageScene extends Scene {
               });
               nearby.forEach((o) => this.obsPool.release(o));
               this.spawnTimer = 1.6;
-              this.game.Input.clearAll();
+              this.game.resetControls();
               this.game.Sounds.playMusic(this.bgmKey, { volume: 0.45 }).catch(() => {});
               this.fsm.setState('run');
             }
@@ -172,6 +190,12 @@ export class BaseStageScene extends Scene {
   }
 
   onUpdate(_g, dt) {
+    if (!this.game.Scenes.IsTransitioning && this.game.Input.isActionJustPressed('restart')) {
+      this.game.restartRun();
+      return;
+    }
+    if (this.game.Input.isActionJustPressed('menu')) this.paused = !this.paused;
+    if (this.paused) return;
     super.onUpdate(_g, dt);
     this.flameClock += dt;
     this.crowdAnim.update(dt);
@@ -199,12 +223,21 @@ export class BaseStageScene extends Scene {
     }
   }
 
+  movement() {
+    const input = this.game.Input;
+    const stick = input.getGamepadAxis(0, 0, 0.25);
+    return { left: input.isActionPressed('left') || stick < 0, right: input.isActionPressed('right') || stick > 0 };
+  }
+
+  jumpPressed() {
+    return this.game.Input.isActionJustPressed('jump') || this.game.Input.isActionJustPressed('confirm');
+  }
+
   handleRunUpdate(dt, p) {
-    const left = this.game.Input.isActionPressed('left');
-    const right = this.game.Input.isActionPressed('right');
+    const { left, right } = this.movement();
     p.vx = right ? 95 : left ? -75 : 0;
     p.x = Math.max(16, Math.min(GOAL_X + 80, p.x + p.vx * dt));
-    if (this.game.Input.isActionJustPressed('jump') && p.onFloor) {
+    if (this.jumpPressed() && p.onFloor) {
       p.vy = -255;
       p.onFloor = false;
       this.game.Sounds.play('jump', { bus: 'sfx', volume: 0.7 }).catch(() => {});
@@ -212,10 +245,15 @@ export class BaseStageScene extends Scene {
     }
   }
 
+  // The ball, horse and trapeze stages decide which catches count as landings.
+  advanceJump(dt, p, solids = []) {
+    const contact = p.body.step(p, solids, dt, this.physics);
+    p.x = Math.max(16, Math.min(GOAL_X + 16, p.x));
+    return contact;
+  }
+
   handleJumpUpdate(dt, p) {
-    p.x = Math.max(16, Math.min(GOAL_X + 16, p.x + p.vx * dt));
-    p.vy += GRAVITY * dt;
-    p.y += p.vy * dt;
+    const contact = this.advanceJump(dt, p, this.floor);
 
     const charlieFootY = p.y + this.getFootHeight();
     if (p.vy >= 0 && p.x + 22 > GOAL_X && p.x + 4 < GOAL_X + 32 && charlieFootY >= this.groundY - 26 && charlieFootY <= this.groundY - 12) {
@@ -225,10 +263,7 @@ export class BaseStageScene extends Scene {
       return;
     }
 
-    const floorTop = this.groundY - this.playerH;
-    if (p.y >= floorTop) {
-      p.y = floorTop;
-      p.vy = 0;
+    if (contact.onFloor) {
       p.onFloor = true;
       this.fsm.setState('run');
     }
@@ -326,6 +361,19 @@ export class BaseStageScene extends Scene {
     this.onDrawForeground(ctx);
     this.game.Viewport.endCamera();
     this.game.drawHud();
+    if (this.paused) {
+      this.game.Viewport.drawRect(24, 92, W - 48, 56, '#020617', '#fbbf24', 2);
+      ctx.save();
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#fde047';
+      ctx.font = 'bold 12px monospace';
+      ctx.fillText('PAUSED', W / 2, 108);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '9px monospace';
+      ctx.fillText('MENU / OPTIONS / P TO RESUME', W / 2, 124);
+      ctx.fillText('VIEW / CREATE FOR NEW RUN', W / 2, 138);
+      ctx.restore();
+    }
   }
 
   drawFrame(ctx, img, sx, sy, sw, sh, dx, dy, dw, dh) {

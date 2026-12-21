@@ -23,8 +23,9 @@ const packages = candidates.map(({directory, name, tag}) => {
   assert.equal(digest(filename), integrity)
   const paths = files.map(file => file.path)
   const allowed = /^dist\/(?:(?:esm|cjs)\/(?:index\.js|package\.json)|index\.d\.ts|physics\/index\.(?:[mc]js|d\.[mc]ts)|render3d\/(?:package\.json|[\w/-]+(?:\.d\.ts|\.js)))$/
-  for (const file of paths) assert.ok(['LICENSE','README.md','package.json'].includes(file) || allowed.test(file), file)
-  for (const file of ['LICENSE','README.md','package.json','dist/index.d.ts']) assert.ok(paths.includes(file), file)
+  const required = ['LICENSE','README.md','package.json','docs/AI-GUIDE.md','dist/index.d.ts']
+  for (const file of paths) assert.ok(required.includes(file) || allowed.test(file), file)
+  for (const file of required) assert.ok(paths.includes(file), file)
   const checkExports = item => {
     if(typeof item==='string')assert.ok(paths.includes(item.slice(2)),item)
     else Object.values(item).forEach(checkExports)
@@ -80,6 +81,10 @@ for (const kind of ['sprite','rig']) {
   // Keep build tooling out of the dependency graph under inspection.
   fs.writeFileSync(path.join(dir,'package.json'),'{"private":true,"type":"module"}')
   npm(dir,'install','--include=dev','--ignore-scripts','--no-audit','--no-fund','--save-dev',...packages.map(p=>path.join(destination,p.filename)))
+  const instructions = fs.readFileSync(path.join(dir,'AGENTS.md'),'utf8')
+  const guide = 'node_modules/@morvillestudios/maverick/docs/AI-GUIDE.md'
+  assert.ok(instructions.includes(guide))
+  assert.match(fs.readFileSync(path.join(dir,guide),'utf8'), /First step for every task/)
   const installed = read(path.join(dir,'package-lock.json')).packages
   assert.deepEqual(Object.keys(installed).sort(),['', ...packages.map(p=>'node_modules/'+p.name),
     'node_modules/three'].sort())
@@ -95,10 +100,10 @@ for (const kind of ['sprite','rig']) {
   const run = (...args) => execFileSync(process.execPath,args,{cwd:dir,stdio:'inherit'})
   // Exercise each roadmap runtime family through installed public entries.
   const expected = {
-    [base.name]: 'Game GameLog LoadingScreen pickRaisedSurface occupiedFootprintCells rotateFootprintOffset mountGameShell Scene SceneManager SceneSerializer Camera2D GameViewport WebGL2Renderer InputManager CollisionSystem PhysicsContacts2D sampleFramePhysics2D KinematicBody SpriteManager AnimationPlayer SoundMixer TileMap ManagedTileMap GridPathfinder worldToIso isoToWorld SaveManager AssetManifestLoader LoadingSession LoadingBatch LoadingError UIManager mountManagedUI mountManagedUIAccessibility createManagedLighting VisualBehaviorRunner createVisualSceneHost',
-    [base.name+'/render3d']: 'AssetError createViewport mountViewport createNative2D validateScreen validateFrame CharacterAnimator3D CharacterController3D NavigationAgent3D NavigationGrid3D prepareGLB prepareFrame',
-    [base.name+'/cinematic']: 'createCameraBank frameSeconds validateViews captureRange captureSequence playback shutterSamples accumulate parseCube scopes safeAreas kelvin',
-    [base.name+'/production']: 'CharacterPhysics3D SecondaryMesh3D TerrainGrid3D TerrainWalker3D CrowdPlanner3D CrowdDirector3D CastLibrary3D createRoomSimulation starterRoom roomDisplay prepareRoom bindPose3D performanceTrack ParticleEmitter3D particleSettings3D mountParticleEditor3D WaterSurface3D Breakable3D Wearable3D swapWardrobe3D landscapeNodes duplicateRoomObject',
+    [base.name]: 'Game GamepadCheck gamepadStick GameLog LoadingScreen pickRaisedSurface occupiedFootprintCells rotateFootprintOffset mountGameShell Scene SceneManager SceneSerializer Camera2D GameViewport WebGL2Renderer InputManager CollisionSystem PhysicsContacts2D sampleFramePhysics2D KinematicBody SpriteManager AnimationPlayer SoundMixer TileMap ManagedTileMap GridPathfinder worldToIso isoToWorld SaveManager AssetManifestLoader LoadingSession LoadingBatch LoadingError UIManager mountManagedUI mountManagedUIAccessibility createManagedLighting VisualBehaviorRunner createVisualSceneHost',
+    [base.name+'/render3d']: 'AssetError createViewport mountViewport createNative2D validateScreen validateFrame CharacterAnimator3D CharacterController3D canSeeCharacter3D headingTo3D NavigationAgent3D NavigationGrid3D prepareGLB prepareFrame',
+    [base.name+'/cinematic']: 'createCameraBank frameSeconds validateViews captureRange captureSequence captureTake playback shutterSamples accumulate parseCube scopes safeAreas kelvin',
+    [base.name+'/production']: 'rigPlayback3D compareGLBVariants3D packAtlas3D FrameProfiler3D CharacterStream3D alignInteraction3D facialTrack3D CharacterPhysics3D SecondaryMesh3D TerrainGrid3D TerrainWalker3D CrowdPlanner3D CrowdDirector3D CastLibrary3D createRoomSimulation starterRoom roomDisplay prepareRoom bindPose3D performanceTrack ParticleEmitter3D particleSettings3D mountParticleEditor3D WaterSurface3D Breakable3D Wearable3D swapWardrobe3D landscapeNodes duplicateRoomObject',
     [base.name+'/xr']: 'createHeadset attachXRInput'
   }
   for(const [entry,apis] of Object.entries(expected)){

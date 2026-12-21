@@ -115,9 +115,9 @@ test('propagation wait is bounded and never retries conflicting bytes', async ()
 })
 
 test('each push advances the version even on repeated trees', () => {
-  assert.equal(advance('0.11.0',releaseDistance('12')),'0.11.0')
-  assert.equal(advance('0.11.0',releaseDistance('14')),'0.11.2')
-  for (const invalid of [undefined,'11','12foo','-1']) assert.throws(()=>releaseDistance(invalid))
+  assert.equal(advance('0.12.0',releaseDistance('13')),'0.12.0')
+  assert.equal(advance('0.12.0',releaseDistance('15')),'0.12.2')
+  for (const invalid of [undefined,'12','13foo','-1']) assert.throws(()=>releaseDistance(invalid))
   assert.throws(()=>advance('0.9.0',-1))
 })
 
@@ -130,7 +130,7 @@ test('a rerun stamps identical manifests, locks and scaffold pins from a fresh c
       fs.mkdirSync(path.dirname(path.join(root,file)),{recursive:true})
       fs.copyFileSync(file,path.join(root,file))
     }
-    stamp(releaseDistance('14'),root)
+    stamp(releaseDistance('15'),root)
     const entries=files.map(file=>fs.readFileSync(path.join(root,file),'utf8'))
     const version=advance(JSON.parse(fs.readFileSync(files[0])).version,2)
     assert.equal(JSON.parse(entries[0]).version,version)

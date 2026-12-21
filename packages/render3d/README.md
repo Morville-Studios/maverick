@@ -125,6 +125,25 @@ async function preview(bytes: ArrayBuffer, signal: AbortSignal) {
 
 `CharacterAnimator3D` maps grounded/moving/running state to supplied idle, walk, run and jump clip names. Its host-clocked `step(dt, state)` returns weighted `motions` for an actor. Interrupted transitions retain the current weights; jump is sampled once and clamps. The renderer also retains its existing `motion`/`blend` API, and accepts the new `motions` array separately when weights sum to one. Assets must provide the named clips and animation root motion must not duplicate controller travel. See [Maverick Office](../../examples/office3d/) for a working integration.
 
+## Character sight and facing
+
+Use the character’s world heading, in radians from +Z toward +X. The view angle is the entire horizontal cone. Supply world positions at the height you want to check. The interaction range is in metres. Omit the two participants from the obstacle boxes. Touching a blocking box counts as obstructed.
+
+```ts
+import { canSeeCharacter3D, headingTo3D } from '@morvillestudios/maverick/render3d'
+
+const hero = { x: 0, y: 0.8, z: 0, heading: 0 }
+const worker = { x: 0.3, y: 0.8, z: 1, heading: 0 }
+const canTalk = canSeeCharacter3D(hero, worker, 1.5, Math.PI / 2, [])
+if (canTalk) {
+  // Use these angles for the conversation pose after the player chooses Talk.
+  const heroYaw = headingTo3D(hero, worker)
+  const workerYaw = headingTo3D(worker, hero)
+}
+```
+
+[Office](../../examples/office3d/simulation.mjs) uses this query for both the prompt and interaction. It preserves navigation headings while displaying the conversation pose.
+
 ## Flat-ground NPC navigation
 
 `NavigationGrid3D` builds an A* search grid over a rectangular X/Z area, using supplied axis-aligned boxes and character radius/height as clearance. It finds paths around solid obstacles without cutting corners and returns an empty path for unreachable or invalid destinations. `NavigationAgent3D` owns a goal and follows it using a `CharacterController3D` with matching dimensions. On each fixed step, supply the current boxes for other characters or temporary obstacles. An obstructed agent replans, approaches an occupied destination and retries, or reports `blocked`; it reports `arrived` only at the requested destination. `setGoal(undefined)` stops navigation. The caller chooses destinations and supplies changed obstacles; this is not a navmesh, moving-platform, slope, or large-crowd solver. See the office example for four agents and the player sharing a room.

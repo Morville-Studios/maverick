@@ -128,3 +128,45 @@ export class CharacterAnimator3D {
     })) }
   }
 }
+
+/** Character positions in metres. Heading zero faces +Z, positive angles turn toward +X. */
+export interface CharacterPosition3D { x: number; y?: number; z: number }
+
+/** Yaw in radians toward another character, retaining the old heading at coincident positions. */
+export function headingTo3D(from: CharacterPosition3D & { heading: number }, to: CharacterPosition3D): number {
+  const dx = to.x - from.x, dz = to.z - from.z
+  return Math.hypot(dx, dz) <= epsilon ? from.heading : Math.atan2(dx, dz)
+}
+
+/** Test range, horizontal field of view (full angle in radians) and a clear segment.
+ * Bounds touching the sight line block it. Exclude both participants from obstacles.
+ * Pass eye positions for eye-level visibility or waist positions for interaction reach.
+ */
+export function canSeeCharacter3D(
+  from: CharacterPosition3D & { heading: number }, to: CharacterPosition3D,
+  range: number, fieldOfView: number, obstacles: readonly CharacterObstacle3D[] = []
+): boolean {
+  const origin = [from.x, from.y ?? 0, from.z]
+  const delta = [to.x - from.x, (to.y ?? 0) - origin[1], to.z - from.z]
+  if (![...origin, ...delta, from.heading, range, fieldOfView].every(Number.isFinite) ||
+      range < 0 || fieldOfView < 0 || fieldOfView > 2 * Math.PI) throw new RangeError('Invalid character sight query')
+  const planar = Math.hypot(delta[0], delta[2])
+  if (planar <= epsilon || Math.hypot(planar, delta[1]) > range) return false
+  const forward = delta[0] * Math.sin(from.heading) + delta[2] * Math.cos(from.heading)
+  if (forward / planar < Math.cos(fieldOfView / 2) - Number.EPSILON * 4) return false
+  return !obstacles.some(({min, max}) => {
+    let near = 0, far = 1
+    for (let axis = 0; axis < 3; axis++) {
+      const d = delta[axis], start = origin[axis]
+      if (d === 0) {
+        if (start < min[axis] || start > max[axis]) return false
+        continue
+      }
+      const a = (min[axis] - start) / d, b = (max[axis] - start) / d
+      near = Math.max(near, Math.min(a, b))
+      far = Math.min(far, Math.max(a, b))
+      if (near > far) return false
+    }
+    return true
+  })
+}

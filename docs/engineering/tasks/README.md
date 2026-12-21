@@ -8,6 +8,7 @@ The historical Circus delegation order and worker boundaries are in [the 2026-11
 
 ## Current records
 
+- [MAV-137 – 0.12.0 local roadmap work](MAV-137.md)
 - [MAV-136 – Release review and cleanup](MAV-136.md)
 - [MAV-135 – Using Maverick](MAV-135.md)
 - [MAV-134 – Unified Three.js release](MAV-134.md)
@@ -159,3 +160,11 @@ The historical Circus delegation order and worker boundaries are in [the 2026-11
 - [MAV-002: Reproduce lifecycle and scheduler ownership defects](MAV-002.md) — ready; regression-first QA task.
 - [MAV-003: Enforce deterministic lifecycle and run-scoped scheduling](MAV-003.md) — proposed; depends on MAV-002 reproduction evidence.
 - [MAV-004: Review, document, and verify lifecycle corrections](MAV-004.md) — proposed; depends on MAV-003 implementation.
+
+- [MAV-138 – 0.12.0 release verification](MAV-138.md)
+
+- [MAV-139 – Website and first npm game](MAV-139.md)
+
+- [MAV-140 – Controller playground](MAV-140.md)
+
+- [MAV-141 – Reuse Maverick before implementing game features](MAV-141.md)

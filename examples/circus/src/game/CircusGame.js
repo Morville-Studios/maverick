@@ -98,7 +98,7 @@ export class CircusGame extends Game {
     const unsubscribe = this.Assets.subscribe(state => {
       if (state.phase !== 'active') return;
       unsubscribe();
-      this.onStatus?.('Title screen ready \u2014 press Space or click to play!');
+      this.onStatus?.('Title screen ready \u2014 press A / Cross, Space or click to play!');
       onActive?.(this.Viewport.Canvas);
     });
     return request;
@@ -124,14 +124,25 @@ export class CircusGame extends Game {
   onReady() {
     if (this.managedBoot && !this.assetsReady) { this.registerSprites(); this.assetsReady = true; }
     if (!this.assetsReady) throw new Error('Call and await initialize() before mounting Circus.');
-    this.Input.bindAction('left', ['ArrowLeft', 'a', 'A']);
-    this.Input.bindAction('right', ['ArrowRight', 'd', 'D']);
+    this.Input.bindAction('left', ['ArrowLeft', 'a', 'A', { gamepadButton: 14 }]);
+    this.Input.bindAction('right', ['ArrowRight', 'd', 'D', { gamepadButton: 15 }]);
     this.Input.bindAction('jump', [' ', 'ArrowUp', 'w', 'W', 'z', 'Z']);
+    this.Input.bindAction('confirm', [{ gamepadButton: 0 }]);
+    this.Input.bindAction('menu', ['p', 'P', { gamepadButton: 9 }]);
+    this.Input.bindAction('restart', [{ gamepadButton: 8 }]);
+    this.Input.bindAction('previous', [{ gamepadButton: 12 }]);
+    this.Input.bindAction('next', [{ gamepadButton: 13 }]);
     if (!this.managedBoot) {
       this.registerScenes();
       this.Scenes.switchTo('title', this);
     }
-    if (!this.managedBoot) this.onStatus?.('Title screen ready — press Space or click to play!');
+    if (!this.managedBoot) this.onStatus?.('Title screen ready — press A / Cross, Space or click to play!');
+  }
+
+  resetControls() {
+    // Require release before a held confirm can activate the next screen.
+    this.Input.setSuppressed(true);
+    this.Input.setSuppressed(false);
   }
 
   onDisengaged() { this.UI.clear(); }
@@ -216,8 +227,8 @@ export class CircusGame extends Game {
     }
     this.store.set('stage', stageNum);
     this.store.set('bonus', 5000);
-    this.Input.clearAll();
-    await this.Sounds.unlock();
+    this.resetControls();
+    // playMusic handles audio unlock. Browsers can defer it until a click or keypress.
     const bgmKey = (stageNum === 2 || stageNum === 3) ? 'bgm_stage2' : (stageNum === 5 ? 'bgm_stage5' : 'bgm');
     this.Sounds.playMusic(bgmKey, { volume: 0.45 }).catch(() => {});
     this.Scenes.switchTo(`stage${stageNum}`, this, { type: 'fade', duration: 0.35 });
@@ -226,7 +237,7 @@ export class CircusGame extends Game {
 
   restartRun() {
     this.resetRunState();
-    this.Input.clearAll();
+    this.resetControls();
     this.Scenes.switchTo('stage-select', this, { type: 'fade', duration: 0.35 });
   }
 

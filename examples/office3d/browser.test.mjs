@@ -139,6 +139,13 @@ try {
     const key=async key=>{for(const type of ['keyDown','keyUp']) await send('Input.dispatchKeyEvent',{type,key,code:key,windowsVirtualKeyCode:key==='Escape'?27:13});};
     const snapshot=()=>evaluate('({ids:__officeTest.game.Scenes.LayerIds,time:__officeTest.world.time,dialogue:__officeTest.state.dialogue,menu:__officeTest.state.menuTime})');
     await evaluate("document.querySelector('canvas').focus();__officeTest.state.muted=true");
+    if(await evaluate("location.search.includes('flat')")){
+      await key('Enter');
+      assert.equal((await snapshot()).ids.at(-1),'monitor');
+      await key('Escape');
+      return;
+    }
+    await evaluate("Object.assign(__officeTest.world.player,{x:-1.25,z:1.8,heading:Math.PI})");
     await key('Enter');
     await new Promise(r=>setTimeout(r,350));
     const talking=await snapshot();
@@ -160,15 +167,21 @@ try {
     assert.equal(resumed.time,paused.time);
     assert.ok(resumed.dialogue>paused.dialogue);
     await key('Enter');
-    const point=await evaluate("(()=>{const r=document.querySelector('canvas').getBoundingClientRect();return {x:r.left+r.width*.1,y:r.top+r.height*.06}})()");
+    assert.equal((await snapshot()).ids.at(-1),'monitor');
+    await key('Escape');
+    const point=await evaluate(`(()=>{
+      const r=document.querySelector('canvas').getBoundingClientRect();
+      const p=__officeTest.workerPoint({x:-1.25,z:1},1);
+      return {x:r.left+r.width*p.x/960,y:r.top+r.height*p.y/640}
+    })()`);
     await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[point]});
     await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
     assert.equal((await snapshot()).ids.at(-1),'dialogue');
     await evaluate(`(async()=>{
-      const pad={index:0,axes:[],buttons:[{pressed:true}]};
+      const pad={index:0,axes:[],buttons:[{pressed:false},{pressed:true}]};
       Object.defineProperty(navigator,'getGamepads',{value:()=>[pad],configurable:true});
       for(let i=0;i<10;i++)await new Promise(requestAnimationFrame);
-      pad.buttons[0].pressed=false;
+      pad.buttons[1].pressed=false;
       await new Promise(r=>setTimeout(r,60));
       delete navigator.getGamepads;
     })()`);

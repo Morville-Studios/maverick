@@ -76,24 +76,41 @@ export function captureMaterials(renderer){
   }
 }
 
+function clock(rate){
+  const numeric=typeof rate==='number'
+  const n=numeric?rate:rate?.numerator,d=numeric?1:rate?.denominator
+  if(!(n>0&&Number.isFinite(n)&&Number.isSafeInteger(d)&&d>0&&(numeric||Number.isSafeInteger(n))))
+    throw RangeError('Invalid frame rate')
+  return {
+    seconds:index=>index*d/n,
+    audio(index,hz){
+      // Round integer ratios exactly, including half-sample boundaries.
+      if(!Number.isSafeInteger(n))return Math.round(index*hz/n)
+      return Number((BigInt(index)*BigInt(hz)*BigInt(d)+BigInt(n)/2n)/BigInt(n))
+    }
+  }
+}
+
 // The host checkpoints next only after its sink has accepted the entire frame.
 export async function captureRange({start,end,rate,sample,render,write,signal,channels=['beauty'],audioRate=48000}){
+  const t=clock(rate)
   if(!Number.isSafeInteger(start)||!Number.isSafeInteger(end)||start<0||end<start||
-     !Number.isFinite(rate)||rate<=0||!Number.isSafeInteger(audioRate)||audioRate<=0||
+     !Number.isSafeInteger(audioRate)||audioRate<=0||
      !channels.length||new Set(channels).size!==channels.length||channels.some(p=>!passes.includes(p)))
     throw RangeError('Invalid capture request')
+  if(!Number.isSafeInteger(t.audio(end,audioRate)))throw RangeError('Invalid audio range')
   let next=start
   for(;next<end;next++){
     if(signal?.aborted)break
-    const state=await sample(next,next/rate)
+    const state=await sample(next,t.seconds(next))
     const images={}
     for(const channel of channels){
       if(signal?.aborted)break
       images[channel]=await render(state,channel)
     }
     if(signal?.aborted)break
-    await write({index:next,seconds:next/rate,audioStart:Math.round(next*audioRate/rate),
-      audioEnd:Math.round((next+1)*audioRate/rate),images})
+    await write({index:next,seconds:t.seconds(next),audioStart:t.audio(next,audioRate),
+      audioEnd:t.audio(next+1,audioRate),images})
   }
   return {next,complete:next===end}
 }
@@ -102,7 +119,7 @@ export async function captureRange({start,end,rate,sample,render,write,signal,ch
 // ownership, so a failed or cancelled write never advances the checkpoint.
 export async function captureSequence({width,height,progress,yieldEvery=8,...plan}){
   if(![width,height,yieldEvery].every(n=>Number.isSafeInteger(n)&&n>0)||
-    !Number.isSafeInteger(width*height*4)||!Number.isSafeInteger(Math.round(plan.end*(plan.audioRate??48000)/plan.rate)))
+    !Number.isSafeInteger(width*height*4))
     throw RangeError('Invalid sequence dimensions, cadence or audio range')
   const started=performance.now()
   let frames=0,bytes=0,slowestMs=0,frameStart=started
@@ -138,8 +155,36 @@ export async function captureSequence({width,height,progress,yieldEvery=8,...pla
   return report(result.next)
 }
 
+/** Camera samples are immutable. On resume, rebuild one preceding reference
+ * for motion only. A cut or a newly visible view starts with zero motion. */
+export async function captureTake({bank,sample,...plan}){
+  const motion=plan.channels?.includes('motion')
+  let previous
+  const timeline=clock(plan.rate)
+  return captureSequence({...plan,
+    async sample(index,seconds){
+      if(motion&&index===plan.start&&index>0){
+        const prior=await sample(index-1,timeline.seconds(index-1))
+        if(plan.signal?.aborted)return
+        previous=bank.reference(prior.frame,prior.views,prior.options)
+      }
+      const state=await sample(index,seconds)
+      if(!motion||plan.signal?.aborted)return state
+      const current=bank.reference(state.frame,state.views,state.options)
+      const from=new Map(current)
+      if(!state.cut&&previous)for(const id of current.keys()){
+        if(previous.has(id))from.set(id,previous.get(id))
+      }
+      previous=current
+      return {...state,options:{...state.options,previous:from}}
+    },
+    render({frame,views,options},pass){return bank.capture(frame,views,pass,options)}
+  })
+}
+
 export function playback({rate,end,restore,show,events=[]}){
-  if(!(rate>0&&Number.isFinite(rate)&&Number.isSafeInteger(end)&&end>0))throw RangeError('Invalid take')
+  const t=clock(rate)
+  if(!(Number.isSafeInteger(end)&&end>0))throw RangeError('Invalid take')
   const ordered=[...events].sort((a,b)=>a.frame-b.frame)
   if(ordered.some(e=>!Number.isSafeInteger(e.frame)||e.frame<0||typeof e.fire!=='function'))
     throw RangeError('Invalid take event')
@@ -159,7 +204,7 @@ export function playback({rate,end,restore,show,events=[]}){
       }
       cursor=index
       if(index>=end)stop()
-      else show(index,index/rate)
+      else show(index,t.seconds(index))
     }catch(e){stop();throw e}
   }
   return {seek,advance:index=>seek(index,true),skip:stop,dispose:stop}
@@ -168,14 +213,15 @@ export function playback({rate,end,restore,show,events=[]}){
 // Stateless stratified sub-frame samples for a pure host sampler. Never sample
 // outside this shot. Integrate scene-linear values before display conversion.
 export function shutterSamples({frame,rate,start=0,end=Infinity,angle=180,count=4,seed=0}){
+  const t=clock(rate)
   if(!Number.isSafeInteger(frame)||!Number.isInteger(count)||count<1||count>64||
-    !Number.isFinite(rate)||rate<=0||!Number.isFinite(angle)||angle<0||angle>360||
+    !Number.isFinite(angle)||angle<0||angle>360||
     !(start<=frame&&frame<end&&start>=0)||!Number.isSafeInteger(seed))throw RangeError('Invalid shutter')
   let x=(seed^Math.imul(frame+1,2654435761))>>>0
   const random=()=>((x=(Math.imul(1664525,x)+1013904223)>>>0)/4294967296)
   const lo=Math.max(start,frame-angle/720),hi=Math.min(end,frame+angle/720)
   return Array.from({length:count},(_,i)=>({
-    seconds:(lo+(i+random())*(hi-lo)/count)/rate,
+    seconds:t.seconds(lo+(i+random())*(hi-lo)/count),
     jitter:[random()-.5,random()-.5]
   }))
 }

@@ -4,12 +4,12 @@ import path from 'node:path'
 import {createHash} from 'node:crypto'
 import {output} from './build.mjs'
 
-// By default stage a separate overlay. Explicit sync copies only audited 3D exports.
+// By default stage a separate overlay. Explicit sync copies only audited exports.
 const sync=process.argv.includes('--sync-portal')
 const dest=sync?path.resolve('docs/tutorial'):fs.mkdtempSync(path.join(output,'../gallery-'))
 const inventory=JSON.parse(fs.readFileSync(path.join(output,'inventory.json')))
 const portal=path.resolve('docs/tutorial')
-for(const name of (sync?['cinema','town','office']:['cinema','town','office','circus','kungfu'])){
+for(const name of ['cinema','town','office','circus','kungfu']){
   const {files,requests}=inventory[name]
   assert.ok(requests?.includes('index.html'),'Run the browser export audit first')
   for(const {file,sha256} of files){
@@ -28,8 +28,10 @@ else {
     fs.mkdirSync(path.dirname(target),{recursive:true})
     fs.copyFileSync(path.join(portal,'examples',file),target)
   }
+  fs.cpSync(path.join(portal,'controller'),path.join(dest,'controller'),{recursive:true})
+  fs.copyFileSync(path.join(portal,'maverick.esm.js'),path.join(dest,'maverick.esm.js'))
   const page=fs.readFileSync(path.join(portal,'examples.html'),'utf8')
-  assert.equal(page.match(/<article class="showcase-card"/g)?.length,6)
+  assert.equal(page.match(/<article class="showcase-card"/g)?.length,7)
   fs.writeFileSync(path.join(dest,'examples.html'),page)
   console.log('Portal overlay',dest)
 }

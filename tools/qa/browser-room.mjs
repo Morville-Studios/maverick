@@ -71,7 +71,7 @@ async function navigate(url){
 }
 const origin=server=>'http://127.0.0.1:'+server.httpServer.address().port
 try{
-  dev=await createServer({...config,optimizeDeps:{include:['@morvillestudios/maverick/cinematic']},server:{...address}})
+  dev=await createServer({...config,optimizeDeps:{include:['@morvillestudios/maverick/cinematic']},server:{...address,hmr:false}})
   await dev.listen()
   const binary=process.env.MAVERICK_CHROMIUM_PATH??process.env.EDGE??(process.platform==='win32'
     ?'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe':'google-chrome')
@@ -117,6 +117,16 @@ try{
   assert.equal(await evaluate(count),baseline+1)
   await click('stairs')
   assert.equal(await evaluate("Array.from(document.querySelectorAll('#terrain button')).filter(b=>b.textContent==='B').length"),1)
+  await click('undo')
+  await click('crossing')
+  const stacked="[...document.querySelectorAll('#terrain button')].find(b=>b.title.startsWith('X 4, Z 3 '))"
+  assert.equal(await evaluate("document.querySelector('#deck').value"),'2')
+  assert.equal(await evaluate(stacked+'.textContent'),'4.5')
+  await evaluate("document.querySelector('#brush').value='Erase';"+stacked+".click()")
+  assert.equal(await evaluate(stacked+'.textContent'),'○')
+  assert.match(await evaluate(stacked+'.title'),/Deck 1 at 2\.1 m/)
+  await click('undo')
+  assert.equal(await evaluate(stacked+'.textContent'),'4.5')
   await click('undo')
   await click('undo');assert.equal(await evaluate(count),baseline)
   await click('redo');assert.equal(await evaluate(count),baseline+1)
@@ -184,6 +194,8 @@ try{
     const take=await evaluate("import('/room-take.mjs').then(m=>m.verifyTake("+JSON.stringify(room)+"))")
     assert.deepEqual(take,{events:1,restores:2,accepted:[107,108,109],complete:true})
     console.log('Two-actor dialogue, camera cut, seek, skip, 1080p resume and 4K readback passed')
+    // Leave the editor before removing its dynamically imported verification module.
+    await navigate('about:blank')
   }finally{fs.unlinkSync(probe)}
   built=await preview({...config,preview:address})
   await send('Page.addScriptToEvaluateOnNewDocument',{source:`

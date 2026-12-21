@@ -13,6 +13,15 @@ function focusControl(element: HTMLElement): void {
 }
 
 interface ModalEntry { root: HTMLElement; previous: HTMLElement | null }
+// When controls have a native counterpart, the browser owns Tab order outside modals.
+const tabRoots = new WeakMap<Game, Set<HTMLElement>>();
+export function hasNativeTabStops(game: Game): boolean {
+  for (const root of Array.from(tabRoots.get(game) ?? [])) {
+    if (root.isConnected && !root.inert && root.querySelector('button:not(:disabled),input:not(:disabled),[tabindex]')) return true;
+  }
+  return false;
+}
+
 const modalHosts = new WeakMap<HTMLElement, { roots: ModalEntry[]; original: Map<HTMLElement, boolean> }>();
 function setHostModal(host: HTMLElement, entry: ModalEntry, active: boolean): boolean {
   let state = modalHosts.get(host);
@@ -36,7 +45,7 @@ function setHostModal(host: HTMLElement, entry: ModalEntry, active: boolean): bo
 
 /** Connects a mounted managed layout to native browser controls for assistive technology. */
 export function mountManagedUIAccessibility(game: Game, layout: ManagedUILayoutData,
-  mounted: { nodes: ReadonlyMap<string, UINode> }, host: HTMLElement): { sync(): void; dispose(): void } {
+  mounted: { nodes: ReadonlyMap<string, UINode> }, host: HTMLElement, liveLabels: readonly string[] = []): { sync(): void; dispose(): void } {
   const document = host.ownerDocument;
   const root = document.createElement('section');
   root.setAttribute('aria-label', layout.id);
@@ -75,9 +84,11 @@ export function mountManagedUIAccessibility(game: Game, layout: ManagedUILayoutD
       const text = document.createElement('p'); text.dataset.dialogText = 'true'; dialog.append(text);
       const advance = document.createElement('button'); advance.type = 'button'; advance.textContent = 'Continue';
       advance.addEventListener('click', () => { if (acceptsInput()) node.skipOrAdvance(); }); dialog.append(advance);
-      node.choices.forEach((choice, index) => { const button = document.createElement('button'); button.type = 'button'; button.textContent = choice.label; button.addEventListener('click', () => { if (acceptsInput()) node.selectChoice(index); }); dialog.append(button); });
       element = dialog;
-    } else if (node instanceof UILabel) element = document.createElement('p');
+    } else if (node instanceof UILabel) {
+      element = document.createElement('p');
+      if (liveLabels.includes(id)) element.setAttribute('role', 'status');
+    }
     else { element = document.createElement('div'); if (node instanceof UIScrollView) { element.setAttribute('role', 'region'); element.tabIndex = 0; for (const child of item.children ?? []) element.append(make(child)); } }
     elements.set(id, element);
     element.dataset.maverickNode = id;
@@ -94,6 +105,9 @@ export function mountManagedUIAccessibility(game: Game, layout: ManagedUILayoutD
   };
   for (const item of layout.nodes) if (!childIds.has(item.id)) root.append(make(item.id));
   host.append(root);
+  const roots = tabRoots.get(game) ?? new Set<HTMLElement>();
+  roots.add(root);
+  tabRoots.set(game, roots);
   if (layout.modal) setHostModal(host, entry, true);
   else if (modalHosts.has(host)) { modalHosts.get(host)!.original.set(root, root.inert); root.inert = true; }
   const focusTargets = () => {
@@ -123,10 +137,15 @@ export function mountManagedUIAccessibility(game: Game, layout: ManagedUILayoutD
         element.setAttribute('aria-disabled', String(disabled));
       }
       const name = node.ariaLabel || (node instanceof UIButton || node instanceof UICheckbox ? node.label : node instanceof UILabel ? node.text : '') || item.text || item.id;
-      element.setAttribute('aria-label', name);
+      // A status announces its text. Rewriting the same subtree every frame repeats it.
+      if (!(node instanceof UILabel && liveLabels.includes(item.id)) && element.getAttribute('aria-label') !== name) {
+        element.setAttribute('aria-label', name);
+      }
       if (node instanceof UIButton || node instanceof UICheckbox || node instanceof UISlider || node instanceof UITextInput) (element as HTMLButtonElement | HTMLInputElement).disabled = disabled;
-      if (node instanceof UIButton) element.textContent = node.label;
-      else if (node instanceof UILabel) element.textContent = node.text;
+      if (node instanceof UIButton || node instanceof UILabel) {
+        const text = node instanceof UIButton ? node.label : node.text;
+        if (element.textContent !== text) element.textContent = text;
+      }
       else if (node instanceof UICheckbox) (element as HTMLInputElement).checked = node.checked;
       else if (node instanceof UISlider) { const input = element as HTMLInputElement; input.min = String(node.min); input.max = String(node.max); input.step = node.step ? String(node.step) : 'any'; input.value = String(node.Value); }
       else if (node instanceof UITextInput) { const input = element as HTMLInputElement; input.maxLength = node.maxLength; input.placeholder = node.placeholder; if (input.value !== node.value) input.value = node.value; }
@@ -137,11 +156,21 @@ export function mountManagedUIAccessibility(game: Game, layout: ManagedUILayoutD
         while (buttons.length < node.choices.length + 1) {
           const index = buttons.length - 1, button = document.createElement('button'); button.type = 'button';
           button.addEventListener('click', () => {
-            if (!disposed && !root.inert && !button.hidden && !button.disabled && node.visible && node.enabled) node.selectChoice(index);
+            if (!disposed && !root.inert && !button.hidden && !button.disabled && node.visible && node.enabled &&
+                (!parent || (parent.visible && parent.enabled))) node.selectChoice(index);
           });
           element.append(button); buttons = element.querySelectorAll('button');
         }
-        buttons.forEach((button, index) => { button.disabled = disabled || (index > 0 && node.IsTyping); if (index === 0) button.hidden = !node.IsTyping && node.choices.length > 0; else { button.hidden = index > node.choices.length; if (node.choices[index - 1]) button.textContent = node.choices[index - 1].label; } });
+        buttons.forEach((button, index) => {
+          if (item.focusOrder !== undefined) button.tabIndex = item.focusOrder + 1;
+          button.disabled = disabled || (index > 0 && node.IsTyping);
+          if (index === 0) button.hidden = !node.IsTyping && node.choices.length > 0;
+          else {
+            const choice = node.choices[index - 1];
+            button.hidden = !choice;
+            if (choice && button.textContent !== choice.label) button.textContent = choice.label;
+          }
+        });
       }
     }
     if (hadFocus && !root.inert) {
@@ -159,6 +188,7 @@ export function mountManagedUIAccessibility(game: Game, layout: ManagedUILayoutD
     if (disposed) return;
     disposed = true;
     root.removeEventListener('keydown', trapFocus);
+    roots.delete(root);
     root.remove();
     if (!layout.modal) { modalHosts.get(host)?.original.delete(root); return; }
     if (!setHostModal(host, entry, false)) return;

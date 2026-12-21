@@ -29,7 +29,7 @@
     "name": "Maverick Game Engine™",
     "applicationCategory": "DeveloperApplication",
     "operatingSystem": "Web Browser",
-    "softwareVersion": "0.11.0",
+    "softwareVersion": "0.12.0",
     "url": "https://maverick.morvillestudios.com/",
     "license": "https://opensource.org/licenses/MIT",
     "publisher": {
@@ -60,17 +60,12 @@
   <main class="landing-main">
     <section class="hero">
       <div>
-        <span class="hero-eyebrow">v0.11.0 • By Morville Studios • TypeScript + Three.js</span>
+        <span class="hero-eyebrow">v0.12.0 • By Morville Studios • TypeScript + Three.js</span>
         <h1>Build 2D, 2.5D &amp; 3D Browser Games With Maverick Game Engine™.</h1>
-        <p class="hero-lead">
-          Maverick Game Engine™ by <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> is a
-          strongly-typed game engine crafted for both human developers and AI-assisted workflows.
-          Ship responsive canvas games with deterministic simulation,
-          scenes, isometric tilemaps, Web Audio buses, and retained Canvas UI. One Three.js renderer draws sprites, isometric maps and animated 3D worlds on the same canvas.
-        </p>
+        <p class="hero-lead">Start with a timing game you can play in your browser. Install one npm package, write two files and draw your first frame. Maverick uses Three.js for sprites, isometric maps and 3D worlds on the same canvas.</p>
         <p><a href="https://github.com/Morville-Studios/maverick/blob/master/docs/USAGE.md">Game and editor guide</a> · <a href="https://github.com/Morville-Studios/maverick/blob/master/docs/AI-GUIDE.md">AI integration guide</a></p>
         <div class="hero-actions">
-          <a class="btn btn-primary" href="./01-quick-start.html">Open Tutorial Wiki →</a>
+          <a class="btn btn-primary" href="./01-quick-start.html">Install with npm &amp; build your first game →</a>
           <a class="btn btn-secondary" href="./examples.html">Play Example Demos</a>
           <a class="btn btn-secondary" href="#features">Explore Engine Features</a>
         </div>
@@ -78,64 +73,70 @@
 
       <div class="hero-code-card">
         <div class="code-card-bar">
-          <span>hello-maverick.ts</span>
-          <span>TypeScript • Three.js</span>
+          <span>Install in your project</span>
+          <span>npm</span>
         </div>
-        <pre><code>import { Game, Camera2D, UIButton } from '@morvillestudios/maverick';
+        <pre><code>npm install @morvillestudios/maverick</code></pre>
+        <div class="code-card-bar">
+          <span>main.ts</span>
+          <span>Hit the Zone · TypeScript</span>
+        </div>
+        <pre><code>import { Game } from '@morvillestudios/maverick'
 
-class AdventureGame extends Game {
-  cam = new Camera2D({ viewportWidth: 640, viewportHeight: 360 });
+class HitTheZone extends Game {
+  x = 0
+  onReady() { this.x = 0 }
+  onDisengaged() {}
 
-  onReady(): void {
-    this.Input.bindAction('jump', [' ', 'ArrowUp']);
-    this.UI.add(new UIButton({
-      id: 'play',
-      bounds: { x: 20, y: 20, width: 120, height: 36 },
-      label: 'Play',
-      onClick: () =&gt; this.Sounds.play('click', { bus: 'sfx' }),
-    }));
+  onUpdate(seconds: number) {
+    this.x = (this.x + 120 * seconds) % 400
   }
 
-  onDisengaged(): void {}
-}
-
-new AdventureGame({ name: 'Quest' }).mount(document.body);</code></pre>
+  onDraw() {
+    this.Viewport.clear()
+    this.Viewport.drawRect(180, 70, 80, 60, '#fbbf24')
+    this.Viewport.drawRect(14 + this.x, 56, 12, 88, '#38bdf8')
+  }
+}</code></pre>
+        <div class="code-card-bar"><a href="./01-quick-start.html#play">Play Hit the Zone →</a><a href="./01-quick-start.html#install">Get the complete code →</a></div>
       </div>
     </section>
 
     <section class="section" id="why">
       <div class="section-header">
-        <h2>What Maverick Solves</h2>
-        <p>
-          Web games shouldn't fight UI frameworks or fragile timing loops. Maverick supports browser 2D,
-          isometric 2.5D and 3D development with TypeScript and a shared game lifecycle.
-        </p>
+        <h2>Explore Maverick 0.12.0</h2>
+        <p>Try the new tools in a game, then follow the <a href="https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-012.md">0.12.0 guide</a> to use them in your own project.</p>
       </div>
       <div class="bento-grid">
         <article class="feature-card">
-          <div class="feature-icon">⚡</div>
-          <h3>Zero UI Framework Lock-in</h3>
-          <p>Maverick uses Three.js and WebGL2 for all game views. Mount directly to any <code>&lt;canvas&gt;</code> or container element with automatic DPR scaling and cleanup.</p>
+          <h3>Build a multilevel room</h3>
+          <p>Paint a walkway above another path. Connect the levels with stairs and watch characters navigate each route.</p>
+          <a href="https://github.com/Morville-Studios/maverick/blob/master/docs/ROOM-STUDIO.md">Learn Room Studio →</a>
         </article>
         <article class="feature-card">
-          <div class="feature-icon">⏱</div>
-          <h3>Deterministic Fixed-Step Loop</h3>
-          <p>Runs on <code>requestAnimationFrame</code> with bounded catch-up, plus headless <code>game.step(dt)</code> so developers and AI can test logic without a browser.</p>
+          <h3>Inspect a running game</h3>
+          <p>Choose a line of code in a generated project. When Play reaches it, inspect the values your game used, step forward or resume.</p>
+          <a href="https://github.com/Morville-Studios/maverick/blob/master/docs/engineering/IDE-DELIVERY.md#debug-a-line-in-play-0120">Set a breakpoint →</a>
         </article>
         <article class="feature-card">
-          <div class="feature-icon">🤖</div>
-          <h3>Developer &amp; AI Friendly</h3>
-          <p>Complete TSDoc contracts, versioned JSON <code>SceneSerializer</code>, <code>PrefabRegistry</code>, and strict types make code generation and maintenance predictable.</p>
+          <h3>Direct a scene</h3>
+          <p>Switch between camera angles, watch a character react and try recording a sequence. Stop and resume at the next frame.</p>
+          <a href="./cinema/">Try the Cinema demo →</a>
         </article>
       </div>
     </section>
 
     <section class="section" id="features">
       <div class="section-header">
-        <h2>Everything You Need for 2D &amp; 2.5D Worlds</h2>
-        <p>Modular runtime systems inspired by classic OOP game loops and modern 2D workflows.</p>
+        <h2>Tools for 2D, 2.5D and 3D games</h2>
+        <p>Draw sprites, isometric maps and 3D models on one canvas. Add menus, sound and movement as your game grows.</p>
       </div>
       <div class="bento-grid">
+        <article class="feature-card">
+          <div class="feature-icon">🎨</div>
+          <h3>Realistic, cel and anime shading</h3>
+          <p>Open <a href="./office/">Office</a> and switch styles under Graphics to compare how light, shadows and outlines change the same room.</p>
+        </article>
         <article class="feature-card">
           <div class="feature-icon">🎥</div>
           <h3>Camera2D &amp; Transforms</h3>
@@ -177,7 +178,7 @@ new AdventureGame({ name: 'Quest' }).mount(document.body);</code></pre>
       <div class="curriculum-strip">
         <a class="curriculum-item" href="./01-quick-start.html">
           <strong>1. Overview &amp; Quick Start</strong>
-          <span>Install, Game lifecycle, mounting, and core managers.</span>
+          <span>Add Maverick with npm and build Hit the Zone from two files.</span>
         </a>
         <a class="curriculum-item" href="./02-elements-and-sprites.html">
           <strong>2. Elements &amp; Sprites</strong>
@@ -288,6 +289,7 @@ new AdventureGame({ name: 'Quest' }).mount(document.body);</code></pre>
           <li><a href="./examples.html">All Interactive Examples</a></li>
           <li><a href="./examples/circus/index.html">Circus Charlie (5-Stage Arcade)</a></li>
           <li><a href="./examples/basic/index.html">Lantern Lake Fireworks</a></li>
+          <li><a href="./controller/">Sky Runner · Controller playground</a></li>
           <li><a href="./editor/index.html">Visual Scene &amp; TileMap Editor</a></li>
         </ul>
       </div>
@@ -302,7 +304,7 @@ new AdventureGame({ name: 'Quest' }).mount(document.body);</code></pre>
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.11.0 • MIT License</span>
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.12.0 • MIT License</span>
       <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
     </div>
   </footer>

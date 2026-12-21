@@ -2,6 +2,7 @@
 
 Status: Proposed
 Spec / acceptance criteria:
+Maverick APIs to reuse, verified gaps and application-owned rules:
 Dependencies:
 Approval reference (if required):
 Assigned role:

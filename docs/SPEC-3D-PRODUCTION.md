@@ -2,6 +2,8 @@
 
 **Proposed follow-on specification · 2026-12-20.** The owner requested this handoff after the current Maverick session. Preserve its in-flight CI, navigation, project and IDE work. Start with [MAV-110](engineering/tasks/MAV-110.md) and the existing [MAV-109](engineering/tasks/MAV-109.md) scope. No new runtime or dependency is approved by this document.
 
+See [0.12.0](MAVERICK-012.md) for implemented APIs and [external testing](EXTERNAL-TESTING.md) for unverified compatibility. The targets below describe acceptance criteria.
+
 ## Problem and observable outcome
 
 A developer creates a character once, previews it in Avatarium, equips it in a Maverick game and directs the same performance in Cinemo. Each product can update the engine through a versioned dependency. An exported character, a live editable character and a cinematic take must agree on identity, pose, materials and timing within recorded tolerances. A clean consumer must work without a sibling checkout.

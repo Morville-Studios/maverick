@@ -118,16 +118,19 @@ try {
   }
   if(process.argv.includes('--exports')){
     for(const name of ['circus','kungfu'])await visit(name,"document.querySelector('#game-root canvas')?.getContext('webgl2')?.drawingBufferWidth>0 && !document.querySelector('[data-maverick-loading]')")
+    await send('Page.navigate',{url:origin+'/circus/test/stage-smoke.html?stage=2'})
+    await wait("!!document.querySelector('#root canvas')?.getContext('webgl2')?.drawingBufferWidth")
+    assert.deepEqual(errors,[])
     await visit('office',"document.querySelector('#status')?.textContent.includes('gold marker') && !document.querySelector('[data-maverick-loading]')")
   }
   if(portal){
     await send('Page.navigate',{url:origin+'/examples'})
-    await wait("document.querySelectorAll('article.showcase-card').length===6")
+    await wait("document.querySelectorAll('article.showcase-card').length===7")
     console.log('Managed launch and scene recovery',await run('('+loadingProbe.toString()+')()'))
     assert.deepEqual(errors,[])
   }
   if(portal&&!process.argv.includes('--loading')){
-    for(const [id,name] of [['office-3d','office'],['vr-town','town'],['cinema-study','cinema']]){
+    for(const [id,name] of [['controller','controller'],['office-3d','office'],['vr-town','town'],['cinema-study','cinema']]){
       assert.equal(await run("document.querySelector('#"+id+" a').href"),origin+'/'+name+'/')
       await wait("document.querySelector('#"+id+" img').naturalWidth>0")
     }

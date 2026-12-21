@@ -1,6 +1,6 @@
 # Maverick npm release guide
 
-The 0.11.0 candidate consolidates all engine features into one MIT-licensed package. The root declares Three.js 0.180.0. Keep applicable license notices when bundling. The private compiler workspace under packages/render3d supplies the implementation. Only the engine is published. The archive excludes demos, character models, authoring tools and test data.
+The 0.12.0 candidate consolidates all engine features into one MIT-licensed package. The root declares Three.js 0.180.0. Keep applicable license notices when bundling. The private compiler workspace under packages/render3d supplies the implementation. Only the engine is published. The archive excludes demos, character models, authoring tools and test data.
 
 | Entry under @morvillestudios/maverick | Modules | Purpose |
 | --- | --- | --- |
@@ -43,13 +43,13 @@ For mixed scenes let Game mount the shared viewport. Load assets through game.Vi
 Before publication install the workflow archive for local testing in a clean consumer. Keep the temporary file pin out of the final lockfile.
 
 ```sh
-npm install --no-save ./morvillestudios-maverick-0.11.0.tgz
+npm install --no-save ./morvillestudios-maverick-0.12.0.tgz
 ```
 
 After publication install the exact registry version from the approved release manifest. For a bundled build use the following command for the baseline.
 
 ```sh
-npm install --save-dev --save-exact @morvillestudios/maverick@0.11.0
+npm install --save-dev --save-exact @morvillestudios/maverick@0.12.0
 ```
 
 Commit the consumer manifest and regenerated lockfile together after verifying the integration. For a coordinated baseline change, update the release sequence, manifests, locks, CLI and wizard pins together. Regenerate manifests with `node tools/qa/sync-project-wizard-template.mjs --write`.
@@ -58,12 +58,12 @@ Commit the consumer manifest and regenerated lockfile together after verifying t
 
 Each [master push](../../.github/workflows/publish-npm.yml) queues the entire CI and release sequence. Pull requests run CI only. GitHub's maximum concurrency queue holds up to 100 pending runs. The npm-production environment restricts deployments to master with no reviewer. Keep the engine npm trusted publisher bound to Morville-Studios/maverick, publish-npm.yml and npm-production. Only the publish job receives OIDC permission.
 
-[Run 11](https://github.com/Morville-Studios/maverick/actions/runs/50743017228) published the previous 0.10.0 engine and separate renderer. Run 12 starts at 0.11.0. Each subsequent workflow run advances the patch. Reruns preserve the version and failed runs may leave gaps. The runner stamps the manifest, lock and scaffold in its checkout without committing.
+[Run 11](https://github.com/Morville-Studios/maverick/actions/runs/50743017228) published the previous 0.10.0 engine and separate renderer. The local version calculation assigns run 13 to 0.12.0. Each subsequent workflow run advances the patch. Reruns preserve the version and failed runs may leave gaps. The runner stamps the manifest, lock and scaffold in its checkout without committing.
 
 After CI passes, the prepare job checks the stamped package and builds demos using the archive. It uploads the archive and release.json for 14 days. The publication job verifies manifest and archive hashes, publishes to latest, waits for matching registry metadata and installs the exact version with a fresh cache. Retain workflow and registry evidence before declaring success.
 
 ## Recovery and host acceptance
 
-A fresh push fails on a version collision. For an interrupted publication, compare the registry integrity from `npm view @morvillestudios/maverick@0.11.0 dist.integrity` with the manifest, substituting the run's actual version. Rerun the failed publish job with the original artifacts. A matching version can be verified again. Conflicting bytes block publication. Never overwrite or unpublish an existing release to retry.
+A fresh push fails on a version collision. For an interrupted publication, compare the registry integrity from `npm view @morvillestudios/maverick@0.12.0 dist.integrity` with the manifest, substituting the run's actual version. Rerun the failed publish job with the original artifacts. A matching version can be verified again. Conflicting bytes block publication. Never overwrite or unpublish an existing release to retry.
 
 From a clean Avatarium checkout with no sibling Maverick repository or `MAVERICK_ROOT`, install the exact engine version above. Confirm the host builds through the package imports. Copy only the approved `release.json` and [consumer checker](../../tools/qa/check-npm-consumer.mjs) from the same revision to the host root for verification. Run `npm ci` and `node check-npm-consumer.mjs`. The checker validates the engine pin, registry URL, installed path, integrity and imports. Start Avatarium, render an existing actor and play a motion. Record the host revision, commands, load evidence, workflow URL, source SHA, registry URLs, tags and integrity values in the active release task. Repeat with Cinemo and its cinematic browser checks.

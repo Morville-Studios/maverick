@@ -39,6 +39,8 @@ export interface CrowdOptions3D {
   reducedFps: number
 }
 export interface CrowdView3D {
+  /** Overlay the actual drawing tiers. Green is full, amber reduced, blue billboard. */
+  debugTiers?:boolean
   camera: Camera
   /** Logical viewport dimensions for aspect ratio and screen-space impostors. */
   width: number
@@ -206,6 +208,7 @@ export class CrowdDirector3D {
     }
     const poses=new Map<string,Float32Array>()
     const sprites: {depth:number; item:ScreenItem}[]=[]
+    const markers:ScreenItem[]=[]
     let samples=0, shared=0, full=0, reduced=0
     for (const {actor,state,screen} of visible.sort(prioritize('sampled'))) {
       const {skin,action,variant,motion}=actor
@@ -228,6 +231,8 @@ export class CrowdDirector3D {
           poses.set(key,palette)
           instances.get(skin)![tier].push({model:actor.model,palette})
           state.sampled=frame
+          if(view.debugTiers)markers.push({x:screen.x-4,y:screen.y-4,width:8,height:8,
+            color:tier==='full'?0x30db68:0xffbb33})
           if (tier==='full') full++
           else reduced++
           continue
@@ -239,6 +244,7 @@ export class CrowdDirector3D {
       const sprite=assets.impostor?.(actor)
       if (!sprite || screen.depth<=0) { deferred.push(actor.id); continue }
       const {depth,x,y,size}=screen
+      if(view.debugTiers)markers.push({x:x-4,y:y-4,width:8,height:8,color:0x3399ff})
       sprites.push({depth,item:{...sprite,x:x-size/2,y:y-size/2,width:size,height:size}})
     }
     for (const [key,palette] of poses) {
@@ -250,7 +256,7 @@ export class CrowdDirector3D {
     this.history=next
     sprites.sort((a,b)=>b.depth-a.depth)
     return {liveGroups, physics, culled, deferred,
-      overlay:{width:view.width,height:view.height,items:sprites.map(s=>s.item)},
+      overlay:{width:view.width,height:view.height,items:sprites.map(s=>s.item).concat(markers)},
       stats:{full,reduced,impostors:sprites.length,samples,shared,cached:this.cache.size}}
   }
 }

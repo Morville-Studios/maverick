@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Controller playground · Maverick</title>
+<link rel="stylesheet" href="style.css">
+<header><a href="../examples.html">‹ Maverick demos</a><nav>Also play <a target="_blank" href="../examples/circus/">Circus</a> <a target="_blank" href="../examples/kungfu/">Kung Fu</a> <a target="_blank" href="../office/">Office</a></nav></header>
+<main>
+<section>
+<h1>Controller playground</h1>
+<p id="status" role="status">Connect a controller and press any button to wake it up.</p>
+<div id="game"></div>
+<div class="row"><strong id="score">0 / 10 coins</strong><span id="action">Collect the coins in any order</span></div>
+<p>Move with the D-pad or left stick. Aim with the right stick. Jump twice to reach the top. Try holding several buttons together.</p>
+<small>Keyboard preview · Arrow keys to move, Space to jump. Only controller input counts.</small>
+</section>
+<section id="panel">
+<div class="row"><h2>Live controls</h2><select aria-label="Button labels" id="layout"><option value="auto">Auto labels</option><option value="xbox">Xbox</option><option value="ps">PlayStation</option></select></div>
+<select id="device" aria-label="Active controller" hidden></select>
+<div class="row"><strong id="progress">0 / 20 checked</strong><span>🟠 Held &nbsp; <b>✓ Released</b></span></div>
+<div id="buttons"></div>
+<div id="sticks"></div>
+<small>Circle both sticks and let go. Squeeze both triggers fully. System buttons may be reserved and are optional.</small>
+<div class="row"><span id="combo">0 held together</span><button id="reset">Clear checks</button><button id="save">Save report</button></div>
+</section>
+</main>
+<script type="module" src="main.mjs"></script>
+</html>

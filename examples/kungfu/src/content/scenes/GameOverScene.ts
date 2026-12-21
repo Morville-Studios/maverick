@@ -56,7 +56,7 @@ export class GameOverScene extends Scene {
     this.game = game as KungFuGame;
     if (!this.game) return;
     this.game.Sounds.stopMusic();
-    this.game.Input.clearAll();
+    this.game.resetSceneInput();
     const score = this.game.getRun().score;
     this.enteringName = this.game.qualifiesTop10(score);
     this.returning = false;
@@ -67,7 +67,7 @@ export class GameOverScene extends Scene {
     if (this.enteringName) {
       this.game.UI.add(this.nameInput);
       this.game.UI.setFocus(this.nameInput);
-      this.game.onStatus?.('NEW TOP 10 SCORE! Enter up to 10 characters and press Enter.');
+      this.game.onStatus?.('NEW TOP 10 SCORE! Press A / Cross to save, or type your name and press Enter.');
     } else {
       this.game.onStatus?.('GAME OVER — Returning to Title.');
     }
@@ -80,7 +80,13 @@ export class GameOverScene extends Scene {
   }
 
   onUpdate(_g: KungFuGame, dt: number): void {
-    if (!this.game || this.returning || this.enteringName) return;
+    if (!this.game || this.returning) return;
+    if (this.game.Input.isActionJustPressed('confirm')) {
+      if (this.enteringName && !this.nameInput.value.trim()) this.nameInput.value = 'PLAYER';
+      this.leave();
+      return;
+    }
+    if (this.enteringName) return;
     this.timer -= dt;
     if (this.timer <= 0 || this.game.Input.isActionJustPressed('start')) {
       this.leave();

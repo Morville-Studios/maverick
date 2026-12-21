@@ -12,6 +12,7 @@ export class MyGame extends Game {
   private saveMode: 'save' | 'load' = 'save';
   private confirmation: ReturnType<typeof mountManagedUI> | null = null;
   private pendingSlot?: number;
+  private noRoute = false;
   private hudId = '';
 
   constructor() {
@@ -35,6 +36,7 @@ export class MyGame extends Game {
       'save-menu': () => { this.saveMode = 'save'; this.openOverlay('saves'); },
       'load-menu': () => { this.saveMode = 'load'; this.openOverlay('saves'); },
       close: () => this.closeOverlay(),
+      walk: () => { this.noRoute = !this.world.walkToStore(); this.refreshHud(); },
       interact: () => { this.world.interact(); this.refreshHud(); },
       cancel: () => this.dismissConfirmation(),
       replace: () => {
@@ -45,7 +47,7 @@ export class MyGame extends Game {
       night: value => { this.world.state.night = Boolean(value); },
     };
     for (let slot = 1; slot <= 5; slot++) commands[`slot-${slot}`] = () => this.selectSlot(slot);
-    return mountManagedUI(this, getManagedUILayout(id), { commands, accessibilityHost: this.Config.accessibilityHost });
+    return mountManagedUI(this, getManagedUILayout(id), { commands, liveLabels: ['objective', 'supplies', 'status'], accessibilityHost: this.Config.accessibilityHost });
   }
   private selectSlot(slot: number, confirmed = false): void {
     const status = this.overlay?.nodes.get('status');
@@ -73,7 +75,7 @@ export class MyGame extends Game {
     this.Scenes.switchTo(this.world.state.map, this);
   }
   showTitle(): void { this.closeScreens(); this.base = this.screen('title'); }
-  showHud(): void { this.closeScreens(); this.hudId = (this.Viewport.Config.width ?? 640) < 520 ? 'hud-compact' : 'hud'; this.base = this.screen(this.hudId); this.refreshHud(); }
+  showHud(): void { this.closeScreens(); this.noRoute = false; this.hudId = (this.Viewport.Config.width ?? 640) < 520 ? 'hud-compact' : 'hud'; this.base = this.screen(this.hudId); this.refreshHud(); }
   private openOverlay(id: string): void {
     this.closeOverlay(); this.overlay = this.screen(id);
     const contents = this.overlay.nodes.get('contents'); if (contents instanceof UILabel) contents.text = `Supplies: ${this.world.state.supplies}`;
@@ -87,7 +89,10 @@ export class MyGame extends Game {
     const label = this.base?.nodes.get('supplies');
     if (label instanceof UILabel) label.text = `${map === 'starter' ? 'Farm' : 'Market'} · Supplies: ${supplies} (${col},${row})`;
     const objective = this.base?.nodes.get('objective');
-    if (objective instanceof UILabel) objective.text = map === 'starter'
+    if (this.world.nearStore || this.world.route.length) this.noRoute = false;
+    if (objective instanceof UILabel) objective.text = this.noRoute ? 'No route to the store'
+      : this.world.nearStore ? (map === 'starter' ? 'At store · Collect supplies' : 'At store · Delivered: ' + deliveries)
+      : map === 'starter'
       ? 'Collect supplies beside the gold store'
       : `Delivered: ${deliveries} · Trade at the gold store`;
     const button = this.base?.nodes.get('interact');

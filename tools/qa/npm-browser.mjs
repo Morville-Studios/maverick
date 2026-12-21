@@ -3,7 +3,7 @@ import rigText from './rig.physics.json?raw'
 import binding from './rig.binding.json'
 import manifest from './rig.manifest.json'
 import {createHeadset} from '@morvillestudios/maverick/xr'
-import {roomDisplay,performanceTrack,ParticleEmitter3D,WaterSurface3D,Breakable3D} from '@morvillestudios/maverick/production'
+import {FrameProfiler3D,roomDisplay,performanceTrack,ParticleEmitter3D,WaterSurface3D,Breakable3D} from '@morvillestudios/maverick/production'
 import {Group} from 'three'
 import {checkQuadFacade} from './quad-check.mjs'
 import {WebGL2Renderer,Game, worldToIso, GameLog, GameLogLevels, LoadingSession, Easing} from '@morvillestudios/maverick'
@@ -115,6 +115,15 @@ async function probe() {
   view.resize(128,128,1)
   const camera={kind:'perspective',position:[0,0,4],target:[0,0,0],fov:0.7}
   const frame={camera,sun:{position:[3,6,3],intensity:3},nodes:[]}
+  const meter=new FrameProfiler3D(view,2)
+  const testBox={...frame,nodes:[{id:'meter',shape:'box',color:0xffffff}]}
+  meter.time('animation',()=>testBox.nodes.length)
+  meter.measure(3,()=>view.render(testBox),4)
+  const reading=meter.report()
+  check(reading.stale===1&&reading.samples[0].draws>0&&reading.samples[0].passes>0&&
+    meter.memory().geometryBytes>0&&meter.capabilities.backend==='webgl2','Frame counters')
+  check(meter.overdraw(testBox).draws>0,'Overdraw')
+  meter.dispose()
   const loading=new LoadingSession()
   let transferred=false,info
   const pose=seconds=>({...frame,actors:[{id:'hero',asset:'rig',motion:{clip:'move',seconds}}]})

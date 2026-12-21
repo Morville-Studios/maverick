@@ -1,14 +1,15 @@
 import { Wearable3D, swapWardrobe3D } from '@morvillestudios/maverick/production';
 import { createCameraBank } from '@morvillestudios/maverick/cinematic';
-import { Game, Scene, LoadingSession, mountGameShell } from '/engine.js';
+import { Game, Scene, gamepadStick, LoadingSession, mountGameShell } from '/engine.js';
 import { prepareGLB, prepareFrame, createViewport } from '@morvillestudios/maverick/render3d';
-import { createOffice, DESKS, updateOffice } from '/office-simulation.mjs';
+import { createOffice, DESKS, GUIDE, conversationHeading, nearbyWorker, officeRoster, nextJoke, updateOffice } from '/office-simulation.mjs';
 
 const worldCanvas = document.getElementById('hud');
 const hud = document.getElementById('hud');
 const status = document.getElementById('status');
 const held = new Set();
 const world = createOffice();
+const roster = officeRoster();
 let viewport, bank;
 let game, observer;
 const controls = new AbortController();
@@ -107,36 +108,59 @@ function advanceOutfit(){
 }
 
 function actor(person, asset, id) {
-  const tops = { player: 0xffb236, 'colleague-1': 0x637d9e, 'colleague-2': 0x9d6c70, 'colleague-3': 0x6d9277, 'colleague-4': 0x8d7a9e };
-  const body = { id, asset, position: [person.x, person.y ?? 0, person.z], rotation: [0, person.heading, 0],
-    colors: { top: tops[id] },
-    ...(id === 'player' ? world.playerMotion : person.motion) };
+  const style = roster[id];
+  const talking = world.conversation?.includes(person);
+  const voice = state.speaker ?? world.conversation?.[world.chatEnds-world.time>1?0:1]?.id;
+  const body = { id, asset, position: [person.x, person.y ?? 0, person.z], rotation: [0, conversationHeading(world,person), 0],
+    colors: style?.colors ?? {top:0xffb236}, scale:style?.scale ?? 1,
+    ...(voice===id ? {morphs:{smile:.55,jawOpen:.1+.09*Math.sin((state.speaker?state.dialogue:world.time)*17)}} : {}),
+    ...(id==='guide'||(talking && state.speaker)
+      ? {motions:[{clip:'idle',seconds:world.time+state.dialogue,weight:1}]}
+      : id==='player' ? world.playerMotion : person.motion) };
   return id==='player'&&source ? swapWardrobe3D(body,source,{...source,colors:{top:outfits[outfit].top}}) : body;
 }
 function frame() {
   const horizontal = Math.cos(camera.pitch) * camera.distance;
-  return { camera: { kind: 'perspective', position: [Math.sin(camera.yaw) * horizontal, .35 + Math.sin(camera.pitch) * camera.distance, -.15 + Math.cos(camera.yaw) * horizontal], target: [0, .35, -.15], fov: .72 },
+  const {x,y,z} = world.player;
+  const target = [x, y + .98, z];
+  const position = [x + Math.sin(camera.yaw) * horizontal,
+    target[1] + Math.sin(camera.pitch) * camera.distance,
+    z + Math.cos(camera.yaw) * horizontal];
+  // Cut away the near wall and its decorations when orbiting behind it.
+  const visibleRoom = room.filter(({id}) => {
+    if (id === 'left-wall') return position[0] > -6.5;
+    if (id === 'right-wall') return position[0] < 6.5;
+    if (id === 'back-wall' || id === 'door' || id.startsWith('window-') || id.startsWith('city-'))
+      return position[2] > -4.3;
+    return true;
+  });
+  return { camera: { kind: 'perspective', position, target, fov: .72 },
     background: 0x47395d, ambient: 1.28, sun: { position: [3.3, 8, 4], intensity: 2, shadows: quality.shadows },
-    nodes: [...room, ...(wearable?.nodes()??[]), { id: 'player-marker', shape: 'sphere', position: [world.player.x, world.player.y + 2.05, world.player.z], scale: [.18, .18, .18], color: 0xffd26a, castShadow: false }],
-    actors: [actor(world.player, 'rowan', 'player'), ...world.people.map(person => actor(person, person.asset, person.id))] };
+    nodes: [...visibleRoom, ...(wearable?.nodes()??[]), { id: 'player-marker', shape: 'sphere', position: [world.player.x, world.player.y + 2.05, world.player.z], scale: [.18, .18, .18], color: 0xffd26a, castShadow: false }],
+    actors: [actor(world.player, 'rowan', 'player'), ...world.people.map(person => actor(person, person.asset, person.id)),
+      actor(GUIDE,'rowan','guide')] };
 }
 function resize() {
   const rect = worldCanvas.getBoundingClientRect();
   viewport.resize(rect.width, rect.height, Math.min(devicePixelRatio || 1, 2)*quality.renderScale);
 }
 
-const message = 'Welcome to the office. Tap the gold square on the monitor to score.';
-const state = { dialogue: 0, score: 0, muted: false, target: 12, menuTime: 0 };
+const instruction = 'Press A when the gold square crosses the white line.';
+const state = { speaker:null, line:'', lastJoke:'', dialogue: 0, score: 0, muted: false, target: 5, menuTime: 0, targetTime: 0, feedback: '', feedbackTime: 0 };
 const rect = (x,y,width,height,color,opacity=1) => ({x,y,width,height,color,opacity});
 const text = (x,y,width,height,label,color=0xffffff) =>
   ({x,y,width,height,text:label,color,font:'bold 24px sans-serif'});
 const pass = items => ({width:960,height:640,items});
+function adjustCamera(yawDelta, zoomDelta) {
+  camera.yaw -= yawDelta;
+  camera.distance = Math.max(5, Math.min(27, camera.distance * Math.exp(zoomDelta)));
+}
 const flat = new URLSearchParams(location.search).has('flat');
 let overlays = [], speech;
 const speechEngine = window.speechSynthesis;
 function speak() {
   if (!speechEngine || state.muted || document.hidden) return;
-  speech = new SpeechSynthesisUtterance(message);
+  speech = new SpeechSynthesisUtterance(state.line);
   speech.volume = quality.master * quality.sfx;
   speech.lang = 'en-US';
   speechEngine.speak(speech);
@@ -155,16 +179,42 @@ function monitor() {
     rect(state.target,30,30,30,0xffc443),text(4,3,80,20,'Hits '+state.score)
   ]};
 }
+function moveTarget(dt) {
+  state.targetTime += dt;
+  state.target = 5 + Math.floor((state.targetTime * 35) % 120);
+  state.feedbackTime = Math.max(0, state.feedbackTime - dt);
+}
+function hitTarget(x,y) {
+  const hit = x >= state.target && x < state.target + 30 && y >= 30 && y < 60;
+  if (hit) state.score++;
+  state.feedback = hit ? 'Hit! +1' : 'Miss';
+  state.feedbackTime = .45;
+}
+function monitorView() {
+  const screen = monitor().items.map(item=>({...item,x:160+item.x*4,y:160+item.y*4,
+    width:item.width*4,height:item.height*4}));
+  return pass([
+    rect(0,0,960,640,0x07121e,.85),rect(140,100,680,454,0x193550),
+    text(164,116,420,30,'Gold square',0x99f7dc),
+    text(620,116,178,30,'B / Esc   Back'),
+    ...screen,
+    rect(478,270,4,138,0xffffff),rect(464,338,32,4,0xffffff),
+    text(440,180,290,38,state.feedbackTime ? state.feedback : 'Aim for the line',0x99f7dc),
+    text(166,497,630,32,'Press A / Enter when gold crosses the white line.')
+  ]);
+}
 function portrait() {
+  const style=roster[state.speaker];
   const blink = state.dialogue % 2.3 < .12;
   return pass([
     rect(66,478,828,132,0x0c1d2d,.97),rect(66,478,6,132,0x65dec6),
     rect(88,494,100,100,0x4b8290),rect(106,507,64,66,0xf0b888),
-    rect(102,502,72,18,0x35263a),rect(102,514,12,30,0x35263a),
+    rect(102,502,72,18,style.hair),rect(102,514,12,30,style.hair),
     rect(121,535,6,blink?2:8,0x35263a),rect(151,535,6,blink?2:8,0x35263a),
     rect(132,556,14,state.dialogue<4 && Math.sin(state.dialogue*20)>0?8:3,0x983f49),
-    rect(106,574,64,20,0xedd052),text(210,496,80,22,'Rowan',0x65dec6),
-    text(210,530,655,24,message),text(210,568,254,18,'Enter to close   /   Esc to pause',0xb6cddd)
+    rect(106,574,64,20,style.colors.top),text(210,496,150,22,style.name,0x65dec6),
+    text(210,530,655,24,state.line),text(210,564,315,24,state.speaker==='guide'?'A / Enter   Play monitor game':'A / Enter   Thanks!',0x99f7dc),
+    text(550,564,254,24,'B / Backspace   Close',0xb6cddd)
   ]);
 }
 function menu(settings) {
@@ -177,12 +227,43 @@ function menu(settings) {
     text(377,364,206,25,settings?'Back  /  Esc':'Resume  /  Esc')]);
 }
 
+// Project Eli's marker and touch area using the orbit camera's right and up axes.
+function workerPoint(person,height) {
+  const dx=person.x-world.player.x, dz=person.z-world.player.z;
+  const dy=height-world.player.y-.98;
+  const along=dx*Math.sin(camera.yaw)+dz*Math.cos(camera.yaw);
+  const depth=camera.distance-along*Math.cos(camera.pitch)-dy*Math.sin(camera.pitch);
+  if(depth<=0) return null;
+  const scale=320/(depth*Math.tan(.72/2));
+  return {x:480+scale*(dx*Math.cos(camera.yaw)-dz*Math.sin(camera.yaw)),
+    y:320-scale*(dy*Math.cos(camera.pitch)-along*Math.sin(camera.pitch)),scale};
+}
+function guideItems() {
+  if(flat) return [];
+  const point=workerPoint(GUIDE,2.05);
+  if(!point) return [];
+  const {x,y}=point;
+  return [rect(x-15,y-39,30,38,0x142136),rect(x-12,y-36,24,32,0xffce44),
+    rect(x-3,y-32,6,15,0x142136),rect(x-3,y-14,6,6,0x142136)];
+}
+function tappedWorker(person,x,y) {
+  const head=workerPoint(person,2.05*roster[person.id].scale),feet=workerPoint(person,0);
+  if(!head || !feet || y<head.y-(person===GUIDE?39:0) || y>feet.y) return false;
+  const t=Math.max(0,Math.min(1,(y-head.y)/(feet.y-head.y||1)));
+  return Math.abs(x-head.x-t*(feet.x-head.x))<Math.max(18,.32*head.scale);
+}
+function talkPrompt(){
+  const person=nearbyWorker(world);
+  return person ? 'Talk · '+roster[person.id].name+'   A / Enter' : 'Face a coworker';
+}
+
 class OfficeGame extends Game {
   onReady() {
     this.Input.bindAction('left', ['ArrowLeft', 'a', 'A',{gamepadButton:14}]);
     this.Input.bindAction('right', ['ArrowRight', 'd', 'D',{gamepadButton:15}]);
     this.Input.bindAction('up', ['ArrowUp', 'w', 'W',{gamepadButton:12}]);
     this.Input.bindAction('down', ['ArrowDown', 's', 'S',{gamepadButton:13}]);
+    this.Input.bindAction('hop', [{gamepadButton:2}]);
     const stack=this.Scenes;
     const register=(id,update,draw)=>{
       const scene=new Scene(this.Logger,{id});
@@ -194,18 +275,27 @@ class OfficeGame extends Game {
     register('office',dt=>{
       const input=Object.fromEntries(['left','right','up','down'].map(a=>[a,held.has(a)||this.Input.isActionPressed(a)]));
       if (flat) world.time += dt;
-      else updateOffice(world,dt,{...input,run:held.has('run'),jump:jumpQueued,cameraYaw:camera.yaw});
+      else {
+        const stick = gamepadStick(this.Input.getGamepadAxis(0,0,0), this.Input.getGamepadAxis(1,0,0));
+        const look = gamepadStick(this.Input.getGamepadAxis(2,0,0), this.Input.getGamepadAxis(3,0,0));
+        adjustCamera(look.x * 2 * dt, look.y * dt);
+        updateOffice(world,dt,{...input,stick,run:held.has('run'),
+          jump:jumpQueued || this.Input.isActionJustPressed('hop'),cameraYaw:camera.yaw});
+      }
       advanceOutfit();
       jumpQueued=false;
-      state.target=5+Math.floor((world.time*35)%120);
+      moveTarget(dt);
     });
     // Leave the fullscreen options button clear, including on narrow displays.
     const talkX=()=>shell.fullscreen?350:20;
-    register('hud',null,()=>pass([rect(talkX(),20,220,44,0x102431,.9),text(talkX()+16,31,188,22,'Talk   /   Enter',0x99f7dc),
-      rect(766,20,174,44,0x102431,.9),text(782,31,142,22,'Pause   /   Esc')]));
+    register('hud',null,()=>pass([...guideItems(),
+      rect(talkX(),20,220,44,0x102431,.9),
+      text(talkX()+16,31,188,22,flat?'Play   A / Enter':talkPrompt(),0x99f7dc),
+      rect(766,20,174,44,0x102431,.9),text(782,31,142,22,'Menu / Esc')]));
+    register('monitor',moveTarget,monitorView);
     const dialogue=register('dialogue',dt=>state.dialogue+=dt,portrait);
     dialogue.onEnter=()=>{state.dialogue=0;speak();};
-    dialogue.onExit=stopVoice;
+    dialogue.onExit=()=>{stopVoice();state.speaker=null;world.conversation=null;};
     for(const id of ['pause','settings']) register(id,dt=>state.menuTime+=dt,()=>menu(id==='settings'));
     stack.switchTo('office',this);
     stack.setLayer('office',{worldId:'room',onSuspend:releaseControls});
@@ -215,29 +305,51 @@ class OfficeGame extends Game {
     const route=e=>{
       if(e.repeat) return false;
       const top=stack.LayerIds.at(-1);
-      let command=e.type==='keydown'?e.key:e.type==='gamepad'?({0:'Enter',1:'Escape',9:'Escape'})[e.button]:null;
+      let person=top==='hud'&&!flat ? nearbyWorker(world) : null;
+      let command=e.type==='keydown'?e.key:e.type==='gamepad'?({0:'Enter',1:'Backspace',9:'Menu'})[e.button]:null;
       if(e.type==='touchstart'||(e.type==='mousedown'&&e.button===0)){
         const point=e.changedTouches?.[0]??e;
         const {x,y}=this.Viewport.clientToLogical(point.clientX,point.clientY);
         if(top==='hud'){
           if(y>=20&&y<=64&&x>=766&&x<=940) command='Escape';
           else if(y>=20&&y<=64&&x>=talkX()&&x<=talkX()+220) command='Enter';
+          else if(person && (person=nearbyWorker(world,p=>tappedWorker(p,x,y)))) command='Enter';
           else {
             const hit=flat?{x:(x-320)/2,y:(y-240)/2}:viewport.pickScreen(x/960,y/640);
-            if(hit&&hit.x>=state.target&&hit.x<state.target+30&&hit.y>=30&&hit.y<60) state.score++;
+            if(hit) hitTarget(hit.x,hit.y);
           }
-        }else if(top==='dialogue'&&y>478) command='Enter';
-        else if(x>=334&&x<=626){
+        }else if(top==='dialogue'){
+          if(y>=478&&y<=610) command=x>=545?'Backspace':'Enter';
+        }else if(top==='monitor'){
+          if(x>=610&&x<=820&&y>=100&&y<=160) command='Escape';
+          else if(x>=160&&x<=800&&y>=160&&y<480) hitTarget((x-160)/4,(y-160)/4);
+          else if(x>=160&&x<=800&&y>=480&&y<=554) command='Enter';
+        }else if(x>=334&&x<=626){
           if(y>=282&&y<=336) command='Enter';
           if(y>=350&&y<=404) command='Escape';
         }
       }
-      if(command==='Escape'){
+      if(command==='Backspace'){
+        if(top!=='hud') stack.popLayer();
+      }else if(command==='Menu'&&top==='monitor') open('pause');
+      else if(command==='Escape'||command==='Menu'){
         if(top==='hud'||top==='dialogue') open('pause');
         else stack.popLayer();
       }else if(command==='Enter'){
-        if(top==='hud') open('dialogue');
-        else if(top==='dialogue') stack.popLayer();
+        if(top==='hud'){
+          if(flat) open('monitor');
+          else if(person){
+            world.conversation=[world.player,person];
+            state.speaker=person.id;
+            state.line=person===GUIDE ? instruction : (state.lastJoke=nextJoke(state.lastJoke));
+            open('dialogue');
+          }
+        }
+        else if(top==='dialogue'){
+          const play=state.speaker==='guide';
+          stack.popLayer();
+          if(play){state.feedbackTime=0;open('monitor');}
+        }else if(top==='monitor') hitTarget(80,45);
         else if(top==='pause') open('settings');
         else {state.muted=!state.muted;if(state.muted)stopVoice();}
       }else return false;
@@ -313,7 +425,7 @@ function launch() {
     game = new OfficeGame({ name: 'Maverick Office', autoResumeOnFocus: true, viewport: { renderer:'external', width: 960, height: 640, dpr: 1, bgColor: 'transparent', showFocusIndicator: false } });
     game.mount(hud);
     if(host.querySelector('dialog[open]')){resume=true;game.pause();}
-    status.textContent = flat ? 'Tap the gold square to score. Enter opens dialogue and Escape pauses.' : 'Click the office to focus. Move the character under the gold marker with WASD or arrows; hold Shift to run, press Space to jump. Scroll to zoom and drag with the right mouse button to rotate.';
+    status.textContent = flat ? 'Tap the gold square or press A / Enter to play. B goes back. Menu pauses.' : 'Move the character under the gold marker. D-pad walks. Tilt the left stick farther to run. Right stick orbits the hero left/right and zooms in/out with up/down. Stand close, face a coworker and press A / Cross or Enter to talk. Find ! for the monitor game. B / Circle goes back. X / Square jumps. Menu pauses. Keyboard uses WASD or arrows, Shift and Space. Scroll to zoom and drag with the right mouse button to rotate.';
     for (const button of document.querySelectorAll('[data-direction]')) {
       const direction = button.dataset.direction;
       const release = () => held.delete(direction);
@@ -344,7 +456,7 @@ function launch() {
     });
     listen(hud,'pointermove', event => {
       if (!dragging) return;
-      camera.yaw -= (event.clientX - lastX) * .008;
+      adjustCamera((event.clientX - lastX) * .008, 0);
       camera.pitch = Math.max(.18, Math.min(1.35, camera.pitch + (event.clientY - lastY) * .008));
       lastX = event.clientX; lastY = event.clientY;
     });
@@ -352,14 +464,14 @@ function launch() {
     listen(hud,'wheel', event => {
       event.preventDefault();
       if(game.Scenes.HasModal)return;
-      camera.distance = Math.max(5, Math.min(27, camera.distance * Math.exp(event.deltaY * .001)));
+      adjustCamera(0, event.deltaY * .001);
     }, { passive: false });
     listen(document,'visibilitychange',()=>{
       if (!speech) return;
       if (document.hidden) speechEngine.pause();
       else if (game.Scenes.LayerIds.at(-1)==='dialogue') speechEngine.resume();
     });
-    if (testing) window.__officeTest = { world, game, viewport, camera, frame, state, phases, activated:performance.now() };
+    if (testing) window.__officeTest = { world, game, viewport, camera, frame, workerPoint, state, phases, activated:performance.now() };
   } catch (error) {
     cleanup();
     status.textContent = error.message;

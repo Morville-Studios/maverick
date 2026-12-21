@@ -171,16 +171,28 @@ export class KungFuGame extends Game {
     if (!this.assetsReady) {
       throw new Error('Call and await initialize() before mounting KungFu.');
     }
-    this.Input.bindAction('left', ['ArrowLeft', 'a', 'A']);
-    this.Input.bindAction('right', ['ArrowRight', 'd', 'D']);
-    this.Input.bindAction('up', ['ArrowUp', 'w', 'W']);
-    this.Input.bindAction('down', ['ArrowDown', 's', 'S']);
-    this.Input.bindAction('kick', ['z', 'Z', 'k', 'K']);
-    this.Input.bindAction('punch', ['x', 'X', 'j', 'J']);
-    this.Input.bindAction('start', ['Enter', ' ']);
+    this.Input.bindAction('left', ['ArrowLeft', 'a', 'A', { gamepadButton: 14 }]);
+    this.Input.bindAction('right', ['ArrowRight', 'd', 'D', { gamepadButton: 15 }]);
+    this.Input.bindAction('up', ['ArrowUp', 'w', 'W', { gamepadButton: 12 }]);
+    this.Input.bindAction('down', ['ArrowDown', 's', 'S', { gamepadButton: 13 }]);
+    this.Input.bindAction('kick', ['z', 'Z', 'k', 'K', { gamepadButton: 1 }]);
+    this.Input.bindAction('punch', ['x', 'X', 'j', 'J', { gamepadButton: 2 }]);
+    this.Input.bindAction('start', ['Enter', ' ', { gamepadButton: 9 }]);
+
+    this.Input.bindAction('confirm', [{ gamepadButton: 0 }]);
+    this.Input.bindAction('restart', [{ gamepadButton: 8 }]);
 
     registerProject(this);
     this.Scenes.switchTo('title', this);
+  }
+
+  resetSceneInput(): void {
+    // A held start button must not jump, pause or restart in the next scene.
+    const held = ['confirm', 'restart', 'start'].map(action => this.Input.isActionPressed(action));
+    this.Input.clearAll();
+    if (held[0]) this.Input.captureGamepadButton(0);
+    if (held[1]) this.Input.captureGamepadButton(8);
+    if (held[2]) this.Input.captureGamepadButton(9);
   }
 
   onDisengaged(): void {
@@ -188,7 +200,8 @@ export class KungFuGame extends Game {
   }
 
   async startNewRun(): Promise<void> {
-    await this.Sounds.unlock().catch(() => {});
+    // Gamepad input may leave browser audio locked until a key or pointer event.
+    void this.Sounds.unlock().catch(() => {});
     const level = this.run.level;
     this.run = { ...createInitialRunProgress(this.run.hiScore), level };
     this.run = { ...this.run, lives: this.run.lives - 1 };

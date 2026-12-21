@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>1. Quick Start — Maverick Game Engine™ Tutorial | Morville Studios</title>
-  <meta name="description" content="Learn how Maverick Game Engine™ works from scratch: the flipbook game loop, fixed-step timing, lifecycle hooks, and a live interactive canvas demo." />
+  <title>Install with npm and build your first game — Maverick Game Engine™ | Morville Studios</title>
+  <meta name="description" content="Install Maverick Game Engine™ 0.12.0 with npm, add it to an existing project or build a TypeScript timing game from two files. Play the live example." />
   <meta name="keywords" content="Maverick Game Engine, Morville Studios, TypeScript 2D game engine, 2.5D isometric engine, HTML5 Canvas game engine" />
   <meta name="author" content="Morville Studios" />
   <meta name="robots" content="index, follow" />
@@ -13,21 +13,21 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <meta property="og:type" content="article" />
   <meta property="og:site_name" content="Maverick Game Engine™" />
-  <meta property="og:title" content="1. Quick Start — Maverick Game Engine™ Tutorial | Morville Studios" />
-  <meta property="og:description" content="Learn how Maverick Game Engine™ works from scratch: the flipbook game loop, fixed-step timing, lifecycle hooks, and a live interactive canvas demo." />
+  <meta property="og:title" content="Install with npm and build your first game — Maverick Game Engine™ | Morville Studios" />
+  <meta property="og:description" content="Install Maverick Game Engine™ 0.12.0 with npm, add it to an existing project or build a TypeScript timing game from two files. Play the live example." />
   <meta property="og:url" content="https://maverick.morvillestudios.com/01-quick-start.html" />
   <meta property="og:image" content="https://maverick.morvillestudios.com/logo.png" />
   <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="1. Quick Start — Maverick Game Engine™ Tutorial | Morville Studios" />
-  <meta name="twitter:description" content="Learn how Maverick Game Engine™ works from scratch: the flipbook game loop, fixed-step timing, lifecycle hooks, and a live interactive canvas demo." />
+  <meta name="twitter:title" content="Install with npm and build your first game — Maverick Game Engine™ | Morville Studios" />
+  <meta name="twitter:description" content="Install Maverick Game Engine™ 0.12.0 with npm, add it to an existing project or build a TypeScript timing game from two files. Play the live example." />
   <meta name="twitter:image" content="https://maverick.morvillestudios.com/logo.png" />
   <link rel="stylesheet" href="./styles.css" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "TechArticle",
-    "headline": "1. Quick Start — Maverick Game Engine™ Tutorial | Morville Studios",
-    "description": "Learn how Maverick Game Engine™ works from scratch: the flipbook game loop, fixed-step timing, lifecycle hooks, and a live interactive canvas demo.",
+    "headline": "Install with npm and build your first game — Maverick Game Engine™ | Morville Studios",
+    "description": "Install Maverick Game Engine™ 0.12.0 with npm, add it to an existing project or build a TypeScript timing game from two files. Play the live example.",
     "url": "https://maverick.morvillestudios.com/01-quick-start.html",
     "author": {
       "@type": "Organization",
@@ -61,7 +61,7 @@
 
   <div class="layout">
     <aside class="sidebar">
-      <span class="version-pill">v0.11.0 Wiki</span>
+      <span class="version-pill">v0.12.0 Wiki</span>
       <div class="nav-group">
         <div class="nav-label">Beginner</div>
         <ul class="nav-list">
@@ -100,110 +100,127 @@
     <main class="content">
       <span class="badge beginner">Beginner • Lesson 1</span>
       <img class="brand-logo-l" src="./logo.png" alt="Maverick Game Engine™" />
-      <h1>Overview &amp; Quick Start</h1>
-      <p class="lead">
-        A web browser is built to display documents and buttons—not 60-frames-per-second video games.
-        Maverick gives you a blank digital painting board (an HTML5 <code>&lt;canvas&gt;</code>) and a heartbeat
-        (a game loop) so you can build 2D, isometric 2.5D and 3D games directly on the canvas without fighting raw browser quirks.
-      </p>
+      <h1>Install Maverick and build your first game</h1>
+      <p>Before coding, <a href="https://github.com/Morville-Studios/maverick/blob/master/docs/AI-GUIDE.md#first-step-for-every-task">check what Maverick already does</a>. For example, use its gravity and collisions for a jumping character. Your game decides how high to jump.</p>
+      <p>New projects from Maverick’s generator include <code>AGENTS.md</code>. If you installed the library in an existing project, merge the <a href="https://github.com/Morville-Studios/maverick/blob/master/packages/create-maverick/template/AGENTS.md">project instructions</a> into your assistant’s project rules. Installing the library alone leaves your project rules untouched.</p>
+      <p class="lead">In <strong>Hit the Zone</strong>, a blue bar moves across a gold target. Press Hit! while the centre of the bar is inside the target. Three hits in a row win. A miss resets your streak.</p>
+      <p>Follow along with Maverick 0.12.0. Use <a href="#existing">your existing project</a> or <a href="#new">start in an empty folder</a>.</p>
 
-      <div class="callout">
-        <strong>Think of it like a flipbook movie:</strong> A game is just a fast flipbook. By default, Maverick advances movement in steps of 1/60 second (<code>onUpdate</code>). A frame can include several steps before Maverick paints the result (<code>onDraw</code>).
-      </div>
-
-      <div class="card-grid">
-        <div class="card">
-          <h3>Without a Game Engine</h3>
-          <p>
-            If you move a player a fixed distance each time the screen refreshes, faster monitors make the character run faster. You also need to manage pauses, screen scaling and keyboard cleanup.
-          </p>
+      <div class="demo-box" id="play">
+        <div class="demo-header">
+          <div class="demo-title"><span class="demo-dot"></span> Hit the Zone</div>
+          <div class="demo-controls">
+            <button type="button" class="demo-btn" id="btn-pause">Pause</button>
+            <button type="button" class="demo-btn" id="btn-remount">Restart</button>
+          </div>
         </div>
-        <div class="card">
-          <h3>Why Maverick Built <code>Game</code></h3>
-          <p>
-            <code>Game</code> locks your game's math to a steady <strong>fixed-step clock</strong> (so gameplay speed is identical
-            on every monitor), automatically scales crisp pixels for high-DPI screens (<strong>DPR scaling</strong>),
-            caps lag spikes so characters don't teleport, and gives each run one owned scheduler so stopping or restarting cannot leave a second loop behind.
-          </p>
+        <div class="demo-canvas-wrap" id="game-root" style="height: 344px"></div>
+        <div class="demo-controls" style="margin-top: 1rem">
+          <button id="hit" type="button" class="demo-btn primary">Hit!</button>
+          <output id="result" class="demo-status">Get three hits in a row.</output>
         </div>
       </div>
 
-      <h2>1. Install</h2>
-      <p><a href="https://github.com/Morville-Studios/maverick/blob/master/docs/USAGE.md">Game and editor guide</a> · <a href="https://github.com/Morville-Studios/maverick/blob/master/docs/AI-GUIDE.md">AI integration guide</a></p>
-      <p>In an empty folder with Node 22.12 or later, run <code>npm init -y</code> and <code>npm install --save-dev vite typescript</code>.</p>
-      <p>After publication, install the exact engine version below. Before publication, use the <a href="https://github.com/Morville-Studios/maverick/blob/master/docs/engineering/npm-release.md">tested archive</a>.</p>
-      <pre><code>npm install --save-exact @morvillestudios/maverick@0.11.0</code></pre>
+      <h2 id="install">1. Install Maverick with npm</h2>
+      <p>Use <a href="https://nodejs.org/">Node.js</a> 22.12 or later. It includes npm, the tool that adds libraries to your project. You also need a browser with WebGL2 graphics. Maverick includes Three.js for 2D, isometric and 3D drawing.</p>
+      <h3 id="existing">Already have a project?</h3>
+      <p>Open a terminal in the folder containing <code>package.json</code>. Run this command to install the latest published version.</p>
+      <pre><code>npm install @morvillestudios/maverick</code></pre>
+      <p>Check the installed version with <code>npm ls @morvillestudios/maverick</code>. For a project that uses a browser build tool, keep your existing setup. Add the <code>main</code>, <code>button</code> and <code>output</code> elements from <a href="#files">step 2</a> to your page. Put the TypeScript in your existing browser entry file and start your app normally. If your app switches pages without reloading, call <code>game.unmount()</code> when leaving this view.</p>
+      <h3 id="new">Starting from scratch?</h3>
+      <p>Run these commands in the folder where you keep your projects. Vite starts a local website and turns TypeScript into JavaScript your browser can run.</p>
+      <pre><code>mkdir hit-the-zone
+cd hit-the-zone
+npm init -y
+npm install --save-dev vite@8.4.4 typescript@5.8.3
+npm install --save-exact @morvillestudios/maverick@0.12.0</code></pre>
+      <p>If npm cannot find 0.12.0 yet, use the <a href="https://github.com/Morville-Studios/maverick/blob/master/docs/USAGE.md#before-publication">local package instructions</a> for the last command.</p>
 
-      <p>One package supplies the Three.js renderer for 2D, isometric and 3D games. The browser needs WebGL2. For custom 2D drawing use <code>game.Viewport.Canvas2DContext</code>, which sends commands to Three.js. For a mixed scene, start the frame with <code>game.Viewport.draw3D(frame)</code> and then draw the interface on top. Maverick submits both layers together.</p>
+      <h2 id="files">2. Create the game</h2>
+      <p>Save this page as <code>index.html</code> beside <code>package.json</code>. Maverick adds a drawing surface called a canvas inside <code>game-root</code>. The button works with a mouse, touch or keyboard.</p>
+      <pre><code id="starter-html">&lt;!doctype html&gt;
+&lt;html lang="en"&gt;
+  &lt;head&gt;
+    &lt;meta charset="utf-8"&gt;
+    &lt;meta name="viewport" content="width=device-width, initial-scale=1"&gt;
+    &lt;title&gt;Hit the Zone&lt;/title&gt;
+  &lt;/head&gt;
+  &lt;body&gt;
+    &lt;main id="game-root" style="width: min(100%, 660px); height: 344px"&gt;&lt;/main&gt;
+    &lt;button id="hit" type="button"&gt;Hit!&lt;/button&gt;
+    &lt;output id="result"&gt;Get three hits in a row.&lt;/output&gt;
+    &lt;script type="module" src="./main.ts"&gt;&lt;/script&gt;
+  &lt;/body&gt;
+&lt;/html&gt;</code></pre>
+      <p>Create <code>main.ts</code> beside <code>index.html</code>. The first line imports the game engine. The last few lines connect it to the page.</p>
+      <pre><code id="starter-ts">import { Game } from '@morvillestudios/maverick'
 
-      <h2>2. Your First Game &amp; The 4 Lifecycle Hooks</h2>
-      <p>
-        To make a game, you create a class that extends <code>Game</code>. Maverick calls four special methods
-        (called <strong>lifecycle hooks</strong>) at the exact right moments—just like a theater stage manager:
-      </p>
-      <ul>
-        <li><code>onReady()</code> — <strong>Opening night:</strong> runs whenever <code>start()</code> begins or restarts a run. Load images and spawn your player here. If it throws during <code>mount()</code>, Maverick rolls back the canvas and listeners it attached.</li>
-        <li><code>onUpdate(timeDelta)</code> — <strong>Behind the scenes:</strong> runs every tick to move characters and check rules. <code>timeDelta</code> is the time passed in seconds (e.g. <code>0.0167</code>), so speed is measured in <em>pixels per second</em>, not frames.</li>
-        <li><code>onDraw(timeDelta, perf)</code> — <strong>On stage:</strong> wipes the old frame (<code>Viewport.clear()</code>) and paints the new one.</li>
-        <li><code>onDisengaged()</code> — <strong>Curtain call:</strong> runs during <code>terminate()</code> or <code>unmount()</code>. Termination remains authoritative even if lifecycle code tries to restart the game.</li>
-      </ul>
+class HitTheZone extends Game {
+  x = 0
+  score = 0
 
-      <p>Create <code>index.html</code> with this host and module.</p>
-      <pre><code>&lt;!doctype html&gt;
-&lt;main id="game-root" style="width:100%;height:360px"&gt;&lt;/main&gt;
-&lt;script type="module" src="./main.ts"&gt;&lt;/script&gt;</code></pre>
-      <p>Save the following as <code>main.ts</code> next to the HTML file. Run <code>npx vite</code> and open its local URL. Look for the greeting and frame rate.</p>
-      <pre><code>import { Game, type SystemPerformance } from '@morvillestudios/maverick';
+  onReady() { this.x = this.score = 0 }
+  onDisengaged() {}
 
-class HelloGame extends Game {
-  onReady(): void {
-    this.Logger.info('Game ready!');
+  onUpdate(seconds: number) {
+    this.x = (this.x + 120 * seconds) % 400
   }
 
-  onDisengaged(): void {
-    this.Logger.info('Cleaned up!');
+  onDraw() {
+    this.Viewport.clear()
+    this.Viewport.drawRect(20, 94, 400, 12, '#334155')
+    this.Viewport.drawRect(180, 70, 80, 60, '#fbbf24')
+    this.Viewport.drawRect(14 + this.x, 56, 12, 88, '#38bdf8')
   }
 
-  onUpdate(_timeDelta: number): void {
-    // Fixed-step simulation logic (in seconds)
-  }
-
-  onDraw(_timeDelta: number, perf: SystemPerformance): void {
-    this.Viewport.clear();
-    this.Viewport.drawText(
-      `Hello Maverick (${perf.fps} FPS)`,
-      { x: 24, y: 32 },
-      this.Fonts.get('default')
-    );
+  hit() {
+    if (this.IsPaused) return 'Resume to play'
+    const inside = this.x &gt;= 160 &amp;&amp; this.x &lt;= 240
+    this.score = inside ? this.score + 1 : 0
+    this.x = 0
+    if (this.score === 3) {
+      this.score = 0
+      return 'You win! Play again?'
+    }
+    return inside ? 'Hit! ' + this.score + ' of 3' : 'Miss! Try again'
   }
 }
 
-const root = document.getElementById('game-root');
-if (!root) throw new Error("Missing #game-root");
-const game = new HelloGame({
-  name: 'HelloWorld',
-  viewport: { width: 480, height: 320, fps: 60, bgColor: '#0f172a', showPerfStats: true },
-});
-game.mount(root);
-window.addEventListener('pagehide', () => game.unmount(), { once: true });</code></pre>
+const root = document.getElementById('game-root')
+const button = document.getElementById('hit')
+const result = document.getElementById('result')
+if (!root || !button || !result) throw new Error('Check the HTML IDs')
 
-      <div class="callout">
-        <strong>Lifecycle &amp; Cleanup:</strong> Call <code>game.pause()</code> to pause/unpause simulation. A pause inside an update stops the rest of that frame's catch-up work while keeping timers and tweens ready to resume. Call <code>game.terminate()</code> to end the run and clear its pending timers and tweens, or <code>game.unmount()</code> to also release DOM listeners and remove any auto-created canvas.
-      </div>
+const game = new HitTheZone({
+  name: 'Hit the Zone',
+  viewport: { width: 440, height: 200, bgColor: '#0f172a' }
+})
+game.mount(root, { shell: true })
+button.onclick = () =&gt; { result.textContent = game.hit() }
 
-      <div class="demo-box">
-        <div class="demo-header">
-          <div class="demo-title"><span class="demo-dot"></span> Live Proof of Concept — <code>HelloGame</code> Lifecycle</div>
-          <div class="demo-controls">
-            <button type="button" class="demo-btn primary" id="btn-pause">Pause</button>
-            <button type="button" class="demo-btn" id="btn-remount">Unmount &amp; Remount</button>
-          </div>
-        </div>
-        <div class="demo-canvas-wrap" id="game-root"></div>
-        <div class="demo-status" id="demo-log">Initializing Maverick Game...</div>
-      </div>
+window.addEventListener('pagehide', event =&gt; {
+  if (!event.persisted) {
+    button.onclick = null
+    game.unmount()
+  }
+})</code></pre>
 
-      <h2>3. Core Managers on <code>Game</code></h2>
+      <h2>3. Run and change the game</h2>
+      <pre><code>npx vite</code></pre>
+      <p>Open the local address printed in the terminal. Click or tap <strong>Hit!</strong>, or press Tab until the button has focus and press Space. The message changes after every attempt. If the page is blank, check that both filenames and all three HTML IDs match, and open the Vite address instead of double-clicking the file.</p>
+      <p>Change <code>120</code> to <code>180</code> in <code>onUpdate</code> and save. The blue bar now travels 180 pixels per second. To build the files for a website, run <code>npx vite build</code>. Vite puts them in <code>dist/</code>.</p>
+
+      <h2>4. How the game works</h2>
+      <p>Think of a flipbook. Moving the bar a fixed distance on every page would make it race ahead on a faster screen. Maverick updates the game at regular time intervals and draws the latest position when the screen is ready.</p>
+      <ul>
+        <li><code>onReady</code> resets position and score when the game starts.</li>
+        <li><code>onUpdate</code> moves the bar using elapsed seconds. The remainder operator <code>%</code> wraps it back to the left after 400 pixels.</li>
+        <li><code>onDraw</code> clears the previous picture and draws the track, target and bar. The track starts 20 pixels from the left, so the target at 180–260 corresponds to a game position of 160–240.</li>
+        <li><code>onDisengaged</code> is where you can release resources when the game stops. This small game has no extra resources to release.</li>
+      </ul>
+      <p>The live example adds Pause and Restart. Pause calls <code>game.pause()</code> to stop or resume movement. Restart calls <code>game.unmount()</code> and mounts the game again.</p>
+
+      <h2>5. Core Managers on <code>Game</code></h2>
       <table>
         <thead>
           <tr><th>Property</th><th>Responsibility</th></tr>
@@ -261,6 +278,7 @@ window.addEventListener('pagehide', () => game.unmount(), { once: true });</code
           <li><a href="./examples.html">All Interactive Examples</a></li>
           <li><a href="./examples/circus/index.html">Circus Charlie (5-Stage Arcade)</a></li>
           <li><a href="./examples/basic/index.html">Lantern Lake Fireworks</a></li>
+          <li><a href="./controller/">Sky Runner · Controller playground</a></li>
           <li><a href="./editor/index.html">Visual Scene &amp; TileMap Editor</a></li>
         </ul>
       </div>
@@ -275,98 +293,74 @@ window.addEventListener('pagehide', () => game.unmount(), { once: true });</code
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.11.0 • MIT License</span>
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.12.0 • MIT License</span>
       <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
     </div>
   </footer>
 
   <script type="module">
-    import { Game } from './maverick.esm.js';
+    import { Game } from './maverick.esm.js'
 
-    const root = document.getElementById('game-root');
-    const logEl = document.getElementById('demo-log');
-    const pauseBtn = document.getElementById('btn-pause');
-    const remountBtn = document.getElementById('btn-remount');
+    class HitTheZone extends Game {
+      x = 0
+      score = 0
 
-    const logs = [];
-    function pushLog(msg) {
-      logs.push(`[${new Date().toLocaleTimeString()}] ${msg}`);
-      if (logs.length > 5) logs.shift();
-      logEl.textContent = logs.join('\n');
-    }
+      onReady() { this.x = this.score = 0 }
+      onDisengaged() {}
 
-    class HelloGame extends Game {
-      constructor(cfg) {
-        super(cfg);
-        this.t = 0;
+      onUpdate(seconds) {
+        this.x = (this.x + 120 * seconds) % 400
       }
 
-      onReady() {
-        pushLog('onReady(): HelloGame mounted and running.');
+      onDraw() {
+        this.Viewport.clear()
+        this.Viewport.drawRect(20, 94, 400, 12, '#334155')
+        this.Viewport.drawRect(180, 70, 80, 60, '#fbbf24')
+        this.Viewport.drawRect(14 + this.x, 56, 12, 88, '#38bdf8')
       }
 
-      onDisengaged() {
-        pushLog('onDisengaged(): Loop stopped and resources released.');
-      }
-
-      onUpdate(timeDelta) {
-        this.t += timeDelta;
-      }
-
-      onDraw(_timeDelta, perf) {
-        this.Viewport.clear();
-        const ctx = this.Viewport.Canvas2DContext;
-        const cx = 280 + Math.cos(this.t * 2.2) * 140;
-        const cy = 175 + Math.sin(this.t * 3.1) * 55;
-
-        // Subtle grid
-        ctx.strokeStyle = 'rgba(56, 189, 248, 0.1)';
-        ctx.lineWidth = 1;
-        for (let x = 0; x <= 560; x += 40) {
-          ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 280); ctx.stroke();
+      hit() {
+        if (this.IsPaused) return 'Resume to play'
+        const inside = this.x >= 160 && this.x <= 240
+        this.score = inside ? this.score + 1 : 0
+        this.x = 0
+        if (this.score === 3) {
+          this.score = 0
+          return 'You win! Play again?'
         }
-        for (let y = 0; y <= 280; y += 40) {
-          ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(560, y); ctx.stroke();
-        }
-
-        // Moving orb driven by fixed-step onUpdate(timeDelta)
-        ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
-        ctx.beginPath(); ctx.arc(cx, cy, 24, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#38bdf8';
-        ctx.beginPath(); ctx.arc(cx, cy, 12, 0, Math.PI * 2); ctx.fill();
-
-        const font = { ...this.Fonts.get('default'), color: '#f8fafc', fontSize: 18 };
-        this.Viewport.drawText(`Hello Maverick (${perf.fps} FPS)`, { x: 24, y: 42 }, font);
-        const subFont = { ...this.Fonts.get('default'), color: '#94a3b8', fontSize: 13 };
-        this.Viewport.drawText(`Elapsed sim time: ${this.t.toFixed(2)}s`, { x: 24, y: 66 }, subFont);
+        return inside ? 'Hit! ' + this.score + ' of 3' : 'Miss! Try again'
       }
     }
 
-    function createAndMount() {
-      const g = new HelloGame({
-        name: 'HelloWorld',
-        viewport: { width: 560, height: 280, fps: 60, bgColor: '#0f172a', showPerfStats: true },
-      });
-      g.mount(root);
-      return g;
+    const root = document.getElementById('game-root')
+    const button = document.getElementById('hit')
+    const result = document.getElementById('result')
+    if (!root || !button || !result) throw new Error('Check the HTML IDs')
+
+    const game = new HitTheZone({
+      name: 'Hit the Zone',
+      viewport: { width: 440, height: 200, bgColor: '#0f172a' }
+    })
+    game.mount(root, { shell: true })
+    button.onclick = () => { result.textContent = game.hit() }
+
+    window.addEventListener('pagehide', event => {
+      if (!event.persisted) {
+        button.onclick = null
+        game.unmount()
+      }
+    })
+    const pause = document.getElementById('btn-pause')
+    pause.onclick = () => {
+      game.pause()
+      pause.textContent = game.IsPaused ? 'Resume' : 'Pause'
     }
-
-    let game = createAndMount();
-    let paused = false;
-
-    pauseBtn.addEventListener('click', () => {
-      game.pause();
-      paused = !paused;
-      pauseBtn.textContent = paused ? 'Resume' : 'Pause';
-      pushLog(paused ? 'game.pause(): Simulation paused.' : 'game.pause(): Simulation resumed.');
-    });
-
-    remountBtn.addEventListener('click', () => {
-      game.unmount();
-      paused = false;
-      pauseBtn.textContent = 'Pause';
-      game = createAndMount();
-    });
+    document.getElementById('btn-remount').onclick = () => {
+      game.unmount()
+      game.mount(root, { shell: true })
+      pause.textContent = 'Pause'
+      result.textContent = 'Get three hits in a row.'
+    }
   </script>
 </body>
 </html>

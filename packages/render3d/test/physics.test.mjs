@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readFileSync } from 'node:fs'
 import { validatePhysics } from '../../physics-contract/index.mjs'
-import { CharacterPhysics3D, SecondaryMesh3D, queryRigHits3D } from '../dist/physics.js'
+import { rigPlayback3D, CharacterPhysics3D, SecondaryMesh3D, queryRigHits3D } from '../dist/physics.js'
 
 const fixture=name=>JSON.parse(readFileSync(new URL('../../physics-contract/fixtures/'+name+'.json',import.meta.url)))
 const binding=fixture('rig.binding')
@@ -203,4 +203,22 @@ test('falling torso contacts a raised external platform without mutating its geo
   assert.deepEqual(platform,initial)
   assert.throws(()=>actor.step(p,undefined,[{...platform,geometry:{kind:'sphere',radius:-1}}]),/collider/)
   assert.equal(actor.frame.tick,100)
+})
+
+test('seek restores velocity at the nearest saved tick and rebuilds evicted history',()=>{
+  const calls=[]
+  const track=rigPlayback3D(snapshot('cinematic'),tick=>{
+    calls.push(tick)
+    return {pose:pose(1+Math.sin(tick/4)*.1),wind:[.15,0,0]}
+  },{interval:4,capacity:2})
+  const first=track.seek(3),last=track.seek(13)
+  assert.equal(track.checkpoints,2)
+  assert.deepEqual(track.seek(3),first)
+  calls.length=0
+  assert.deepEqual(track.seek(13),last)
+  assert.deepEqual(calls,[12,13])
+  assert.throws(()=>track.seek(14,AbortSignal.abort()))
+  assert.deepEqual(track.seek(13),last)
+  track.dispose()
+  assert.throws(()=>track.seek(0))
 })

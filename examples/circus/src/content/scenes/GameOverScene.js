@@ -52,7 +52,7 @@ export class GameOverScene extends Scene {
   onEnter(game) {
     if (game) this.game = game;
     this.game.Sounds.stopMusic();
-    this.game.Input.clearAll();
+    this.game.resetControls();
     const won = Boolean(this.game.store.get('runWon', false)) && this.game.areAllStagesCompleted();
     const finalScore = Math.floor(this.game.store.get('score', 0));
     this.enteringName = this.game.qualifiesTop10(finalScore);
@@ -67,7 +67,7 @@ export class GameOverScene extends Scene {
     }
 
     if (this.enteringName) {
-      this.game.onStatus?.('NEW TOP 10 SCORE! Type up to 10 characters and press Enter.');
+      this.game.onStatus?.('NEW TOP 10 SCORE! Type up to 10 characters and press Enter, or press A / Cross to save.');
       this.game.UI.add(this.nameInput);
       this.game.UI.setFocus(this.nameInput);
     } else {
@@ -82,6 +82,7 @@ export class GameOverScene extends Scene {
 
   onUpdate(_g, dt) {
     if (this.returning) return;
+    if (this.game.Input.isActionJustPressed('confirm') || this.game.Input.isActionJustPressed('menu')) return this.leave();
     if (this.enteringName) return;
     this.timer -= dt;
     if (this.timer <= 0 || this.game.Input.isActionJustPressed('jump')) this.leave();

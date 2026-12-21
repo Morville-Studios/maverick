@@ -2,6 +2,7 @@
 interface Document {
   asset: { version: string }
   extensionsRequired?: string[]
+  extensionsUsed?: string[]
   buffers: { uri?: string, byteLength: number }[]
   bufferViews: { buffer: number, byteLength: number, byteOffset?: number, byteStride?: number }[]
   accessors: { bufferView: number, type: string, componentType: number, count: number,
@@ -29,7 +30,7 @@ function ref<T>(items: T[] | undefined, index: number, label: string): T {
   return items[index]
 }
 
-export function preflight(bytes: ArrayBuffer) {
+export function readGLBContainer(bytes: ArrayBuffer) {
   const data = new DataView(bytes)
   const u32 = (i: number) => data.getUint32(i, true)
   check(bytes.byteLength >= 32 && u32(0) === 0x46546c67 && u32(4) === 2, 'header')
@@ -40,6 +41,11 @@ export function preflight(bytes: ArrayBuffer) {
     bytes.byteLength % 4 === 0, 'binary chunk')
   const doc: Document = JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(new Uint8Array(bytes,20,bin-28)))
   check(doc?.asset?.version === '2.0', 'asset version')
+  return {doc,bin,data}
+}
+
+export function preflight(bytes: ArrayBuffer) {
+  const {doc,bin,data}=readGLBContainer(bytes)
   check(!doc.extensionsRequired?.length, 'required extensions ' + doc.extensionsRequired)
   check(doc.buffers?.length === 1 && doc.buffers[0].uri === undefined, 'external buffer')
   const size = doc.buffers[0].byteLength

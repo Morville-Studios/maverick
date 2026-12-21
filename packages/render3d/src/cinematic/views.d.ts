@@ -40,7 +40,7 @@ export function createCameraBank(view:Viewport,renderer:unknown,beforeDraw?:(sce
  render(data:Frame3D,panels:readonly Panel[],options?:Options):ReturnType<Viewport['render']>
  reference(data:Frame3D,panels:readonly Panel[],options?:Options):Map<string,unknown>
  capture(data:Frame3D,panels:readonly Panel[],pass?:Pass,options?:Options):Pixels & {pass:Pass;labels?:Record<number,string>}
- expose(params:{frame:number;rate:number;start?:number;end?:number;count?:number;seed?:number;angle?:number},
+ expose(params:{frame:number;rate:import('./capture.js').FrameRate;start?:number;end?:number;count?:number;seed?:number;angle?:number},
    sample:(time:number)=>ExposureSample|Promise<ExposureSample>):Promise<Pixels>
  dispose():void
 }

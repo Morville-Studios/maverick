@@ -1,5 +1,6 @@
 import { GOAL_X, GRAVITY, W } from '../systems/constants.js';
-import { BaseStageScene } from '../systems/BaseStageScene.js';
+import { KinematicBody } from '../../../maverick.esm.js';
+import { BaseStageScene, StageCollider } from '../systems/BaseStageScene.js';
 import stageLayout from './stage2.scene.json' with { type: 'json' };
 
 const MONKEY_SPAWN = stageLayout.elements.find((item) => item.state.kind === 'monkey-spawn');
@@ -16,6 +17,8 @@ export class Stage2TightropeScene extends BaseStageScene {
       groundY: 132,
       playerH: 24,
     });
+    this.monkey = new StageCollider(this.Logger, 'monkey', 0, 24, 22);
+    this.monkeyBody = new KinematicBody({ gravityY: GRAVITY * 0.75 });
   }
 
   setupAnimations(anim) {
@@ -74,11 +77,12 @@ export class Stage2TightropeScene extends BaseStageScene {
     if (o.kind !== 'monkey') return;
     if (o.variant === 'pink') {
       o.jumpCd -= dt;
-      o.vy += GRAVITY * 0.75 * dt;
-      o.y += o.vy * dt;
-      if (o.y >= this.groundY - 22) {
-        o.y = this.groundY - 22;
-        o.vy = 0;
+      // Pooled obstacles already move horizontally in BaseStageScene.
+      this.monkey.Config.pos = o;
+      this.monkeyBody.vy = o.vy;
+      const contact = this.monkeyBody.step(this.monkey, this.floor, dt, this.physics);
+      o.vy = this.monkeyBody.vy;
+      if (contact.onFloor) {
         let blueAhead = false;
         this.obsPool.forEachActive((other) => {
           if (other !== o && other.kind === 'monkey' && other.variant === 'blue' && other.x < o.x && o.x - other.x < 34) {

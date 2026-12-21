@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createOffice, updateOffice, isWalkable, DESKS } from './simulation.mjs';
+import { createOffice, GUIDE, conversationHeading, nearbyWorker, nextJoke, officeRoster, updateOffice, isWalkable, DESKS } from './simulation.mjs';
 
 test('player moves with normalized input and respects furniture and room bounds', () => {
   const world = createOffice(), start = { ...world.player };
@@ -59,4 +59,85 @@ test('colleagues navigate around the office and keep reaching changing destinati
     }
   }
   assert.ok(arrivals.every(count=>count>=3),JSON.stringify(arrivals));
+});
+
+test('stick crosses walking speed smoothly and digital movement takes priority', () => {
+  const travel = (magnitude, extra={}) => {
+    const world = createOffice(), x = world.player.x, z = world.player.z;
+    updateOffice(world, .05, { stick:{x:magnitude,y:0,magnitude}, ...extra });
+    return [world.player.x-x,world.player.z-z];
+  };
+  for (const strength of [0,.25,.53,.54,.75,1])
+    assert.ok(Math.abs(travel(strength)[0] - .2*strength)<1e-8);
+  assert.ok(Math.abs(travel(1,{cameraYaw:Math.PI/2})[1] + .2)<1e-8);
+  assert.ok(Math.abs(travel(1,{left:true})[0] + .1075)<1e-8);
+});
+
+test('quest giver stays put and only nearby workers can be addressed',()=>{
+  const world=createOffice();
+  world.people=[];
+  assert.equal(nearbyWorker(world),undefined);
+  Object.assign(world.player,{x:GUIDE.x,z:GUIDE.z+1});
+  for(let i=0;i<60;i++)updateOffice(world,1/60,{up:true});
+  assert.equal(nearbyWorker(world),GUIDE);
+  assert.ok(world.player.z>=GUIDE.z+.49);
+  assert.equal(isWalkable(GUIDE.x,GUIDE.z),false);
+});
+
+test('different shifts have distinct clothing, names and nonrepeating punchlines',()=>{
+  const early=officeRoster(()=>0), late=officeRoster(()=>.99);
+  assert.notDeepEqual(early,late);
+  for(const shift of [early,late]){
+    const staff=Object.values(shift);
+    assert.equal(new Set(staff.map(p=>p.name)).size,5);
+    assert.equal(new Set(staff.map(p=>p.colors.top)).size,5);
+    assert.equal(new Set(staff.map(p=>p.colors.swimwear)).size,5);
+  }
+  const first=nextJoke('',()=>0);
+  assert.notEqual(nextJoke(first,()=>0),first);
+});
+
+test('Talk requires a close, forward, unobstructed worker for all input methods',()=>{
+  const world=createOffice();
+  const target={x:0,z:1,heading:0};
+  Object.assign(world.player,{x:0,z:0,heading:0});
+  world.people=[target];
+  assert.equal(nearbyWorker(world),target);
+  for(const heading of [Math.PI,Math.PI/2,-Math.PI/2]){
+    world.player.heading=heading;
+    assert.equal(nearbyWorker(world),undefined);
+    assert.equal(nearbyWorker(world,p=>p===target),undefined);
+  }
+  world.player.heading=0;
+  target.z=1.51;
+  assert.equal(nearbyWorker(world),undefined);
+  target.z=1.5;
+  const closer={x:0,z:.65};
+  world.people.push(closer);
+  assert.equal(nearbyWorker(world),closer);
+  assert.equal(nearbyWorker(world,p=>p===target),undefined);
+  world.people=[target];
+  Object.assign(world.player,{x:2.6,z:-2.34});
+  Object.assign(target,{x:2.6,z:-.86});
+  assert.equal(nearbyWorker(world),undefined,'cannot talk through a desk');
+});
+
+test('coworkers pause face to face during a chat, then resume their routes',()=>{
+  const world=createOffice();
+  const [a,b]=world.people;
+  world.people=[a,b];
+  for(const [p,x] of [[a,-.5],[b,.5]]){
+    p.x=p.body.state.x=x;
+    p.z=p.body.state.z=0;
+  }
+  world.nextChat=0;
+  updateOffice(world,1/60,{});
+  assert.equal(conversationHeading(world,a),Math.PI/2);
+  assert.equal(conversationHeading(world,b),-Math.PI/2);
+  assert.equal(a.x,-.5);
+  assert.equal(b.x,.5);
+  for(let i=0;i<150;i++) updateOffice(world,1/60,{});
+  assert.equal(world.conversation,null);
+  assert.equal(conversationHeading(world,a),a.heading);
+  assert.ok(a.distance>0 && b.distance>0);
 });

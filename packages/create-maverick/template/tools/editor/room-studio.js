@@ -75,6 +75,19 @@ function field(label,value,change,options){
   })
   l.append(el);$('fields').append(l)
 }
+const deckOf=t=>t.deck??(t.bridge?1:0)
+$('deck').onchange=()=>{
+  if($('brush').value==='Bridge')$('brush').value='Steps'
+  $('elevation').value=Number($('deck').value)*21/10||.3
+  landscape()
+}
+$('brush').onchange=()=>{
+  if($('brush').value==='Bridge'){
+    $('deck').value='1'
+    if(!($('elevation').valueAsNumber>=2))$('elevation').value='2.1'
+    landscape()
+  }
+}
 function landscape(){
   const grid=$('terrain'),[a,b,c,d]=room.bounds
   grid.replaceChildren()
@@ -84,24 +97,50 @@ function landscape(){
   const width=Math.floor(c-.5)-left+1
   if(width<=0)return
   grid.style.gridTemplateColumns='repeat('+width+',1fr)'
-  const tiles=new Map((room.landscape??[]).map(tile=>[tile.x+','+tile.z,tile]))
+  const deck=Number($('deck').value)
+  const tiles=new Map()
+  for(const tile of room.landscape??[]){
+    const key=tile.x+','+tile.z
+    if(!tiles.has(key))tiles.set(key,[])
+    tiles.get(key).push(tile)
+  }
   for(let z=top;z<=d-.5;z++)for(let x=left;x<=c-.5;x++){
-    const tile=tiles.get(x+','+z)
-    const cell=button(grid,tile?.bridge?'B':tile?.riseX?'→':tile?.riseZ?'↓':tile?.y??'·',()=>edit(r=>{
+    const column=tiles.get(x+','+z)??[]
+    const tile=column.find(t=>deckOf(t)===deck)
+    const label=tile?.bridge?'B':tile?.riseX?(tile.riseX>0?'→':'←'):
+      tile?.riseZ?(tile.riseZ>0?'↓':'↑'):tile?.y??(column.length?'○':'·')
+    const cell=button(grid,label,()=>edit(r=>{
       const brush=$('brush').value
-      r.landscape=(r.landscape??[]).filter(t=>t.x!==x||t.z!==z)
-      if(brush!=='Erase')r.landscape.push({x,z,y:$('elevation').valueAsNumber,
+      r.landscape=(r.landscape??[]).filter(t=>t.x!==x||t.z!==z||deckOf(t)!==deck)
+      if(brush!=='Erase')r.landscape.push({x,z,y:$('elevation').valueAsNumber,deck,
         color:parseInt($('ground').value.slice(1),16),bridge:brush==='Bridge',
-        riseX:brush==='Ramp east' ? .4 : 0,riseZ:brush==='Ramp south' ? .4 : 0})
+        riseX:brush==='Ramp east' ? .4 : brush==='Ramp west' ? -.4 : 0,
+        riseZ:brush==='Ramp south' ? .4 : brush==='Ramp north' ? -.4 : 0})
     }))
-    cell.title='X '+x+', Z '+z+' · '+(tile?.y??0)+' m'
+    cell.title='X '+x+', Z '+z+' · Editing deck '+deck+
+      column.map(t=>' · Deck '+deckOf(t)+' at '+t.y+' m').join('')
     cell.setAttribute('aria-label',cell.title)
     if(tile)cell.style.background='#276257'
   }
 }
+function staircase(){
+  return Array.from({length:8},(_,i)=>({x:i-3,z:3,y:Math.min(i+1,7)*3/10,bridge:i===7}))
+}
 $('stairs').onclick=()=>edit(r=>{
-  const stairs=Array.from({length:8},(_,i)=>({x:i-3,z:3,y:Math.min(i+1,7)*3/10,bridge:i===7}))
-  r.landscape=[...(r.landscape??[]).filter(t=>t.z!==3||t.x< -3||t.x>4),...stairs]
+  $('deck').value='1'
+  $('elevation').value='2.1'
+  r.landscape=[...(r.landscape??[]).filter(t=>t.z!==3||t.x< -3||t.x>4),...staircase()]
+})
+$('crossing').onclick=()=>edit(r=>{
+  const gold=0xe6ac51
+  const walk=staircase()
+  for(let i=1;i<=7;i++)walk.push({x:4,z:3-i,y:(7+i)*3/10,deck:1,color:0x509fc4})
+  for(let z=-4;z<=3;z++)walk.push({x:3,z,y:4.5,deck:2,color:gold})
+  walk.push({x:4,z:3,y:4.5,deck:2,color:gold})
+  $('deck').value='2'
+  $('elevation').value='4.5'
+  if($('brush').value==='Bridge')$('brush').value='Steps'
+  r.landscape=[...(r.landscape??[]).filter(t=>!walk.some(p=>p.x===t.x&&p.z===t.z)),...walk]
 })
 $('clear-land').onclick=()=>edit(r=>delete r.landscape)
 function inspect(){

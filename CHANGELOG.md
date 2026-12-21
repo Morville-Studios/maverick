@@ -1,6 +1,16 @@
 # Changelog
 
-## 0.11.0 (unreleased)
+## 0.12.0 (unreleased)
+
+- Author and navigate stacked surfaces in Room Studio. Inspect saved statements in local Play.
+- Navigate Market by keyboard and announce changing HUD labels.
+- Stream compatible character variations, play facial and contact tracks, and seek physics from cached simulation points.
+- Compare GLB variants, pack texture tiles, measure frame costs and inspect crowd detail.
+- Record camera passes at rational frame rates with aligned audio and motion references across cuts.
+
+See [usage and migration](docs/MAVERICK-012.md) and [external testing](docs/EXTERNAL-TESTING.md).
+
+## 0.11.0
 
 - Unified 2D, isometric and 3D drawing through Three.js. Browser games require WebGL2. Legacy drawing options use adapters.
 - Consolidated rendering, cinematic cameras, production tools and XR into @morvillestudios/maverick. Follow the [migration checklist](docs/USAGE.md#migration).

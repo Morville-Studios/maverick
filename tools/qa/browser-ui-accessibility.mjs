@@ -18,7 +18,7 @@ await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const browserRoot = path.join(process.env.USERPROFILE, 'AppData/Local/ms-playwright');
 const version = fs.readdirSync(browserRoot).filter(name => name.startsWith('chromium_headless_shell-')).sort().at(-1);
 const binary = process.env.MAVERICK_CHROMIUM_PATH ?? path.join(browserRoot, version, 'chrome-headless-shell-win64/chrome-headless-shell.exe');
-const browser = spawn(binary, ['--headless=new', '--no-sandbox', '--disable-gpu', '--no-proxy-server', '--remote-debugging-port=9233', `--user-data-dir=${path.join(repo, '.artifacts', `accessible-ui-${process.pid}`)}`, 'about:blank'], { windowsHide: true, stdio: 'ignore' });
+const browser = spawn(binary, ['--headless=new', '--disable-background-networking', '--no-proxy-server', '--remote-debugging-port=9233', `--user-data-dir=${path.join(repo, '.artifacts', `accessible-ui-${process.pid}`)}`, 'about:blank'], { windowsHide: true, stdio: 'ignore' });
 let targets;
 for (let i = 0; i < 100; i++) { try { targets = await (await fetch('http://127.0.0.1:9233/json')).json(); break; } catch { await new Promise(resolve => setTimeout(resolve, 100)); } }
 if (!targets) throw new Error('Chromium did not start.');
@@ -75,6 +75,12 @@ try {
       localStorage.setItem('maverick-management:save:5','{bad');
       button('Load'); button('Slot 5'); await wait(100); const invalid=host.textContent;
       button('Close');
+      button('Travel'); await wait(120);
+      button('Walk to store');
+      for(let i=0;i<100 && !host.textContent.includes('At store');i++) await wait(30);
+      if (!host.querySelector('[role=status][data-maverick-node=objective]')?.textContent.includes('At store')) throw Error('Store arrival was not announced');
+      button('Collect'); await wait(120);
+      if (!host.querySelector('[role=status][data-maverick-node=supplies]')?.textContent.includes('Supplies: 1')) throw Error('Collection was not announced');
       return {delivered,nested,unchanged,restored,invalid,empty,blocked,farm,touchPosition,inventory,market,loadedFarm,restoredDay,loaded,saves};
     })()`);
     assert.match(result.empty, /Slot 5 is empty/); assert.match(result.blocked, /Farm.*\(2,2\)/); assert.match(result.farm, /Farm.*Supplies: 1.*\(3,2\)/); assert.match(result.touchPosition, /Farm.*\(2,2\)/); assert.match(result.inventory, /Supplies: 1/);
@@ -160,6 +166,18 @@ try {
       {accessibilityHost:host,commands:{emit:()=>commands++}});
     const button=(id,props={})=>({id,type:'button',text:id,command:'emit',bounds,...props});
     const tab=(shiftKey=false)=>document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'Tab',shiftKey,bubbles:true,cancelable:true}));
+    const conversation=mount('conversation',[button('after',{focusOrder:2}),
+      {id:'line',type:'dialog',text:'Hey',choices:[{label:'Yes',command:'emit'}],bounds,focusOrder:1}]);
+    if(document.activeElement.textContent!=='Continue') throw Error('Dialog ignored focus order');
+    conversation.update(10);
+    const firstChoice=document.activeElement;
+    if(firstChoice.textContent!=='Yes') throw Error('Dialog lost focus after reveal');
+    conversation.nodes.get('line').show('Next','',[{label:'One'},{label:'Two'}]);
+    conversation.update(10); tab();
+    if(document.activeElement.textContent!=='Two') throw Error('Dynamic choice order');
+    tab();
+    if(document.activeElement.textContent!=='after') throw Error('Focus did not leave dialog choices');
+    conversation.dispose();
     const parent=mount('menu',[button('disabled',{focusOrder:0,enabled:false}),button('last'),button('first',{focusOrder:1})]);
     const initial=document.activeElement, order=[initial.textContent];
     tab(true); order.push(document.activeElement.textContent);

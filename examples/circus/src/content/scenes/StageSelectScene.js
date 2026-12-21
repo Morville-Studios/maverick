@@ -128,14 +128,31 @@ export class StageSelectScene extends Scene {
     if (game) this.game = game;
     this.entering = false;
     this.game.Sounds.stopMusic();
-    this.game.Input.clearAll();
+    this.game.resetControls();
+    this.stickDirection = 0;
     this.selectedIndex = 0;
     for (const btn of this.stageButtons) {
       this.game.UI.add(btn);
     }
     this.refreshButtons();
     const remaining = STAGE_ITEMS.filter((item) => !this.game.isStageCompleted(item.num)).length;
-    this.game.onStatus?.(`Select a stage (${remaining} of 5 remaining) — arrows/click + Enter/Space.`);
+    this.game.onStatus?.(`Select a stage (${remaining} of 5 remaining) — D-pad or stick, A / Cross to play. Keyboard arrows + Enter or click.`);
+  }
+
+  onUpdate() {
+    if (this.entering) return;
+    const input = this.game.Input;
+    const x = input.getGamepadAxis(0, 0, 0.5);
+    const y = input.getGamepadAxis(1, 0, 0.5);
+    const direction = Math.sign(Math.abs(y) >= Math.abs(x) ? y : x);
+    const step = direction !== this.stickDirection ? direction : 0;
+    this.stickDirection = direction;
+    if (input.isActionJustPressed('previous')) this.moveFocus(-1);
+    else if (input.isActionJustPressed('next')) this.moveFocus(1);
+    else if (step) this.moveFocus(step);
+    if (input.isActionJustPressed('confirm') || input.isActionJustPressed('menu')) {
+      void this.chooseStage(STAGE_ITEMS[this.selectedIndex].num);
+    }
   }
 
   onExit() {
@@ -175,6 +192,7 @@ export class StageSelectScene extends Scene {
     ctx.font = '8px monospace';
     ctx.fillStyle = '#cbd5e1';
     ctx.fillText('ARROWS / CLICK TO CHOOSE · ENTER / SPACE TO PLAY', W / 2, 222);
+    ctx.fillText('D-PAD UP/DOWN OR STICK + A / CROSS', W / 2, 231);
     ctx.restore();
   }
 }

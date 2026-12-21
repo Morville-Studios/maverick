@@ -4,6 +4,14 @@
 
 This is the current cross-product delivery plan for Maverick. It replaces the old version-based modernization backlog, retained as [historical context](ROADMAP-modernization-history.md). The historical document is not a work queue or evidence of current status. Detailed contracts and task records remain authoritative for their own acceptance criteria; this roadmap coordinates their order and dependencies.
 
+## 0.12.0 repository work
+
+**Required before sign-off.** The [0.12.0 verification record](RELEASE-012-QA.md) tracks editor and debugging workflows, accessibility across browsers, physical mobile, controller and VR use, and production performance and assets. These are release requirements even when the test needs hardware.
+
+[Usage and migration](MAVERICK-012.md) · [Local evidence](engineering/tasks/MAV-137.md) · [External testing](EXTERNAL-TESTING.md)
+
+The code now includes stacked room surfaces and routing, Play statement inspection, keyboard access to Market, status announcements, prefitted character streaming, expression and contact tracks, cached physics replay, asset comparisons, atlas packing, viewport profiling, crowd detail overlays and camera capture at fractional rates. The sections below describe product goals and acceptance conditions. Host approvals, hardware results and platform testing stay open until verified independently. WebGL2 remains the renderer. No compressed asset decoder or WebGPU backend was selected.
+
 ## Game and scene loading
 
 [MAV-117](engineering/tasks/MAV-117.md) implements a [five-second launch splash and asset readiness lifecycle](SPEC-LOADING.md) for games and scenes. [ADR-0034](adr/0034-loading.md) was approved. [Tutorial 19](tutorial/19-loading.html) runs the local SDK. The loading API shipped with 0.9.0.

@@ -1,7 +1,7 @@
 import {mountGameShell} from '@morvillestudios/maverick'
 import {createViewport} from '@morvillestudios/maverick/render3d'
-import {createCameraBank,frameSeconds,parseCube,scopes,captureRange,captureSequence} from '@morvillestudios/maverick/cinematic'
-import {ParticleEmitter3D} from '@morvillestudios/maverick/production'
+import {createCameraBank,frameSeconds,parseCube,scopes,captureRange,captureTake} from '@morvillestudios/maverick/cinematic'
+import {ParticleEmitter3D,FrameProfiler3D,facialTrack3D} from '@morvillestudios/maverick/production'
 import {skyline,rooftop} from './sunset.js'
 const $=id=>document.getElementById(id)
 const canvas=document.querySelector('canvas')
@@ -34,6 +34,7 @@ const shell=mountGameShell($('display'),{
 shell.surface.append(canvas)
 function layout(){viewport.resize(1200,600,shell.settings.renderScale)}
 const viewport=createViewport(canvas,{studio:true})
+const profiler=new FrameProfiler3D(viewport)
 const sky=skyline()
 const blossoms=new ParticleEmitter3D({preset:'petals',seed:51,count:52,position:[0,3.5,-1.15],
   radius:2.32,height:3.6,lifetime:7.2,wind:[.22,0,0],size:.102})
@@ -78,18 +79,18 @@ for(let j=0;j<4;j++){
       [0x8c3531,0xc89557,0x315c65,0x927651,0x465071][(i+j*2)%5]))
   }
 }
-let gradeLut,sample,count=0,playing=false,start=0,request
+let listenerReaction,gradeLut,sample,count=0,playing=false,start=0,request
 function performanceAt(frame,seconds=frameSeconds(frame,rate)){
   count++
   return {nodes:outside()?[...terrace,...blossoms.nodes('petal',seconds)]:nodes,ambient:outside()?2:1.6,background:0x475969,sun:{position:[3,6,4],intensity:2.75,shadows:shell.settings.shadows},
     camera:{...cameras.wide,kind:'perspective'},actors:[
       {id:'speaker',asset:'rowan',colors:{top:0xa13f27,Hood:0xa13f27},position:[-.76-Math.max(0,2-seconds)*.9,0,0],rotation:[0,1,0],
         motion:{clip:seconds<2?'walk':'idle',seconds}},
-      {id:'listener',asset:'amara',position:[.76,0,0],rotation:[0,-1,0],motion:{clip:'idle',seconds:seconds+.43}}
+      listenerReaction({id:'listener',asset:'amara',position:[.76,0,0],rotation:[0,-1,0],motion:{clip:'idle',seconds:seconds+.43}},seconds*24)
     ]}
 }
 function present(index,choice=$('shot').value,reverse=false,cel=$('cel').checked){
-  if(sample?.index!==index) sample={index,frame:performanceAt(index)}
+  if(sample?.index!==index) sample={index,frame:profiler.time('animation',()=>performanceAt(index))}
   const shot=choice==='auto'?(index<48?'wide':index<90?'close':'reaction'):choice
   const views=(shot==='split'?['wide','close','reaction']:[shot]).map((id,i)=>({
     ...cameras[id],id,look:shell.settings.shading==='original'?(outside()&&id==='wide'?'anime':cel&&id==='reaction'?'cel':'realistic'):shell.settings.shading,
@@ -113,9 +114,10 @@ function present(index,choice=$('shot').value,reverse=false,cel=$('cel').checked
     panel.lut=gradeLut
   }
   if(reverse)views.reverse()
-  const started=performance.now()
-  const result=bank.render(sample.frame,views)
-  $('timing').textContent=views.length+' view'+(views.length===1?'':'s')+' · '+result.draws+' draws · '+(performance.now()-started).toFixed(1)+' ms CPU'
+  const result=profiler.measure(sample.index,()=>bank.render(sample.frame,views),index)
+  const report=profiler.report(),last=report.samples.at(-1)
+  const gpu=report.samples.findLast(s=>s.gpuMs!==null)
+  $('timing').textContent=views.length+' view'+(views.length===1?'':'s')+' · '+last.draws+' draws · '+last.submitMs.toFixed(1)+' ms CPU · p95 '+report.p95Ms.toFixed(1)+' ms · '+(gpu?gpu.gpuMs.toFixed(1)+' ms GPU':'GPU n/a')
   if(!result.draws)throw Error('Camera draw failed')
   $('status').textContent='Frame '+index+' / 144 · '+shot
   $('frame').value=index
@@ -163,12 +165,11 @@ function setupTest(){
       const selected=auto?['wide','close','reaction'].map(id=>present(current,id).views):[views]
       viewport.resize(width,height,1)
       results.textContent='Rendering…'
-      await captureSequence({start:next,end,rate:24,width,height,signal:controller.signal,yieldEvery:1,
+      await captureTake({bank,start:next,end,rate,width,height,signal:controller.signal,yieldEvery:1,
         sample(index){
           const frame=index%144
-          return {data:performanceAt(frame),panels:selected[!auto||frame<48?0:frame<90?1:2]}
+          return {frame:performanceAt(frame),views:selected[!auto||frame<48?0:frame<90?1:2]}
         },
-        render:({data,panels})=>bank.capture(data,panels),
         write({images}){
           if(!images.beauty.rgba.some(Boolean))throw Error('Empty frame')
         },
@@ -194,7 +195,11 @@ async function init(){
   layout()
   for(const id of ['rowan','amara']){
     const response=await fetch('./'+id+'.glb')
-    await viewport.loadGLB(id,await response.arrayBuffer())
+    const info=await viewport.loadGLB(id,await response.arrayBuffer())
+    if(id==='amara')listenerReaction=facialTrack3D(info,[{
+      name:'answer',joints:{head:[.26,-.09,.06]},
+      keys:[{frame:86,weight:0},{frame:96,weight:1},{frame:104,weight:-.25},{frame:114,weight:0}]
+    }])
   }
   $('lut').onchange=async e=>{
     const file=e.target.files[0]

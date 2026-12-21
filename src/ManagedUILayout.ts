@@ -57,6 +57,8 @@ export interface ManagedUIBindings {
   resolveText?: (key: string) => string;
   /** Optional browser host for native accessible controls. */
   accessibilityHost?: HTMLElement;
+  /** Label IDs to announce politely when their text changes. Other IDs are ignored. */
+  liveLabels?: readonly string[];
 }
 
 const idPattern = /^[a-z][a-z0-9-]*$/;
@@ -255,7 +257,7 @@ export function mountManagedUI(game: Game, source: unknown, bindings: ManagedUIB
   }
   const closeModal = layout.modal ? game.UI.pushModal(added.map(id => game.UI.get(id))) : undefined;
   let accessibility: ReturnType<typeof mountManagedUIAccessibility> | undefined;
-  try { if (bindings.accessibilityHost) accessibility = mountManagedUIAccessibility(game, layout, { nodes }, bindings.accessibilityHost); }
+  try { if (bindings.accessibilityHost) accessibility = mountManagedUIAccessibility(game, layout, { nodes }, bindings.accessibilityHost, bindings.liveLabels); }
   catch (error) { closeModal?.(); for (const id of added.reverse()) game.UI.remove(id); throw error; }
   let disposed = false;
   const prepareReflow = (target: { width: number; height: number }) => {

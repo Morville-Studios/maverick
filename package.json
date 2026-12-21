@@ -1,6 +1,6 @@
 {
   "name": "@morvillestudios/maverick",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "description": "Maverick Game Engine — TypeScript browser engine for 2D, 2.5D and 3D games",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
@@ -9,7 +9,7 @@
     "dev": "vite --config vite.config.mjs",
     "pack:native": "npm run build && node tools/qa/pack-native.mjs",
     "pretest": "npm run build && node tools/qa/prepare-circus-test.mjs",
-    "test": "tsc -p tsconfig.test.json && tsc -p examples/circus/tsconfig.test.json && tsc -p examples/kungfu/tsconfig.test.json && node tools/qa/run-node-tests.mjs .tmp-test/test/*.test.js && node tools/qa/run-node-tests.mjs examples/circus/test/*.test.mjs examples/kungfu/test/*.test.mjs && node tools/qa/run-node-tests.mjs packages/create-maverick/test/*.test.cjs tools/editor/test/*.test.mjs",
+    "test": "tsc -p tsconfig.test.json && tsc -p examples/circus/tsconfig.test.json && tsc -p examples/kungfu/tsconfig.test.json && node tools/qa/run-node-tests.mjs .tmp-test/test/*.test.js && node tools/qa/run-node-tests.mjs examples/controller/*.test.mjs examples/circus/test/*.test.mjs examples/kungfu/test/*.test.mjs && node tools/qa/run-node-tests.mjs packages/create-maverick/test/*.test.cjs tools/editor/test/*.test.mjs",
     "test:coverage": "tsc -p tsconfig.test.json && node tools/qa/run-node-tests.mjs --experimental-test-coverage .tmp-test/test/*.test.js",
     "typecheck": "tsc --noEmit --emitDeclarationOnly false",
     "audit:licenses": "node tools/qa/dependency-licenses.mjs",
@@ -24,6 +24,8 @@
     "check:circus-bundle": "node examples/circus/test/bundle-parity.mjs --check",
     "sync:circus-bundle": "node examples/circus/test/bundle-parity.mjs --sync",
     "setup:hooks": "git config --local core.hooksPath .githooks",
+    "build:controller": "node examples/controller/build.mjs",
+    "demo:controller": "npm run build:controller && vite --config vite.config.mjs --open /controller/",
     "demo1": "vite --config vite.config.mjs --open /examples/circus/index.html",
     "verify:npm": "npm run build && node --test tools/qa/npm-release.test.mjs && node tools/qa/npm-candidates.mjs",
     "build:renderer": "tsc -p packages/render3d/tsconfig.json && node packages/render3d/pack-extensions.mjs && node tools/qa/stage-renderer.mjs",
@@ -59,6 +61,7 @@
   "main": "dist/cjs/index.js",
   "module": "dist/esm/index.js",
   "files": [
+    "docs/AI-GUIDE.md",
     "dist/cjs/index.js",
     "dist/esm/index.js",
     "dist/index.d.ts",

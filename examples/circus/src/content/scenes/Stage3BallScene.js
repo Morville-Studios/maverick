@@ -1,4 +1,4 @@
-import { GOAL_X, GRAVITY, W } from '../systems/constants.js';
+import { GOAL_X, W } from '../systems/constants.js';
 import { BaseStageScene } from '../systems/BaseStageScene.js';
 import stageLayout from './stage3.scene.json' with { type: 'json' };
 
@@ -73,14 +73,13 @@ export class Stage3BallScene extends BaseStageScene {
   }
 
   handleRunUpdate(dt, p) {
-    const left = this.game.Input.isActionPressed('left');
-    const right = this.game.Input.isActionPressed('right');
+    const { left, right } = this.movement();
     if (this.ridingBall) {
       this.ridingBall.x += (right ? 65 : left ? -45 : 0) * dt;
       p.x = Math.max(16, Math.min(GOAL_X + 80, this.ridingBall.x));
       p.y = this.ridingBall.y - 22;
     }
-    if (this.game.Input.isActionJustPressed('jump') && p.onFloor) {
+    if (this.jumpPressed() && p.onFloor) {
       if (this.ridingBall) this.ridingBall.vx = -95;
       this.ridingBall = null;
       p.vy = -225;
@@ -92,12 +91,9 @@ export class Stage3BallScene extends BaseStageScene {
   }
 
   handleJumpUpdate(dt, p) {
-    const left = this.game.Input.isActionPressed('left');
-    const right = this.game.Input.isActionPressed('right');
+    const { left, right } = this.movement();
     p.vx = right ? 78 : left ? -45 : p.vx * 0.92;
-    p.x = Math.max(16, Math.min(GOAL_X + 16, p.x + p.vx * dt));
-    p.vy += GRAVITY * dt;
-    p.y += p.vy * dt;
+    this.advanceJump(dt, p);
 
     if (p.vy >= 0 && p.x + 22 > GOAL_X && p.x + 4 < GOAL_X + 32 && p.y + 24 >= this.groundY - 26 && p.y + 24 <= this.groundY - 12) {
       p.vy = 0;

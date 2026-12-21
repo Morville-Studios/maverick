@@ -22,6 +22,7 @@ if (!demos.length) {
     return 'http://127.0.0.1:'+server.httpServer.address().port+'/'
   }
   const portal=await start('docs/tutorial')
+  demos.push(['controller',new URL('controller/',portal)])
   const market=await start('examples/management/dist')
   for(const name of ['basic','circus','kungfu'])demos.push([name,new URL('examples/'+name+'/',portal)])
   demos.push(['management',new URL(market)])
@@ -141,6 +142,125 @@ try{
     // context so this test cannot accidentally create one on an unused canvas.
     assert.match(await evaluate("qaCanvas.dataset.engine || ''"),/^three\.js r\d+$/,name+' missing Three.js')
     assert.ok(await evaluate("!!(window.qaGL=qaCanvas.getContext('webgl2'))"),name+' missing shared WebGL2 surface')
+    if(['controller','circus','kungfu'].includes(name)||office){
+      await evaluate(`(()=>{
+        window.pad={id:'Xbox test',index:0,mapping:'standard',connected:true,axes:[0,0,0,0],
+          buttons:Array.from({length:17},()=>({pressed:false,value:0}))}
+        Object.defineProperty(navigator,'getGamepads',{value:()=>pad.connected?[pad]:[]})
+        qaCanvas.focus()
+      })()`)
+      if(name==='controller'){
+        await until("document.querySelector('#status').textContent.includes('Xbox test')")
+        await evaluate('pad.axes[0]=1')
+        await until("document.getElementById('score').textContent.startsWith('1 /')")
+        await evaluate('pad.axes.fill(1);pad.buttons.forEach(b=>{b.value=1;b.pressed=true})')
+        await until("document.querySelectorAll('.key.down').length===17")
+        await evaluate('pad.axes.fill(-1);pad.buttons.forEach(b=>{b.value=0;b.pressed=false})')
+        await until("document.querySelectorAll('.key.done').length===17")
+        await evaluate('pad.axes.fill(0)')
+        await until("document.querySelector('#progress').textContent==='20 / 20 checked'")
+        await evaluate("pad.connected=false;document.querySelector('#layout').value='ps'")
+        await until("document.querySelector('.key').textContent.includes('Cross')")
+        await evaluate("document.querySelector('#reset').click()")
+        await until("document.querySelector('#progress').textContent==='0 / 20 checked'")
+      }else if(!office){
+        const status="document.getElementById('status').textContent"
+        await until(status+".includes('A / Cross')")
+        await evaluate('pad.buttons[0].pressed=true')
+        await until(status+(name==='circus'?".includes('Select a stage')":".includes('STAGE')"))
+        await evaluate('pad.connected=false')
+      }else{
+        const checkFocus = async () => assert.ok(await evaluate(`(() => {
+          const {camera,actors} = __officeTest.frame()
+          const [x,y,z] = actors[0].position
+          const radius = Math.hypot(...camera.position.map((v,i)=>v-camera.target[i]))
+          return camera.target[0]===x && camera.target[2]===z &&
+            Math.abs(camera.target[1]-y-.98)<1e-6 && Math.abs(radius-__officeTest.camera.distance)<1e-6
+        })()`),'Office camera lost the hero')
+        await checkFocus()
+        await evaluate('window.startX=__officeTest.world.player.x;pad.axes[0]=.45')
+        await until('Math.abs(__officeTest.world.player.x-startX)>.02')
+        assert.equal(await evaluate('__officeTest.world.player.running'),false)
+        await evaluate('window.beforeLook={...__officeTest.camera};pad.axes=[1,0,.7,-.7]')
+        await until('__officeTest.world.player.running && __officeTest.camera.yaw<beforeLook.yaw && __officeTest.camera.distance<beforeLook.distance')
+        await checkFocus()
+        await evaluate('pad.axes=[0,0,0,-1]')
+        await until('__officeTest.camera.distance===5')
+        await checkFocus()
+        await evaluate('pad.axes[3]=1')
+        await until('__officeTest.camera.distance===27')
+        await checkFocus()
+        await evaluate('pad.axes=[0,0,.05,-.05];window.stopped={...__officeTest.camera};window.t0=__officeTest.world.time')
+        await until('__officeTest.world.time>t0+.1')
+        assert.ok(await evaluate('__officeTest.camera.yaw===stopped.yaw && __officeTest.camera.distance===stopped.distance'))
+        await evaluate('Object.assign(__officeTest.camera,beforeLook);pad.axes[0]=1')
+        await until('__officeTest.world.player.running')
+        await evaluate('pad.axes[0]=0;pad.buttons[14].pressed=true')
+        await until('__officeTest.world.player.moving && !__officeTest.world.player.running')
+        await evaluate('pad.buttons[2].pressed=true')
+        await until('__officeTest.world.player.y>0')
+        await evaluate('pad.connected=false')
+        await until('__officeTest.world.player.y===0 && !__officeTest.world.player.moving')
+        const results=await evaluate(`(()=>{
+          const {game,world,state}=__officeTest
+          const layer=()=>game.Scenes.LayerIds.at(-1)
+          const press=button=>game.Scenes.dispatchInput({type:'gamepad',index:0,button})
+          const original={x:world.player.x,z:world.player.z,heading:world.player.heading}
+          state.muted=true
+          Object.assign(world.player,{x:5,z:0})
+          const staff=world.people
+          world.people=[]
+          press(0)
+          const far=layer()
+          if(far!=='hud') throw Error('Dialogue opened out of range')
+          const jokes=[]
+          for(const npc of staff){
+            world.people=[{...npc,x:0,z:0}]
+            Object.assign(world.player,{x:0,z:1,heading:0})
+            press(0)
+            if(layer()!=='hud') throw Error('Talked to worker behind hero')
+            world.player.heading=Math.PI
+            press(0)
+            const actors=__officeTest.frame().actors
+            if(actors[1].rotation[1]!==0 || actors[0].rotation[1]!==Math.PI)
+              throw Error('Conversation partners did not face each other')
+            jokes.push([state.speaker===npc.id,state.line])
+            game.onDraw(0)
+            press(0)
+            if(layer()!=='hud') throw Error('Wrong coworker action')
+          }
+          world.people=[]
+          Object.assign(world.player,{x:-1.25,z:1.7,heading:0})
+          press(0)
+          if(layer()!=='hud') throw Error('Talked to guide behind hero')
+          world.player.heading=Math.PI
+          press(0)
+          const guide=state.speaker
+          press(0)
+          const playing=layer()
+          game.onDraw(0)
+          state.target=5
+          press(0)
+          const missed=state.score
+          state.target=65
+          press(0)
+          const scored=state.score
+          press(9)
+          const pause=layer()
+          press(1)
+          press(1)
+          const back=layer()
+          world.people=staff
+          Object.assign(world.player,original)
+          return {far,jokes,guide,playing,missed,scored,pause,back}
+        })()`)
+        assert.equal(results.far,'hud')
+        assert.ok(results.jokes.every(([ok,line],i)=>ok && line && line!==results.jokes[i-1]?.[1]))
+        assert.deepEqual([results.guide,results.playing,results.missed,results.scored,results.pause,results.back],
+          ['guide','monitor',0,1,'pause','hud'])
+      }
+      console.log('Simulated gamepad passed',name)
+    }
     if(name==='basic'){
       // A static sky makes changes attributable to player input.
       await until("qaCanvas.getAttribute('aria-label')?.includes('fireworks')")

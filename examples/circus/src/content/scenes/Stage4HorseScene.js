@@ -1,4 +1,4 @@
-import { GOAL_X, GRAVITY } from '../systems/constants.js';
+import { GOAL_X } from '../systems/constants.js';
 import { BaseStageScene } from '../systems/BaseStageScene.js';
 import stageLayout from './stage4.scene.json' with { type: 'json' };
 
@@ -76,15 +76,14 @@ export class Stage4HorseScene extends BaseStageScene {
   }
 
   handleRunUpdate(dt, p) {
-    const left = this.game.Input.isActionPressed('left');
-    const right = this.game.Input.isActionPressed('right');
+    const { left, right } = this.movement();
     if (right) this.horse.vx = Math.min(185, this.horse.vx + 110 * dt);
     else if (left) this.horse.vx = Math.max(60, this.horse.vx - 130 * dt);
     this.horse.x = Math.min(GOAL_X + 120, this.horse.x + this.horse.vx * dt);
     p.x = this.horse.x + 4;
     p.y = this.horse.y;
 
-    if (this.game.Input.isActionJustPressed('jump') && p.onFloor) {
+    if (this.jumpPressed() && p.onFloor) {
       this.ridingHorse = false;
       p.vy = -268;
       p.vx = this.horse.vx;
@@ -95,15 +94,12 @@ export class Stage4HorseScene extends BaseStageScene {
   }
 
   handleJumpUpdate(dt, p) {
-    const left = this.game.Input.isActionPressed('left');
-    const right = this.game.Input.isActionPressed('right');
+    const { left, right } = this.movement();
     if (right) this.horse.vx = Math.min(185, this.horse.vx + 110 * dt);
     else if (left) this.horse.vx = Math.max(60, this.horse.vx - 130 * dt);
     this.horse.x = Math.min(GOAL_X + 120, this.horse.x + this.horse.vx * dt);
     p.vx = this.horse.vx;
-    p.x = Math.max(16, Math.min(GOAL_X + 16, p.x + p.vx * dt));
-    p.vy += GRAVITY * dt;
-    p.y += p.vy * dt;
+    this.advanceJump(dt, p);
 
     if (p.vy >= 0 && p.x + 22 > GOAL_X && p.x + 4 < GOAL_X + 32 && p.y + 32 >= this.groundY - 26 && p.y + 32 <= this.groundY - 12) {
       p.vy = 0;

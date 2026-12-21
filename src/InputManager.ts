@@ -24,6 +24,7 @@ export class InputManager {
   private _bindings: Map<string, InputBinding[]> = new Map();
   private _keysDown: Set<string> = new Set();
   private _mouseDown: Set<GameMouseButtons> = new Set();
+  private _polledButtonCounts = new Map<number, number>();
   private _gamepadDown: Map<number, Set<number>> = new Map();
   private _touches: Map<number, TouchPoint> = new Map();
   private _prevActions: Set<string> = new Set();
@@ -123,14 +124,24 @@ export class InputManager {
     }
     const pads = navigator.getGamepads();
     if (!pads) return;
+    // A disconnected pad no longer sends releases. Retire only inputs from browser polling.
+    this._polledButtonCounts.forEach((count, index) => {
+      const pad = pads[index];
+      const remaining = pad && pad.connected !== false ? pad.buttons.length : 0;
+      for (let b = remaining; b < count; b++) this.setGamepadButtonState(b, false, index);
+      if (!remaining) this._polledButtonCounts.delete(index);
+    });
     for (let i = 0; i < pads.length; i += 1) {
       const pad = pads[i];
-      if (!pad) continue;
+      if (!pad || pad.connected === false) continue;
+      this._polledButtonCounts.set(pad.index ?? i, pad.buttons.length);
       for (let b = 0; b < pad.buttons.length; b += 1) {
         this.setGamepadButtonState(b, Boolean(pad.buttons[b]?.pressed), pad.index ?? i);
       }
-      if (this._suppressed) for (let axis = 0; axis < pad.axes.length; axis++) {
-        if (Math.abs(pad.axes[axis]) >= 0.15) this._blockedAxes.add(`${pad.index ?? i}:${axis}`);
+      for (let axis = 0; axis < pad.axes.length; axis++) {
+        const key = `${pad.index ?? i}:${axis}`;
+        if (Math.abs(pad.axes[axis]) < 0.15) this._blockedAxes.delete(key);
+        else if (this._suppressed) this._blockedAxes.add(key);
       }
     }
   }
@@ -142,9 +153,9 @@ export class InputManager {
     }
     const pads = navigator.getGamepads();
     const pad = pads?.[gamepadIndex];
-    const value = pad?.axes?.[axisIndex] ?? 0;
+    const value = pad?.connected === false ? 0 : pad?.axes?.[axisIndex] ?? 0;
     const key = `${gamepadIndex}:${axisIndex}`;
-    if (Math.abs(value) < deadzone) this._blockedAxes.delete(key);
+    if (Math.abs(value) < 0.15) this._blockedAxes.delete(key);
     else if (this._suppressed) this._blockedAxes.add(key);
     if (this._suppressed || this._blockedAxes.has(key)) return 0;
     return Math.abs(value) < deadzone ? 0 : value;
@@ -205,6 +216,7 @@ export class InputManager {
     this._keysDown.clear();
     this._mouseDown.clear();
     this._gamepadDown.clear();
+    this._polledButtonCounts.clear();
     this._touches.clear();
     this._prevActions.clear();
     this._currActions.clear();

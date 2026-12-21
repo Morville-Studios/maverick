@@ -18,7 +18,7 @@ const require = createRequire(import.meta.url);
 const { validate, renderGenerated } = require('../../packages/create-maverick/lib/project.cjs');
 const backups = new Map();
 for (const name of ['audio-studio.html', 'audio-studio.js', 'audio-project.mjs', 'index.html', 'editor.js',
-  'scene-hierarchy.mjs', 'ide-service.mjs', 'managed-project.mjs', 'ide-service.cjs', 'ide-definition.cjs',
+  'scene-hierarchy.mjs', 'ide-service.mjs', 'managed-project.mjs', 'ide-service.cjs', 'ide-definition.cjs', 'play-debug.cjs', 'play-breakpoints.mjs',
   'ide-code-wiring.cjs', 'ide-export.cjs']) {
   const target = path.join(project, 'tools/editor', name);
   backups.set(target, fs.existsSync(target) ? fs.readFileSync(target) : null);

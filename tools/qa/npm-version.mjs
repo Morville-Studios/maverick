@@ -4,11 +4,11 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {pathToFileURL} from 'node:url'
 
-// Run 11 was the last workflow before the 0.11.0 baseline. A new push gets a
+// The local 0.12.0 baseline assigns run 13 to patch zero. A new push gets a
 // distinct run number even for the same tree. Reruns retain the original number.
 export function releaseDistance(runNumber) {
   assert.match(runNumber ?? '',/^[1-9]\d*$/,'Expected a GitHub workflow run number')
-  const distance=Number(runNumber)-12
+  const distance=Number(runNumber)-13
   assert.ok(Number.isSafeInteger(distance) && distance>=0,'Invalid release sequence')
   return distance
 }

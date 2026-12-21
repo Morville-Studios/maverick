@@ -1,6 +1,6 @@
 # Maverick Office
 
-An interactive 3D office demonstration driven by Maverick's `Game` fixed-step loop and its shared Three.js viewport. One Avatarium character is controlled by the player; four colleagues walk independently. The office has four desks, computers, phones, chairs, a printer, windows and a plant. The gold square on the first desk monitor is a playable target. Click it to increase the hit counter.
+An interactive 3D office demonstration driven by Maverick's `Game` fixed-step loop and its shared Three.js viewport. One Avatarium character is controlled by the player; four colleagues walk independently and Eli stands beside a desk. The office has four desks, computers, phones, chairs, a printer, windows and a plant. The gold square on the first desk monitor is a playable target. Click it to increase the hit counter.
 
 Choose **Graphics → Shading** to switch between **Realistic**, **Cel** and **Anime**. Maximize with the square button. In fullscreen, open **Maverick** to adjust settings or choose **Windowed**.
 
@@ -19,7 +19,9 @@ npm run build
 
 Click the office to focus it, then use the arrow keys or WASD to move relative to the camera. Hold Shift while moving to run and press Space to jump. Scroll the mouse wheel to zoom and hold the right mouse button while dragging to rotate the camera. The gold marker identifies the player. On a touch device, hold the direction buttons. Release a button to stop. The renderer's standalone server (`node server.mjs` from `packages/render3d`) also serves the demo at <http://127.0.0.1:8123/office>.
 
-Press **Enter** or tap **Talk** for a voiced portrait. Press **Escape** during dialogue to pause, **Enter** to open settings and **Enter** again to toggle browser speech. Back out with **Escape** twice and the portrait resumes. Close dialogue with **Enter**. Gamepad A confirms, B or Start backs out or pauses, and the directional pad moves. Speech availability depends on the browser and installed voices.
+Face a coworker within 1.5 metres and press **A / Cross**, **Enter**, or tap the character. Talk shows the closest coworker within 45 degrees of the hero’s forward direction on either side. Furniture and intervening people block the interaction. Both participants face each other while talking. Roaming coworkers also pause to chat with one another. The four roaming coworkers have different heights, hair and outfits chosen on each visit from variations of two models. They tell random work jokes. Press **B / Circle** or **Backspace** to leave a conversation.
+
+Find **Eli** under the gold **!**. Talk to him, then press **A / Cross** or **Enter** again to open the monitor. Press it when the gold square crosses the white line, or tap the square to score. **B / Circle** or **Esc** returns to the room. **Menu / Options** pauses. Press **A** in the pause menu for voice settings. Speech depends on browser support.
 
 Open [/office?flat](http://127.0.0.1:5173/office?flat) for the same menu and target interaction in a 2D-only view. Both modes require WebGL2. One Maverick fixed-step loop drives the scenes. The HUD and the playable screen use the same Three.js renderer as the room. The monitor is rendered to a texture and picked through mesh UVs.
 
@@ -39,3 +41,5 @@ The browser check uses Edge on Windows by default. Set `EDGE` to another Chromiu
 The HTML shell shows the Maverick mark during module loading. LoadingSession prepares Rowan and Amara concurrently, verifies animation clips and submits the first room frame under the cover. Controls and simulation start after the assets are ready and the five-second intro is complete. Retry keeps already prepared characters. The flat test scene skips both GLBs. Closing the demo releases the assets and viewport.
 
 The Office export in examples/spatial/build.mjs uses the [installed engine package](../spatial/README.md) for loading, preparation and camera looks. Regenerate with the spatial export audit and portal sync whenever either module changes. The browser test injects a single Amara failure, clicks Retry and verifies that only Amara was requested twice before checking movement and the UI.
+
+Use the D-pad to walk or tilt the left stick farther to run. Move the right stick left or right to orbit the moving hero, up to zoom in and down to zoom out. X / Square jumps.

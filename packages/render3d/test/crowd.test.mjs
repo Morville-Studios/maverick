@@ -124,3 +124,10 @@ test('shared poses respect hard instance and billboard caps for dense crowds',()
   assert.equal(assets.sprites.length,50)
   assert.throws(()=>new CrowdDirector3D({...config,spriteBudget:-1}),/budget/)
 })
+
+test('debug markers show the tier actually drawn without counting extra actors',()=>{
+  const crowd=new CrowdDirector3D(config)
+  const frame=crowd.prepare([actor('a',2),actor('b',13),actor('c',30)],{...view,debugTiers:true},resources())
+  assert.deepEqual(frame.overlay.items.slice(1).map(i=>i.color).sort(),[0x30db68,0xffbb33,0x3399ff].sort())
+  assert.equal(frame.stats.impostors,1)
+})

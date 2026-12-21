@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { CharacterController3D, CharacterAnimator3D } from '../dist/character.js'
+import { headingTo3D, canSeeCharacter3D, CharacterController3D, CharacterAnimator3D } from '../dist/character.js'
 
 const floor = { min: [-20,-1,-20], max: [20,0,20] }
 const wall = { min: [1,0,-2], max: [1.1,3,2] }
@@ -43,4 +43,18 @@ test('animator crossfades idle, walk, run and jump, then returns to idle', () =>
   assert.deepEqual(frame.motions.map(m=>[m.clip,m.weight]),before)
   frame=a.step(.05,{...state,grounded:false}); assert.ok(frame.motions.some(m=>m.clip==='jump' && !m.loop))
   frame=a.step(.2,state); assert.deepEqual(frame.motions.map(m=>m.clip),['idle'])
+})
+
+test('sight uses forward yaw, closed range, finite segments and obstruction height',()=>{
+  const a={x:0,y:1,z:0,heading:0}, b={x:0,y:1,z:1.5}
+  const sees=(target,boxes=[])=>canSeeCharacter3D(a,target,1.5,Math.PI/2,boxes)
+  assert.ok(sees(b))
+  assert.ok(sees({x:1,y:1,z:1}))
+  for(const p of [a,{...b,z:1.51},{...b,z:-1},{...b,x:1,z:0}]) assert.equal(sees(p),false)
+  const block={min:[0,0,.4],max:[1,1,.5]}
+  assert.equal(sees(b,[block]),false)
+  assert.ok(sees(b,[floor,{min:[-1,0,2],max:[1,2,3]}]))
+  assert.equal(headingTo3D(a,{x:1,z:0}),Math.PI/2)
+  assert.equal(headingTo3D({...a,heading:2},a),2)
+  assert.throws(()=>canSeeCharacter3D(a,b,1,NaN),RangeError)
 })

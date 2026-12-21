@@ -1,5 +1,9 @@
 # Maverick Game Engine — agent entry point
 
+## First step for every Maverick task
+
+Before planning or writing code, identify what Maverick already provides. Apply this even when the prompt only describes a game outcome. Follow the [reuse checklist](docs/AI-GUIDE.md#first-step-for-every-task). Match each requirement to verified public APIs and existing integrations. Do not reimplement rendering, model handling, physics or other engine behavior in game, demo, editor or host code. Keep application rules and content in the application. If reusable support is missing, document the gap and address it in the engine through its public package within the authorized scope. Review the diff for duplication and test the actual engine path.
+
 ## Using the engine in an app
 
 Start with the [AI integration guide](docs/AI-GUIDE.md) and [working examples](docs/USAGE.md). In a consumer use the installed @morvillestudios/maverick package and its documented subpaths. A game owns one Three.js view. Browser games require WebGL2. Keep the host's own timeline and authoring tools in the host.

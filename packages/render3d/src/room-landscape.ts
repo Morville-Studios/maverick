@@ -13,25 +13,33 @@ export interface LandscapeTile3D {
   color?:number
   /** A raised bridge leaves a walkable surface underneath. */
   bridge?:boolean
+  /** Zero is ground. The original bridge flag is shorthand for deck 1. */
+  deck?:number
 }
 
-const key=(x:number,z:number,bridge=false)=>'land:'+x+':'+z+(bridge?':bridge':'')
+const deckOf=(t:LandscapeTile3D)=>t.deck??(t.bridge?1:0)
+const key=(x:number,z:number,deck=0)=>'land:'+x+':'+z+(deck===1?':bridge':deck?':deck'+deck:'')
 export function landscapeNodes(room:Room3D):Node3D[]{
   const tiles=room.landscape??[]
   const [a,b,c,d]=room.bounds
   if(!Array.isArray(tiles)||tiles.length>1024||tiles.length&&((c-a)*(d-b)>4096||room.bounds.some(v=>Math.abs(v)>1e7)))
     throw Error('Use up to 1024 painted tiles in 4096 square metres')
   const ids=new Set([...room.nodes,...room.actors].map(n=>n.id))
-  const occupied=new Set<string>()
-  return tiles.map(({x,z,y,riseX=0,riseZ=0,color=0x68af84,bridge=false})=>{
-    const id=key(x,z,bridge)
-    if(ids.has(id)||occupied.has(key(x,z))||typeof bridge!=='boolean'||![x,z,color].every(Number.isSafeInteger)||
+  const columns=new Map<string,LandscapeTile3D[]>()
+  const nodes=tiles.map((tile):Node3D=>{
+    const {x,z,y,riseX=0,riseZ=0,color=0x68af84,bridge=false}=tile
+    const deck=deckOf(tile),id=key(x,z,deck)
+    if(ids.has(id)||typeof bridge!=='boolean'||![x,z,color,deck].every(Number.isSafeInteger)||
+       deck<0||deck>7||tile.deck===null||bridge&&deck!==1||
        color<0||color>0xffffff||x<a+.5||x>c-.5||z<b+.5||z>d-.5||
        ![y,riseX,riseZ].every(Number.isFinite)||Math.abs(riseX)+Math.abs(riseZ)>.6||
        (riseX&&riseZ)||y<Math.max(bridge?2:0,Math.abs(riseX+riseZ)/2)||y>100)
       throw Error('Invalid or duplicate landscape tile '+id)
-    occupied.add(key(x,z))
-    const depth=bridge||riseX||riseZ ? .1 : Math.max(.025,y)
+    ids.add(id)
+    const column=columns.get(key(x,z))??[]
+    column.push(tile)
+    columns.set(key(x,z),column)
+    const depth=deck||riseX||riseZ ? .1 : Math.max(.025,y)
     // Offset along the local normal so that the centre of the upper face is (x,y,z).
     const half=depth/(2*Math.hypot(1,riseX,riseZ))
     return {id,shape:'box',color,receiveShadow:true,castShadow:true,
@@ -39,23 +47,46 @@ export function landscapeNodes(room:Room3D):Node3D[]{
       rotation:[-Math.atan(riseZ),0,Math.atan(riseX)],
       scale:[Math.hypot(1,riseX),depth,Math.hypot(1,riseZ)]}
   })
+  // An unpainted ground surface exists under every raised deck.
+  for(const stack of columns.values()){
+    stack.sort((a,b)=>deckOf(a)-deckOf(b))
+    let top=0
+    for(const tile of stack){
+      const halfRise=Math.abs((tile.riseX??0)+(tile.riseZ??0))/2
+      if(deckOf(tile)&&tile.y-halfRise-.1<=top)
+        throw Error('Overlapping or inverted landscape decks at '+tile.x+', '+tile.z)
+      top=tile.y+halfRise
+    }
+  }
+  return nodes
 }
 
 /** Grid travel is opt-in. Empty tiles are level ground and decorated boxes remain obstacles. */
 export function buildLandscape(room:Room3D,obstacles:CharacterObstacle3D[]){
   const [a,b,c,d]=room.bounds
   const cells:TerrainCell3D[]=[],links:{from:string;to:string}[]=[]
-  const heights=new Map(room.landscape!.map(t=>[key(t.x,t.z),t]))
+  const stacks=new Map<string,TerrainCell3D[]>()
+  const tiles=new Map(room.landscape!.map(t=>[key(t.x,t.z,deckOf(t)),t]))
   const left=Math.ceil(a+.25),right=Math.floor(c-.25),top=Math.ceil(b+.25),bottom=Math.floor(d-.25)
+  if(left>right||top>bottom)throw Error('No room for the landscape grid')
   for(let x=left;x<=right;x++)for(let z=top;z<=bottom;z++){
-    const id=key(x,z),tile=heights.get(id)
-    cells.push({id,level:'floor',col:x,row:z,y:tile&&!tile.bridge?tile.y:0})
-    if(tile?.bridge){
-      const from=key(x,z,true)
-      cells.push({id:from,level:'bridge',col:x,row:z,y:tile.y})
-      for(const [dx,dz] of [[0,1],[0,-1],[1,0],[-1,0]]){
-        const to=key(x+dx,z+dz),adjacent=heights.get(to)
-        if(adjacent&&!adjacent.bridge&&Math.abs(tile.y-adjacent.y)<=.6)links.push({from,to})
+    const stack:TerrainCell3D[]=[]
+    stacks.set(key(x,z),stack)
+    for(let deck=0;deck<=7;deck++){
+      const id=key(x,z,deck),tile=tiles.get(id)
+      if(deck&&!tile)continue
+      // Include the low end of a sloping underside in the clearance check.
+      const halfRise=Math.abs((tile?.riseX??0)+(tile?.riseZ??0))/2
+      const cell={id,level:String(deck),col:x,row:z,y:tile?.y??0,thickness:deck ? .1+halfRise : 0}
+      stack.push(cell)
+      cells.push(cell)
+    }
+    // Visit each seam once. A crossing is allowed only at a reachable height.
+    // The grid independently checks headroom and solid boxes for the full walk.
+    for(const neighbour of [key(x-1,z),key(x,z-1)]){
+      for(const from of stacks.get(neighbour)??[])for(const to of stack){
+        if(from.level!==to.level&&Math.abs(from.y-to.y)<=.6+1e-9)
+          links.push({from:from.id,to:to.id})
       }
     }
   }
@@ -64,8 +95,8 @@ export function buildLandscape(room:Room3D,obstacles:CharacterObstacle3D[]){
   function at([x,y,z]:Vec3){
     const col=Math.max(left,Math.min(right,Math.round(x)))
     const row=Math.max(top,Math.min(bottom,Math.round(z)))
-    const tile=heights.get(key(col,row))
-    const id=key(col,row,!!tile?.bridge&&y>tile.y/2)
+    const stack=stacks.get(key(col,row))!
+    const {id}=stack.reduce((a,b)=>Math.abs(b.y-y)<Math.abs(a.y-y)?b:a)
     if(!grid.findPath(id,id).length)throw Error('Blocked start or goal '+id)
     return grid.point(id)
   }

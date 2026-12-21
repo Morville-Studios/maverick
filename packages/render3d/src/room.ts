@@ -149,7 +149,7 @@ export function createRoomSimulation(source:Room3D,behavior?:RoomBehavior3D) {
     {min:[maxX,-1000,minZ-1],max:[maxX+1,1000,maxZ+1]},
     {min:[minX-1,-1000,minZ-1],max:[maxX+1,1000,minZ]},
     {min:[minX-1,-1000,maxZ],max:[maxX+1,1000,maxZ+1]})
-  const grid=new NavigationGrid3D({minX,minZ,maxX,maxZ,cellSize:.4,radius:.25,height:1.8,obstacles:boxes})
+  const grid=room.landscape?.length?undefined:new NavigationGrid3D({minX,minZ,maxX,maxZ,cellSize:.4,radius:.25,height:1.8,obstacles:boxes})
   function freeze(value:object){
     Object.freeze(value)
     for(const v of Object.values(value))if(v&&typeof v==='object'&&!Object.isFrozen(v))freeze(v)
@@ -159,7 +159,7 @@ export function createRoomSimulation(source:Room3D,behavior?:RoomBehavior3D) {
   const tiles=landscapeNodes(room)
   const agents=room.actors.map(actor=>{
     const body=new CharacterController3D({position:actor.position})
-    const nav=new NavigationAgent3D(grid,body)
+    const nav=grid&&actor.control==='patrol'?new NavigationAgent3D(grid,body):undefined
     return {actor,body,nav,move:actor.control==='static'?undefined:terrain?.(actor,body),index:0,elapsed:0,clip:actor.idle}
   })
   let tick=0
@@ -171,7 +171,7 @@ export function createRoomSimulation(source:Room3D,behavior?:RoomBehavior3D) {
         const controls=actor.control==='player'?(behavior?.(actor,tick,input)??input):{}
         if(unit.move)unit.move(controls)
         else if(actor.control==='player')body.step(1/60,controls,boxes)
-        else if(actor.control==='patrol'){
+        else if(nav){
           const route=actor.route!
           if(nav.status==='arrived')unit.index=(unit.index+1)%route.length
           if(!nav.goal||nav.status==='arrived'){

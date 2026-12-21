@@ -4,7 +4,7 @@
 Owner-approved requirements and accepted ADRs govern intent. Source, tests and reproducible runs establish observed behavior. Roadmap items are proposals, not approval to implement. Resolve contradictions explicitly; never silently rewrite a requirement to match a defect.
 
 ## Lifecycle
-1. Orient: read AGENTS.md and relevant documentation; inspect git status, source, tests and existing tasks.
+1. Orient: map requirements to existing Maverick capabilities using the [reuse checklist](../AI-GUIDE.md#first-step-for-every-task), read AGENTS.md and relevant documentation; inspect git status, source, tests and existing tasks.
 2. Specify: describe observable behavior, exclusions, compatibility, edge cases and measurable acceptance criteria. Use templates/SPEC.md for substantial changes. Obtain approval for decisions outside existing scope.
 3. Plan: create tasks using templates/TASK.md or existing issue tracking. Assign stable IDs, dependencies, owned paths and verification. Detect dependency cycles; split overlapping writers or serialize them.
 4. Implement: start only ready tasks. Keep changes narrow; add regression tests and update relevant documentation. Do not modify unrelated files.

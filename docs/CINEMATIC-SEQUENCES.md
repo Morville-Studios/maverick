@@ -8,23 +8,24 @@ Use **Test render** to measure a 720p, 1080p or 4K run on the current device. Th
 
 ## Saving a sequence from an application
 
-Use the cinematic entry of Maverick 0.11.0. The application supplies the scene, camera panels and a writer. Keep only one frame in flight and await storage before acknowledging it.
+Use the cinematic entry of Maverick 0.12.0. The application supplies the scene, camera panels and a writer. Keep only one frame in flight and await storage before acknowledging it.
 
 ```js
-import {captureSequence} from '@morvillestudios/maverick/cinematic'
+import {captureTake} from '@morvillestudios/maverick/cinematic'
 
 viewport.resize(1920, 1080, 1)
-const result = await captureSequence({
-  width: 1920, height: 1080,
-  start: checkpoint.next, end: 1440, rate: 24,
-  channels: ['beauty', 'depth'],
+const result = await captureTake({
+  bank, width: 1920, height: 1080,
+  start: checkpoint.next, end: 1440, rate: {numerator: 24000, denominator: 1001},
+  channels: ['beauty', 'depth', 'motion'],
   signal: controller.signal,
   sample: (index, seconds) => sampleTake(seconds),
-  render: ({scene, panels}, pass) => bank.capture(scene, panels, pass),
   write: frame => storeFrame(frame),
   progress: report => saveCheckpoint(report.next)
 })
 ```
+
+Use createCameraBank(viewport) from the same entry for bank. Return {frame, views, cut} from sampleTake. Keep camera IDs stable and set cut to true on the first frame after each camera cut. Motion starts at zero for a cut or a new camera. Resuming motion output samples one preceding frame to reconstruct movement. Keep sampling free of playback events. Each writer receives audioStart and audioEnd in samples at 48 kHz by default. Use captureSequence when supplying your own rendering function.
 
 Frame numbers start at zero and end is exclusive. Resume from the last saved next index with identical inputs, output settings and time base. Make storage idempotent because a checkpoint failure can cause the same frame to be sent again. The writer receives all requested passes for one frame together. Four bytes per pixel means about 32 MiB per 4K pass before any encoding or GPU buffers. The bytes reported count uncompressed completed frames for this invocation. Cancellation takes effect between samples, passes or frames. It cannot interrupt an in-progress GPU readback or write.
 

@@ -1,0 +1,30 @@
+*{box-sizing:border-box}
+body{margin:auto;padding:0 3vw 20px;max-width:1480px;background:#0c1524;color:#f4f6ff;font:15px/1.4 system-ui}
+header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding:18px 0;border-bottom:1px solid #29364a;margin-bottom:22px}
+a,b,strong{color:#75f2d1}
+a{text-underline-offset:4px}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(380px,35%);gap:2.4vw}
+section{min-width:0}
+h1,h2,p{margin:0 0 12px}
+h1{font-size:clamp(24px,2.7vw,42px);letter-spacing:-.04em}
+h2{margin:0;font-size:20px}
+p,small,nav{color:#bfccdf}
+small{display:block;font-size:13px}
+#panel{padding:16px;background:#152338;border:1px solid #324762;border-radius:18px;font-size:14px}
+button,select{border:1px solid #57728d;background:#1c3148;color:white;border-radius:8px;padding:7px;cursor:pointer;max-width:100%}
+button:hover,select:hover{background:#284463}
+.row{margin:12px 0}
+.row:first-child{margin-top:0}
+.row:last-child{margin-bottom:0}
+#buttons,#sticks{display:grid;gap:6px;grid-template-columns:repeat(4,1fr);margin:12px 0}
+#sticks{grid-template-columns:1fr 1fr}
+.key,.pair{position:relative;background:#22354d;border:1px solid #3c506c;border-radius:9px;text-align:center;padding:6px 0;overflow:hidden}
+.done{border-color:#59daba;background:#124043}
+.down{border-color:#ffbc6a;background:#59381c}
+.key i{display:block;height:4px;background:#ffbc6a;position:absolute;bottom:0}
+.pair{display:flex;align-items:center;justify-content:space-evenly;gap:5px;font-size:13px}
+.pad{position:relative;width:58px;height:58px;border:1px solid #8ba6ba;border-radius:50%;background:linear-gradient(transparent 49%,#567287 49% 51%,transparent 51%),linear-gradient(90deg,transparent 49%,#567287 49% 51%,transparent 51%)}
+.pad i{position:absolute;width:12px;height:12px;border-radius:50%;background:#75f2d1;left:50%;top:50%;margin:-6px}
+@media(max-width:890px){main{display:block}#panel{margin-top:20px;padding:10px}header{margin-bottom:12px}#buttons{gap:3px}.key small{font-size:11px}}
+#game{container-type:inline-size}#game>[data-maverick-shell]:not([data-full]){height:calc(50cqw + 46px)}

@@ -1,5 +1,7 @@
 # create-maverick
 
+Every generated project includes an `AGENTS.md` file. It directs assistants to check the installed Maverick APIs before implementing any feature. Keep these instructions in the project when sharing it.
+
 The `create-maverick` command scaffolds a managed Maverick browser game. The generated project keeps code, data, and media for each resource type under `src/content/<type>/`, with `maverick.project.json` as its resource index.
 
 From the Maverick repository root, run `node packages/create-maverick/bin/create-maverick.js my-game --project-id my-game --width 960 --height 540` to set the stable project ID and logical canvas size at creation. Omit the options for the existing 640×360 starter. Width and height are whole logical pixels from 64 to 4096; the ID uses lowercase letters, digits and hyphens and starts with a letter.

@@ -53,7 +53,7 @@
 
   <div class="layout">
     <aside class="sidebar">
-      <span class="version-pill">v0.11.0 Wiki</span>
+      <span class="version-pill">v0.12.0 Wiki</span>
       <div class="nav-group">
         <div class="nav-label">Beginner</div>
         <ul class="nav-list">
@@ -109,6 +109,7 @@
         <div class="demo-status" id="log-col">Drag or move HERO (WASD/Arrows when focused) into ORC boxes to trigger Enter/Exit, or click "Fire Raycast".</div>
       </div>
 
+      <p><a href="./controller/">Play Sky Runner</a> to jump through a ledge from below, land on top and run off the edge. See the <a href="https://github.com/Morville-Studios/maverick/tree/master/examples/controller">example source</a> for the physics setup.</p>
       <h2>2. Platformer Physics: Slopes &amp; One-Way Ledges (<code>KinematicBody</code>)</h2>
       <p>Use <code>KinematicBody</code> with <code>slope: 'right'</code> ramps and <code>oneWay: true</code> jump-through ledges for smooth platforming.</p>
       <pre><code>const body = new KinematicBody({ gravityY: 760, frictionX: 900 });
@@ -178,6 +179,7 @@ const move = body.step(hero, solidWalls, dt, collisions);</code></pre>
           <li><a href="./examples.html">All Interactive Examples</a></li>
           <li><a href="./examples/circus/index.html">Circus Charlie (5-Stage Arcade)</a></li>
           <li><a href="./examples/basic/index.html">Lantern Lake Fireworks</a></li>
+          <li><a href="./controller/">Sky Runner · Controller playground</a></li>
           <li><a href="./editor/index.html">Visual Scene &amp; TileMap Editor</a></li>
         </ul>
       </div>
@@ -192,7 +194,7 @@ const move = body.step(hero, solidWalls, dt, collisions);</code></pre>
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.11.0 • MIT License</span>
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.12.0 • MIT License</span>
       <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
     </div>
   </footer>

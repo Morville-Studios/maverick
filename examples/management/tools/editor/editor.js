@@ -74,6 +74,7 @@ let playDrawMs = null;
 let restorePlayDraw = null;
 let playProfiler = null;
 let restorePlayBreakpoints = null;
+let sourceHit = null;
 let playStepping = false;
 let breakpointState = null;
 const playSourceLines = new Map();
@@ -175,6 +176,7 @@ function renderPlayInspector() {
   const game = activePlayGame, current = game?.Scenes.Current;
   if (!game) { output.textContent = 'Start Play to inspect the active scene.'; document.getElementById('play-profile').replaceChildren(); return; }
   const lines = [`Game: ${game.Config.name}`, `Scene: ${current?.Id ?? 'none'}`, `Input focus: ${game.IsFocused ? 'yes' : 'no'}`];
+  if (sourceHit) lines.push('Before ' + sourceHit.path + ':' + sourceHit.line, ...sourceHit.locals);
   if (current?.Map) lines.push(`Map: ${current.Map.Id} ${current.Map.Columns}×${current.Map.Rows}`);
   if (playDrawMs !== null) lines.push(`Last draw: ${playDrawMs.toFixed(2)} ms`);
   const heap = performance.memory?.usedJSHeapSize;
@@ -195,6 +197,14 @@ function renderPlayInspector() {
   if (elements.length > 100) lines.push(`… ${elements.length - 100} more objects`);
   if (playTrace.length) lines.push('Recent behavior rules:', ...playTrace);
   output.textContent = lines.join('\n');
+  if (sourceHit) {
+    const link = document.createElement('a');
+    link.href = './code-studio.html?path=' + encodeURIComponent(sourceHit.path) + '&line=' + sourceHit.line;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = 'Open paused line in Code Studio';
+    output.prepend(link, '\n');
+  }
   const profile = document.getElementById('play-profile'); profile.replaceChildren();
   for (const item of playProfiler?.report() ?? []) {
     const row = document.createElement('div'); row.textContent = `${item.label}: avg ${item.average.toFixed(2)} ms, max ${item.maximum.toFixed(2)} ms (${item.count} samples)`;
@@ -218,11 +228,22 @@ function startPlayInspector() {
   playProfiler = attachPlayProfiler(activePlayGame, scenes);
   restorePlayBreakpoints = attachSceneBreakpoints(activePlayGame, scenes,
     id => !playStepping && !playPaused && document.getElementById('play-break-scene').value === id,
-    id => { if (!activePlayGame.IsPaused) activePlayGame.pause(); playPaused = true; pauseBtn.textContent = '▶ Resume'; statusEl.textContent = `Paused after scene ${id} update.`; renderPlayInspector(); });
+    id => { if (!activePlayGame.IsPaused) activePlayGame.pause(); playPaused = true; pauseBtn.textContent = '▶ Resume'; statusEl.textContent = `Paused after scene ${id} update.`; renderPlayInspector(); },
+    hit => {
+      sourceHit = hit;
+      if (!playStepping && !playPaused) {
+        if (!activePlayGame.IsPaused) activePlayGame.pause();
+        playPaused = true;
+        pauseBtn.textContent = '▶ Resume';
+      }
+      statusEl.textContent = 'Paused after frame. Locals captured before ' + hit.path + ':' + hit.line;
+      renderPlayInspector();
+    });
   renderPlayInspector();
   playInspectorTimer = setInterval(renderPlayInspector, 200);
 }
 function stopPlayInspector() {
+  sourceHit = null;
   clearInterval(playInspectorTimer); playInspectorTimer = null;
   restorePlayBreakpoints?.(); restorePlayBreakpoints = null;
   playProfiler?.dispose(); playProfiler = null;
@@ -1168,6 +1189,7 @@ pauseBtn.addEventListener('click', () => {
   if (!activePlayGame) return;
   activePlayGame.pause();
   playPaused = !playPaused;
+  if (!playPaused) sourceHit = null;
   pauseBtn.textContent = playPaused ? '▶ Resume' : '⏸ Pause';
   statusEl.textContent = playPaused ? 'Play mode paused — click Step to advance 1 frame.' : 'Play mode resumed.';
 });

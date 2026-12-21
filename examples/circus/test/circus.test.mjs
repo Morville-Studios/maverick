@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { after, before, test } from 'node:test';
-import { GameElement } from '../maverick.esm.js';
+import { GameElement, KinematicBody } from '../maverick.esm.js';
 import { CircusGame } from '../src/game/CircusGame.js';
 
 const originalImage = globalThis.Image;
@@ -271,14 +271,13 @@ test('MAV-036: failed or rejected startStage leaves StageSelectScene usable with
   const selectScene = game.Scenes.Current;
   assert.equal(selectScene.Id, 'stage-select');
 
-  // Simulate rejected startStage (e.g. Sounds.unlock failure)
-  game.Sounds.unlock = async () => { throw new Error('Audio unlock blocked'); };
+  const origStart = game.startStage.bind(game);
+  game.startStage = async () => { throw new Error('Stage unavailable'); };
   assert.equal(await selectScene.chooseStage(3), false);
   assert.equal(selectScene.entering, false);
   assert.equal(game.Scenes.Current.Id, 'stage-select');
 
   // Simulate startStage resolving false
-  const origStart = game.startStage.bind(game);
   game.startStage = async () => false;
   assert.equal(await selectScene.chooseStage(3), false);
   assert.equal(selectScene.entering, false);
@@ -289,4 +288,86 @@ test('MAV-036: failed or rejected startStage leaves StageSelectScene usable with
   assert.equal(await selectScene.chooseStage(3), true);
   game.Scenes.update(game, 0.4);
   assert.equal(game.Scenes.Current.Id, 'stage3');
+});
+
+test('Controller navigates stages once per tilt, plays, pauses and starts a fresh run', async () => {
+  const game = new CircusGame();
+  await game.initialize();
+  game.onReady();
+  let stick = 0;
+  game.Input.getGamepadAxis = axis => axis === 0 ? stick : 0;
+  const tick = (...buttons) => {
+    for (const button of [0, 8, 9, 12, 13, 14, 15]) game.Input.setGamepadButtonState(button, buttons.includes(button));
+    game.Input.update();
+    game.onUpdate(1 / 60);
+  };
+  tick(0);
+  for (let i = 0; i < 30; i++) tick(0);
+  const select = game.Scenes.Current;
+  assert.equal(select.Id, 'stage-select');
+  assert.equal(select.entering, false);
+  tick(13);
+  tick(13);
+  assert.equal(select.selectedIndex, 1);
+  stick = -1;
+  tick();
+  tick();
+  assert.equal(select.selectedIndex, 0);
+  stick = 0;
+  game.Sounds.unlock = () => new Promise(() => {});
+  tick(0);
+  for (let i = 0; i < 30; i++) tick(0);
+  const stage = game.Scenes.Current;
+  assert.equal(stage.Id, 'stage1');
+  assert.equal(stage.fsm.Current, 'run');
+  tick(15);
+  assert.ok(stage.player.vx > 0);
+  stick = -0.8;
+  tick();
+  assert.ok(stage.player.vx < 0);
+  stick = 0;
+  tick(0);
+  assert.equal(stage.fsm.Current, 'jump');
+  const y = stage.player.y;
+  tick(9);
+  tick(9);
+  tick();
+  assert.equal(stage.player.y, y);
+  tick(9);
+  assert.ok(stage.player.y < y);
+  game.store.set('score', 12);
+  tick(8);
+  for (let i = 0; i < 30; i++) tick(8);
+  assert.equal(game.Scenes.Current.Id, 'stage-select');
+  assert.equal(game.store.get('score'), 0);
+});
+
+test('Maverick advances jumps in every stage and lands performers and pooled monkeys', async () => {
+  const game = new CircusGame();
+  await game.initialize();
+  game.onReady();
+  for (let i=1; i<=5; i++) {
+    game.Scenes.switchTo('stage'+i, game);
+    const stage=game.Scenes.Current, p=stage.player;
+    assert.ok(p.body instanceof KinematicBody);
+    p.y=stage.groundY-60;
+    p.vy=-100;
+    const before=p.y;
+    stage.handleJumpUpdate(1/60,p);
+    assert.ok(p.vy>-100 && p.vy<0 && p.y<before);
+    if(i<=2){
+      p.y=stage.groundY-stage.playerH-1;
+      p.vy=150;
+      stage.handleJumpUpdate(1/60,p);
+      assert.ok(Math.abs(p.y-(stage.groundY-stage.playerH)) < 1e-8);
+      assert.equal(p.vy,0);
+      assert.equal(p.onFloor,true);
+    }
+    if(i===2){
+      const monkey={kind:'monkey',variant:'pink',x:100,y:stage.groundY-23,vy:100,jumpCd:1};
+      stage.onObstacleUpdate(monkey,1/60,0,0,0,0);
+      assert.ok(Math.abs(monkey.y-(stage.groundY-22)) < 1e-8);
+      assert.equal(monkey.vy,0);
+    }
+  }
 });

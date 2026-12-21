@@ -49,12 +49,16 @@ export class World {
     this.route = [];
   }
 
-  navigate(goal: GridCoord): boolean {
+  private path(goal: GridCoord): GridCoord[] {
     const scene = this.district(this.state.map), grid = scene.Map;
-    if (!grid || !Number.isInteger(goal.x) || !Number.isInteger(goal.y)) return false;
-    const path = GridPathfinder.findPath({ x: this.state.col, y: this.state.row }, goal, {
+    if (!grid || !Number.isInteger(goal.x) || !Number.isInteger(goal.y)) return [];
+    return GridPathfinder.findPath({ x: this.state.col, y: this.state.row }, goal, {
       columns: grid.Columns, rows: grid.Rows, isWalkable: (x, y) => scene.isCellTraversable(x, y),
     });
+  }
+
+  navigate(goal: GridCoord): boolean {
+    const path = this.path(goal);
     if (!path.length) return false;
     this.route = path.slice(1);
     return true;
@@ -75,9 +79,28 @@ export class World {
     return true;
   }
 
-  get nearStore(): boolean {
-    const { col, row, map } = this.state;
-    const scene = this.district(map);
+  /** Find a reachable entrance from the edited map without relying on its visual marker. */
+  walkToStore(): boolean {
+    const scene = this.district(this.state.map), grid = scene.Map;
+    this.route = [];
+    if (!grid) return false;
+    if (this.nearStore) return true;
+    let best: GridCoord[] = [];
+    for (let y = 0; y < grid.Rows; y++) {
+      for (let x = 0; x < grid.Columns; x++) {
+        if (!scene.isCellTraversable(x, y) || !this.besideStore(x, y)) continue;
+        const path = this.path({ x, y });
+        if (path.length && (!best.length || path.length < best.length)) best = path;
+      }
+    }
+    this.route = best.slice(1);
+    return best.length > 0;
+  }
+
+  get nearStore(): boolean { return this.besideStore(this.state.col, this.state.row); }
+
+  private besideStore(col: number, row: number): boolean {
+    const scene = this.district(this.state.map);
     return [[col + 1, row], [col - 1, row], [col, row + 1], [col, row - 1]]
       .some(([x, y]) => scene.occupantsAt(x, y).some(item => item.name === 'store' && item.interaction));
   }

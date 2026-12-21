@@ -6,7 +6,7 @@ Open **Town Square**. Choose **Rain**, **Snow**, **Wind** or **Cherry blossoms**
 
 ## Use an effect in another game
 
-Install @morvillestudios/maverick 0.11.0. The following uses its production entry. It takes an existing Maverick viewport. No game or demonstration files are required.
+Install @morvillestudios/maverick 0.12.0. The following uses its production entry. It takes an existing Maverick viewport. No game or demonstration files are required.
 
 ```ts
 import {ParticleEmitter3D, WaterSurface3D, Breakable3D}

@@ -41,13 +41,12 @@ export class Stage1LionScene extends BaseStageScene {
   }
 
   handleRunUpdate(dt, p) {
-    const left = this.game.Input.isActionPressed('left');
-    const right = this.game.Input.isActionPressed('right');
+    const { left, right } = this.movement();
     p.vx = right ? 95 : left ? -75 : 0;
     const nextX = Math.max(16, Math.min(3240, p.x + p.vx * dt));
     this.anim.play(nextX === p.x ? 'idle' : 'run');
     p.x = nextX;
-    if (this.game.Input.isActionJustPressed('jump') && p.onFloor) {
+    if (this.jumpPressed() && p.onFloor) {
       p.vy = -250;
       p.onFloor = false;
       this.game.Sounds.play('jump', { bus: 'sfx', volume: 0.7 }).catch(() => {});

@@ -66,7 +66,7 @@ export class FightScene extends Scene {
     this.paused = false;
     this.resultDelay = 0;
     this.transitioning = false;
-    this.game.Input.clearAll();
+    this.game.resetSceneInput();
     this.syncElements();
 
     const oppName = run.isBonusStage ? 'BONUS STAGE' : (OPPONENTS[run.opponentIndex]?.name ?? 'WANG');
@@ -82,12 +82,14 @@ export class FightScene extends Scene {
 
   private readInput(): CombatInput {
     const inp = this.game!.Input;
+    const x = inp.getGamepadAxis(0, 0, 0.4);
+    const y = inp.getGamepadAxis(1, 0, 0.5);
     return {
-      left: inp.isActionPressed('left'),
-      right: inp.isActionPressed('right'),
-      up: inp.isActionPressed('up'),
-      down: inp.isActionPressed('down'),
-      upJustPressed: inp.isActionJustPressed('up'),
+      left: inp.isActionPressed('left') || x < 0,
+      right: inp.isActionPressed('right') || x > 0,
+      up: inp.isActionPressed('up') || y < 0,
+      down: inp.isActionPressed('down') || y > 0,
+      upJustPressed: inp.isActionJustPressed('up') || inp.isActionJustPressed('confirm'),
       punchJustPressed: inp.isActionJustPressed('punch'),
       kickJustPressed: inp.isActionJustPressed('kick'),
     };
@@ -95,11 +97,17 @@ export class FightScene extends Scene {
 
   onUpdate(game: Game, dt: number): void {
     if (!this.game) return;
+    if (this.transitioning) return;
+    if (this.game.Input.isActionJustPressed('restart')) {
+      this.transitioning = true;
+      void this.game.startNewRun().catch(() => { this.transitioning = false; });
+      return;
+    }
     if (this.game.Input.isActionJustPressed('start')) {
       this.paused = !this.paused;
       this.game.Sounds.setBusMuted('music', this.paused);
       this.game.Sounds.play('sfx-pause', { bus: 'sfx', volume: 0.7 }).catch(() => {});
-      this.game.onStatus?.(this.paused ? 'PAUSED — Press Enter/Space to resume.' : 'Resumed.');
+      this.game.onStatus?.(this.paused ? 'PAUSED — Press Menu / Options or Enter / Space to resume.' : 'Resumed.');
       return;
     }
     if (this.paused) return;

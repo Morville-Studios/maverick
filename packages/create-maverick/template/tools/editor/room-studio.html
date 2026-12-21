@@ -35,11 +35,14 @@ fieldset{min-width:0;margin:10px 0;padding:8px;border:1px solid #52717e}fieldset
 <label>Detail tier<select id="tier"><option>gameplay</option><option>cinematic</option><option>crowd</option><option>rts</option></select></label>
 <details id="land"><summary>Landscape</summary>
 <small>Click a tile to paint it. Up is north (−Z). Heights in metres. Paint enables grid travel.</small>
-<label>Brush<select id="brush"><option>Steps</option><option>Ramp east</option><option>Ramp south</option><option>Bridge</option><option>Erase</option></select></label>
+<label>Deck<select id="deck"><option value="0">0 · Ground</option><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option><option>6</option><option>7</option></select></label>
+<small>Paint or erase one deck at a time. Dots mark empty cells. A ring marks a tile on another deck. Inspect all elevations by hovering a cell.</small>
+<label>Brush<select id="brush"><option>Steps</option><option>Ramp east</option><option>Ramp south</option><option>Ramp west</option><option>Ramp north</option><option>Bridge</option><option>Erase</option></select></label>
 <label>Centre height<input id="elevation" type="number" min="0" max="100" step=".1" value=".3"></label>
 <label>Ground color<input type="color" id="ground" value="#68af84"></label>
 <div id="terrain"></div>
 <button id="stairs">Try staircase</button>
+<button id="crossing">Try stacked walkways</button>
 <button id="clear-land">Clear tiles</button>
 </details>
 <div id="tree"></div></aside>

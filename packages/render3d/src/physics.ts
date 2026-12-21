@@ -708,3 +708,38 @@ export class SecondaryMesh3D {
     this.joins.clear()
   }
 }
+
+/** Dedicated playback solver for one immutable take. The host supplies the
+ * pose and forces at an absolute simulation tick. Checkpoints include velocity. */
+export function rigPlayback3D(snapshot:RigPhysicsSnapshot,
+  sample:(tick:number)=>{pose:RigPhysicsPose;wind?:Vec3;obstacles?:readonly BoundShape3D[]},
+  {hz=60,floor=0,interval=30,capacity=60}={}) {
+  if(![interval,capacity].every(n=>Number.isSafeInteger(n)&&n>0))throw RangeError('Invalid physics cache')
+  const solver=new CharacterPhysics3D(snapshot,sample(0).pose,hz,floor)
+  const initial=solver.checkpoint()
+  const saved=new Map<number,RigCheckpoint>()
+  let tick=0
+  function seek(target:number,signal?:AbortSignal):RigPhysicsFrame {
+    if(!Number.isSafeInteger(target)||target<0)throw RangeError('Invalid simulation tick')
+    signal?.throwIfAborted()
+    let best=tick<=target?tick:-1
+    for(const key of saved.keys())if(key>best&&key<=target)best=key
+    if(best!==tick){
+      best=Math.max(0,best)
+      solver.restore(saved.get(best)??initial,sample(best).pose)
+      tick=best
+    }
+    while(tick<target){
+      signal?.throwIfAborted()
+      const input=sample(tick+1)
+      solver.step(input.pose,input.wind,input.obstacles)
+      tick++
+      if(tick%interval===0&&!saved.has(tick)){
+        if(saved.size>=capacity)saved.delete(saved.keys().next().value!)
+        saved.set(tick,solver.checkpoint())
+      }
+    }
+    return solver.frame
+  }
+  return {seek,get checkpoints(){return saved.size},dispose(){saved.clear();solver.dispose()}}
+}

@@ -491,6 +491,8 @@ test('KungFuGame: title start, 3-loss game over, and Top 10 save', async () => {
   assert.equal(game.Scenes.Current?.Id, 'title');
   assert.equal(game.getSelectedLevel(), 0);
 
+  // No pointer or keyboard gesture has granted audio permission.
+  game.Sounds.unlock = () => new Promise(() => {});
   await game.startNewRun();
   game.Scenes.update(game, 0.4);
   assert.equal(game.Scenes.Current?.Id, 'fight');
@@ -678,4 +680,59 @@ test('CombatRules: loop damage scales (2 -> 3 -> 4), opponents keep distance, an
   taoFb.opponent.stunTimer = 10;
   taoFb.step({});
   assert.ok(taoFb.projectile.x < 140, 'Projectile keeps moving during hitstop and opponent stun');
+});
+
+test('standard controller selects difficulty, fights, pauses and restarts without held-button repeats', async () => {
+  const game = new KungFuGame();
+  await game.initialize();
+  game.onReady();
+  const axes = [0, 0];
+  game.Input.getGamepadAxis = (axis, index, threshold) => Math.abs(axes[axis]) >= threshold ? axes[axis] : 0;
+  const step = (...buttons) => {
+    for (let i = 0; i < 16; i++) game.Input.setGamepadButtonState(i, buttons.includes(i));
+    game.Input.update();
+    game.Scenes.Current.onUpdate(game, 1 / 60);
+  };
+  step(15);
+  assert.equal(game.getSelectedLevel(), 1);
+  axes[0] = -0.8;
+  step();
+  assert.equal(game.getSelectedLevel(), 0);
+  axes[0] = 0;
+  step(9);
+  await new Promise(resolve => setImmediate(resolve));
+  game.Scenes.update(game, 0.4);
+  const fight = game.Scenes.Current;
+  const sim = fight.getSimulation();
+  sim.phase = 'active';
+  step(9);
+  assert.equal(fight.isPaused(), false);
+  const startX = sim.lee.x;
+  step(15);
+  assert.equal(sim.lee.x, startX + 1);
+  axes[0] = -0.8;
+  step();
+  assert.equal(sim.lee.x, startX);
+  axes[0] = 0.1;
+  axes[1] = 0.8;
+  step();
+  assert.equal(sim.lee.pose, 4);
+  step(2);
+  assert.equal(sim.lee.actionCode, 0x14);
+  axes[1] = 0;
+  sim.lee.actionTimer = 0;
+  step(0);
+  assert.equal(sim.lee.jumpIdx, 0);
+  step(1);
+  assert.equal(sim.lee.actionCode, 0x28);
+  step(9);
+  step(9);
+  assert.equal(fight.isPaused(), true);
+  step();
+  step(9);
+  assert.equal(fight.isPaused(), false);
+  step(8);
+  await new Promise(resolve => setImmediate(resolve));
+  game.Scenes.update(game, 0.4);
+  assert.notEqual(game.Scenes.Current.getSimulation(), sim);
 });

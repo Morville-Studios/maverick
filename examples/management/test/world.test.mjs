@@ -91,3 +91,20 @@ test('failed loads leave location, queued route and progress unchanged', () => {
     assert.deepEqual(world.route,route);
   }
 });
+
+test('Walk to store follows the shortest accessible route with edited entrances', () => {
+  const {world, blocked} = fixture();
+  blocked.add('3,2');
+  assert.equal(world.walkToStore(), true);
+  assert.deepEqual(world.route, [{x:2,y:3}]);
+  assert.ok(world.step());
+  assert.ok(world.nearStore);
+  assert.ok(world.walkToStore());
+  assert.equal(world.route.length, 0);
+  world.travel('market');
+  assert.ok(world.navigate({x:0,y:0}));
+  blocked.add('2,3');
+  blocked.add('3,4');
+  assert.equal(world.walkToStore(), false);
+  assert.equal(world.route.length, 0);
+});

@@ -85,14 +85,14 @@ export class TitleScene extends Scene {
     this.starting = false;
     this.blink = 0;
     this.game.Sounds.stopMusic();
-    this.game.Input.clearAll();
+    this.game.resetSceneInput();
     this.game.setSelectedLevel(0);
     this.updateDifficultyButtons();
     this.game.UI.add(this.normalButton);
     this.game.UI.add(this.hardButton);
     this.game.UI.add(this.startButton);
     this.game.UI.setFocus(this.startButton);
-    this.game.onStatus?.('Title ready — Press Enter/Space to start.');
+    this.game.onStatus?.('Title ready — Press A / Cross or Enter / Space to start.');
   }
 
   onExit(): void {
@@ -105,9 +105,11 @@ export class TitleScene extends Scene {
   onUpdate(_g: KungFuGame, dt: number): void {
     if (!this.game) return;
     this.blink += dt;
-    if (this.game.Input.isActionJustPressed('left')) this.chooseDifficulty(0);
-    if (this.game.Input.isActionJustPressed('right')) this.chooseDifficulty(1);
-    if (this.game.Input.isActionJustPressed('start')) {
+    const input = this.game.Input;
+    const stick = input.getGamepadAxis(0, 0, 0.5);
+    if (input.isActionJustPressed('left') || (stick < 0 && this.game.getSelectedLevel() !== 0)) this.chooseDifficulty(0);
+    if (input.isActionJustPressed('right') || (stick > 0 && this.game.getSelectedLevel() !== 1)) this.chooseDifficulty(1);
+    if (input.isActionJustPressed('start') || input.isActionJustPressed('confirm')) {
       void this.startRun();
     }
   }

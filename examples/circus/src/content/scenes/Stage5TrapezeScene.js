@@ -1,4 +1,4 @@
-import { GOAL_X, GRAVITY, H } from '../systems/constants.js';
+import { GOAL_X, H } from '../systems/constants.js';
 import { BaseStageScene } from '../systems/BaseStageScene.js';
 import stageLayout from './stage5.scene.json' with { type: 'json' };
 
@@ -55,8 +55,7 @@ export class Stage5TrapezeScene extends BaseStageScene {
   }
 
   handleRunUpdate(dt, p) {
-    const left = this.game.Input.isActionPressed('left');
-    const right = this.game.Input.isActionPressed('right');
+    const { left, right } = this.movement();
     if (this.ropeIdx >= 0) {
       const rp = this.ropes[this.ropeIdx];
       const swingDir = Math.cos(rp.swingT);
@@ -68,7 +67,7 @@ export class Stage5TrapezeScene extends BaseStageScene {
       const ang = Math.sin(rp.swingT) * rp.amp;
       p.x = rp.anchorX + Math.sin(ang) * rp.len - 12;
       p.y = rp.anchorY + Math.cos(ang) * rp.len - 12;
-      if (this.game.Input.isActionJustPressed('jump')) {
+      if (this.jumpPressed()) {
         rp.cooldown = 1.0;
         this.ropeIdx = -1;
         p.vx = Math.cos(rp.swingT) * rp.amp * 2.4 * rp.len * 0.72;
@@ -81,9 +80,7 @@ export class Stage5TrapezeScene extends BaseStageScene {
   }
 
   handleJumpUpdate(dt, p) {
-    p.x = Math.max(16, Math.min(GOAL_X + 16, p.x + p.vx * dt));
-    p.vy += GRAVITY * dt;
-    p.y += p.vy * dt;
+    this.advanceJump(dt, p);
 
     for (let i = 0; i < this.ropes.length; i++) {
       const rp = this.ropes[i];

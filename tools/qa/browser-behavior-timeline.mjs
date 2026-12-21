@@ -23,7 +23,7 @@ function replace(relative, source) {
   fs.copyFileSync(path.join(repo, source), target);
 }
 for (const name of ['behavior-studio.js', 'behavior-studio.html', 'behavior-project.mjs', 'behavior-graph.mjs',
-  'ide-service.mjs', 'managed-project.mjs', 'ide-service.cjs', 'ide-definition.cjs', 'ide-code-wiring.cjs', 'ide-export.cjs'])
+  'ide-service.mjs', 'managed-project.mjs', 'ide-service.cjs', 'ide-definition.cjs', 'play-debug.cjs', 'play-breakpoints.mjs', 'ide-code-wiring.cjs', 'ide-export.cjs'])
   replace(`tools/editor/${name}`, `packages/create-maverick/template/tools/editor/${name}`);
 replace('tools/project.cjs', 'packages/create-maverick/lib/project.cjs');
 const original = fs.readFileSync(behaviorPath);

@@ -69,9 +69,15 @@ function runGate(root, kind, project) {
 
 /** Adds only project-local, development-time checked project operations to Vite. */
 function maverickIdeService() {
+  let probe = null;
   return {
     name: 'maverick-ide-service',
     apply: 'serve',
+    enforce: 'pre',
+    transform(source, id) {
+      if (!probe || path.resolve(id) !== probe.file || source !== probe.source) return null;
+      return { code: probe.code, map: null };
+    },
     configureServer(server) {
       const root = path.resolve(server.config.root);
       const project = require('../project.cjs');
@@ -99,6 +105,16 @@ function maverickIdeService() {
             if (!['check', 'typecheck', 'test', 'build'].includes(input?.kind)) throw new Error('Unknown IDE check.');
             stage = input.kind === 'typecheck' ? 'typecheck' : input.kind === 'check' ? 'validation' : 'build';
             return send(response, 200, { projectId: localIndex.projectId, kind: input.kind, output: runGate(root, input.kind, project) });
+          }
+          if (pathname === '/__maverick/ide/breakpoint') {
+            const nextProbe = require('./play-debug.cjs').prepareProbe(root, localIndex, await body(request));
+            const files = new Set([probe?.file, nextProbe?.file]);
+            probe = nextProbe;
+            for (const file of files) if (file) {
+              const modules = server.moduleGraph?.getModulesByFile(file.split(path.sep).join('/'));
+              for (const mod of modules ?? []) server.moduleGraph.invalidateModule(mod);
+            }
+            return send(response, 200, { location: probe?.location ?? null });
           }
           if (pathname === '/__maverick/ide/definition') {
             const input = await body(request);

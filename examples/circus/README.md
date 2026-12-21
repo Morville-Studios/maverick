@@ -1,8 +1,8 @@
 # Circus Charlie (`examples/circus/`)
 
-A retro 8-bit (`256×240`, crisp pixelated scaling) 5-stage arcade tribute to **Circus Charlie** (originally created by **Konami**), built to showcase **Maverick Game Engine™ `0.11.0`**'s capability to create classic browser-based games with modular scenes, swappable PNG sprite sheets, and `.wav` audio.
+A retro 8-bit (`256×240`, crisp pixelated scaling) 5-stage arcade tribute to **Circus Charlie** (originally created by **Konami**), built to showcase **Maverick Game Engine™ `0.12.0`**'s capability to create classic browser-based games with modular scenes, swappable PNG sprite sheets, and `.wav` audio.
 
-The project index is schema v5. Maverick's Sprite Studio owns the logo and seven gameplay sheets, including per-frame body, hurt, hit and trigger regions, pivots and clips. UI Studio owns the title, stage-select and results layouts. Audio Studio owns `managed-stage-clear`. Scene/Object Studio own data attached to all five scripted stages: ten Stage 1 pots, a Stage 2 monkey spawn, Stage 3 balls, Stage 4 springs and Stage 5 rope anchors. The live game reads authored frames, menu controls, stage placements and clear-cue volume while retaining its JavaScript movement, scoring and progression rules. Dynamic spawns, collision responses and the sample trigger's gameplay response remain game code. Run `npm run check:project` and `npm run build` after an IDE save.
+The project index is schema v5. Maverick's Sprite Studio owns the logo and seven gameplay sheets, including per-frame body, hurt, hit and trigger regions, pivots and clips. UI Studio owns the title, stage-select and results layouts. Audio Studio owns `managed-stage-clear`. Scene/Object Studio own data attached to all five scripted stages: ten Stage 1 pots, a Stage 2 monkey spawn, Stage 3 balls, Stage 4 springs and Stage 5 rope anchors. The live game reads authored frames, menu controls, stage placements and clear-cue volume while retaining its JavaScript movement, scoring and progression rules. Maverick KinematicBody advances airborne movement on all five stages and gravity for jumping monkeys. CollisionSystem resolves floor landings in stages one and two. The game decides which moving objects catch the performer, award points or end the run. Run `npm run check:project` and `npm run build` after an IDE save.
 
 ## Project Layout
 
@@ -53,6 +53,8 @@ npm run dev --prefix examples/circus -- --port 4176
 ```
 
 Open the URL printed by Vite and press **Space** (or click **Start / Restart**). The canvas receives keyboard focus on startup.
+
+With a standard Xbox or PlayStation controller, press **A / Cross** to start, choose a stage, jump, release the trapeze or save your score (a blank name becomes PLAYER). Use **D-pad up/down** or tilt the **left stick** once per menu step. Use **D-pad left/right** or the **left stick** to move during play. Press **Menu / Options** or **P** to pause and resume. **View / Create** starts a new run from stage selection, resetting score, lives and cleared stages. If sound is blocked, click the game once.
 
 In Stage 1, the lion holds its idle pose until Charlie moves left or right; the run cycle resumes only while horizontal movement occurs.
 

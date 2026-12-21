@@ -82,6 +82,17 @@ test('wizard scene and startup choices match checked CLI projects', t => {
     const rendered = renderWizardProject(manifest, { projectName, projectId: 'preset-game', width, height, template, startupScene,
       ...(advanced ? { renderer: 'webgl2', inputPreset: 'keyboard-gamepad' } : {}) });
     const expected = new Map(rendered.files.map(file => [file.path, Buffer.from(file.bytes)]));
+    for (const entry of ['CLAUDE.md', 'GEMINI.md', '.github/copilot-instructions.md']) {
+      const contents = expected.get(entry)?.toString() ?? '';
+      const link = contents.match(/\]\(([^)]+)\)/)?.[1];
+      assert.ok(link, entry);
+      assert.equal(path.posix.join(path.posix.dirname(entry), link), 'AGENTS.md');
+    }
+    const instructions = expected.get('AGENTS.md')?.toString() ?? '';
+    assert.match(instructions, /First step for every task/);
+    assert.match(instructions, /Do not duplicate engine behavior/);
+    assert.match(instructions, /node_modules\/@morvillestudios\/maverick\/docs\/AI-GUIDE\.md/);
+    assert.match(expected.get('README.md').toString(), /\[AGENTS\.md\]\(AGENTS\.md\)/);
     function walk(dir, relative = '') {
       for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         const next = relative ? `${relative}/${entry.name}` : entry.name;

@@ -24,7 +24,7 @@ function copyCurrent(name) {
   fs.copyFileSync(path.join(repo, 'packages/create-maverick/template/tools/editor', name), target);
 }
 for (const name of ['ui-studio.html','ui-studio.js','ui-project.mjs','sprite-project.mjs','ui-templates.mjs',
-  'ide-service.mjs','managed-project.mjs','ide-service.cjs','ide-definition.cjs','ide-code-wiring.cjs','ide-export.cjs']) copyCurrent(name);
+  'ide-service.mjs','managed-project.mjs','ide-service.cjs','ide-definition.cjs', 'play-debug.cjs', 'play-breakpoints.mjs','ide-code-wiring.cjs','ide-export.cjs']) copyCurrent(name);
 const checkerPath = path.join(project, 'tools/project.cjs');
 backups.set(checkerPath, fs.readFileSync(checkerPath));
 fs.copyFileSync(path.join(repo, 'packages/create-maverick/lib/project.cjs'), checkerPath);

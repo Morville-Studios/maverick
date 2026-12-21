@@ -95,8 +95,8 @@ a:hover {
 }
 
 .brand-logo-l {
-  height: 200px;
-  width: auto;
+  width: min(100%, 600px);
+  height: auto;
   flex-shrink: 0;
   display: block;
   object-fit: contain;
@@ -441,7 +441,13 @@ a:hover {
   font-weight: 600;
 }
 
+.content [id] {
+  scroll-margin-top: 9rem;
+}
+
 .content {
+  min-width: 0;
+  overflow-wrap: anywhere;
   padding: 40px clamp(20px, 5vw, 56px);
   max-width: 920px;
 }
@@ -568,6 +574,7 @@ p {
 
 .demo-controls {
   display: flex;
+  align-items: center;
   flex-wrap: wrap;
   gap: 8px;
 }
@@ -750,7 +757,10 @@ th {
     padding-top: 44px;
   }
   .layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .layout > .content {
+    order: -1;
   }
   .sidebar {
     position: static;

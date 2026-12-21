@@ -108,3 +108,8 @@ export async function showIdeGates(project) {
     host.append(button);
   }
 }
+
+export async function setIdeBreakpoint(project, request) {
+  if (!await detectIdeService(project)) fail('Run npm run dev in your game folder and open Code Studio on that server.');
+  return post('breakpoint', { ...request, projectId: project.index.projectId });
+}

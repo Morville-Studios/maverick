@@ -1,9 +1,14 @@
 # Maverick Game Engine™
 
+**[maverick.morvillestudios.com](https://maverick.morvillestudios.com/)** · [Install with npm and build your first game](https://maverick.morvillestudios.com/01-quick-start.html#install) · [Play the demos](https://maverick.morvillestudios.com/examples.html)
+
+**Before writing code or asking an AI to build a feature**, check [what Maverick already provides](https://github.com/Morville-Studios/maverick/blob/master/docs/AI-GUIDE.md#first-step-for-every-task). Use those APIs for engine behavior. New Maverick projects include `AGENTS.md`. For an existing project, merge the [project instructions](https://github.com/Morville-Studios/maverick/blob/master/packages/create-maverick/template/AGENTS.md) into the rules your assistant reads. The installed guide is at `node_modules/@morvillestudios/maverick/docs/AI-GUIDE.md`.
+
 [Morville Studios](https://morvillestudios.com) builds Maverick for 2D, isometric 2.5D and 3D browser games. **Install one package, `@morvillestudios/maverick`.** It brings Three.js with it. All three kinds of drawing share one visible canvas and one WebGL2 context.
 
 | I want to… | Start here |
 | --- | --- |
+| Try a controller | [Play Sky Runner and test buttons, triggers and sticks](https://maverick.morvillestudios.com/controller/) · [Example source](https://github.com/Morville-Studios/maverick/tree/master/examples/controller) |
 | Build a first game | [Run the example below](#first-game) or [open the interactive tutorials](https://maverick.morvillestudios.com/) |
 | Create a game visually | [New Project](https://maverick.morvillestudios.com/editor/new-project.html) · [Project generator](https://github.com/Morville-Studios/maverick/blob/master/packages/create-maverick/README.md) · [Room Studio](https://github.com/Morville-Studios/maverick/blob/master/docs/ROOM-STUDIO.md) |
 | Add 3D to a game or use Maverick in an editor | [Drawing, loading and cleanup](https://github.com/Morville-Studios/maverick/blob/master/docs/USAGE.md) |
@@ -13,23 +18,46 @@
 
 ## First game
 
-These instructions target the 0.11.0 release line. Use Node 22.12 or later and a browser with WebGL2. In an empty folder run the following commands **after 0.11.0 is on npm**. For an unpublished build, substitute the [tested archive](https://github.com/Morville-Studios/maverick/blob/master/docs/USAGE.md#before-publication) for the engine install.
+[Play Hit the Zone](https://maverick.morvillestudios.com/01-quick-start.html#play) or build it below. Press **Hit!** when the blue bar crosses the gold zone. Three consecutive hits win.
+
+### Add Maverick to an existing project
+
+Run this in the folder containing your app’s `package.json`.
 
 ```sh
-npm init -y
-npm install --save-dev vite typescript
-npm install --save-exact @morvillestudios/maverick@0.11.0
+npm install @morvillestudios/maverick
 ```
 
-Create `index.html` in that folder. The container gives the game room to draw.
+Import `Game` from `@morvillestudios/maverick` in your browser entry file. Keep your existing build tools. The [step-by-step tutorial](https://maverick.morvillestudios.com/01-quick-start.html#existing) shows where to put the game and when to unmount it.
+
+### Start a new game
+
+Use Node.js 22.12 or later and a browser with WebGL2. These examples target 0.12.0. If that version is not yet available on npm, use the [local archive instructions](https://github.com/Morville-Studios/maverick/blob/master/docs/USAGE.md#before-publication) for the engine install.
+
+```sh
+mkdir hit-the-zone
+cd hit-the-zone
+npm init -y
+npm install --save-dev vite@8.4.4 typescript@5.8.3
+npm install --save-exact @morvillestudios/maverick@0.12.0
+```
+
+Create `index.html` in that folder.
 
 ```html
 <!doctype html>
 <html lang="en">
-  <meta charset="utf-8">
-  <title>My first Maverick game</title>
-  <main id="game-root" style="width: min(100%, 720px); height: 420px"></main>
-  <script type="module" src="./main.ts"></script>
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Hit the Zone</title>
+  </head>
+  <body>
+    <main id="game-root" style="width: min(100%, 660px); height: 344px"></main>
+    <button id="hit" type="button">Hit!</button>
+    <output id="result">Get three hits in a row.</output>
+    <script type="module" src="./main.ts"></script>
+  </body>
 </html>
 ```
 
@@ -38,32 +66,60 @@ Create `main.ts` beside it.
 ```ts
 import { Game } from '@morvillestudios/maverick'
 
-class HelloGame extends Game {
+class HitTheZone extends Game {
   x = 0
-  onReady() { this.x = 0 }
+  score = 0
+
+  onReady() { this.x = this.score = 0 }
   onDisengaged() {}
+
   onUpdate(seconds: number) {
-    this.x = (this.x + 80 * seconds) % 360
+    this.x = (this.x + 120 * seconds) % 400
   }
+
   onDraw() {
     this.Viewport.clear()
-    this.Viewport.drawRect(this.x, 90, 20, 20, '#38bdf8')
+    this.Viewport.drawRect(20, 94, 400, 12, '#334155')
+    this.Viewport.drawRect(180, 70, 80, 60, '#fbbf24')
+    this.Viewport.drawRect(14 + this.x, 56, 12, 88, '#38bdf8')
+  }
+
+  hit() {
+    if (this.IsPaused) return 'Resume to play'
+    const inside = this.x >= 160 && this.x <= 240
+    this.score = inside ? this.score + 1 : 0
+    this.x = 0
+    if (this.score === 3) {
+      this.score = 0
+      return 'You win! Play again?'
+    }
+    return inside ? 'Hit! ' + this.score + ' of 3' : 'Miss! Try again'
   }
 }
 
-const host = document.getElementById('game-root')
-if (!host) throw new Error('Missing #game-root in index.html')
-const game = new HelloGame({
-  name: 'First game',
-  viewport: { width: 360, height: 200, bgColor: '#10182e' }
+const root = document.getElementById('game-root')
+const button = document.getElementById('hit')
+const result = document.getElementById('result')
+if (!root || !button || !result) throw new Error('Check the HTML IDs')
+
+const game = new HitTheZone({
+  name: 'Hit the Zone',
+  viewport: { width: 440, height: 200, bgColor: '#0f172a' }
 })
-game.mount(host, { shell: true })
-window.addEventListener('pagehide', () => game.unmount(), { once: true })
+game.mount(root, { shell: true })
+button.onclick = () => { result.textContent = game.hit() }
+
+window.addEventListener('pagehide', event => {
+  if (!event.persisted) {
+    button.onclick = null
+    game.unmount()
+  }
+})
 ```
 
-Run `npx vite` and open the local URL it prints. Click the game to give it keyboard focus. A blue square moves across a dark background at 80 logical pixels per second. Maximize the game, then choose **Maverick → Windowed**. Use `npx vite build` for a production build. In an app that switches views, call `game.unmount()` when removing the game.
+Run `npx vite` and open the local URL it prints. Click **Hit!** or focus the button and press Space. A miss resets the streak. Change `120` to `180` in `onUpdate` to speed up the bar. Run `npx vite build` to create a production build in `dist/`.
 
-`onUpdate` advances the simulation in fixed time steps. `onDraw` paints once after those updates. Mounting starts the game, so the example needs no second animation loop. [Try a mixed 3D and isometric frame](https://github.com/Morville-Studios/maverick/blob/master/docs/USAGE.md#mixed-scene) next.
+Next, try [sprites and animation](https://maverick.morvillestudios.com/02-elements-and-sprites.html) or [a scene with 3D and isometric graphics](https://github.com/Morville-Studios/maverick/blob/master/docs/USAGE.md#mixed-scene). The [tutorial source](docs/tutorial/index.html) lives in this repository.
 
 ## Asset physics
 

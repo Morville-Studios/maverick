@@ -37,8 +37,18 @@ All art and audio files are included. `npm --prefix examples/kungfu run dev` sta
 
 ## Controls
 
-- **Move / Jump / Crouch:** `←` `→` `↑` `↓` or `W` `A` `S` `D`
-- **Kick (A):** `Z` or `K`
-- **Punch (B):** `X` or `J`
-- **Select difficulty (Normal / Hard):** Click either title option or press `←` / `→` while the canvas is focused
-- **Start / Pause:** `Enter` or `Space`
+Use a standard Xbox or PlayStation controller. Press a button with the game tab active so the browser detects it.
+
+| Action | Xbox / PlayStation | Keyboard |
+| --- | --- | --- |
+| Choose Normal or Hard, move | Left stick or D-pad left/right | Left/right or A/D |
+| Start | A / Cross or Menu / Options | Enter or Space |
+| Jump | A / Cross or up | Up or W |
+| Crouch | Hold down | Down or S |
+| Punch | X / Square | X or J |
+| Kick | B / Circle | Z or K |
+| Pause or resume | Menu / Options | Enter or Space |
+| Restart the run at the selected difficulty | View / Create (Share on PS4) | — |
+| Continue or save a high score | A / Cross | Enter |
+
+For a high score, type a name or press A / Cross to save as PLAYER. Try a punch or kick while crouching or jumping to change the attack.

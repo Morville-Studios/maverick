@@ -8,6 +8,8 @@ export interface TerrainCell3D {
   col: number
   row: number
   y: number
+  /** Ceiling depth below this surface in metres. Defaults to zero. */
+  thickness?: number
 }
 export interface TerrainWaypoint3D extends NavigationPoint3D {
   readonly id: string
@@ -93,6 +95,7 @@ export class TerrainGrid3D {
       const address = key(col,row,level)
       const x = origin.x + (col+.5)*cellSize, z = origin.z + (row+.5)*cellSize
       if (typeof id !== 'string' || !id || typeof level !== 'string' || !level ||
+          !Number.isFinite(cell.thickness??0)||(cell.thickness??0)<0||
           this.points.has(id) || index.has(address) || ![x,y,z].every(Number.isFinite) ||
           !Number.isSafeInteger(col) || !Number.isSafeInteger(row))
         throw new RangeError('Invalid or duplicate terrain cell')
@@ -109,21 +112,21 @@ export class TerrainGrid3D {
     for (const layers of column.values()) {
       layers.sort((a,b) => a.y-b.y)
       for (let i=1; i<layers.length; i++) {
-        const gap = layers[i].y-layers[i-1].y
-        if (!gap) throw new RangeError('Overlapping terrain surfaces')
+        const gap = layers[i].y-layers[i-1].y-(layers[i].thickness??0)
+        if (gap<=0) throw new RangeError('Overlapping terrain surfaces')
         headroom.set(layers[i-1].id,gap-height)
-        if (gap < height) this.blocked.add(layers[i-1].id)
+        if (gap+1e-9 < height) this.blocked.add(layers[i-1].id)
       }
     }
     const connect = (from: string, to: string) => {
       if (this.blocked.has(from) || this.blocked.has(to)) return
       const a = this.point(from), b = this.point(to)
       const rise = Math.abs(a.y-b.y)
-      if (rise > maxStep && Math.atan2(rise,cellSize) > maxSlopeRadians) return
+      if (rise > maxStep+1e-9 && Math.atan2(rise,cellSize) > maxSlopeRadians+1e-9) return
       // An ascending walker remains under the lower cell's ceiling until
       // its trailing side clears the cell boundary. Descents are symmetric.
       const lower = a.y < b.y ? from : to
-      if (rise*(.5+radius/cellSize) > (headroom.get(lower) ?? Infinity)) return
+      if (rise*(.5+radius/cellSize) > (headroom.get(lower) ?? Infinity)+1e-9) return
       if (!clear(a,b,boxes)) return
       const edges = this.edges.get(from)!
       if (edges.includes(to)) throw new RangeError('Duplicate terrain link')

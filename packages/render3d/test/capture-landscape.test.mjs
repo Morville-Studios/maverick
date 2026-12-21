@@ -59,6 +59,10 @@ test('landscape travel snaps edge waypoints to the nearest in-bounds centres',()
 test('a bridge and painted ground cannot overwrite one another in the travel grid',()=>{
   const room=starterRoom()
   room.landscape=[{x:0,z:0,y:.2},{x:0,z:0,y:2,bridge:true}]
+  validateRoom(room)
+  room.landscape.reverse()
+  validateRoom(room)
+  room.landscape.push({x:0,z:0,y:3,deck:1})
   assert.throws(()=>validateRoom(room),/duplicate/)
   room.landscape.reverse()
   assert.throws(()=>validateRoom(room),/duplicate/)
