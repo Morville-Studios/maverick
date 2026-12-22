@@ -4,7 +4,7 @@ Use the packed archive after the [local consumer check](../engineering/npm-relea
 
 ## Workload
 
-The local browser loaded the Cinema GLBs for Rowan and Amara, 36,722,864 bytes combined. The test aborts a pending import and loads the same ID again, scales two high-detail actor rosters at 1920×1080, unloads one model while using the other, re-equips it, and releases and reloads the pair. All actors use the original skinned assets and individual clip times. Repeated uses Rowan alone. Mixed alternates the two. The single-actor baseline always uses Rowan.
+The local browser loaded the After School GLBs for Rowan and Amara, 36,722,864 bytes combined. The test aborts a pending import and loads the same ID again, scales two high-detail actor rosters at 1920×1080, unloads one model while using the other, re-equips it, and releases and reloads the pair. All actors use the original skinned assets and individual clip times. Repeated uses Rowan alone. Mixed alternates the two. The single-actor baseline always uses Rowan.
 
 Each row discards five warm-up frames and measures 30 more. The timer starts before building the actor list. A one-pixel WebGL readback waits for drawing to complete before the timer stops. This is synchronous completion cost, including the readback. It does not measure display refresh. The runner checks changing head positions, submitted triangle counts, stable visible geometry and texture counts, release to zero for both counts, and identical buffer estimates after reloading.
 

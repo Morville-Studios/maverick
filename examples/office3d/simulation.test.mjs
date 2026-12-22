@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createOffice, GUIDE, conversationHeading, nearbyWorker, nextJoke, officeRoster, updateOffice, isWalkable, DESKS } from './simulation.mjs';
+import { createOffice, GUIDE, conversationHeading, nearbyWorker, nextJoke, officeRoster, updateOffice, DESKS } from './simulation.mjs';
 
 test('player moves with normalized input and respects furniture and room bounds', () => {
   const world = createOffice(), start = { ...world.player };
@@ -12,14 +12,14 @@ test('player moves with normalized input and respects furniture and room bounds'
   world.player.x = 6.1; world.player.z = 0;
   for (let i = 0; i < 60; i++) updateOffice(world, 1/60, { right: true });
   assert.ok(world.player.x <= 6.271);
-  assert.equal(isWalkable(DESKS[0].x, DESKS[0].z), false);
+  assert.equal(world.grid.isWalkable(DESKS[0]), false);
 });
 
 test('colleagues move deterministically along walkable routes', () => {
   const first = createOffice(), second = createOffice();
   for (let step = 0; step < 1200; step++) {
     updateOffice(first, 1 / 60, {}); updateOffice(second, 1 / 60, {});
-    for (const person of first.people) assert.equal(isWalkable(person.x, person.z), true);
+    for (const person of first.people) assert.equal(first.grid.isWalkable(person), true);
   }
   assert.deepEqual(first, second);
   assert.ok(first.people.every(person => person.distance > 5));
@@ -81,7 +81,7 @@ test('quest giver stays put and only nearby workers can be addressed',()=>{
   for(let i=0;i<60;i++)updateOffice(world,1/60,{up:true});
   assert.equal(nearbyWorker(world),GUIDE);
   assert.ok(world.player.z>=GUIDE.z+.49);
-  assert.equal(isWalkable(GUIDE.x,GUIDE.z),false);
+  assert.equal(world.grid.isWalkable(GUIDE),false);
 });
 
 test('different shifts have distinct clothing, names and nonrepeating punchlines',()=>{

@@ -1,6 +1,23 @@
 import { CollisionBox } from './CollisionBox';
 import { GameElement } from './GameElement';
 
+/** Compare ordered logical bounds. Use 'strict' when touching edges are safe. */
+export function boundsOverlap2D(
+  ax: number, ay: number, ax2: number, ay2: number,
+  bx: number, by: number, bx2: number, by2: number, edges: 'inclusive' | 'strict' = 'inclusive'
+): boolean {
+  return edges === 'strict'
+    ? Math.max(ax, bx) < Math.min(ax2, bx2) && Math.max(ay, by) < Math.min(ay2, by2)
+    : ax <= bx2 && ax2 >= bx && ay <= by2 && ay2 >= by;
+}
+
+/** Point or summed-radius circle test in logical pixels. */
+export function withinRadius2D(x: number, y: number, cx: number, cy: number, radius: number,
+  edges: 'inclusive' | 'strict' = 'inclusive'): boolean {
+  const distanceSquared = (x - cx) ** 2 + (y - cy) ** 2;
+  return radius >= 0 && (edges === 'strict' ? distanceSquared < radius ** 2 : distanceSquared <= radius ** 2);
+}
+
 export function boxesOverlap(a: CollisionBox, b: CollisionBox): boolean {
   const ra = a.Radius;
   const rb = b.Radius;
@@ -9,10 +26,7 @@ export function boxesOverlap(a: CollisionBox, b: CollisionBox): boolean {
     const ay = a.YPos + a.Height / 2;
     const bx = b.XPos + b.Width / 2;
     const by = b.YPos + b.Height / 2;
-    const dx = ax - bx;
-    const dy = ay - by;
-    const rSum = ra + rb;
-    return dx * dx + dy * dy <= rSum * rSum;
+    return withinRadius2D(ax, ay, bx, by, ra + rb);
   }
   if (ra !== undefined) {
     return circleIntersectsAABB(a.XPos + a.Width / 2, a.YPos + a.Height / 2, ra, b);
@@ -20,20 +34,13 @@ export function boxesOverlap(a: CollisionBox, b: CollisionBox): boolean {
   if (rb !== undefined) {
     return circleIntersectsAABB(b.XPos + b.Width / 2, b.YPos + b.Height / 2, rb, a);
   }
-  return (
-    a.XPos <= b.X2Pos &&
-    a.X2Pos >= b.XPos &&
-    a.YPos <= b.Y2Pos &&
-    a.Y2Pos >= b.YPos
-  );
+  return boundsOverlap2D(a.XPos, a.YPos, a.X2Pos, a.Y2Pos, b.XPos, b.YPos, b.X2Pos, b.Y2Pos);
 }
 
 function circleIntersectsAABB(cx: number, cy: number, r: number, box: CollisionBox): boolean {
   const closestX = Math.max(box.XPos, Math.min(cx, box.X2Pos));
   const closestY = Math.max(box.YPos, Math.min(cy, box.Y2Pos));
-  const dx = cx - closestX;
-  const dy = cy - closestY;
-  return dx * dx + dy * dy <= r * r;
+  return withinRadius2D(cx, cy, closestX, closestY, r);
 }
 
 /** Collection of `CollisionBox` instances attached to a `GameElement` with bitmask layer/mask filtering. */

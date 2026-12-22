@@ -4,6 +4,17 @@
 
 This is the current cross-product delivery plan for Maverick. It replaces the old version-based modernization backlog, retained as [historical context](ROADMAP-modernization-history.md). The historical document is not a work queue or evidence of current status. Detailed contracts and task records remain authoritative for their own acceptance criteria; this roadmap coordinates their order and dependencies.
 
+## 0.13.0 shared playback and rendering
+
+**Implemented and tested locally.** The engine passed the matched fall, character and video comparisons. Strict timing and Avatarium wardrobe checks remain open for migration. Publication and registry checks follow owner release. See the [comparison record and migration advice](MAV-145-RESULTS.md). [MAV-145](engineering/tasks/MAV-145.md) tracks the work after the current 0.12.x changes. The earlier release checks below remain open on their own terms.
+
+1. Use published **0.12.0** as the comparison baseline. Retain both teams' findings and [record which builds the evidence covers](engineering/tasks/MAV-145.md#version-evidence). Separate asset problems and application settings from missing engine behavior.
+2. Start the [Avatarium comparisons](AVATARIUM-RUNTIME-PLAN.md) with Blender exports, then fix verified impact, fall and clothing problems while preserving precise pins and ground contact.
+3. In parallel, start the [Cinemo comparisons](CINEMO-RENDERING-PLAN.md) with light, color and focus. Then test camera moves, effects across cuts and sharp graphics during motion blur.
+4. Prove the same poses, contacts and frames survive seeking, baking, equipment changes and reuse in games. Recommend migration separately for each behavior after a published package passes.
+
+This milestone extends the existing character, viewport and cinematic workstreams. [Product ownership](adr/0043-product-ownership.md) stays unchanged.
+
 ## 0.12.0 repository work
 
 **Required before sign-off.** The [0.12.0 verification record](RELEASE-012-QA.md) tracks editor and debugging workflows, accessibility across browsers, physical mobile, controller and VR use, and production performance and assets. These are release requirements even when the test needs hardware.
@@ -16,11 +27,13 @@ The code now includes stacked room surfaces and routing, Play statement inspecti
 
 [MAV-117](engineering/tasks/MAV-117.md) implements a [five-second launch splash and asset readiness lifecycle](SPEC-LOADING.md) for games and scenes. [ADR-0034](adr/0034-loading.md) was approved. [Tutorial 19](tutorial/19-loading.html) runs the local SDK. The loading API shipped with 0.9.0.
 
+Avatarium creates models and animations and tests each motion on its model. Maverick interprets those assets, renders scenes and runs game physics. Cinemo directs cutscenes and exports finished videos. Follow the [ownership decision and architecture review scale](adr/0043-product-ownership.md) for every task.
+
 ## Product and ownership
 
 Maverick is a web-first engine and creator workspace for 2D, isometric 2.5D and 3D games. It must support visual, low-code creators and developers using TypeScript in the same project. Circus, Kung Fu, a Maverick-native management-game pilot and Office provide different acceptance workloads. Ekonomiya informs generic requirements; its migration and editor retirement happen later, and work on this plan does not change that repository.
 
-Maverick also supplies reusable rendering, animation, physics and playback capabilities to Avatarium and the planned Cinemo. Avatarium owns character and wardrobe authoring, fitting and character asset builds. Maverick owns engine runtime, shared rendering, simulation and game authoring. Cinemo owns directing, editing, voice production, encoding and production workflows. These products retain separate repositories, versioned dependencies and acceptance records. External Unity/Unreal import tests are character-package portability gates, not prerequisites for the basic Maverick or Avatarium renderer cutover.
+Maverick also supplies reusable rendering, animation, physics and playback capabilities to Avatarium and Cinemo. Avatarium owns character and wardrobe authoring, fitting and character asset builds. Maverick owns engine runtime, shared rendering, simulation and game authoring. Cinemo owns directing, editing, voice production, encoding and production workflows. These products retain separate repositories, versioned dependencies and acceptance records. External Unity/Unreal import tests are character-package portability gates, not prerequisites for the basic Maverick or Avatarium renderer cutover.
 
 **Owner-directed target:** extend the existing `SceneManager`; use Three.js for 2D, isometric and 3D on one visible canvas, one WebGL context, one renderer and one host clock per unified game view. Keep caller-owned and engine-managed mounting. [ADR-0041](adr/0041-unified-renderer.md) fixes the rendering and package decisions. Legacy drawing settings use the shared Three.js renderer. Preserve project data, saves, input, audio and public 2D behavior. Physics and schema decisions remain subject to review.
 
@@ -85,7 +98,7 @@ The [adapter](../examples/spatial/cinemo/README.md) builds a separate Cinemo edi
 | --- | --- |
 | Maverick | Reusable camera, shader, lighting and artistic effects, including realistic and cel-shaded looks. Render several cameras from one evaluated 3D scene at a single time point. |
 | Cinemo | Film timeline, camera placement and timing, shot selection, cuts, split-screen layout, per-shot look and human override of AI direction. |
-| Avatarium | Reusable actors, rigs and motions. |
+| Avatarium | Model, rig and motion authoring, testing and export. |
 
 **Acceptance.** Evaluate a performance once at a chosen time. Render wide, close-up and reaction views from that same state. Use them for a cut and a split-screen in a Cinemo fixture. Change camera order and per-shot looks, then verify identical actor poses, animation time and simulation state with no replay, extra ticks or duplicate events. Verify a human can override the AI-directed shot in Cinemo. Retain the [cinematic playback checks](#cinematic-production-and-playback) below.
 

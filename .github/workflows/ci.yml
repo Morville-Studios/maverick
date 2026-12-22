@@ -22,12 +22,12 @@ jobs:
       - run: npm ci
       - run: npm ci --prefix examples/kungfu
       - run: npm ci --prefix examples/spatial --ignore-scripts
-      - run: node --test examples/spatial/town/model.test.js examples/spatial/audit.test.mjs
       - run: npm run typecheck
       - run: npm test
       - run: npm test --prefix packages/physics-contract
       - run: npm run test:consumer --prefix packages/physics-contract
       - run: npm run build
+      - run: node --test examples/spatial/town/model.test.js examples/spatial/audit.test.mjs
       - run: npm run verify:ide-journey
       - run: npm run verify:ide-wizard
       - run: npm run verify:ide-frame

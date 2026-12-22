@@ -7,7 +7,7 @@ import {
 } from '../../maverick.esm.js';
 import { createCircusManifest } from '../content/systems/assetManifest.js';
 import { H, W } from '../content/systems/constants.js';
-import { registerProject } from '../generated/registerProject.js';
+import { registerProject } from '#managed-project';
 import performerSheet from '../content/spritesheets/performer-managed.frames.json' with { type: 'json' };
 import crowdSheet from '../content/spritesheets/crowd-managed.frames.json' with { type: 'json' };
 import walkerSheet from '../content/spritesheets/walker-managed.frames.json' with { type: 'json' };

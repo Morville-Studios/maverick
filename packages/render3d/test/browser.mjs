@@ -4,7 +4,10 @@ import {setTimeout as wait} from 'node:timers/promises'
 import {resolve} from 'node:path'
 import fs from 'node:fs'
 import assert from 'node:assert/strict'
-const worker=process.argv.find(arg=>arg.startsWith('--actor-worker='))?.split('=')[1]
+const interchange=process.argv.includes('--interchange')
+if(interchange&&!process.env.MAVERICK_GLBS)throw Error('Set MAVERICK_GLBS to the six Blender fixtures')
+const delivery=process.argv.includes('--delivery')
+const worker=delivery?'delivery':interchange?'interchange':process.argv.find(arg=>arg.startsWith('--actor-worker='))?.split('=')[1]
 if(process.argv.includes('--actors') && !worker){
   // Each mode owns a fresh browser and GPU context. Reusing a restored context
   // across page navigations can stall some headless browser/driver combinations.
@@ -23,7 +26,7 @@ const timeout=setTimeout(()=>{console.error('Browser regression timed out during
 // Forced context restoration of skinned models can stall on some hardware drivers.
 // Run the extended actor suite on SwiftShader by default; set MAVERICK_TEST_GPU=hardware
 // to exercise the actual GPU. The ordinary browser suite still uses the actual GPU.
-const software=process.argv.includes('--actors') && process.env.MAVERICK_TEST_GPU!=='hardware'
+const software=delivery||interchange||process.argv.includes('--actors') && process.env.MAVERICK_TEST_GPU!=='hardware'
 const edge=spawn(process.env.EDGE||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
  ['--headless','--no-first-run','--disable-background-timer-throttling','--disable-renderer-backgrounding',
  '--enable-gpu',...(software?['--use-angle=swiftshader','--enable-unsafe-swiftshader']:[]),
@@ -73,6 +76,21 @@ try{
     }
 
   }
+  if(delivery){
+    phase='Exposure, frames and particle passes'
+    await page('delivery')
+    const report=await evaluate("import('/delivery.js').then(m=>m.verify()).catch(e=>({error:e.stack}))")
+    console.log(report)
+    assert.equal(report?.passed,true,report?.error)
+  }
+  if(interchange){
+    phase='Blender interchange'
+    await page('interchange')
+    const report=await evaluate("import('/interchange.js').then(m=>m.verify())")
+    console.log(JSON.stringify(report,null,2))
+    assert.equal(report.length,3)
+    for(const item of report)assert.ok(item.jointDriftMm<2,item.id+' joint drift '+item.jointDriftMm+' mm')
+  }
   for(const mode of (!worker || worker==='baseline' ? ['', '?game'] : [])){
     phase='viewport '+(mode||'standalone')
     await page(mode)
@@ -103,7 +121,10 @@ try{
     if(mode)assert.ok(hud[1]>190 && hud[1]>hud[0]+25,'Missing teal HUD '+hud)
     console.log(mode||'standalone',await read(),hud)
     fs.writeFileSync('.artifacts/'+(mode?'game':'preview')+'.png',Buffer.from((await send('Page.captureScreenshot')).data,'base64'))
-    if(!mode)console.log(await evaluate("import('/probe.js').then(m=>m.verify())"))
+    if(!mode){
+      console.log(await evaluate("import('/probe.js').then(m=>m.verify())"))
+      console.log(await evaluate("import('/studio-optics.js').then(m=>m.verifyStudio())"))
+    }
   }
   if(process.argv.includes('--actors')){
     const modeByWorker={verify:'?verify',game:'?game&verify',studio:'?verify&studio'}

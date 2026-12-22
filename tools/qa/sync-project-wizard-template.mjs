@@ -1,3 +1,5 @@
+import { sceneEditorFiles } from './editor-files.mjs';
+import ts from 'typescript';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -6,6 +8,26 @@ import { fileURLToPath } from 'node:url';
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const artifacts = path.join(repo, '.artifacts');
+// The offline project checker runs before npm install. Compile the engine rule without a runtime dependency.
+const rule = fs.readFileSync(path.join(repo, 'src/VisualPhysicsConfig.ts'), 'utf8');
+const checker = path.join(repo, 'packages/create-maverick/lib/project-physics.cjs');
+const compiled = '// Generated from src/VisualPhysicsConfig.ts by sync-project-wizard-template.mjs\n' +
+  ts.transpileModule(rule, { compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.CommonJS,
+    newLine: ts.NewLineKind.LineFeed } }).outputText;
+if (process.argv.includes('--write')) fs.writeFileSync(checker, compiled);
+else assert.equal(fs.readFileSync(checker,'utf8').replaceAll('\r\n','\n'), compiled, 'Stale physics validator');
+const sharedEditorFiles = [...sceneEditorFiles, 'behavior-studio.js', 'behavior-timeline.mjs'];
+for (const dir of ['docs/tutorial/editor', 'examples/management/tools/editor', 'packages/create-maverick/template/tools/editor']) {
+  for (const name of sharedEditorFiles) {
+    // Management has its own Play adapter for its older debugger and launch flow.
+    if (dir.startsWith('examples/') && name === 'editor-play.mjs') continue;
+    let source = fs.readFileSync(path.join(repo, 'tools/editor', name), 'utf8');
+    if (!dir.startsWith('docs/')) source = source.replace("from './maverick.esm.js'", "from '@morvillestudios/maverick'");
+    const target = path.join(repo, dir, name);
+    if (process.argv.includes('--write')) fs.writeFileSync(target, source);
+    else assert.equal(fs.readFileSync(target, 'utf8'), source, 'Stale editor file ' + target);
+  }
+}
 const destinations = [
   path.join(repo, 'tools/editor/new-project-template.json'),
   path.join(repo, 'packages/create-maverick/template/tools/editor/new-project-template.json'),
@@ -21,6 +43,16 @@ for (const file of ['new-project.html','new-project.js','project-wizard-files.mj
 fs.mkdirSync(artifacts, { recursive: true });
 const root = path.join(fs.mkdtempSync(path.join(artifacts, 'wizard-sync-')), 'wizard-template');
 execFileSync(process.execPath, [path.join(repo, 'packages/create-maverick/bin/create-maverick.js'), root, '--project-id', 'wizard-template'], { cwd: repo, stdio: 'pipe' });
+// Standalone examples need the same offline checker as a fresh project.
+const checkerFiles = fs.readdirSync(path.join(root, 'tools')).filter(name => /^project(?:-.*)?\.cjs$/.test(name));
+for (const example of ['management', 'circus', 'kungfu']) {
+  for (const name of checkerFiles) {
+    const source = fs.readFileSync(path.join(root, 'tools', name), 'utf8');
+    const target = path.join(repo, 'examples', example, 'tools', name);
+    if (process.argv.includes('--write')) fs.writeFileSync(target, source);
+    else assert.equal(fs.readFileSync(target, 'utf8'), source, 'Stale project checker ' + target);
+  }
+}
 const files = [], directories = [];
 const binary = relative => /\.(?:png|wav)$/.test(relative);
 function walk(dir, relative = '') {

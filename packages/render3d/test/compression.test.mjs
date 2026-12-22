@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {encodeGLB} from './glb-fixture.js'
 import assert from 'node:assert/strict'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {compareGLBVariants3D,packAtlas3D} from '../dist/compression.js'
@@ -26,16 +27,7 @@ function fixture(sparse,extension,delta=1) {
     ],
     extensionsUsed:extension?[extension]:[]
   }
-  const json=new TextEncoder().encode(JSON.stringify(doc))
-  const padded=Math.ceil(json.length/4)*4
-  const bytes=new Uint8Array(28+padded+bin.length)
-  const view=new DataView(bytes.buffer)
-  for(const [offset,value] of [[0,0x46546c67],[4,2],[8,bytes.length],[12,padded],
-    [16,0x4e4f534a],[20+padded,bin.length],[24+padded,0x004e4942]])view.setUint32(offset,value,true)
-  bytes.fill(32,20,20+padded)
-  bytes.set(json,20)
-  bytes.set(bin,28+padded)
-  return bytes.buffer
+  return encodeGLB(doc,bin)
 }
 
 test('compare dense and sparse GLBs through Three, including a changed morph',async t=>{

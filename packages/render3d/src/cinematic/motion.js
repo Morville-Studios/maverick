@@ -18,7 +18,8 @@ export function snapshot(scene,lens){
   scene.updateMatrixWorld(true);lens.updateMatrixWorld(true)
   const meshes=new Map()
   scene.traverseVisible(obj=>{
-    if(obj.isMesh)meshes.set(obj.uuid,{geometry:obj.geometry.uuid,points:positions(obj)})
+    if(obj.isMesh)meshes.set(obj.uuid,{geometry:obj.geometry.uuid,points:positions(obj),
+      start:obj.userData.particleStart??0,cycles:obj.userData.particleCycle?.slice()})
   })
   return {meshes,projection:new T.Matrix4().multiplyMatrices(lens.projectionMatrix,lens.matrixWorldInverse)}
 }
@@ -55,7 +56,16 @@ export function vectors(renderer,scene,lens,previous,draw){
       if(!points.length||points.length!==old.points.length)return
       const geometry=new T.BufferGeometry()
       geometry.setAttribute('position',new T.BufferAttribute(points,3))
-      geometry.setAttribute('previousPosition',new T.BufferAttribute(old.points,3))
+      // A respawned slot has no preceding particle. Never streak from death to birth.
+      let prior=old.points
+      if(old.cycles){
+        const stride=obj.geometry.attributes.position.count*3
+        for(let i=0;i<obj.count;i++)if((obj.userData.particleStart??0)!==old.start||obj.userData.particleCycle[i]!==old.cycles[i]){
+          if(prior===old.points)prior=prior.slice()
+          prior.set(points.subarray(i*stride,(i+1)*stride),i*stride)
+        }
+      }
+      geometry.setAttribute('previousPosition',new T.BufferAttribute(prior,3))
       if(obj.geometry.index){
         const index=obj.geometry.index
         if(obj.isInstancedMesh){

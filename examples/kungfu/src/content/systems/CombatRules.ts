@@ -11,7 +11,7 @@ import {
   OPPONENTS,
   combatPx,
 } from './constants.js';
-import { frameRegionToWorldAt, type FrameSheet } from '@morvillestudios/maverick';
+import { boundsOverlap2D, frameRegionToWorldAt, type FrameSheet } from '@morvillestudios/maverick';
 
 const RETREAT_SPEED = 3.8;
 const MAX_RETREAT_TICKS = 14;
@@ -216,6 +216,11 @@ export class CombatSimulation {
     };
   }
 
+  private projectileInRange(cx: number, cy: number, rx: number, ry: number): boolean {
+    const { x, y } = this.projectile;
+    return boundsOverlap2D(x, y, x, y, cx - rx, cy - ry, cx + rx, cy + ry);
+  }
+
   private nextRandByte(): number {
     this.rng = (this.rng * 73 + 41 + (this.tick & 0x0f)) & 0xff;
     return this.rng;
@@ -394,7 +399,7 @@ export class CombatSimulation {
     }
 
     if (this.isBonusStage) {
-      if (this.projectile.active && Math.abs(this.projectile.x - (hitX1 + hitX2) / 2) <= combatPx(20) && Math.abs(this.projectile.y - hitY) <= combatPx(10)) {
+      if (this.projectile.active && this.projectileInRange((hitX1 + hitX2) / 2, hitY, combatPx(20), combatPx(10))) {
         this.projectile.active = false;
         l.attackHitApplied = true;
         this.bonusTargetsCleared += 1;
@@ -412,9 +417,7 @@ export class CombatSimulation {
     if (
       !this.isBonusStage &&
       this.projectile.active &&
-      this.projectile.x >= hitX1 - combatPx(6) &&
-      this.projectile.x <= hitX2 + combatPx(6) &&
-      Math.abs(this.projectile.y - hitY) <= combatPx(9)
+      this.projectileInRange((hitX1 + hitX2) / 2, hitY, (hitX2 - hitX1) / 2 + combatPx(6), combatPx(9))
     ) {
       this.projectile.active = false;
       l.attackHitApplied = true;
@@ -434,7 +437,7 @@ export class CombatSimulation {
       hurtX1 = box.x;
       hurtX2 = box.x + box.width;
     }
-    if (hurtX2 >= hitX1 && hurtX1 <= hitX2 && Math.abs(l.y - o.y) <= combatPx(30)) {
+    if (boundsOverlap2D(hitX1, l.y, hitX2, l.y, hurtX1, o.y - combatPx(30), hurtX2, o.y + combatPx(30))) {
       l.attackHitApplied = true;
       o.damage = Math.min(MAX_DAMAGE, o.damage + 1);
       o.stunTimer = 14;
@@ -499,7 +502,7 @@ export class CombatSimulation {
       if (this.oppDashMode === 'super') {
         o.y = GROUND_Y - (t < 9 ? 10 : 4);
         o.pose = 8;
-        if (!o.attackHitApplied && Math.abs(o.x - l.x) <= combatPx(22) && Math.abs(o.y - l.y) <= combatPx(26)) {
+        if (!o.attackHitApplied && boundsOverlap2D(l.x, l.y, l.x, l.y, o.x - combatPx(22), o.y - combatPx(26), o.x + combatPx(22), o.y + combatPx(26))) {
           o.attackHitApplied = true;
           this.applyDamageToLee(events);
         }
@@ -535,9 +538,7 @@ export class CombatSimulation {
       const leeTop = l.pose === 4 ? l.y - combatPx(16) : l.y - combatPx(28);
       if (
         !o.attackHitApplied &&
-        Math.abs(tipX - l.x) <= combatPx(12) &&
-        tipY >= leeTop &&
-        tipY <= l.y - combatPx(4)
+        boundsOverlap2D(tipX, tipY, tipX, tipY, l.x - combatPx(12), leeTop, l.x + combatPx(12), l.y - combatPx(4))
       ) {
         o.attackHitApplied = true;
         this.applyDamageToLee(events);
@@ -563,18 +564,18 @@ export class CombatSimulation {
       }
       if (this.oppAttackTimer === 8 && !o.attackHitApplied) {
         const reach = combatPx(this.opponentIndex === 0 && this.oppStrikePose === 4 ? 44 : 28);
-        let inReach = Math.abs(o.x - l.x) <= reach;
+        let left = o.x - reach, right = o.x + reach;
         if (this.contactSheets) {
           const sheet = this.contactSheets.opponent;
           const frame = sheet.frames[o.pose];
           const region = frame?.regions.find(item => item.role === 'hit' && item.enabled !== false);
-          inReach = false;
+          left = Infinity;
           if (frame && region) {
             const box = frameRegionToWorldAt({ x: o.x, y: o.y }, sheet, frame, region, { flipX: o.facing < 0 });
-            inReach = l.x >= box.x && l.x <= box.x + box.width;
+            left = box.x; right = box.x + box.width;
           }
         }
-        if (inReach && Math.abs(o.y - l.y) <= combatPx(26)) {
+        if (boundsOverlap2D(l.x, l.y, l.x, l.y, left, o.y - combatPx(26), right, o.y + combatPx(26))) {
           o.attackHitApplied = true;
           this.applyDamageToLee(events);
           return;
@@ -718,9 +719,7 @@ export class CombatSimulation {
     if (this.projectile.x < 16 || this.projectile.x > 240) {
       this.projectile.active = false;
     } else if (
-      Math.abs(this.projectile.x - l.x) <= combatPx(10) &&
-      this.projectile.y + combatPx(5) >= leeTop &&
-      this.projectile.y - combatPx(5) <= leeBottom
+      this.projectileInRange(l.x, (leeTop + leeBottom) / 2, combatPx(10), (leeBottom - leeTop) / 2 + combatPx(5))
     ) {
       this.projectile.active = false;
       this.applyDamageToLee(events);
@@ -769,7 +768,7 @@ export class CombatSimulation {
       this.projectile.x += this.projectile.vx;
       if (this.projectile.x < 12 || this.projectile.x > 244) {
         this.projectile.active = false;
-      } else if (Math.abs(this.projectile.x - this.lee.x) <= combatPx(12) && Math.abs(this.projectile.y - (this.lee.y - combatPx(18))) <= combatPx(16)) {
+      } else if (this.projectileInRange(this.lee.x, this.lee.y - combatPx(18), combatPx(12), combatPx(16))) {
         // A target that reaches Lee clears the bonus stage.
         this.projectile.active = false;
         this.phase = 'won';

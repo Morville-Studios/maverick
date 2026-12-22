@@ -10,6 +10,8 @@ export function check(name,paths,text,modules=[]) {
   const vr=name==='town', spatial=vr||name==='office'||name==='cinema'
   const xr=/immersive-vr|navigator\.xr|isSessionSupported|town\/xr\.js|\/dist\/render3d\/xr\//i
   const three=/THREE\.|WebGLRenderer|WebGLProgram|maverick\/render3d|node_modules\/three\//
+  if(name==='circus')assert.ok(!modules.some(id=>id.endsWith('/src/generated/registerProject.js')),
+    'Circus browser build included the Node test fixture')
   const sources=[text,...modules,...paths].join('\n')
   assert.equal(xr.test(sources),vr,name+' XR inclusion')
   assert.ok(three.test(sources),name+' missing Three.js')

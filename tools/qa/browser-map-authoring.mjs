@@ -1,3 +1,5 @@
+import { sceneEditorFiles } from './editor-files.mjs';
+import installProjectTools from '../../packages/create-maverick/lib/install-project-tools.cjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -8,12 +10,12 @@ import { createRequire } from 'node:module';
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const project = path.join(repo, '.artifacts/ide-map-CZrw1D/game');
 if (!fs.existsSync(path.join(project, 'maverick.project.json'))) throw new Error('Map pilot fixture is missing.');
-const owned = ['map-studio.html', 'map-studio.js', 'map-project.mjs', 'map-terrain.mjs', 'map-import.mjs', 'ide-service.mjs', 'managed-project.mjs', 'editor.js', 'index.html', 'scene-hierarchy.mjs'];
+const owned = ['map-studio.html', 'map-studio.js', 'map-project.mjs', 'map-terrain.mjs', 'map-import.mjs', 'ide-service.mjs', 'managed-project.mjs', ...sceneEditorFiles, 'index.html', 'scene-hierarchy.mjs'];
 const backups = new Map();
 for (const name of owned) {
   const target = path.join(project, 'tools/editor', name);
   backups.set(target, fs.existsSync(target) ? fs.readFileSync(target) : null);
-  let source = fs.readFileSync(path.join(repo, ['editor.js', 'index.html', 'scene-hierarchy.mjs'].includes(name) ? 'packages/create-maverick/template/tools/editor' : 'tools/editor', name), 'utf8');
+  let source = fs.readFileSync(path.join(repo, [...sceneEditorFiles, 'index.html', 'scene-hierarchy.mjs'].includes(name) ? 'packages/create-maverick/template/tools/editor' : 'tools/editor', name), 'utf8');
   if (name === 'map-studio.js' || name === 'map-project.mjs') source = source.replace("from './maverick.esm.js'", "from '@morvillestudios/maverick'");
   if (name === 'index.html') source = source.replace('__MAVERICK_PROJECT_ID__', JSON.stringify('map-pilot'));
   fs.writeFileSync(target, source);
@@ -23,9 +25,7 @@ for (const name of ['ide-service.cjs', 'ide-definition.cjs', 'play-debug.cjs', '
   backups.set(target, fs.existsSync(target) ? fs.readFileSync(target) : null);
   fs.copyFileSync(path.join(repo, 'packages/create-maverick/template/tools/editor', name), target);
 }
-const checkerPath = path.join(project, 'tools/project.cjs');
-backups.set(checkerPath, fs.readFileSync(checkerPath));
-fs.copyFileSync(path.join(repo, 'packages/create-maverick/lib/project.cjs'), checkerPath);
+installProjectTools(project, backups);
 const originalMapPath = path.join(project, 'src/content/maps/orth-world.map.json');
 const originalMap = fs.readFileSync(originalMapPath);
 const stampedScenePath = path.join(project, 'src/content/scenes/orth-scene.scene.json');

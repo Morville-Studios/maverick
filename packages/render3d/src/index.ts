@@ -7,6 +7,7 @@ import {
 } from 'three'
 import { validateFrame, type ScreenPass, type Frame3D, type Node3D, type Sample, type AssetInfo, type Vec3 } from './scene.js'
 export * from './scene.js'
+export {layoutScreenText, type ScreenTextStyle} from './screen-text.js'
 export {createNative2D} from './native2d.js'
 export * from './character.js'
 export * from './navigation.js'
@@ -43,7 +44,16 @@ const active = new WeakSet<HTMLCanvasElement>()
 type Part = Group | Mesh<BoxGeometry | SphereGeometry, MeshStandardMaterial>
 type Entry = { shape: Node3D['shape'], object: Part }
 
-export interface MountedViewport3D extends Viewport3D {
+import type {GeometrySample3D, PoseSample3D} from './pose-sample.js'
+export type {GeometrySample3D, PoseSample3D} from './pose-sample.js'
+
+/** Read the most recently evaluated actor. Pass an earlier result to reuse its arrays. */
+export interface SamplingViewport3D extends Viewport3D {
+  readPose(id:string,mesh?:number,into?:PoseSample3D):PoseSample3D
+  readGeometry(id:string,mesh:number,into?:GeometrySample3D):GeometrySample3D
+}
+
+export interface MountedViewport3D extends SamplingViewport3D {
   readonly canvas: HTMLCanvasElement
 }
 
@@ -57,7 +67,7 @@ export function mountViewport(host: HTMLElement, options: { studio?: boolean } =
   canvas.style.width = '100%'
   canvas.style.height = '100%'
   mountedHosts.add(host)
-  let view: Viewport3D
+  let view: SamplingViewport3D
   try {
     view = createViewport(canvas, options)
   } catch (error) {
@@ -90,7 +100,7 @@ export function mountViewport(host: HTMLElement, options: { studio?: boolean } =
 }
 
 /** One host-owned canvas. No clock, resize observer, Game, or UI dependencies. */
-export function createViewport(canvas: HTMLCanvasElement, { studio = false, retain2D = false }: { studio?: boolean, retain2D?: boolean } = {}): Viewport3D {
+export function createViewport(canvas: HTMLCanvasElement, { studio = false, retain2D = false }: { studio?: boolean, retain2D?: boolean } = {}): SamplingViewport3D {
   if (active.has(canvas)) throw new ViewportError('surface-busy')
   let renderer: WebGLRenderer
   try {
@@ -259,14 +269,16 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false, reta
     }
     return stats(true)
   }
-  const viewport: Viewport3D = {
+  const viewport: SamplingViewport3D = {
     async loadGLB(id, bytes, signal) {
       ensureLive()
       if (lost) throw new Error('Wait for WebGL restoration before loading')
       return cast.load(id, bytes, signal)
     },
     unloadGLB(id) { ensureLive(); cast.unload(id); surfaces.get(viewport)?.releaseBank?.(false) },
-    joints(id) { ensureLive(); return cast.joints(id) },
+    joints(id) { ensureLive(); return cast.current(id).joints() },
+    readPose(id,mesh,into) { ensureLive(); return cast.current(id).readPose(mesh,into) },
+    readGeometry(id,mesh,into) { ensureLive(); return cast.current(id).readGeometry(mesh,into) },
     get status() { return status() },
     resize(w, h, ratio = 1) {
       ensureLive()
@@ -363,3 +375,5 @@ export function prepareFrame(view: Viewport3D, initial: Frame3D | ScreenPass) {
   if (result.status !== 'ready') throw Error('Viewport unavailable during preparation: ' + result.status)
   return result
 }
+
+export * from './contact-timeline.js'

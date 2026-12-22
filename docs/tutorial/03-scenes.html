@@ -53,7 +53,7 @@
 
   <div class="layout">
     <aside class="sidebar">
-      <span class="version-pill">v0.12.0 Wiki</span>
+      <span class="version-pill">v0.13.0 Wiki</span>
       <div class="nav-group">
         <div class="nav-label">Beginner</div>
         <ul class="nav-list">
@@ -192,12 +192,12 @@ class MyGame extends Game {
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.12.0 • MIT License</span>
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.13.0 • MIT License</span>
       <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
     </div>
   </footer>
   <script type="module">
-    import { Game, GameElement, Scene } from './maverick.esm.js';
+    import { CollisionBox, BoxCollider2D, CollisionSystem, KinematicBody, Game, GameElement, Scene } from './maverick.esm.js';
     const logEl = document.getElementById('log-scenes');
 
     class FloatingBanner extends GameElement {
@@ -217,9 +217,17 @@ class MyGame extends Game {
     }
 
     class TownWalker extends GameElement {
+      constructor(logger, config, state) {
+        super(logger, config, state);
+        this.body = new KinematicBody({ vx: state.vx ?? 50, bounce: 1 });
+        this.system = new CollisionSystem();
+        this.walls = BoxCollider2D.walls(logger, { x: 30, y: 0, width: 500, height: 210 });
+        this.Config.collisions.Active = true;
+        this.Config.collisions.addBox(new CollisionBox(this, { xOffset: -10, yOffset: -10, width: 20, height: 20 }));
+      }
       onUpdate(_g, dt) {
-        this.Config.pos.x += this.State.vx * dt;
-        if (this.Config.pos.x > 520 || this.Config.pos.x < 40) this.State.vx *= -1;
+        this.body.step(this, this.walls, dt, this.system);
+        this.State.vx = this.body.vx;
       }
       onDraw(g) {
         g.Viewport.drawCircle(this.Config.pos.x, this.Config.pos.y, 14, this.State.color, '#f8fafc', 1.5);

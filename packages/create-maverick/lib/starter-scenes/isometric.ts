@@ -4,20 +4,22 @@ import { Scene, type Game, type GameLog } from '@morvillestudios/maverick';
 export class StarterScene extends Scene {
   private col = 2;
   private row = 2;
-  private moveCooldown = 0;
+  private moving = false;
   private supplies = 0;
 
   constructor(logger: GameLog) { super(logger, { id: 'starter' }); }
 
+  onEnter(): void { this.moving = false; }
+
   onUpdate(game: Game, dt: number): void {
     super.onUpdate(game, dt);
-    this.moveCooldown = Math.max(0, this.moveCooldown - dt);
-    if (this.moveCooldown === 0) {
+    if (!this.moving) {
       const dc = Number(game.Input.isActionPressed('right')) - Number(game.Input.isActionPressed('left'));
       const dr = Number(game.Input.isActionPressed('down')) - Number(game.Input.isActionPressed('up'));
       if ((dc || dr) && this.isCellTraversable(this.col + dc, this.row + dr)) {
         this.col += dc; this.row += dr;
-        this.moveCooldown = 0.16;
+        this.moving = true;
+        this.Timers.after(0.16, () => { this.moving = false; });
       }
     }
     if (this.col === 3 && this.row === 3 && game.Input.isActionJustPressed('confirm')) this.supplies++;

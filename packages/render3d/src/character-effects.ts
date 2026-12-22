@@ -1,4 +1,4 @@
-import {SecondaryMesh3D, type BoundShape3D, type SecondaryMeshFrame3D} from './physics.js'
+import {SecondaryMesh3D, type BoundShape3D, type SecondaryEnvironment3D, type SecondaryMeshFrame3D} from './physics.js'
 import type {Actor3D,AssetInfo,Node3D,Vec3} from './scene.js'
 
 /** A pre-fitted GLB supplied by a host, including its validated binding identity. */
@@ -14,11 +14,11 @@ export function swapWardrobe3D(actor:Actor3D,source:WardrobeAsset3D,target:Wardr
   if(!source.binding||source.binding!==target.binding||actor.asset!==source.info.id||!target.info.id)
     throw Error('Incompatible wardrobe binding')
   const {info}=target
-  for(const joint of [...source.info.joints,...Object.keys(actor.jointOffsets??{})])
+  for(const joint of [...source.info.joints,...Object.keys(actor.jointOffsets??{}),...actor.localPose?.joints??[]])
     if(!info.joints.includes(joint))throw Error('Missing wardrobe joint '+joint)
   for(const motion of [actor.motion,actor.blend,...actor.motions??[]])
     if(motion&&!info.clips.some(c=>c.name===motion.clip))throw Error('Missing wardrobe clip '+motion.clip)
-  for(const name of Object.keys(actor.morphs??{}))
+  for(const name of [...Object.keys(actor.morphs??{}),...Object.keys(actor.morphOffsets??{})])
     if(!info.morphs?.includes(name))throw Error('Missing wardrobe morph '+name)
   const colors={...actor.colors,...target.colors}
   for(const [name,color] of Object.entries(colors))
@@ -35,12 +35,13 @@ export interface WearableOptions3D {
   width:number
   color:number
   hz?:number
+  surfaceDensity?:number
 }
 export interface WearableFrame3D {
   id:string
   motion:SecondaryMeshFrame3D
 }
-export interface WearableInput3D {
+export interface WearableInput3D extends SecondaryEnvironment3D {
   pin:Vec3
   colliders?:readonly BoundShape3D[]
   wind?:Vec3
@@ -64,13 +65,13 @@ export class Wearable3D {
     this.color=color
     this.hair=kind==='hair'
     this.solver=new SecondaryMesh3D({
-      group:1,accepts:-1,hz,
+      group:1,accepts:-1,hz,surfaceDensity:config.surfaceDensity,
       points:points.map((position,i)=>({position,layer:kind,inverseMass:i?1:0,radius:width*.16})),
       edges:points.slice(1).map((_,i)=>({a:i,b:i+1}))
     })
   }
-  step({pin,colliders,wind}:WearableInput3D):WearableFrame3D {
-    return {id:this.id,motion:this.solver.step(new Map([[0,pin]]),colliders,wind)}
+  step({pin,colliders,wind,...environment}:WearableInput3D):WearableFrame3D {
+    return {id:this.id,motion:this.solver.step(new Map([[0,pin]]),colliders,wind,environment)}
   }
   /** Seek to an exact captured state. The next step resumes live forces. */
   seek(frame:WearableFrame3D){

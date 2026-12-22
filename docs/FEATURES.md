@@ -1,6 +1,18 @@
 # Feature inventory
 
+## 0.13.0 runtime additions
+
+- [Character playback](../packages/render3d/INTERCHANGE.md) covers verified GLB structure, shared assets, fitted bindings, independent poses and buffers for recording joint and geometry samples.
+- [Physics](MAV-145-PHYSICS.md) covers selected and off-centre impacts, articulated contacts, guided fabric, wind, attachments and posed collision surfaces. [Profile and contact handling](../packages/physics-contract/README.md) covers fallback and fixed-tick event delivery.
+- [Camera playback](CAMERA-PLAYBACK.md) covers shot keys, blocking, focus, material overrides, continuous particles, external clocks, video frames and sharp graphics after exposure.
+- [Focused imports](LEAN-IMPORTS.md) provide tween, color, cast and crowd tools without loading Three.js. Existing imports remain available.
+- See [MAV-145](engineering/tasks/MAV-145.md) for evidence, limits and outstanding checks.
+
 [AI project instructions](AI-GUIDE.md) ship with the npm package. Both project generators include a root `AGENTS.md` and references for Claude, Gemini and Copilot. The instructions require checking installed capabilities before implementing features.
+
+The public `isVisualPhysicsConfig(value)` checks 2D visual scene kinematic settings. The offline project checker compiles the same rule. Use `validatePhysics` from `@morvillestudios/maverick/physics` for exported asset descriptors.
+
+Game examples use the same public helpers as installed games. Use `BoxCollider2D` and `BoxCollider2D.walls` for invisible solid geometry, `boundsOverlap2D` and `withinRadius2D` for contact tests in logical pixels. Touching counts unless the last argument is `'strict'`. Read connected controllers from `game.Input.Gamepads` after polling. In 3D, `NavigationGrid3D.isWalkable(point)` checks character clearance against the grid and its static obstacles.
 
 [Sky Runner](../examples/controller/) uses Maverick KinematicBody gravity, solid walls and one-way platforms. [Controller playground](tutorial/controller/index.html) — Xbox and PlayStation labels, live input, holds, releases and downloadable results. The root package exports `GamepadCheck` and `gamepadStick`. Circus and Kung Fu support gamepad play. Office scales movement from walking to running with stick travel.
 

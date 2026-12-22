@@ -1,26 +1,40 @@
 import http from 'node:http'
-import {readFile} from 'node:fs/promises'
+import {readFile,readdir} from 'node:fs/promises'
 import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
 
 export async function serve(port=0){
   const root=process.env.MAVERICK_ROOT?pathToFileURL(resolve(process.env.MAVERICK_ROOT)+'/'):new URL('../../',import.meta.url)
   const routes=new Map([
-    ['/','demo.html'],['/stage.js','stage.js'],['/probe.js','test/probe.js'],
+    ['/','demo.html'],['/stage.js','stage.js'],['/probe.js','test/probe.js'],['/studio-optics.js','test/studio-optics.js'],
     ['/logo.png',new URL('docs/tutorial/logo.png',root)],
     ['/office',new URL('examples/office3d/index.html',root)],
     ['/office.mjs',new URL('examples/office3d/office.mjs',root)],
     ['/office-simulation.mjs',new URL('examples/office3d/simulation.mjs',root)],
     ['/engine.js',new URL('dist/esm/index.js',root)],
-    ['/dist/index.js','dist/index.js'],['/dist/scene.js','dist/scene.js'],
     ['/three.module.js','node_modules/three/build/three.module.js'],
     ['/three.core.js','node_modules/three/build/three.core.js']
   ])
-  for(const file of ['index','views','optics','lighting','motion','finishing','capture']) routes.set('/dist/cinematic/'+file+'.js','dist/cinematic/'+file+'.js')
-  for(const file of ['actors','preflight','live','studio','character','navigation','physics','character-effects','passes','effects','native2d','preparation']) routes.set('/dist/'+file+'.js','dist/'+file+'.js')
+  const dist=process.env.MAVERICK_RENDERER_DIST
+    ?pathToFileURL(resolve(process.env.MAVERICK_RENDERER_DIST)+'/'):new URL('dist/render3d/',root)
+  for(const dir of ['', 'cinematic/', 'xr/']){
+    for(const file of await readdir(new URL(dir,dist)))
+      if(file.endsWith('.js'))routes.set('/dist/'+dir+file,new URL(dir+file,dist))
+  }
+  routes.set('/delivery','test/interchange.html')
+  routes.set('/delivery.js','test/delivery.js')
+  if(process.env.MAVERICK_GLBS){
+    routes.set('/interchange','test/interchange.html')
+    routes.set('/interchange.js','test/interchange.js')
+    routes.set('/glb-fixture.js','test/glb-fixture.js')
+    for(const actor of ['rowan','amara','ellis'])for(const suffix of ['dressed','roundtrip']){
+      const file=actor+'-'+suffix+'.glb'
+      routes.set('/'+file,pathToFileURL(resolve(process.env.MAVERICK_GLBS,file)))
+    }
+  }
   routes.set('/packages/render3d/dist/character.js','dist/character.js')
   routes.set('/packages/render3d/dist/navigation.js','dist/navigation.js')
-  for(const file of ['csm/CSM','csm/CSMFrustum','csm/CSMShader','lights/RectAreaLightUniformsLib','lights/RectAreaLightTexturesLib','loaders/GLTFLoader','utils/BufferGeometryUtils','utils/SkeletonUtils'])
+  for(const file of ['csm/CSM','csm/CSMFrustum','csm/CSMShader','lights/RectAreaLightUniformsLib','lights/RectAreaLightTexturesLib','loaders/GLTFLoader','utils/BufferGeometryUtils','utils/SkeletonUtils','objects/Reflector'])
     routes.set('/addons/'+file+'.js','node_modules/three/examples/jsm/'+file+'.js')
   for(const id of ['rowan','amara']){
     routes.set('/'+id+'.glb',new URL('docs/tutorial/office/'+id+'.glb',root))
@@ -38,7 +52,7 @@ export async function serve(port=0){
         :target.startsWith('node_modules/')?new URL(target,root)
         :new URL(target,import.meta.url)
       const bytes=await readFile(file)
-      res.setHeader('Content-Type',path==='/'||path==='/office'?'text/html;charset=utf-8':path.endsWith('.glb')?'model/gltf-binary':path.endsWith('.png')?'image/png':'text/javascript')
+      res.setHeader('Content-Type',file.pathname.endsWith('.html')?'text/html;charset=utf-8':path.endsWith('.glb')?'model/gltf-binary':path.endsWith('.png')?'image/png':'text/javascript')
       res.end(bytes)
     }catch{res.writeHead(404);res.end()}
   })

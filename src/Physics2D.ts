@@ -1,3 +1,4 @@
+import { ContactTimeline, contactFrame } from '@morvillestudios/maverick/render3d';
 import { CollisionBox, type CollisionBoxConfig } from './CollisionBox';
 import { boxesOverlap } from './CollisionSets';
 import { frameRegionToWorld, type FrameSheet, type SpriteFrame } from './FrameAnimation';
@@ -81,17 +82,7 @@ export function samplePhysics2D(input: PhysicsInstance2D, progress = 1): Physics
     throw RangeError('Unsupported sprite transform or sample fraction');
   let frame = 0;
   if (action) {
-    const start = action.previousFrame ?? action.frame;
-    if (!action.id || !action.clipId || !Number.isSafeInteger(action.frames) || action.frames < 1 ||
-        !(start >= 0 && action.frame >= start && action.frame <= Number.MAX_SAFE_INTEGER))
-      throw RangeError('Invalid action or frame range');
-    // Reconstruct exact boundaries from step(), even if the inverse multiply
-    // lands one ULP below the requested frame. Do not round arbitrary previews.
-    const span = action.frame - start;
-    const position = progress === 1 ? action.frame : start + span * progress;
-    const boundary = Math.round(position);
-    frame = span && (boundary - start) / span === progress ? boundary : Math.floor(position);
-    if (action.loop) frame %= action.frames;
+    frame = contactFrame(action, progress);
   }
   const result: PhysicsShape2D[] = [];
   for (const shape of descriptor.shapes) {
@@ -188,45 +179,11 @@ function contacts(tick: number, shapes: readonly PhysicsShape2D[]): Map<string, 
 
 /** One collector per world. Explicit fixed ticks only. No collision response or damage policy. */
 export class PhysicsContacts2D {
-  private previous = new Map<string, PhysicsContact2D>();
-  private lastTick = -1;
+  private timeline = new ContactTimeline<PhysicsContact2D>();
 
   /** Sample every crossed clip frame and optional uniform motion substeps. Progress is in [0,1]. */
   step(tick: number, sample: (progress: number) => readonly PhysicsShape2D[],
     actions: readonly PhysicsAction2D[] = [], substeps = 1): PhysicsContact2D[] {
-    if (!Number.isSafeInteger(tick) || tick <= this.lastTick || !Number.isInteger(substeps) ||
-        substeps < 1 || substeps > 256) throw RangeError('Invalid physics tick or substeps');
-    const times = new Set<number>();
-    for (let i = 1; i <= substeps; i++) times.add(i / substeps);
-    for (const action of actions) {
-      const from = action.previousFrame ?? action.frame;
-      if (!(from >= 0 && action.frame >= from && action.frame <= Number.MAX_SAFE_INTEGER) ||
-          action.frame - from > 256) throw RangeError('Invalid physics frame span');
-      if (from < action.frame) times.add(0);
-      for (let f = Math.floor(from) + 1; f <= action.frame; f++) {
-        times.add((f - from) / (action.frame - from));
-        if (times.size > 257) throw RangeError('Too many contact samples in a tick');
-      }
-    }
-    const events: PhysicsContact2D[] = [];
-    const entered = new Set<string>();
-    let previous = this.previous;
-    for (const progress of Array.from(times).sort((a,b) => a-b)) {
-      const next = contacts(tick, sample(progress));
-      for (const [key,event] of Array.from(previous)) {
-        if (!next.has(key)) events.push({ ...event, tick, phase: 'exit' });
-      }
-      for (const [key,event] of Array.from(next)) {
-        if (!previous.has(key)) {
-          entered.add(key);
-          events.push({ ...event });
-        } else if (progress === 1 && !entered.has(key))
-          events.push({ ...event, phase: 'stay' });
-      }
-      previous = next;
-    }
-    this.previous = previous;
-    this.lastTick = tick;
-    return events;
+    return this.timeline.step(tick, progress => contacts(tick, sample(progress)), actions, substeps);
   }
 }

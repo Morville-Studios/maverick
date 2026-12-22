@@ -392,23 +392,7 @@ export class SoundMixer {
       source.loop = options.loop ?? true;
       const gain = this.audioCtx.createGain();
       gain.gain.value = Math.min(1, Math.max(0, options.volume ?? 1));
-      source.connect(gain);
-      const musicBus = this.buses['music']?.gainNode;
-      if (musicBus) {
-        gain.connect(musicBus);
-      } else {
-        gain.connect(this.audioCtx.destination);
-      }
-      this.activeMusicSource = source;
-      this.activeMusicGain = gain;
-      this.activeWebSources.add(source);
-      source.onended = () => {
-        this.activeWebSources.delete(source);
-        if (this.activeMusicSource === source) {
-          this.activeMusicSource = null;
-        }
-      };
-      source.start(0);
+      this.startMusicSource(source, gain, this.audioCtx.destination);
       return true;
     }
     return this.play(id, { ...options, bus: 'music' });
@@ -502,10 +486,13 @@ export class SoundMixer {
     gain.gain.setValueAtTime(0, now);
     gain.gain.linearRampToValueAtTime(targetVol, now + fadeSec);
 
-    source.connect(gain);
-    const musicBus = this.buses['music']?.gainNode;
-    gain.connect(musicBus ?? this.audioCtx.destination);
+    this.startMusicSource(source, gain, this.audioCtx.destination);
+    return true;
+  }
 
+  private startMusicSource(source: AudioBufferSourceNode, gain: GainNode, destination: AudioNode): void {
+    source.connect(gain);
+    gain.connect(this.buses.music?.gainNode ?? destination);
     this.activeMusicSource = source;
     this.activeMusicGain = gain;
     this.activeWebSources.add(source);
@@ -517,7 +504,6 @@ export class SoundMixer {
       }
     };
     source.start(0);
-    return true;
   }
 
   /** Stops the currently playing Web Audio music track, if any. */

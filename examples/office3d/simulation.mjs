@@ -11,7 +11,6 @@ const talkRange=1.5;
 const talkAngle=Math.PI/2;
 
 function inReach(world,from,to,angle){
-  if(Math.hypot(to.x-from.x,to.z-from.z)>talkRange) return false;
   // Waist height keeps desks from acting like open space. Neither participant blocks their own ray.
   const blockers=[...furniture];
   for(const other of [GUIDE,world.player,...world.people]){
@@ -102,8 +101,7 @@ export function nextJoke(previous,random=Math.random) {
   const choices=jokes.filter(joke=>joke!==previous);
   return choices[Math.floor(random()*choices.length)];
 }
-const BOUNDS = { x: 6.15, z: 4.1 };
-const PLAYER_SPEED = 2.15, RUN_SPEED = 4.0, NPC_SPEED = 0.8, RADIUS = 0.25;
+const PLAYER_SPEED = 2.15, RUN_SPEED = 4.0, NPC_SPEED = 0.8;
 const bounds = (x, y, z, sx, sy, sz) => ({ min: [x-sx/2,y-sy/2,z-sz/2], max: [x+sx/2,y+sy/2,z+sz/2] });
 const furniture = [
   bounds(0,-.09,0,13.2,.18,9.1),
@@ -114,12 +112,6 @@ const furniture = [
 ];
 
 export const OFFICE_COLLIDERS = [...furniture,bounds(GUIDE.x,.9,GUIDE.z,.5,1.8,.5)];
-
-export function isWalkable(x, z, radius = RADIUS) {
-  if (!Number.isFinite(x) || !Number.isFinite(z) || Math.abs(x) > BOUNDS.x || Math.abs(z) > BOUNDS.z) return false;
-  if (Math.abs(x-GUIDE.x)<.25+radius && Math.abs(z-GUIDE.z)<.25+radius) return false;
-  return !DESKS.some(desk => Math.abs(x - desk.x) < 0.95 + radius && Math.abs(z - desk.z) < 0.48 + radius);
-}
 
 export function createOffice() {
   const controller = new CharacterController3D({ position: [0,0,3.25], walkSpeed: PLAYER_SPEED, runSpeed: RUN_SPEED });
@@ -135,7 +127,7 @@ export function createOffice() {
       motion:{motions:[{clip:'idle',seconds:0,weight:1}]}};
   };
   return {
-    time: 0, conversation:null, chatEnds:0, nextChat:5, controller, player: controller.state,
+    time: 0, conversation:null, chatEnds:0, nextChat:5, grid, controller, player: controller.state,
     animator: new CharacterAnimator3D({ idle: 'idle', walk: 'walk', run: 'run', jump: 'jump' }),
     playerMotion: { motions: [{ clip: 'idle', seconds: 0, weight: 1 }] },
     people: [

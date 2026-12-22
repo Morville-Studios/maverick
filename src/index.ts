@@ -6,6 +6,8 @@ export * from './Camera2D';
 export * from './CollisionBox';
 export * from './CollisionSets';
 export * from './CollisionSystem';
+export * from './KinematicBody';
+export { isVisualPhysicsConfig } from './VisualPhysicsConfig';
 export * from './Game';
 export * from './GameElement';
 export * from './FrameAnimation';

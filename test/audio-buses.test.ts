@@ -71,6 +71,18 @@ test('SoundMixer manages Web Audio buses, preload, and playMusic/stopMusic', asy
 
     mixer.stopAll();
     assert.equal(stoppedCount, 2);
+
+    const state = mixer as any;
+    await mixer.playMusic('bgm', { loop: false });
+    const first = state.activeMusicSource;
+    await mixer.playMusic('bgm', { loop: false });
+    const current = state.activeMusicSource;
+    first.onended();
+    assert.equal(state.activeMusicSource, current);
+    assert.ok(state.activeMusicGain);
+    current.onended();
+    assert.equal(state.activeMusicSource, null);
+    assert.equal(state.activeMusicGain, null);
   } finally {
     (globalThis as any).window = prevWindow;
     (globalThis as any).fetch = prevFetch;

@@ -1,3 +1,4 @@
+import { officeModule } from './examples/office3d/module-routes.mjs';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,12 +18,6 @@ function localExamples() {
     ['/three.module.js', [path.join(repo, 'node_modules/three/build/three.module.js'), 'text/javascript; charset=utf-8']],
     ['/three.core.js', [path.join(repo, 'node_modules/three/build/three.core.js'), 'text/javascript; charset=utf-8']],
   ]);
-  for (const name of ['index', 'scene', 'actors', 'preflight', 'live', 'studio', 'character', 'navigation','physics','character-effects', 'passes','effects','native2d','preparation']) routes.set(`/dist/${name}.js`, [path.join(renderer, `${name}.js`), 'text/javascript; charset=utf-8']);
-  for (const name of ['index','views','optics','lighting','motion','finishing','capture']) {
-    const file = 'dist/cinematic/' + name + '.js';
-    routes.set('/' + file, [path.join(renderer, 'cinematic', name+'.js'), 'text/javascript; charset=utf-8']);
-  }
-  for (const name of ['csm/CSM','csm/CSMFrustum','csm/CSMShader','lights/RectAreaLightUniformsLib','lights/RectAreaLightTexturesLib','loaders/GLTFLoader', 'utils/BufferGeometryUtils', 'utils/SkeletonUtils']) routes.set(`/addons/${name}.js`, [path.join(repo, `node_modules/three/examples/jsm/${name}.js`), 'text/javascript; charset=utf-8']);
   for (const id of ['rowan', 'amara']) routes.set(`/${id}.glb`, [path.join(repo, `docs/tutorial/office/${id}.glb`), 'model/gltf-binary']);
   return {
     name: 'maverick-local-examples',
@@ -61,7 +56,8 @@ function localExamples() {
           }
           return;
         }
-        const route = routes.get(pathname);
+        const moduleFile = officeModule(pathname,renderer,repo);
+        const route = moduleFile ? [moduleFile, 'text/javascript; charset=utf-8'] : routes.get(pathname);
         if (!route) return next();
         try {
           const bytes = await readFile(route[0]);

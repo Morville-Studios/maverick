@@ -1,3 +1,4 @@
+import { editorBrowser, editorBrowserFlags } from './editor-browser.mjs';
 // Pass a disposable default starter generated with --project-id editor-qa.
 import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict';
@@ -19,9 +20,7 @@ await server.listen()
 const origin='http://127.0.0.1:'+server.httpServer.address().port+'/tools/editor/'
 fs.mkdirSync('.artifacts',{recursive:true});
 const profile = fs.mkdtempSync(path.resolve('.artifacts/editor-journey-'));
-const binary = process.env.MAVERICK_CHROMIUM_PATH ?? (process.platform === 'win32' ?
-  'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe' : 'google-chrome');
-const child = spawn(binary,['--headless=new','--use-angle=swiftshader','--enable-unsafe-swiftshader','--no-first-run','--remote-debugging-port=0','--user-data-dir='+profile,
+const child = spawn(editorBrowser, [...editorBrowserFlags, '--remote-debugging-port=0','--user-data-dir='+profile,
   'http://127.0.0.1:'+server.httpServer.address().port+'/tools/editor/code-studio.html'],{ windowsHide:true,stdio:'ignore' });
 let socket, failure;
 child.on('error',error => { failure=error; });
@@ -126,6 +125,15 @@ async function exercise({contents,scene,step}){
   }
   window.showDirectoryPicker=async()=>folder
   if(step==='debug'||step==='play'){
+    const settings=$('ins-state')
+    const original=settings.value
+    settings.value=JSON.stringify({color:'#ac4321'})
+    settings.dispatchEvent(new Event('change'))
+    if(!status().includes('instance state overrides'))throw Error('Could not edit hero settings: '+status())
+    $('btn-undo').click()
+    if(settings.value!==original)throw Error('Undo did not restore hero settings')
+    $('btn-redo').click()
+    if(JSON.parse(settings.value).color!=='#ac4321')throw Error('Redo did not restore edited hero settings')
     $('btn-open-project').click()
     await until(()=>!$('btn-export-web').disabled)
     const inspector=()=>$('play-inspector').textContent

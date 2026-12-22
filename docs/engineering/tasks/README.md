@@ -168,3 +168,9 @@ The historical Circus delegation order and worker boundaries are in [the 2026-11
 - [MAV-140 – Controller playground](MAV-140.md)
 
 - [MAV-141 – Reuse Maverick before implementing game features](MAV-141.md)
+
+- [MAV-142 – Audit demo and starter reuse](MAV-142.md)
+
+- [MAV-143 – Ownership and focused modules](MAV-143.md)
+- [MAV-144 – Editor cleanup](MAV-144.md)
+- [MAV-145 – Shared playback and rendering milestone](MAV-145.md)

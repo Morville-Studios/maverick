@@ -1,5 +1,7 @@
 # Spec-driven development workflow
 
+Avatarium creates models and animations and tests each motion on its model. Maverick interprets those assets, renders scenes and runs game physics. Cinemo directs cutscenes and exports finished videos. Follow the [ownership decision and architecture review scale](../adr/0043-product-ownership.md) for every task.
+
 ## Scope and authority
 Owner-approved requirements and accepted ADRs govern intent. Source, tests and reproducible runs establish observed behavior. Roadmap items are proposals, not approval to implement. Resolve contradictions explicitly; never silently rewrite a requirement to match a defect.
 

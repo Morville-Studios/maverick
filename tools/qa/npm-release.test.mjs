@@ -31,12 +31,12 @@ test('consumer checker accepts pinned fixture metadata and rejects local paths a
     const {version} = JSON.parse(fs.readFileSync(path.join(directory,'package.json'),'utf8'))
     const key = 'node_modules/'+name
     fs.mkdirSync(path.join(cwd,key),{recursive:true})
-    write(key+'/package.json',{name,version,type:'module',exports:{'.':'./index.js','./render3d':'./index.js','./physics':'./index.js','./dist':'./index.js','./cinematic':'./index.js','./production':'./index.js','./xr':'./index.js'}})
+    write(key+'/package.json',{name,version,type:'module',exports:{'.':'./index.js','./render3d':'./index.js','./physics':'./index.js','./dist':'./index.js','./cinematic':'./index.js','./production':'./index.js','./tween':'./index.js','./color':'./index.js','./cast':'./index.js','./crowd':'./index.js','./xr':'./index.js'}})
     fs.writeFileSync(path.join(cwd,key,'index.js'),[
       'export async function openPhysics(){return null}',
       'export class Game {launch(){}}',
       'export function frameSeconds(frame,rate){return frame/rate.numerator}',
-      ...['attachXRInput','AssetError','pickRaisedSurface','occupiedFootprintCells','LoadingScreen','PhysicsError','validatePhysics','CharacterPhysics3D','CastLibrary3D','performanceTrack','createRoomSimulation','prepareRoom','roomDisplay','ParticleEmitter3D','mountParticleEditor3D','WaterSurface3D','Breakable3D','mountGameShell','PhysicsContacts2D','LoadingSession','mountViewport','createViewport','prepareFrame','prepareGLB','createNative2D',
+      ...['TweenManager','kelvinSRGB','CrowdPlanner3D','GarmentLayer3D','SecondaryMesh3D','rigPlayback3D','layoutScreenText','ContactTimeline','cameraTrack3D','mediaClock','attachXRInput','AssetError','pickRaisedSurface','occupiedFootprintCells','LoadingScreen','PhysicsError','validatePhysics','CharacterPhysics3D','CastLibrary3D','performanceTrack','createRoomSimulation','prepareRoom','roomDisplay','ParticleEmitter3D','mountParticleEditor3D','WaterSurface3D','Breakable3D','mountGameShell','PhysicsContacts2D','LoadingSession','mountViewport','createViewport','prepareFrame','prepareGLB','createNative2D',
         'createCameraBank','captureRange','playback','scopes','parseCube','createHeadset'].map(api=>'export function '+api+'(){}')
     ].join('\n'))
     devDependencies[name]=version
@@ -114,10 +114,23 @@ test('propagation wait is bounded and never retries conflicting bytes', async ()
   assert.equal(time,31000)
 })
 
-test('each push advances the version even on repeated trees', () => {
-  assert.equal(advance('0.12.0',releaseDistance('13')),'0.12.0')
-  assert.equal(advance('0.12.0',releaseDistance('15')),'0.12.2')
-  for (const invalid of [undefined,'12','13foo','-1']) assert.throws(()=>releaseDistance(invalid))
+test('master version changes reset the patch, unrelated manifest edits and reruns do not', () => {
+  const history = {
+    'rev-parse --is-shallow-repository':'false',
+    'log --first-parent --format=%H HEAD -- package.json':'baseline\nprevious',
+    'show HEAD:package.json':'{"version":"0.13.0"}',
+    'show baseline:package.json':'{"version":"0.13.0"}',
+    'show previous:package.json':'{"version":"0.12.0"}',
+    'rev-list --first-parent --count baseline..HEAD':'0'
+  }
+  const run=(...args)=>history[args.join(' ')]
+  assert.equal(advance('0.13.0',releaseDistance(run)),'0.13.0')
+  history['log --first-parent --format=%H HEAD -- package.json']='edit\nbaseline\nprevious'
+  history['show edit:package.json']='{"name":"engine","version":"0.13.0"}'
+  history['rev-list --first-parent --count baseline..HEAD']='2'
+  assert.equal(advance('0.13.0',releaseDistance(run)),'0.13.2')
+  history['rev-parse --is-shallow-repository']='true'
+  assert.throws(()=>releaseDistance(run),/full history/)
   assert.throws(()=>advance('0.9.0',-1))
 })
 
@@ -130,7 +143,7 @@ test('a rerun stamps identical manifests, locks and scaffold pins from a fresh c
       fs.mkdirSync(path.dirname(path.join(root,file)),{recursive:true})
       fs.copyFileSync(file,path.join(root,file))
     }
-    stamp(releaseDistance('15'),root)
+    stamp(2,root)
     const entries=files.map(file=>fs.readFileSync(path.join(root,file),'utf8'))
     const version=advance(JSON.parse(fs.readFileSync(files[0])).version,2)
     assert.equal(JSON.parse(entries[0]).version,version)

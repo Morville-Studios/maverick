@@ -1,3 +1,5 @@
+import { editorBrowser, editorBrowserFlags } from './editor-browser.mjs';
+import { sceneEditorFiles } from './editor-files.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,7 +29,7 @@ stagedScene.elements[0].size.height = 36;
 delete stagedScene.elements[0].parent;
 fs.writeFileSync(sourceScene, JSON.stringify(stagedScene, null, 2) + '\n');
 const editorBackups = new Map();
-for (const name of ['editor.js', 'index.html', 'scene-hierarchy.mjs', 'ide-service.mjs']) {
+for (const name of [...sceneEditorFiles, 'index.html', 'scene-hierarchy.mjs', 'ide-service.mjs']) {
   const target = path.join(project, 'tools/editor', name);
   editorBackups.set(target, fs.existsSync(target) ? fs.readFileSync(target) : null);
   if (name === 'index.html') {
@@ -51,10 +53,7 @@ const server = await vite.createServer({ root: project, configFile: path.join(pr
   server: { host: '127.0.0.1', port: 0 } });
 await server.listen();
 const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
-const browserRoot = path.join(process.env.USERPROFILE ?? '', 'AppData', 'Local', 'ms-playwright');
-const browserVersion = fs.readdirSync(browserRoot).filter(name => name.startsWith('chromium_headless_shell-')).sort().at(-1);
-const browserPath = process.env.MAVERICK_CHROMIUM_PATH ?? path.join(browserRoot, browserVersion, 'chrome-headless-shell-win64', 'chrome-headless-shell.exe');
-const browser = spawn(browserPath, ['--no-sandbox', '--disable-gpu', '--no-proxy-server', '--remote-debugging-port=9233',
+const browser = spawn(editorBrowser, [...editorBrowserFlags, process.argv.includes('--compact') ? '--window-size=800,720' : '--window-size=1440,960', '--remote-debugging-port=9233',
   `--user-data-dir=${path.join(repo, '.artifacts', `scene-gizmos-chromium-${process.pid}`)}`, 'about:blank'], { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
 let browserErrors = '';
 browser.stderr.on('data', chunk => { browserErrors += chunk.toString(); });
@@ -109,9 +108,14 @@ try {
     const canvas = document.getElementById('stage'), rect = canvas.getBoundingClientRect();
     const x = Number(document.getElementById('ins-x').value), y = Number(document.getElementById('ins-y').value);
     const width = Number(document.getElementById('ins-w').value), height = Number(document.getElementById('ins-h').value);
-    const point = (px, py) => ({ clientX: rect.left + px * rect.width / canvas.width, clientY: rect.top + py * rect.height / canvas.height, bubbles: true });
-    canvas.dispatchEvent(new MouseEvent('mousedown', point(x + width, y + height)));
-    canvas.dispatchEvent(new MouseEvent('mousemove', point(x + width + 20, y + height + 10)));
+    // MouseEvent rounds client coordinates. Use PointerEvent for fractional positions on scaled stages.
+    const point = (px, py) => ({
+      clientX: rect.left + canvas.clientLeft + px * (rect.width - 2 * canvas.clientLeft) / canvas.width,
+      clientY: rect.top + canvas.clientTop + py * (rect.height - 2 * canvas.clientTop) / canvas.height,
+      bubbles: true,
+    });
+    canvas.dispatchEvent(new PointerEvent('mousedown', point(x + width, y + height)));
+    canvas.dispatchEvent(new PointerEvent('mousemove', point(x + width + 20, y + height + 10)));
     window.dispatchEvent(new MouseEvent('mouseup', { bubbles: true }));
     const resized = { width: Number(document.getElementById('ins-w').value), height: Number(document.getElementById('ins-h').value) };
     document.getElementById('managed-object').value = 'marker';

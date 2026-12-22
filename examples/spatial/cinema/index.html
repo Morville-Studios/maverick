@@ -16,6 +16,9 @@ dialog{background:#151f30;border:1px solid #7385a0;color:#eef3ff;border-radius:1
 <footer><label>Anime rim light <input id="rim" type="range" min="0" max="1" step=".05" value=".7"></label>
 <label>Shadow strength <input id="shadow" type="range" min="0" max="1" step=".05" value=".8"></label>
 <output id="timing" aria-label="Preview statistics"></output></footer>
+<footer><label><input type="checkbox" id="move"> Slow camera push</label>
+<label>Warmth <input id="warmth" type="range" min="-1" max="1" step=".02" value="0"></label>
+<label><input type="checkbox" id="depth" checked> Protect focus edges</label></footer>
 <footer><label>Focus <select id="subject"><option value="">Manual</option><option value="speaker">Speaker</option><option value="listener">Listener</option></select></label>
 <label>Color LUT <input type="file" accept=".cube" id="lut"></label><button id="clear">Clear LUT</button><button id="still">Save still</button><button id="check">Test render</button></footer>
 <dialog id="sequence" aria-labelledby="sequence-title">

@@ -1,4 +1,5 @@
 import {createViewport} from './index.js'
+import {imageWidth,imageHeight} from './scene.js'
 import type {Frame3D, ScreenItem, ScreenPass, ScreenEffects} from './scene.js'
 
 type Rect=[number,number,number,number]
@@ -326,7 +327,7 @@ export function createNative2D(canvas:HTMLCanvasElement){
         clip={...clip,clip:[x,y,Math.max(0,Math.min(l+w,polygon[4])-x),Math.max(0,Math.min(t+h,polygon[5])-y)]}
       }else clip={...clip,polygon}
     },
-    drawImage(image:NonNullable<ScreenItem['image']>,x:number,y:number,w=image.width,h=image.height,
+    drawImage(image:NonNullable<ScreenItem['image']>,x:number,y:number,w=imageWidth(image),h=imageHeight(image),
               dx?:number,dy?:number,dw?:number,dh?:number){
       const item=command(dx??x,dy??y,dw??w,dh??h)
       if(dx!==undefined)item.crop=[x,y,w,h]

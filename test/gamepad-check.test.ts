@@ -34,9 +34,11 @@ test('unplugging releases polled actions even without a final sample', () => {
     input.bindAction('jump',[{gamepadButton:0}]);
     input.pollGamepads(); input.update();
     assert.ok(input.isActionPressed('jump'));
+    assert.equal(input.Gamepads[0],pads[0]);
     pads.length=0;
     input.pollGamepads(); input.update();
     assert.ok(input.isActionJustReleased('jump'));
+    assert.equal(input.Gamepads.length,0);
     assert.equal(input.getGamepadAxis(0),0);
   } finally {
     if(old) Object.defineProperty(globalThis,'navigator',old);

@@ -65,6 +65,18 @@ export function getManagedUILayout(id: string): ManagedUILayoutData {
   }
 }
 
+export function getLoadingPlan(game: Game) {
+  return {
+    settings: {},
+    logo: undefined,
+    shared: ["spritesheet:ground"] as string[],
+    scenes: {} as Record<string, {required?:string[];optional?:string[]}>,
+    media: new Map<string, {url:string; font?:()=>Promise<void>; frames?:()=>void}>([
+      ["spritesheet:ground", { url:new URL("../content/spritesheets/ground.png", import.meta.url).href, frames: () => { const sheet = getManagedSheet("ground"); for (const frame of sheet.frames) { const name = "ground" + "/" + frame.id; if (!game.Sprites.hasSprite(name)) game.Sprites.addSprite(name, "ground", { source:"ground", spriteCoordinates:frame.rect, renderOffset:{x:-frame.pivot.x*sheet.renderScale,y:-frame.pivot.y*sheet.renderScale}, scale:sheet.renderScale }); } } }],
+    ])
+  };
+}
+
 export function registerProject(game: Game): void {
   const prefabs = new PrefabRegistry();
   prefabs.register("store", (logger, config, state) => new ManagedVisualElement(logger, config, state));
@@ -125,6 +137,7 @@ export function registerProject(game: Game): void {
   const addedSprites: string[] = [];
   const added: Scene[] = [];
   try {
+    if (!(game as {managedLaunch?: boolean}).managedLaunch) {
     if (!game.Sprites.hasSource("ground")) {
       game.Sprites.addSource("ground", new URL("../content/spritesheets/ground.png", import.meta.url).href);
       addedSources.push("ground");
@@ -135,6 +148,7 @@ export function registerProject(game: Game): void {
         game.Sprites.addSprite(id, "ground", { source: "ground", spriteCoordinates: frame.rect, renderOffset: { x: -frame.pivot.x * sheetData0.renderScale, y: -frame.pivot.y * sheetData0.renderScale }, scale: sheetData0.renderScale });
         addedSprites.push(id);
       }
+    }
     }
     for (const scene of toAdd) {
       game.Scenes.add(scene);

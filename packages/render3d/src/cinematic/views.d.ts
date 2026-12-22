@@ -2,6 +2,8 @@ import type {Frame3D,createViewport} from '../index.js'
 type Viewport=ReturnType<typeof createViewport>
 export type Settings={
   look?:'realistic'|'cel'|'anime'
+  /** Panel pixels by default. Surface mode follows bind-pose UVs or local coordinates on geometry without UVs. */
+  brushSpace?:'panel'|'surface'
   /** Anime only. 2–8 paint levels, ink and brush strengths 0–1, width in panel pixels 0–5. */
   bands?:number;ink?:number;brush?:number;inkWidth?:number
   /** sRGB hexadecimal colors, such as 0x19152c. */
@@ -10,7 +12,13 @@ export type Settings={
   rim?:number;rimColor?:number
   /** Directional shadow strength 0–1, bias -0.01 to 0.01 and normal offset 0–0.1 metres. */
   shadowStrength?:number;shadowBias?:number;normalBias?:number
-  roll?:number;shift?:number;focus?:number;aperture?:number;exposure?:number;temperature?:number;tint?:number;contrast?:number;saturation?:number;bloom?:number;vignette?:number;fog?:number;grain?:number;focusEnd?:number
+  /** Draw an inspection overlay. Half-width in metres around focus. Green is in range, red near, blue far. */
+  focusGuide?:number
+  /** Suppress cross-edge bleeding by limiting blur samples across depth discontinuities. */
+  depthAwareFocus?:boolean
+  /** Legacy grade scale, neutral 6500. Use temperatureFromWarmth for normalized controls. */
+  temperature?:number
+  roll?:number;shift?:number;focus?:number;aperture?:number;exposure?:number;tint?:number;contrast?:number;saturation?:number;bloom?:number;vignette?:number;fog?:number;grain?:number;focusEnd?:number
   outline?:number;rolloff?:number;rise?:number;focalLength?:number;sensorHeight?:number;sensorWidth?:number;fit?:"horizontal"|"vertical"
   detail?:boolean;cascades?:boolean;environment?:number;hour?:number;halation?:number;distortion?:number
   volume?:number;breathing?:number;squeeze?:number;lutMix?:number
@@ -23,11 +31,21 @@ export type Light={
   shadows?:boolean;shadowSize?:256|512|1024|2048;distance?:number;decay?:number
 }
 export type Panel={
+  /** Explicit lights replace the studio list by default. Append keeps the active studio lamps. */
+  lightMode?:'replace'|'append'
   position:Point;target:Point;fov:number;rect:readonly number[];id:string;settings?:Settings;look?:Settings['look']
   track?:{actor:string;joint:string;offset?:Point;boom?:Point}
   focusOn?:{actor:string;joint:string};lights?:Light[];flags?:{position:Point;size:Point;rotation?:Point}[]
   environment?:unknown;lut?:ReturnType<typeof import('./finishing.js').parseCube>
-  surfaces?:Record<string,{emission?:number;intensity?:number;lightMap?:unknown;cosmetics?:unknown;wrinkles?:unknown;makeup?:number;crease?:number;bounce?:number}>
+  /** Keys match the source material name. Each override applies only to this panel. */
+  surfaces?:Record<string,{
+    /** Override global detail. The physical material controls range from 0 to 1. */
+    detail?:boolean;roughness?:number;specularIntensity?:number;anisotropy?:number;sheen?:number
+    /** Multiplier applied to both normal map axes, from 0 to 4. */
+    normalScale?:number
+    /** Per-material anime paint amounts, 0 to 1. Ink width is in panel pixels, 0 to 5. */
+    brush?:number;ink?:number;inkWidth?:number
+    emission?:number;intensity?:number;lightMap?:unknown;cosmetics?:unknown;wrinkles?:unknown;makeup?:number;crease?:number;bounce?:number}>
   seed?:number;jitter?:readonly number[];transparent?:boolean
 }
 export type Pass='beauty'|'alpha'|'depth'|'normal'|'id'|'shadow'|'motion'
@@ -40,7 +58,7 @@ export function createCameraBank(view:Viewport,renderer:unknown,beforeDraw?:(sce
  render(data:Frame3D,panels:readonly Panel[],options?:Options):ReturnType<Viewport['render']>
  reference(data:Frame3D,panels:readonly Panel[],options?:Options):Map<string,unknown>
  capture(data:Frame3D,panels:readonly Panel[],pass?:Pass,options?:Options):Pixels & {pass:Pass;labels?:Record<number,string>}
- expose(params:{frame:number;rate:import('./capture.js').FrameRate;start?:number;end?:number;count?:number;seed?:number;angle?:number},
+ expose(params:{frame:number;rate:import('./capture.js').FrameRate;start?:number;end?:number;count?:number;seed?:number;angle?:number;finalScreen?:import('../index.js').ScreenPass|readonly import('../index.js').ScreenPass[];signal?:AbortSignal;target?:Pixels},
    sample:(time:number)=>ExposureSample|Promise<ExposureSample>):Promise<Pixels>
  dispose():void
 }

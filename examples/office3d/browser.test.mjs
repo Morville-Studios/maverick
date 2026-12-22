@@ -1,3 +1,4 @@
+import { officeModule } from './module-routes.mjs';
 import { benchmark } from './benchmark.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -13,18 +14,15 @@ const renderer = process.env.OFFICE_RENDERER ?? path.join(repo, 'dist/render3d')
 const fixtures = process.env.OFFICE_FIXTURES ?? path.join(repo, 'docs/tutorial/office');
 const routes = new Map([
   ['/logo.png',path.join(repo,'docs/tutorial/logo.png')],
-  ...['index','views','optics','lighting','motion','finishing','capture'].map(name=>['/dist/cinematic/'+name+'.js',path.join(renderer,'cinematic/'+name+'.js')]),
   ['/', path.join(here, 'index.html')], ['/office.mjs', path.join(here, 'office.mjs')],
   ['/office-simulation.mjs', path.join(here, 'simulation.mjs')], ['/engine.js', path.join(repo, 'dist/esm/index.js')],
   ['/three.module.js', path.join(repo, 'node_modules/three/build/three.module.js')],
   ['/three.core.js', path.join(repo, 'node_modules/three/build/three.core.js')],
-  ...['index', 'scene', 'actors', 'preflight', 'live', 'studio', 'character', 'navigation', 'passes','effects','native2d','preparation','character-effects','physics'].map(name => [`/dist/${name}.js`, path.join(renderer, `${name}.js`)]),
-  ...['csm/CSM','csm/CSMFrustum','csm/CSMShader','lights/RectAreaLightUniformsLib','lights/RectAreaLightTexturesLib','loaders/GLTFLoader', 'utils/BufferGeometryUtils', 'utils/SkeletonUtils'].map(name => [`/addons/${name}.js`, path.join(repo, `node_modules/three/examples/jsm/${name}.js`)]),
   ...['rowan', 'amara'].map(name => [`/${name}.glb`, path.join(fixtures, `${name}.glb`)]),
 ]);
 let failAmara = false, amaraRequests = 0, rowanRequests = 0;
 const server = http.createServer((request, response) => {
-  const pathname = new URL(request.url, 'http://localhost').pathname, file = routes.get(pathname);
+  const pathname = new URL(request.url, 'http://localhost').pathname, file = routes.get(pathname) ?? officeModule(pathname,renderer,repo);
   if(pathname==='/rowan.glb') rowanRequests++;
   if(pathname==='/amara.glb'){
     amaraRequests++;

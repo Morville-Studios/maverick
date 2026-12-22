@@ -1,3 +1,5 @@
+import {headingTo3D} from '@morvillestudios/maverick/render3d'
+
 export const pads = [[0,5],[-4,1],[4,1],[0,-4]]
 export const home = [1.45,1.14,2.6]
 export const turns = Math.PI/6
@@ -39,8 +41,14 @@ export function actor(world,i) {
   const x = 2.35*Math.sin(angle), z = 2.35*Math.cos(angle)
   const left = Math.max(0,world.wave[i]-world.time)
   const [px,pz]=pads[world.pad]
+  const heading=angle+Math.PI/2
+  const wave=Math.sin(world.time*12)
   return {id:'local'+i, asset:i===1?'amara':'rowan', position:[x,0,z],
-    rotation:[0,left?Math.atan2(px-x,pz-z):angle+Math.PI/2,0],
+    rotation:[0,left?headingTo3D({x,z,heading},{x:px,z:pz}):heading,0],
+    jointOffsets:left?{
+      upper_arm_r:[0,.025,-1.73],
+      forearm_r:[-.85-.32*wave,-.26+.24*wave,-1.2-.34*wave]
+    }:undefined,
     colors:{top:[0xe98834,0x238b86,0x7354bb][i]},
     motion:{clip:left?'idle':'walk',seconds:world.clocks[i]*.88+i}}
 }

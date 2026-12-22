@@ -2,9 +2,9 @@ import {ParticleEmitter3D, WaterSurface3D, Breakable3D, mountParticleEditor3D} f
 import * as T from 'three'
 import {mountGameShell} from '@morvillestudios/maverick'
 import {createCameraBank} from '@morvillestudios/maverick/cinematic'
-import {createViewport} from '@morvillestudios/maverick/render3d'
+import {createViewport,prepareGLB} from '@morvillestudios/maverick/render3d'
 import {parade} from './parade.js'
-import {square,greet} from './square.js'
+import {square} from './square.js'
 import {advance,actor,createTown,pads,release,select,timing,turns} from './model.js'
 import {createHeadset} from '@morvillestudios/maverick/xr'
 import {attachXR} from './xr.js'
@@ -159,10 +159,7 @@ function beforeDraw(scene,camera){
   if(town.root.parent!==scene)scene.add(town.root)
   camera.updateMatrixWorld()
   savedCamera=camera
-  const restore=greet(scene,current,state)
-  return restore
 }
-let current=[]
 function frame(ms) {
   if(!ready)return
   const elapsed=previous===undefined?0:ms-previous
@@ -174,7 +171,7 @@ function frame(ms) {
   const [x,z]=pads[state.pad]
   rig.position.set(x,0,z);rig.rotation.y=state.yaw
   rig.updateMatrixWorld()
-  current=[0,1,2].map(i=>actor(state,i))
+  const current=[0,1,2].map(i=>actor(state,i))
   current.forEach((a,i)=>{
     const {hit,shadow}=town.people[i]
     const [x,,z]=a.position
@@ -322,9 +319,7 @@ enter.onclick=async()=>{
 async function init(){
   layout()
   for(const asset of ['rowan','amara']){
-    const r=await fetch('./'+asset+'.glb')
-    if(!r.ok)throw Error(asset+' asset unavailable')
-    await view.loadGLB(asset,await r.arrayBuffer())
+    await prepareGLB(view,asset,'./'+asset+'.glb',{clips:['idle','walk']})
   }
   if(disposed)return
   ready=true;raf=requestAnimationFrame(preview)

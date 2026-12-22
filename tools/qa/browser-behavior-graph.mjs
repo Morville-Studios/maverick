@@ -1,3 +1,4 @@
+import { sceneEditorFiles } from './editor-files.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,7 +13,7 @@ const originalBehavior = fs.readFileSync(behaviorPath);
 const sceneScriptPath = path.join(root, 'src/content/scenes/StarterScene.ts');
 const originalSceneScript = fs.readFileSync(sceneScriptPath);
 const editorBackups = new Map();
-for (const name of ['behavior-studio.js', 'behavior-studio.html', 'editor.js', 'index.html', 'scene-hierarchy.mjs']) {
+for (const name of ['behavior-studio.js', 'behavior-timeline.mjs', 'behavior-studio.html', ...sceneEditorFiles, 'index.html', 'scene-hierarchy.mjs']) {
   const target = path.join(root, 'tools/editor', name);
   editorBackups.set(target, fs.existsSync(target) ? fs.readFileSync(target) : null);
   let source = fs.readFileSync(path.join(repo, 'packages/create-maverick/template/tools/editor', name), 'utf8');

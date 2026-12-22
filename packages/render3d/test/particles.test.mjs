@@ -72,3 +72,28 @@ test('room emitter count and aggregate work are checked before mounting',()=>{
   room.particles=Array(5).fill({preset:'rain',count:8192})
   assert.throws(()=>validateRoom(room),/particle budget/)
 })
+
+test('reattaching a burst keeps age through seeks and resets at the next cue',()=>{
+  const input={preset:'explosion',lifetime:1.28,count:185,seed:509,loop:false}
+  const burst=new ParticleEmitter3D(input,'impact')
+  const fresh=new ParticleEmitter3D(input)
+  const point=[1,2,-1]
+  for(const emitter of [burst,fresh]){
+    emitter.restart(17.112)
+    emitter.update(17.25,point)
+  }
+  const fixed=burst.sampleAt(12)
+  assert.ok(Math.abs(fixed.age-.138)<1e-12)
+  burst.update(17.25,[2,2,-1])
+  const moved=burst.sampleAt(12)
+  assert.ok(Math.abs(moved.position[0]-fixed.position[0]-1)<1e-6)
+  assert.equal(fixed.age,moved.age)
+  burst.update(20)
+  assert.throws(()=>burst.sampleAt(12),/active/)
+  burst.update(17.25,point)
+  assert.deepEqual(burst.sampleAt(12),fresh.sampleAt(12))
+  burst.restart(18)
+  assert.equal(burst.sampleAt(12).age,0)
+  assert.equal(burst.sampleAt(12).start,18)
+  burst.dispose();fresh.dispose()
+})

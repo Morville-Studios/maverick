@@ -53,7 +53,7 @@
 
   <div class="layout">
     <aside class="sidebar">
-      <span class="version-pill">v0.12.0 Wiki</span>
+      <span class="version-pill">v0.13.0 Wiki</span>
       <div class="nav-group">
         <div class="nav-label">Beginner</div>
         <ul class="nav-list">
@@ -177,28 +177,14 @@ board.watch('score', (val) =&gt; console.log('Score:', val));</code></pre>
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.12.0 • MIT License</span>
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.13.0 • MIT License</span>
       <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
     </div>
   </footer>
 <script type="module">
-    import { Blackboard, Game, ObjectPool, StateMachine } from './maverick.esm.js';
+    import { Blackboard, Game, ObjectPool, StateMachine, BoxCollider2D, KinematicBody, CollisionSystem } from './maverick.esm.js';
     const logGp = document.getElementById('log-gp');
     const board = new Blackboard({ score: 0 });
-    const pool = new ObjectPool({ initialSize: 12, maxSize: 16, create: () => ({ x: 0, y: 0, vx: 340 }) });
-    const ctxObj = { x: 80, y: 95, color: '#00d4ff' };
-    const fsm = new StateMachine(ctxObj)
-      .addState('ready', { onEnter: (_f, c) => { c.color = '#00d4ff'; } })
-      .addState('dash', {
-        onEnter: (_f, c) => { c.color = '#ff8c1a'; },
-        onUpdate: (dt, c, elapsed) => {
-          c.x += 220 * dt;
-          if (c.x > 480) c.x = 80;
-          if (elapsed >= 0.35) fsm.setState('ready');
-        },
-      });
-    fsm.setState('ready');
-
     class GpGame extends Game {
       onReady() {}
       onDisengaged() {}
@@ -206,23 +192,43 @@ board.watch('score', (val) =&gt; console.log('Score:', val));</code></pre>
         fsm.update(dt);
         const toRelease = [];
         pool.forEachActive((b) => {
-          b.x += b.vx * dt;
-          if (b.x > 560) toRelease.push(b);
+          bolt.step(b, [], dt, system);
+          if (b.Config.pos.x > 560) toRelease.push(b);
         });
         toRelease.forEach((b) => { pool.release(b); board.increment('score', 10); });
       }
       onDraw() {
         this.Viewport.clear();
         this.Viewport.drawCircle(ctxObj.x, ctxObj.y, 18, ctxObj.color, '#f8fafc', 2);
-        pool.forEachActive((b) => this.Viewport.drawRect(b.x, b.y - 3, 14, 6, '#fbbf24'));
+        pool.forEachActive((b) => this.Viewport.drawRect(b.Config.pos.x, b.Config.pos.y - 3, 14, 6, '#fbbf24'));
         this.Viewport.drawText('State: ' + fsm.Current + ' | Pool Active: ' + pool.ActiveCount + '/' + (pool.ActiveCount + pool.AvailableCount) + ' | Blackboard Score: ' + board.get('score'), { x: 14, y: 16 }, { family: 'monospace', size: '12px', color: '#94a3b8' });
       }
     }
-    new GpGame({ name: 'GpPoC', viewport: { width: 560, height: 170, fps: 60, bgColor: '#070b12', showFocusIndicator: false } }).mount(document.getElementById('poc-gp'));
+    const game = new GpGame({ name: 'GpPoC', viewport: { width: 560, height: 170, fps: 60, bgColor: '#070b12', showFocusIndicator: false } });
+    const system = new CollisionSystem();
+    const actor = new BoxCollider2D(game.Logger, 'player', { x: 80, y: 95, width: 36, height: 36 });
+    const dash = new KinematicBody({ vx: 220 });
+    const pool = new ObjectPool({ initialSize: 12, maxSize: 16, create: () =>
+      new BoxCollider2D(game.Logger, 'bolt', { x: 0, y: 0, width: 14, height: 6 }) });
+    const bolt = new KinematicBody({ vx: 340 });
+    const ctxObj = actor.Config.pos;
+    const fsm = new StateMachine(ctxObj)
+      .addState('ready', { onEnter: (_f, c) => { c.color = '#00d4ff'; } })
+      .addState('dash', {
+        onEnter: (_f, c) => { c.color = '#ff8c1a'; },
+        onUpdate: (dt, c, elapsed) => {
+          dash.step(actor, [], dt, system);
+          if (c.x > 480) c.x = 80;
+          if (elapsed >= 0.35) fsm.setState('ready');
+        },
+      });
+    fsm.setState('ready');
+
+    game.mount(document.getElementById('poc-gp'));
     document.getElementById('btn-fire').addEventListener('click', () => {
       const b = pool.acquire();
       if (!b) { logGp.textContent = 'Pool full (maxSize=16)! Wait for bolts to recycle.'; return; }
-      b.x = ctxObj.x + 20; b.y = ctxObj.y;
+      b.Config.pos.x = ctxObj.x + 20; b.Config.pos.y = ctxObj.y;
       logGp.textContent = 'Acquired bolt from pool (active=' + pool.ActiveCount + ', available=' + pool.AvailableCount + ').';
     });
     document.getElementById('btn-dash').addEventListener('click', () => {

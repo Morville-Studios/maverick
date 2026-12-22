@@ -147,7 +147,7 @@ write('package.json', json({
     preview: 'vite preview',
   },
   devDependencies: {
-    '@morvillestudios/maverick': '0.12.0',
+    '@morvillestudios/maverick': '0.13.0',
     typescript: '^5.0.4', vite: '^8.4.4',
   },
 }));
@@ -157,7 +157,7 @@ write('src/generated/registerProject.ts', renderGenerated(project));
 for (const relative of ['src/content/objects', 'src/content/systems', 'src/content/animations', 'src/content/audio', 'src/content/fonts', 'src/content/ui', 'src/content/maps', 'tests/unit', 'tests/browser', 'tools']) {
   fs.mkdirSync(path.join(targetDir, relative), { recursive: true });
 }
-fs.copyFileSync(path.join(__dirname, '../lib/project.cjs'), path.join(targetDir, 'tools/project.cjs'));
+require('../lib/install-project-tools.cjs')(targetDir);
 write('README.md', `# ${path.basename(targetDir)}
 
 Before implementing a feature, follow [AGENTS.md](AGENTS.md) to check what Maverick already provides. Use those APIs and keep game rules in this project.

@@ -1,8 +1,10 @@
 # Build with Maverick
 
+Avatarium creates models and animations and tests each motion on its model. Maverick interprets those assets, renders scenes and runs game physics. Cinemo directs cutscenes and exports finished videos. Follow the [ownership decision and architecture review scale](adr/0043-product-ownership.md) for every task.
+
 Start with the [first game](../README.md#first-game). It supplies a working HTML page, TypeScript file and development server. For a visual project, use the [generator](../packages/create-maverick/README.md) or [Room Studio](ROOM-STUDIO.md). For an existing app keep its own build tools. The [AI guide](AI-GUIDE.md) gives coding assistants a checklist for the same workflow.
 
-See [Using Maverick 0.12.0](MAVERICK-012.md) for the room, character, profiling, debugging and recording examples.
+For 0.13.0, see [character playback](../packages/render3d/INTERCHANGE.md), [physics](MAV-145-PHYSICS.md), [shots](CAMERA-PLAYBACK.md) and [smaller imports](LEAN-IMPORTS.md). See [Using Maverick 0.12.0](MAVERICK-012.md) for the room, character, profiling, debugging and recording examples.
 
 ## Start with Maverick's built-in features
 
@@ -10,12 +12,12 @@ Before choosing a library or writing your own calculations, follow the [capabili
 
 ## Install one version
 
-The unified API begins at 0.11.0. This guide targets 0.12.0. From the app folder, check availability with `npm view @morvillestudios/maverick@0.12.0 version`. When it returns `0.12.0`, run `npm install --save-exact @morvillestudios/maverick@0.12.0`. For a later release use its verified version throughout. Commit the app manifest and updated lockfile together. Three.js is a dependency of Maverick.
+The unified API begins at 0.11.0. This guide targets 0.13.0. From the app folder, check availability with `npm view @morvillestudios/maverick@0.13.0 version`. When it returns `0.13.0`, run `npm install --save-exact @morvillestudios/maverick@0.13.0`. For a later release use its verified version throughout. Commit the app manifest and updated lockfile together. Three.js is a dependency of Maverick.
 
 ### Before publication
 
 1. In the engine checkout, follow [Prepare and inspect](engineering/npm-release.md#prepare-and-inspect). Use `npm run verify:npm -- --local-only` to skip the registry dry run. Installing dependencies may still require network access.
-2. Find the exact filename and integrity in `.artifacts/npm/release.json`. Place the corresponding archive in a disposable app folder. For 0.12.0, run `npm install --no-save ./morvillestudios-maverick-0.12.0.tgz` there in place of the registry install. Install build tools first so a later install does not replace the temporary package.
+2. Find the exact filename and integrity in `.artifacts/npm/release.json`. Place the corresponding archive in a disposable app folder. For 0.13.0, run `npm install --no-save ./morvillestudios-maverick-0.13.0.tgz` there in place of the registry install. Install build tools first so a later install does not replace the temporary package.
 3. Run the same browser and build checks as for a registry install. Keep local file paths out of the app's committed dependencies. Repeat with the published version before reporting registry success.
 
 ## Choose an import
@@ -29,6 +31,8 @@ Each path below belongs to the same npm package. Use the exact spelling in TypeS
 | Display a model in an editor | `@morvillestudios/maverick/render3d` | `mountViewport`, `prepareGLB`, [viewport guide](../packages/render3d/README.md) |
 | Simulate rooms, crowds or particles | `@morvillestudios/maverick/production` | `createRoomSimulation`, `ParticleEmitter3D`, [world effects](WORLD-EFFECTS.md) |
 | Direct or capture a shot | `@morvillestudios/maverick/cinematic` | `createCameraBank`, `captureSequence`, [sequences](CINEMATIC-SEQUENCES.md) |
+| Sample a fitted actor or record poses | `@morvillestudios/maverick/production` | [Poses and geometry](../packages/render3d/INTERCHANGE.md), [impacts and cloth](MAV-145-PHYSICS.md) |
+| Use CPU utilities independently | `/tween`, `/color`, `/cast`, `/crowd` | [Imports and measured sizes](LEAN-IMPORTS.md) |
 | Add headset support | `@morvillestudios/maverick/xr` | `createHeadset`, `attachXRInput`, [Town](../examples/spatial/README.md) |
 
 Use the root for new game imports. `@morvillestudios/maverick/dist` is a compatibility alias. Project files, scenes, models and editor tools belong to the application or scaffold. The npm package supplies the runtime.
@@ -60,7 +64,7 @@ Submit the world first. Draw overlays afterward. `Game` presents the frame once 
 
 Open [Lantern Lake](https://maverick.morvillestudios.com/examples/basic/index.html). Move **3D moonlight** to change the direction of light on the sphere. Click the sky or press Space to launch 2D particles and their reflections in front of it. [The demo source](../examples/basic/index.html) paints the shore once into a texture, submits the scene with `draw3D` and draws the particles through the same viewport.
 
-Circus, Kung Fu and Maverick Market select the same Three.js viewport for their 2D scenes. They can add a 3D frame without replacing the canvas. Office uses world surfaces and interface layers together. Its [character interaction example](../packages/render3d/README.md#character-sight-and-facing) checks distance, facing and obstacles before enabling Talk. Town and Cinema use a host-controlled view for their own camera and timing needs.
+Circus, Kung Fu and Maverick Market select the same Three.js viewport for their 2D scenes. They can add a 3D frame without replacing the canvas. Office uses world surfaces and interface layers together. Its [character interaction example](../packages/render3d/README.md#character-sight-and-facing) checks distance, facing and obstacles before enabling Talk. Town and After School use a host-controlled view for their own camera and timing needs.
 
 ## Editor or film preview
 

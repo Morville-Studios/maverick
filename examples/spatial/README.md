@@ -13,7 +13,7 @@ npm --prefix examples/spatial run build:town
 npm run dev
 ```
 
-Open [Examples](http://127.0.0.1:5173/examples) and choose **VR Town Square**, or use [Town](http://127.0.0.1:5173/town/) and [Cinema](http://127.0.0.1:5173/cinema/) directly. Refresh after editing Town or Cinema. Restart Vite after changing the installed engine.
+Open [Examples](http://127.0.0.1:5173/examples) and choose **VR Town Square**, or use [Town](http://127.0.0.1:5173/town/) and [After School](http://127.0.0.1:5173/cinema/) directly. Refresh after editing Town or After School. Restart Vite after changing the installed engine.
 
 ## Headset run
 
@@ -44,8 +44,8 @@ The Windows x64 wrapper requires Go to build and Edge on the target. Choose circ
 
 ## Integration boundary
 
-The spatial build uses installed package exports. Office, Cinema and Town use /cinematic. Town also uses /xr. Non-XR builds substitute an inactive manager.
+The spatial build uses installed package exports. Office, After School and Town use /cinematic. Town also uses /xr. Non-XR builds substitute an inactive manager.
 
 The camera bank accepts a stable frame object and normalized camera rectangles. Treat a frame as immutable and replace it on a time or scene change. Reordering views, cutting or changing the look reuses the same evaluated scene. The host fixture owns the 24 fps clock, shot suggestion, override, split layout and seek. The suggested cut is scripted. The [Cinemo adapter](cinemo/README.md) connects the actual host and keeps AI direction in Cinemo.
 
-Use the [shared game window](../../docs/GAME-DISPLAY.md) for graphics controls. The arcade games expose filtering and brightness. Office and Town remember desktop settings. Cinema can restore the authored looks for each shot.
+Use the [shared game window](../../docs/GAME-DISPLAY.md) for graphics controls. The arcade games expose filtering and brightness. Office and Town remember desktop settings. After School can restore the authored looks for each shot.

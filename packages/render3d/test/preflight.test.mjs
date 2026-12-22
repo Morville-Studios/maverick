@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {encodeGLB} from './glb-fixture.js'
 import assert from 'node:assert/strict'
 import {preflight} from '../dist/preflight.js'
 
@@ -18,16 +19,7 @@ function fixture(edit=()=>{}){
       {componentType:5126,type:'VEC4',count:1,bufferView:2}]
   }
   edit(doc,bin)
-  const json=new TextEncoder().encode(JSON.stringify(doc))
-  const padded=Math.ceil(json.length/4)*4
-  const bytes=new Uint8Array(28+padded+bin.length)
-  const view=new DataView(bytes.buffer)
-  for(const [offset,value] of [[0,0x46546c67],[4,2],[8,bytes.length],[12,padded],
-    [16,0x4e4f534a],[20+padded,bin.length],[24+padded,0x004e4942]])view.setUint32(offset,value,true)
-  bytes.fill(32,20,20+padded)
-  bytes.set(json,20)
-  bytes.set(bin,28+padded)
-  return bytes.buffer
+  return encodeGLB(doc,bin)
 }
 
 test('embedded GLB accepts a dense skin and rejects truncation or overrun',()=>{
@@ -67,4 +59,22 @@ test('sparse morph accessors require valid bounded indices and values',()=>{
   assert.throws(()=>preflight(morph((doc,bin)=>bin[12]=1)))
   assert.throws(()=>preflight(morph(doc=>doc.bufferViews[4].byteLength=8)))
   assert.throws(()=>preflight(morph(doc=>doc.accessors[3].sparse.count=2)))
+})
+
+test('validated ranges and optional embedded rig metadata reject stale joints and sockets',()=>{
+  const make=edit=>fixture(d=>{
+    d.nodes[0].name='fin'
+    const rig={id:'fish',version:1,joints:[{name:'fin',parent:null}],sockets:{probe:'fin'}}
+    d.skins[0].extras={avatarium:rig}
+    edit?.(rig)
+  })
+  const data=make()
+  assert.deepEqual(preflight(data),{clips:[]})
+  const {metadata:{document,skins,json,binary}}=preflight(data,{metadata:true})
+  assert.deepEqual(JSON.parse(new TextDecoder().decode(new Uint8Array(data,json.offset,json.length))),document)
+  assert.equal(binary.offset+binary.length,data.byteLength)
+  assert.deepEqual(skins[0].joints,['fin'])
+  assert.equal(skins[0].rig.sockets.probe,'fin')
+  assert.throws(()=>preflight(make(r=>r.sockets.probe='wing')),/socket probe/)
+  assert.throws(()=>preflight(make(r=>r.joints[0].name='wing')),/binding at 0/)
 })

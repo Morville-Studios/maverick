@@ -2,12 +2,17 @@
 
 **[maverick.morvillestudios.com](https://maverick.morvillestudios.com/)** · [Install with npm and build your first game](https://maverick.morvillestudios.com/01-quick-start.html#install) · [Play the demos](https://maverick.morvillestudios.com/examples.html)
 
+Avatarium creates models and animations and tests each motion on its model. Maverick interprets those assets, renders scenes and runs game physics. Cinemo directs cutscenes and exports finished videos. [Product boundaries](https://github.com/Morville-Studios/maverick/blob/master/docs/AI-GUIDE.md#product-ownership)
+
 **Before writing code or asking an AI to build a feature**, check [what Maverick already provides](https://github.com/Morville-Studios/maverick/blob/master/docs/AI-GUIDE.md#first-step-for-every-task). Use those APIs for engine behavior. New Maverick projects include `AGENTS.md`. For an existing project, merge the [project instructions](https://github.com/Morville-Studios/maverick/blob/master/packages/create-maverick/template/AGENTS.md) into the rules your assistant reads. The installed guide is at `node_modules/@morvillestudios/maverick/docs/AI-GUIDE.md`.
 
 [Morville Studios](https://morvillestudios.com) builds Maverick for 2D, isometric 2.5D and 3D browser games. **Install one package, `@morvillestudios/maverick`.** It brings Three.js with it. All three kinds of drawing share one visible canvas and one WebGL2 context.
 
 | I want to… | Start here |
 | --- | --- |
+| Play an authored character | [Inspect a GLB, bind a cast and sample poses](https://github.com/Morville-Studios/maverick/blob/master/packages/render3d/INTERCHANGE.md) · [Impacts and clothing](https://github.com/Morville-Studios/maverick/blob/master/docs/MAV-145-PHYSICS.md) |
+| Render a shot | [Animate the camera, light a scene and add captions](https://github.com/Morville-Studios/maverick/blob/master/docs/CAMERA-PLAYBACK.md) · [Try the camera study](https://maverick.morvillestudios.com/cinema/) |
+| Load just the tools I need | [Small imports for tweening, color, cast and crowd tools](https://github.com/Morville-Studios/maverick/blob/master/docs/LEAN-IMPORTS.md) |
 | Try a controller | [Play Sky Runner and test buttons, triggers and sticks](https://maverick.morvillestudios.com/controller/) · [Example source](https://github.com/Morville-Studios/maverick/tree/master/examples/controller) |
 | Build a first game | [Run the example below](#first-game) or [open the interactive tutorials](https://maverick.morvillestudios.com/) |
 | Create a game visually | [New Project](https://maverick.morvillestudios.com/editor/new-project.html) · [Project generator](https://github.com/Morville-Studios/maverick/blob/master/packages/create-maverick/README.md) · [Room Studio](https://github.com/Morville-Studios/maverick/blob/master/docs/ROOM-STUDIO.md) |
@@ -32,14 +37,14 @@ Import `Game` from `@morvillestudios/maverick` in your browser entry file. Keep 
 
 ### Start a new game
 
-Use Node.js 22.12 or later and a browser with WebGL2. These examples target 0.12.0. If that version is not yet available on npm, use the [local archive instructions](https://github.com/Morville-Studios/maverick/blob/master/docs/USAGE.md#before-publication) for the engine install.
+Use Node.js 22.12 or later and a browser with WebGL2. These examples target 0.13.0. If that version is not yet available on npm, use the [local archive instructions](https://github.com/Morville-Studios/maverick/blob/master/docs/USAGE.md#before-publication) for the engine install.
 
 ```sh
 mkdir hit-the-zone
 cd hit-the-zone
 npm init -y
 npm install --save-dev vite@8.4.4 typescript@5.8.3
-npm install --save-exact @morvillestudios/maverick@0.12.0
+npm install --save-exact @morvillestudios/maverick@0.13.0
 ```
 
 Create `index.html` in that folder.

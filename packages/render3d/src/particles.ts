@@ -122,6 +122,7 @@ const tau=2*Math.PI
 export class ParticleEmitter3D extends WorldEffect3D {
   #batch:InstancedMesh
   #pose=new Object3D()
+  #ages:Float64Array
   #start=0
   #last=-1
   #config:Required<ParticleOptions3D>
@@ -129,7 +130,8 @@ export class ParticleEmitter3D extends WorldEffect3D {
   #from:Color
   #to:Color
   #paint=new Color()
-  constructor(input:ParticleOptions3D){
+  /** Supply a stable unique capture ID to distinguish individual particles in object passes. */
+  constructor(input:ParticleOptions3D, captureId?:string){
     super()
     const o=this.#config=particleSettings3D(input)
     const glow=['magic','explosion','fireworks','sparks','fire'].includes(o.preset)
@@ -137,6 +139,12 @@ export class ParticleEmitter3D extends WorldEffect3D {
     const material=new MeshBasicMaterial({transparent:true,depthWrite:false,
       opacity:o.preset==='smoke'?.23:glow?.86:.92,blending:glow?AdditiveBlending:NormalBlending})
     const mesh=this.#batch=new InstancedMesh(geometry,material,o.count)
+    if(captureId!==undefined){
+      if(!captureId.trim())throw RangeError('Invalid particle capture ID')
+      mesh.userData.particleId=captureId
+    }
+    mesh.userData.particleCycle=new Float64Array(o.count)
+    this.#ages=new Float64Array(o.count)
     mesh.frustumCulled=false
     mesh.raycast=()=>{}
     this.#from=new Color(o.color)
@@ -151,14 +159,16 @@ export class ParticleEmitter3D extends WorldEffect3D {
   restart(seconds:number){
     this.live()
     this.#start=bounded(seconds,0,1e9,'start')
+    this.#batch.userData.particleStart=seconds
     this.#last=-1
     this.update(seconds)
   }
   /** Sample an absolute time. Work is bounded by count, including after a seek. */
-  update(seconds:number){
+  update(seconds:number, origin:Vec3=this.#config.position){
     this.live()
     bounded(seconds,0,1e9,'time')
-    if(this.#last===seconds)return
+    if(this.#last===seconds&&this.#origin.every((v,i)=>v===origin[i]))return
+    this.#origin=point(origin)
     this.#last=seconds
     const o=this.#config,p=o.preset,m=this.#batch,pose=this.#pose,random=this.#random
     const elapsed=seconds-this.#start
@@ -168,8 +178,10 @@ export class ParticleEmitter3D extends WorldEffect3D {
       const a=random[4*i],b=random[4*i+1],c=random[4*i+2],d=random[4*i+3]
       const jet=i%o.jets,water=p==='fountain'||p==='ripple'
       const phase=water?(jet*.37+Math.floor(i/o.jets)/Math.ceil(o.count/o.jets)):a
-      const t=o.loop?(elapsed/o.lifetime+phase)%1:elapsed/o.lifetime
-      const age=t*o.lifetime
+      const life=elapsed/o.lifetime+(o.loop?phase:0)
+      m.userData.particleCycle[i]=Math.floor(life)
+      const t=o.loop?life%1:life
+      const age=this.#ages[i]=t*o.lifetime
       const angle=tau*(water?jet/o.jets:b),cos=Math.cos(angle),sin=Math.sin(angle)
       let x=cos*c*o.radius,z=sin*c*o.radius,y=0,w=o.size,h=w,l=w
       pose.rotation.set(0,0,0)
@@ -218,7 +230,7 @@ export class ParticleEmitter3D extends WorldEffect3D {
         x+=cos*r;z+=sin*r;y=travel*vy-.5*o.gravity*age*age
         w=h=l=o.size*(1-t*t)*(.65+.7*a)
       }
-      pose.position.set(o.position[0]+x+age*o.wind[0],o.position[1]+y+age*o.wind[1],o.position[2]+z+age*o.wind[2])
+      pose.position.set(origin[0]+x+age*o.wind[0],origin[1]+y+age*o.wind[1],origin[2]+z+age*o.wind[2])
       pose.scale.set(w,h,l)
       pose.updateMatrix()
       m.setMatrixAt(i,pose.matrix)
@@ -227,11 +239,12 @@ export class ParticleEmitter3D extends WorldEffect3D {
     m.instanceMatrix.needsUpdate=true
     if(m.instanceColor)m.instanceColor.needsUpdate=true
   }
+  #origin:Vec3=[0,0,0]
   /** Alternative for a small shot needing individual object IDs and motion vectors.
    * Use a detached emitter. Do not also attach the batch to the same shot. */
-  nodes(prefix:string,seconds:number):Node3D[]{
+  nodes(prefix:string,seconds:number,origin?:Vec3):Node3D[]{
     if(!prefix.trim()||this.preset==='ripple')throw RangeError('Expected named solid particles')
-    this.update(seconds)
+    this.update(seconds,origin)
     const matrix=new Matrix4(),pose=this.#pose,color=this.#paint
     const nodes:Node3D[]=[]
     for(let i=0;i<this.activeCount;i++){
@@ -243,6 +256,12 @@ export class ParticleEmitter3D extends WorldEffect3D {
         scale:pose.scale.toArray(),rotation:[pose.rotation.x,pose.rotation.y,pose.rotation.z],color:color.getHex()})
     }
     return nodes
+  }
+  /** Active slot, elapsed seconds since birth and generation at the last sample.
+   * A different start or cycle identifies a different particle in the same slot. */
+  sampleAt(index:number){
+    const position=this.positionAt(index)
+    return {position,age:this.#ages[index],cycle:this.#batch.userData.particleCycle[index] as number,start:this.#start}
   }
   positionAt(index:number):Vec3{
     this.live()

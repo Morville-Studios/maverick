@@ -29,6 +29,8 @@ export interface AssetInfo {
   readonly joints: readonly string[]
   readonly morphs?: readonly string[]
   readonly textures: number
+  /** Indexed by readPose/readGeometry. Names describe meshes after loading. */
+  readonly meshes?: readonly {name:string; skinned:boolean; vertices:number; morphs:readonly string[]}[]
 }
 
 export interface Motion {
@@ -36,15 +38,29 @@ export interface Motion {
   seconds: number
   loop?: boolean
 }
+/** Per-joint offsets in binding order, XYZW rotations and XYZ translations. */
+export interface LocalPose3D {
+  readonly joints: readonly string[]
+  readonly rotations: Float32Array
+  readonly translations: Float32Array
+}
+
 export interface Actor3D {
   id: string
   asset: string
+  /** A rigid GLB can follow another actor's named joint. Its TRS then describes
+   * the prop pivot in joint space and is evaluated after the host's pose. */
+  attachedTo?: {actor:string; joint:string}
   position?: Vec3
   rotation?: Vec3
   scale?: number
   colors?: Readonly<Record<string, number>>
   /** Absolute named GLB weights, applied after the sampled clips. */
   morphs?: Readonly<Record<string,number>>
+  /** Added after authored GLB weights and absolute overrides, bounded to [-1,1]. */
+  morphOffsets?: Readonly<Record<string,number>>
+  /** Added after the clip, before jointOffsets. Apply root travel only once. */
+  localPose?: LocalPose3D
   /** Local additive joint angles in radians, reset between samples. */
   jointOffsets?: Readonly<Record<string,Vec3>>
   showSkeleton?: boolean
@@ -125,10 +141,12 @@ export interface ScreenItem {
   opacity?: number
   text?: string
   font?: string
+  textStyle?: import('./screen-text.js').ScreenTextStyle
   /** Upload changed pixels once per frame for a mutable source. */
   dynamic?: boolean
   smoothing?: boolean
-  image?: HTMLImageElement | HTMLCanvasElement | ImageBitmap
+  /** Borrowed for this draw. The caller closes decoded frames after rendering. */
+  image?: HTMLImageElement | HTMLCanvasElement | ImageBitmap | OffscreenCanvas | VideoFrame
   /** Atlas rectangle in source pixels. */
   crop?: readonly [number, number, number, number]
   /** Clip rectangle in logical pixels. */
@@ -167,6 +185,13 @@ function color(v: number) {
   check(Number.isInteger(v) && v >= 0 && v <= 0xffffff, 'color')
 }
 
+export function imageWidth(image:NonNullable<ScreenItem['image']>){
+  return 'displayWidth' in image?image.displayWidth:'naturalWidth' in image?image.naturalWidth:image.width
+}
+export function imageHeight(image:NonNullable<ScreenItem['image']>){
+  return 'displayHeight' in image?image.displayHeight:'naturalHeight' in image?image.naturalHeight:image.height
+}
+
 export function validateScreen(pass: ScreenPass, limit: number): void {
   check([pass.width, pass.height].every(n => Number.isFinite(n) && n > 0 && n <= limit), 'screen dimensions')
   const fx = pass.effects
@@ -194,13 +219,13 @@ export function validateScreen(pass: ScreenPass, limit: number): void {
     const opacity = item.opacity ?? 1
     check(Number.isFinite(opacity) && opacity >= 0 && opacity <= 1, 'opacity')
     check(!(item.image && item.text !== undefined), 'ambiguous sprite')
+    if(item.image&&'displayWidth' in item.image)check(item.image.displayWidth>0&&item.image.displayHeight>0,'closed video frame')
     if (item.text !== undefined) check(typeof item.text === 'string' && item.width <= limit && item.height <= limit, 'text')
     if (item.clip) check(item.clip.length === 4 && item.clip.every(Number.isFinite) && item.clip[2] >= 0 && item.clip[3] >= 0, 'clip')
     if (item.crop) {
       const [x,y,w,h] = item.crop
       check(!!item.image && item.crop.every(Number.isFinite) && x >= 0 && y >= 0 && w > 0 && h > 0 &&
-        x+w <= ('naturalWidth' in item.image ? item.image.naturalWidth : item.image.width) &&
-        y+h <= ('naturalHeight' in item.image ? item.image.naturalHeight : item.image.height), 'atlas crop')
+        x+w <= imageWidth(item.image) && y+h <= imageHeight(item.image), 'atlas crop')
     }
   }
 }

@@ -1,5 +1,6 @@
 export {frameSeconds, validateViews} from './views.js'
 export * from './finishing.js'
+export * from './tracks.js'
 export {passes, captureRange, captureSequence, captureTake, playback, shutterSamples, accumulate} from './capture.js'
 export type {FrameRate, TakePlan, CapturePlan, CaptureProgress} from './capture.js'
 export type {ExposureSample, Settings, Point, Light, Panel, Pass, Pixels, Options} from './views.js'

@@ -1,3 +1,4 @@
+import { isVisualPhysicsConfig } from './VisualPhysicsConfig';
 import type { LoadingBatch, LoadingSnapshot } from './Loading';
 import { TimerManager, TweenManager } from './TimersAndTweens';
 import { Game } from './Game';
@@ -8,7 +9,8 @@ import { GameLog } from './GameLog';
 import { FootprintCell, occupiedFootprintCells } from './ElevatedMapGeometry';
 import { Camera2D } from './Camera2D';
 import { VisualBehaviorRunner } from './VisualBehavior';
-import { CollisionSystem, KinematicBody, type KinematicConfig } from './CollisionSystem';
+import { CollisionSystem } from './CollisionSystem';
+import { KinematicBody, type KinematicConfig } from './KinematicBody';
 import { ManagedVisualElement } from './ManagedVisualElement';
 
 /** Managed grid occupancy remains separate from physics and terrain collision. */
@@ -178,11 +180,7 @@ export class Scene {
   /** Enables opt-in 2D kinematics for one exact Maverick-owned visual object. */
   addVisualPhysics(name: string, config: KinematicConfig): void {
     const element = this._elements.get(name);
-    if (!(element instanceof ManagedVisualElement) || this._visualPhysics.has(name) || !config ||
-        Object.entries(config).some(([key, value]) => !['vx', 'vy', 'gravityX', 'gravityY', 'frictionX', 'frictionY', 'bounce', 'maxSpeedX', 'maxSpeedY', 'solidMask'].includes(key) || typeof value !== 'number' || !Number.isFinite(value)) ||
-        (['frictionX', 'frictionY', 'maxSpeedX', 'maxSpeedY'] as const).some(key => config[key] !== undefined && config[key]! < 0) ||
-        (config.bounce !== undefined && (config.bounce < 0 || config.bounce > 1)) ||
-        (config.solidMask !== undefined && (!Number.isSafeInteger(config.solidMask) || config.solidMask < 0 || config.solidMask > 0xffffffff))) throw new Error(`Scene '${this.Id}': invalid visual physics owner '${name}'.`);
+    if (!(element instanceof ManagedVisualElement) || this._visualPhysics.has(name) || !isVisualPhysicsConfig(config)) throw new Error(`Scene '${this.Id}': invalid visual physics owner '${name}'.`);
     this._visualPhysics.set(name, { element, body: new KinematicBody(config), onFloor: false });
   }
 

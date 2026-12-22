@@ -7,7 +7,7 @@ Install one [engine archive](USAGE.md#install-one-version). The package name is 
 - In [Room Studio](ROOM-STUDIO.md) paint the ground, select Deck 1 and raise a crossing. Connect the heights with stairs. Place a patrol on each surface and try Play. Old bridges use Deck 1.
 - In [Code Studio](engineering/IDE-DELIVERY.md#debug-a-line-in-play-0120) save a script and choose a statement inside a function. Use **Break at cursor**, reload the Scene Editor and Play. Inspect the values captured before the line ran. The editor pauses at the end of the frame. The optional browser debugger stops at the line itself. Clear the breakpoint and reload to remove it. Development tools are distributed with generated projects.
 - In Market, use Tab to select **Walk to store**. Game authors can supply `liveLabels` to `mountManagedUI` for changing status labels. The names must match label IDs in the layout. Check both narrow and wide layouts.
-- In Cinema, select the reaction shot and scrub past frame 90. The listener nods on the same timeline as the speaker. Try split view, then **Test render** and stop and resume. See [recording](CINEMATIC-SEQUENCES.md).
+- In After School, select the reaction shot and scrub past frame 90. The listener nods on the same timeline as the speaker. Try split view, then **Test render** and stop and resume. See [recording](CINEMATIC-SEQUENCES.md).
 - For character creators, export fitted GLBs and tracks. Use the engine to [play expressions, change models and align contact](CHARACTER-EFFECTS.md). [Compare asset variants](ASSET-COMPARISON.md) before changing delivery formats.
 
 ## Measure an existing viewport

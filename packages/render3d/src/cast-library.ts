@@ -38,7 +38,8 @@ export async function assetHash(bytes:ArrayBuffer) {
   return Array.from(new Uint8Array(hash),v=>v.toString(16).padStart(2,'0')).join('')
 }
 
-export interface CharacterLease3D { readonly entry:CastEntry3D; readonly active:boolean; asset:AssetInfo; release():void }
+export interface AssetLease3D { readonly active:boolean; asset:AssetInfo; release():void }
+export interface CharacterLease3D extends AssetLease3D { readonly entry:CastEntry3D }
 interface Slot {
   id:string
   controller:AbortController
@@ -80,13 +81,37 @@ export class CastLibrary3D {
     const {file,bytes,sha256}=entry
     if(!/^[\w-]+(?:\.[\w-]+)?\.glb$/.test(file)||!/^[a-f0-9]{64}$/.test(sha256)||!Number.isSafeInteger(bytes)||bytes<1)
       throw Error('Invalid GLB reference')
+    const lease=await this.borrow(sha256,bytes,signal=>read(file,signal),signal,file,true)
+    try{
+      signal?.throwIfAborted()
+      if(!lease.active)throw Error('Cast library disposed')
+      for(const clip of entry.clips)if(!lease.asset.clips.some(c=>c.name===clip.name&&Math.abs(c.duration-clip.duration)<.0001))
+        throw Error('Missing or mismatched clip '+clip.name)
+      return Object.assign(lease,{entry:Object.freeze(entry)})
+    }catch(error){lease.release();throw error}
+  }
+
+  /** Share one parsed standalone GLB between scenes without inventing a rig or cast manifest. */
+  async acquireGLB(input:ArrayBuffer,signal?:AbortSignal):Promise<AssetLease3D>{
+    signal?.throwIfAborted()
+    if(this.closed)throw Error('Cast library disposed')
+    const data=input.slice(0)
+    const sha256=await assetHash(data)
+    return this.borrow(sha256,data.byteLength,async()=>data,signal,'standalone',false)
+  }
+
+  private async borrow(sha256:string,bytes:number,read:(signal:AbortSignal)=>Promise<ArrayBuffer>,
+    signal:AbortSignal|undefined,file:string,verify:boolean):Promise<AssetLease3D> {
+    signal?.throwIfAborted()
+    if(this.closed)throw Error('Cast library disposed')
     let slot=this.slots.get(sha256)
     if(!slot){
       const controller=new AbortController(),id='cast-'+this.prefix+'-'+(++this.serial)+'-'+sha256
       const pending=Promise.resolve().then(async()=>{
         controller.signal.throwIfAborted()
-        const data=await read(file,controller.signal)
-        if(data.byteLength!==bytes||await assetHash(data)!==sha256)throw Error('GLB hash mismatch for '+file)
+        const data=await read(controller.signal)
+        if(data==null)throw Error('Missing GLB '+file)
+        if(data.byteLength!==bytes||(verify&&await assetHash(data)!==sha256))throw Error('GLB hash mismatch for '+file)
         controller.signal.throwIfAborted()
         const asset=await this.view.loadGLB(id,data,controller.signal)
         if(controller.signal.aborted){
@@ -121,9 +146,7 @@ export class CastLibrary3D {
       const asset=await Promise.race([current.pending,cancelled])
       signal?.throwIfAborted()
       current.controller.signal.throwIfAborted()
-      for(const clip of entry.clips)if(!asset.clips.some(c=>c.name===clip.name&&Math.abs(c.duration-clip.duration)<.0001))
-        throw Error('Missing or mismatched clip '+clip.name)
-      return {entry:Object.freeze(entry),asset,release,get active(){return !released&&!current.controller.signal.aborted}}
+      return {asset,release,get active(){return !released&&!current.controller.signal.aborted}}
     }catch(error){release();throw error}
     finally{
       signal?.removeEventListener('abort',abort)
@@ -148,6 +171,8 @@ export function swapVariant(actor:Actor3D,source:CharacterLease3D,target:Charact
     if(!clip||!next.clips.some(c=>c.name===clip.name&&Math.abs(c.duration-clip.duration)<.0001))
       throw Error('Incompatible motion '+motion.clip)
   }
+  for(const name of actor.localPose?.joints??[])if(!next.joints.includes(name))throw Error('Missing joint '+name)
+  for(const name of Object.keys(actor.morphOffsets??{}))if(!next.morphs?.includes(name))throw Error('Missing morph '+name)
   for(const name of Object.keys(actor.jointOffsets??{}))if(!next.joints.includes(name))throw Error('Missing joint '+name)
   for(const name of Object.keys(actor.morphs??{}))if(!next.morphs?.includes(name))throw Error('Missing morph '+name)
   for(const name of Object.keys(actor.colors??{}))if(!next.materials.includes(name))throw Error('Missing material '+name)

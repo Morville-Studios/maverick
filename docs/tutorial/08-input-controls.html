@@ -53,7 +53,7 @@
 
   <div class="layout">
     <aside class="sidebar">
-      <span class="version-pill">v0.12.0 Wiki</span>
+      <span class="version-pill">v0.13.0 Wiki</span>
       <div class="nav-group">
         <div class="nav-label">Beginner</div>
         <ul class="nav-list">
@@ -136,10 +136,10 @@ onMouseDown(e: GameMouseEvent): void {
 const check = new GamepadCheck();
 // Call once per update with this.Input for the first controller.
 function readStick(input) {
-  const pad = navigator.getGamepads?.()[0];
+  const pad = input.Gamepads[0];
   if (pad) check.sample(pad, performance.now());
   else check.suspend();
-  return gamepadStick(input.getGamepadAxis(0, 0, 0), input.getGamepadAxis(1, 0, 0));
+  return gamepadStick(input.getGamepadAxis(0, pad?.index, 0), input.getGamepadAxis(1, pad?.index, 0));
 }
 // Multiply stick.x and stick.y by your running speed and elapsed seconds.</code></pre>
       <p>Plug in any Xbox, PlayStation, or Switch Pro controller (USB or Bluetooth). Different controllers number their buttons differently, so let players calibrate <strong>Up, Down, Left, Right, and Jump</strong> and bind those button indices directly with <code>{ gamepadButton }</code>:</p>
@@ -228,12 +228,12 @@ if (stick.active) player.Config.pos!.x += stick.x * 180 * dt;</code></pre>
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.12.0 • MIT License</span>
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.13.0 • MIT License</span>
       <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
     </div>
   </footer>
   <script type="module">
-    import { CollisionBox, CollisionSets, CollisionSystem, Game, GameElement, GameMouseButtons, KinematicBody } from './maverick.esm.js';
+    import { BoxCollider2D, CollisionBox, CollisionSets, CollisionSystem, Game, GameElement, GameMouseButtons, KinematicBody } from './maverick.esm.js';
 
     // --- PoC 1: Keyboard + Focus ---
     const logKb = document.getElementById('log-keyboard');
@@ -243,17 +243,17 @@ if (stick.active) player.Config.pos!.x += stick.x * 180 * dt;</code></pre>
         this.Input.bindAction('right', ['ArrowRight', 'd', 'D']);
         this.Input.bindAction('up', ['ArrowUp', 'w', 'W']);
         this.Input.bindAction('down', ['ArrowDown', 's', 'S']);
-        this.pos = { x: 264, y: 84 };
+        this.actor = new BoxCollider2D(this.Logger, 'player', { x: 264, y: 84, width: 32, height: 32 });
+        this.pos = this.actor.Config.pos;
+        this.body = new KinematicBody();
+        this.cs = new CollisionSystem();
+        this.walls = BoxCollider2D.walls(this.Logger, { x: 10, y: 10, width: 540, height: 180 });
       }
       onDisengaged() {}
       onUpdate(dt) {
-        const s = 180;
-        if (this.Input.isActionPressed('left')) this.pos.x -= s * dt;
-        if (this.Input.isActionPressed('right')) this.pos.x += s * dt;
-        if (this.Input.isActionPressed('up')) this.pos.y -= s * dt;
-        if (this.Input.isActionPressed('down')) this.pos.y += s * dt;
-        this.pos.x = Math.max(10, Math.min(518, this.pos.x));
-        this.pos.y = Math.max(10, Math.min(158, this.pos.y));
+        const held = key => Number(this.Input.isActionPressed(key));
+        this.body.stepTopDown(this.actor, this.walls, dt,
+          (held('right') - held('left')) * 180, (held('down') - held('up')) * 180, this.cs);
       }
       onDraw() {
         this.Viewport.clear();
@@ -270,7 +270,7 @@ if (stick.active) player.Config.pos!.x += stick.x * 180 * dt;</code></pre>
     class MouseGame extends Game {
       onReady() {
         this.hero = { x: 140, y: 100 };
-        this.target = null;
+        this.move = undefined;
         this.marker = null;
         this.cursor = { x: 280, y: 100 };
       }
@@ -280,17 +280,11 @@ if (stick.active) player.Config.pos!.x += stick.x * 180 * dt;</code></pre>
           this.marker = { x: e.x, y: e.y };
           logMouse.textContent = 'Left-Click marker at (' + Math.round(e.x) + ', ' + Math.round(e.y) + ')';
         } else if (e.button === GameMouseButtons.right) {
-          this.target = { x: e.x, y: e.y };
+          if (this.move) this.Tweens.cancel(this.move);
+          const distance = Math.hypot(e.x - this.hero.x, e.y - this.hero.y);
+          this.move = this.Tweens.to(this.hero, { x: e.x, y: e.y }, distance / 180);
           logMouse.textContent = 'Right-Click move target (' + Math.round(e.x) + ', ' + Math.round(e.y) + ')';
         }
-      }
-      onUpdate(dt) {
-        if (!this.target) return;
-        const dx = this.target.x - this.hero.x;
-        const dy = this.target.y - this.hero.y;
-        const dist = Math.hypot(dx, dy);
-        if (dist <= 180 * dt) { this.hero = { ...this.target }; this.target = null; }
-        else { this.hero.x += (dx / dist) * 180 * dt; this.hero.y += (dy / dist) * 180 * dt; }
       }
       onDraw() {
         this.Viewport.clear();
@@ -303,10 +297,7 @@ if (stick.active) player.Config.pos!.x += stick.x * 180 * dt;</code></pre>
     const mGame = new MouseGame({ name: 'MousePoC', viewport: { width: 560, height: 200, fps: 60, bgColor: '#070b12', showFocusIndicator: false } });
     mGame.mount(mRoot);
     mRoot.addEventListener('mousemove', (ev) => {
-      const c = mRoot.querySelector('canvas');
-      if (!c) return;
-      const r = c.getBoundingClientRect();
-      mGame.cursor = { x: ((ev.clientX - r.left) / r.width) * 560, y: ((ev.clientY - r.top) / r.height) * 200 };
+      mGame.cursor = mGame.Viewport.clientToLogical(ev.clientX, ev.clientY);
     });
 
     // --- PoC 3: Gamepad + Interactive Calibration + Platformer ---
@@ -355,8 +346,7 @@ if (stick.active) player.Config.pos!.x += stick.x * 180 * dt;</code></pre>
       onDisengaged() {}
       onUpdate(dt) {
         // Handle calibration polling
-        const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-        const pad = pads && Array.from(pads).find(Boolean);
+        const pad = this.Input.Gamepads[0];
         if (calIndex >= 0 && pad) {
           for (let b = 0; b < pad.buttons.length; b++) {
             const pressed = Boolean(pad.buttons[b]?.pressed);
@@ -394,8 +384,7 @@ if (stick.active) player.Config.pos!.x += stick.x * 180 * dt;</code></pre>
       onDraw(dt) {
         this.Viewport.clear();
         this.Elements.redraw(this, dt);
-        const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-        const pad = pads && Array.from(pads).find(Boolean);
+        const pad = this.Input.Gamepads[0];
         this.Viewport.drawText(
           pad ? ('Gamepad Connected: ' + pad.id.slice(0, 34)) : 'No Gamepad Detected (Keyboard fallback active)',
           { x: 12, y: 24 },
@@ -406,8 +395,7 @@ if (stick.active) player.Config.pos!.x += stick.x * 180 * dt;</code></pre>
     const gpGame = new GamepadPlatformer({ name: 'GpPoC', viewport: { width: 560, height: 220, fps: 60, bgColor: '#070b12', showFocusIndicator: false } });
     gpGame.mount(document.getElementById('poc-gamepad'));
     calBtn.addEventListener('click', () => {
-      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
-      const pad = pads && Array.from(pads).find(Boolean);
+      const pad = gpGame.Input.Gamepads[0];
       if (!pad) {
         logGp.textContent = 'No gamepad detected yet! Plug in or connect a controller and press any button on it first, then click Calibrate.';
         return;
@@ -421,15 +409,18 @@ if (stick.active) player.Config.pos!.x += stick.x * 180 * dt;</code></pre>
     class TouchGame extends Game {
       onReady() {
         this.Input.bindAction('pulse', [{ touchRect: { x: 430, y: 105, width: 100, height: 70 } }]);
-        this.hero = { x: 280, y: 100 };
+        this.actor = new BoxCollider2D(this.Logger, 'hero', { x: 280, y: 100, width: 20, height: 20 }, { xOffset: -10, yOffset: -10 });
+        this.hero = this.actor.Config.pos;
+        this.body = new KinematicBody();
+        this.cs = new CollisionSystem();
+        this.walls = BoxCollider2D.walls(this.Logger, { x: 140, y: 15, width: 270, height: 170 });
         this.pulse = 0;
       }
       onDisengaged() {}
       onUpdate(dt) {
         const stick = this.Input.getVirtualStick(85, 130, 45);
         if (stick.active) {
-          this.hero.x = Math.max(150, Math.min(400, this.hero.x + stick.x * 160 * dt));
-          this.hero.y = Math.max(25, Math.min(175, this.hero.y + stick.y * 160 * dt));
+          this.body.stepTopDown(this.actor, this.walls, dt, stick.x * 160, stick.y * 160, this.cs);
         }
         if (this.Input.isActionJustPressed('pulse')) this.pulse = 1;
         this.pulse = Math.max(0, this.pulse - dt * 2.5);
@@ -449,13 +440,13 @@ if (stick.active) player.Config.pos!.x += stick.x * 180 * dt;</code></pre>
     let mouseDrag = false;
     tRoot.addEventListener('mousedown', (ev) => {
       mouseDrag = true;
-      const r = tRoot.querySelector('canvas').getBoundingClientRect();
-      tGame.Input.setTouchPoint(99, ((ev.clientX - r.left) / r.width) * 560, ((ev.clientY - r.top) / r.height) * 200, true);
+      const { x, y } = tGame.Viewport.clientToLogical(ev.clientX, ev.clientY);
+      tGame.Input.setTouchPoint(99, x, y, true);
     });
     tRoot.addEventListener('mousemove', (ev) => {
       if (!mouseDrag) return;
-      const r = tRoot.querySelector('canvas').getBoundingClientRect();
-      tGame.Input.setTouchPoint(99, ((ev.clientX - r.left) / r.width) * 560, ((ev.clientY - r.top) / r.height) * 200, true);
+      const { x, y } = tGame.Viewport.clientToLogical(ev.clientX, ev.clientY);
+      tGame.Input.setTouchPoint(99, x, y, true);
     });
     window.addEventListener('mouseup', () => { if (mouseDrag) { mouseDrag = false; tGame.Input.setTouchPoint(99, 0, 0, false); } });
   </script>

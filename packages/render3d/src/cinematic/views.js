@@ -1,3 +1,4 @@
+import {ScreenPasses} from '../passes.js'
 import {snapshot,vectors} from './motion.js'
 import {accumulate,shutterSamples} from './capture.js'
 import {captureMaterials,readPixels,passes} from './capture.js'
@@ -21,10 +22,28 @@ function validateAnime(s={}){
       throw RangeError('Invalid anime '+key)
   }
 }
+function validateOptics({settings:s,lightMode,surfaces}){
+  if(lightMode!==undefined&&!['append','replace'].includes(lightMode))throw RangeError('Invalid lightMode')
+  if(s?.brushSpace!==undefined&&!['panel','surface'].includes(s.brushSpace))throw RangeError('Invalid brushSpace')
+  if(s?.focusGuide!==undefined&&(!Number.isFinite(s.focusGuide)||s.focusGuide<=0))throw RangeError('Invalid focusGuide')
+  if(s?.depthAwareFocus!==undefined&&typeof s.depthAwareFocus!=='boolean')throw TypeError('Invalid depthAwareFocus')
+  if(!surfaces)return
+  for(const [name,surface] of Object.entries(surfaces)){
+    if(!surface||typeof surface!=='object'||(surface.detail!==undefined&&typeof surface.detail!=='boolean'))
+      throw TypeError('Invalid surface '+name)
+    for(const key of ['roughness','specularIntensity','anisotropy','sheen','normalScale','brush','ink','inkWidth']){
+      const value=surface[key],max=key==='inkWidth'?5:key==='normalScale'?4:1
+      if(value!==undefined&&(!Number.isFinite(value)||value<0||value>max))
+        throw RangeError('Invalid surface '+name+' '+key)
+    }
+  }
+}
 export function validateViews(views) {
   if(!Array.isArray(views)||!views.length) throw Error('Expected camera views')
   const ids=new Set()
-  for(const {id,position,target,fov,rect,settings,look=settings?.look??'realistic'} of views){
+  for(const view of views){
+    const {id,position,target,fov,rect,settings,look=settings?.look??'realistic'}=view
+    validateOptics(view)
     if(!id||ids.has(id))throw Error('Expected distinct camera IDs')
     ids.add(id)
     if(![position,target].every(a=>Array.isArray(a)&&a.length===3&&a.every(Number.isFinite))||
@@ -43,6 +62,7 @@ export function validateViews(views) {
 
 export function createCameraBank(viewport, renderer, beforeDraw) {
   if(renderer.present)throw Error('Surface occupied')
+  let overlays
   let pass='beauty'
   const materials=captureMaterials(renderer)
   const optics=createOptics(renderer)
@@ -145,10 +165,26 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
       try{this.render(frame,views,options);return reference}finally{reference=null}
     },
     async expose(params,sample){
-      return accumulate(shutterSamples(params),async mark=>{
+      const {finalScreen,signal,target}=params
+      signal?.throwIfAborted()
+      const pixels=await accumulate(shutterSamples(params),async mark=>{
+        signal?.throwIfAborted()
         const {frame,views,options}=await sample(mark.seconds)
+        signal?.throwIfAborted()
         return this.capture(frame,views.map(v=>({...v,jitter:mark.jitter})),'beauty',options)
       })
+      signal?.throwIfAborted()
+      if(disposed)throw Error('Camera bank unavailable')
+      if(finalScreen){
+        overlays??=new ScreenPasses(renderer)
+        overlays.compose(pixels.width,pixels.height,pixels.rgba,finalScreen)
+        return readPixels(renderer,'beauty',target)
+      }
+      if(!target)return pixels
+      if(target.width!==pixels.width||target.height!==pixels.height||target.rgba.length!==pixels.rgba.length)
+        throw RangeError('Invalid exposure target')
+      target.rgba.set(pixels.rgba)
+      return target
     },
     capture(frame,views,channel='beauty',options={}){
       if(!passes.includes(channel))throw Error('Unsupported capture pass')
@@ -186,6 +222,7 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
       disposed=true;cached=undefined
       if(renderer.present===present){delete renderer.present;delete renderer.releaseBank}
       for(const material of toon.values())material.dispose()
+      overlays?.dispose()
       materials.dispose();optics.dispose();gradient.dispose();toon.clear()
     }
   }

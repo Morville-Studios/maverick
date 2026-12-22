@@ -40,6 +40,12 @@ function finish(m,name){
   return 'standard'
 }
 
+const physicalKeys=['roughness','specularIntensity','anisotropy','sheen']
+const materialKeys=[...physicalKeys,'normalScale','emission','intensity','lightMap','bounce','cosmetics','wrinkles']
+function hasPhysicalSettings(surface){
+  return surface && materialKeys.some(key=>surface[key]!=null)
+}
+
 function decorate(m,role,csm){
   if(csm)csm.setupMaterial(m)
   const layers={cosmetics:{value:null},wrinkles:{value:null},makeup:{value:0},crease:{value:0}}
@@ -142,19 +148,31 @@ export function studio(renderer){
         blockers.add(mesh)
       }
       if(blockers.children.length)scene.add(blockers)
-      scene.traverse(obj=>{
-        const original=obj.material
-        if(!obj.isMesh||!original?.isMeshStandardMaterial)return
+      function override(original){
+        if(!original?.isMeshStandardMaterial)return original
         const surface=view.surfaces?.[original.name]
-        if(!surface&&!cascades&&!s.detail)return
-        const key=original.uuid+':'+!!cascades+':'+!!s.detail
-        let mat=bank.get(key)
-        if(!mat){
-          mat=physical(original)
-          const role=s.detail?finish(mat,original.userData.surface||original.name):'plain'
+        const detail=surface?.detail??s.detail
+        // A local opt-out retains the source shader, including studio hair and fit hooks.
+        if(!detail&&!cascades&&!hasPhysicalSettings(surface))return original
+        const key=original.uuid+':'+!!cascades+':'+!!detail
+        let entry=bank.get(key)
+        if(!entry){
+          const mat=physical(original)
+          const role=detail?finish(mat,original.userData.surface||original.name):'plain'
           decorate(mat,role,cascades?csm:null)
-          bank.set(key,mat)
+          const defaults=Object.fromEntries(physicalKeys.map(k=>[k,mat[k]]))
+          const release=()=>{
+            original.removeEventListener('dispose',release)
+            mat.dispose()
+            bank.delete(key)
+          }
+          original.addEventListener('dispose',release)
+          entry={mat,defaults,release}
+          bank.set(key,entry)
         }
+        const {mat,defaults}=entry
+        for(const k of physicalKeys)mat[k]=surface?.[k]??defaults[k]
+        mat.normalScale.copy(original.normalScale).multiplyScalar(surface?.normalScale??1)
         const layers=mat.userData.layers
         layers.cosmetics.value=surface?.cosmetics??null
         layers.wrinkles.value=surface?.wrinkles??null
@@ -167,7 +185,16 @@ export function studio(renderer){
         const map=surface?.lightMap??original.lightMap
         if(mat.lightMap!==map){mat.lightMap=map;mat.needsUpdate=true}
         mat.lightMapIntensity=surface?.bounce??original.lightMapIntensity
-        saved.push([obj,original]);obj.material=mat
+        return mat
+      }
+      scene.traverse(obj=>{
+        if(!obj.isMesh)return
+        const source=obj.material
+        // Existing grouped meshes keep their shaders unless a group is targeted.
+        if(Array.isArray(source)&&!source.some(m=>view.surfaces?.[m.name]))return
+        const mat=Array.isArray(source)?source.map(m=>view.surfaces?.[m.name]?override(m):m):override(source)
+        if(mat===source)return
+        saved.push([obj,source]);obj.material=mat
       })
       return paint()
     }finally{
@@ -182,7 +209,6 @@ export function studio(renderer){
   return {apply,dispose(){
     for(const light of csm?.lights??[])light.shadow.dispose()
     csm?.dispose();sky?.dispose();geo.dispose();flag.dispose()
-    for(const mat of bank.values())mat.dispose()
-    bank.clear()
+    for(const {release} of bank.values())release()
   }}
 }

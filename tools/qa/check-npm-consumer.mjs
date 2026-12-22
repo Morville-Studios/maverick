@@ -43,7 +43,11 @@ const renderer = await import(names[0]+'/render3d')
 const cinema = await import(names[0]+'/cinematic')
 const xr = await import(names[0]+'/xr')
 const production = await import(names[0]+'/production')
-for(const api of ['CharacterPhysics3D','CastLibrary3D','performanceTrack','createRoomSimulation','prepareRoom','roomDisplay','ParticleEmitter3D','mountParticleEditor3D','WaterSurface3D','Breakable3D'])
+for(const [entry,api] of Object.entries({tween:'TweenManager',color:'kelvinSRGB',cast:'CastLibrary3D',crowd:'CrowdPlanner3D'})) {
+  const module=await import(names[0]+'/'+entry)
+  assert.equal(typeof module[api],'function',api)
+}
+for(const api of ['GarmentLayer3D','SecondaryMesh3D','rigPlayback3D','CharacterPhysics3D','CastLibrary3D','performanceTrack','createRoomSimulation','prepareRoom','roomDisplay','ParticleEmitter3D','mountParticleEditor3D','WaterSurface3D','Breakable3D'])
   assert.equal(typeof production[api],'function',api)
 for (const entry of [base,dist]) {
   for(const api of ['LoadingScreen','pickRaisedSurface','occupiedFootprintCells'])assert.equal(typeof entry[api],'function',api)
@@ -52,9 +56,9 @@ for (const entry of [base,dist]) {
   assert.equal(typeof entry.Game.prototype.launch,'function')
   assert.equal(typeof entry.LoadingSession,'function')
 }
-for(const api of ['AssetError','mountViewport','createViewport','prepareFrame','prepareGLB','createNative2D'])
+for(const api of ['layoutScreenText','ContactTimeline','AssetError','mountViewport','createViewport','prepareFrame','prepareGLB','createNative2D'])
   assert.equal(typeof renderer[api],'function',api)
-for(const api of ['createCameraBank','captureRange','playback','scopes','parseCube'])
+for(const api of ['cameraTrack3D','mediaClock','createCameraBank','captureRange','playback','scopes','parseCube'])
   assert.equal(typeof cinema[api],'function',api)
 assert.equal(typeof xr.attachXRInput,'function')
 assert.equal(typeof xr.createHeadset,'function')

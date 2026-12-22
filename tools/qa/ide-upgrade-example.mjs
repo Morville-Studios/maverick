@@ -1,3 +1,4 @@
+import installProjectTools from '../../packages/create-maverick/lib/install-project-tools.cjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -19,6 +20,6 @@ while (validate(root).index.schemaVersion < 5) {
   upgrades.push(plan.index.schemaVersion);
 }
 assert.deepEqual(fs.readFileSync(path.join(root, gamePath)), original);
-fs.copyFileSync(path.resolve('packages/create-maverick/lib/project.cjs'), path.join(root, 'tools/project.cjs'));
+installProjectTools(root);
 assert.equal(validate(root).index.schemaVersion, 5);
 console.log(JSON.stringify({ pilot, root, startingVersion, upgrades, preserved: gamePath }, null, 2));

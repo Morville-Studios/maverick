@@ -4,13 +4,23 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {pathToFileURL} from 'node:url'
 
-// The local 0.12.0 baseline assigns run 13 to patch zero. A new push gets a
-// distinct run number even for the same tree. Reruns retain the original number.
-export function releaseDistance(runNumber) {
-  assert.match(runNumber ?? '',/^[1-9]\d*$/,'Expected a GitHub workflow run number')
-  const distance=Number(runNumber)-13
-  assert.ok(Number.isSafeInteger(distance) && distance>=0,'Invalid release sequence')
-  return distance
+// Follow master through merges. Only a version change resets the patch counter.
+// An unrelated package.json edit or a GitHub Actions retry must not reset it.
+const git = (...args) => execFileSync('git',args,{encoding:'utf8'}).trim()
+export function releaseDistance(run=git) {
+  assert.equal(run('rev-parse','--is-shallow-repository'),'false','Release requires full history')
+  const changes=run('log','--first-parent','--format=%H','HEAD','--','package.json')
+  const versionAt=ref=>JSON.parse(run('show',ref+':package.json')).version
+  const version=versionAt('HEAD')
+  let anchor
+  for(const ref of changes.split(/\r?\n/)) {
+    if(versionAt(ref)!==version)break
+    anchor=ref
+  }
+  assert.ok(anchor,'Missing release baseline')
+  const count=run('rev-list','--first-parent','--count',anchor+'..HEAD')
+  assert.match(count,/^\d+$/)
+  return Number(count)
 }
 
 export function advance(version, distance) {
@@ -48,7 +58,7 @@ export function stamp(distance,root='.') {
 }
 
 if (process.argv[1] && import.meta.url===pathToFileURL(fs.realpathSync.native(process.argv[1])).href) {
-  const distance=releaseDistance(process.env.GITHUB_RUN_NUMBER)
+  const distance=releaseDistance()
   stamp(distance)
   if(distance && !process.argv.includes('--publish-check'))
     execFileSync(process.execPath,['tools/qa/sync-project-wizard-template.mjs','--write'],{stdio:'inherit'})

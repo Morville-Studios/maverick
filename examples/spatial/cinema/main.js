@@ -1,6 +1,6 @@
 import {mountGameShell} from '@morvillestudios/maverick'
-import {createViewport} from '@morvillestudios/maverick/render3d'
-import {createCameraBank,frameSeconds,parseCube,scopes,captureRange,captureTake} from '@morvillestudios/maverick/cinematic'
+import {createViewport,prepareGLB} from '@morvillestudios/maverick/render3d'
+import {cameraTrack3D,timedTravel3D,temperatureFromWarmth,createCameraBank,frameSeconds,parseCube,scopes,captureRange,captureTake} from '@morvillestudios/maverick/cinematic'
 import {ParticleEmitter3D,FrameProfiler3D,facialTrack3D} from '@morvillestudios/maverick/production'
 import {skyline,rooftop} from './sunset.js'
 const $=id=>document.getElementById(id)
@@ -46,6 +46,10 @@ const cameras={
   close:{position:[.44,1.64,1.35],target:[-.76,1.56,0],fov:.44},
   reaction:{position:[-.35,1.62,1.3],target:[.76,1.54,0],fov:.42}
 }
+const approach=timedTravel3D([-2.56,0,0],[-.76,0,0],{duration:2,stride:.9})
+const moves=Object.fromEntries(Object.entries(cameras).map(([id,view])=>[
+  id,cameraTrack3D({...view,id,rect:[0,0,1,1]},[{at:0,dolly:0},{at:6,dolly:id==='wide'?.85:.26}],{space:'camera'})
+]))
 const box=(id,position,scale,color)=>({id,position,scale,shape:'box',color,receiveShadow:true})
 const terrace=rooftop(box)
 const nodes=[
@@ -82,10 +86,11 @@ for(let j=0;j<4;j++){
 let listenerReaction,gradeLut,sample,count=0,playing=false,start=0,request
 function performanceAt(frame,seconds=frameSeconds(frame,rate)){
   count++
+  const walk=approach(seconds)
   return {nodes:outside()?[...terrace,...blossoms.nodes('petal',seconds)]:nodes,ambient:outside()?2:1.6,background:0x475969,sun:{position:[3,6,4],intensity:2.75,shadows:shell.settings.shadows},
     camera:{...cameras.wide,kind:'perspective'},actors:[
-      {id:'speaker',asset:'rowan',colors:{top:0xa13f27,Hood:0xa13f27},position:[-.76-Math.max(0,2-seconds)*.9,0,0],rotation:[0,1,0],
-        motion:{clip:seconds<2?'walk':'idle',seconds}},
+      {id:'speaker',asset:'rowan',colors:{top:0xa13f27,Hood:0xa13f27},position:walk.position,rotation:[0,1,0],
+        motion:{clip:seconds<2?'walk':'idle',seconds:seconds<2?walk.cycles:seconds}},
       listenerReaction({id:'listener',asset:'amara',position:[.76,0,0],rotation:[0,-1,0],motion:{clip:'idle',seconds:seconds+.43}},seconds*24)
     ]}
 }
@@ -93,7 +98,7 @@ function present(index,choice=$('shot').value,reverse=false,cel=$('cel').checked
   if(sample?.index!==index) sample={index,frame:profiler.time('animation',()=>performanceAt(index))}
   const shot=choice==='auto'?(index<48?'wide':index<90?'close':'reaction'):choice
   const views=(shot==='split'?['wide','close','reaction']:[shot]).map((id,i)=>({
-    ...cameras[id],id,look:shell.settings.shading==='original'?(outside()&&id==='wide'?'anime':cel&&id==='reaction'?'cel':'realistic'):shell.settings.shading,
+    ...($('move').checked?moves[id](frameSeconds(index,rate)):cameras[id]),id,look:shell.settings.shading==='original'?(outside()&&id==='wide'?'anime':cel&&id==='reaction'?'cel':'realistic'):shell.settings.shading,
     rect:shot==='split'?[[0,0,.6,1],[.6,.5,.4,.5],[.6,0,.4,.5]][i]:[0,0,1,1]
   }))
   $('guide').textContent=views.map(v=>({wide:'Wide',close:'Speaker',reaction:'Reaction'})[v.id]+' · '+v.look).join('     /     ')+' — Change the style in Graphics → Shading.'
@@ -111,6 +116,11 @@ function present(index,choice=$('shot').value,reverse=false,cel=$('cel').checked
     const shadowStrength=Number($('shadow').value)
     if(panel.look==='anime'||shadowStrength!==.8)
       panel.settings={...panel.settings,shadowStrength,rim:Number($('rim').value)}
+    const warmth=Number($('warmth').value)
+    if(warmth||panel.settings?.aperture||panel.look==='anime')panel.settings={
+      ...panel.settings,temperature:temperatureFromWarmth(warmth),
+      depthAwareFocus:$('depth').checked,brushSpace:'surface'
+    }
     panel.lut=gradeLut
   }
   if(reverse)views.reverse()
@@ -136,7 +146,7 @@ $('check').disabled=true
 let capture,closed=false
 function setupTest(){
   const dialog=$('sequence'),button=$('run'),cancel=$('cancel'),results=$('results')
-  $('rim').oninput=$('shadow').oninput=()=>present(sample.index)
+  $('move').onchange=$('depth').onchange=$('warmth').oninput=$('rim').oninput=$('shadow').oninput=()=>present(sample.index)
   let next=0
   const reset=()=>{
     next=0
@@ -194,8 +204,7 @@ function setupTest(){
 async function init(){
   layout()
   for(const id of ['rowan','amara']){
-    const response=await fetch('./'+id+'.glb')
-    const info=await viewport.loadGLB(id,await response.arrayBuffer())
+    const {asset:info}=await prepareGLB(viewport,id,'./'+id+'.glb',{clips:['idle','walk']})
     if(id==='amara')listenerReaction=facialTrack3D(info,[{
       name:'answer',joints:{head:[.26,-.09,.06]},
       keys:[{frame:86,weight:0},{frame:96,weight:1},{frame:104,weight:-.25},{frame:114,weight:0}]
@@ -242,6 +251,25 @@ async function init(){
       for(const v of pixels)hash=Math.imul(hash,31)+v|0
       return hash
     }
+    const grade=$('grade').value
+    $('grade').value='portrait'
+    const controls=()=>{
+      present(84,'close')
+      return digest()
+    }
+    const base=controls()
+    $('move').checked=true
+    const push=controls()
+    $('move').checked=false
+    $('warmth').value='.5'
+    const warm=controls()
+    $('warmth').value='0'
+    $('depth').checked=false
+    const blur=controls()
+    $('depth').checked=true
+    if(new Set([base,push,warm,blur]).size!==4||controls()!==base)
+      throw Error('Camera push, warmth and focus must change the frame and reset cleanly')
+    $('grade').value=grade
     const a=present(84,'split'),first=digest()
     const b=present(84,'split',true),second=digest()
     const c=present(84,'split',false,false),third=digest()

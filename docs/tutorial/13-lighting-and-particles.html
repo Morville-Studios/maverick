@@ -53,7 +53,7 @@
 
   <div class="layout">
     <aside class="sidebar">
-      <span class="version-pill">v0.12.0 Wiki</span>
+      <span class="version-pill">v0.13.0 Wiki</span>
       <div class="nav-group">
         <div class="nav-label">Beginner</div>
         <ul class="nav-list">
@@ -168,7 +168,7 @@
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.12.0 • MIT License</span>
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.13.0 • MIT License</span>
       <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
     </div>
   </footer>
@@ -194,9 +194,7 @@
     const lGame = new LightGame({ name: 'LightPoC', viewport: { width: 560, height: 200, fps: 60, bgColor: '#070b12', showFocusIndicator: false } });
     lGame.mount(lRoot);
     lRoot.addEventListener('mousemove', (ev) => {
-      const r = lRoot.querySelector('canvas').getBoundingClientRect();
-      lGame.torch.x = ((ev.clientX - r.left) / r.width) * 560;
-      lGame.torch.y = ((ev.clientY - r.top) / r.height) * 200;
+      Object.assign(lGame.torch, lGame.Viewport.clientToLogical(ev.clientX, ev.clientY));
     });
 
     class PartGame extends Game {

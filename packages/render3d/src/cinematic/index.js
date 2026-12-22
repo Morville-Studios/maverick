@@ -1,5 +1,6 @@
 export {frameSeconds, validateViews} from './views.js'
 export * from './finishing.js'
+export * from './tracks.js'
 export {passes, captureRange, captureSequence, captureTake, playback, shutterSamples, accumulate} from './capture.js'
 import {surfaces} from '../passes.js'
 import {createCameraBank as bind} from './views.js'

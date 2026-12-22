@@ -80,27 +80,3 @@ export function square() {
   })
   return {root,prop,people,targets}
 }
-
-// Turn the right arm towards two world-space directions after the walk pose
-// has been sampled. Restore the original rotations immediately after drawing.
-export function greet(scene,actors,world) {
-  const undo=[]
-  for(const group of scene.children){
-    if(!group.isGroup)continue
-    const i=actors.findIndex(a=>group.position.distanceToSquared(new T.Vector3(...a.position))<.0001)
-    if(i<0||world.wave[i]<=world.time)continue
-    const upper=group.getObjectByName('upper_arm_r'),lower=group.getObjectByName('forearm_r'),hand=group.getObjectByName('hand_r')
-    if(!upper||!lower||!hand)continue
-    const point=(a,b,x,y)=>{
-      const original=a.quaternion.clone()
-      const q=a.parent.getWorldQuaternion(new T.Quaternion()).invert()
-      const current=b.getWorldPosition(new T.Vector3()).sub(a.getWorldPosition(new T.Vector3())).normalize().applyQuaternion(q)
-      const goal=new T.Vector3(x,y,0).normalize().applyQuaternion(group.quaternion).applyQuaternion(q)
-      a.quaternion.premultiply(new T.Quaternion().setFromUnitVectors(current,goal))
-      undo.push(()=>a.quaternion.copy(original))
-    }
-    point(upper,lower,-1,.48)
-    point(lower,hand,.5*Math.sin(world.time*12),1)
-  }
-  return ()=>undo.forEach(f=>f())
-}

@@ -1,3 +1,4 @@
+import installProjectTools from '../../packages/create-maverick/lib/install-project-tools.cjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -25,9 +26,7 @@ function copyCurrent(name) {
 }
 for (const name of ['ui-studio.html','ui-studio.js','ui-project.mjs','sprite-project.mjs','ui-templates.mjs',
   'ide-service.mjs','managed-project.mjs','ide-service.cjs','ide-definition.cjs', 'play-debug.cjs', 'play-breakpoints.mjs','ide-code-wiring.cjs','ide-export.cjs']) copyCurrent(name);
-const checkerPath = path.join(project, 'tools/project.cjs');
-backups.set(checkerPath, fs.readFileSync(checkerPath));
-fs.copyFileSync(path.join(repo, 'packages/create-maverick/lib/project.cjs'), checkerPath);
+installProjectTools(project, backups);
 fs.writeFileSync(generatedPath, renderGenerated(JSON.parse(originalIndex.toString('utf8'))));
 const files = [];
 function collect(directory, prefix = '') {

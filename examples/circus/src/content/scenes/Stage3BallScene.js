@@ -1,3 +1,4 @@
+import { boundsOverlap2D } from '../../../maverick.esm.js';
 import { GOAL_X, W } from '../systems/constants.js';
 import { BaseStageScene } from '../systems/BaseStageScene.js';
 import stageLayout from './stage3.scene.json' with { type: 'json' };
@@ -75,7 +76,7 @@ export class Stage3BallScene extends BaseStageScene {
   handleRunUpdate(dt, p) {
     const { left, right } = this.movement();
     if (this.ridingBall) {
-      this.ridingBall.x += (right ? 65 : left ? -45 : 0) * dt;
+      this.moveProp(this.ridingBall, right ? 65 : left ? -45 : 0, dt);
       p.x = Math.max(16, Math.min(GOAL_X + 80, this.ridingBall.x));
       p.y = this.ridingBall.y - 22;
     }
@@ -95,7 +96,7 @@ export class Stage3BallScene extends BaseStageScene {
     p.vx = right ? 78 : left ? -45 : p.vx * 0.92;
     this.advanceJump(dt, p);
 
-    if (p.vy >= 0 && p.x + 22 > GOAL_X && p.x + 4 < GOAL_X + 32 && p.y + 24 >= this.groundY - 26 && p.y + 24 <= this.groundY - 12) {
+    if (this.reachedGoal(p, 24)) {
       p.vy = 0;
       p.onFloor = true;
       this.fsm.setState('clear');
@@ -170,7 +171,7 @@ export class Stage3BallScene extends BaseStageScene {
       o.vx = 65;
       this.ridingBall = null;
       this.fsm.setState('hurt');
-    } else if (!this.ridingBall && this.fsm.Current === 'run' && px2 > o.x + 4 && px1 < o.x + 20 && py2 > o.y) {
+    } else if (!this.ridingBall && this.fsm.Current === 'run' && boundsOverlap2D(px1, _py1, px2, py2, o.x + 4, o.y, o.x + 20, Infinity, 'strict')) {
       this.fsm.setState('hurt');
     }
   }

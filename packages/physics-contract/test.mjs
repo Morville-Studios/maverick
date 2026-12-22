@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
-import {validatePhysics,openPhysics,PhysicsError} from './index.mjs'
+import {validatePhysics,openPhysics,resolvePhysicsProfile,PhysicsError} from './index.mjs'
 
 const bytes = path => readFileSync(new URL('./fixtures/'+path,import.meta.url))
 const fixture = name => ['physics','binding','manifest'].map(type=>JSON.parse(bytes(name+'.'+type+'.json')))
@@ -15,6 +15,8 @@ for (const name of ['sprite','rig']) {
     for (const profile of ['cinematic','gameplay','combat','crowd','lightweight']) {
       const result = validatePhysics(value,host,profile)
       assert.deepEqual(result.descriptor,value)
+      const restored=JSON.parse(JSON.stringify(result.descriptor))
+      assert.deepEqual(await openPhysics(manifest,host,bytes,profile),validatePhysics(restored,host,profile))
       assert.equal(result.profile.id,profile)
       assert.deepEqual(result.masks[1],{id:'chest',group:8,accepts:4})
       if (name==='rig') assert.equal(result.masks.at(-1).group,2147483648)
@@ -94,6 +96,29 @@ test('no implicit fallback or mutation after a failed switch',()=>{
   assert.throws(()=>state=validatePhysics(d,h,'combat'),PhysicsError)
   assert.throws(()=>validatePhysics(d,h,'missing'),PhysicsError)
   assert.equal(state.profile.id,'gameplay')
+})
+
+test('only explicitly requested fallback follows valid links and reports every reason',()=>{
+  const [d,h]=fixture('rig')
+  const p=id=>d.profiles.find(item=>item.id===id)
+  h.tier='low'
+  assert.throws(()=>resolvePhysicsProfile(d,h,'combat'),/Unsupported detail tier/)
+  p('combat').fallback='crowd'
+  p('crowd').requires=['unknown']
+  assert.throws(()=>validatePhysics(d,h,'combat'),/Unsupported detail tier/)
+  const result=resolvePhysicsProfile(d,h,'combat')
+  assert.equal(result.requested,'combat')
+  assert.equal(result.snapshot.profile.id,'lightweight')
+  assert.equal(result.snapshot.profile.channels[0].authority,'inactive')
+  assert.deepEqual(result.fallbacks,[
+    {id:'combat',field:'tiers',reason:'Unsupported detail tier'},
+    {id:'crowd',field:'requires',reason:'Missing capability unknown'}
+  ])
+  assert.ok(Object.isFrozen(result.fallbacks[1]))
+  p('lightweight').requires=['unknown']
+  assert.throws(()=>resolvePhysicsProfile(d,h,'combat'),/Missing capability unknown/)
+  d.shapes[0].geometry.height=.2
+  assert.throws(()=>resolvePhysicsProfile(d,h,'combat'),/Capsule/)
 })
 
 test('legacy omission skips resolution and malformed references never load',async()=>{

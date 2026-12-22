@@ -2,6 +2,8 @@
 
 [Using Maverick](USAGE.md) · [AI integration guide](AI-GUIDE.md) · [All package imports](USAGE.md#choose-an-import)
 
+Avatarium creates models and animations and tests each motion on its model. Maverick interprets those assets, renders scenes and runs game physics. Cinemo directs cutscenes and exports finished videos. Follow the [ownership decision and architecture review scale](adr/0043-product-ownership.md) for every task.
+
 ## Mission and product boundary
 
 Maverick Game Engine (originally created as `game-reactor`) is a web-first engine for 2D, isometric 2.5D and 3D games. Its product goals include runtime, authoring and export workflows for visual and code-first creators. New projects include [Room Studio](ROOM-STUDIO.md). Unity and Godot inform the desired creation workflow without implying feature parity.
@@ -10,7 +12,7 @@ The [product roadmap](ROADMAP.md) coordinates game creation and shared engine wo
 
 ## Observed repository state
 
-- Package: `@morvillestudios/maverick` candidate baseline [0.12.0](MAVERICK-012.md) (renamed from `game-reactor`; React and Storybook removed per [ADR-0001](adr/0001-remove-react-and-storybook.md)).
+- Package: `@morvillestudios/maverick` release candidate [0.13.0](MAV-145-RESULTS.md) (renamed from `game-reactor`; React and Storybook removed per [ADR-0001](adr/0001-remove-react-and-storybook.md)).
 - Language and runtime: TypeScript, Three.js on WebGL2 for 2D, isometric and 3D scenes, zero runtime UI framework dependencies (React and Storybook removed per ADR-0001).
 - Build: Rollup creates CommonJS and ESM outputs and bundles declarations. Package exports expose the root, /dist, /physics, /render3d, /production, /cinematic and /xr.
 - Runtime: one `Game` owns the viewport, element manager, sprite manager, font manager, sound mixer, logger, mutable state, and DOM canvas mounting (`mount`/`unmount`).
@@ -34,6 +36,13 @@ flowchart LR
 | Path | Responsibility |
 | --- | --- |
 | `src/Game.ts` | Lifecycle, DOM `mount`/`unmount`, timer, pause, manager ownership, update/draw/mouse hooks |
+| `src/CanvasInput.ts` | Browser input, focus, capture and listener cleanup |
+| `src/UI.ts` | Stable exports. Read UINode for contracts, UIWidgets for layout, UIControls for input, UIManager for focus, UIDialog for conversations and NineSlice for borders. |
+| `src/KinematicBody.ts`, `src/VisualPhysicsConfig.ts` | Motion and validation. CollisionSystem handles contact response, SpatialHash indexes nearby objects and BoxCollider2D supplies invisible bounds. |
+| `src/PostProcess.ts` | Shared viewport and renderer effect settings |
+| `tools/editor/editor.js` | Scene state, history and selection. Use editor-canvas for drawing and pointer tools, editor-controls for the inspector, editor-project for opening and saving, editor-play for preview and debugging, and behavior-timeline for timeline fields. |
+| `tools/editor/play-inspector.mjs` | Play profiling display, source links and collision overlays |
+| `packages/create-maverick/lib/project.cjs` | Project commands and edits. See project-validation for the index, project-paths for filesystem boundaries, project-scenes for scenes and behaviors, project-media for references, project-data for reads, project-resources for asset checks and project-generation for registration. Install the tools together with install-project-tools. |
 | `src/GameElement.ts`, `src/GameElementManager.ts` | Element contract, lookup, ordered update and draw |
 | `src/GameViewport.ts` | Canvas attachment, clearing, image and text drawing |
 | `src/SpriteManager.ts` | Native `HTMLImageElement` loading, preload/ready/error state, and sprite metadata registry |

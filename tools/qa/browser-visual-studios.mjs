@@ -1,3 +1,5 @@
+import { sceneEditorFiles } from './editor-files.mjs';
+import installProjectTools from '../../packages/create-maverick/lib/install-project-tools.cjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -17,7 +19,7 @@ const projectId = JSON.parse(originals.get(indexPath)).projectId;
 const require = createRequire(import.meta.url);
 const { validate, renderGenerated } = require('../../packages/create-maverick/lib/project.cjs');
 const backups = new Map();
-for (const name of ['audio-studio.html', 'audio-studio.js', 'audio-project.mjs', 'index.html', 'editor.js',
+for (const name of ['audio-studio.html', 'audio-studio.js', 'audio-project.mjs', 'index.html', ...sceneEditorFiles,
   'scene-hierarchy.mjs', 'ide-service.mjs', 'managed-project.mjs', 'ide-service.cjs', 'ide-definition.cjs', 'play-debug.cjs', 'play-breakpoints.mjs',
   'ide-code-wiring.cjs', 'ide-export.cjs']) {
   const target = path.join(project, 'tools/editor', name);
@@ -25,9 +27,7 @@ for (const name of ['audio-studio.html', 'audio-studio.js', 'audio-project.mjs',
   const source = fs.readFileSync(path.join(repo, 'packages/create-maverick/template/tools/editor', name));
   fs.writeFileSync(target, name === 'index.html' ? source.toString('utf8').replace('__MAVERICK_PROJECT_ID__', JSON.stringify(projectId)) : source);
 }
-const checkerPath = path.join(project, 'tools/project.cjs');
-backups.set(checkerPath, fs.readFileSync(checkerPath));
-fs.copyFileSync(path.join(repo, 'packages/create-maverick/lib/project.cjs'), checkerPath);
+installProjectTools(project, backups);
 fs.writeFileSync(generatedPath, renderGenerated(JSON.parse(originals.get(indexPath))));
 const files = [];
 function collect(dir, prefix = '') {

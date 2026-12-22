@@ -1,8 +1,9 @@
+import { isVisualPhysicsConfig } from './VisualPhysicsConfig';
 import { GameElement, GameElementConfig } from './GameElement';
 import { GameLog } from './GameLog';
 import { PrefabRegistry, Scene } from './Scene';
 import { occupiedFootprintCells } from './ElevatedMapGeometry';
-import type { KinematicConfig } from './CollisionSystem';
+import { type KinematicConfig } from './KinematicBody';
 
 /** Current schema version produced by `SceneSerializer.serialize`. */
 export const SCENE_SCHEMA_VERSION = 2;
@@ -115,12 +116,7 @@ export class SceneSerializer {
           new Set(item.behaviorIds).size !== item.behaviorIds.length)) {
         throw new Error(`Scene '${scene.Id}': invalid behavior IDs for '${item.name}'.`);
       }
-      if (item.visualPhysics !== undefined && (!item.visualPhysics || typeof item.visualPhysics !== 'object' || Array.isArray(item.visualPhysics) ||
-          Object.entries(item.visualPhysics).some(([key, value]) => !['vx', 'vy', 'gravityX', 'gravityY', 'frictionX', 'frictionY', 'bounce', 'maxSpeedX', 'maxSpeedY', 'solidMask'].includes(key) ||
-            typeof value !== 'number' || !Number.isFinite(value)) ||
-          (['frictionX', 'frictionY', 'maxSpeedX', 'maxSpeedY'] as const).some(key => item.visualPhysics?.[key] !== undefined && item.visualPhysics[key]! < 0) ||
-          (item.visualPhysics.bounce !== undefined && (item.visualPhysics.bounce < 0 || item.visualPhysics.bounce > 1)) ||
-          (item.visualPhysics.solidMask !== undefined && (!Number.isSafeInteger(item.visualPhysics.solidMask) || item.visualPhysics.solidMask < 0 || item.visualPhysics.solidMask > 0xffffffff)))) {
+      if (item.visualPhysics !== undefined && !isVisualPhysicsConfig(item.visualPhysics)) {
         throw new Error(`Scene '${scene.Id}': invalid visual physics for '${item.name}'.`);
       }
       if (!item.pos || !Number.isFinite(item.pos.x) || !Number.isFinite(item.pos.y) ||

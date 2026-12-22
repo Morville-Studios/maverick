@@ -240,11 +240,12 @@ export class LivePreview {
     if (this.parts !== parts || this.skeleton?.bones.length !== count || this.crowd !== crowd) this.rebuild(parts,count,crowd)
     this.skeleton!.bones.forEach((bone,i) => bone.matrixWorld.fromArray(palette,i*16))
     for (const tip of this.tips) tip.visible = !input.wireframe
+    const dirty = changed?.length ? new Set(changed) : undefined
     this.meshes.forEach((mesh,i) => {
       mesh.visible = input.instances?.length !== 0
       if (mesh.geometry instanceof InstancedBufferGeometry) mesh.geometry.instanceCount = input.instances!.length
       mesh.material.wireframe = !!input.wireframe
-      if (changed && !changed.includes(i)) return
+      if (changed && !dirty?.has(i)) return
       mesh.geometry.attributes.position.needsUpdate = true
       mesh.geometry.attributes.normal.needsUpdate = true
     })

@@ -1,27 +1,16 @@
-import {Game,gamepadStick,GameElement,CollisionBox,CollisionSystem,KinematicBody} from '@morvillestudios/maverick'
+import {Game,gamepadStick,BoxCollider2D,withinRadius2D,CollisionSystem,KinematicBody} from '@morvillestudios/maverick'
 import {paint} from './art.mjs'
 
 const platforms = [[0,348,768],[130,275,130],[324,208,128],[532,144,116],[600,282,120]]
   .map(([x,y,w])=>({x,y,w}))
 // Logical pixels, with the runner's origin at the centre of its feet.
-class Collider extends GameElement {
-  constructor(logger,name,pos,width,height,oneWay=false,xOffset=0,yOffset=0){
-    super(logger,{name,pos})
-    const boxes=this.Config.collisions
-    boxes.Active=true
-    boxes.addBox(new CollisionBox(this,{width,height,xOffset,yOffset,oneWay,color:'#75f2d1'}))
-  }
-  onDraw(){}
-  onUpdate(){}
-}
-
 function start(logger){
-  const runner=new Collider(logger,'runner',{x:55,y:348},12,36,false,-6,-36)
+  const runner=new BoxCollider2D(logger,'runner',{x:55,y:348,width:12,height:36},{xOffset:-6,yOffset:-36})
   const body=new KinematicBody({gravityY:1080})
   const collisions=new CollisionSystem()
-  const solids=platforms.map(({x,y,w},i)=>new Collider(logger,'ledge-'+i,{x,y},w,24,true))
-  solids.push(new Collider(logger,'left',{x:-10,y:-384},20,768),
-    new Collider(logger,'right',{x:758,y:-384},20,768))
+  const solids=platforms.map(({x,y,w},i)=>new BoxCollider2D(logger,'ledge-'+i,{x,y,width:w,height:24},{oneWay:true}))
+  solids.push(new BoxCollider2D(logger,'left',{x:-10,y:-384,width:20,height:768}),
+    new BoxCollider2D(logger,'right',{x:758,y:-384,width:20,height:768}))
 
   const coins = platforms.flatMap(({x,y,w})=>[.25,.75].map(t=>({x:x+w*t,y:y-30,taken:false})))
   return {runner,body,collisions,solids,
@@ -32,8 +21,14 @@ function start(logger){
 
 export class Playground extends Game {
   world = start(this.Logger)
-  previous = []
+  bindPad(index) {
+    this.padIndex = index
+    for (let button=0; button<16; button++) {
+      this.Input.bindAction('button'+button,[{gamepadIndex:index,gamepadButton:button}])
+    }
+  }
   onReady(){
+    this.bindPad(0)
     for (const key of ['ArrowLeft','ArrowRight','ArrowUp','ArrowDown',' ']) this.Input.bindAction(key,[key])
   }
   onDisengaged(){}
@@ -43,10 +38,11 @@ export class Playground extends Game {
   }
   onUpdate(dt){
     const pad = this.readController()
-    const buttons = pad?.buttons.map(b=>b.pressed) ?? []
-    const last = this.previous
-    this.previous = buttons
-    const tap = i=>buttons[i] && !last[i]
+    const index = pad?.index ?? 0
+    const active = pad && index === this.padIndex
+    if (pad && !active) this.bindPad(index)
+    const tap = i=>active && this.Input.isActionJustPressed('button'+i)
+    const down = i=>active && this.Input.isActionPressed('button'+i)
     const held = key=>this.Input.isActionPressed(key)
     const pressed = key=>this.Input.isActionJustPressed(key)
     if(tap(8)) this.world = start(this.Logger)
@@ -59,9 +55,9 @@ export class Playground extends Game {
     s.aimY = aim.y
     dt *= 1 - .7*(pad?.buttons[6]?.value??0)
     s.time += dt
-    s.crouch = buttons[13] || held('ArrowDown') || left.y>.6
-    s.shield = buttons[3]
-    s.boost = Math.max(pad?.buttons[7]?.value??0,buttons[10]?1:0)
+    s.crouch = down(13) || held('ArrowDown') || left.y>.6
+    s.shield = down(3)
+    s.boost = Math.max(pad?.buttons[7]?.value??0,down(10)?1:0)
     if(tap(2)||tap(11)) s.pulse = 1
     if(tap(0)||tap(12)||pressed(' ')||pressed('ArrowUp')||(left.y<-.6&&!this.stickUp)){
       if(s.jumps<2){
@@ -71,7 +67,7 @@ export class Playground extends Game {
       }
     }
     this.stickUp = left.y<-.6
-    const axis = Number(!!buttons[15]||held('ArrowRight')) - Number(!!buttons[14]||held('ArrowLeft')) || left.x
+    const axis = Number(!!down(15)||held('ArrowRight')) - Number(!!down(14)||held('ArrowLeft')) || left.x
     if(tap(1)||tap(4)||tap(5)){
       if(tap(4)||tap(5)) s.face=tap(4)?-1:1
       s.trail=1
@@ -82,7 +78,7 @@ export class Playground extends Game {
     s.ground=contact.onFloor
     if(s.ground) s.jumps=0
     for(const coin of s.coins){
-      if(Math.hypot(s.x-coin.x,s.y-20-coin.y)<26+50*s.pulse) coin.taken=true
+      if(!coin.taken && withinRadius2D(s.x,s.y-20,coin.x,coin.y,26+50*s.pulse,'strict')) coin.taken=true
     }
     s.trail=Math.max(0,s.trail-dt*6)
     s.pulse=Math.max(0,s.pulse-dt*2)

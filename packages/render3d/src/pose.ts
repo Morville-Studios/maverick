@@ -1,5 +1,5 @@
 import { Euler, Quaternion, Vector3 } from 'three'
-import type { Vec3 } from './scene.js'
+import type { LocalPose3D, Vec3 } from './scene.js'
 
 /** Normalized Avatarium local offsets. Time in seconds, rotations in XYZW order. */
 export interface PoseClip3D {
@@ -128,6 +128,25 @@ export function bindPose3D(clip: PoseClip3D, binding: PoseBinding3D) {
   }
 
   return {
+    /** Rotation and translation offsets in target binding order. Extracted
+     * root translation defaults to zero so a cursor can move the actor once.
+     * Pass false for extractRoot when the clip alone owns local travel. */
+    sampleInto(seconds:number, into?:LocalPose3D, extractRoot=true):LocalPose3D {
+      const {local}=split(seconds)
+      const n=tracks.length
+      const result=into??{joints:Object.freeze(tracks.map(t=>t.target)),
+        rotations:new Float32Array(4*n),translations:new Float32Array(3*n)}
+      requireValid(result.joints.length===n && result.joints.every((name,i)=>name===tracks[i].target) &&
+        result.rotations instanceof Float32Array && result.rotations.length===4*n &&
+        result.translations instanceof Float32Array && result.translations.length===3*n,'Invalid pose output binding')
+      for(let i=0;i<n;i++){
+        const {rot,pos}=tracks[i].at(local)
+        rot.toArray(result.rotations,i*4)
+        if(extractRoot&&tracks[i]===motion)pos.set(0,0,0)
+        pos.toArray(result.translations,i*3)
+      }
+      return result
+    },
     sample(seconds: number): JointOffsets3D {
       const { local } = split(seconds)
       return Object.fromEntries(tracks.map(track => [track.target, angles(track.at(local).rot)]))

@@ -1,7 +1,8 @@
+import { samplePose, sampleGeometry, type PoseSample3D, type GeometrySample3D } from './pose-output.js'
 import { applyStudio, feather, inferSurface } from './studio.js'
 import {
   AnimationAction, AnimationMixer, Bone, Color, Group, LoadingManager, Material, Mesh,
-  MeshStandardMaterial, Object3D, Scene, Skeleton, SkeletonHelper, SkinnedMesh, Texture, Vector3
+  MeshStandardMaterial, Object3D, Quaternion, Scene, Skeleton, SkeletonHelper, SkinnedMesh, Texture, Vector3
 } from 'three'
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import type { Actor3D, AssetInfo, Motion, Vec3 } from './scene.js'
@@ -23,6 +24,17 @@ export function validateActorPose(actor: Actor3D, info: AssetInfo) {
     if (m && (!Number.isFinite(m.seconds) || !info.clips.some(c => c.name === m.clip)))
       throw new AssetError(actor.asset, 'invalid clip or seconds for ' + m.clip)
   }
+  if(actor.localPose){
+    const {joints,translations,rotations}=actor.localPose
+    if(!Array.isArray(joints)||new Set(joints).size!==joints.length||joints.some(n=>!info.joints.includes(n))||
+      !(translations instanceof Float32Array)||translations.length!==3*joints.length||!translations.every(Number.isFinite)||
+      !(rotations instanceof Float32Array)||rotations.length!==4*joints.length||
+      joints.some((_,i)=>Math.abs(new Quaternion().fromArray(rotations,i*4).lengthSq()-1)>1e-4)||!rotations.every(Number.isFinite))
+      throw new AssetError(actor.asset,'invalid local pose binding')
+  }
+  for(const [name,value] of Object.entries(actor.morphOffsets??{}))
+    if(!info.morphs?.includes(name)||!Number.isFinite(value))
+      throw new AssetError(actor.asset,'invalid morph offset '+name)
   for(const [name,value] of Object.entries(actor.morphs??{}))
     if(!info.morphs?.includes(name)||!Number.isFinite(value)||Math.abs(value)>1)
       throw new AssetError(actor.asset,'invalid morph '+name)
@@ -79,6 +91,8 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean) {
   const mixer = new AnimationMixer(root)
   const actions = new Map<string, AnimationAction>()
   const { meshes, bones, skins } = resources(root)
+  const byName=new Map(bones.map(b=>[b.name,b]))
+  const firstSkin=meshes.findIndex(m=>m instanceof SkinnedMesh)
   const morphs=meshes.filter(m=>m.morphTargetInfluences && m.morphTargetDictionary)
   const restore: Array<()=>void>=[]
   const colors = new Map<MeshStandardMaterial, Color>()
@@ -114,6 +128,7 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean) {
   return {
     asset,
     update(actor: Actor3D) {
+      parent.matrixAutoUpdate=true
       parent.position.set(...(actor.position ?? zero))
       parent.rotation.set(...(actor.rotation ?? zero))
       parent.scale.setScalar(actor.scale ?? 1)
@@ -135,7 +150,7 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean) {
         else m.color.copy(original)
       }
       // Restore the previous sample before the mixer reads any properties.
-      for(const reset of restore)reset()
+      for(let i=restore.length-1;i>=0;i--)restore[i]()
       restore.length=0
       // Each sample is absolute. No accumulated mixer time or fade history.
       for (const action of actions.values()) action.setEffectiveWeight(0)
@@ -145,19 +160,51 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean) {
         if (actor.blend) apply(actor.blend, actor.blend.weight)
       }
       mixer.update(0)
-      for(const [name,value] of Object.entries(actor.morphs??{}))for(const mesh of morphs){
+      const overrides=actor.morphs??{},offsets=actor.morphOffsets??{}
+      for(const name of new Set([...Object.keys(overrides),...Object.keys(offsets)]))for(const mesh of morphs){
         const i=mesh.morphTargetDictionary![name]
         if(!Number.isInteger(i))continue
         const weights=mesh.morphTargetInfluences!,previous=weights[i]
         restore.push(()=>{weights[i]=previous})
-        weights[i]=value
+        weights[i]=Math.min(1,Math.max(-1,(overrides[name]??previous)+(offsets[name]??0)))
+      }
+      if(actor.localPose){
+        const {joints,translations,rotations}=actor.localPose
+        const delta=new Vector3(),rotation=new Quaternion()
+        joints.forEach((name,i)=>{
+          const bone=byName.get(name)!
+          const pos=bone.position.clone(),rot=bone.quaternion.clone()
+          restore.push(()=>{bone.position.copy(pos);bone.quaternion.copy(rot)})
+          bone.position.add(delta.fromArray(translations,i*3))
+          bone.quaternion.multiply(rotation.fromArray(rotations,i*4)).normalize()
+        })
       }
       for(const [name,angles] of Object.entries(actor.jointOffsets??{})){
-        const bone=bones.find(b=>b.name===name)!
+        const bone=byName.get(name)!
         const previous=bone.quaternion.clone()
         restore.push(()=>bone.quaternion.copy(previous))
         bone.rotateX(angles[0]);bone.rotateY(angles[1]);bone.rotateZ(angles[2])
       }
+    },
+    joint(name:string) {
+      const joint=byName.get(name)!
+      joint.updateWorldMatrix(true,false)
+      return joint
+    },
+    follow(joint:Bone) {
+      // Keep resource ownership separate. Reparenting a borrowed mesh to
+      // a bone would make it part of the host's traversal during disposal.
+      parent.updateMatrix()
+      parent.matrix.premultiply(joint.matrixWorld)
+      parent.matrixAutoUpdate=false
+    },
+    readPose(mesh=firstSkin,into?:PoseSample3D) {
+      parent.updateMatrixWorld(true)
+      return samplePose(asset.info.id,mesh,meshes[mesh],into)
+    },
+    readGeometry(mesh:number,into?:GeometrySample3D) {
+      parent.updateMatrixWorld(true)
+      return sampleGeometry(asset.info.id,mesh,meshes[mesh],into)
     },
     joints(): Record<string, Vec3> {
       parent.updateMatrixWorld(true)
@@ -215,6 +262,8 @@ export class Cast {
       const info: AssetInfo = Object.freeze({
         id, clips: Object.freeze(clips), textures: res.textures.size,
         morphs: Object.freeze([...new Set(res.meshes.flatMap(m=>Object.keys(m.morphTargetDictionary??{})))]),
+        meshes: Object.freeze(res.meshes.map(m=>Object.freeze({name:m.name,skinned:m instanceof SkinnedMesh,
+          vertices:m.geometry.getAttribute('position').count,morphs:Object.freeze(Object.keys(m.morphTargetDictionary??{}))}))),
         joints: Object.freeze(res.bones.map(b => b.name)),
         materials: Object.freeze(Array.from(res.materials, m => m.name))
       })
@@ -246,13 +295,22 @@ export class Cast {
   }
 
   sync(list: readonly Actor3D[]) {
-    const ids = new Set<string>()
+    const ids = new Map<string,Actor3D>()
     for (const actor of list) {
       const asset = this.assets.get(actor.asset)
       if (!asset) throw new AssetError(actor.asset, 'not loaded')
       if (!actor.id || ids.has(actor.id)) throw new RangeError('Duplicate or empty actor ID')
-      ids.add(actor.id)
+      ids.set(actor.id,actor)
       validateActorPose(actor, asset.info)
+    }
+    for(const actor of list){
+      if(!actor.attachedTo)continue
+      const target=ids.get(actor.attachedTo.actor)
+      const joint=actor.attachedTo.joint
+      if(!target||target.attachedTo||!this.assets.get(target.asset)!.info.joints.includes(joint))
+        throw new AssetError(actor.asset,'missing or cyclic joint attachment '+joint)
+      if(this.assets.get(actor.asset)!.info.joints.length)
+        throw new AssetError(actor.asset,'joint attachments require a rigid prop')
     }
     for (const [id, actor] of this.actors) {
       if (!ids.has(id)) { actor.dispose(); this.actors.delete(id) }
@@ -268,12 +326,15 @@ export class Cast {
       }
       actor.update(spec)
     }
+    for(const {id,attachedTo} of list)if(attachedTo){
+      this.current(id).follow(this.current(attachedTo.actor).joint(attachedTo.joint))
+    }
   }
 
-  joints(id: string) {
+  current(id: string) {
     const instance = this.actors.get(id)
     if (!instance) throw new RangeError('Unknown actor ' + id)
-    return instance.joints()
+    return instance
   }
 
   reset(dispose: boolean) {

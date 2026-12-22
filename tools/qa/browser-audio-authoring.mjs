@@ -1,3 +1,4 @@
+import installProjectTools from '../../packages/create-maverick/lib/install-project-tools.cjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,9 +23,7 @@ for (const name of ['audio-studio.html', 'audio-studio.js', 'audio-project.mjs',
   backups.set(target, fs.existsSync(target) ? fs.readFileSync(target) : null);
   fs.copyFileSync(path.join(repo, 'packages/create-maverick/template/tools/editor', name), target);
 }
-const checkerPath = path.join(project, 'tools/project.cjs');
-backups.set(checkerPath, fs.readFileSync(checkerPath));
-fs.copyFileSync(path.join(repo, 'packages/create-maverick/lib/project.cjs'), checkerPath);
+installProjectTools(project, backups);
 const files = [];
 function collect(directory, prefix = '') {
   for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {

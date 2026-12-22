@@ -1,4 +1,5 @@
 import type { Camera, LiveInstance, LiveSkin, Motion, ScreenItem, Vec3 } from './scene.js'
+export {CrowdPlanner3D} from './terrain.js'
 
 export type CrowdTier3D = 'full' | 'reduced' | 'impostor'
 type RigTier = Exclude<CrowdTier3D, 'impostor'>

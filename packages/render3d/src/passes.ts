@@ -1,7 +1,9 @@
 import { ScreenEffectsPass } from './effects.js'
+import { drawLabel } from './screen-text.js'
+import { imageWidth, imageHeight, validateScreen } from './scene.js'
 import {
   AdditiveBlending, NormalBlending, CustomBlending, DstColorFactor, OneMinusSrcAlphaFactor, OneFactor, DoubleSide,
-  BufferAttribute, BufferGeometry, Color, DynamicDrawUsage, Mesh, MeshBasicMaterial,
+  BufferAttribute, BufferGeometry, Color, DataTexture, DynamicDrawUsage, Mesh, MeshBasicMaterial,
   LinearFilter, NearestFilter, OrthographicCamera, Raycaster, Scene, NoColorSpace, SRGBColorSpace, Texture,
   Vector2, WebGLRenderTarget, type Camera, type MeshStandardMaterial, type WebGLRenderer
 } from 'three'
@@ -130,8 +132,8 @@ class Batch {
         position.setXY(k,a*px+c*py+e,b*px+d*py+f)
       }
     }
-    const iw = image && 'naturalWidth' in image ? image.naturalWidth : image?.width ?? 1
-    const ih = image && 'naturalHeight' in image ? image.naturalHeight : image?.height ?? 1
+    const iw = image ? imageWidth(image) : 1
+    const ih = image ? imageHeight(image) : 1
     const sx = crop?.[0] ?? 0, sy = crop?.[1] ?? 0
     const sw = crop?.[2] ?? iw, sh = crop?.[3] ?? ih
     const u0 = (sx + (left-x)/width * sw) / iw, u1 = (sx + (right-x)/width * sw) / iw
@@ -199,7 +201,7 @@ export class ScreenPasses {
 
   private texture(item: ScreenItem): Texture | null {
     if (!item.image && item.text === undefined) return null
-    let key: string | object = item.image ?? JSON.stringify([item.text,item.font,item.width,item.height,item.smoothing])
+    let key: string | object = item.image ?? JSON.stringify([item.text,item.font,item.width,item.height,item.smoothing,item.textStyle])
     // One atlas may be drawn with both sampling modes in the same frame.
     if (item.image && item.smoothing) {
       key = this.linearKeys.get(item.image) ?? {}
@@ -211,14 +213,14 @@ export class ScreenPasses {
     if (previous) {
       if (item.dynamic && item.image && first) {
         const source = item.image
-        if (previous.userData.width !== source.width || previous.userData.height !== source.height) {
+        if (previous.userData.width !== imageWidth(source) || previous.userData.height !== imageHeight(source)) {
           previous.dispose()
         }
         previous.needsUpdate = true
       }
       if (item.image) {
-        previous.userData.width = item.image.width
-        previous.userData.height = item.image.height
+        previous.userData.width = imageWidth(item.image)
+        previous.userData.height = imageHeight(item.image)
       }
       return previous
     }
@@ -231,14 +233,12 @@ export class ScreenPasses {
       const context = label.getContext('2d')
       if (!context) throw new Error('Cannot rasterize text')
       context.font = item.font ?? '16px sans-serif'
-      context.fillStyle = '#fff'
-      context.textBaseline = 'middle'
-      context.fillText(item.text!,0,label.height/2,label.width)
+      drawLabel(context,item.text!,label.width,label.height,item.textStyle)
       image = label
     }
     const texture = new Texture(image)
-    texture.userData.width = image.width
-    texture.userData.height = image.height
+    texture.userData.width = imageWidth(image)
+    texture.userData.height = imageHeight(image)
     texture.flipY = false
     // A premultiplied RGBA8 canvas can stay on Chromium's GPU copy path.
     // Undo premultiplication and decode sRGB on sample for the material.
@@ -251,12 +251,44 @@ export class ScreenPasses {
     return texture
   }
 
-  private draw(pass: ScreenPass) {
+  private plate?: DataTexture
+
+  // Present the integrated image and graphics together without evaluating the world again.
+  compose(width:number,height:number,rgba:Uint8Array|Uint8ClampedArray,screen:ScreenPass|readonly ScreenPass[]) {
+    const renderer=this.renderer
+    const layers:readonly ScreenPass[]=Array.isArray(screen)?screen:[screen]
+    for(const layer of layers)validateScreen(layer,renderer.capabilities.maxTextureSize)
+    const gl=renderer.getContext()
+    if(width!==gl.drawingBufferWidth||height!==gl.drawingBufferHeight||rgba.length!==width*height*4)
+      throw RangeError('Exposure target resized')
+    const source=new Uint8Array(rgba.buffer,rgba.byteOffset,rgba.byteLength)
+    if(!this.plate||this.plate.image.width!==width||this.plate.image.height!==height){
+      this.plate?.dispose()
+      this.plate=new DataTexture(source,width,height)
+      this.plate.colorSpace=SRGBColorSpace
+    }else this.plate.image.data=source
+    this.plate.needsUpdate=true
+    const clear=renderer.autoClear
+    const color=renderer.getClearColor(new Color()),alpha=renderer.getClearAlpha()
+    try{
+      renderer.autoClear=false
+      renderer.setClearColor(0,0)
+      renderer.clear()
+      this.draw({width,height,items:[{x:0,y:0,width,height}]},this.plate)
+      for(const layer of layers)if(layer.capture!==false)this.draw(layer)
+    }finally{
+      renderer.autoClear=clear
+      renderer.setClearColor(color,alpha)
+      this.end()
+    }
+  }
+
+  private draw(pass: ScreenPass, plate?:Texture) {
     const start = this.cursor
     let batch: Batch | undefined
     for (const item of pass.items) {
       if (!item.width || !item.height || item.opacity === 0) continue
-      const map = this.texture(item)
+      const map = plate ?? this.texture(item)
       if (!batch || batch.mesh.material.map !== map || batch.blend !== (item.blend ?? 'normal')) {
         batch = this.batches[this.cursor] ??= new Batch()
         batch.begin(map,this.cursor++,item.blend ?? 'normal')
@@ -361,6 +393,8 @@ export class ScreenPasses {
     for (const target of this.targets.values()) target.dispose()
     this.targets.clear()
     this.surfaces.clear()
+    this.plate?.dispose()
+    this.plate=undefined
     this.effects?.dispose()
     this.effects = undefined
     this.worldCamera = undefined

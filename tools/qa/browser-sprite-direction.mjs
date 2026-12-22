@@ -1,3 +1,4 @@
+import installProjectTools from '../../packages/create-maverick/lib/install-project-tools.cjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,9 +24,7 @@ for (const name of ['ide-service.cjs', 'ide-definition.cjs', 'play-debug.cjs', '
   backups.set(target, fs.existsSync(target) ? fs.readFileSync(target) : null);
   fs.copyFileSync(path.join(repo, 'packages/create-maverick/template/tools/editor', name), target);
 }
-const checkerPath = path.join(project, 'tools/project.cjs');
-backups.set(checkerPath, fs.readFileSync(checkerPath));
-fs.copyFileSync(path.join(repo, 'packages/create-maverick/lib/project.cjs'), checkerPath);
+installProjectTools(project, backups);
 const sheetPath = path.join(project, visualStarter ? 'src/content/spritesheets/hero-sheet.frames.json' : 'src/content/spritesheets/fighter.frames.json');
 const clipPath = path.join(project, visualStarter ? 'src/content/animations/hero-attack.clip.json' : 'src/content/animations/fighter-combo.json');
 const sheetId = visualStarter ? 'hero-sheet' : 'fighter';

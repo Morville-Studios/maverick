@@ -81,3 +81,18 @@ test('planted target, gaze limit and unreachable joint constraints',()=>{
   near(aimJoint3D([0,0,0],[1,0,0],[0,0,1],identity,.2)[1],.2)
   assert.throws(()=>solveLimb3D({...leg,target:[1,1,1],bend:[2,1]}),/Invalid/)
 })
+
+test('sampleInto preserves non-root translations and basis quaternions without double root motion',()=>{
+  const target=bindPose3D({...clip,tracks:{...clip.tracks,
+    hand_l:[{time:0,pos:[0,0,0]},{time:1,pos:[2,0,0],rot:[half,0,0,half]}]}},{joints})
+  const result=target.sampleInto(.5)
+  assert.deepEqual(result.joints,['hips','hand'])
+  near(result.translations[0],0)
+  near(result.translations[4],1)
+  near(result.rotations[5],Math.sin(Math.PI/8))
+  assert.equal(target.sampleInto(.5,result,false),result)
+  near(result.translations[0],1)
+  target.sampleInto(1,result)
+  near(result.translations[4],0)
+  assert.throws(()=>target.sampleInto(0,{...result,joints:['hand','hips']}),/binding/)
+})

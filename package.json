@@ -1,6 +1,6 @@
 {
   "name": "@morvillestudios/maverick",
-  "version": "0.12.0",
+  "version": "0.13.0",
   "description": "Maverick Game Engine — TypeScript browser engine for 2D, 2.5D and 3D games",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
@@ -19,7 +19,7 @@
     "verify:ide-map": "node tools/qa/ide-map-journey.mjs",
     "verify:ide-menu": "node tools/qa/ide-menu-journey.mjs",
     "verify:ide-diagnostics": "node tools/qa/generic-build-diagnostic.mjs",
-    "build": "npm run build:renderer && rollup -c --bundleConfigAsCjs && dts-bundle-generator --no-banner --export-referenced-types false -o dist/index.d.ts src/index.ts && node tools/qa/build-physics.mjs && node tools/qa/build-browser.mjs",
+    "build": "npm run build:renderer && rollup -c --bundleConfigAsCjs && dts-bundle-generator --no-banner --export-referenced-types false -o dist/index.d.ts src/index.ts && tsc src/TimersAndTweens.ts --target ES2022 --module ESNext --declaration --skipLibCheck --outDir dist/esm && node tools/qa/build-physics.mjs && node tools/qa/build-browser.mjs",
     "build:circus": "npm run build && npm run sync:circus-bundle",
     "check:circus-bundle": "node examples/circus/test/bundle-parity.mjs --check",
     "sync:circus-bundle": "node examples/circus/test/bundle-parity.mjs --sync",
@@ -70,7 +70,9 @@
     "dist/physics/index.d.mts",
     "dist/physics/index.d.cts",
     "dist/render3d",
-    "dist/esm/package.json"
+    "dist/esm/package.json",
+    "dist/esm/TimersAndTweens.js",
+    "dist/esm/TimersAndTweens.d.ts"
   ],
   "types": "dist/index.d.ts",
   "exports": {
@@ -123,6 +125,26 @@
       "types": "./dist/render3d/xr/index.d.ts",
       "import": "./dist/render3d/xr/index.js",
       "require": "./dist/render3d/xr/index.js"
+    },
+    "./tween": {
+      "types": "./dist/esm/TimersAndTweens.d.ts",
+      "import": "./dist/esm/TimersAndTweens.js",
+      "require": "./dist/esm/TimersAndTweens.js"
+    },
+    "./color": {
+      "types": "./dist/render3d/cinematic/color.d.ts",
+      "import": "./dist/render3d/cinematic/color.js",
+      "require": "./dist/render3d/cinematic/color.js"
+    },
+    "./cast": {
+      "types": "./dist/render3d/cast.d.ts",
+      "import": "./dist/render3d/cast.js",
+      "require": "./dist/render3d/cast.js"
+    },
+    "./crowd": {
+      "types": "./dist/render3d/crowd.d.ts",
+      "import": "./dist/render3d/crowd.js",
+      "require": "./dist/render3d/crowd.js"
     }
   },
   "repository": {

@@ -1,6 +1,15 @@
+export * from './garment-layer.js'
+export * from './garment-cage.js'
+export * from './secondary-mesh.js'
+export * from './contact-surface.js'
+import { stepFall } from './rig-fall.js'
+import { Articulation, releaseMotion, type RigImpact3D, type RigArticulation3D } from './rig-impulse.js'
+export type { RigImpact3D, RigArticulation3D, RigLimit3D } from './rig-impulse.js'
+import { type Q, zero, limits, identity, add, sub, mul, dot, cross, length, clamp, vector, quat, compose, inverse, rotate, spun } from './rig-math.js'
+import { bottom, movePair, separation } from './rig-contact.js'
+import type { Body } from './rig-contact.js'
 import type { Vec3 } from './scene.js'
 
-type Q = readonly [number,number,number,number]
 type Authority = 'live' | 'baked' | 'inactive'
 type Transform = { position: Vec3; rotation?: Q }
 type Local = {
@@ -59,36 +68,6 @@ export interface BoundShape3D {
   liveAnchor?:Transform
 }
 
-interface Body extends BoundShape3D {
-  offset:Vec3; localRotation:Q
-  velocity:Vec3; angular:Vec3; dynamic:boolean; inverseMass:number; friction:number; restitution:number; excludes:readonly string[]
-}
-
-const zero:Vec3=[0,0,0], identity:Q=[0,0,0,1]
-const add=(a:Vec3,b:Vec3):Vec3=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]]
-const sub=(a:Vec3,b:Vec3):Vec3=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]]
-const mul=(a:Vec3,n:number):Vec3=>[a[0]*n,a[1]*n,a[2]*n]
-const dot=(a:Vec3,b:Vec3)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
-const cross=(a:Vec3,b:Vec3):Vec3=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
-const length=(a:Vec3)=>Math.hypot(...a)
-const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,n))
-function vector(v:readonly number[]):Vec3 {
-  if(v.length!==3||!v.every(Number.isFinite))throw RangeError('Invalid physics vector')
-  return [v[0],v[1],v[2]]
-}
-function quat(v:readonly number[]):Q {
-  if(v.length!==4||!v.every(Number.isFinite)||Math.abs(Math.hypot(...v)-1)>1e-5)throw RangeError('Expected normalized xyzw rotation')
-  return [v[0],v[1],v[2],v[3]]
-}
-function compose(a:Q,b:Q):Q {
-  const [x,y,z,w]=a,[i,j,k,r]=b
-  return [w*i+x*r+y*k-z*j,w*j+y*r+z*i-x*k,w*k+z*r+x*j-y*i,w*r-x*i-y*j-z*k]
-}
-const inverse=(q:Q):Q=>[-q[0],-q[1],-q[2],q[3]]
-function rotate(q:Q,v:Vec3) {
-  const u:Vec3=[q[0],q[1],q[2]], t=mul(cross(u,v),2)
-  return add(v,add(mul(t,q[3]),cross(u,t)))
-}
 function geometry(g:Local['geometry']):PhysicsGeometry3D {
   if(g.kind==='box'&&g.halfExtents)return {kind:g.kind,halfExtents:vector(g.halfExtents)}
   if(g.kind==='sphere'&&g.radius)return {kind:g.kind,radius:g.radius}
@@ -153,90 +132,6 @@ function bind(snapshot:RigPhysicsSnapshot,pose:RigPhysicsPose):Map<string,Body> 
   return bodies
 }
 
-function bottom(body:BoundShape3D){
-  const up=rotate(inverse(body.rotation),[0,1,0]),g=body.geometry
-  const reach=g.kind==='box'?dot([Math.abs(up[0]),Math.abs(up[1]),Math.abs(up[2])],g.halfExtents):
-    g.kind==='sphere'?g.radius:g.radius+(g.height/2-g.radius)*Math.abs(dot(g.axis,up))
-  return body.position[1]-reach
-}
-
-/** Minimum world-space translation of a sphere out of an oriented proxy, including interior points. */
-function penetration(p:Vec3,r:number,b:BoundShape3D):Vec3|undefined {
-  const v=rotate(inverse(b.rotation),sub(p,b.position)),g=b.geometry
-  let delta:Vec3=v
-  if(g.kind==='box'){
-    const h=g.halfExtents
-    delta=sub(v,[clamp(v[0],-h[0],h[0]),clamp(v[1],-h[1],h[1]),clamp(v[2],-h[2],h[2])])
-    if(length(delta)===0){
-      const gaps=h.map((n,i)=>n-Math.abs(v[i]))
-      const i=gaps.indexOf(Math.min(...gaps)),axis:[number,number,number]=[0,0,0]
-      axis[i]=(gaps[i]+r)*(v[i]<0?-1:1)
-      return rotate(b.rotation,axis)
-    }
-  }else{
-    r+=g.radius
-    if(g.kind==='capsule'){
-      const half=g.height/2-g.radius
-      delta=sub(v,mul(g.axis,clamp(dot(v,g.axis),-half,half)))
-    }
-  }
-  const distance=length(delta)
-  if(distance>=r)return
-  if(distance===0){
-    if(g.kind!=='capsule')return [0,r,0]
-    const axis=cross(g.axis,Math.abs(g.axis[0])<.9?[1,0,0]:[0,1,0])
-    return rotate(b.rotation,mul(axis,r/length(axis)))
-  }
-  return rotate(b.rotation,mul(delta,(r-distance)/distance))
-}
-
-
-// Candidate separating axes for oriented boxes and rounded segments.
-// Include edge/edge, end-cap/face and closest vertex/segment axes.
-function features(b:BoundShape3D){
-  const g=b.geometry
-  if(g.kind==='sphere')return {radius:g.radius,axes:[],vertices:[b.position],edges:[]}
-  if(g.kind==='capsule'){
-    const axis=rotate(b.rotation,g.axis)
-    const extent=mul(axis,g.height/2-g.radius)
-    return {radius:g.radius,axes:[axis],vertices:[add(b.position,extent),sub(b.position,extent)],edges:[extent]}
-  }
-  const axes=[rotate(b.rotation,[1,0,0]),rotate(b.rotation,[0,1,0]),rotate(b.rotation,[0,0,1])]
-  const edges=axes.map((axis,i)=>mul(axis,g.halfExtents[i]))
-  let vertices=[b.position]
-  for(const edge of edges)vertices=vertices.flatMap(v=>[add(v,edge),sub(v,edge)])
-  return {radius:0,axes,vertices,edges}
-}
-
-function separation(a:BoundShape3D,b:BoundShape3D):Vec3|undefined {
-  if(a.geometry.kind==='sphere')return penetration(a.position,a.geometry.radius,b)
-  if(b.geometry.kind==='sphere'){
-    const translation=penetration(b.position,b.geometry.radius,a)
-    return translation&&mul(translation,-1)
-  }
-  const left=features(a),right=features(b),offset=sub(a.position,b.position)
-  const axes=[...left.axes,...right.axes]
-  for(const u of left.axes)for(const v of right.axes)axes.push(cross(u,v))
-  if(left.radius||right.radius){
-    for(const p of left.vertices)for(const q of right.vertices){
-      const delta=sub(p,q)
-      axes.push(delta)
-      for(const axis of [...left.axes,...right.axes])axes.push(sub(delta,mul(axis,dot(delta,axis))))
-    }
-  }
-  let depth=Infinity,normal=zero
-  for(const axis of axes){
-    const size=length(axis)
-    if(size<1e-10)continue
-    const n=mul(axis,1/size),distance=dot(n,offset)
-    const reach=(f:typeof left)=>f.edges.reduce((sum,edge)=>sum+Math.abs(dot(n,edge)),f.radius)
-    const overlap=reach(left)+reach(right)-Math.abs(distance)
-    if(overlap<=0)return
-    if(overlap<depth){depth=overlap;normal=distance<0?mul(n,-1):n}
-  }
-  return mul(normal,depth)
-}
-
 /** Pure, ordered attack candidates. The game owns action windows, repetition and damage. */
 export function queryRigHits3D(source:RigPhysicsFrame,target:RigPhysicsFrame){
   const hits:{sourceShape:string; targetShape:string; region?:string; normal:Vec3; depth:number}[]=[]
@@ -251,12 +146,6 @@ export function queryRigHits3D(source:RigPhysicsFrame,target:RigPhysicsFrame){
     }
   }
   return hits
-}
-
-function movePair(a:Body,b:Body,push:Vec3,wa:number,wb:number){
-  if(wa+wb===0)return
-  if(wa)a.position=add(a.position,mul(push,wa/(wa+wb)))
-  if(wb)b.position=sub(b.position,mul(push,wb/(wa+wb)))
 }
 
 type Hinge=RigPhysicsSnapshot['descriptor']['constraints'][number]
@@ -315,17 +204,6 @@ function modelAnchor(root:Transform,b:Body):Transform {
   return {position:rotate(toModel,sub(worldPosition,root.position)),rotation:compose(toModel,worldBasis)}
 }
 
-function limits(hz:number,floor:number){
-  if(!Number.isFinite(floor)||!Number.isSafeInteger(hz)||hz<1||hz>1000)throw RangeError('Invalid fixed clock or floor')
-}
-
-function spun(rotation:Q,omega:Vec3,dt:number){
-  const speed=length(omega)
-  if(!speed)return rotation
-  const angle=speed*dt/2,[x,y,z]=mul(omega,Math.sin(angle)/speed)
-  return quat(compose([x,y,z,Math.cos(angle)],rotation))
-}
-
 /** Fixed-step proxy simulation. One instance per actor. Never call step from a draw pass. */
 export class CharacterPhysics3D {
   private bodies:Map<string,Body>
@@ -335,7 +213,10 @@ export class CharacterPhysics3D {
   private falling?:string
   private disposed=false
 
-  constructor(private snapshot:RigPhysicsSnapshot, pose:RigPhysicsPose, readonly hz=60,readonly floor=0) {
+  private readonly articulation:Articulation
+
+  constructor(private snapshot:RigPhysicsSnapshot, pose:RigPhysicsPose, readonly hz=60,readonly floor=0, options:RigArticulation3D={}) {
+    this.articulation=new Articulation(snapshot,options)
     limits(hz,floor)
     this.root=copyRoot(pose.root)
     this.bodies=bind(snapshot,pose)
@@ -347,12 +228,23 @@ export class CharacterPhysics3D {
 
   get frame():RigPhysicsFrame {
     this.check()
-    return {tick:this.tick,profile:this.snapshot.profile.id,budget:{...this.snapshot.profile.budget},root:copyRoot(this.root),
+    return this.sample(this.bodies,this.root)
+  }
+
+  /** Bind a candidate pose without advancing time, applying forces or changing ownership. */
+  preview(pose:RigPhysicsPose):RigPhysicsFrame {
+    this.check()
+    const root=this.falling?this.root:pose.root
+    return this.sample(this.prepare(this.snapshot,{...pose,root}),root)
+  }
+
+  private sample(bodies:Map<string,Body>,root:Transform):RigPhysicsFrame {
+    return {tick:this.tick,profile:this.snapshot.profile.id,budget:{...this.snapshot.profile.budget},root:copyRoot(root),
       contacts:this.contacts,owner:this.falling?'ragdoll':'controller',
-      shapes:Array.from(this.bodies.values(),b=>({
+      shapes:Array.from(bodies.values(),b=>({
         id:b.id,anchor:b.anchor,role:b.role,region:b.region,position:vector(b.position),
         rotation:quat(b.rotation),geometry:geometry(b.geometry),group:b.group,accepts:b.accepts,
-        authority:b.dynamic?'live':b.authority,liveAnchor:b.dynamic?modelAnchor(this.root,b):undefined
+        authority:b.dynamic?'live':b.authority,liveAnchor:b.dynamic?modelAnchor(root,b):undefined
       }))}
   }
 
@@ -388,7 +280,20 @@ export class CharacterPhysics3D {
     this.contacts=0
   }
 
-  /** Transfer to a named ragdoll body with a world impulse in N s and optional angular velocity in rad/s. */
+  /** Release with one world impulse in N s on the selected body. */
+  impact(id:string,impulse:Vec3,options:RigImpact3D={}) {
+    this.check()
+    const joints=this.snapshot.descriptor.constraints.filter(j=>this.snapshot.profile.constraints.includes(j.id))
+    const motion=releaseMotion(this.bodies,joints,id,impulse,options)
+    this.fall(id)
+    for(const [name,values] of motion){
+      const b=this.bodies.get(name)!
+      b.velocity=values.velocity
+      b.angular=values.angular
+    }
+  }
+
+  /** Legacy launch. Give every ragdoll body the selected body's velocity (impulse / selected mass). */
   fall(id:string,impulse:Vec3=zero,angularVelocity:Vec3=zero) {
     this.check()
     const root=this.bodies.get(id)
@@ -453,8 +358,14 @@ export class CharacterPhysics3D {
         const spring=secondary?mul(sub(targets.get(b.id)!,b.position),70):zero
         const force=add([0,-9.81,0],secondary?add(spring,acceleration):zero)
         b.velocity=mul(add(b.velocity,mul(force,dt)),Math.exp(-(secondary?6:.05)*dt))
-        b.position=add(b.position,mul(b.velocity,dt))
-        b.rotation=spun(b.rotation,b.angular,dt)
+        if(!this.falling){
+          b.position=add(b.position,mul(b.velocity,dt))
+          b.rotation=spun(b.rotation,b.angular,dt)
+        }
+      }
+      if(this.falling){
+        contacts+=stepFall(bodies,joints,this.articulation,solids,this.floor,dt,iterations)
+        continue
       }
       for(let pass=0;pass<iterations;pass++){
         for(const joint of joints){
@@ -551,161 +462,6 @@ export class CharacterPhysics3D {
   dispose(){
     this.disposed=true
     this.bodies.clear()
-  }
-}
-
-/** Vertex positions in metres. Pin by setting inverse mass to zero. */
-export interface SecondaryMeshOptions3D {
-  points: readonly { position:Vec3; inverseMass:number; radius:number; layer:string }[]
-  edges: readonly { a:number; b:number; length?:number }[]
-  /** Explicit artist-reviewed seams. Their overlaps remain visible in the raw counts. */
-  joins?: readonly (readonly [number,number])[]
-  group:number
-  accepts:number
-  iterations?:number
-  substeps?:number
-  hz?:number
-  floor?:number
-}
-
-export interface SecondaryMeshFrame3D {
-  tick:number
-  positions:Vec3[]
-  velocities:Vec3[]
-  /** Unique overlaps observed across solver iterations, before exclusions. */
-  contacts:{proxy:number;self:number;layers:number;joins:number}
-}
-
-function copyMesh(input:SecondaryMeshFrame3D):SecondaryMeshFrame3D {
-  return { tick:input.tick,positions:input.positions.map(vector),velocities:input.velocities.map(vector),
-    contacts:{...input.contacts} }
-}
-
-const pairKey=(i:number,j:number)=>Math.min(i,j)+':'+Math.max(i,j)
-
-/** Small, host-authored hair chains and cloth panels. CPU distance constraints with sphere proxies. */
-export class SecondaryMesh3D {
-  private state:SecondaryMeshFrame3D
-  private readonly points:SecondaryMeshOptions3D['points']
-  private readonly edges:{a:number;b:number;length:number}[]
-  private readonly joins=new Set<string>()
-  private readonly hz:number
-  private readonly floor:number
-  private readonly iterations:number
-  private readonly substeps:number
-  private readonly group:number
-  private readonly accepts:number
-  private disposed=false
-
-  constructor(options:SecondaryMeshOptions3D) {
-    this.hz=options.hz??60
-    this.floor=options.floor??0
-    limits(this.hz,this.floor)
-    this.iterations=options.iterations??5
-    this.substeps=options.substeps??2
-    this.group=options.group
-    this.accepts=options.accepts
-    if(!Number.isInteger(this.iterations)||this.iterations<1||this.iterations>32||
-      !Number.isInteger(this.substeps)||this.substeps<1||this.substeps>16||
-      !options.points.length||options.points.length>256||options.edges.length>2048)
-      throw RangeError('Unsupported secondary simulation budget')
-    this.points=options.points.map(p=>{
-      if(!(p.radius>0&&Number.isFinite(p.radius)&&p.inverseMass>=0&&Number.isFinite(p.inverseMass))||!p.layer)
-        throw RangeError('Invalid secondary point')
-      return {...p,position:vector(p.position)}
-    })
-    const check=(a:number,b:number)=>{
-      if(a===b||!Number.isInteger(a)||!Number.isInteger(b)||!this.points[a]||!this.points[b])
-        throw RangeError('Invalid secondary edge')
-    }
-    this.edges=options.edges.map(({a,b,length:rest})=>{
-      check(a,b)
-      const distance=rest??length(sub(this.points[a].position,this.points[b].position))
-      if(!Number.isFinite(distance)||distance<=0)throw RangeError('Invalid rest length')
-      return {a,b,length:distance}
-    })
-    for(const [a,b] of options.joins??[]){check(a,b);this.joins.add(pairKey(a,b))}
-    this.state={tick:0,positions:this.points.map(p=>p.position),velocities:this.points.map(()=>zero),
-      contacts:{proxy:0,self:0,layers:0,joins:0}}
-  }
-
-  get frame(){
-    if(this.disposed)throw Error('Secondary mesh disposed')
-    return copyMesh(this.state)
-  }
-
-  /** Use the same path for baked playback and checkpoint seeking. No forces are added. */
-  restore(frame:SecondaryMeshFrame3D){
-    if(this.disposed)throw Error('Secondary mesh disposed')
-    if(!Number.isSafeInteger(frame.tick)||frame.tick<0||frame.positions.length!==this.points.length||
-       frame.velocities.length!==this.points.length)throw Error('Invalid secondary checkpoint')
-    this.state=copyMesh(frame)
-  }
-
-  step(pins:ReadonlyMap<number,Vec3>,proxies:readonly BoundShape3D[]=[],wind:Vec3=zero){
-    const state=this.frame
-    const {positions:p,velocities:v}=state
-    const acceleration=add(vector(wind),[0,-9.81,0])
-    const dt=1/(this.hz*this.substeps)
-    const contacts={proxy:new Set<string>(),self:new Set<string>(),layers:new Set<string>(),joins:new Set<string>()}
-    const weights=this.points.map(point=>point.inverseMass)
-    const targets=new Map<number,Vec3>()
-    for(const [i,pos] of pins){
-      if(weights[i]!==0)throw Error('Unknown or unpinned vertex '+i)
-      targets.set(i,vector(pos))
-    }
-    function separate(i:number,j:number,distance:number){
-      if(!weights[i]&&!weights[j])return
-      const delta=sub(p[i],p[j]),n=length(delta)
-      const correction=mul(n?mul(delta,1/n):[1,0,0],(distance-n)/(weights[i]+weights[j]))
-      p[i]=add(p[i],mul(correction,weights[i]))
-      p[j]=sub(p[j],mul(correction,weights[j]))
-    }
-    for(let step=0;step<this.substeps;step++){
-      const before=p.slice()
-      for(let i=0;i<p.length;i++){
-        if(!weights[i]){
-          const target=targets.get(i)
-          if(target)p[i]=add(p[i],mul(sub(target,p[i]),1/(this.substeps-step)))
-        }else p[i]=add(p[i],mul(add(mul(v[i],Math.exp(-1.5*dt)),mul(acceleration,dt)),dt))
-      }
-      for(let iter=0;iter<this.iterations;iter++){
-        for(const e of this.edges)separate(e.a,e.b,e.length)
-        for(let i=0;i<p.length;i++){
-          const a=this.points[i]
-          for(let j=i+1;j<p.length;j++){
-            const b=this.points[j],radius=a.radius+b.radius
-            if(length(sub(p[i],p[j]))>=radius)continue
-            const key=pairKey(i,j)
-            contacts[a.layer===b.layer?'self':'layers'].add(key)
-            if(this.joins.has(key))contacts.joins.add(key)
-            else separate(i,j,radius)
-          }
-          for(const body of proxies){
-            if(!(body.group&this.accepts)||!(body.accepts&this.group)||
-              body.role==='hitbox'||body.role==='hurtbox'||body.role==='trigger')continue
-            const push=penetration(p[i],a.radius,body)
-            if(push){
-              contacts.proxy.add(i+':'+body.id)
-              if(weights[i])p[i]=add(p[i],push)
-            }
-          }
-          if(weights[i]&&p[i][1]<this.floor+a.radius)p[i]=[p[i][0],this.floor+a.radius,p[i][2]]
-        }
-      }
-      for(let i=0;i<p.length;i++)v[i]=vector(mul(sub(p[i],before[i]),1/dt))
-    }
-    state.tick++
-    state.contacts={proxy:contacts.proxy.size,self:contacts.self.size,layers:contacts.layers.size,joins:contacts.joins.size}
-    this.state=state
-    return this.frame
-  }
-
-  dispose(){
-    this.disposed=true
-    this.state.positions.length=0
-    this.state.velocities.length=0
-    this.joins.clear()
   }
 }
 

@@ -61,7 +61,7 @@
 
   <div class="layout">
     <aside class="sidebar">
-      <span class="version-pill">v0.12.0 Wiki</span>
+      <span class="version-pill">v0.13.0 Wiki</span>
       <div class="nav-group">
         <div class="nav-label">Beginner</div>
         <ul class="nav-list">
@@ -132,11 +132,13 @@
         separate from <code>State</code> (speed, HP) keeps your data tidy and easy to save later.
       </p>
 
-      <pre><code>import { Game, GameElement } from '@morvillestudios/maverick';
+      <pre><code>import { Game, GameElement, KinematicBody, CollisionSystem } from '@morvillestudios/maverick';
 
 class Player extends GameElement {
+  body = new KinematicBody();
+  collisions = new CollisionSystem();
   onUpdate(_game: Game, timeDelta: number): void {
-    this.Config.pos!.x += this.State.speed * timeDelta;
+    this.body.stepTopDown(this, [], timeDelta, this.State.speed, 0, this.collisions);
   }
 
   onDraw(game: Game): void {
@@ -301,13 +303,13 @@ const touched = frameRegionsOverlap(this.frames.WorldRegions, target.frames.Worl
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.12.0 • MIT License</span>
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.13.0 • MIT License</span>
       <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
     </div>
   </footer>
 
   <script type="module">
-    import { AnimationPlayer, Game, GameElement } from './maverick.esm.js';
+    import { AnimationPlayer, Game, GameElement, KinematicBody, CollisionSystem } from './maverick.esm.js';
 
     // Procedurally generate a 4-frame 32x32 spritesheet (walk1, walk2, atk1, atk2)
     function createSheetDataUrl() {
@@ -347,6 +349,8 @@ const touched = frameRegionsOverlap(this.frames.WorldRegions, target.frames.Worl
     const flipBtn = document.getElementById('btn-flip');
 
     class HeroElement extends GameElement {
+      body = new KinematicBody();
+      collisions = new CollisionSystem();
       constructor(logger, config, state) {
         super(logger, config, state);
         this.anim = new AnimationPlayer();
@@ -360,7 +364,7 @@ const touched = frameRegionsOverlap(this.frames.WorldRegions, target.frames.Worl
 
       onUpdate(game, dt) {
         const dir = this.Config.flipX ? -1 : 1;
-        this.Config.pos.x += this.State.speed * dir * dt;
+        this.body.stepTopDown(this, [], dt, this.State.speed * dir, 0, this.collisions);
         if (this.Config.pos.x > 520) this.Config.pos.x = 40;
         if (this.Config.pos.x < 40) this.Config.pos.x = 520;
         this.anim.update(dt);

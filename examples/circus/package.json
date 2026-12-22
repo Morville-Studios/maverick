@@ -3,6 +3,12 @@
   "version": "0.8.0",
   "private": true,
   "type": "module",
+  "imports": {
+    "#managed-project": {
+      "node": "./src/generated/registerProject.js",
+      "default": "./src/generated/registerProject.ts"
+    }
+  },
   "scripts": {
     "dev": "vite",
     "generate:project": "node tools/project.cjs generate",

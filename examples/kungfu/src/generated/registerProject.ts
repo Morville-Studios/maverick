@@ -53,18 +53,18 @@ export function getManagedSheet(id: string): FrameSheet {
 
 export function getManagedClip(id: string): AnimationClip {
   switch (id) {
-    case "lee-managed-idle": return { id: "lee-managed-idle", frames: clipData0.frames.map(frame => clipData0.sheet + '/' + frame), fps: clipData0.fps, loop: (clipData0 as { loop?: boolean }).loop ?? true };
-    case "lee-managed-attack": return { id: "lee-managed-attack", frames: clipData1.frames.map(frame => clipData1.sheet + '/' + frame), fps: clipData1.fps, loop: (clipData1 as { loop?: boolean }).loop ?? true };
-    case "wang-managed-idle": return { id: "wang-managed-idle", frames: clipData2.frames.map(frame => clipData2.sheet + '/' + frame), fps: clipData2.fps, loop: (clipData2 as { loop?: boolean }).loop ?? true };
-    case "wang-managed-attack": return { id: "wang-managed-attack", frames: clipData3.frames.map(frame => clipData3.sheet + '/' + frame), fps: clipData3.fps, loop: (clipData3 as { loop?: boolean }).loop ?? true };
-    case "tao-managed-idle": return { id: "tao-managed-idle", frames: clipData4.frames.map(frame => clipData4.sheet + '/' + frame), fps: clipData4.fps, loop: (clipData4 as { loop?: boolean }).loop ?? true };
-    case "tao-managed-attack": return { id: "tao-managed-attack", frames: clipData5.frames.map(frame => clipData5.sheet + '/' + frame), fps: clipData5.fps, loop: (clipData5 as { loop?: boolean }).loop ?? true };
-    case "chen-managed-idle": return { id: "chen-managed-idle", frames: clipData6.frames.map(frame => clipData6.sheet + '/' + frame), fps: clipData6.fps, loop: (clipData6 as { loop?: boolean }).loop ?? true };
-    case "chen-managed-attack": return { id: "chen-managed-attack", frames: clipData7.frames.map(frame => clipData7.sheet + '/' + frame), fps: clipData7.fps, loop: (clipData7 as { loop?: boolean }).loop ?? true };
-    case "lang-managed-idle": return { id: "lang-managed-idle", frames: clipData8.frames.map(frame => clipData8.sheet + '/' + frame), fps: clipData8.fps, loop: (clipData8 as { loop?: boolean }).loop ?? true };
-    case "lang-managed-attack": return { id: "lang-managed-attack", frames: clipData9.frames.map(frame => clipData9.sheet + '/' + frame), fps: clipData9.fps, loop: (clipData9 as { loop?: boolean }).loop ?? true };
-    case "mu-managed-idle": return { id: "mu-managed-idle", frames: clipData10.frames.map(frame => clipData10.sheet + '/' + frame), fps: clipData10.fps, loop: (clipData10 as { loop?: boolean }).loop ?? true };
-    case "mu-managed-attack": return { id: "mu-managed-attack", frames: clipData11.frames.map(frame => clipData11.sheet + '/' + frame), fps: clipData11.fps, loop: (clipData11 as { loop?: boolean }).loop ?? true };
+    case "lee-managed-idle": { const data = clipData0 as unknown as { sheet: string; frames: string[]; fps: number; loop?: boolean; directions?: Record<string, string[]>; events?: { id: string; startFrame: number; endFrame: number }[] }; return { id: "lee-managed-idle", frames: data.frames.map(frame => data.sheet + '/' + frame), fps: data.fps, loop: data.loop ?? true, directions: data.directions ? Object.fromEntries(Object.entries(data.directions).map(([direction, frames]) => [direction, frames.map(frame => data.sheet + '/' + frame)])) : undefined, events: data.events }; }
+    case "lee-managed-attack": { const data = clipData1 as unknown as { sheet: string; frames: string[]; fps: number; loop?: boolean; directions?: Record<string, string[]>; events?: { id: string; startFrame: number; endFrame: number }[] }; return { id: "lee-managed-attack", frames: data.frames.map(frame => data.sheet + '/' + frame), fps: data.fps, loop: data.loop ?? true, directions: data.directions ? Object.fromEntries(Object.entries(data.directions).map(([direction, frames]) => [direction, frames.map(frame => data.sheet + '/' + frame)])) : undefined, events: data.events }; }
+    case "wang-managed-idle": { const data = clipData2 as unknown as { sheet: string; frames: string[]; fps: number; loop?: boolean; directions?: Record<string, string[]>; events?: { id: string; startFrame: number; endFrame: number }[] }; return { id: "wang-managed-idle", frames: data.frames.map(frame => data.sheet + '/' + frame), fps: data.fps, loop: data.loop ?? true, directions: data.directions ? Object.fromEntries(Object.entries(data.directions).map(([direction, frames]) => [direction, frames.map(frame => data.sheet + '/' + frame)])) : undefined, events: data.events }; }
+    case "wang-managed-attack": { const data = clipData3 as unknown as { sheet: string; frames: string[]; fps: number; loop?: boolean; directions?: Record<string, string[]>; events?: { id: string; startFrame: number; endFrame: number }[] }; return { id: "wang-managed-attack", frames: data.frames.map(frame => data.sheet + '/' + frame), fps: data.fps, loop: data.loop ?? true, directions: data.directions ? Object.fromEntries(Object.entries(data.directions).map(([direction, frames]) => [direction, frames.map(frame => data.sheet + '/' + frame)])) : undefined, events: data.events }; }
+    case "tao-managed-idle": { const data = clipData4 as unknown as { sheet: string; frames: string[]; fps: number; loop?: boolean; directions?: Record<string, string[]>; events?: { id: string; startFrame: number; endFrame: number }[] }; return { id: "tao-managed-idle", frames: data.frames.map(frame => data.sheet + '/' + frame), fps: data.fps, loop: data.loop ?? true, directions: data.directions ? Object.fromEntries(Object.entries(data.directions).map(([direction, frames]) => [direction, frames.map(frame => data.sheet + '/' + frame)])) : undefined, events: data.events }; }
+    case "tao-managed-attack": { const data = clipData5 as unknown as { sheet: string; frames: string[]; fps: number; loop?: boolean; directions?: Record<string, string[]>; events?: { id: string; startFrame: number; endFrame: number }[] }; return { id: "tao-managed-attack", frames: data.frames.map(frame => data.sheet + '/' + frame), fps: data.fps, loop: data.loop ?? true, directions: data.directions ? Object.fromEntries(Object.entries(data.directions).map(([direction, frames]) => [direction, frames.map(frame => data.sheet + '/' + frame)])) : undefined, events: data.events }; }
+    case "chen-managed-idle": { const data = clipData6 as unknown as { sheet: string; frames: string[]; fps: number; loop?: boolean; directions?: Record<string, string[]>; events?: { id: string; startFrame: number; endFrame: number }[] }; return { id: "chen-managed-idle", frames: data.frames.map(frame => data.sheet + '/' + frame), fps: data.fps, loop: data.loop ?? true, directions: data.directions ? Object.fromEntries(Object.entries(data.directions).map(([direction, frames]) => [direction, frames.map(frame => data.sheet + '/' + frame)])) : undefined, events: data.events }; }
+    case "chen-managed-attack": { const data = clipData7 as unknown as { sheet: string; frames: string[]; fps: number; loop?: boolean; directions?: Record<string, string[]>; events?: { id: string; startFrame: number; endFrame: number }[] }; return { id: "chen-managed-attack", frames: data.frames.map(frame => data.sheet + '/' + frame), fps: data.fps, loop: data.loop ?? true, directions: data.directions ? Object.fromEntries(Object.entries(data.directions).map(([direction, frames]) => [direction, frames.map(frame => data.sheet + '/' + frame)])) : undefined, events: data.events }; }
+    case "lang-managed-idle": { const data = clipData8 as unknown as { sheet: string; frames: string[]; fps: number; loop?: boolean; directions?: Record<string, string[]>; events?: { id: string; startFrame: number; endFrame: number }[] }; return { id: "lang-managed-idle", frames: data.frames.map(frame => data.sheet + '/' + frame), fps: data.fps, loop: data.loop ?? true, directions: data.directions ? Object.fromEntries(Object.entries(data.directions).map(([direction, frames]) => [direction, frames.map(frame => data.sheet + '/' + frame)])) : undefined, events: data.events }; }
+    case "lang-managed-attack": { const data = clipData9 as unknown as { sheet: string; frames: string[]; fps: number; loop?: boolean; directions?: Record<string, string[]>; events?: { id: string; startFrame: number; endFrame: number }[] }; return { id: "lang-managed-attack", frames: data.frames.map(frame => data.sheet + '/' + frame), fps: data.fps, loop: data.loop ?? true, directions: data.directions ? Object.fromEntries(Object.entries(data.directions).map(([direction, frames]) => [direction, frames.map(frame => data.sheet + '/' + frame)])) : undefined, events: data.events }; }
+    case "mu-managed-idle": { const data = clipData10 as unknown as { sheet: string; frames: string[]; fps: number; loop?: boolean; directions?: Record<string, string[]>; events?: { id: string; startFrame: number; endFrame: number }[] }; return { id: "mu-managed-idle", frames: data.frames.map(frame => data.sheet + '/' + frame), fps: data.fps, loop: data.loop ?? true, directions: data.directions ? Object.fromEntries(Object.entries(data.directions).map(([direction, frames]) => [direction, frames.map(frame => data.sheet + '/' + frame)])) : undefined, events: data.events }; }
+    case "mu-managed-attack": { const data = clipData11 as unknown as { sheet: string; frames: string[]; fps: number; loop?: boolean; directions?: Record<string, string[]>; events?: { id: string; startFrame: number; endFrame: number }[] }; return { id: "mu-managed-attack", frames: data.frames.map(frame => data.sheet + '/' + frame), fps: data.fps, loop: data.loop ?? true, directions: data.directions ? Object.fromEntries(Object.entries(data.directions).map(([direction, frames]) => [direction, frames.map(frame => data.sheet + '/' + frame)])) : undefined, events: data.events }; }
     default: throw new Error(`Unknown managed clip: ${id}`);
   }
 }
@@ -79,11 +79,54 @@ export function getManagedUILayout(id: string): ManagedUILayoutData {
 
 const ownedSounds = new WeakMap<Game, Map<string, object>>();
 
-export function getManagedSound(id: string): { id: string; role: 'sfx' | 'music'; volume: number; loop: boolean } {
+export type ManagedSoundCue = { id: string; role: 'sfx' | 'music'; volume: number; loop: boolean; bus?: string; crossfadeSeconds?: number; spatial?: { source: { x: number; y: number }; maxDistance: number; panRange?: number } };
+
+export function getManagedSound(id: string): ManagedSoundCue {
   switch (id) {
-    case "managed-attack": return soundData0 as { id: string; role: 'sfx' | 'music'; volume: number; loop: boolean };
+    case "managed-attack": return soundData0 as ManagedSoundCue;
     default: throw new Error(`Unknown managed sound: ${id}`);
   }
+}
+
+export function getLoadingPlan(game: Game) {
+  return {
+    settings: {},
+    logo: undefined,
+    shared: ["spritesheet:lee","spritesheet:wang","spritesheet:tao","spritesheet:chen","spritesheet:lang","spritesheet:mu","spritesheet:bonus-objects","spritesheet:title","spritesheet:arena1","spritesheet:arena2","spritesheet:bonus","sound:bgm-fight","sound:bgm-title","sound:sfx-attack","sound:sfx-bonus","sound:sfx-bonus-hit","sound:sfx-hit","sound:sfx-hurt","sound:sfx-jump","sound:sfx-ko","sound:sfx-pause","sound:sfx-win","spritesheet:title-managed","spritesheet:lee-managed","sound:managed-attack","spritesheet:wang-managed","spritesheet:tao-managed","spritesheet:chen-managed","spritesheet:lang-managed","spritesheet:mu-managed"] as string[],
+    scenes: {} as Record<string, {required?:string[];optional?:string[]}>,
+    media: new Map<string, {url:string; font?:()=>Promise<void>; frames?:()=>void}>([
+      ["spritesheet:lee", { url:new URL("../content/spritesheets/lee.png", import.meta.url).href }],
+      ["spritesheet:wang", { url:new URL("../content/spritesheets/wang.png", import.meta.url).href }],
+      ["spritesheet:tao", { url:new URL("../content/spritesheets/tao.png", import.meta.url).href }],
+      ["spritesheet:chen", { url:new URL("../content/spritesheets/chen.png", import.meta.url).href }],
+      ["spritesheet:lang", { url:new URL("../content/spritesheets/lang.png", import.meta.url).href }],
+      ["spritesheet:mu", { url:new URL("../content/spritesheets/mu.png", import.meta.url).href }],
+      ["spritesheet:bonus-objects", { url:new URL("../content/spritesheets/bonus_objects.png", import.meta.url).href }],
+      ["spritesheet:title", { url:new URL("../content/spritesheets/title.png", import.meta.url).href }],
+      ["spritesheet:arena1", { url:new URL("../content/spritesheets/arena1.png", import.meta.url).href }],
+      ["spritesheet:arena2", { url:new URL("../content/spritesheets/arena2.png", import.meta.url).href }],
+      ["spritesheet:bonus", { url:new URL("../content/spritesheets/bonus.png", import.meta.url).href }],
+      ["sound:bgm-fight", { url:new URL("../content/audio/bgm-fight.wav", import.meta.url).href }],
+      ["sound:bgm-title", { url:new URL("../content/audio/bgm-title.wav", import.meta.url).href }],
+      ["sound:sfx-attack", { url:new URL("../content/audio/sfx-attack.wav", import.meta.url).href }],
+      ["sound:sfx-bonus", { url:new URL("../content/audio/sfx-bonus.wav", import.meta.url).href }],
+      ["sound:sfx-bonus-hit", { url:new URL("../content/audio/sfx-bonus-hit.wav", import.meta.url).href }],
+      ["sound:sfx-hit", { url:new URL("../content/audio/sfx-hit.wav", import.meta.url).href }],
+      ["sound:sfx-hurt", { url:new URL("../content/audio/sfx-hurt.wav", import.meta.url).href }],
+      ["sound:sfx-jump", { url:new URL("../content/audio/sfx-jump.wav", import.meta.url).href }],
+      ["sound:sfx-ko", { url:new URL("../content/audio/sfx-ko.wav", import.meta.url).href }],
+      ["sound:sfx-pause", { url:new URL("../content/audio/sfx-pause.wav", import.meta.url).href }],
+      ["sound:sfx-win", { url:new URL("../content/audio/sfx-win.wav", import.meta.url).href }],
+      ["spritesheet:title-managed", { url:new URL("../content/spritesheets/title-managed.png", import.meta.url).href, frames: () => { const sheet = getManagedSheet("title-managed"); for (const frame of sheet.frames) { const name = "title-managed" + "/" + frame.id; if (!game.Sprites.hasSprite(name)) game.Sprites.addSprite(name, "title-managed", { source:"title-managed", spriteCoordinates:frame.rect, renderOffset:{x:-frame.pivot.x*sheet.renderScale,y:-frame.pivot.y*sheet.renderScale}, scale:sheet.renderScale }); } } }],
+      ["spritesheet:lee-managed", { url:new URL("../content/spritesheets/lee-managed.png", import.meta.url).href, frames: () => { const sheet = getManagedSheet("lee-managed"); for (const frame of sheet.frames) { const name = "lee-managed" + "/" + frame.id; if (!game.Sprites.hasSprite(name)) game.Sprites.addSprite(name, "lee-managed", { source:"lee-managed", spriteCoordinates:frame.rect, renderOffset:{x:-frame.pivot.x*sheet.renderScale,y:-frame.pivot.y*sheet.renderScale}, scale:sheet.renderScale }); } } }],
+      ["sound:managed-attack", { url:soundUrl0 }],
+      ["spritesheet:wang-managed", { url:new URL("../content/spritesheets/wang-managed.png", import.meta.url).href, frames: () => { const sheet = getManagedSheet("wang-managed"); for (const frame of sheet.frames) { const name = "wang-managed" + "/" + frame.id; if (!game.Sprites.hasSprite(name)) game.Sprites.addSprite(name, "wang-managed", { source:"wang-managed", spriteCoordinates:frame.rect, renderOffset:{x:-frame.pivot.x*sheet.renderScale,y:-frame.pivot.y*sheet.renderScale}, scale:sheet.renderScale }); } } }],
+      ["spritesheet:tao-managed", { url:new URL("../content/spritesheets/tao-managed.png", import.meta.url).href, frames: () => { const sheet = getManagedSheet("tao-managed"); for (const frame of sheet.frames) { const name = "tao-managed" + "/" + frame.id; if (!game.Sprites.hasSprite(name)) game.Sprites.addSprite(name, "tao-managed", { source:"tao-managed", spriteCoordinates:frame.rect, renderOffset:{x:-frame.pivot.x*sheet.renderScale,y:-frame.pivot.y*sheet.renderScale}, scale:sheet.renderScale }); } } }],
+      ["spritesheet:chen-managed", { url:new URL("../content/spritesheets/chen-managed.png", import.meta.url).href, frames: () => { const sheet = getManagedSheet("chen-managed"); for (const frame of sheet.frames) { const name = "chen-managed" + "/" + frame.id; if (!game.Sprites.hasSprite(name)) game.Sprites.addSprite(name, "chen-managed", { source:"chen-managed", spriteCoordinates:frame.rect, renderOffset:{x:-frame.pivot.x*sheet.renderScale,y:-frame.pivot.y*sheet.renderScale}, scale:sheet.renderScale }); } } }],
+      ["spritesheet:lang-managed", { url:new URL("../content/spritesheets/lang-managed.png", import.meta.url).href, frames: () => { const sheet = getManagedSheet("lang-managed"); for (const frame of sheet.frames) { const name = "lang-managed" + "/" + frame.id; if (!game.Sprites.hasSprite(name)) game.Sprites.addSprite(name, "lang-managed", { source:"lang-managed", spriteCoordinates:frame.rect, renderOffset:{x:-frame.pivot.x*sheet.renderScale,y:-frame.pivot.y*sheet.renderScale}, scale:sheet.renderScale }); } } }],
+      ["spritesheet:mu-managed", { url:new URL("../content/spritesheets/mu-managed.png", import.meta.url).href, frames: () => { const sheet = getManagedSheet("mu-managed"); for (const frame of sheet.frames) { const name = "mu-managed" + "/" + frame.id; if (!game.Sprites.hasSprite(name)) game.Sprites.addSprite(name, "mu-managed", { source:"mu-managed", spriteCoordinates:frame.rect, renderOffset:{x:-frame.pivot.x*sheet.renderScale,y:-frame.pivot.y*sheet.renderScale}, scale:sheet.renderScale }); } } }],
+    ])
+  };
 }
 
 export function registerProject(game: Game): void {
@@ -163,10 +206,13 @@ export function registerProject(game: Game): void {
   const addedSounds: string[] = [];
   const added: Scene[] = [];
   try {
+    if (!(game as {managedLaunch?: boolean}).managedLaunch) {
     if (!game.Sounds.getSourceRegistration("managed-attack")) {
       game.Sounds.addSource("managed-attack", soundUrl0);
       addedSounds.push("managed-attack");
     }
+    }
+    if (!(game as {managedLaunch?: boolean}).managedLaunch) {
     if (!game.Sprites.hasSource("title-managed")) {
       game.Sprites.addSource("title-managed", new URL("../content/spritesheets/title-managed.png", import.meta.url).href);
       addedSources.push("title-managed");
@@ -243,6 +289,7 @@ export function registerProject(game: Game): void {
         game.Sprites.addSprite(id, "mu-managed", { source: "mu-managed", spriteCoordinates: frame.rect, renderOffset: { x: -frame.pivot.x * sheetData6.renderScale, y: -frame.pivot.y * sheetData6.renderScale }, scale: sheetData6.renderScale });
         addedSprites.push(id);
       }
+    }
     }
     for (const scene of toAdd) {
       game.Scenes.add(scene);

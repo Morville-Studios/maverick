@@ -35,7 +35,7 @@ import clipData5 from "../content/animations/horse-managed-cycle.json";
 import clipData6 from "../content/animations/monkey-managed-cycle.json";
 import clipData7 from "../content/animations/trapeze-managed-cycle.json";
 import soundData0 from "../content/audio/managed-stage-clear.sound.json";
-const soundUrl0 = new URL("../content/audio/managed-stage-clear.wav", import.meta.url).href;
+import soundUrl0 from "../content/audio/managed-stage-clear.wav?url";
 import uiData0 from "../content/ui/managed-stage-select.ui.json";
 import uiData1 from "../content/ui/managed-title.ui.json";
 import uiData2 from "../content/ui/managed-results.ui.json";
@@ -62,14 +62,14 @@ export function getManagedSheet(id: string): FrameSheet {
 
 export function getManagedClip(id: string): AnimationClip {
   switch (id) {
-    case "performer-managed-idle": return { id: "performer-managed-idle", frames: clipData0.frames.map(frame => clipData0.sheet + '/' + frame), fps: clipData0.fps, loop: (clipData0 as { loop?: boolean }).loop ?? true };
-    case "performer-managed-attack": return { id: "performer-managed-attack", frames: clipData1.frames.map(frame => clipData1.sheet + '/' + frame), fps: clipData1.fps, loop: (clipData1 as { loop?: boolean }).loop ?? true };
-    case "crowd-managed-cycle": return { id: "crowd-managed-cycle", frames: clipData2.frames.map(frame => clipData2.sheet + '/' + frame), fps: clipData2.fps, loop: (clipData2 as { loop?: boolean }).loop ?? true };
-    case "walker-managed-cycle": return { id: "walker-managed-cycle", frames: clipData3.frames.map(frame => clipData3.sheet + '/' + frame), fps: clipData3.fps, loop: (clipData3 as { loop?: boolean }).loop ?? true };
-    case "ball-managed-cycle": return { id: "ball-managed-cycle", frames: clipData4.frames.map(frame => clipData4.sheet + '/' + frame), fps: clipData4.fps, loop: (clipData4 as { loop?: boolean }).loop ?? true };
-    case "horse-managed-cycle": return { id: "horse-managed-cycle", frames: clipData5.frames.map(frame => clipData5.sheet + '/' + frame), fps: clipData5.fps, loop: (clipData5 as { loop?: boolean }).loop ?? true };
-    case "monkey-managed-cycle": return { id: "monkey-managed-cycle", frames: clipData6.frames.map(frame => clipData6.sheet + '/' + frame), fps: clipData6.fps, loop: (clipData6 as { loop?: boolean }).loop ?? true };
-    case "trapeze-managed-cycle": return { id: "trapeze-managed-cycle", frames: clipData7.frames.map(frame => clipData7.sheet + '/' + frame), fps: clipData7.fps, loop: (clipData7 as { loop?: boolean }).loop ?? true };
+    case "performer-managed-idle": { const data = clipData0 as unknown as { sheet: string; frames: string[]; fps: number; loop?: boolean; directions?: Record<string, string[]>; events?: { id: string; startFrame: number; endFrame: number }[] }; return { id: "performer-managed-idle", frames: data.frames.map(frame => data.sheet + '/' + frame), fps: data.fps, loop: data.loop ?? true, directions: data.directions ? Object.fromEntries(Object.entries(data.directions).map(([direction, frames]) => [direction, frames.map(frame => data.sheet + '/' + frame)])) : undefined, events: data.events }; }
+    case "performer-managed-attack": { const data = clipData1 as unknown as { sheet: string; frames: string[]; fps: number; loop?: boolean; directions?: Record<string, string[]>; events?: { id: string; startFrame: number; endFrame: number }[] }; return { id: "performer-managed-attack", frames: data.frames.map(frame => data.sheet + '/' + frame), fps: data.fps, loop: data.loop ?? true, directions: data.directions ? Object.fromEntries(Object.entries(data.directions).map(([direction, frames]) => [direction, frames.map(frame => data.sheet + '/' + frame)])) : undefined, events: data.events }; }
+    case "crowd-managed-cycle": { const data = clipData2 as unknown as { sheet: string; frames: string[]; fps: number; loop?: boolean; directions?: Record<string, string[]>; events?: { id: string; startFrame: number; endFrame: number }[] }; return { id: "crowd-managed-cycle", frames: data.frames.map(frame => data.sheet + '/' + frame), fps: data.fps, loop: data.loop ?? true, directions: data.directions ? Object.fromEntries(Object.entries(data.directions).map(([direction, frames]) => [direction, frames.map(frame => data.sheet + '/' + frame)])) : undefined, events: data.events }; }
+    case "walker-managed-cycle": { const data = clipData3 as unknown as { sheet: string; frames: string[]; fps: number; loop?: boolean; directions?: Record<string, string[]>; events?: { id: string; startFrame: number; endFrame: number }[] }; return { id: "walker-managed-cycle", frames: data.frames.map(frame => data.sheet + '/' + frame), fps: data.fps, loop: data.loop ?? true, directions: data.directions ? Object.fromEntries(Object.entries(data.directions).map(([direction, frames]) => [direction, frames.map(frame => data.sheet + '/' + frame)])) : undefined, events: data.events }; }
+    case "ball-managed-cycle": { const data = clipData4 as unknown as { sheet: string; frames: string[]; fps: number; loop?: boolean; directions?: Record<string, string[]>; events?: { id: string; startFrame: number; endFrame: number }[] }; return { id: "ball-managed-cycle", frames: data.frames.map(frame => data.sheet + '/' + frame), fps: data.fps, loop: data.loop ?? true, directions: data.directions ? Object.fromEntries(Object.entries(data.directions).map(([direction, frames]) => [direction, frames.map(frame => data.sheet + '/' + frame)])) : undefined, events: data.events }; }
+    case "horse-managed-cycle": { const data = clipData5 as unknown as { sheet: string; frames: string[]; fps: number; loop?: boolean; directions?: Record<string, string[]>; events?: { id: string; startFrame: number; endFrame: number }[] }; return { id: "horse-managed-cycle", frames: data.frames.map(frame => data.sheet + '/' + frame), fps: data.fps, loop: data.loop ?? true, directions: data.directions ? Object.fromEntries(Object.entries(data.directions).map(([direction, frames]) => [direction, frames.map(frame => data.sheet + '/' + frame)])) : undefined, events: data.events }; }
+    case "monkey-managed-cycle": { const data = clipData6 as unknown as { sheet: string; frames: string[]; fps: number; loop?: boolean; directions?: Record<string, string[]>; events?: { id: string; startFrame: number; endFrame: number }[] }; return { id: "monkey-managed-cycle", frames: data.frames.map(frame => data.sheet + '/' + frame), fps: data.fps, loop: data.loop ?? true, directions: data.directions ? Object.fromEntries(Object.entries(data.directions).map(([direction, frames]) => [direction, frames.map(frame => data.sheet + '/' + frame)])) : undefined, events: data.events }; }
+    case "trapeze-managed-cycle": { const data = clipData7 as unknown as { sheet: string; frames: string[]; fps: number; loop?: boolean; directions?: Record<string, string[]>; events?: { id: string; startFrame: number; endFrame: number }[] }; return { id: "trapeze-managed-cycle", frames: data.frames.map(frame => data.sheet + '/' + frame), fps: data.fps, loop: data.loop ?? true, directions: data.directions ? Object.fromEntries(Object.entries(data.directions).map(([direction, frames]) => [direction, frames.map(frame => data.sheet + '/' + frame)])) : undefined, events: data.events }; }
     default: throw new Error(`Unknown managed clip: ${id}`);
   }
 }
@@ -85,11 +85,59 @@ export function getManagedUILayout(id: string): ManagedUILayoutData {
 
 const ownedSounds = new WeakMap<Game, Map<string, object>>();
 
-export function getManagedSound(id: string): { id: string; role: 'sfx' | 'music'; volume: number; loop: boolean } {
+export type ManagedSoundCue = { id: string; role: 'sfx' | 'music'; volume: number; loop: boolean; bus?: string; crossfadeSeconds?: number; spatial?: { source: { x: number; y: number }; maxDistance: number; panRange?: number } };
+
+export function getManagedSound(id: string): ManagedSoundCue {
   switch (id) {
-    case "managed-stage-clear": return soundData0 as { id: string; role: 'sfx' | 'music'; volume: number; loop: boolean };
+    case "managed-stage-clear": return soundData0 as ManagedSoundCue;
     default: throw new Error(`Unknown managed sound: ${id}`);
   }
+}
+
+export function getLoadingPlan(game: Game) {
+  return {
+    settings: {},
+    logo: undefined,
+    shared: ["spritesheet:bag","spritesheet:ball","spritesheet:crowd","spritesheet:hoop","spritesheet:hoop-small","spritesheet:horse","spritesheet:horse-only","spritesheet:lion-only","spritesheet:logo","spritesheet:monkey","spritesheet:monkey-pink","spritesheet:obstacles","spritesheet:pedestal","spritesheet:performer","spritesheet:spring","spritesheet:trapeze","spritesheet:walker","spritesheet:wave","sound:bgm","sound:bgm-stage2","sound:bgm-stage5","sound:clear","sound:gameover","sound:hurt","sound:jump","sound:score","spritesheet:logo-managed","spritesheet:performer-managed","sound:managed-stage-clear","spritesheet:crowd-managed","spritesheet:walker-managed","spritesheet:ball-managed","spritesheet:horse-managed","spritesheet:monkey-managed","spritesheet:trapeze-managed"] as string[],
+    scenes: {} as Record<string, {required?:string[];optional?:string[]}>,
+    media: new Map<string, {url:string; font?:()=>Promise<void>; frames?:()=>void}>([
+      ["spritesheet:bag", { url:new URL("../content/spritesheets/bag.png", import.meta.url).href }],
+      ["spritesheet:ball", { url:new URL("../content/spritesheets/ball.png", import.meta.url).href }],
+      ["spritesheet:crowd", { url:new URL("../content/spritesheets/crowd.png", import.meta.url).href }],
+      ["spritesheet:hoop", { url:new URL("../content/spritesheets/hoop.png", import.meta.url).href }],
+      ["spritesheet:hoop-small", { url:new URL("../content/spritesheets/hoop_small.png", import.meta.url).href }],
+      ["spritesheet:horse", { url:new URL("../content/spritesheets/horse.png", import.meta.url).href }],
+      ["spritesheet:horse-only", { url:new URL("../content/spritesheets/horse_only.png", import.meta.url).href }],
+      ["spritesheet:lion-only", { url:new URL("../content/spritesheets/lion_only.png", import.meta.url).href }],
+      ["spritesheet:logo", { url:new URL("../content/spritesheets/logo.png", import.meta.url).href }],
+      ["spritesheet:monkey", { url:new URL("../content/spritesheets/monkey.png", import.meta.url).href }],
+      ["spritesheet:monkey-pink", { url:new URL("../content/spritesheets/monkey_pink.png", import.meta.url).href }],
+      ["spritesheet:obstacles", { url:new URL("../content/spritesheets/obstacles.png", import.meta.url).href }],
+      ["spritesheet:pedestal", { url:new URL("../content/spritesheets/pedestal.png", import.meta.url).href }],
+      ["spritesheet:performer", { url:new URL("../content/spritesheets/performer.png", import.meta.url).href }],
+      ["spritesheet:spring", { url:new URL("../content/spritesheets/spring.png", import.meta.url).href }],
+      ["spritesheet:trapeze", { url:new URL("../content/spritesheets/trapeze.png", import.meta.url).href }],
+      ["spritesheet:walker", { url:new URL("../content/spritesheets/walker.png", import.meta.url).href }],
+      ["spritesheet:wave", { url:new URL("../content/spritesheets/wave.png", import.meta.url).href }],
+      ["sound:bgm", { url:new URL("../content/audio/bgm.wav", import.meta.url).href }],
+      ["sound:bgm-stage2", { url:new URL("../content/audio/bgm_stage2.wav", import.meta.url).href }],
+      ["sound:bgm-stage5", { url:new URL("../content/audio/bgm_stage5.wav", import.meta.url).href }],
+      ["sound:clear", { url:new URL("../content/audio/clear.wav", import.meta.url).href }],
+      ["sound:gameover", { url:new URL("../content/audio/gameover.wav", import.meta.url).href }],
+      ["sound:hurt", { url:new URL("../content/audio/hurt.wav", import.meta.url).href }],
+      ["sound:jump", { url:new URL("../content/audio/jump.wav", import.meta.url).href }],
+      ["sound:score", { url:new URL("../content/audio/score.wav", import.meta.url).href }],
+      ["spritesheet:logo-managed", { url:new URL("../content/spritesheets/logo-managed.png", import.meta.url).href, frames: () => { const sheet = getManagedSheet("logo-managed"); for (const frame of sheet.frames) { const name = "logo-managed" + "/" + frame.id; if (!game.Sprites.hasSprite(name)) game.Sprites.addSprite(name, "logo-managed", { source:"logo-managed", spriteCoordinates:frame.rect, renderOffset:{x:-frame.pivot.x*sheet.renderScale,y:-frame.pivot.y*sheet.renderScale}, scale:sheet.renderScale }); } } }],
+      ["spritesheet:performer-managed", { url:new URL("../content/spritesheets/performer-managed.png", import.meta.url).href, frames: () => { const sheet = getManagedSheet("performer-managed"); for (const frame of sheet.frames) { const name = "performer-managed" + "/" + frame.id; if (!game.Sprites.hasSprite(name)) game.Sprites.addSprite(name, "performer-managed", { source:"performer-managed", spriteCoordinates:frame.rect, renderOffset:{x:-frame.pivot.x*sheet.renderScale,y:-frame.pivot.y*sheet.renderScale}, scale:sheet.renderScale }); } } }],
+      ["sound:managed-stage-clear", { url:soundUrl0 }],
+      ["spritesheet:crowd-managed", { url:new URL("../content/spritesheets/crowd-managed.png", import.meta.url).href, frames: () => { const sheet = getManagedSheet("crowd-managed"); for (const frame of sheet.frames) { const name = "crowd-managed" + "/" + frame.id; if (!game.Sprites.hasSprite(name)) game.Sprites.addSprite(name, "crowd-managed", { source:"crowd-managed", spriteCoordinates:frame.rect, renderOffset:{x:-frame.pivot.x*sheet.renderScale,y:-frame.pivot.y*sheet.renderScale}, scale:sheet.renderScale }); } } }],
+      ["spritesheet:walker-managed", { url:new URL("../content/spritesheets/walker-managed.png", import.meta.url).href, frames: () => { const sheet = getManagedSheet("walker-managed"); for (const frame of sheet.frames) { const name = "walker-managed" + "/" + frame.id; if (!game.Sprites.hasSprite(name)) game.Sprites.addSprite(name, "walker-managed", { source:"walker-managed", spriteCoordinates:frame.rect, renderOffset:{x:-frame.pivot.x*sheet.renderScale,y:-frame.pivot.y*sheet.renderScale}, scale:sheet.renderScale }); } } }],
+      ["spritesheet:ball-managed", { url:new URL("../content/spritesheets/ball-managed.png", import.meta.url).href, frames: () => { const sheet = getManagedSheet("ball-managed"); for (const frame of sheet.frames) { const name = "ball-managed" + "/" + frame.id; if (!game.Sprites.hasSprite(name)) game.Sprites.addSprite(name, "ball-managed", { source:"ball-managed", spriteCoordinates:frame.rect, renderOffset:{x:-frame.pivot.x*sheet.renderScale,y:-frame.pivot.y*sheet.renderScale}, scale:sheet.renderScale }); } } }],
+      ["spritesheet:horse-managed", { url:new URL("../content/spritesheets/horse-managed.png", import.meta.url).href, frames: () => { const sheet = getManagedSheet("horse-managed"); for (const frame of sheet.frames) { const name = "horse-managed" + "/" + frame.id; if (!game.Sprites.hasSprite(name)) game.Sprites.addSprite(name, "horse-managed", { source:"horse-managed", spriteCoordinates:frame.rect, renderOffset:{x:-frame.pivot.x*sheet.renderScale,y:-frame.pivot.y*sheet.renderScale}, scale:sheet.renderScale }); } } }],
+      ["spritesheet:monkey-managed", { url:new URL("../content/spritesheets/monkey-managed.png", import.meta.url).href, frames: () => { const sheet = getManagedSheet("monkey-managed"); for (const frame of sheet.frames) { const name = "monkey-managed" + "/" + frame.id; if (!game.Sprites.hasSprite(name)) game.Sprites.addSprite(name, "monkey-managed", { source:"monkey-managed", spriteCoordinates:frame.rect, renderOffset:{x:-frame.pivot.x*sheet.renderScale,y:-frame.pivot.y*sheet.renderScale}, scale:sheet.renderScale }); } } }],
+      ["spritesheet:trapeze-managed", { url:new URL("../content/spritesheets/trapeze-managed.png", import.meta.url).href, frames: () => { const sheet = getManagedSheet("trapeze-managed"); for (const frame of sheet.frames) { const name = "trapeze-managed" + "/" + frame.id; if (!game.Sprites.hasSprite(name)) game.Sprites.addSprite(name, "trapeze-managed", { source:"trapeze-managed", spriteCoordinates:frame.rect, renderOffset:{x:-frame.pivot.x*sheet.renderScale,y:-frame.pivot.y*sheet.renderScale}, scale:sheet.renderScale }); } } }],
+    ])
+  };
 }
 
 export function registerProject(game: Game): void {
@@ -214,10 +262,13 @@ export function registerProject(game: Game): void {
   const addedSounds: string[] = [];
   const added: Scene[] = [];
   try {
+    if (!(game as {managedLaunch?: boolean}).managedLaunch) {
     if (!game.Sounds.getSourceRegistration("managed-stage-clear")) {
       game.Sounds.addSource("managed-stage-clear", soundUrl0);
       addedSounds.push("managed-stage-clear");
     }
+    }
+    if (!(game as {managedLaunch?: boolean}).managedLaunch) {
     if (!game.Sprites.hasSource("logo-managed")) {
       game.Sprites.addSource("logo-managed", new URL("../content/spritesheets/logo-managed.png", import.meta.url).href);
       addedSources.push("logo-managed");
@@ -305,6 +356,7 @@ export function registerProject(game: Game): void {
         game.Sprites.addSprite(id, "trapeze-managed", { source: "trapeze-managed", spriteCoordinates: frame.rect, renderOffset: { x: -frame.pivot.x * sheetData7.renderScale, y: -frame.pivot.y * sheetData7.renderScale }, scale: sheetData7.renderScale });
         addedSprites.push(id);
       }
+    }
     }
     for (const scene of toAdd) {
       game.Scenes.add(scene);

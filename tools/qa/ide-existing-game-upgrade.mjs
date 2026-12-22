@@ -1,3 +1,4 @@
+import installProjectTools from '../../packages/create-maverick/lib/install-project-tools.cjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -20,7 +21,7 @@ if (pilot === 'circus') {
   fs.copyFileSync(path.join(source, 'maverick.esm.d.ts'), path.join(root, 'maverick.esm.d.ts'));
 }
 fs.mkdirSync(path.join(root, 'tools'), { recursive: true });
-fs.copyFileSync(path.join(repo, 'packages/create-maverick/lib/project.cjs'), path.join(root, 'tools/project.cjs'));
+installProjectTools(root);
 const index = JSON.parse(fs.readFileSync(path.join(root, 'maverick.project.json'), 'utf8'));
 assert.equal(index.schemaVersion, 1);
 fs.writeFileSync(path.join(root, 'src/generated/registerProject.ts'), renderGenerated(index));

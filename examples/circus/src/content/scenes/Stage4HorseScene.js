@@ -1,3 +1,4 @@
+import { boundsOverlap2D } from '../../../maverick.esm.js';
 import { GOAL_X } from '../systems/constants.js';
 import { BaseStageScene } from '../systems/BaseStageScene.js';
 import stageLayout from './stage4.scene.json' with { type: 'json' };
@@ -57,7 +58,7 @@ export class Stage4HorseScene extends BaseStageScene {
 
   onHurtUpdate(dt) {
     if (!this.ridingHorse) {
-      this.horse.x += this.horse.vx * dt;
+      this.moveProp(this.horse, this.horse.vx, dt);
     }
   }
 
@@ -72,14 +73,19 @@ export class Stage4HorseScene extends BaseStageScene {
   }
 
   onClearUpdate(dt) {
-    this.horse.x += this.horse.vx * dt;
+    this.moveProp(this.horse, this.horse.vx, dt);
   }
 
-  handleRunUpdate(dt, p) {
+  advanceHorse(dt) {
     const { left, right } = this.movement();
     if (right) this.horse.vx = Math.min(185, this.horse.vx + 110 * dt);
     else if (left) this.horse.vx = Math.max(60, this.horse.vx - 130 * dt);
-    this.horse.x = Math.min(GOAL_X + 120, this.horse.x + this.horse.vx * dt);
+    this.moveProp(this.horse, this.horse.vx, dt);
+    this.horse.x = Math.min(GOAL_X + 120, this.horse.x);
+  }
+
+  handleRunUpdate(dt, p) {
+    this.advanceHorse(dt);
     p.x = this.horse.x + 4;
     p.y = this.horse.y;
 
@@ -94,14 +100,11 @@ export class Stage4HorseScene extends BaseStageScene {
   }
 
   handleJumpUpdate(dt, p) {
-    const { left, right } = this.movement();
-    if (right) this.horse.vx = Math.min(185, this.horse.vx + 110 * dt);
-    else if (left) this.horse.vx = Math.max(60, this.horse.vx - 130 * dt);
-    this.horse.x = Math.min(GOAL_X + 120, this.horse.x + this.horse.vx * dt);
+    this.advanceHorse(dt);
     p.vx = this.horse.vx;
     this.advanceJump(dt, p);
 
-    if (p.vy >= 0 && p.x + 22 > GOAL_X && p.x + 4 < GOAL_X + 32 && p.y + 32 >= this.groundY - 26 && p.y + 32 <= this.groundY - 12) {
+    if (this.reachedGoal(p, 32)) {
       p.vy = 0;
       p.onFloor = true;
       this.fsm.setState('clear');
@@ -151,10 +154,10 @@ export class Stage4HorseScene extends BaseStageScene {
       const cx2 = this.horse.x + 24;
       const cy1 = this.horse.y - 16;
       const cy2 = this.horse.y + 8;
-      if (cx2 > o.x + 2 && cx1 < o.x + sw - 2 && cy1 < o.y + 12 && cy2 > o.y - 4) {
+      if (boundsOverlap2D(cx1, cy1, cx2, cy2, o.x + 2, o.y - 4, o.x + sw - 2, o.y + 12, 'strict')) {
         this.fsm.setState('hurt');
       }
-    } else if (px2 > o.x + 3 && px1 < o.x + sw - 3 && py1 < o.y + 11 && py2 > o.y + 8) {
+    } else if (boundsOverlap2D(px1, py1, px2, py2, o.x + 3, o.y + 8, o.x + sw - 3, o.y + 11, 'strict')) {
       this.fsm.setState('hurt');
     }
   }

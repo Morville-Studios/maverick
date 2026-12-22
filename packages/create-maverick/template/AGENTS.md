@@ -1,5 +1,7 @@
 # Maverick project instructions
 
+Avatarium creates models and animations and tests each motion on its model. Maverick interprets those assets, renders scenes and runs game physics. Cinemo directs cutscenes and exports finished videos. Follow the ownership and review rules in the installed AI guide.
+
 ## First step for every task
 
 Check what Maverick already provides before planning or writing code, even when the request never mentions the engine. Read the installed [AI guide](node_modules/@morvillestudios/maverick/docs/AI-GUIDE.md), check the installed version, public exports and type declarations, and inspect how this project already uses them. For each requirement, identify the Maverick API to reuse and the game-specific decisions that remain.

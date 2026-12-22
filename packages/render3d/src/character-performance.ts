@@ -5,7 +5,8 @@ import { layerPose3D } from './pose.js'
  * Key weights are absolute and unitless. Joint deltas are XYZ radians. */
 export interface FacialChannel3D {
   name: string
-  keys: readonly {frame:number; weight:number}[]
+  /** Use one time unit throughout a track. Easing belongs to the outgoing segment. */
+  keys: readonly (({frame:number}|{seconds:number}) & {weight:number; ease?:'linear'|'smooth'|'hold'})[]
   morphs?: Readonly<Record<string,number>>
   joints?: Readonly<Record<string,Vec3>>
 }
@@ -16,14 +17,27 @@ function vector(v:Vec3) {
 
 /** Bind captured facial channels or authored expression, blink, gaze and
  * speech envelopes once. Sample against the unmodified body pose per frame. */
-export function facialTrack3D(info:AssetInfo, channels:readonly FacialChannel3D[]) {
+export function facialTrack3D(info:AssetInfo, channels:readonly FacialChannel3D[],
+  {relative=false,morphMask,jointMask}:{
+    /** Add on top of the sampled GLB animation without replacing authored speech. */
+    relative?:boolean
+    /** A supplied mask suppresses unlisted targets. Each gain must be in [0,1]. */
+    morphMask?:Readonly<Record<string,number>>
+    jointMask?:Readonly<Record<string,number>>
+  }={}) {
+  for(const [mask,targets] of [[morphMask,info.morphs],[jointMask,info.joints]] as const)
+    for(const [id,gain] of Object.entries(mask??{}))
+      if(!targets?.includes(id)||!Number.isFinite(gain)||gain<0||gain>1)throw Error('Invalid facial mask '+id)
+  const seconds=channels.length>0 && channels[0].keys.length>0 && 'seconds' in channels[0].keys[0]
   const names=new Set<string>()
-  const tracks=structuredClone(channels).map(({name,keys,morphs={},joints={}})=>{
+  const tracks=structuredClone(channels).map(({name,keys:source,morphs={},joints={}})=>{
+    const keys=source.map(key=>({frame:'seconds' in key?key.seconds:key.frame,weight:key.weight,ease:key.ease}))
     if(!name||names.has(name)||!keys.length)throw Error('Invalid facial channel '+name)
     names.add(name)
     let previous=-1
-    for(const {frame,weight} of keys) {
-      if(!Number.isSafeInteger(frame)||frame<=previous||!Number.isFinite(weight)||Math.abs(weight)>1)
+    for(const [i,{frame,weight,ease}] of keys.entries()) {
+      if(seconds!==('seconds' in source[i])||!['linear','smooth','hold'].includes(ease??'linear')||
+        !Number.isFinite(frame)||frame<0||(!seconds&&!Number.isSafeInteger(frame))||frame<=previous||!Number.isFinite(weight)||Math.abs(weight)>1)
         throw Error('Invalid facial key '+name)
       previous=frame
     }
@@ -49,23 +63,27 @@ export function facialTrack3D(info:AssetInfo, channels:readonly FacialChannel3D[
       const b=keys[lo]
       if(frame===b.frame)return b.weight
       const a=keys[lo-1]
-      return a.weight+(b.weight-a.weight)*(frame-a.frame)/(b.frame-a.frame)
+      const t=(frame-a.frame)/(b.frame-a.frame)
+      const progress=a.ease==='hold'?0:a.ease==='smooth'?t*t*(3-2*t):t
+      return a.weight+(b.weight-a.weight)*progress
     }
-    return {value,shapes,bones}
+    const masked=shapes.map(([id,gain])=>[id,gain*(morphMask?(morphMask[id]??0):1)] as const).filter(([,gain])=>gain)
+    return {value,shapes:masked,bones}
   })
   const asset=info.id
   return (actor:Actor3D,frame:number):Actor3D=>{
     if(actor.asset!==asset||!Number.isFinite(frame)||frame<0)throw Error('Invalid facial sample')
-    const morphs=new Map(Object.entries(actor.morphs??{}))
+    const morphs=new Map(Object.entries((relative?actor.morphOffsets:actor.morphs)??{}))
     let offsets=actor.jointOffsets??{}
     for(const {value,shapes,bones} of tracks) {
       const weight=value(frame)
       for(const [name,gain] of shapes)morphs.set(name,(morphs.get(name)??0)+weight*gain)
       if(weight&&bones.length){
         const rotations=Object.fromEntries(bones.map(([name,[x,y,z]])=>[name,[x*weight,y*weight,z*weight] as Vec3]))
-        offsets=layerPose3D(offsets,rotations,1,undefined,'additive')
+        offsets=layerPose3D(offsets,rotations,1,jointMask,'additive')
       }
     }
+    if(relative)return {...actor,morphOffsets:Object.fromEntries(morphs),jointOffsets:offsets}
     const bounded=Object.fromEntries(Array.from(morphs,([key,v])=>[key,Math.max(-1,Math.min(1,v))]))
     return {...actor,morphs:bounded,jointOffsets:offsets}
   }

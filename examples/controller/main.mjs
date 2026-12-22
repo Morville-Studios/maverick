@@ -65,7 +65,7 @@ function display(pad){
 const welcome=el('status').textContent
 window.addEventListener('blur',()=>check.suspend())
 game.readController=()=>{
-  const pads=Array.from(navigator.getGamepads?.()??[]).filter(p=>p && p.connected!==false)
+  const pads=game.Input.Gamepads
   const ids=JSON.stringify(pads.map(p=>[p.index,p.id]))
   const select=el('device')
   if(ids!==devices){
@@ -84,7 +84,6 @@ game.readController=()=>{
       check=history.get(id)??new GamepadCheck()
       history.set(id,check)
     }
-    game.previous=[]
     game.stickUp=false
     el('status').textContent=pad?pad.id+(pad.mapping==='standard'?' · Connected':' · Raw input, labels may differ'):welcome
   }

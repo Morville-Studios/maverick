@@ -1,7 +1,7 @@
 import { CollisionSets } from './CollisionSets';
 import { Game } from './Game';
 import { GameLog } from './GameLog';
-import type { KinematicConfig } from './CollisionSystem';
+import type { KinematicConfig } from './KinematicBody';
 
 /** Configuration options for constructing a `GameElement`. */
 export interface GameElementConfig {

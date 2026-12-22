@@ -1,3 +1,4 @@
+import { boundsOverlap2D } from '../../../maverick.esm.js';
 import { W } from '../systems/constants.js';
 import { BaseStageScene } from '../systems/BaseStageScene.js';
 import stageLayout from './stage1.scene.json' with { type: 'json' };
@@ -41,17 +42,7 @@ export class Stage1LionScene extends BaseStageScene {
   }
 
   handleRunUpdate(dt, p) {
-    const { left, right } = this.movement();
-    p.vx = right ? 95 : left ? -75 : 0;
-    const nextX = Math.max(16, Math.min(3240, p.x + p.vx * dt));
-    this.anim.play(nextX === p.x ? 'idle' : 'run');
-    p.x = nextX;
-    if (this.jumpPressed() && p.onFloor) {
-      p.vy = -250;
-      p.onFloor = false;
-      this.game.Sounds.play('jump', { bus: 'sfx', volume: 0.7 }).catch(() => {});
-      this.fsm.setState('jump');
-    }
+    super.handleRunUpdate(dt, p, -250, true);
   }
 
   onActiveUpdate(dt) {
@@ -79,9 +70,9 @@ export class Stage1LionScene extends BaseStageScene {
       const hx2 = o.x + 15;
       const botTop = o.hasBag ? o.y + 48 : o.y + 66;
       const botEnd = o.hasBag ? o.y + 56 : o.y + 76;
-      if (px2 > hx1 && px1 < hx2) {
-        const hitTopRim = py1 < o.y + 8 && py2 > o.y;
-        const hitBotFlame = py2 > botTop + 2 && py1 < botEnd;
+      if (boundsOverlap2D(px1, py1, px2, py2, hx1, -Infinity, hx2, Infinity, 'strict')) {
+        const hitTopRim = boundsOverlap2D(px1, py1, px2, py2, hx1, o.y, hx2, o.y + 8, 'strict');
+        const hitBotFlame = boundsOverlap2D(px1, py1, px2, py2, hx1, botTop + 2, hx2, botEnd, 'strict');
         if (hitTopRim || hitBotFlame) {
           this.fsm.setState('hurt');
         } else if (!o.scored && py1 >= o.y + 4 && py2 <= botTop + 4) {
@@ -93,7 +84,7 @@ export class Stage1LionScene extends BaseStageScene {
         }
       }
     } else if (o.kind === 'pot') {
-      if (px2 > o.x + 6 && px1 < o.x + 18 && py2 > o.y + 12) {
+      if (boundsOverlap2D(px1, py1, px2, py2, o.x + 6, o.y + 12, o.x + 18, Infinity, 'strict')) {
         this.fsm.setState('hurt');
       } else if (!o.scored && px1 > o.x + 20) {
         o.scored = true;

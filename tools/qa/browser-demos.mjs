@@ -23,6 +23,8 @@ if (!demos.length) {
   }
   const portal=await start('docs/tutorial')
   demos.push(['controller',new URL('controller/',portal)])
+  for(const file of fs.readdirSync('docs/tutorial').filter(file=>/^(02|03|04|05|07|08|09|13|17)-.*\.html$/.test(file)))
+    demos.push(['tutorial',new URL(file,portal)])
   const market=await start('examples/management/dist')
   for(const name of ['basic','circus','kungfu'])demos.push([name,new URL('examples/'+name+'/',portal)])
   demos.push(['management',new URL(market)])
@@ -107,6 +109,7 @@ try{
   await send('Log.enable')
   await send('Page.enable')
   await send('Runtime.enable')
+  await send('Emulation.setFocusEmulationEnabled',{enabled:true})
   for (const [name,url] of demos) {
     console.log('Checking',name,url.href)
     const office=/^office(3d)?$/i.test(name)
@@ -117,6 +120,13 @@ try{
     assert.ok(!navigation.errorText,navigation.errorText)
     for(let i=0;i<1200&&before===loads;i++)await wait(50)
     assert.ok(loads>before,'Navigation failed')
+    if(name==='tutorial'){
+      await until("document.querySelectorAll('.demo-canvas-wrap canvas').length>0 && !document.querySelector('[data-maverick-loading]')")
+      await evaluate('new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))')
+      assert.ok(await evaluate("Array.from(document.querySelectorAll('.demo-canvas-wrap')).every(root=>root.querySelector('canvas')?.getContext('webgl2')?.drawingBufferWidth>0)"))
+      assert.deepEqual(errors,[])
+      continue
+    }
     await until("!!document.querySelector('[data-maverick-shell] canvas') && !document.querySelector('[data-maverick-loading]')")
     if(name==='hud')await until("document.querySelector('#stats').textContent.includes('ready')")
     if(office)await until("!!window.__officeTest")
@@ -151,6 +161,7 @@ try{
       })()`)
       if(name==='controller'){
         await until("document.querySelector('#status').textContent.includes('Xbox test')")
+        assert.ok(await evaluate('document.hasFocus()'),'Controller input requires an active page')
         await evaluate('pad.axes[0]=1')
         await until("document.getElementById('score').textContent.startsWith('1 /')")
         await evaluate('pad.axes.fill(1);pad.buttons.forEach(b=>{b.value=1;b.pressed=true})')

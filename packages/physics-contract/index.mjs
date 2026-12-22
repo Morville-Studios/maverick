@@ -96,6 +96,16 @@ function identity(value) {
 
 /** Validate a descriptor against actual package metadata and the selected host. */
 export function validatePhysics(input, host, requested) {
+  return select(input, host, requested, false).snapshot
+}
+
+/** Explicitly follow authored fallback links for a missing tier or capability.
+ * Structural errors, unknown profiles and absent alternatives still fail closed. */
+export function resolvePhysicsProfile(input, host, requested) {
+  return select(input, host, requested, true)
+}
+
+function select(input, host, requested, fallback) {
   const context = {assetId:identity(host?.assetId),profile:identity(requested ?? input?.defaultProfile),shapeId:'-'}
   const h = read(binding,host,'binding',context)
   const d = read(descriptor,input,'physics',context)
@@ -221,11 +231,21 @@ export function validatePhysics(input, host, requested) {
     }
   }
   context.profile=identity(requested??d.defaultProfile)
-  const selected = profiles.get(context.profile)
-  check(selected,'profile','Unknown requested profile')
-  check(selected.tiers.includes(h.tier),'tiers','Unsupported detail tier')
-  for (const feature of selected.requires) check(h.features.includes(feature),'requires','Missing capability '+feature)
-  return frozen({descriptor:d,profile:selected,masks})
+  const initial = context.profile
+  const fallbacks = []
+  for (;;) {
+    const selected = profiles.get(context.profile)
+    check(selected,'profile','Unknown requested profile')
+    const missing = selected.requires.find(id=>!h.features.includes(id))
+    const incompatible = !selected.tiers.includes(h.tier)
+    if (!incompatible && missing===undefined)
+      return frozen({requested:initial,fallbacks,snapshot:{descriptor:d,profile:selected,masks}})
+    const field = incompatible ? 'tiers' : 'requires'
+    const reason = incompatible ? 'Unsupported detail tier' : 'Missing capability '+missing
+    check(fallback && selected.fallback!==null,field,reason)
+    fallbacks.push({id:selected.id,field,reason})
+    context.profile = selected.fallback
+  }
 }
 
 /** The caller resolves an already checked relative path from a trusted package.

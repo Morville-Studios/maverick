@@ -51,6 +51,12 @@ export class NavigationGrid3D {
       !box.min.every(Number.isFinite) || !box.max.every(Number.isFinite) || !box.min.every((n,i) => n < box.max[i]))
       throw new RangeError('Invalid navigation obstacle')
   }
+  /** True when this character fits at the exact position within the navigable grid. */
+  isWalkable(point: NavigationPoint3D): boolean {
+    const { minX, minZ, cellSize, obstacles } = this.options
+    const x = Math.floor((point.x - minX) / cellSize), z = Math.floor((point.z - minZ) / cellSize)
+    return x >= 0 && z >= 0 && x < this.columns && z < this.rows && !this.blocked(point, obstacles)
+  }
   private blocked(point: NavigationPoint3D, obstacles: readonly CharacterObstacle3D[]): boolean {
     const { radius,height,groundY = 0 } = this.options
     return obstacles.some(b => b.max[1] > groundY + 1e-6 && b.min[1] < groundY + height &&
@@ -91,7 +97,7 @@ export class NavigationGrid3D {
     const centre = (x: number,z: number) => ({ x:minX+(x+.5)*cellSize,z:minZ+(z+.5)*cellSize })
     const inside = (x: number,z: number) => x >= 0 && z >= 0 && x < this.columns && z < this.rows
     const startCell = grid(start), goalCell = grid(goal), all = [...obstacles,...dynamic].map(box=>({min:[...box.min] as [number,number,number],max:[...box.max] as [number,number,number]}))
-    if (!inside(startCell.x,startCell.z) || !inside(goalCell.x,goalCell.z) || this.blocked(start,obstacles) || this.blocked(goal,all)) return []
+    if (!this.isWalkable(start) || !this.isWalkable(goal) || this.blocked(goal,dynamic)) return []
     const anchor = (point: NavigationPoint3D, cell: {x:number,z:number}) => {
       const candidates: {x:number,z:number,d:number}[]=[]
       for(let dz=-1;dz<=1;dz++) for(let dx=-1;dx<=1;dx++) {

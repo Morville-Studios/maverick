@@ -61,7 +61,13 @@ export async function verify(){
   assert(skin()[i]<100,'live palette')
   palette[12]=0
   part.positions[7]=-.5
+  live.changed=[]
+  assert(skin()[i]>200,'no geometry upload for an empty selection')
+  live.changed=[1]
+  assert(skin()[i]>200,'unselected geometry stays resident')
+  live.changed=[0,0]
   assert(skin()[i]<100,'live vertex')
+  delete live.changed
   part.positions[7]=1
   live.parts=[{...part,indices:new Uint16Array([0,1,2]),color:[0,1,0]}]
   assert(skin()[i+1]>200,'live replacement')
@@ -84,6 +90,31 @@ export async function verify(){
   delete live.fitWeights
   assert(identical(baseline,skin()),'clearing shape controls restores geometry')
   assert(gl.getError()===gl.NO_ERROR,'fit WebGL error')
+  // Three independent bind-space layers travel under a common joint. The CPU
+  // reference bakes an exactly representable translation and support correction.
+  // A reused or doubly fitted vertex changes the silhouette on the next seek.
+  const panels=['skin','fabric','standard'].map((surface,index)=>{
+    const positions=part.positions.map((value,k)=>k%3===0?value*.25+(index-1)*.75:value)
+    const fitField=new Float32Array(120)
+    for(let v=0;v<3;v++){
+      fitField[v*40]=.125
+      fitField[v*40+3]=.25
+      fitField[v*40+37]=1
+    }
+    return {...part,positions,fitField,surface,metallic:index===2?.8:0,roughness:.4,
+      color:[[1,.25,.25],[.25,1,.25],[.25,.25,1]][index]}
+  })
+  for(const style of ['material','cel'])for(const weight of [1,0,.5,1]){
+    const translation=.125*weight
+    const posed=palette.slice()
+    posed[12]=translation
+    const bake=panels.map(({fitField,...p})=>({...p,
+      positions:p.positions.map((v,k)=>v+(k%3===0?translation:k%3===1?.25*weight:0))}))
+    const sample=layers=>capture({camera,nodes:[],ambient:3,live:{palette:posed,style,...layers}})
+    const expected=sample({parts:bake})
+    const actual=sample({parts:panels,fitWeights:new Float32Array([weight,0,0,0,0,0,0,0,0,1])})
+    assert(actual.every((n,i)=>Math.abs(n-expected[i])<=1),'CPU and GPU posed layers '+style+' '+weight)
+  }
   const matrix=x=>new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,x,0,0,1])
   live.parts=[part]
   live.instances=[{model:matrix(-1),palette:matrix(0)},{model:matrix(0),palette:matrix(1)}]

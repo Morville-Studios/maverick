@@ -3,11 +3,13 @@ import * as T from 'three'
 export const passes=['beauty','alpha','depth','normal','id','shadow','motion']
 
 // WebGL readback is deliberately synchronous so a resolved frame owns its pixels.
-export function readPixels(renderer,pass='beauty'){
+export function readPixels(renderer,pass='beauty',target){
   const gl=renderer.getContext()
   const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight
-  const rgba=new Uint8Array(w*h*4)
-  gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,rgba)
+  if(target&&(target.width!==w||target.height!==h||target.rgba.length!==w*h*4))
+    throw RangeError('Invalid capture target')
+  const rgba=target?.rgba??new Uint8Array(w*h*4)
+  gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(rgba.buffer,rgba.byteOffset,rgba.byteLength))
   if(gl.getError()!==gl.NO_ERROR)throw Error('WebGL capture failed')
   const row=w*4,tmp=new Uint8Array(row)
   for(let y=0;y<Math.floor(h/2);y++){
@@ -17,7 +19,7 @@ export function readPixels(renderer,pass='beauty'){
   if(pass==='alpha'||pass==='shadow')for(let i=0;i<rgba.length;i+=4){
     rgba[i]=rgba[i+1]=rgba[i+2]=rgba[i+3];rgba[i+3]=255
   }
-  return {width:w,height:h,rgba,pass}
+  return target??{width:w,height:h,rgba,pass}
 }
 
 export function captureMaterials(renderer){
@@ -25,18 +27,25 @@ export function captureMaterials(renderer){
   const normal=new T.MeshNormalMaterial()
   const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})
   const ids=new Map(),labels=new Map()
+  const particleMaterial=new T.MeshBasicMaterial({toneMapped:false})
+  function label(key){
+    let id=2166136261
+    for(const c of key)id=Math.imul(id^c.charCodeAt(0),16777619)>>>0
+    id=(id&0xffffff)||1
+    while(labels.has(id)&&labels.get(id)!==key){
+      if(labels.size>=0xffffff)throw Error('Object ID space exhausted')
+      id=(id+1)&0xffffff||1
+    }
+    labels.set(id,key)
+    return id
+  }
   function objectMaterial(obj){
     const parts=[]
     for(let o=obj;o.parent;o=o.parent)parts.push(o.name||String(o.parent.children.indexOf(o)))
     const key=parts.reverse().join('/')
     let material=ids.get(key)
     if(!material){
-      let id=2166136261
-      for(const c of key)id=Math.imul(id^c.charCodeAt(0),16777619)>>>0
-      id=(id&0xffffff)||1
-      if(labels.has(id))throw Error('Object ID collision')
-      labels.set(id,key)
-      material=new T.MeshBasicMaterial({color:id,toneMapped:false})
+      material=new T.MeshBasicMaterial({color:label(key),toneMapped:false})
       ids.set(key,material)
     }
     return material
@@ -47,6 +56,7 @@ export function captureMaterials(renderer){
       if(!passes.includes(pass)||pass==='beauty')throw Error('Invalid data pass')
       const bg=scene.background,alpha=renderer.getClearAlpha(),color=renderer.getClearColor(new T.Color())
       const restored=[]
+      const emitters=new Set()
       try{
         scene.background=null
         renderer.setClearColor(pass==='depth'?0xffffff:0,pass==='alpha'||pass==='shadow'?0:1)
@@ -55,21 +65,33 @@ export function captureMaterials(renderer){
           // Live crowds decode transforms in their own vertex shader.
           if(o.geometry.isInstancedBufferGeometry)throw Error('Live crowd capture supports beauty and alpha only')
           restored.push([o,o.material,o.instanceColor])
+          if(pass==='id'&&o.isInstancedMesh&&o.userData.particleId){
+            const name=o.userData.particleId
+            if(emitters.has(name))throw Error('Duplicate particle capture ID '+name)
+            emitters.add(name)
+            const tint=new T.Color()
+            restored.at(-1).push(o.instanceColor.array.slice())
+            for(let i=0;i<o.count;i++)o.setColorAt(i,tint.setHex(label(name+'-'+i)))
+            o.instanceColor.needsUpdate=true
+            o.material=particleMaterial
+            return
+          }
           // Three multiplies the ID by each particle's tint even on a basic material.
           if(pass==='id'&&o.isInstancedMesh)o.instanceColor=null
           o.material=pass==='shadow'?shadow:pass==='normal'?normal:pass==='depth'?depth:objectMaterial(o)
         })
         draw(lens)
       }finally{
-        for(const [o,m,tint] of restored){
+        for(const [o,m,tint,colors] of restored){
           o.material=m
+          if(colors){tint.array.set(colors);tint.needsUpdate=true}
           if(pass==='id'&&o.isInstancedMesh)o.instanceColor=tint
         }
         scene.background=bg;renderer.setClearColor(color,alpha)
       }
     },
     dispose(){
-      shadow.dispose();normal.dispose();depth.dispose()
+      shadow.dispose();normal.dispose();depth.dispose();particleMaterial.dispose()
       for(const m of ids.values())m.dispose()
       ids.clear();labels.clear()
     }

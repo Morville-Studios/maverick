@@ -122,3 +122,39 @@ test('contact warp aligns independent actors without advancing the animation clo
   assert.deepEqual(alignInteraction3D(a,b,1,0)[0].position,[0,0,0])
   assert.equal(a.actor.position,undefined)
 })
+
+test('standalone assets reuse manifest leases and dispose only after the last borrower',async()=>{
+  const {library,removed,read}=fixtures()
+  const entry=build.entries[0], input=bytes.get(entry.file)
+  const [a,b]=await Promise.all([library.acquireGLB(input),library.acquireGLB(input.slice(0))])
+  const c=await library.acquire(entry,async()=>{throw Error('second read')})
+  assert.equal(a.asset,b.asset)
+  assert.equal(a.asset,c.asset)
+  a.release(); b.release()
+  assert.deepEqual(removed,[])
+  c.release()
+  assert.deepEqual(removed,[a.asset.id])
+  const abort=new AbortController()
+  const pending=library.acquireGLB(input,abort.signal)
+  abort.abort()
+  await assert.rejects(pending,{name:'AbortError'})
+  library.dispose()
+  await assert.rejects(library.acquireGLB(input),/disposed/)
+})
+
+test('irregular seconds, easing, separate masks and relative weights preserve speech',()=>{
+  const actor={id:'hero',asset:info.id,morphs:{mouth:.7}}
+  const keys=[{seconds:.125,weight:0,ease:'smooth'},{seconds:.625,weight:1,ease:'hold'},{seconds:1,weight:0}]
+  const channels=[{name:'face',keys,morphs:{mouth:1,blink:1},joints:{jaw:[.5,0,0]}}]
+  const sample=facialTrack3D(info,channels,{relative:true,morphMask:{blink:.5},jointMask:{}})
+  const quarter=sample(actor,.25)
+  assert.equal(quarter.morphOffsets.blink,.078125)
+  assert.equal(quarter.morphOffsets.mouth,undefined)
+  assert.equal(quarter.morphs.mouth,.7)
+  assert.equal(quarter.jointOffsets.jaw,undefined)
+  assert.equal(sample(actor,.99).morphOffsets.blink,.5)
+  assert.equal(sample(actor,1).morphOffsets.blink,0)
+  assert.deepEqual(sample(actor,.25),quarter)
+  assert.throws(()=>facialTrack3D(info,channels,{jointMask:{mouth:1}}),/mask/)
+  assert.throws(()=>facialTrack3D(info,[{...channels[0],keys:[...keys,{frame:2,weight:0}]}]),/key/)
+})

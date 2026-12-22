@@ -22,10 +22,14 @@ const packages = candidates.map(({directory, name, tag}) => {
   assert.equal(pack.name, name)
   assert.equal(digest(filename), integrity)
   const paths = files.map(file => file.path)
-  const allowed = /^dist\/(?:(?:esm|cjs)\/(?:index\.js|package\.json)|index\.d\.ts|physics\/index\.(?:[mc]js|d\.[mc]ts)|render3d\/(?:package\.json|[\w/-]+(?:\.d\.ts|\.js)))$/
+  const allowed = /^dist\/(?:esm\/TimersAndTweens\.(?:js|d\.ts)|(?:esm|cjs)\/(?:index\.js|package\.json)|index\.d\.ts|physics\/index\.(?:[mc]js|d\.[mc]ts)|render3d\/(?:package\.json|[\w/-]+(?:\.d\.ts|\.js)))$/
   const required = ['LICENSE','README.md','package.json','docs/AI-GUIDE.md','dist/index.d.ts']
   for (const file of paths) assert.ok(required.includes(file) || allowed.test(file), file)
   for (const file of required) assert.ok(paths.includes(file), file)
+  for(const file of paths.filter(name=>name.endsWith('.js'))){
+    const code=fs.readFileSync(path.join(directory,file),'utf8')
+    assert.doesNotMatch(code,/^\s*\/\/[#@]\s*sourceMappingURL=/m,file+' references an unpublished source map')
+  }
   const checkExports = item => {
     if(typeof item==='string')assert.ok(paths.includes(item.slice(2)),item)
     else Object.values(item).forEach(checkExports)
@@ -99,11 +103,20 @@ for (const kind of ['sprite','rig']) {
   }
   const run = (...args) => execFileSync(process.execPath,args,{cwd:dir,stdio:'inherit'})
   // Exercise each roadmap runtime family through installed public entries.
+  if(kind==='rig'){
+    fs.copyFileSync('tools/qa/npm-lean.mjs',path.join(dir,'npm-lean.mjs'))
+    run('npm-lean.mjs')
+  }
   const expected = {
-    [base.name]: 'Game GamepadCheck gamepadStick GameLog LoadingScreen pickRaisedSurface occupiedFootprintCells rotateFootprintOffset mountGameShell Scene SceneManager SceneSerializer Camera2D GameViewport WebGL2Renderer InputManager CollisionSystem PhysicsContacts2D sampleFramePhysics2D KinematicBody SpriteManager AnimationPlayer SoundMixer TileMap ManagedTileMap GridPathfinder worldToIso isoToWorld SaveManager AssetManifestLoader LoadingSession LoadingBatch LoadingError UIManager mountManagedUI mountManagedUIAccessibility createManagedLighting VisualBehaviorRunner createVisualSceneHost',
-    [base.name+'/render3d']: 'AssetError createViewport mountViewport createNative2D validateScreen validateFrame CharacterAnimator3D CharacterController3D canSeeCharacter3D headingTo3D NavigationAgent3D NavigationGrid3D prepareGLB prepareFrame',
-    [base.name+'/cinematic']: 'createCameraBank frameSeconds validateViews captureRange captureSequence captureTake playback shutterSamples accumulate parseCube scopes safeAreas kelvin',
-    [base.name+'/production']: 'rigPlayback3D compareGLBVariants3D packAtlas3D FrameProfiler3D CharacterStream3D alignInteraction3D facialTrack3D CharacterPhysics3D SecondaryMesh3D TerrainGrid3D TerrainWalker3D CrowdPlanner3D CrowdDirector3D CastLibrary3D createRoomSimulation starterRoom roomDisplay prepareRoom bindPose3D performanceTrack ParticleEmitter3D particleSettings3D mountParticleEditor3D WaterSurface3D Breakable3D Wearable3D swapWardrobe3D landscapeNodes duplicateRoomObject',
+    [base.name+'/physics']: 'resolvePhysicsProfile validatePhysics openPhysics',
+    [base.name+'/tween']: 'TweenManager TimerManager Signal',
+    [base.name+'/color']: 'parseCubeData kelvinSRGB scopes safeAreas temperatureFromWarmth',
+    [base.name+'/cast']: 'CastLibrary3D assetHash castEntry swapVariant performanceTrack inspectGLB',
+    [base.name+'/crowd']: 'CrowdDirector3D CrowdPlanner3D bakeCrowdPoses3D',
+    [base.name]: 'Game GamepadCheck gamepadStick GameLog LoadingScreen pickRaisedSurface occupiedFootprintCells rotateFootprintOffset mountGameShell Scene SceneManager SceneSerializer Camera2D GameViewport WebGL2Renderer InputManager isVisualPhysicsConfig BoxCollider2D boundsOverlap2D withinRadius2D CollisionSystem PhysicsContacts2D sampleFramePhysics2D KinematicBody SpriteManager AnimationPlayer SoundMixer TileMap ManagedTileMap GridPathfinder worldToIso isoToWorld SaveManager AssetManifestLoader LoadingSession LoadingBatch LoadingError UIManager mountManagedUI mountManagedUIAccessibility createManagedLighting VisualBehaviorRunner createVisualSceneHost',
+    [base.name+'/render3d']: 'layoutScreenText ContactTimeline contactFrame AssetError createViewport mountViewport createNative2D validateScreen validateFrame CharacterAnimator3D CharacterController3D canSeeCharacter3D headingTo3D NavigationAgent3D NavigationGrid3D prepareGLB prepareFrame',
+    [base.name+'/cinematic']: 'cameraTrack3D timedTravel3D mediaClock temperatureFromWarmth createCameraBank frameSeconds validateViews captureRange captureSequence captureTake playback shutterSamples accumulate parseCube scopes safeAreas kelvin',
+    [base.name+'/production']: 'GarmentLayer3D GarmentCage3D ContactSurface3D PhysicsContacts3D queryRigHits3D contactFrame rigPlayback3D compareGLBVariants3D packAtlas3D FrameProfiler3D CharacterStream3D alignInteraction3D facialTrack3D CharacterPhysics3D SecondaryMesh3D TerrainGrid3D TerrainWalker3D CrowdPlanner3D CrowdDirector3D CastLibrary3D createRoomSimulation starterRoom roomDisplay prepareRoom bindPose3D performanceTrack ParticleEmitter3D particleSettings3D mountParticleEditor3D WaterSurface3D Breakable3D Wearable3D swapWardrobe3D landscapeNodes duplicateRoomObject',
     [base.name+'/xr']: 'createHeadset attachXRInput'
   }
   for(const [entry,apis] of Object.entries(expected)){
@@ -120,12 +133,17 @@ for (const kind of ['sprite','rig']) {
   const snapshot=`
     import assert from 'node:assert/strict'
     import fs from 'node:fs'
-    import {PhysicsError,openPhysics,validatePhysics,physicsSchemas} from '@morvillestudios/maverick/physics'
+    import {PhysicsError,openPhysics,validatePhysics,resolvePhysicsProfile,physicsSchemas} from '@morvillestudios/maverick/physics'
     const bytes=file=>fs.readFileSync(file)
     const data=part=>JSON.parse(bytes('${kind}.'+part+'.json'))
     const binding=data('binding'),descriptor=data('physics'),manifest=data('manifest')
     const snapshot=validatePhysics(descriptor,binding,'combat')
     assert.deepEqual(await openPhysics(manifest,binding,bytes,'combat'),snapshot)
+    for(const profile of ['cinematic','gameplay','combat','crowd','lightweight']){
+      const resolved=resolvePhysicsProfile(descriptor,binding,profile)
+      assert.deepEqual(resolved.fallbacks,[])
+      assert.deepEqual(resolved.snapshot,await openPhysics(manifest,binding,bytes,profile))
+    }
     assert.ok(Object.isFrozen(snapshot.descriptor.shapes))
     for(const key of ['descriptor','binding','reference']){
       assert.equal(physicsSchemas[key].$id,'urn:maverick:physics:1:'+key)
@@ -164,8 +182,58 @@ for (const kind of ['sprite','rig']) {
   fs.writeFileSync(path.join(dir,'check.cts'),`import sdk = require('${base.name}'); import dist = require('${base.name}/dist'); import physics = require('@morvillestudios/maverick/physics'); const s:sdk.PhysicsSnapshot2D=physics.validatePhysics({},{}); const Game: typeof sdk.Game = dist.Game`)
   fs.writeFileSync(path.join(dir,'check.mts'),`import {Game} from '${base.name}'; import {Game as DistGame} from '${base.name}/dist'; import {type PhysicsSnapshot, type PhysicsDescriptor, type PhysicsBinding,validatePhysics} from '@morvillestudios/maverick/physics'; declare const d:PhysicsDescriptor,b:PhysicsBinding; const state:PhysicsSnapshot=validatePhysics(d,b);`+
     (kind==='rig' ? `import {mountViewport,prepareFrame,prepareGLB} from '${base.name}/render3d'; import {createCameraBank,captureSequence} from '${base.name}/cinematic'; import {createHeadset} from '${base.name}/xr'; import {type RigPhysicsSnapshot,ParticleEmitter3D,WaterSurface3D,starterRoom,createRoomSimulation} from '${base.name}/production'; declare const game:Game; if(game.Viewport.Three)createCameraBank(game.Viewport.Three).dispose(); const rig:RigPhysicsSnapshot=state; createRoomSimulation(starterRoom()).step(); const view=mountViewport(document.body); new ParticleEmitter3D({preset:'snow'}).attach(view).update(1); new WaterSurface3D({reflection:256}).attach(view); const bank=createCameraBank(view); bank.dispose(); view.dispose()` : ''))
+  const leanTypes = `
+    import {TweenManager,Easing} from '@morvillestudios/maverick/tween'
+    import {parseCubeData,kelvinSRGB,scopes} from '@morvillestudios/maverick/color'
+    import {CastLibrary3D,inspectGLB} from '@morvillestudios/maverick/cast'
+    import {CrowdDirector3D,CrowdPlanner3D} from '@morvillestudios/maverick/crowd'
+    new TweenManager().to({x:0},{x:1},1,Easing.linear)
+    const data:Float32Array=parseCubeData('').data
+    const color:[number,number,number]=kelvinSRGB(5500)
+    scopes({width:1,height:1,rgba:new Uint8Array(4)})
+    inspectGLB(new ArrayBuffer(0),{metadata:true})
+    new CrowdPlanner3D()
+    void CrowdDirector3D
+    void CastLibrary3D
+  `
+  for(const file of ['check.cts','check.mts'])fs.appendFileSync(path.join(dir,file),'\n'+leanTypes)
   const tsc = path.join(root,'node_modules/typescript/bin/tsc')
   run(tsc,'--noEmit','--strict','--target','es2022','--module','nodenext','check.cts','check.mts')
+  if (kind==='sprite') {
+    // Compile and run the wizard's two physics starters against the installed archive.
+    for (const template of ['platformer','top-down']) {
+      const project = renderWizardProject(wizard,{projectName:'consumer',projectId:'consumer',
+        width:640,height:360,renderer:'three',template})
+      const scene = project.files.find(file=>file.path==='src/content/scenes/StarterScene.ts')
+      assert.ok(scene)
+      fs.writeFileSync(path.join(dir,template+'.ts'),scene.bytes)
+    }
+    run(tsc,'--strict','--target','es2022','--module','nodenext','platformer.ts','top-down.ts')
+    run('--input-type=module','-e',`
+      import assert from 'node:assert/strict'
+      import {Game} from '@morvillestudios/maverick'
+      import {StarterScene as Platformer} from './platformer.js'
+      import {StarterScene as TopDown} from './top-down.js'
+      const game=new Game({viewport:{width:640,height:360}})
+      const run=(scene,count,key)=>{
+        game.Input.bindAction(key,[key])
+        game.Input.setKeyState(key,true)
+        for(let i=0;i<count;i++){ game.Input.update(); scene.onUpdate(game,1/60) }
+        game.Input.setKeyState(key,false)
+      }
+      const platformer=new Platformer(game.Logger)
+      platformer.onEnter(game)
+      run(platformer,10,'jump')
+      assert.ok(platformer.player.Config.pos.y<302)
+      run(platformer,240,'right')
+      assert.deepEqual(platformer.player.Config.pos,{x:604,y:302})
+      const top=new TopDown(game.Logger)
+      top.onEnter(game)
+      run(top,100,'up')
+      run(top,100,'left')
+      assert.deepEqual(top.player.Config.pos,{x:12,y:48})
+    `)
+  }
   run(tsc,'--noEmit','-p','tsconfig.json')
   await build({root:dir,configFile:false,logLevel:'error'})
   if (kind==='rig') await render(dir)

@@ -1,17 +1,10 @@
+import { resolvePostProcess, type PostProcessConfig } from './PostProcess';
 import { createViewport, type ScreenItem, type Viewport3D } from '@morvillestudios/maverick/render3d';
 
 /** Blend modes supported by `GameViewport` and `WebGL2Renderer`. */
 export type ViewportBlendMode = 'normal' | 'additive' | 'multiply';
 
-/** Post-processing effect settings for `WebGL2Renderer` and `GameViewport.setPostProcess`. */
-export interface PostProcessConfig {
-  /** Vignette edge darkening intensity in `0..1` (default `0`). */
-  vignette?: number;
-  /** Additive bloom/glow boost in `0..1` (default `0`). */
-  glow?: number;
-  /** Optional screen-space CSS hex color tint (e.g. `'#ffeedd'`). */
-  tint?: string;
-}
+export type { PostProcessConfig } from './PostProcess';
 
 /** Parses CSS hex (`#rgb` / `#rrggbb`) or returns white `[1,1,1,1]`. */
 export function parseCssColorRgba(color: string, alpha = 1): [number, number, number, number] {
@@ -47,7 +40,7 @@ export class WebGL2Renderer {
   private readonly updated = new WeakSet<TexImageSource>();
   private readonly canvas: HTMLCanvasElement;
   private blend: ViewportBlendMode = 'normal';
-  private _postProcess: Required<PostProcessConfig> = { vignette: 0, glow: 0, tint: '#ffffff' };
+  private _postProcess: Required<PostProcessConfig> = resolvePostProcess();
 
   constructor(gl: WebGL2RenderingContext, private logicalWidth: number, private logicalHeight: number,
               private readonly maxQuads = 2048) {
@@ -137,11 +130,7 @@ export class WebGL2Renderer {
 
   /** Configures post-processing parameters (`vignette`, `glow`, `tint`) clamped to valid ranges. */
   setPostProcess(config: PostProcessConfig) {
-    this._postProcess = {
-      vignette: Math.min(1, Math.max(0, config.vignette ?? 0)),
-      glow: Math.min(1, Math.max(0, config.glow ?? 0)),
-      tint: config.tint ?? '#ffffff',
-    };
+    this._postProcess = resolvePostProcess(config);
   }
 
   /** Current resolved post-processing configuration. */

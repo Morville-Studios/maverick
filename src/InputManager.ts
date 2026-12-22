@@ -1,4 +1,4 @@
-import { GameMouseButtons } from './Game';
+import type { GameMouseButtons } from './CanvasInput';
 
 /** Active touch point in logical canvas coordinates. */
 export interface TouchPoint {
@@ -117,13 +117,14 @@ export class InputManager {
     this._gamepadDown.get(gamepadIndex)?.delete(button);
   }
 
+  private _pads: Gamepad[] = [];
+  /** Connected devices from the latest engine poll, including analog trigger values. */
+  get Gamepads(): readonly Gamepad[] { return this._pads; }
+
   /** Polls connected browser gamepads via `navigator.getGamepads()` when available. */
   pollGamepads() {
-    if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
-      return;
-    }
-    const pads = navigator.getGamepads();
-    if (!pads) return;
+    const pads = typeof navigator === 'undefined' ? [] : navigator.getGamepads?.() ?? [];
+    this._pads = Array.from(pads).filter((pad): pad is Gamepad => !!pad && pad.connected !== false);
     // A disconnected pad no longer sends releases. Retire only inputs from browser polling.
     this._polledButtonCounts.forEach((count, index) => {
       const pad = pads[index];
@@ -220,6 +221,7 @@ export class InputManager {
     this._touches.clear();
     this._prevActions.clear();
     this._currActions.clear();
+    this._pads = [];
     this._blockedKeys.clear(); this._blockedMouse.clear(); this._blockedGamepad.clear(); this._blockedAxes.clear(); this._blockedTouches.clear();
   }
 

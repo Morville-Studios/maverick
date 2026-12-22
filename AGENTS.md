@@ -1,5 +1,7 @@
 # Maverick Game Engine — agent entry point
 
+Avatarium creates models and animations and tests each motion on its model. Maverick interprets those assets, renders scenes and runs game physics. Cinemo directs cutscenes and exports finished videos. Follow the [ownership decision and architecture review scale](docs/adr/0043-product-ownership.md) for every task.
+
 ## First step for every Maverick task
 
 Before planning or writing code, identify what Maverick already provides. Apply this even when the prompt only describes a game outcome. Follow the [reuse checklist](docs/AI-GUIDE.md#first-step-for-every-task). Match each requirement to verified public APIs and existing integrations. Do not reimplement rendering, model handling, physics or other engine behavior in game, demo, editor or host code. Keep application rules and content in the application. If reusable support is missing, document the gap and address it in the engine through its public package within the authorized scope. Review the diff for duplication and test the actual engine path.

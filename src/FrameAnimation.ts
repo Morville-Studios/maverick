@@ -1,3 +1,4 @@
+import { boundsOverlap2D } from './CollisionSets';
 import { CollisionBox } from './CollisionBox';
 import { GameElement } from './GameElement';
 import { AnimationClip, AnimationPlayer } from './SpriteAnimation';
@@ -80,7 +81,7 @@ export function frameRegionsOverlap(
     for (const b of right) {
       if (b.role !== rightRole || b.enabled === false) continue;
       if (((a.layer ?? leftLayer) & (b.mask ?? rightMask)) === 0 || ((b.layer ?? rightLayer) & (a.mask ?? leftMask)) === 0) continue;
-      if (a.x <= b.x + b.width && a.x + a.width >= b.x && a.y <= b.y + b.height && a.y + a.height >= b.y) return true;
+      if (boundsOverlap2D(a.x, a.y, a.x + a.width, a.y + a.height, b.x, b.y, b.x + b.width, b.y + b.height)) return true;
     }
   }
   return false;

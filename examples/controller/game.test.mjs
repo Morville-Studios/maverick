@@ -10,9 +10,13 @@ function setup(){
   game.onReady()
   const step=(frames,...buttons)=>{
     pad.buttons.forEach((b,i)=>{b.pressed=buttons.includes(i); b.value=Number(b.pressed)})
-    for(let i=0;i<frames;i++) game.onUpdate(1/60)
+    pad.buttons.forEach((button,i)=>game.Input.setGamepadButtonState(i,button.pressed,pad.index??0))
+    for(let i=0;i<frames;i++){
+      game.Input.update()
+      game.onUpdate(1/60)
+    }
   }
-  return {game,step}
+  return {game,step,pad}
 }
 
 test('Sky Runner jumps through a ledge, lands on top, then falls off its edge',()=>{
@@ -67,4 +71,16 @@ test('Sky Runner dashes into level bounds and resets the physics body on restart
   assert.notEqual(game.world.body,old)
   assert.equal(game.world.x,55)
   assert.equal(game.world.body.vy,0)
+})
+
+test('Sky Runner follows the selected controller and ignores the old pad',()=>{
+  const {game,step,pad}=setup()
+  step(2,15)
+  const x=game.world.x
+  pad.index=2
+  step(3)
+  assert.equal(game.world.x,x)
+  step(3,14,0)
+  assert.ok(game.world.x<x)
+  assert.equal(game.world.jumps,1)
 })

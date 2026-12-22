@@ -37,6 +37,9 @@ function installControlledAnimationFrames() {
 }
 
 function installControlledTimeouts() {
+  const previousClock = Object.getOwnPropertyDescriptor(performance, 'now');
+  let clock = 0;
+  Object.defineProperty(performance, 'now', { configurable: true, value: () => clock });
   const previousRequest = (globalThis as any).requestAnimationFrame;
   const previousCancelFrame = (globalThis as any).cancelAnimationFrame;
   const previousSetTimeout = globalThis.setTimeout;
@@ -57,7 +60,8 @@ function installControlledTimeouts() {
 
   return {
     pending,
-    runNext() {
+    runNext(elapsed = 100) {
+      clock += elapsed;
       const entry = pending.entries().next().value as [number, () => void] | undefined;
       assert.ok(entry, 'expected a queued timeout');
       pending.delete(entry[0]);
@@ -66,6 +70,8 @@ function installControlledTimeouts() {
     restore() {
       (globalThis as any).requestAnimationFrame = previousRequest;
       (globalThis as any).cancelAnimationFrame = previousCancelFrame;
+      if (previousClock) Object.defineProperty(performance, 'now', previousClock);
+      else Reflect.deleteProperty(performance, 'now');
       (globalThis as any).setTimeout = previousSetTimeout;
       (globalThis as any).clearTimeout = previousClearTimeout;
     },
@@ -202,6 +208,21 @@ test('restart during an animation-frame update leaves exactly one scheduler gene
   } finally {
     game.terminate();
     frames.restore();
+  }
+});
+
+test('timeout fallback starts on the same clock and carries fractional steps', () => {
+  const timers = installControlledTimeouts();
+  const game = new LifecycleGame({ name: 'TimeoutClock', viewport: { fps: 10 } });
+  try {
+    game.start();
+    timers.runNext(40);
+    assert.equal(game.updateCount, 0);
+    timers.runNext(61);
+    assert.equal(game.updateCount, 1);
+  } finally {
+    game.terminate();
+    timers.restore();
   }
 });
 

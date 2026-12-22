@@ -53,7 +53,7 @@
 
   <div class="layout">
     <aside class="sidebar">
-      <span class="version-pill">v0.12.0 Wiki</span>
+      <span class="version-pill">v0.13.0 Wiki</span>
       <div class="nav-group">
         <div class="nav-label">Beginner</div>
         <ul class="nav-list">
@@ -192,12 +192,12 @@ sky.draw(this.Viewport, this.cam);</code></pre>
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.12.0 • MIT License</span>
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.13.0 • MIT License</span>
       <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
     </div>
   </footer>
 <script type="module">
-    import { Camera2D, Game, ParallaxLayer } from './maverick.esm.js';
+    import { BoxCollider2D, CollisionSystem, KinematicBody, Camera2D, Game, ParallaxLayer } from './maverick.esm.js';
     class CamGame extends Game {
       onReady() {
         this.cam = new Camera2D({
@@ -206,15 +206,15 @@ sky.draw(this.Viewport, this.cam);</code></pre>
           bounds: { x: 0, y: 0, width: 1200, height: 240 },
           followLerp: 0.14,
         });
-        this.orb = { Config: { pos: { x: 140, y: 120 } } };
-        this.vx = 175;
+        this.orb = new BoxCollider2D(this.Logger, 'orb', { x: 140, y: 120, width: 20, height: 20 }, { xOffset: -10, yOffset: -10 });
+        this.walls = BoxCollider2D.walls(this.Logger, { x: 110, y: 0, width: 980, height: 240 });
+        this.body = new KinematicBody({ vx: 175, bounce: 1 });
+        this.system = new CollisionSystem();
         this.cam.followTarget = this.orb;
       }
       onDisengaged() {}
       onUpdate(dt) {
-        this.orb.Config.pos.x += this.vx * dt;
-        if (this.orb.Config.pos.x > 1080) { this.orb.Config.pos.x = 1080; this.vx = -175; }
-        if (this.orb.Config.pos.x < 120) { this.orb.Config.pos.x = 120; this.vx = 175; }
+        this.body.step(this.orb, this.walls, dt, this.system);
         this.cam.update(dt);
       }
       onDraw() {

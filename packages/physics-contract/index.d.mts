@@ -80,5 +80,11 @@ export type PhysicsSnapshot = Immutable<{
   profile:Profile
   masks:{id:string,group:number,accepts:number}[]
 }>
+/** Opt in to declared alternatives on a missing tier or capability. */
+export function resolvePhysicsProfile(value:unknown,host:unknown,requested?:string): {
+  readonly requested:string
+  readonly fallbacks:readonly {readonly id:string; readonly field:'tiers'|'requires'; readonly reason:string}[]
+  readonly snapshot:PhysicsSnapshot
+}
 export function validatePhysics(value:unknown,host:unknown,requested?:string):PhysicsSnapshot
 export function openPhysics(manifest:unknown,host:unknown,readBytes:(path:string)=>Uint8Array|Promise<Uint8Array>,requested?:string):Promise<PhysicsSnapshot|null>

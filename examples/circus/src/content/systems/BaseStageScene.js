@@ -1,8 +1,8 @@
 import {
   AnimationPlayer,
   Camera2D,
-  GameElement,
-  CollisionBox,
+  BoxCollider2D,
+  KinematicBody,
   CollisionSystem,
   ObjectPool,
   ParallaxLayer,
@@ -11,18 +11,6 @@ import {
 } from '../../../maverick.esm.js';
 import { GOAL_X, GRAVITY, H, SPRITE_SCALE, W } from './constants.js';
 import { CircusPlayer } from '../objects/CircusPlayer.js';
-
-export class StageCollider extends GameElement {
-  constructor(logger, name, y, width, height, oneWay = false) {
-    super(logger, { name, pos: { x: 0, y } });
-    this.Config.collisions.Active = true;
-    this.Config.collisions.addBox(new CollisionBox(this, {
-      xOffset: 0, yOffset: 0, width, height, oneWay, color: '#0f0',
-    }));
-  }
-  onUpdate() {}
-  onDraw() {}
-}
 
 export class BaseStageScene extends Scene {
   constructor(gameOrLogger, { id, stageNum, bgmKey, title, grassY = 172, groundY = 204, playerH = 24 }) {
@@ -73,7 +61,10 @@ export class BaseStageScene extends Scene {
     this.setupAnimations(this.anim);
 
     this.physics = new CollisionSystem();
-    this.floor = [new StageCollider(this.Logger, 'floor', groundY, GOAL_X + 2 * W, 32, true)];
+    this.runWalls = BoxCollider2D.walls(this.Logger, { x: 16, y: -H, width: GOAL_X + 88, height: 3 * H });
+    this.prop = new BoxCollider2D(this.Logger, 'prop', { x: 0, y: 0, width: 24, height: 24 });
+    this.propBody = new KinematicBody();
+    this.floor = [new BoxCollider2D(this.Logger, 'floor', {x: 0, y: groundY, width: GOAL_X + 2 * W, height: 32}, {oneWay: true})];
     this.player = new CircusPlayer(gameOrLogger, 40, groundY - playerH, playerH, GRAVITY);
     this.Elements.add(this.player);
 
@@ -202,7 +193,8 @@ export class BaseStageScene extends Scene {
     this.onStageTick(dt);
     this.anim.update(dt);
     this.fsm.update(dt);
-    this.cam.x = Math.max(W / 2, Math.min(GOAL_X + 160 - W / 2, this.player.x + 68));
+    this.cam.x = this.player.x + 68;
+    this.cam.update(dt);
 
     if (this.fsm.Current === 'run' || this.fsm.Current === 'jump') {
       const nextBonus = Math.max(0, this.game.store.get('bonus', 0) - dt * 60);
@@ -212,7 +204,7 @@ export class BaseStageScene extends Scene {
       const { px1, py1, px2, py2 } = this.getPlayerHitbox(this.player);
       const recycle = [];
       this.obsPool.forEachActive((o) => {
-        if (o !== this.getProtectedObstacle()) o.x += o.vx * dt;
+        if (o !== this.getProtectedObstacle()) this.moveProp(o, o.vx, dt);
         if (o.x < this.cam.x - W / 2 - 40) {
           recycle.push(o);
           return;
@@ -233,12 +225,19 @@ export class BaseStageScene extends Scene {
     return this.game.Input.isActionJustPressed('jump') || this.game.Input.isActionJustPressed('confirm');
   }
 
-  handleRunUpdate(dt, p) {
+  // Stage props move one at a time. Reuse the body across pooled positions.
+  moveProp(pos, speed, dt) {
+    this.prop.Config.pos = pos;
+    this.propBody.stepTopDown(this.prop, [], dt, speed, 0, this.physics);
+  }
+
+  handleRunUpdate(dt, p, jumpSpeed = -255, idle = false) {
     const { left, right } = this.movement();
-    p.vx = right ? 95 : left ? -75 : 0;
-    p.x = Math.max(16, Math.min(GOAL_X + 80, p.x + p.vx * dt));
+    const startX = p.x;
+    p.body.stepTopDown(p, this.runWalls, dt, right ? 95 : left ? -75 : 0, 0, this.physics);
+    if (idle) this.anim.play(p.x === startX ? 'idle' : 'run');
     if (this.jumpPressed() && p.onFloor) {
-      p.vy = -255;
+      p.vy = jumpSpeed;
       p.onFloor = false;
       this.game.Sounds.play('jump', { bus: 'sfx', volume: 0.7 }).catch(() => {});
       this.fsm.setState('jump');
@@ -252,11 +251,16 @@ export class BaseStageScene extends Scene {
     return contact;
   }
 
+  reachedGoal(p, height) {
+    const feet = p.y + height;
+    return p.vy >= 0 && p.x + 22 > GOAL_X && p.x + 4 < GOAL_X + 32 &&
+      feet >= this.groundY - 26 && feet <= this.groundY - 12;
+  }
+
   handleJumpUpdate(dt, p) {
     const contact = this.advanceJump(dt, p, this.floor);
 
-    const charlieFootY = p.y + this.getFootHeight();
-    if (p.vy >= 0 && p.x + 22 > GOAL_X && p.x + 4 < GOAL_X + 32 && charlieFootY >= this.groundY - 26 && charlieFootY <= this.groundY - 12) {
+    if (this.reachedGoal(p, this.getFootHeight())) {
       p.vy = 0;
       p.onFloor = true;
       this.fsm.setState('clear');

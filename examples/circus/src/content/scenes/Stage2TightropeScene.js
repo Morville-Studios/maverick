@@ -1,6 +1,6 @@
 import { GOAL_X, GRAVITY, W } from '../systems/constants.js';
-import { KinematicBody } from '../../../maverick.esm.js';
-import { BaseStageScene, StageCollider } from '../systems/BaseStageScene.js';
+import { KinematicBody, BoxCollider2D, boundsOverlap2D } from '../../../maverick.esm.js';
+import { BaseStageScene } from '../systems/BaseStageScene.js';
 import stageLayout from './stage2.scene.json' with { type: 'json' };
 
 const MONKEY_SPAWN = stageLayout.elements.find((item) => item.state.kind === 'monkey-spawn');
@@ -17,7 +17,7 @@ export class Stage2TightropeScene extends BaseStageScene {
       groundY: 132,
       playerH: 24,
     });
-    this.monkey = new StageCollider(this.Logger, 'monkey', 0, 24, 22);
+    this.monkey = new BoxCollider2D(this.Logger, 'monkey', {x: 0, y: 0, width: 24, height: 22});
     this.monkeyBody = new KinematicBody({ gravityY: GRAVITY * 0.75 });
   }
 
@@ -96,7 +96,7 @@ export class Stage2TightropeScene extends BaseStageScene {
       }
     }
 
-    if (px2 > o.x + 5 && px1 < o.x + 19 && py2 > o.y + 4 && py1 < o.y + 20) {
+    if (boundsOverlap2D(px1, py1, px2, py2, o.x + 5, o.y + 4, o.x + 19, o.y + 20, 'strict')) {
       this.fsm.setState('hurt');
     } else if (!o.scored && px1 > o.x + 20) {
       o.scored = true;

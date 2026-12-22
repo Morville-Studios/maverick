@@ -1,5 +1,6 @@
+import {createPaintMask,brushShader} from './paint.js'
 import {studio} from './lighting.js'
-import {kelvin} from './finishing.js'
+import {kelvin,studioLights} from './finishing.js'
 import * as T from 'three'
 import {RectAreaLightUniformsLib} from 'three/addons/lights/RectAreaLightUniformsLib.js'
 
@@ -11,8 +12,10 @@ uniform vec2 clip,pixel;
 uniform float exposure,temperature,tint,contrast,saturation,focus,blur,bloom,contacts,vignette,grain,fog,rolloff,seed,outline;
 uniform vec3 cameraWorld;
 uniform float paintBands,inkAmount,inkWidth,brushAmount;
+uniform sampler2D paintMask;
+uniform bool maskedPaint,surfacePaint;
 uniform vec3 inkColor,shadowTint,rimColor;
-uniform float rim;
+uniform float rim,focusGuide;
 #include <packing>
 precision highp sampler3D;
 uniform sampler3D cubeGrade;
@@ -45,25 +48,15 @@ float metres(vec2 uv){
  float d=texture2D(depth,uv).r;
  return clip.x*clip.y/(clip.y-d*(clip.y-clip.x));
 }
-// Panel-local, stationary streaks. Replaying the same pose never changes the paint.
-float pigment(vec2 p){
- vec3 h=fract(p.xyx*vec3(.1031,.1030,.0973));
- h+=dot(h,h.yzx+33.33);
- return fract((h.x+h.y)*h.z);
-}
-float bristles(vec2 p){
- vec2 cell=floor(p),t=smoothstep(vec2(0.),vec2(1.),fract(p));
- return mix(mix(pigment(cell),pigment(cell+vec2(1.,0.)),t.x),
-            mix(pigment(cell+vec2(0.,1.)),pigment(cell+vec2(1.)),t.x),t.y)-.5;
-}
+${brushShader}
 vec3 paintAnime(vec3 rgb,vec2 uv,float z,vec3 original){
- vec2 xy=uv/pixel;
- vec2 stroke=mat2(.8,.6,-.6,.8)*xy;
+ vec4 style=maskedPaint?texture2D(paintMask,uv):vec4(0.);
+ float ink=style.a>0.?style.g:inkAmount;
+ float width=style.a>0.?style.b*5.:inkWidth;
+ float amount=style.a>0.?style.r:brushAmount;
  float textureMark=0.;
- if(brushAmount>0.){
-   stroke.y+=2.*sin(stroke.x*.035);
-   textureMark=brushAmount*(bristles(stroke/vec2(34.,2.))+.5*bristles(stroke/vec2(85.,11.)));
- }
+ if(surfacePaint&&style.a>0.)textureMark=(255.*style.r-128.)/127.;
+ else if(amount>0.)textureMark=amount*brushMark(uv/pixel);
  // Quantize brightness perceptually, keeping hue intact even for saturated reds.
  float peak=max(max(rgb.r,rgb.g),rgb.b);
  float lightness=sqrt(min(peak,1.));
@@ -76,14 +69,14 @@ vec3 paintAnime(vec3 rgb,vec2 uv,float z,vec3 original){
  paint*=1.+textureMark*.24;
  // Trace the foreground side of the upper edge only, leaving darker ink outside.
  if(rim>0.){
-   vec2 reach=pixel*(2.+inkWidth);
+   vec2 reach=pixel*(2.+width);
    float farDepth=max(metres(uv+reach*vec2(.75,1.)),metres(uv+reach*vec2(-.75,1.)));
    float mask=smoothstep(.035,.16,(farDepth-z)/max(.001,z));
    paint=mix(paint,rimColor,rim*mask);
  }
- if(inkAmount>0.&&inkWidth>0.){
+ if(ink>0.&&width>0.){
    float line=0.;
-   vec2 reach=pixel*inkWidth*(1.+textureMark*.6);
+   vec2 reach=pixel*width*(1.+textureMark*.6);
    // Relative depth catches silhouettes. Color boundaries also pick up drawn features.
    for(int i=0;i<4;i++){
      vec2 dir=i==0?vec2(1.,0.):i==1?vec2(-1.,0.):i==2?vec2(0.,1.):vec2(0.,-1.);
@@ -94,7 +87,7 @@ vec3 paintAnime(vec3 rgb,vec2 uv,float z,vec3 original){
      float detail=smoothstep(.16,.6,length(original-neighbor)/(1.+length(original)));
      line=max(line,max(silhouette,detail*.68));
    }
-   paint=mix(paint,inkColor,line*inkAmount);
+   paint=mix(paint,inkColor,line*ink);
  }
  return paint;
 }
@@ -115,8 +108,30 @@ void main(){
      float t=metres(p);
      float delta=z-t;
      float keep=step(.25,radius)*(1.-smoothstep(.015,.12,abs(delta))*step(.01,focus-t)*step(.01,z-focus));
+     // The foreground and the wall can both have nonzero blur. Avoid averaging
+     // across their silhouette in either direction when edge protection is on.
      vec3 c=texture2D(image,p).rgb;
-     color+=c*keep;weight+=keep;
+     #ifdef DEPTH_AWARE_FOCUS
+     vec3 defocused=c;
+     if(radius>.25){
+       // Other effects need a three-pixel kernel. Forcing small blur circles
+       // to that radius caused a hard shift from razor sharp to soft at .25.
+       float sampleZ=t;
+       if(radius<3.){
+         vec2 q=coord+dir*pixel*vec2(squeeze,1.)*radius;
+         // Match nearest depth taps. A linear fetch here would still mix
+         // wall and subject even when rejecting the neighbouring sample.
+         q=(floor(q/pixel)+.5)*pixel;
+         sampleZ=metres(q);
+         defocused=texture2D(image,q).rgb;
+       }
+       keep=smoothstep(.25,1.,radius)*(1.-smoothstep(.015,.08,abs(z-sampleZ)/min(z,sampleZ)));
+     }
+     color+=defocused*keep;
+     #else
+     color+=c*keep;
+     #endif
+     weight+=keep;
      occ+=smoothstep(.004,.06,delta)*(1.-smoothstep(.08,.28,delta));
      edge=max(edge,smoothstep(.03,.2,abs(delta)));
      light+=max(c-.85,0.);
@@ -138,6 +153,11 @@ void main(){
  }
  color*=1.-vignette*smoothstep(.12,.72,length(uv0-.5));
  color+=grain*(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233))+seed)*43758.5453)-.5);
+ if(focusGuide>0.&&source.a>0.){
+   float error=z-focus;
+   vec3 mark=abs(error)<=focusGuide?vec3(0.,1.,0.):error<0.?vec3(1.,0.,0.):vec3(0.,0.,1.);
+   color=mix(clamp(color,0.,1.),mark,.65);
+ }
  gl_FragColor=vec4(max(color,vec3(0.)),source.a);
  #include <colorspace_fragment>
 }`
@@ -159,10 +179,12 @@ export function projection(lens,view,width,height){
 }
 
 export function createOptics(renderer){
-  let buffer,material,plane
+  let buffer,quad
+  const materials=[]
   const stage=new T.Scene(),screen=new T.OrthographicCamera(-1,1,1,-1,0,1)
   const hdr=!!renderer.extensions.has('EXT_color_buffer_float')
   const lighting=studio(renderer)
+  const masks=createPaintMask(renderer)
   const lamps=new Map()
   function addLight(spec,i,group){
     const {kind,position,color,intensity,target=[0,1,0]}=spec
@@ -198,15 +220,21 @@ export function createOptics(renderer){
     }
     group.add(l)
   }
-  function allocate(){
+  function allocate(material){
     buffer=new T.WebGLRenderTarget(1,1,{type:hdr?T.HalfFloatType:T.UnsignedByteType,
       depthTexture:new T.DepthTexture(1,1),samples:Math.min(4,renderer.capabilities.maxSamples)})
-    material=new T.ShaderMaterial({
+    quad=new T.Mesh(new T.PlaneGeometry(2,2),material)
+    stage.add(quad)
+  }
+  // Keep optional taps out of the default GPU program. Even an inactive
+  // uniform branch can change sampling at the edges of existing shots.
+  function lensMaterial(protectedEdges){
+    const index=protectedEdges?1:0
+    return materials[index]??=new T.ShaderMaterial({
+      defines:protectedEdges?{DEPTH_AWARE_FOCUS:1}:{},
       vertexShader:'varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}',
       fragmentShader,depthWrite:false,depthTest:false
     })
-    plane=new T.PlaneGeometry(2,2)
-    stage.add(new T.Mesh(plane,material))
   }
   const group=new T.Group()
   function apply(scene,lens,view,width,height,paint,draw){
@@ -215,16 +243,13 @@ export function createOptics(renderer){
     if(!anime&&!view.settings&&!view.lights&&!view.lut&&!view.environment&&!view.surfaces&&!view.flags)return paint()
     const old=renderer.getRenderTarget()
     try{
-      const lights=view.lights??[
-        {kind:'point',position:[-1.4,1.8,1.25],color:0xffb26f,intensity:s.lamp},
-        {kind:'area',position:[2,2.35,1],target:[0,1,0],color:0x9dccff,intensity:s.window},
-        {kind:'sky',position:[0,1,0],color:0xc8dfff,intensity:s.fill},
-        {kind:'spot',position:[-.8,3.1,2.6],color:0xffead4,intensity:s.key,shadows:true}
-      ]
+      const lights=view.lightMode==='append'?[...studioLights(s),...(view.lights??[])]:view.lights??studioLights(s)
       lights.forEach((l,i)=>addLight(l,i,group))
       scene.add(group)
       if(!anime&&!view.settings&&!view.lut)return lighting.apply(scene,lens,view,paint)
-      if(!buffer)allocate()
+      const material=lensMaterial(s.depthAwareFocus)
+      if(!buffer)allocate(material)
+      quad.material=material
       buffer.setSize(width,height)
       renderer.setRenderTarget(buffer)
       lighting.apply(scene,lens,view,paint)
@@ -234,7 +259,9 @@ export function createOptics(renderer){
       const focus=Math.max(focal+.001,s.focus??3)
       const spot=group.children.find(o=>o.isSpotLight)
       const lut=view.lut
+      const mask=anime?masks.draw(scene,lens,view,width,height):null
       const values={
+        maskedPaint:!!mask,surfacePaint:s.brushSpace==='surface',paintMask:mask,
         rim:anime?s.rim??0:0,rimColor:new T.Color(anime?s.rimColor??0xffd994:0),
         paintBands:anime?s.bands??4:0,inkAmount:anime?s.ink??.85:0,inkWidth:anime?s.inkWidth??1.5:0,
         brushAmount:anime?s.brush??.35:0,inkColor:new T.Color(anime?s.inkColor??0x19152c:0),
@@ -249,6 +276,7 @@ export function createOptics(renderer){
         lutLo:lut?.lo??[0,0,0],lutHi:lut?.hi??[1,1,1],
         distortion:s.distortion??0,squeeze:s.squeeze??1,halation:s.halation??0,
         image:buffer.texture,depth:buffer.depthTexture,clip:[lens.near,lens.far],pixel:[1/width,1/height],
+        focusGuide:s.focusGuide??0,
         focus,blur:s.aperture?height*500*focal*focal/(sensor*s.aperture*(focus-focal)):0,
         exposure:s.exposure??0,temperature:((s.temperature??6500)-6500)/6000,tint:s.tint??0,
         contrast:s.contrast??1,saturation:s.saturation??1,bloom:s.bloom??0,contacts:s.contacts??0,
@@ -263,6 +291,7 @@ export function createOptics(renderer){
   }
   return {apply,hdr,dispose(){
     for(const l of lamps.values())l.shadow?.dispose()
-    lighting.dispose();lamps.clear();material?.dispose();plane?.dispose();buffer?.dispose()
+    for(const material of materials)material?.dispose()
+    masks.dispose();lighting.dispose();lamps.clear();quad?.geometry.dispose();buffer?.dispose()
   }}
 }

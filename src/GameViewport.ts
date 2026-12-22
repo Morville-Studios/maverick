@@ -1,3 +1,4 @@
+import { resolvePostProcess } from './PostProcess';
 import { Camera2D, WorldRect } from './Camera2D';
 import { createViewport, createNative2D, type Frame3D, type Viewport3D } from '@morvillestudios/maverick/render3d';
 import { GameElement } from './GameElement';
@@ -183,7 +184,7 @@ export class GameViewport {
   private _overlayCanvas: HTMLCanvasElement | null = null;
   private _glRenderer: WebGL2Renderer | null = null;
   private _activeRenderer: ViewportRendererMode = 'canvas2d';
-  private _postProcess: Required<PostProcessConfig> = { vignette: 0, glow: 0, tint: '#ffffff' };
+  private _postProcess: Required<PostProcessConfig> = resolvePostProcess();
   private _logger: GameLog;
   private _id: number;
   private _sprites: SpriteManager;
@@ -459,11 +460,7 @@ export class GameViewport {
 
   /** Configures screen-space post-processing (`vignette`, `glow`, `tint`). */
   setPostProcess(config: PostProcessConfig) {
-    this._postProcess = {
-      vignette: Math.min(1, Math.max(0, config.vignette ?? 0)),
-      glow: Math.min(1, Math.max(0, config.glow ?? 0)),
-      tint: config.tint ?? '#ffffff',
-    };
+    this._postProcess = resolvePostProcess(config);
     this._glRenderer?.setPostProcess(this._postProcess);
   }
 

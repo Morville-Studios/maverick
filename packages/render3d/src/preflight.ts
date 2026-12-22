@@ -1,5 +1,5 @@
 /** Narrow, self-contained GLB 2 profile used by Avatarium. No external resource requests. */
-interface Document {
+export interface GLBDocument3D {
   asset: { version: string }
   extensionsRequired?: string[]
   extensionsUsed?: string[]
@@ -8,17 +8,24 @@ interface Document {
   accessors: { bufferView: number, type: string, componentType: number, count: number,
     byteOffset?: number, sparse?: {count:number,indices:{bufferView:number,componentType:number,byteOffset?:number},
       values:{bufferView:number,byteOffset?:number}}, normalized?: boolean }[]
-  images?: { uri?: string, bufferView: number, mimeType: string }[]
+  images?: { name?:string, uri?: string, bufferView: number, mimeType: string }[]
   textures?: { source: number, sampler?: number }[]
   samplers?: unknown[]
   materials?: Record<string, unknown>[]
-  meshes: { primitives: { attributes: Record<string, number>, indices?: number, material?: number, targets?: Record<string,number>[] }[] }[]
-  nodes: { children?: number[], mesh?: number, skin?: number }[]
-  skins?: { joints: number[], skeleton?: number, inverseBindMatrices?: number }[]
+  meshes: { name?:string, extras?:{targetNames?:string[]}, primitives: { attributes: Record<string, number>, indices?: number, material?: number, targets?: Record<string,number>[] }[] }[]
+  nodes: { name?:string, translation?:number[], rotation?:number[], scale?:number[], matrix?:number[], children?: number[], mesh?: number, skin?: number }[]
+  skins?: { name?:string, extras?:{avatarium?:GLBRig3D}, joints: number[], skeleton?: number, inverseBindMatrices?: number }[]
   scene?: number
   scenes: { nodes: number[] }[]
-  animations?: { name?:string, samplers: { input: number, output: number }[],
-    channels: { sampler: number, target: { node: number } }[] }[]
+  animations?: { name?:string, samplers: { input: number, output: number, interpolation?:string }[],
+    channels: { sampler: number, target: { node: number, path:string } }[] }[]
+}
+
+export interface GLBRig3D {
+  id:string
+  version:string|number
+  joints:readonly {name:string,parent:string|null}[]
+  sockets:Readonly<Record<string,string>>
 }
 
 function check(ok: unknown, feature: string): asserts ok {
@@ -39,12 +46,14 @@ export function readGLBContainer(bytes: ArrayBuffer) {
   check(bin <= bytes.byteLength && bin % 4 === 0 && u32(16) === 0x4e4f534a, 'JSON chunk')
   check(u32(bin - 4) === 0x004e4942 && bin + u32(bin - 8) === bytes.byteLength &&
     bytes.byteLength % 4 === 0, 'binary chunk')
-  const doc: Document = JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(new Uint8Array(bytes,20,bin-28)))
+  const doc: GLBDocument3D = JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(new Uint8Array(bytes,20,bin-28)))
   check(doc?.asset?.version === '2.0', 'asset version')
   return {doc,bin,data}
 }
 
-export function preflight(bytes: ArrayBuffer) {
+/** When requested the validated document is returned with its unpadded binary
+ * range in the caller's original bytes. Treat both as one immutable snapshot. */
+export function preflight(bytes: ArrayBuffer, {metadata = false} = {}) {
   const {doc,bin,data}=readGLBContainer(bytes)
   check(!doc.extensionsRequired?.length, 'required extensions ' + doc.extensionsRequired)
   check(doc.buffers?.length === 1 && doc.buffers[0].uri === undefined, 'external buffer')
@@ -200,5 +209,39 @@ export function preflight(bytes: ArrayBuffer) {
       check(visited.has(ch.target.node),'animation target')
     }
   }
-  return {clips:(doc.animations??[]).map((clip,i)=>clip.name || 'animation_'+i)}
+  const clips=(doc.animations??[]).map((clip,i)=>clip.name || 'animation_'+i)
+  check(new Set(clips).size===clips.length,'duplicate animation name')
+  const skins=(doc.skins??[]).map((skin,index)=>{
+    const joints=skin.joints.map(i=>doc.nodes[i].name??null)
+    const rig=skin.extras?.avatarium
+    if(rig!==undefined){
+      const label='skin '+index+' rig '
+      check(rig && typeof rig.id==='string' && rig.id && (typeof rig.version==='string' ? rig.version : Number.isSafeInteger(rig.version)),
+        label+'identity')
+      check(Array.isArray(rig.joints) && rig.joints.length>0 && rig.joints.length<=joints.length,label+'binding')
+      const names=new Set<string>()
+      for(const [i,j] of rig.joints.entries()){
+        const parent=parents.get(skin.joints[i])
+        check(j && typeof j.name==='string' && j.name && !names.has(j.name) && j.name===joints[i] &&
+          (j.parent===null ? parent===undefined||!skin.joints.includes(parent) :
+            parent!==undefined && doc.nodes[parent].name===j.parent && skin.joints.includes(parent)),label+'binding at '+i)
+        names.add(j.name)
+      }
+      check(rig.sockets && typeof rig.sockets==='object' && !Array.isArray(rig.sockets),label+'sockets')
+      for(const [socket,target] of Object.entries(rig.sockets))
+        check(socket && typeof target==='string' && joints.includes(target),label+'socket '+socket)
+    }
+    return {name:skin.name,joints,rig}
+  })
+  if(!metadata)return {clips}
+  const morphs=new Set<string>()
+  for(const mesh of doc.meshes){
+    const names=mesh.extras?.targetNames
+    if(names!==undefined){
+      check(Array.isArray(names)&&names.every(n=>typeof n==='string'&&n)&&new Set(names).size===names.length &&
+        mesh.primitives.every(p=>(p.targets?.length??0)===names.length),'morph names on '+mesh.name)
+      for(const name of names)morphs.add(name)
+    }
+  }
+  return {clips,metadata:{document:doc,skins,morphs:[...morphs],json:{offset:20,length:bin-28},binary:{offset:bin,length:size}}}
 }

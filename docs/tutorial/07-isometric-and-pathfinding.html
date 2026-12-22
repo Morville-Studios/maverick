@@ -53,7 +53,7 @@
 
   <div class="layout">
     <aside class="sidebar">
-      <span class="version-pill">v0.12.0 Wiki</span>
+      <span class="version-pill">v0.13.0 Wiki</span>
       <div class="nav-group">
         <div class="nav-label">Beginner</div>
         <ul class="nav-list">
@@ -168,7 +168,7 @@ const path = GridPathfinder.findPath(startCell, cell, {
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.12.0 • MIT License</span>
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.13.0 • MIT License</span>
       <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
     </div>
   </footer>
@@ -195,24 +195,17 @@ const path = GridPathfinder.findPath(startCell, cell, {
     }
 
     class IsoHero extends GameElement {
-      onUpdate(_g, dt) {
+      onUpdate(game) {
         const path = this.State.path;
-        if (!path || path.length === 0) return;
+        if (!path.length || this.move) return;
         const next = path[0];
         const target = tileCenter(next.x, next.y);
-        const dx = target.x - this.Config.pos.x;
-        const dy = target.y - this.Config.pos.y;
-        const dist = Math.hypot(dx, dy);
-        const step = 125 * dt;
-        if (dist <= step) {
-          this.Config.pos.x = target.x;
-          this.Config.pos.y = target.y;
-          this.State.grid = { x: next.x, y: next.y };
+        const distance = Math.hypot(target.x - this.Config.pos.x, target.y - this.Config.pos.y);
+        this.move = game.Tweens.to(this.Config.pos, target, distance / 125, undefined, () => {
+          this.State.grid = next;
           path.shift();
-        } else {
-          this.Config.pos.x += (dx / dist) * step;
-          this.Config.pos.y += (dy / dist) * step;
-        }
+          this.move = undefined;
+        });
       }
       onDraw(g) {
         const ctx = g.Viewport.Canvas2DContext;
@@ -274,10 +267,7 @@ const path = GridPathfinder.findPath(startCell, cell, {
     root.addEventListener('click', (ev) => {
       const canvas = root.querySelector('canvas');
       if (!canvas || !game.cam || !game.map) return;
-      const rect = canvas.getBoundingClientRect();
-      const sx = ((ev.clientX - rect.left) / rect.width) * 560;
-      const sy = ((ev.clientY - rect.top) / rect.height) * 280;
-      const world = game.cam.screenToWorld({ x: sx, y: sy });
+      const world = game.cam.screenToWorld(game.Viewport.clientToLogical(ev.clientX, ev.clientY));
       const cell = game.map.worldToTile(world.x, world.y);
       if (cell.x < 0 || cell.y < 0 || cell.x >= COLS || cell.y >= ROWS) return;
       if (!game.map.isWalkable('ground', cell.x, cell.y, [2])) {
@@ -289,6 +279,8 @@ const path = GridPathfinder.findPath(startCell, cell, {
         isWalkable: (x, y) => game.map.isWalkable('ground', x, y, [2]),
       });
       if (path) {
+        if (game.hero.move) game.Tweens.cancel(game.hero.move);
+        game.hero.move = undefined;
         game.hero.State.path = path;
         logEl.textContent = 'Walking center-to-center to (' + cell.x + ', ' + cell.y + ') | ' + path.length + ' steps';
       }
@@ -296,6 +288,8 @@ const path = GridPathfinder.findPath(startCell, cell, {
 
     document.getElementById('btn-iso-reset').addEventListener('click', () => {
       const c = tileCenter(0, 0);
+      if (game.hero.move) game.Tweens.cancel(game.hero.move);
+      game.hero.move = undefined;
       game.hero.Config.pos = { ...c };
       game.hero.State.grid = { x: 0, y: 0 };
       game.hero.State.path = [];

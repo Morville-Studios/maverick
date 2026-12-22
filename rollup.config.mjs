@@ -8,18 +8,19 @@ export default [
   {
     input: "src/index.ts",
     external: ["@morvillestudios/maverick/render3d"],
+    // Keep local debugger maps without pointing consumers at unpublished files.
     output: [
       {
         file: packageJson.main,
         format: "cjs",
         paths: {"@morvillestudios/maverick/render3d":"../render3d/index.js"},
-        sourcemap: true,
+        sourcemap: "hidden",
       },
       {
         file: packageJson.module,
         format: "esm",
         paths: {"@morvillestudios/maverick/render3d":"../render3d/index.js"},
-        sourcemap: true,
+        sourcemap: "hidden",
       },
     ],
     plugins: [

@@ -53,7 +53,7 @@
 
   <div class="layout">
     <aside class="sidebar">
-      <span class="version-pill">v0.12.0 Wiki</span>
+      <span class="version-pill">v0.13.0 Wiki</span>
       <div class="nav-group">
         <div class="nav-label">Beginner</div>
         <ul class="nav-list">
@@ -194,12 +194,12 @@ const move = body.step(hero, solidWalls, dt, collisions);</code></pre>
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.12.0 • MIT License</span>
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.13.0 • MIT License</span>
       <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
     </div>
   </footer>
   <script type="module">
-    import { CollisionBox, CollisionSets, CollisionSystem, Game, GameElement, KinematicBody } from './maverick.esm.js';
+    import { BoxCollider2D, CollisionBox, CollisionSets, CollisionSystem, Game, GameElement, KinematicBody } from './maverick.esm.js';
 
     // PoC 1: Collisions & Raycast
     const logCol = document.getElementById('log-col');
@@ -216,6 +216,7 @@ const move = body.step(hero, solidWalls, dt, collisions);</code></pre>
         this.Input.bindAction('up', ['ArrowUp', 'w']); this.Input.bindAction('down', ['ArrowDown', 's']);
         this.cs = new CollisionSystem(64);
         this.hero = new Actor(this.Logger, { name: 'HERO', pos: { x: 50, y: 80 } }, { w: 30, h: 30, color: '#00d4ff', hit: false });
+        this.body = new KinematicBody();
         const hc = new CollisionSets(1, 2); hc.Active = true;
         hc.addBox(new CollisionBox(this.hero, { xOffset: 0, yOffset: 0, width: 30, height: 30, color: '#00d4ff' }));
         hc.onCollisionEnter = (o) => { this.hero.State.hit = true; logCol.textContent = 'onCollisionEnter -> ' + o.Config.name; };
@@ -238,10 +239,9 @@ const move = body.step(hero, solidWalls, dt, collisions);</code></pre>
       }
       onDisengaged() {}
       onUpdate(dt) {
-        if (this.Input.isActionPressed('left')) this.hero.Config.pos.x -= 160 * dt;
-        if (this.Input.isActionPressed('right')) this.hero.Config.pos.x += 160 * dt;
-        if (this.Input.isActionPressed('up')) this.hero.Config.pos.y -= 160 * dt;
-        if (this.Input.isActionPressed('down')) this.hero.Config.pos.y += 160 * dt;
+        const held = key => Number(this.Input.isActionPressed(key));
+        this.body.stepTopDown(this.hero, [], dt,
+          (held('right') - held('left')) * 160, (held('down') - held('up')) * 160, this.cs);
         if (this.ray) { this.ray.ttl -= dt; if (this.ray.ttl <= 0) this.ray = null; }
         this.cs.step(this.Elements.All);
       }
@@ -284,7 +284,7 @@ const move = body.step(hero, solidWalls, dt, collisions);</code></pre>
         const bridge = new Block(this.Logger, { name: 'bridge', pos: { x: 310, y: 100 } }, { w: 150, h: 10, color: '#22d3ee', oneWay: true });
         const bc = new CollisionSets(1, 1); bc.Active = true; bc.addBox(new CollisionBox(bridge, { xOffset: 0, yOffset: 0, width: 150, height: 10, color: '#22d3ee', oneWay: true })); bridge.Config.collisions = bc;
         [floor, ramp, bridge, this.hero].forEach((e) => this.Elements.add(e));
-        this.solids = [floor, ramp, bridge];
+        this.solids = [floor, ramp, bridge, ...BoxCollider2D.walls(this.Logger, { x: 8, y: -220, width: 544, height: 440 })];
       }
       onDisengaged() {}
       onUpdate(dt) {
@@ -293,7 +293,6 @@ const move = body.step(hero, solidWalls, dt, collisions);</code></pre>
         if (this.onFloor && this.Input.isActionJustPressed('jump')) this.body.vy = -370;
         const move = this.body.step(this.hero, this.solids, dt, this.cs);
         this.onFloor = move.onFloor;
-        this.hero.Config.pos.x = Math.max(8, Math.min(530, this.hero.Config.pos.x));
       }
       onDraw(dt) { this.Viewport.clear(); this.Elements.redrawSorted(this, dt); }
     }

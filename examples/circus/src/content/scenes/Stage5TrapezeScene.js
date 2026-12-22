@@ -1,3 +1,4 @@
+import { withinRadius2D } from '../../../maverick.esm.js';
 import { GOAL_X, H } from '../systems/constants.js';
 import { BaseStageScene } from '../systems/BaseStageScene.js';
 import stageLayout from './stage5.scene.json' with { type: 'json' };
@@ -87,7 +88,7 @@ export class Stage5TrapezeScene extends BaseStageScene {
       const ang = Math.sin(rp.swingT) * rp.amp;
       const rx = rp.anchorX + Math.sin(ang) * rp.len - 12;
       const ry = rp.anchorY + Math.cos(ang) * rp.len - 12;
-      if (rp.cooldown <= 0 && p.vy > -60 && Math.hypot(p.x - rx, p.y - ry) < 22) {
+      if (rp.cooldown <= 0 && p.vy > -60 && withinRadius2D(p.x, p.y, rx, ry, 22, 'strict')) {
         this.ropeIdx = i;
         p.vy = 0;
         this.game.addScore(100);

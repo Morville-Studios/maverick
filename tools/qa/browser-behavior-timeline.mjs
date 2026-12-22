@@ -1,3 +1,4 @@
+import { editorBrowser, editorBrowserFlags } from './editor-browser.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -22,10 +23,10 @@ function replace(relative, source) {
   backups.set(target, fs.existsSync(target) ? fs.readFileSync(target) : null);
   fs.copyFileSync(path.join(repo, source), target);
 }
-for (const name of ['behavior-studio.js', 'behavior-studio.html', 'behavior-project.mjs', 'behavior-graph.mjs',
+for (const name of ['behavior-studio.js', 'behavior-timeline.mjs', 'behavior-studio.html', 'behavior-project.mjs', 'behavior-graph.mjs',
   'ide-service.mjs', 'managed-project.mjs', 'ide-service.cjs', 'ide-definition.cjs', 'play-debug.cjs', 'play-breakpoints.mjs', 'ide-code-wiring.cjs', 'ide-export.cjs'])
   replace(`tools/editor/${name}`, `packages/create-maverick/template/tools/editor/${name}`);
-replace('tools/project.cjs', 'packages/create-maverick/lib/project.cjs');
+require('../../packages/create-maverick/lib/install-project-tools.cjs')(project, backups);
 const original = fs.readFileSync(behaviorPath);
 const files = [];
 function collect(directory, prefix = '') {
@@ -44,10 +45,7 @@ const server = await vite.createServer({ root: project, configFile: false, plugi
   server: { host: '127.0.0.1', port: 0, hmr: false } });
 await server.listen();
 const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
-const browserRoot = path.join(process.env.USERPROFILE ?? '', 'AppData', 'Local', 'ms-playwright');
-const version = fs.readdirSync(browserRoot).filter(name => name.startsWith('chromium_headless_shell-')).sort().at(-1);
-const binary = process.env.MAVERICK_CHROMIUM_PATH ?? path.join(browserRoot, version, 'chrome-headless-shell-win64', 'chrome-headless-shell.exe');
-const browser = spawn(binary, ['--no-sandbox', '--disable-gpu', '--no-proxy-server', '--remote-debugging-port=9233',
+const browser = spawn(editorBrowser, [...editorBrowserFlags, '--remote-debugging-port=9233',
   `--user-data-dir=${path.join(repo, '.artifacts', `timeline-chromium-${process.pid}`)}`, 'about:blank'],
 { windowsHide: true, stdio: ['ignore', 'ignore', 'pipe'] });
 let stderr = ''; browser.stderr.on('data', chunk => { stderr += chunk.toString(); });
