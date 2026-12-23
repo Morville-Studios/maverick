@@ -16,7 +16,7 @@ function chunk(type, data) {
   length.writeUInt32BE(data.length); checksum.writeUInt32BE(crc32(Buffer.concat([name, data])));
   return Buffer.concat([length, name, data, checksum]);
 }
-/** Locally generated starter art; every frame is editable or replaceable in Sprite Studio. */
+/** Locally generated starter art with replaceable frames. */
 function spritePng(width, height, left = [56, 189, 248], right = [251, 146, 60]) {
   const header = Buffer.alloc(13), raw = Buffer.alloc((1 + width * 4) * height);
   header.writeUInt32BE(width, 0); header.writeUInt32BE(height, 4); header[8] = 8; header[9] = 6;

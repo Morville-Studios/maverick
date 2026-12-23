@@ -7,20 +7,18 @@ import path from 'node:path'
 import assert from 'node:assert/strict'
 import {setTimeout as wait} from 'node:timers/promises'
 
-const font=path.resolve(process.env.MAVERICK_TEST_FONT??'C:/Windows/Fonts/arial.ttf')
 const browsers={
   edge:process.env.EDGE??'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
   chrome:process.env.MAVERICK_CHROMIUM_PATH??'google-chrome',
   firefox:process.env.FIREFOX_BIN??'C:/Program Files/Mozilla Firefox/firefox.exe'
 }
-const game=path.resolve('examples/management/dist'), editor=path.resolve('tools/editor')
-assert.ok(fs.existsSync(font)&&fs.existsSync(path.join(game,'index.html')),'Build Management and set MAVERICK_TEST_FONT to a local TTF')
+const game=path.resolve('examples/management/dist')
+assert.ok(fs.existsSync(path.join(game,'index.html')),'Build Management')
 const server=createServer((req,res)=>{
   const url=new URL(req.url,'http://localhost').pathname
-  const root=url.startsWith('/editor/')?editor:game
-  const target=path.resolve(root,url==='/'?'index.html':url.slice(root===editor?8:1))
+  const target=path.resolve(game,url==='/'?'index.html':url.slice(1))
   const mime={'.html':'text/html','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css'}[path.extname(target)]
-  if(!mime||!target.startsWith(root+path.sep)||!fs.existsSync(target)){
+  if(!mime||!target.startsWith(game+path.sep)||!fs.existsSync(target)){
     res.writeHead(404);res.end();return
   }
   res.setHeader('Content-Type',mime+'; charset=utf-8')
@@ -144,8 +142,7 @@ async function exercise(name){
     assert.equal(await evaluate(focus),'Slot 1')
     await activate('Close')
     assert.equal(await evaluate(focus),'Save')
-    await visit('/editor/font-studio.html')
-    await visit('/')
+    await visit('/index.html')
     if(ff)await until('document.hasFocus()')
     await until(host+'?.textContent.includes("Load game")')
     async function restore(slot,count,menu='Load'){
@@ -170,20 +167,6 @@ async function exercise(name){
     await activate('Close')
     await supplies(5)
     console.log('Five slots across reload, cancel, overwrite, corrupt data, live labels and bidirectional nested focus at 3 sizes passed')
-    await visit('/editor/font-studio.html')
-    await until('!!document.querySelector("#ttf")?.onchange')
-    if(ff){
-      const element=(await call('script.evaluate',{target:{context},expression:'document.querySelector("#ttf")',awaitPromise:false})).result
-      await call('input.setFiles',{context,element:{sharedId:element.sharedId},files:[font]})
-    }else{
-      const {root}=await call('DOM.getDocument')
-      const {nodeId}=await call('DOM.querySelector',{nodeId:root.nodeId,selector:'#ttf'})
-      await call('DOM.setFileInputFiles',{nodeId,files:[font]})
-    }
-    await until('document.querySelector("#status").textContent.includes("rendered its preview")')
-    assert.ok(await evaluate('[...document.fonts].some(f=>f.status==="loaded"&&f.family.startsWith("maverick-preview-"))'))
-    assert.ok(await evaluate('document.querySelector("#canvas").getContext("2d").getImageData(0,64,300,64).data.some((n,i)=>i%4===0&&n>100)'))
-    console.log('TrueType file decoded and rendered',path.basename(font))
   }finally{
     close()
   }

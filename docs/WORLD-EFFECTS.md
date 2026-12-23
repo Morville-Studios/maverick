@@ -40,7 +40,7 @@ Call beforeDraw with the game time in seconds before drawing the frame. A statio
 
 ## Author particles
 
-In a new Three project, open Room Studio, choose **Camera & light** and **Add particle effect**. Set position, colors, lifetime, count and wind. Press **Play** or **Step** to preview. Save the room and export normally. Saved effect JSON can be passed directly to ParticleEmitter3D or added to the room's particles list. Existing rooms need no changes.
+Use [Maverick IDE](https://github.com/Morville-Studios/maverick-ide) for optional visual authoring. Open Room Studio, choose **Camera & light** and **Add particle effect**, then preview with Play or Step. Games can load effects independently. Saved effect JSON can be passed directly to ParticleEmitter3D or added to the room's particles list. Existing rooms need no changes.
 
 To build a custom inspector, use mountParticleEditor3D(host, options, commit). The callback receives a fresh, validated configuration. Replace the emitter on commit and dispose the previous instance. Call the editor's dispose method on close. particlePresets3D lists available names. particleSettings3D validates and expands defaults.
 

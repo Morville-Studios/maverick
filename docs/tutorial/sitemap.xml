@@ -81,12 +81,12 @@
     <priority>0.85</priority>
   </url>
   <url>
-    <loc>https://maverick.morvillestudios.com/17-gameplay-primitives.html</loc>
+    <loc>https://maverick.morvillestudios.com/16-visual-editor.html</loc>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
   <url>
-    <loc>https://maverick.morvillestudios.com/16-visual-editor.html</loc>
+    <loc>https://maverick.morvillestudios.com/17-gameplay-primitives.html</loc>
     <changefreq>weekly</changefreq>
     <priority>0.85</priority>
   </url>
@@ -97,4 +97,5 @@
   </url>
   <url><loc>https://maverick.morvillestudios.com/19-loading.html</loc><changefreq>weekly</changefreq><priority>0.85</priority></url>
   <url><loc>https://maverick.morvillestudios.com/controller/</loc></url>
+  <url><loc>https://maverick.morvillestudios.com/examples.html</loc></url>
 </urlset>

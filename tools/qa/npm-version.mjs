@@ -60,6 +60,4 @@ export function stamp(distance,root='.') {
 if (process.argv[1] && import.meta.url===pathToFileURL(fs.realpathSync.native(process.argv[1])).href) {
   const distance=releaseDistance()
   stamp(distance)
-  if(distance && !process.argv.includes('--publish-check'))
-    execFileSync(process.execPath,['tools/qa/sync-project-wizard-template.mjs','--write'],{stdio:'inherit'})
 }

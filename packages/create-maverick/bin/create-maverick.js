@@ -128,7 +128,6 @@ if (options.inputPreset !== 'keyboard') {
   const inputSource = fs.readFileSync(path.join(__dirname, '../template/src/game/InputPreset.ts'), 'utf8');
   write('src/game/InputPreset.ts', inputSource.replace("= 'keyboard';", `= '${options.inputPreset}';`));
 }
-write('tools/editor/index.html', fs.readFileSync(path.join(targetDir, 'tools/editor/index.html'), 'utf8').replace('__MAVERICK_PROJECT_ID__', JSON.stringify(project.projectId)));
 write('index.html', fs.readFileSync(path.join(targetDir, 'index.html'), 'utf8').replace(/mav028-build-20261129/g, path.basename(targetDir)));
 write('package.json', json({
   name: projectName,
@@ -136,6 +135,7 @@ write('package.json', json({
   engines: { node: '^20.19.0 || >=22.12.0' },
   scripts: {
     dev: 'vite',
+    test: 'npm run check:project && tsc --noEmit && node --test',
     'generate:project': 'node tools/project.cjs generate',
     'check:project': 'node tools/project.cjs check',
     'diagnose:project': 'node tools/project.cjs diagnose',
@@ -144,10 +144,10 @@ write('package.json', json({
     'recover:project': 'node tools/project.cjs recover',
     'upgrade:project': 'node tools/project.cjs upgrade',
     build: `npm run check:project && tsc --noEmit && vite build --base=${options.basePath}`,
-    preview: 'vite preview',
+    preview: options.basePath === './' ? 'vite preview' : `vite preview --base=${options.basePath}`,
   },
   devDependencies: {
-    '@morvillestudios/maverick': '0.15.0',
+    '@morvillestudios/maverick': '0.16.0',
     typescript: '^5.0.4', vite: '^8.4.4',
   },
 }));
@@ -162,18 +162,17 @@ write('README.md', `# ${path.basename(targetDir)}
 
 Before implementing a feature, follow [AGENTS.md](AGENTS.md) to check what Maverick already provides. Use those APIs and keep game rules in this project.
 
-Run \`npm install\`, then \`npm run dev\` for local play. Run \`npm run build\` from this directory to create a distributable \`dist/index.html\`; \`npm run preview\` serves the built game.
+Run \`npm install\`, then \`npm test\` and \`npm run dev\`. Run \`npm run build\` to create \`dist/index.html\`. Use \`npm run preview\` to serve the built game.
 
-Maverick uses Three.js for 2D, isometric and 3D scenes. All rendering tools are included in @morvillestudios/maverick. Open /tools/editor/room-studio.html to create a 3D room or import GLB assets.
+The resource index is \`maverick.project.json\` (schema v${project.schemaVersion}). Keep code, data and media under \`src/content/<type>/\`. Use \`src/game/\` for global composition and \`startupSceneId\` to select the first scene. After changing the index run \`npm run generate:project\`. Never edit \`src/generated/\` directly.
 
-The source of truth is \`maverick.project.json\` (schema v4). Code, data, and media for each resource type live together under \`src/content/<type>/\`. \`src/game/\` owns global composition; \`src/generated/\` is generated and must not be edited. \`startupSceneId\` selects the first scene to play. Run \`npm run check:project\` before building. Project operation bundles can be applied with \`npm run apply:project -- path/to/bundle.json\`; obtain the current revision with \`npm run revision:project\`. After an interrupted write, run \`npm run recover:project\`. While \`npm run dev\` is running, open \`/tools/editor/\` on the same Vite origin. The New Project page at \`/tools/editor/new-project.html\` can create another managed project in an empty user-granted folder. This hosted editor can open indexed scenes, export transactional scene/object/startup/map operations, and play saved scenes through this game's real classes. Open \`/tools/editor/sprite-studio.html\` to import PNG sprite frames and author per-frame regions and clips. Open \`/tools/editor/map-studio.html\` to paint managed orthogonal and isometric ground maps, then attach one to a scene. Open \`/tools/editor/audio-studio.html\` to import and preview PCM WAV cues. Open \`/tools/editor/font-studio.html\` to import TrueType fonts and named text styles. Open \`/tools/editor/ui-studio.html\` to author game UI layouts and export checked bundles. Open /tools/editor/code-studio.html to edit authored TypeScript and create system scripts through checked bundles. Apply and reopen bundles before playing edits. Run npm run diagnose:project and click Load Diagnostics in Code Studio to inspect source-path failures.
+- Run \`npm run check:project\` to validate resources and generated registrations offline.
+- Use \`npm run diagnose:project\` for file-specific diagnostics.
+- Read the current revision with \`npm run revision:project\`. Apply checked changes with \`npm run apply:project -- path/to/bundle.json\` and recover interrupted writes with \`npm run recover:project\`.
+- Run \`npm run upgrade:project -- preview\` before applying a schema upgrade.
+
+Maverick uses Three.js for 2D, isometric and 3D games. The optional Maverick IDE opens this game folder separately. If you supply \`public/room.json\`, the game loads it in place of the default scene. Keep the referenced GLBs in \`.maverick-room/models/\`.${visualTemplate ? '\n\nThis starter uses managed scenes, sprites, audio and UI. Edit gameplay rules in the checked behavior resources.' : ''}
 `);
 
-if (visualTemplate) {
-  const readme = fs.readFileSync(path.join(targetDir, 'README.md'), 'utf8');
-  write('README.md', readme.replace('schema v4', 'schema v6') +
-    '\nThis visual game starter uses managed scenes, sprites, audio, UI and behavior rules. Open the Studios from the editor to change its title, stage, collisions, score and scene transition. The only TypeScript files are project composition and input bindings; gameplay rules live in checked behavior resources.\n');
-}
-
 console.log(`Created Maverick project in ${targetDir}`);
-console.log(`Next steps:\n  cd ${targetName}\n  npm install\n  npm run dev\n  npm run build`);
+console.log(`Next steps:\n  cd ${targetName}\n  npm install\n  npm test\n  npm run dev\n  npm run build`);

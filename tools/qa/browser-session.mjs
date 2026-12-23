@@ -10,7 +10,7 @@ export async function browserSession(binary,ff=false){
   fs.mkdirSync('.artifacts',{recursive:true})
   const profile=fs.mkdtempSync(path.resolve('.artifacts/browser-session-'))
   const args=ff?['-headless','-no-remote','-profile',profile,'--remote-debugging-port','0']:
-    ['--headless=new','--no-first-run','--disable-background-networking','--user-data-dir='+profile,'--remote-debugging-port=0']
+    ['--headless=new','--edge-skip-compat-layer-relaunch','--no-first-run','--disable-background-networking','--user-data-dir='+profile,'--remote-debugging-port=0']
   const child=spawn(binary,[...args,'about:blank'],{windowsHide:true,stdio:['ignore','pipe','pipe']})
   let address,failed,socket
   child.on('error',error=>failed=error)
@@ -49,6 +49,10 @@ export async function browserSession(binary,ff=false){
     throw error
   }
   function close(){
+    if(!ff&&socket?.readyState===WebSocket.OPEN){
+      socket.send(JSON.stringify({id:2147483647,method:'Browser.close'}))
+      return
+    }
     socket?.close()
     child.kill()
   }

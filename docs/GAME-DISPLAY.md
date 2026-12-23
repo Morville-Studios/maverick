@@ -14,7 +14,7 @@ game.mount(host, { shell: { title: 'Sunset study' } })
 - Use the square maximize button to enter fullscreen. The border and title bar disappear. The **Maverick** button remains in the top left. Choose **Windowed** to return. Browser fullscreen exit restores the bar automatically. When fullscreen is unavailable the window fills the browser viewport and Escape returns to windowed play.
 - **Audio** opens the master, music and sound effect controls. The sliders adjust the game's mixer. A standalone host supplies its own audio connection. **Graphics** changes the render resolution to 100%, 80%, 75%, 65% or 50%. Logical game dimensions and pointer coordinates stay the same. Narrow windows keep these controls under **Maverick**.
 - The options dialog pauses Game simulation and traps focus. Close it with Escape or the close button. The game keeps its earlier pause state. Supply a unique `storageKey` to remember graphics locally. Audio stays per mount. **Reset graphics** restores the host defaults.
-- For a standalone renderer, import `mountGameShell` from the base package. Mount your viewport in `shell.surface`, resize it using the surface's current CSS dimensions and your pixel ratio multiplied by `settings.renderScale`. Connect `onSettings` to the host mixer and `onMenuChange` to gameplay input. Dispose the viewport and then the shell. The [room entry](../packages/create-maverick/template/tools/editor/room-entry.js) demonstrates the integration.
+- For a standalone renderer, import `mountGameShell` from the base package. Mount your viewport in `shell.surface`, resize it using the surface's current CSS dimensions and your pixel ratio multiplied by `settings.renderScale`. Connect `onSettings` to the host mixer and `onMenuChange` to gameplay input. Dispose the viewport and then the shell. See [the Office game](../examples/office3d/office.mjs) for a working game shell.
 
 ## Demo controls
 
@@ -26,7 +26,7 @@ To add the selector to a 3D host, pass `shading: 'realistic'` to `mountGameShell
 
 ## Anime shading
 
-In [Room Studio](ROOM-STUDIO.md) open **Camera & light**, choose **Shading → anime**, then edit the paint and ink controls. Save, reopen or export to preserve that look. In the Cinemo integration use **Cinematography → Shading → Anime** on each shot. The UI requires Maverick 0.11.0 for the imports below.
+In [Maverick IDE’s Room Studio](https://github.com/Morville-Studios/maverick-ide/blob/master/docs/ROOM-STUDIO.md) open **Camera & light**, choose **Shading → anime**, then edit the paint and ink controls. Save, reopen or export to preserve that look. In the Cinemo integration use **Cinematography → Shading → Anime** on each shot. The UI requires Maverick 0.11.0 for the imports below.
 
 The camera bank applies the finish to the scene's beauty image. It flattens lighting into paint bands, darkens silhouettes and color boundaries, tints shadows and adds diagonal brush texture. The same Avatarium GLB can appear in a realistic panel and a painted panel simultaneously. Existing cel and realistic looks remain available. Depth, normal, ID and motion passes keep their original data.
 

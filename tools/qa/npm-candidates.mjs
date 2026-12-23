@@ -1,17 +1,16 @@
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
-import os from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { build } from 'vite'
-import { renderWizardProject } from '../editor/project-wizard-files.mjs'
+import { createGame, checkHeadlessGame, play } from './npm-game.mjs'
+import { inspectFiles, inspectGraph } from './npm-boundary.mjs'
 import { candidates, destination, digest, missing, read, verify } from './npm-release.mjs'
 
 const root = process.cwd()
 const npm = (cwd, ...args) => execFileSync(process.execPath, [process.env.npm_execpath, ...args],
   { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim()
-const wizard = read('tools/editor/new-project-template.json')
 const [base] = candidates
 fs.mkdirSync(destination, {recursive: true})
 const packages = candidates.map(({directory, name, tag}) => {
@@ -22,6 +21,7 @@ const packages = candidates.map(({directory, name, tag}) => {
   assert.equal(pack.name, name)
   assert.equal(digest(filename), integrity)
   const paths = files.map(file => file.path)
+  inspectFiles(directory,paths)
   const allowed = /^dist\/(?:esm\/TimersAndTweens\.(?:js|d\.ts)|(?:esm|cjs)\/(?:index\.js|package\.json)|index\.d\.ts|physics\/index\.(?:[mc]js|d\.[mc]ts)|render3d\/(?:package\.json|[\w/-]+(?:\.d\.ts|\.js)))$/
   const required = ['LICENSE','README.md','package.json','docs/AI-GUIDE.md','dist/index.d.ts']
   for (const file of paths) assert.ok(required.includes(file) || allowed.test(file), file)
@@ -74,14 +74,7 @@ async function render(dir) {
 }
 
 for (const kind of ['sprite','rig']) {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(),'maverick-consumer-'))
-  const files = renderWizardProject(wizard,{projectName:'consumer',projectId:'consumer',
-    width:640,height:360,renderer:'three',template:kind==='sprite'?'isometric':'starter'}).files
-  for (const file of files) {
-    const target = path.join(dir,file.path)
-    fs.mkdirSync(path.dirname(target),{recursive:true})
-    fs.writeFileSync(target,file.bytes)
-  }
+  const dir=createGame(kind==='sprite'?'isometric':'starter')
   const manifest = read(path.join(dir,'package.json'))
   const pins={...manifest.dependencies,...manifest.devDependencies}
   assert.deepEqual(Object.keys(pins).filter(name=>name.startsWith('@morvillestudios/')),[base.name])
@@ -100,6 +93,7 @@ for (const kind of ['sprite','rig']) {
     const key = 'node_modules/'+pkg.name
     assert.equal(installed[key].integrity,pkg.integrity)
     assert.equal(installed[key].version,pkg.version)
+    inspectFiles(path.join(dir,key),pkg.files)
     const config = read(path.join(dir,key,'package.json'))
     assert.equal(config.name,pkg.name)
     assert.deepEqual(config.dependencies ?? {},{three:'0.180.0'})
@@ -229,13 +223,11 @@ for (const kind of ['sprite','rig']) {
   const tsc = path.join(root,'node_modules/typescript/bin/tsc')
   run(tsc,'--noEmit','--strict','--target','es2022','--module','nodenext','check.cts','check.mts')
   if (kind==='sprite') {
-    // Compile and run the wizard's two physics starters against the installed archive.
+    // Compile and run the CLI's two physics starters against the installed archive.
     for (const template of ['platformer','top-down']) {
-      const project = renderWizardProject(wizard,{projectName:'consumer',projectId:'consumer',
-        width:640,height:360,renderer:'three',template})
-      const scene = project.files.find(file=>file.path==='src/content/scenes/StarterScene.ts')
-      assert.ok(scene)
-      fs.writeFileSync(path.join(dir,template+'.ts'),scene.bytes)
+      const project=createGame(template)
+      fs.copyFileSync(path.join(project,'src/content/scenes/StarterScene.ts'),path.join(dir,template+'.ts'))
+      fs.rmSync(project,{recursive:true,force:true})
     }
     run(tsc,'--strict','--target','es2022','--module','nodenext','platformer.ts','top-down.ts')
     run('--input-type=module','-e',`
@@ -264,16 +256,36 @@ for (const kind of ['sprite','rig']) {
     `)
   }
   run(tsc,'--noEmit','-p','tsconfig.json')
-  await build({root:dir,configFile:false,logLevel:'error'})
-  if (kind==='rig') await render(dir)
+  inspectGraph(await build({root:dir,configFile:false,logLevel:'error'}))
+  if (kind==='rig') {
+    await render(dir)
+    // The starter's Vite plugin selects the room entry when a room is present.
+    run('--input-type=module','-e',`
+      import fs from 'node:fs'
+      import {starterRoom} from '@morvillestudios/maverick/production'
+      fs.mkdirSync('public',{recursive:true})
+      fs.writeFileSync('public/room.json', JSON.stringify(starterRoom()))
+    `)
+    const room=await build({root:dir,logLevel:'error'})
+    inspectGraph(room)
+    const requests=await play(dir)
+    assert.ok(requests.includes('room.json'),'Room data was not loaded')
+    const output=[room].flat().flatMap(result=>result.output)
+    assert.ok(output.some(chunk=>chunk.type==='chunk'&&
+      Object.keys(chunk.modules).some(id=>id.endsWith('/tools/room-entry.js'))),'Missing room entry')
+  }else{
+    // The structured behavior game must compile and bundle without any Studio.
+    const visual=path.join(dir,'visual')
+    const template=createGame('visual-game')
+    fs.cpSync(template,visual,{recursive:true})
+    fs.rmSync(template,{recursive:true,force:true})
+    run(tsc,'--noEmit','-p',path.join(visual,'tsconfig.json'))
+    inspectGraph(await build({root:visual,configFile:false,logLevel:'error'}))
+  }
   fs.rmSync(dir,{recursive:true,force:true,maxRetries:4})
   console.log(kind==='rig'?'Unified consumer passed mixed rendering, actor loading, camera, particle and environment checks':'Isometric consumer passed')
 }
 
-// Exercise saved code and exported web games with the same archive as the clean consumers.
-const engine = packages.find(p => p.name === '@morvillestudios/maverick')
-assert.ok(engine)
-for (const project of ['management', 'circus', 'kungfu']) {
-  execFileSync(process.execPath, ['tools/qa/ide-packed-pilot.mjs', project, path.resolve(destination, engine.filename)],
-    {cwd:root, stdio:'inherit'})
-}
+// Run the generated game without a project service or editor installation.
+const [engine]=packages
+await checkHeadlessGame(npm,path.join(destination,engine.filename),engine)

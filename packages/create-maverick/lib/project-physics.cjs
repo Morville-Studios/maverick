@@ -1,4 +1,4 @@
-// Generated from src/VisualPhysicsConfig.ts by sync-project-wizard-template.mjs
+// Generated from src/VisualPhysicsConfig.ts by sync-headless.mjs
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.isVisualPhysicsConfig = isVisualPhysicsConfig;

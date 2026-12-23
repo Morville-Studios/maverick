@@ -2,9 +2,9 @@
 
 Maverick owns generic runtime physics, animation playback, material rendering and scene performance. Avatarium creates models and animations, constructs and fits garments, corrects garment collisions, defines cloth behavior and bakes animations. Cinemo directs shots and produces films. Follow the [ownership decision and architecture review scale](adr/0043-product-ownership.md) for every task.
 
-Start with the [first game](../README.md#first-game). It supplies a working HTML page, TypeScript file and development server. For a visual project, use the [generator](../packages/create-maverick/README.md) or [Room Studio](ROOM-STUDIO.md). For an existing app keep its own build tools. The [AI guide](AI-GUIDE.md) gives coding assistants a checklist for the same workflow.
+Start with the [first game](../README.md#first-game). It supplies a working HTML page, TypeScript file and development server. For a managed project use the [headless generator](../packages/create-maverick/README.md). For an existing app keep its own build tools. The [AI guide](AI-GUIDE.md) gives coding assistants a checklist for the same workflow.
 
-Start with [0.15.0 runtime changes](MAVERICK-015.md). For 0.13.0, see [character playback](../packages/render3d/INTERCHANGE.md), [physics](MAV-145-PHYSICS.md), [shots](CAMERA-PLAYBACK.md) and [smaller imports](LEAN-IMPORTS.md). See [Using Maverick 0.12.0](MAVERICK-012.md) for the room, character, profiling, debugging and recording examples.
+See [0.16.0 project migration](MAVERICK-016.md) and [0.15.0 runtime changes](MAVERICK-015.md). For 0.13.0, see [character playback](../packages/render3d/INTERCHANGE.md), [physics](MAV-145-PHYSICS.md), [shots](CAMERA-PLAYBACK.md) and [smaller imports](LEAN-IMPORTS.md). See [Using Maverick 0.12.0](MAVERICK-012.md) for the room, character, profiling, debugging and recording examples.
 
 ## Start with Maverick's built-in features
 
@@ -12,12 +12,12 @@ Before choosing a library or writing your own calculations, follow the [capabili
 
 ## Install one version
 
-The unified API begins at 0.11.0. This guide targets 0.15.0. From the app folder, check availability with `npm view @morvillestudios/maverick@0.15.0 version`. When it returns `0.15.0`, run `npm install --save-exact @morvillestudios/maverick@0.15.0`. For a later release use its verified version throughout. Commit the app manifest and updated lockfile together. Three.js is a dependency of Maverick.
+The unified API begins at 0.11.0. This guide targets 0.16.0. From the app folder, check availability with `npm view @morvillestudios/maverick@0.16.0 version`. When it returns `0.16.0`, run `npm install --save-exact @morvillestudios/maverick@0.16.0`. For a later release use its verified version throughout. Commit the app manifest and updated lockfile together. Three.js is a dependency of Maverick.
 
 ### Before publication
 
 1. In the engine checkout, follow [Prepare and inspect](engineering/npm-release.md#prepare-and-inspect). Use `npm run verify:npm -- --local-only` to skip the registry dry run. Installing dependencies may still require network access.
-2. Find the exact filename and integrity in `.artifacts/npm/release.json`. Place the corresponding archive in a disposable app folder. For 0.15.0, run `npm install --no-save ./morvillestudios-maverick-0.15.0.tgz` there in place of the registry install. Install build tools first so a later install does not replace the temporary package.
+2. Find the exact filename and integrity in `.artifacts/npm/release.json`. Place the corresponding archive in a disposable app folder. For 0.16.0, run `npm install --no-save ./morvillestudios-maverick-0.16.0.tgz` there in place of the registry install. For a fresh generated game, use this as the first install. It also installs the declared build tools. A separate install can replace the temporary package.
 3. Run the same browser and build checks as for a registry install. Keep local file paths out of the app's committed dependencies. Repeat with the published version before reporting registry success.
 
 ## Choose an import
@@ -27,6 +27,8 @@ Each path below belongs to the same npm package. Use the exact spelling in TypeS
 | Task | Import from | Start with |
 | --- | --- | --- |
 | Run a game, draw sprites, map a tile or show loading progress | `@morvillestudios/maverick` | `Game`, `worldToIso`, `LoadingScreen`, [interactive lessons](https://maverick.morvillestudios.com/) |
+| Draw 2D or isometric screens without model loading | `@morvillestudios/maverick/screen` | `createScreenViewport`, `worldToIso`, `isoToWorld` |
+| Simulate a character in a worker | `@morvillestudios/maverick/runtime-physics` | `CharacterPhysics3D`, `cameraSegment3D`, [runtime guide](MAVERICK-015.md) |
 | Validate character or sprite data | `@morvillestudios/maverick/physics` | `validatePhysics` for edits, `openPhysics` for file bytes, [contract](../packages/physics-contract/README.md) |
 | Display a model in an editor | `@morvillestudios/maverick/render3d` | `mountViewport`, `prepareGLB`, [viewport guide](../packages/render3d/README.md) |
 | Simulate rooms, crowds or particles | `@morvillestudios/maverick/production` | `createRoomSimulation`, `ParticleEmitter3D`, [world effects](WORLD-EFFECTS.md) |
@@ -35,7 +37,7 @@ Each path below belongs to the same npm package. Use the exact spelling in TypeS
 | Use CPU utilities independently | `/tween`, `/color`, `/cast`, `/crowd`, `/pose` (0.14.0+) | [Imports and measured sizes](LEAN-IMPORTS.md) |
 | Add headset support | `@morvillestudios/maverick/xr` | `createHeadset`, `attachXRInput`, [Town](../examples/spatial/README.md) |
 
-Use the root for new game imports. `@morvillestudios/maverick/dist` is a compatibility alias. Project files, scenes, models and editor tools belong to the application or scaffold. The npm package supplies the runtime.
+Use the root for new game imports. `@morvillestudios/maverick/dist` is a compatibility alias. Project files, scenes and models belong to the game. Install the optional IDE separately. The npm package supplies the runtime.
 
 ## Mixed scene
 

@@ -37,7 +37,7 @@ game.step() // one 60 Hz simulation tick
 view.render(game.frame()) // reuse the mounted viewport
 ```
 
-For an authored room, fetch its JSON and await prepareRoom(view, room, readByHash, signal) before drawing. The reader returns embedded GLB bytes as an ArrayBuffer. Call the returned release() on teardown. Use secure contexts for SHA-256 verification. See [Room Studio and cast integration](https://github.com/Morville-Studios/maverick/blob/master/docs/ROOM-STUDIO.md). Avatarium supplies fitted variants. The renderer samples models and consumes prepared simulation data.
+For an authored room, fetch its JSON and await prepareRoom(view, room, readByHash, signal) before drawing. The reader returns embedded GLB bytes as an ArrayBuffer. Call the returned release() on teardown. Use secure contexts for SHA-256 verification. See [cast integration](https://github.com/Morville-Studios/maverick/blob/master/docs/ROOM-STUDIO.md) and [Room Studio](https://github.com/Morville-Studios/maverick-ide/blob/master/docs/ROOM-STUDIO.md). Avatarium supplies fitted variants. The renderer samples models and consumes prepared simulation data.
 
 ## Avatarium stage integration
 
@@ -201,7 +201,7 @@ For a world frame, append passes to `frame.overlays` in presentation order. Give
 
 ## Native 2D
 
-All wizard and CLI projects use the same Three.js renderer. The default Game viewport requires WebGL2. Use Viewport.clear() to paint the background. Resize and unmount through Game.
+Generated games use the same Three.js renderer. The default Game viewport requires WebGL2. Use Viewport.clear() to paint the background. Resize and unmount through Game.
 
 The adapter records Maverick primitives in logical pixels. Cropped sprites, affine transforms, particles, full circles, clips, transitions and normal, additive and multiply blends use GPU batches. Labels, rounded controls and gradient strips use individual raster textures. Linear and nearest sampling can share a source. Lighting2D finishes the current pass so subsequent HUD items stay unlit. Vignette, tint and glow apply at flush. Direct ScreenPass callers can set effects with ambient and tint as RGB integers, darkness, glow and vignette in [0,1], and lights with logical x, y, radius, RGB color and intensity. Effects require an RGBA framebuffer.
 

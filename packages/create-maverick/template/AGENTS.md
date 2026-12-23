@@ -15,4 +15,4 @@ Use the public `@morvillestudios/maverick` package and its documented subpaths. 
 
 If a capability appears missing, verify the version, declarations and supported configuration. Explain the specific gap and propose a reusable Maverick change. Do not silently add a local replacement. Continue work that uses existing APIs.
 
-Edit authored resources and source files. Leave `src/generated` to the generator. Test real engine behavior, run `npm run check:project` and `npm run build`, and check the game in a browser. Before finishing, review the diff for duplicated engine work and remove it.
+Edit authored resources and source files. Leave `src/generated` to the generator. After changing the index, run `npm run generate:project`. Test real engine behavior, run `npm test` and `npm run build`, and check the game in a browser. Before finishing, review the diff for duplicated engine work and remove it.

@@ -1,5 +1,7 @@
 # Maverick Game Engine — agent entry point
 
+Maverick is an AI-first engine. Keep game creation, validation, testing and builds possible using the [headless project workflow](docs/MAVERICK-016.md). [Maverick IDE](https://github.com/Morville-Studios/maverick-ide) consumes the published engine. Keep the Studios, visual wizard, editor service and human debugging interface in that product. Never make engine or game code, CI or package preparation depend on the IDE.
+
 Maverick owns generic runtime physics, animation playback, material rendering and scene performance. Avatarium creates models and animations, constructs and fits garments, corrects garment collisions, defines cloth behavior and bakes animations. Cinemo directs shots and produces films. Follow the [ownership decision and architecture review scale](docs/adr/0043-product-ownership.md) for every task.
 
 ## Cross-project handoff
@@ -22,7 +24,7 @@ Start with the [AI integration guide](docs/AI-GUIDE.md) and [working examples](d
 Read `docs/PROJECT.md` and `docs/rules/COMMON_RULES.md`. For current behavior read `docs/FEATURES.md`; for proposed work read `docs/ROADMAP.md` and relevant specifications. Inspect source and tests before making claims. Read the appropriate existing role guide in `docs/rules/`: ARCHITECT, ENGINE, QA or TOOLING. Load only relevant skills from `.agents/skills/` (manually read SKILL.md if automatic discovery is unavailable).
 
 ## Product boundary
-Maverick is a web-first TypeScript engine for 2D, isometric 2.5D and 3D games, independent of UI frameworks. Three.js is the unified default renderer for all three through @morvillestudios/maverick. Room Studio provides 3D authoring. Preserve legacy drawing settings through Three.js adapters. Follow [ADR-0041](docs/adr/0041-unified-renderer.md). Keep planned features distinct from verified APIs. Keep game rules outside rendering and framework adapters where the architecture permits.
+Maverick is a web-first TypeScript engine for 2D, isometric 2.5D and 3D games, independent of UI frameworks. Three.js is the unified default renderer for all three through @morvillestudios/maverick. Preserve legacy drawing settings through Three.js adapters. Follow [ADR-0041](docs/adr/0041-unified-renderer.md). Keep planned features distinct from verified APIs. Keep game rules outside rendering and framework adapters where the architecture permits.
 
 ## Development process
 Follow `docs/engineering/WORKFLOW.md`. For substantial features, agree on acceptance criteria and record tasks before implementation. For small fixes, use a concise task record or existing issue. Follow accepted ADRs; document changes to public programming model, compatibility or architecture in `docs/adr/` before major implementation. Stop and request direction when requirements conflict or approval is required.

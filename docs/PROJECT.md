@@ -6,17 +6,17 @@ Maverick owns generic runtime physics, animation playback, material rendering an
 
 ## Mission and product boundary
 
-Maverick Game Engine (originally created as `game-reactor`) is a web-first engine for 2D, isometric 2.5D and 3D games. Its product goals include runtime, authoring and export workflows for visual and code-first creators. New projects include [Room Studio](ROOM-STUDIO.md). Unity and Godot inform the desired creation workflow without implying feature parity.
+Maverick is an AI-first engine for 2D, isometric 2.5D and 3D browser games. Use [structured project files and CLI commands](MAVERICK-016.md) or import public APIs in your own project. [Maverick IDE](https://github.com/Morville-Studios/maverick-ide) provides optional human-facing editing and debugging in a separate repository. Keep game code and engine releases independent of the IDE.
 
 The [product roadmap](ROADMAP.md) coordinates game creation and shared engine work for Avatarium and Cinemo. The [Three.js viewport](../packages/render3d/README.md) shares the [engine package](engineering/npm-release.md) in 0.11.0. The rendering source under packages/render3d is a private compiler workspace under [ADR-0041](adr/0041-unified-renderer.md). Existing 2D projects can use compatibility settings. All browser games require WebGL2.
 
 ## Observed repository state
 
-- Package: `@morvillestudios/maverick` release candidate [0.13.0](MAV-145-RESULTS.md) (renamed from `game-reactor`; React and Storybook removed per [ADR-0001](adr/0001-remove-react-and-storybook.md)).
+- Package: `@morvillestudios/maverick` release candidate [0.16.0](MAVERICK-016.md) (renamed from `game-reactor`; React and Storybook removed per [ADR-0001](adr/0001-remove-react-and-storybook.md)).
 - Language and runtime: TypeScript, Three.js on WebGL2 for 2D, isometric and 3D scenes, zero runtime UI framework dependencies (React and Storybook removed per ADR-0001).
-- Build: Rollup creates CommonJS and ESM outputs and bundles declarations. Package exports expose the root, /dist, /physics, /render3d, /production, /cinematic and /xr.
+- Build: Rollup creates CommonJS and ESM outputs and bundles declarations. See [all public entry points](engineering/npm-release.md).
 - Runtime: one `Game` owns the viewport, element manager, sprite manager, font manager, sound mixer, logger, mutable state, and DOM canvas mounting (`mount`/`unmount`).
-- Test state: `npm test` runs engine, example, scaffolding and editor tests.
+- Test state: `npm test` runs engine, example and headless scaffold tests.
 
 ## Architecture map
 
@@ -40,8 +40,6 @@ flowchart LR
 | `src/UI.ts` | Stable exports. Read UINode for contracts, UIWidgets for layout, UIControls for input, UIManager for focus, UIDialog for conversations and NineSlice for borders. |
 | `src/KinematicBody.ts`, `src/VisualPhysicsConfig.ts` | Motion and validation. CollisionSystem handles contact response, SpatialHash indexes nearby objects and BoxCollider2D supplies invisible bounds. |
 | `src/PostProcess.ts` | Shared viewport and renderer effect settings |
-| `tools/editor/editor.js` | Scene state, history and selection. Use editor-canvas for drawing and pointer tools, editor-controls for the inspector, editor-project for opening and saving, editor-play for preview and debugging, and behavior-timeline for timeline fields. |
-| `tools/editor/play-inspector.mjs` | Play profiling display, source links and collision overlays |
 | `packages/create-maverick/lib/project.cjs` | Project commands and edits. See project-validation for the index, project-paths for filesystem boundaries, project-scenes for scenes and behaviors, project-media for references, project-data for reads, project-resources for asset checks and project-generation for registration. Install the tools together with install-project-tools. |
 | `src/GameElement.ts`, `src/GameElementManager.ts` | Element contract, lookup, ordered update and draw |
 | `src/GameViewport.ts` | Canvas attachment, clearing, image and text drawing |

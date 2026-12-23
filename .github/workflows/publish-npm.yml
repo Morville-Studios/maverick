@@ -41,7 +41,7 @@ jobs:
       - run: npm test --prefix packages/render3d
       - run: npm run test:consumer --prefix packages/render3d
       - run: npm run audit:licenses
-      - run: node tools/qa/sync-project-wizard-template.mjs --check
+      - run: node tools/qa/sync-headless.mjs --check
       - run: npm run verify:npm
       - name: Build the demo games with the tested package
         run: |

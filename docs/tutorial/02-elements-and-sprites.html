@@ -61,7 +61,7 @@
 
   <div class="layout">
     <aside class="sidebar">
-      <span class="version-pill">v0.15.0 Wiki</span>
+      <span class="version-pill">v0.16.0 Wiki</span>
       <div class="nav-group">
         <div class="nav-label">Beginner</div>
         <ul class="nav-list">
@@ -91,7 +91,7 @@
           <li><a href="./14-save-system.html">14. Save Slots & Migrations</a></li>
           <li><a href="./15-cache-busting-and-updates.html">15. Cache Busting & Live Updates</a></li>
           <li><a href="./17-gameplay-primitives.html">17. StateMachine, Pool & Blackboard</a></li>
-          <li><a href="./16-visual-editor.html">16. Visual Scene Editor</a></li>
+          <li><a href="./16-visual-editor.html">16. Open a game in Maverick IDE</a></li>
         <li><a href="./19-loading.html">19. Game and Scene Loading</a></li>
         </ul>
       </div>
@@ -219,7 +219,7 @@ const touched = frameRegionsOverlap(this.frames.WorldRegions, target.frames.Worl
 // Dispose the controller when its element is permanently removed.</code></pre>
       <p><code>spriteScale</code> multiplies the sheet's <code>renderScale</code> for one element. Flip X/Y mirrors its regions around the pivot. Regions use world-space rectangles; rotation is rejected until rotated collision has its own contract. The managed project checker requires PNG dimensions and crops to match the indexed image. Existing manually registered sprites still work.</p>
       <p>If your fixed-step combat simulation stores positions without a <code>GameElement</code>, use <code>frameRegionToWorldAt({ x, y }, sheet, frame, region, { flipX })</code>. It applies the same pivot, flip and scale transform as <code>frameRegionToWorld(element, ...)</code>. Choose the current frame and role region before testing contact; an idle frame with no <code>hit</code> region cannot strike.</p>
-      <p>In <a href="./editor/sprite-studio.html">Sprite Studio</a>, <strong>Slice uniform grid</strong> appends complete frames from a regular sheet using frame size, margins and gaps. IDs follow <code>prefix-row-column</code> so earlier frame IDs and their collision regions stay intact. Set pivots and regions after slicing, then export and apply the save bundle.</p>
+      <p>In <a href="./16-visual-editor.html">Sprite Studio</a>, <strong>Slice uniform grid</strong> appends complete frames from a regular sheet using frame size, margins and gaps. IDs follow <code>prefix-row-column</code> so earlier frame IDs and their collision regions stay intact. Set pivots and regions after slicing, then export and apply the save bundle.</p>
       <div class="demo-box">
         <div class="demo-header"><div class="demo-title"><span class="demo-dot"></span> Live Proof of Concept — frame and contact regions</div>
           <div class="demo-controls"><button type="button" class="demo-btn primary" id="frame-step">Step Frame</button><button type="button" class="demo-btn" id="frame-flip">Flip X</button></div></div>
@@ -279,7 +279,7 @@ const touched = frameRegionsOverlap(this.frames.WorldRegions, target.frames.Worl
           <li><a href="./14-save-system.html">14. Save Slots & Migrations</a></li>
           <li><a href="./15-cache-busting-and-updates.html">15. Cache Busting & Live Updates</a></li>
           <li><a href="./17-gameplay-primitives.html">17. StateMachine, Pool & Blackboard</a></li>
-          <li><a href="./16-visual-editor.html">16. Visual Scene Editor</a></li>
+          <li><a href="./16-visual-editor.html">16. Open a game in Maverick IDE</a></li>
         </ul>
       </div>
       <div class="footer-col">
@@ -289,7 +289,7 @@ const touched = frameRegionsOverlap(this.frames.WorldRegions, target.frames.Worl
           <li><a href="./examples/circus/index.html">Circus Charlie (5-Stage Arcade)</a></li>
           <li><a href="./examples/basic/index.html">Lantern Lake Fireworks</a></li>
           <li><a href="./controller/">Sky Runner · Controller playground</a></li>
-          <li><a href="./editor/index.html">Visual Scene &amp; TileMap Editor</a></li>
+          <li><a href="https://github.com/Morville-Studios/maverick-ide">Maverick IDE</a></li>
         </ul>
       </div>
       <div class="footer-col">
@@ -303,7 +303,7 @@ const touched = frameRegionsOverlap(this.frames.WorldRegions, target.frames.Worl
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.15.0 • MIT License</span>
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.16.0 • MIT License</span>
       <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
     </div>
   </footer>

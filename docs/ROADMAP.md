@@ -4,6 +4,28 @@
 
 This is the current cross-product delivery plan for Maverick. It replaces the old version-based modernization backlog, retained as [historical context](ROADMAP-modernization-history.md). The historical document is not a work queue or evidence of current status. Detailed contracts and task records remain authoritative for their own acceptance criteria; this roadmap coordinates their order and dependencies.
 
+## Current priorities
+
+The owner has set the following order. The owner approved the 0.16.0 separation. The 0.17.0 implementation remains deferred. These two milestones take precedence over earlier sequencing and IDE expansion goals below. Preserve historical evidence and existing functionality.
+
+### 0.16.0 — Engine and IDE separation
+
+**Verified locally.** Maverick is an AI-first, web-native engine. A game must be possible from documented APIs, structured files and command-line tools alone. Maverick IDE is an independent consumer of the published package. Humans can open, refine, debug and export those games with the existing Studios. Games, Avatarium and Cinemo never require the IDE.
+
+The independent IDE and headless games passed against the same archive before removal. Final checks reproduced the archive and all 79 game export files. Publication and downstream adoption are separate.
+
+[Migration guide](MAVERICK-016.md) · [Verification record](engineering/SEPARATION-016.md) · [Eight acceptance checks](SPEC-016.md) · [MAV-148](engineering/tasks/MAV-148.md)
+
+### 0.17.0 — AI-first runtime feature completion
+
+The former 0.16.0 runtime proposal moves here. Prioritize general 3D physics and navigation, reusable runtime and AI authoring APIs, production assets, programmable materials and a bounded competitive inventory, in that order. The goal is a substantial AI-created 3D browser game using public Maverick APIs without IDE-only steps or duplicated engine systems.
+
+Carry forward Avatarium and Cinemo feedback, performance, stalls, crowd costs, material sharing, reflections, compression, adaptive quality and optional WebGPU evaluation. Track performance, defects, hardware verification and host adoption separately from feature completion.
+
+[Runtime plan and acceptance checks](SPEC-017.md) · [MAV-149](engineering/tasks/MAV-149.md)
+
+## Prior milestones and workstream references
+
 ## 0.14.0 — released
 
 **Avatarium and Cinemo come first.** Both teams supplied feedback on the published 0.13.0 package. The owner authorized implementation and verification. Git commits, pushes and publication remain with the owner.

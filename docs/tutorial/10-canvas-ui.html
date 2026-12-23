@@ -53,7 +53,7 @@
 
   <div class="layout">
     <aside class="sidebar">
-      <span class="version-pill">v0.15.0 Wiki</span>
+      <span class="version-pill">v0.16.0 Wiki</span>
       <div class="nav-group">
         <div class="nav-label">Beginner</div>
         <ul class="nav-list">
@@ -83,7 +83,7 @@
           <li><a href="./14-save-system.html">14. Save Slots & Migrations</a></li>
           <li><a href="./15-cache-busting-and-updates.html">15. Cache Busting & Live Updates</a></li>
           <li><a href="./17-gameplay-primitives.html">17. StateMachine, Pool & Blackboard</a></li>
-          <li><a href="./16-visual-editor.html">16. Visual Scene Editor</a></li>
+          <li><a href="./16-visual-editor.html">16. Open a game in Maverick IDE</a></li>
         <li><a href="./19-loading.html">19. Game and Scene Loading</a></li>
         </ul>
       </div>
@@ -140,7 +140,7 @@ class MenuGame extends Game {
   onDisengaged() {}
 }</code></pre>
       <div class="demo-box"><div class="demo-header"><div class="demo-title"><span class="demo-dot"></span> PoC — Named font style on canvas</div><div class="demo-controls"><button type="button" class="demo-btn primary" id="font-toggle">Toggle style</button><button type="button" class="demo-btn" id="font-remove">Remove custom style</button></div></div><div class="demo-canvas-wrap" id="poc-font"></div><div class="demo-status" id="log-font">The custom heading style is active.</div></div>
-      <p><a href="./editor/font-studio.html">Font Studio</a> imports a TrueType file and saves a named style in a schema v3 managed project. Its checker verifies the table directory; the browser checks whether glyphs load. A generated game can await <code>preloadManagedFonts()</code> before mounting so its first frame uses the imported face. Then <code>getManagedFont('heading')</code> gives a style for <code>Viewport.drawText</code> or UI labels. The first import slice supports one TTF per style; it does not promise variable fonts or WOFF2.</p>
+      <p><a href="./16-visual-editor.html">Font Studio</a> imports a TrueType file and saves a named style in a schema v3 managed project. Its checker verifies the table directory; the browser checks whether glyphs load. A generated game can await <code>preloadManagedFonts()</code> before mounting so its first frame uses the imported face. Then <code>getManagedFont('heading')</code> gives a style for <code>Viewport.drawText</code> or UI labels. The first import slice supports one TTF per style; it does not promise variable fonts or WOFF2.</p>
       <pre><code>import { preloadManagedFonts } from './generated/registerProject';
 import { MyGame } from './game/MyGame';
 
@@ -149,7 +149,7 @@ new MyGame().mount(document.getElementById('game-root')!);
 
 // In a scene after registerProject(game):
 // game.Viewport.drawText('Title', { x: 24, y: 32 }, getManagedFont('heading'));</code></pre>
-      <div class="demo-box"><div class="demo-header"><div class="demo-title"><span class="demo-dot"></span> Font Studio — import and preview a TTF</div><div class="demo-controls"><a class="demo-btn primary" href="./editor/font-studio.html" target="_blank" rel="noopener">Open Font Studio ↗</a></div></div><iframe src="./editor/font-studio.html" title="Maverick Font Studio" style="width:100%;height:620px;border:0;border-radius:8px;background:#070b12;display:block"></iframe><div class="demo-status">Open a schema v3 project folder to export a checked font bundle. The studio's own canvas previews the chosen file.</div></div>
+      <p>To edit fonts visually, follow the <a href="./16-visual-editor.html">IDE setup</a> and open Font Studio. See the <a href="https://github.com/Morville-Studios/maverick-ide/blob/master/docs/MANAGED-STUDIOS.md">Studio guide</a>.</p>
       <h2>4. Managed Menu and HUD Layouts</h2>
       <p>A managed layout is versioned JSON under <code>src/content/ui/</code>. UI Studio places widgets on a canvas, lets you set keyboard focus order and horizontal/vertical anchors in the inspector, exports a checked bundle, and previews the real Maverick widgets at a chosen logical viewport size. An anchored layout declares a reference size. Left/top keep a fixed offset, center shifts by half the viewport difference, right/bottom shift by the full difference, and stretch grows the widget by that difference. Bounds resolve once when the screen mounts; CSS scaling does not change them. The game supplies command functions for interactive widgets; JSON never contains executable code. The returned handle removes the mounted widgets when the screen exits. Dynamic reflow and complete wired menu flows remain planned.</p>
       <pre><code>import { mountManagedUI } from '@morvillestudios/maverick';
@@ -162,7 +162,7 @@ const titleUI = mountManagedUI(game, getManagedUILayout('title'), {
 // When leaving the title screen:
 titleUI.dispose();</code></pre>
       <div class="demo-box"><div class="demo-header"><div class="demo-title"><span class="demo-dot"></span> PoC — Managed layout command and disposal</div></div><div class="demo-canvas-wrap" id="poc-managed-ui"></div><div class="demo-status" id="log-managed-ui">Click the button or focus the canvas, press Tab, then Enter to dispatch a typed command.</div></div>
-      <p><a href="./editor/ui-studio.html">Open UI Studio</a> to create a layout in a schema v4 project. Apply its bundle, reopen the project, and call <code>getManagedUILayout(id)</code> in game code. The editor's preview logs command IDs; your game code supplies their actual behavior.</p>
+      <p><a href="./16-visual-editor.html">Open UI Studio</a> to create a layout in a schema v4 project. Apply its bundle, reopen the project, and call <code>getManagedUILayout(id)</code> in game code. The editor's preview logs command IDs; your game code supplies their actual behavior.</p>
       <div class="pager">
         <a href="./09-collisions-and-physics.html">← Previous: 9. Collisions & Platformer Physics</a>
         <a href="./11-dialog-and-i18n.html">Next: 11. RPG Dialog & Localization →</a>
@@ -195,7 +195,7 @@ titleUI.dispose();</code></pre>
           <li><a href="./14-save-system.html">14. Save Slots & Migrations</a></li>
           <li><a href="./15-cache-busting-and-updates.html">15. Cache Busting & Live Updates</a></li>
           <li><a href="./17-gameplay-primitives.html">17. StateMachine, Pool & Blackboard</a></li>
-          <li><a href="./16-visual-editor.html">16. Visual Scene Editor</a></li>
+          <li><a href="./16-visual-editor.html">16. Open a game in Maverick IDE</a></li>
         </ul>
       </div>
       <div class="footer-col">
@@ -205,7 +205,7 @@ titleUI.dispose();</code></pre>
           <li><a href="./examples/circus/index.html">Circus Charlie (5-Stage Arcade)</a></li>
           <li><a href="./examples/basic/index.html">Lantern Lake Fireworks</a></li>
           <li><a href="./controller/">Sky Runner · Controller playground</a></li>
-          <li><a href="./editor/index.html">Visual Scene &amp; TileMap Editor</a></li>
+          <li><a href="https://github.com/Morville-Studios/maverick-ide">Maverick IDE</a></li>
         </ul>
       </div>
       <div class="footer-col">
@@ -219,7 +219,7 @@ titleUI.dispose();</code></pre>
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.15.0 • MIT License</span>
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.16.0 • MIT License</span>
       <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
     </div>
   </footer>

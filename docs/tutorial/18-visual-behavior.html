@@ -32,7 +32,7 @@
     <nav class="header-nav" aria-label="Primary"><a href="./index.html">Home</a><a href="./index.html#features">Features</a><a class="active" href="./01-quick-start.html">Tutorials</a><a href="./examples.html">Examples</a><a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub</a><a class="header-cta" href="./01-quick-start.html">Start Building →</a></nav>
   </div></header>
   <div class="layout">
-    <aside class="sidebar"><span class="version-pill">v0.15.0 Wiki</span>
+    <aside class="sidebar"><span class="version-pill">v0.16.0 Wiki</span>
       <div class="nav-group"><div class="nav-label">Beginner</div><ul class="nav-list">
         <li><a href="./01-quick-start.html">1. Overview &amp; Quick Start</a></li><li><a href="./02-elements-and-sprites.html">2. Elements &amp; Sprites</a></li><li><a href="./03-scenes.html">3. Scenes &amp; SceneManager</a></li><li><a href="./04-prefabs-and-json.html">4. Prefabs &amp; Level JSON</a></li>
       </ul></div>
@@ -40,7 +40,7 @@
         <li><a href="./05-camera2d.html">5. Camera2D</a></li><li><a href="./06-tilemaps.html">6. Orthogonal TileMaps</a></li><li><a href="./07-isometric-and-pathfinding.html">7. 2.5D Isometric &amp; A*</a></li><li><a href="./08-input-controls.html">8. Input Controls</a></li><li><a href="./09-collisions-and-physics.html">9. Collisions &amp; Physics</a></li>
       </ul></div>
       <div class="nav-group"><div class="nav-label">Advanced</div><ul class="nav-list">
-        <li><a href="./10-canvas-ui.html">10. Canvas UI</a></li><li><a href="./11-dialog-and-i18n.html">11. Dialog &amp; Localization</a></li><li><a href="./12-web-audio.html">12. Web Audio</a></li><li><a href="./13-lighting-and-particles.html">13. Lighting &amp; Particles</a></li><li><a href="./14-save-system.html">14. Save Slots</a></li><li><a href="./15-cache-busting-and-updates.html">15. Cache Busting</a></li><li><a href="./16-visual-editor.html">16. Visual Scene Editor</a></li><li><a href="./17-gameplay-primitives.html">17. Gameplay Primitives</a></li><li><a class="active" href="./18-visual-behavior.html">18. Visual Behavior Rules</a></li>
+        <li><a href="./10-canvas-ui.html">10. Canvas UI</a></li><li><a href="./11-dialog-and-i18n.html">11. Dialog &amp; Localization</a></li><li><a href="./12-web-audio.html">12. Web Audio</a></li><li><a href="./13-lighting-and-particles.html">13. Lighting &amp; Particles</a></li><li><a href="./14-save-system.html">14. Save Slots</a></li><li><a href="./15-cache-busting-and-updates.html">15. Cache Busting</a></li><li><a href="./16-visual-editor.html">16. Open a game in Maverick IDE</a></li><li><a href="./17-gameplay-primitives.html">17. Gameplay Primitives</a></li><li><a class="active" href="./18-visual-behavior.html">18. Visual Behavior Rules</a></li>
       <li><a href="./19-loading.html">19. Game and Scene Loading</a></li>
         </ul></div>
     </aside>
@@ -48,7 +48,7 @@
       <span class="badge advanced">Advanced • Lesson 18</span>
       <h1>Visual Behavior Rules</h1>
       <p class="lead">A behavior program is a recipe card: an event starts a rule, conditions decide whether it applies, and actions run in order. Maverick evaluates the card during its existing fixed simulation step.</p>
-      <p>Maverick queues visual signals on the game step and clears them when a scene exits. An opt-in managed project format and <a href="./editor/behavior-studio.html">Behavior Studio</a> author rules as forms and connected event, condition and action paths. Managed frame contacts, score variables, save slots and scene-owned UI are available in the current schema v6 workflow.</p>
+      <p>Maverick processes these rules on each game step and clears pending signals when a scene exits. Try the examples here, edit the project's JSON directly or use <a href="./16-visual-editor.html">Maverick IDE</a> for visual authoring. All three approaches use Maverick’s runtime.</p>
 
       <h2>Event → condition → action</h2>
       <p>These excerpts use your existing game, scene and target actor. Import the named APIs at file scope. Run the rules inside your scene and pass elapsed seconds from its update hook. The final example uses the generated project registration module.</p>
@@ -223,7 +223,7 @@ for (const name of ['first', 'second']) {
       <div class="demo-box"><h3>Try independent actors</h3><div id="visual-object-canvas"></div><div class="demo-controls"><button id="visual-object-first">Select first</button><button id="visual-object-second">Select second</button></div><p class="demo-status" id="visual-object-status">Each actor has its own count.</p></div>
 
       <h2>Save rules in a managed project</h2>
-      <p>Project schema v6 indexes a <code>behavior</code> JSON file and attaches its stable ID to a scene. Upgrade a v5 project explicitly, open the folder in <a href="./editor/behavior-studio.html">Behavior Studio</a>, create variables and rules, choose a scene, and save. The project checker validates the rule data before the generated registration imports it. A custom action also needs a matching TypeScript handler at registration time.</p>
+      <p>In a generated <code>visual-game</code> project, look for the <code>behavior</code> resource in <code>maverick.project.json</code>. Its ID connects the scene to a JSON file under <code>src/content/</code>. Edit an existing value there and leave the ID unchanged. Run <code>npm run generate:project</code>, <code>npm run check:project</code> and <code>npm test</code>. Use <code>npm run dev</code> to play the changed game. Custom actions also need matching TypeScript handlers at registration time.</p>
       <pre><code class="language-ts">import { Game } from '@morvillestudios/maverick';
 import { registerProject, getStartupSceneId } from '../generated/registerProject';
 
@@ -236,10 +236,10 @@ class MyGame extends Game {
     this.Scenes.switchTo(getStartupSceneId(), this);
   }
 }</code></pre>
-      <p>Run <code>npm run dev</code> in the generated project to use direct checked Save and Check/Typecheck/Build controls. Older projects can export an operation bundle and apply it with <code>npm run apply:project</code>. Behavior Studio authors contact, timers, movement, jump, sprite, animation and save/load rules with forms and a rule graph; drag a condition or action onto another of the same kind to change its execution order. The graph highlights matching rules during local trace. It attaches programs to scenes or named objects. Scene Editor enables visual 2D body physics, and UI Studio binds a label to a variable. General collision-system events and timeline editing remain in development.</p>
+      <p>For a visual rule graph, open the same game in <a href="./16-visual-editor.html">Maverick IDE</a> and select Behavior Studio. For older games, check the <a href="https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-016.md">migration guide</a> before upgrading to project schema v6.</p>
     </main>
   </div>
-  <footer class="site-footer"><div class="footer-inner"><div class="footer-grid"><div><img class="brand-logo" src="./logo.png" alt="Maverick Game Engine™" /><p>Build 2D, isometric 2.5D and 3D browser games with Maverick Game Engine™.</p></div><div><h4>Learn</h4><ul><li><a href="./index.html">Tutorial Wiki</a></li><li><a href="./17-gameplay-primitives.html">Previous lesson</a></li><li><a href="./examples.html">Examples</a></li></ul></div><div><h4>Resources</h4><ul><li><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">Official Site</a></li><li><a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a></li><li><a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub Repository</a></li></ul></div></div><div class="footer-bottom"><span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.15.0 • MIT License</span><span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span></div></div></footer>
+  <footer class="site-footer"><div class="footer-inner"><div class="footer-grid"><div><img class="brand-logo" src="./logo.png" alt="Maverick Game Engine™" /><p>Build 2D, isometric 2.5D and 3D browser games with Maverick Game Engine™.</p></div><div><h4>Learn</h4><ul><li><a href="./index.html">Tutorial Wiki</a></li><li><a href="./17-gameplay-primitives.html">Previous lesson</a></li><li><a href="./examples.html">Examples</a></li></ul></div><div><h4>Resources</h4><ul><li><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">Official Site</a></li><li><a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a></li><li><a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub Repository</a></li></ul></div></div><div class="footer-bottom"><span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.16.0 • MIT License</span><span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span></div></div></footer>
   <script type="module">
     import { Game, Scene, VisualBehaviorRunner, ManagedVisualElement, ManagedVisualScene, SaveManager, createVisualSceneHost } from './maverick.esm.js';
     function mountDemo(container, status, program, extensions, label) {

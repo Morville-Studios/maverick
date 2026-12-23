@@ -2,6 +2,8 @@
 
 ## First step for every task
 
+For [0.16.0](https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-016.md), start with public APIs and structured game files. Choose the smallest relevant runtime imports. Game development and builds require no IDE. The independent [Maverick IDE](https://github.com/Morville-Studios/maverick-ide) owns the Studios and visual debugging. Keep IDE code and dependencies out of game projects, Avatarium and Cinemo.
+
 For 0.15.0 see the [runtime and migration guide](https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-015.md). Use /screen for screen-only draws, /render3d for mixed worlds, /physics to validate assets, /runtime-physics to simulate them and /pose to sample or blend. Preview budgets stay out of final capture. Avatarium owns asset construction, fitting and baking. Cinemo owns direction and film production.
 
 Check what Maverick already provides **before proposing a design, writing code or adding dependencies**. This applies to new projects, changes, fixes and reviews, even if the user only describes the desired result. No prompt reminder is required.
@@ -105,7 +107,7 @@ All paths in the [import table](https://github.com/Morville-Studios/maverick/blo
 
 ## Verify and report
 
-- Use the app's own test and build scripts. For a generated project run `npm run check:project` and `npm run build`. In a browser check the visible result, input mapping after resize, fullscreen return when enabled, and repeated open/close. Capture any browser errors.
+- Use the app's own test and build scripts. In a 0.16.0 generated project, edit authored files and the index. Run `npm run generate:project` after indexed content changes, then `npm run check:project`, `npm test` and `npm run build`. Launch `npm run dev` and open the printed game URL. Add gameplay assertions for the feature under test. In a browser check the visible result, input mapping after resize, fullscreen return when enabled, and repeated open/close. Capture any browser errors.
 - For package work follow [release verification](https://github.com/Morville-Studios/maverick/blob/master/docs/engineering/npm-release.md). Test in a clean consumer with only the archive. Verify an actual registry install after publication. Distinguish simulated host checks from a real Avatarium or Cinemo run.
 - Report the version and installation source, what changed, checks actually run, observed output and outstanding work. Leave publishing, deprecation and Git operations to the owner unless explicitly authorized.
 

@@ -1,6 +1,11 @@
 # Changelog
 
-## 0.15.0 (candidate)
+## 0.16.0 (candidate)
+
+- Generate, validate, test and build managed games without a visual editor. Existing engine imports and project data stay compatible.
+- Use the independent [Maverick IDE](https://github.com/Morville-Studios/maverick-ide) to open an existing game, edit it visually, debug and export it. The [migration guide](docs/MAVERICK-016.md) covers changed launch instructions and old projects.
+
+## 0.15.0
 
 - Opt into supported rig rest, query live colliders and inspect individual mesh parts. Use the lightweight physics worker entry, blend local poses and schedule independent audio buffers.
 - Prepare camera views asynchronously, set clip registration order and seek overlapping translucent effects. Correct shared material order and AMD optics warnings. Scene reflections are optional.

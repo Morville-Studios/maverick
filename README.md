@@ -2,6 +2,8 @@
 
 **[maverick.morvillestudios.com](https://maverick.morvillestudios.com/)** · [Install with npm and build your first game](https://maverick.morvillestudios.com/01-quick-start.html#install) · [Play the demos](https://maverick.morvillestudios.com/examples.html)
 
+Maverick is an AI-first, web-native game engine. Build, test and run games from code or structured project files. [Maverick IDE](https://github.com/Morville-Studios/maverick-ide) is an independent, optional application for visual editing and debugging.
+
 Maverick owns generic runtime physics, animation playback, material rendering and scene performance. Avatarium creates models and animations, constructs and fits garments, corrects garment collisions, defines cloth behavior and bakes animations. Cinemo directs shots and produces films. [Product boundaries](https://github.com/Morville-Studios/maverick/blob/master/docs/AI-GUIDE.md#product-ownership)
 
 **Before writing code or asking an AI to build a feature**, check [what Maverick already provides](https://github.com/Morville-Studios/maverick/blob/master/docs/AI-GUIDE.md#first-step-for-every-task). Use those APIs for engine behavior. New Maverick projects include `AGENTS.md`. For an existing project, merge the [project instructions](https://github.com/Morville-Studios/maverick/blob/master/packages/create-maverick/template/AGENTS.md) into the rules your assistant reads. The installed guide is at `node_modules/@morvillestudios/maverick/docs/AI-GUIDE.md`.
@@ -15,7 +17,7 @@ Maverick owns generic runtime physics, animation playback, material rendering an
 | Load just the tools I need | [Small imports for tweening, color, cast and crowd tools](https://github.com/Morville-Studios/maverick/blob/master/docs/LEAN-IMPORTS.md) |
 | Try a controller | [Play Sky Runner and test buttons, triggers and sticks](https://maverick.morvillestudios.com/controller/) · [Example source](https://github.com/Morville-Studios/maverick/tree/master/examples/controller) |
 | Build a first game | [Run the example below](#first-game) or [open the interactive tutorials](https://maverick.morvillestudios.com/) |
-| Create a game visually | [New Project](https://maverick.morvillestudios.com/editor/new-project.html) · [Project generator](https://github.com/Morville-Studios/maverick/blob/master/packages/create-maverick/README.md) · [Room Studio](https://github.com/Morville-Studios/maverick/blob/master/docs/ROOM-STUDIO.md) |
+| Generate a game project | [Project generator](https://github.com/Morville-Studios/maverick/blob/master/packages/create-maverick/README.md) · [0.16.0 migration](https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-016.md) |
 | Add 3D to a game or use Maverick in an editor | [Drawing, loading and cleanup](https://github.com/Morville-Studios/maverick/blob/master/docs/USAGE.md) |
 | Give a coding assistant project instructions | [AI integration guide](https://github.com/Morville-Studios/maverick/blob/master/docs/AI-GUIDE.md) |
 | Upgrade from the separate renderer | [Migration checklist](https://github.com/Morville-Studios/maverick/blob/master/docs/USAGE.md#migration) |
@@ -37,14 +39,14 @@ Import `Game` from `@morvillestudios/maverick` in your browser entry file. Keep 
 
 ### Start a new game
 
-Use Node.js 22.12 or later and a browser with WebGL2. See the [0.15.0 changes and migration guide](https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-015.md). These examples target 0.15.0. If that version is not yet available on npm, use the [local archive instructions](https://github.com/Morville-Studios/maverick/blob/master/docs/USAGE.md#before-publication) for the engine install.
+Use Node.js 22.12 or later and a browser with WebGL2. See the [engine and IDE separation guide](https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-016.md). These examples target 0.16.0. If that version is not yet available on npm, use the [local archive instructions](https://github.com/Morville-Studios/maverick/blob/master/docs/USAGE.md#before-publication) for the engine install.
 
 ```sh
 mkdir hit-the-zone
 cd hit-the-zone
 npm init -y
 npm install --save-dev vite@8.4.4 typescript@5.8.3
-npm install --save-exact @morvillestudios/maverick@0.15.0
+npm install --save-exact @morvillestudios/maverick@0.16.0
 ```
 
 Create `index.html` in that folder.
@@ -150,7 +152,7 @@ Pass `{ shell: true }` to `game.mount(container, options)` on a sized container.
 
 ## Managed loading
 
-[Game and scene loading](https://maverick.morvillestudios.com/19-loading.html) covers the five-second intro, shared and scene assets, project branding and recovery. The [IDE](https://github.com/Morville-Studios/maverick/blob/master/tools/editor/README.md) supports quick play and full launch. Managed loading starts in 0.9.0. Existing synchronous startup remains supported.
+[Game and scene loading](https://maverick.morvillestudios.com/19-loading.html) covers the five-second intro, shared and scene assets, project branding and recovery. Managed loading starts in 0.9.0. Existing synchronous startup remains supported.
 
 ## Current capabilities
 
@@ -160,7 +162,7 @@ Pass `{ shell: true }` to `game.mount(container, options)` on a sized container.
 - **3D Worlds:** The shared renderer supports animated GLB actors, cameras, lighting, character movement and flat-ground navigation. See [3D rendering](https://github.com/Morville-Studios/maverick/blob/master/packages/render3d/README.md).
 - **Genre-Agnostic Gameplay:** `StateMachine`, `ObjectPool`, `Blackboard`, `TimerManager`, `TweenManager`, `Signal<T>`, and `ParticleEmitter`.
 - **Input, Collisions & Physics:** Keyboard, mouse, gamepad, and multi-touch/virtual stick; `SpatialHash`, bitmask layers, raycasts, right-triangle slopes, `oneWay` ledges, `stepTopDown()`, and `applyImpulse()` knockback.
-- **Audio, UI, Lighting & Persistence:** Web Audio buses with `crossfadeMusic()` & `playSpatial()`, retained UI + `UIDialogBox`/`DialogRunner` + `LocalizationManager`, `Lighting2D`, `SaveManager`, `VersionChecker` CDN cache busting, and the **Visual Scene & TileMap Editor** (`tools/editor/` & [16-visual-editor.html](https://maverick.morvillestudios.com/16-visual-editor.html)).
+- **Audio, UI, Lighting & Persistence:** Web Audio buses with `crossfadeMusic()` & `playSpatial()`, retained UI + `UIDialogBox`/`DialogRunner` + `LocalizationManager`, `Lighting2D`, `SaveManager`, `VersionChecker` CDN cache busting and JSON-based scene loading.
 
 See [project primer](https://github.com/Morville-Studios/maverick/blob/master/docs/PROJECT.md) for the architecture and [product roadmap](https://github.com/Morville-Studios/maverick/blob/master/docs/ROADMAP.md) for game creation, shared engine priorities, and acceptance criteria.
 
@@ -178,18 +180,20 @@ npm run dev
 
 Open the URL printed by Vite and visit /examples. For the full test setup and package checks follow the [release guide](https://github.com/Morville-Studios/maverick/blob/master/docs/engineering/npm-release.md). Git hooks are optional via `npm run setup:hooks`.
 
-## Start a visual 2D game
+## Generate a managed 2D game
 
-Create a project in the [New Project wizard](https://maverick.morvillestudios.com/editor/new-project.html) with **Visual 2D game**, or run the local generator from the repository root after publication.
+From a Maverick checkout after publication, run the following commands. The visual-game template uses structured behavior files. You can edit them with a text editor or coding agent.
 
 ```sh
 node packages/create-maverick/bin/create-maverick.js my-game --template visual-game
 cd my-game
 npm install
+npm test
+npm run build
 npm run dev
 ```
 
-Open `/tools/editor/index.html` on the development server. The starter includes a title, playable stage and results scene, managed objects and sprite frames, a sound cue, UI layouts and visual rules for movement, jump, attack contact, score, save/load and scene transition. Use Scene, Sprite, Audio, UI and Behavior Studio to edit them, then use **Export Web ZIP** in the editor. Game-specific TypeScript is optional; the starter's TypeScript wires up Maverick and input.
+Open the Vite URL to play. The starter includes a title, stage, results scene, sprite frames, sound, UI and rules for movement, jumping, attacks, score and save/load. See the [managed project guide](https://github.com/Morville-Studios/maverick/blob/master/packages/create-maverick/README.md) to change content and regenerate registrations. Existing games can keep their current files.
 
 ## Development map
 

@@ -8,6 +8,9 @@ The historical Circus delegation order and worker boundaries are in [the 2026-11
 
 ## Current records
 
+- [MAV-148 – 0.16.0, engine and IDE separation, verified locally](MAV-148.md)
+- [MAV-149 – 0.17.0, AI-first runtime feature completion, proposed after separation](MAV-149.md)
+
 - [MAV-147 – 0.15.0, Avatarium and Cinemo priorities, rendering optimization and hardware scalability, local candidate tested with timing limits](MAV-147.md)
 
 - [MAV-146 – 0.14.0, Avatarium and Cinemo first, in progress](MAV-146.md)

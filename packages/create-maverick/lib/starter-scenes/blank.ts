@@ -1,6 +1,6 @@
 import { Scene, type Game, type GameLog } from '@morvillestudios/maverick';
 
-/** Empty managed scene. Add objects and rules with Maverick's editors. */
+/** Empty managed scene. Add objects and rules through the managed project index. */
 export class StarterScene extends Scene {
   constructor(logger: GameLog) { super(logger, { id: 'starter' }); }
 

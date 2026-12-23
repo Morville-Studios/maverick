@@ -645,7 +645,7 @@ test('starter accepts explicit project ID and logical viewport without changing 
   const checked = validate(root);
   assert.equal(checked.index.projectId, 'my-adventure');
   assert.match(fs.readFileSync(path.join(root, 'src/game/MyGame.ts'), 'utf8'), /width: 960, height: 540/);
-  assert.match(fs.readFileSync(path.join(root, 'tools/editor/index.html'), 'utf8'), /__MAVERICK_HOSTED_PROJECT_ID__ = "my-adventure"/);
+  assert.equal(fs.existsSync(path.join(root, 'tools/editor')), false);
   const invalid = path.join(temporary, 'invalid');
   assert.throws(() => execFileSync(process.execPath, [command, invalid, '--width', '32'], { stdio: 'pipe' }), { status: 1 });
   assert.equal(fs.existsSync(invalid), false);
@@ -656,9 +656,11 @@ test('generated starter has one indexed source tree and rejects stale registrati
   const { index } = validate(root);
   assert.equal(index.schemaVersion, 4);
   assert.equal(index.startupSceneId, 'starter');
-  const hostedEditor = fs.readFileSync(path.join(root, 'tools/editor/index.html'), 'utf8');
-  assert.match(hostedEditor, new RegExp(`__MAVERICK_HOSTED_PROJECT_ID__ = "${index.projectId}"`));
-  assert.match(fs.readFileSync(path.join(root, 'tools/editor/editor.js'), 'utf8'), /from '@morvillestudios\/maverick'/);
+  assert.equal(fs.existsSync(path.join(root, 'tools/editor')), false);
+  assert.equal(fs.existsSync(path.join(root, 'tests/unit/startup.test.mjs')), true);
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  assert.match(pkg.scripts.test, /node --test/);
+  assert.deepEqual(Object.keys(pkg.devDependencies).sort(), ['@morvillestudios/maverick', 'typescript', 'vite']);
   assert.ok(fs.existsSync(path.join(root, 'src/content/spritesheets/marker.png')));
   assert.equal(fs.existsSync(path.join(root, 'public/assets')), false);
   const generated = path.join(root, 'src/generated/registerProject.ts');

@@ -1,3 +1,5 @@
+import './ownership.test.mjs'
+import {assertEngineOnly, inspectGraph} from './npm-boundary.mjs'
 import {advance,releaseDistance,stamp} from './npm-version.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
@@ -162,4 +164,21 @@ test('a rerun stamps identical manifests, locks and scaffold pins from a fresh c
     return entries
   }
   assert.deepEqual(rehearse(),rehearse())
+})
+
+test('headless release rejects a test-only IDE import, hidden bundle dependency or service request',()=>{
+  assert.doesNotThrow(()=>assertEngineOnly("import {mountParticleEditor3D} from '@morvillestudios/maverick/production'",'host'))
+  for(const source of [
+    "import '@morvillestudios/maverick-ide'",
+    "await import('./tools/editor/scene.js')",
+    "fetch('/__maverick/ide/open')",
+    'node_modules/@morvillestudios/maverick-ide',
+    'dist/editor/scene.js',
+  ])assert.throws(()=>assertEngineOnly(source,'test fixture'),/IDE dependency/)
+  const code='export const ok=true'
+  const modules={'/node_modules/@morvillestudios/maverick/dist/index.js':{}}
+  const output=[{type:'chunk',fileName:'index.js',modules,code}]
+  inspectGraph({output})
+  modules['/node_modules/@morvillestudios/maverick-ide/index.js']={}
+  assert.throws(()=>inspectGraph({output}),/IDE dependency/)
 })

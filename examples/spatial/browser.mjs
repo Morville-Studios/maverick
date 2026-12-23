@@ -17,7 +17,7 @@ const server=await preview({configFile:false,root:path.dirname(output),build:{ou
 const origin=(tls?'https':'http')+'://127.0.0.1:'+server.httpServer.address().port
 const profile=fs.mkdtempSync(path.join(os.tmpdir(),'square-'))
 const browser=spawn(process.env.EDGE||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-  ['--headless=new',...(process.platform==='win32'?['--edge-skip-compat-layer-relaunch']:[]),'--no-first-run','--no-proxy-server','--disable-background-networking','--use-angle=swiftshader','--enable-unsafe-swiftshader','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore',windowsHide:true})
+  ['--headless=new',...(process.platform==='win32'?['--edge-skip-compat-layer-relaunch']:[]),'--no-first-run','--no-proxy-server','--disable-background-networking',...(process.env.MAVERICK_TEST_GPU==='1'?[]:['--use-angle=swiftshader','--enable-unsafe-swiftshader']),'--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore',windowsHide:true})
 let ws
 try {
   const file=path.join(profile,'DevToolsActivePort')

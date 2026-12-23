@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>16. Visual Scene & TileMap Editor — Maverick Game Engine™ | Morville Studios</title>
-  <meta name="description" content="Compose levels visually with Maverick Game Engine™ standalone Scene & TileMap Editor, test live in Play mode, and export SceneSerializer JSON." />
+  <title>16. Open a game in Maverick IDE — Maverick Game Engine™ | Morville Studios</title>
+  <meta name="description" content="Create and build a Maverick Game Engine™ project, then open the same files in the independent Maverick IDE for visual editing and debugging." />
   <meta name="keywords" content="Maverick Game Engine, Morville Studios, TypeScript 2D game engine, 2.5D isometric engine, HTML5 Canvas game engine" />
   <meta name="author" content="Morville Studios" />
   <meta name="robots" content="index, follow" />
@@ -13,22 +13,22 @@
   <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <meta property="og:type" content="article" />
   <meta property="og:site_name" content="Maverick Game Engine™" />
-  <meta property="og:title" content="11. Visual Scene & TileMap Editor — Maverick Game Engine™" />
-  <meta property="og:description" content="Compose levels visually with Maverick Game Engine™ standalone Scene & TileMap Editor, test live in Play mode, and export SceneSerializer JSON." />
+  <meta property="og:title" content="16. Open a game in Maverick IDE — Maverick Game Engine™" />
+  <meta property="og:description" content="Create and build a Maverick Game Engine™ project, then open the same files in the independent Maverick IDE for visual editing and debugging." />
   <meta property="og:url" content="https://maverick.morvillestudios.com/16-visual-editor.html" />
   <meta property="og:image" content="https://maverick.morvillestudios.com/logo.png" />
   <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="11. Visual Scene & TileMap Editor — Maverick Game Engine™" />
-  <meta name="twitter:description" content="Compose levels visually with Maverick Game Engine™ standalone Scene & TileMap Editor, test live in Play mode, and export SceneSerializer JSON." />
+  <meta name="twitter:title" content="16. Open a game in Maverick IDE — Maverick Game Engine™" />
+  <meta name="twitter:description" content="Create and build a Maverick Game Engine™ project, then open the same files in the independent Maverick IDE for visual editing and debugging." />
   <meta name="twitter:image" content="https://maverick.morvillestudios.com/logo.png" />
   <link rel="stylesheet" href="./styles.css" />
   <script type="application/ld+json">
   {
     "@context": "https://schema.org",
     "@type": "TechArticle",
-    "headline": "16. Visual Scene & TileMap Editor — Maverick Game Engine™",
-    "description": "Compose levels visually with Maverick Game Engine™ standalone Scene & TileMap Editor, test live in Play mode, and export SceneSerializer JSON.",
-    "url": "https://maverick.morvillestudios.com/11-visual-editor.html",
+    "headline": "16. Open a game in Maverick IDE — Maverick Game Engine™",
+    "description": "Create and build a Maverick Game Engine™ project, then open the same files in the independent Maverick IDE for visual editing and debugging.",
+    "url": "https://maverick.morvillestudios.com/16-visual-editor.html",
     "author": { "@type": "Organization", "name": "Morville Studios", "url": "https://morvillestudios.com" },
     "publisher": { "@type": "Organization", "name": "Morville Studios", "url": "https://morvillestudios.com" }
   }
@@ -53,7 +53,7 @@
 
   <div class="layout">
     <aside class="sidebar">
-      <span class="version-pill">v0.15.0 Wiki</span>
+      <span class="version-pill">v0.16.0 Wiki</span>
       <div class="nav-group">
         <div class="nav-label">Beginner</div>
         <ul class="nav-list">
@@ -83,7 +83,7 @@
           <li><a href="./14-save-system.html">14. Save Slots & Migrations</a></li>
           <li><a href="./15-cache-busting-and-updates.html">15. Cache Busting & Live Updates</a></li>
           <li><a href="./17-gameplay-primitives.html">17. StateMachine, Pool & Blackboard</a></li>
-          <li><a class="active" href="./16-visual-editor.html">16. Visual Scene Editor</a></li>
+          <li><a class="active" href="./16-visual-editor.html">16. Open a game in Maverick IDE</a></li>
         <li><a href="./19-loading.html">19. Game and Scene Loading</a></li>
         </ul>
       </div>
@@ -91,105 +91,29 @@
 
     <main class="content">
       <span class="badge advanced">Advanced • Lesson 16</span>
-      <h1>Visual Scene &amp; TileMap Editor</h1>
-      <p class="lead">Instead of guessing pixel coordinates in code, Maverick includes a standalone, zero-dependency Visual Scene &amp; TileMap Editor (<code>tools/editor/</code>, also hosted live below).</p>
-      <p>Use the <a href="./editor/project-browser.html">Project Browser</a> to inspect every indexed resource's exact source path and references from managed scene, map and animation data. It reads the selected folder without writing it. TypeScript references are not scanned, so an empty reference list does not mean a file is safe to delete.</p>
-      <p>Start with <a href="./editor/new-project.html">New Project</a> to write the CLI-equivalent managed scaffold into a user-granted empty folder. Set the project name, stable ID and logical viewport. Choose starter, blank, platformer, top-down, isometric or visual game and keyboard or keyboard plus gamepad controls. Every game uses Three.js. The CLI offers the same choices with <code>--template</code> and <code>--input-preset</code>. After creation, install dependencies and run the generated project's check and development commands. If your browser cannot grant folder access, use the <code>create-maverick</code> CLI.</p>
-      <p>In the Scene Editor toolbar, create scenes and objects, duplicate a data-only scene or script-only object, rename their source files, or delete an eligible unused resource. A resource's stable ID stays the same when its file is renamed; a duplicate receives a new ID. Each action downloads one checked operation bundle. Run <code>npm run apply:project -- path/to/bundle.json</code> from the game folder, then reopen the folder in the editor. Script copies stay beside the original so relative imports still resolve; review game-specific literal IDs in copied TypeScript before using it.</p>
+      <h1>Open a game in Maverick IDE</h1>
+      <p class="lead">Maverick runs your game. Maverick IDE is a separate application for changing scenes, inspecting a running game and exporting a site. Both use the same project files. You can build and play without installing the IDE.</p>
 
-      <div class="demo-box">
-        <div class="demo-header">
-          <div class="demo-title"><span class="demo-dot"></span> Live Visual Scene &amp; TileMap Editor</div>
-          <div class="demo-controls">
-            <a class="demo-btn primary" href="./editor/index.html" target="_blank" rel="noopener">Open Fullscreen Editor ↗</a>
-          </div>
-        </div>
-        <iframe
-          src="./editor/index.html"
-          title="Maverick Visual Scene & TileMap Editor"
-          style="width: 100%; height: 640px; border: 0; border-radius: 8px; background: #070b12; display: block;"
-        ></iframe>
-        <div class="demo-status">Tip: Click <strong>Open Fullscreen Editor ↗</strong> for more room, or edit directly above!</div>
-      </div>
+      <h2>1. Create a managed game</h2>
+      <p>A managed project keeps a list of scenes and assets in <code>maverick.project.json</code>. If you already have one, back it up and skip to the next step. Otherwise, start from an installed <a href="https://github.com/Morville-Studios/maverick/blob/master/packages/create-maverick/README.md">Maverick checkout</a> after the package is published.</p>
+      <pre><code>node packages/create-maverick/bin/create-maverick.js ../my-game --template visual-game
+cd ../my-game
+npm install
+npm test
+npm run build</code></pre>
+      <p>Run <code>npm run dev</code> in the game folder to play. The address printed by Vite opens the game. The Studios have their own launcher.</p>
 
-      <h2>Author PNG Sprite Frames and Collision Regions</h2>
-      <p>Open <a href="./editor/sprite-studio.html">Sprite Studio</a>, choose a managed project folder, and import a local PNG. Add stable frame IDs, set each crop and pivot, then add separate body, hurt, hit, trigger, or interaction rectangles for each frame. The atlas canvas edits PNG crop coordinates. The in-game placement canvas shows the selected frame around its pivot, with flip and instance-scale controls; its region outlines use Maverick's exported runtime transform. Step frames or play a clip to check that each pose carries its own boxes before saving the image, metadata, and animation clips through a checked operation. Generated projects save directly through their local development server; this hosted tutorial exports a bundle.</p>
-      <p>For a regular PNG sheet, <strong>Slice uniform grid</strong> appends complete frame crops using a frame size, margins, gaps and an ID prefix. Existing frames and their regions remain untouched.</p>
-      <div class="demo-box">
-        <div class="demo-header"><div class="demo-title"><span class="demo-dot"></span> Live Sprite Studio</div><div class="demo-controls"><a class="demo-btn primary" href="./editor/sprite-studio.html" target="_blank" rel="noopener">Open Sprite Studio ↗</a></div></div>
-        <iframe src="./editor/sprite-studio.html" title="Maverick Sprite Studio" style="width:100%;height:640px;border:0;border-radius:8px;background:#070b12;display:block"></iframe>
-        <div class="demo-status">Project folders are read only in the browser. Apply the downloaded bundle from the game folder, then reopen it in Sprite Studio.</div>
-      </div>
+      <h2>2. Open the same folder in the IDE</h2>
+      <p>Follow <a href="https://github.com/Morville-Studios/maverick-ide">Maverick IDE installation</a>. From the IDE checkout, use your game's full folder path.</p>
+      <pre><code>npm start -- "/absolute/path/to/my-game"</code></pre>
+      <p>Open the address shown by the IDE. Choose a scene, move an object, save and reopen. Try Play, pause and step to inspect one update. See <a href="https://github.com/Morville-Studios/maverick-ide/blob/master/docs/MANAGED-STUDIOS.md">2D Studios</a> for sprites, maps and interface layouts or <a href="https://github.com/Morville-Studios/maverick-ide/blob/master/docs/ROOM-STUDIO.md">Room Studio</a> for 3D.</p>
 
-      <h2>Paint Managed Ground Maps</h2>
-      <p>Open <a href="./editor/map-studio.html">Map Studio</a> with a schema v3 or later project. Set an orthogonal or 2:1 isometric grid and its world origin, add a managed sprite frame with a top-left pivot and matching rendered tile size, then paint, erase, or fill ordered layers. Mark a tile solid and enable collision on a layer to make <code>Scene.Map.isWalkable(col, row)</code> block that cell. Save the map, then attach it to an indexed scene. Generated projects apply checked operations directly; this hosted tutorial exports bundles for <code>npm run apply:project -- path/to/bundle.json</code>. In Scene Editor, the attached map appears behind objects and <strong>Snap objects to map cells</strong> uses the runtime projection. The built game draws the actual sprite frames; the Scene Editor uses colored tile placeholders. Walkability is a query for game code, not automatic physics.</p>
-      <p>For raised 2.5D terrain, explicitly upgrade the project to schema v5, then use <strong>Convert to raised v2 map</strong> in Map Studio. An elevation step is a fixed number of screen pixels; the elevation brush stores a nonnegative number of those steps for each cell. A footprint is a list of map cells occupied by an object, like a cutout paper shape laid over a tiled floor. It stays separate from sprite size. <a href="./editor/object-studio.html">Object Studio</a> edits solid, interaction and cutout cells, visual height, and a rotated preview; its save is checked by the project service. Scene Editor places the object by grid column, row and clockwise quarter-turn. <code>Scene.Map.isWalkable</code> checks terrain; <code>Scene.isCellTraversable</code> also checks solid footprint cells. The embedded Map Studio below is the interactive canvas for painting raised cells; apply its checked bundle and reopen to see the saved result. When its managed frames have loaded, Map Studio draws v2 terrain with the runtime map renderer; inspect the built game for final occlusion with actors.</p>
-      <p><strong>Without it vs. why Maverick built it:</strong> drawing a tall building sprite does not tell a game which floor cells are blocked. An explicit footprint lets movement and interaction use stable cells even when the artwork changes.</p>
-      <pre><code>import { Camera2D, GameLog, GameLogLevels, ManagedTileMap, Scene } from '@morvillestudios/maverick';
-
-const scene = new Scene(new GameLog('map-demo', GameLogLevels.warn), { id: 'courtyard' });
-scene.setMap(new ManagedTileMap({
-  schemaVersion: 2, id: 'courtyard', orientation: 'isometric',
-  columns: 2, rows: 2, tileWidth: 64, tileHeight: 32,
-  origin: { x: 160, y: 64 }, elevationStepPixels: 16,
-  elevationSteps: [0, 1, 0, 0],
-  palette: [{ id: 'floor', sprite: 'floor-frame', solid: false }],
-  layers: [{ id: 'ground', visible: true, alpha: 1,
-    collisionEnabled: false, data: ['floor', 'floor', 'floor', 'floor'] }],
-}));
-const camera = new Camera2D({ viewportWidth: 640, viewportHeight: 360,
-  x: 160, y: 64, zoom: 1.5 });
-scene.setCamera(camera); // pans and zooms map and actors together
-scene.registerObjectDefinition({
-  schemaVersion: 1, id: 'building',
-  footprint: [
-    { dx: 0, dy: 0, solid: true, interaction: false },
-    { dx: 1, dy: 0, solid: false, interaction: true },
-  ],
-});
-const canMove = scene.isCellTraversable(0, 0); // terrain + current objects
-const pointer = camera.worldToScreen({ x: 192, y: 56 });
-const surface = scene.pickMapSurface(pointer.x, pointer.y); // top or exposed face</code></pre>
-      <div class="demo-box"><div class="demo-header"><div class="demo-title"><span class="demo-dot"></span> Live Map Studio</div><div class="demo-controls"><a class="demo-btn primary" href="./editor/map-studio.html" target="_blank" rel="noopener">Open Map Studio ↗</a></div></div><iframe src="./editor/map-studio.html" title="Maverick Map Studio" style="width:100%;height:640px;border:0;border-radius:8px;background:#070b12;display:block"></iframe></div>
-      <p>For sound effects and music, open <a href="./editor/audio-studio.html">Audio Studio</a>. It imports a PCM WAV, previews it after a click, and saves a managed cue through the project service, or exports a bundle from this hosted tutorial. The <a href="./12-web-audio.html">audio lesson</a> explains playback and browser unlock rules.</p>
-      <p>For menu headings and other text styles, open <a href="./editor/font-studio.html">Font Studio</a>. It imports a TrueType file, previews the chosen style, and saves a managed font through the project service, or exports a bundle from this hosted tutorial. <a href="./10-canvas-ui.html">The canvas UI lesson</a> shows how to preload the face before mounting a game.</p>
-      <h2>Author Managed Menus and HUDs</h2>
-      <p><a href="./editor/ui-studio.html">UI Studio</a> opens a schema v4 project folder, edits versioned Canvas widgets, keyboard focus order and optional anchors, then saves a revision-checked layout under <code>src/content/ui/</code>. It offers blank, title, HUD, pause, settings and save/load starting layouts. Set Preview width and height to inspect how anchors resolve at another logical viewport size. Its Play control instantiates real Maverick widgets and logs commands. Bind those command IDs to TypeScript game functions with <code>mountManagedUI</code>; dispose the returned handle when leaving the screen. Templates do not implement transitions or persistence. The <a href="./10-canvas-ui.html">canvas UI lesson</a> has a live command example.</p>
-      <div class="demo-box"><div class="demo-header"><div class="demo-title"><span class="demo-dot"></span> Live UI Studio</div><div class="demo-controls"><a class="demo-btn primary" href="./editor/ui-studio.html" target="_blank" rel="noopener">Open UI Studio ↗</a></div></div><iframe src="./editor/ui-studio.html" title="Maverick UI Studio" style="width:100%;height:640px;border:0;border-radius:8px;background:#070b12;display:block"></iframe></div>
-      <h2>Edit Game Rules in Code Studio</h2>
-      <p><a href="./editor/code-studio.html">Code Studio</a> opens authored TypeScript and existing JavaScript from a managed project, including game classes, the entry script, systems, and indexed scene or object scripts. Game code binds a layout's command IDs to transitions, scoring and save rules. A layout is the labeled buttons on a control panel; the source file is the wiring behind them. Maverick's checked bundle includes the exact file hash and project revision, so a stale browser tab cannot overwrite newer code. Generated registration is protected. <strong>New System Script</strong> creates a TypeScript starter under <code>src/content/systems/</code>. In a generated project, Save to Project applies the checked edit and the Check, Typecheck, Tests and Build controls show command output. In this hosted tutorial, apply the downloaded bundle with <code>npm run apply:project -- path/to/bundle.json</code>, reopen, then run <code>npm run diagnose:project</code> and click <strong>Load Diagnostics</strong> to see resource IDs, source paths and TypeScript or build errors.</p>
-      <div class="demo-box"><div class="demo-header"><div class="demo-title"><span class="demo-dot"></span> Live Code Studio</div><div class="demo-controls"><a class="demo-btn primary" href="./editor/code-studio.html" target="_blank" rel="noopener">Open Code Studio ↗</a></div></div><iframe src="./editor/code-studio.html" title="Maverick Code Studio" style="width:100%;height:480px;border:0;border-radius:8px;background:#070b12;display:block"></iframe></div>
-      <h2>How to Use the Visual Editor (Step by Step)</h2>
-      <ol>
-        <li><strong>Select, Move &amp; Add Prefabs:</strong> Keep <em>Select / Move</em> active on the left sidebar. Click <strong>+ Hero</strong>, <strong>+ NPC</strong>, or <strong>+ Platform</strong> to add entities, then drag them directly on the canvas. Use <strong>Undo</strong> / <strong>Redo</strong> or <strong>Delete Selected</strong> anytime.</li>
-        <li><strong>Paint a managed map:</strong> Use Map Studio and apply its bundle. <strong>Paint Sample Tiles</strong> in Scene Editor is an unsaved standalone demonstration grid.</li>
-        <li><strong>Edit Exact Properties:</strong> Select any entity in the canvas or <em>Scene Hierarchy</em> list, then adjust <code>Name</code>, <code>X</code>, <code>Y</code>, <code>Width</code>, <code>Height</code>, <code>zIndex</code>, <code>Alpha</code>, and <code>Color</code> in the right-hand <em>Element Inspector</em>.</li>
-        <li><strong>Play, Pause &amp; Step Live:</strong> Click <strong>▶ Play Scene</strong> in the top bar to boot your level inside a real Maverick <code>Game</code> loop. Click the canvas and press <code>WASD</code> or Arrow Keys to test movement, use <strong>⏸ Pause</strong> and <strong>⏭ Step</strong> to inspect single `16.67ms` frames, and click <strong>■ Stop Scene</strong> to return to editing.</li>
-        <li><strong>Export &amp; Load in Your Game:</strong> Click <strong>Export JSON</strong> (or copy from the <em>SceneSerializer JSON</em> box) and load it into your game with <code>SceneSerializer.deserialize()</code>.</li>
-      </ol>
-
-      <h2>Loading Exported Scene JSON in Code</h2>
-      <pre><code>import { Game, PrefabRegistry, SceneSerializer } from '@morvillestudios/maverick';
-import levelJson from './levels/level1.json';
-
-const prefabs = new PrefabRegistry();
-// Register 'hero', 'npc', 'platform' prefabs...
-
-class MyGame extends Game {
-  onReady() {
-    const scene = SceneSerializer.deserialize(levelJson, this.Logger, prefabs);
-    this.Scenes.add(scene);
-    this.Scenes.switchTo(scene.Id, this);
-  }
-  onDisengaged() {}
-}</code></pre>
-
-      <div class="callout">
-        <strong>Running a generated project</strong> — Run <code>npm run dev</code> from your game folder and open <code>/tools/editor/index.html</code> on the printed URL. Use the <a href="./editor/index.html">hosted editor</a> for file-based editing.
-      </div>
+      <h2>3. Test the game on its own</h2>
+      <p>Close the IDE. From your game folder, run <code>npm run check:project</code>, <code>npm test</code>, <code>npm run build</code> and <code>npm run preview</code>. Open the preview address and verify your change. Only the files in <code>dist/</code> are needed to serve this build.</p>
+      <p>For older projects, see <a href="https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-016.md">project migration and recovery</a>. For a live example of scene data, try the <a href="./04-prefabs-and-json.html">prefabs and JSON lesson</a>.</p>
       <div class="pager">
-        <a href="./17-gameplay-primitives.html">← Previous: 17. StateMachine, Pool & Blackboard</a>
-        <a href="./01-quick-start.html">Next: 1. Overview &amp; Quick Start →</a>
+        <a href="./15-cache-busting-and-updates.html">← Previous lesson</a>
+        <a href="./17-gameplay-primitives.html">Next lesson →</a>
       </div>
     </main>
   </div>
@@ -219,7 +143,7 @@ class MyGame extends Game {
           <li><a href="./14-save-system.html">14. Save Slots & Migrations</a></li>
           <li><a href="./15-cache-busting-and-updates.html">15. Cache Busting & Live Updates</a></li>
           <li><a href="./17-gameplay-primitives.html">17. StateMachine, Pool & Blackboard</a></li>
-          <li><a href="./16-visual-editor.html">16. Visual Scene Editor</a></li>
+          <li><a href="./16-visual-editor.html">16. Open a game in Maverick IDE</a></li>
         </ul>
       </div>
       <div class="footer-col">
@@ -229,7 +153,7 @@ class MyGame extends Game {
           <li><a href="./examples/circus/index.html">Circus Charlie (5-Stage Arcade)</a></li>
           <li><a href="./examples/basic/index.html">Lantern Lake Fireworks</a></li>
           <li><a href="./controller/">Sky Runner · Controller playground</a></li>
-          <li><a href="./editor/index.html">Visual Scene &amp; TileMap Editor</a></li>
+          <li><a href="https://github.com/Morville-Studios/maverick-ide">Maverick IDE</a></li>
         </ul>
       </div>
       <div class="footer-col">
@@ -243,7 +167,7 @@ class MyGame extends Game {
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.15.0 • MIT License</span>
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v0.16.0 • MIT License</span>
       <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
     </div>
   </footer>
