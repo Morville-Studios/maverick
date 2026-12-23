@@ -45,7 +45,16 @@ export interface LocalPose3D {
   readonly translations: Float32Array
 }
 
+/** Caller-certified conservative world sphere in metres. Cover the entire
+ * deformed pose, including morphs, hair and all instances of a live group. */
+export interface AnimatedBounds3D {
+  center: Vec3
+  radius: number
+  revision: number
+}
 export interface Actor3D {
+  /** Opt in to per-camera skinned mesh rejection for the matching frame revision. */
+  animatedBounds?: AnimatedBounds3D
   id: string
   asset: string
   /** A rigid GLB can follow another actor's named joint. Its TRS then describes
@@ -63,6 +72,11 @@ export interface Actor3D {
   localPose?: LocalPose3D
   /** Local additive joint angles in radians, reset between samples. */
   jointOffsets?: Readonly<Record<string,Vec3>>
+  /** Activate these GLB actions in order before sampling. Duplicate or unknown
+   * names reject the frame. Unlisted clips append on first use. Omit to keep
+   * the current order, or supply [] to return to lazy registration. Resupply
+   * on restoration after removal or asset replacement. */
+  clipOrder?: readonly string[]
   showSkeleton?: boolean
   motion?: Motion
   blend?: Motion & { weight: number }
@@ -100,6 +114,7 @@ export interface LiveInstance {
   palette: Float32Array
 }
 export interface LiveSkin {
+  animatedBounds?: AnimatedBounds3D
   /** Omit for one actor. An empty list hides the cast. */
   instances?: readonly LiveInstance[]
   style?: 'material' | 'cel' | 'clay'
@@ -108,6 +123,9 @@ export interface LiveSkin {
   fitWeights?: Float32Array
   /** Replace this list on topology, material or static buffer changes. */
   parts: readonly SkinPart[]
+  /** Per-draw inspection alpha in parts order, from 0 (no surface or shadow)
+   * to 1 (authored material). Missing entries default to 1. Applies to every instance. */
+  partOpacity?: readonly (number | undefined)[]
   /** Column-major world times inverse bind matrices, packed in joint order. */
   palette: Float32Array
   /** Indices of parts with updated position or normal data. Defaults to all. */
@@ -160,7 +178,24 @@ export interface ScreenPass {
   /** Set false to omit a HUD from a capture. */
   capture?: boolean
 }
+/** One world-space probe shared by live and loaded actors. World nodes
+ * contribute even outside the view. Actor surfaces only receive the result. */
+export interface ReflectionProbe3D {
+  position: Vec3
+  /** Reuse the previous capture when size and position are unchanged. */
+  refresh?: boolean
+  /** Cube face resolution. Defaults to 64. */
+  size?: 32 | 64 | 128 | 256
+  /** Linear highlight multiplier. Defaults to 0.35. */
+  intensity?: number
+  /** Optional subset of supplied material roles. */
+  surfaces?: readonly Surface[]
+}
 export interface Frame3D {
+  reflectionProbe?: ReflectionProbe3D
+  /** Nonnegative safe integer. Change for each new pose/transform sample.
+   * Missing, invalid or mismatched bounds leave animated meshes uncullable. */
+  boundsRevision?: number
   overlays?: readonly ScreenPass[]
   screens?: readonly (ScreenPass & { node: string })[]
   live?: LiveSkin
@@ -240,6 +275,17 @@ export function validateFrame(frame: Frame3D, textureLimit = Infinity): void {
   check(near > 0 && far > near && Number.isFinite(far), 'clip range')
   check(c.kind === 'perspective' ? c.fov > 0 && c.fov < Math.PI :
     c.kind === 'orthographic' && c.height > 0 && Number.isFinite(c.height), 'projection')
+  if (frame.reflectionProbe !== undefined) {
+    const probe=frame.reflectionProbe
+    check(!!probe && Array.isArray(probe.position),'reflection probe')
+    vector(probe.position)
+    check(probe.refresh===undefined||typeof probe.refresh==='boolean','reflection refresh')
+    const size=probe.size??64, strength=probe.intensity??.35
+    check([32,64,128,256].includes(size)&&size<=textureLimit,'reflection resolution')
+    check(Number.isFinite(strength)&&strength>=0,'reflection intensity')
+    if(probe.surfaces!==undefined)check(Array.isArray(probe.surfaces)&&
+      probe.surfaces.every(role=>['eye','skin','hair','oral','fabric','standard'].includes(role)), 'reflection surfaces')
+  }
   color(frame.background ?? 0)
   const ambient = frame.ambient ?? 1
   check(Number.isFinite(ambient) && ambient >= 0, 'ambient')

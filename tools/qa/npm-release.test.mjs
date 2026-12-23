@@ -31,12 +31,12 @@ test('consumer checker accepts pinned fixture metadata and rejects local paths a
     const {version} = JSON.parse(fs.readFileSync(path.join(directory,'package.json'),'utf8'))
     const key = 'node_modules/'+name
     fs.mkdirSync(path.join(cwd,key),{recursive:true})
-    write(key+'/package.json',{name,version,type:'module',exports:{'.':'./index.js','./render3d':'./index.js','./physics':'./index.js','./dist':'./index.js','./cinematic':'./index.js','./production':'./index.js','./tween':'./index.js','./color':'./index.js','./cast':'./index.js','./pose':'./index.js','./crowd':'./index.js','./xr':'./index.js'}})
+    write(key+'/package.json',{name,version,type:'module',exports:{'.':'./index.js','./render3d':'./index.js','./physics':'./index.js','./dist':'./index.js','./cinematic':'./index.js','./production':'./index.js','./tween':'./index.js','./color':'./index.js','./cast':'./index.js','./screen':'./index.js','./runtime-physics':'./index.js','./pose':'./index.js','./crowd':'./index.js','./xr':'./index.js'}})
     fs.writeFileSync(path.join(cwd,key,'index.js'),[
       'export async function openPhysics(){return null}',
       'export class Game {launch(){}}',
       'export function frameSeconds(frame,rate){return frame/rate.numerator}',
-      ...['bindPose3D','TweenManager','kelvinSRGB','CrowdPlanner3D','GarmentLayer3D','SecondaryMesh3D','rigPlayback3D','layoutScreenText','ContactTimeline','cameraTrack3D','mediaClock','attachXRInput','AssetError','pickRaisedSurface','occupiedFootprintCells','LoadingScreen','PhysicsError','validatePhysics','CharacterPhysics3D','CastLibrary3D','performanceTrack','createRoomSimulation','prepareRoom','roomDisplay','ParticleEmitter3D','mountParticleEditor3D','WaterSurface3D','Breakable3D','mountGameShell','PhysicsContacts2D','LoadingSession','mountViewport','createViewport','prepareFrame','prepareGLB','createNative2D',
+      ...['bindPoseBlend3D','createScreenViewport','cameraSegment3D','bindPose3D','TweenManager','kelvinSRGB','CrowdPlanner3D','GarmentLayer3D','SecondaryMesh3D','rigPlayback3D','layoutScreenText','ContactTimeline','cameraTrack3D','mediaClock','attachXRInput','AssetError','pickRaisedSurface','occupiedFootprintCells','LoadingScreen','PhysicsError','validatePhysics','CharacterPhysics3D','CastLibrary3D','performanceTrack','createRoomSimulation','prepareRoom','roomDisplay','ParticleEmitter3D','mountParticleEditor3D','WaterSurface3D','Breakable3D','mountGameShell','PhysicsContacts2D','LoadingSession','mountViewport','createViewport','prepareFrame','prepareGLB','createNative2D',
         'createCameraBank','captureRange','playback','scopes','parseCube','createHeadset'].map(api=>'export function '+api+'(){}')
     ].join('\n'))
     devDependencies[name]=version
@@ -112,6 +112,16 @@ test('propagation wait is bounded and never retries conflicting bytes', async ()
   assert.equal(time,31000)
   await assert.rejects(waitForRegistry(release,{...clock,findVersion:()=>record({integrity:'conflict'})}),/Immutable version differs/)
   assert.equal(time,31000)
+})
+
+test('release baseline matches the lockfile, CLI and version assigned to a new master tip',()=>{
+  const pkg=JSON.parse(fs.readFileSync('package.json','utf8'))
+  const lock=JSON.parse(fs.readFileSync('package-lock.json','utf8'))
+  assert.equal(lock.version,pkg.version)
+  assert.equal(lock.packages[''].version,pkg.version)
+  assert.equal(advance(pkg.version,0),pkg.version)
+  const cli=fs.readFileSync('packages/create-maverick/bin/create-maverick.js','utf8')
+  assert.ok(cli.includes("'"+pkg.version+"'"))
 })
 
 test('master version changes reset the patch, unrelated manifest edits and reruns do not', () => {

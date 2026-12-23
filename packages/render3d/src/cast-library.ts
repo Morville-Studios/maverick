@@ -60,6 +60,17 @@ export class CastLibrary3D {
   constructor(private readonly view:Viewport3D,private readonly idleBytes=0) {
     if(!Number.isSafeInteger(idleBytes)||idleBytes<0)throw RangeError('Invalid idle byte budget')
   }
+  /** Encoded payload reservations, separate from GPU allocations reported by FrameProfiler3D. */
+  get residency(){
+    let pendingBytes=0, activeBytes=0, idleBytes=0, references=0
+    for(const slot of this.slots.values()){
+      references+=slot.references
+      if(!slot.loaded)pendingBytes+=slot.bytes
+      else if(slot.references)activeBytes+=slot.bytes
+      else idleBytes+=slot.bytes
+    }
+    return {entries:this.slots.size,references,pendingBytes,activeBytes,idleBytes}
+  }
   private remove(key:string,slot:Slot) {
     if(this.slots.get(key)!==slot)return
     this.slots.delete(key)

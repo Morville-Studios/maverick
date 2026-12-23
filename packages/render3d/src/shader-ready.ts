@@ -1,10 +1,28 @@
 import type {Camera,Scene,WebGLRenderer} from 'three'
 
+import type { Stats, Viewport3D } from './index.js'
+
+// Internal entry shared by plain frames and camera banks. Keep async work
+// outside the mutable scene and renderer state used by each panel.
+interface PanelPreparation {
+  compile(scene: Scene, camera: Camera): void
+  present(submit: () => Stats): Stats
+  check(): void
+  capture?: boolean
+}
+type Prepare = (frame: import('./scene.js').Frame3D, signal?: AbortSignal, panels?: PanelPreparation) => Promise<Stats>
+export const initializers = new WeakMap<Viewport3D, Prepare>()
+
+export function checkAbort(signal?: AbortSignal) {
+  if (signal?.aborted) throw new DOMException('Preparation cancelled', 'AbortError')
+}
+
 // Three's compileAsync continues polling disposed materials after cancellation.
 // Queue with compile instead, then poll the renderer's own WebGL programs only
 // while this frame still owns the viewport. Keep Three's diagnostics enabled.
-export async function preparePrograms(renderer:WebGLRenderer,scene:Scene,camera:Camera,check:()=>void){
-  renderer.compile(scene,camera)
+export async function preparePrograms(renderer:WebGLRenderer,scene:Scene,camera:Camera,check:()=>void, panels?:PanelPreparation){
+  if (panels) panels.compile(scene,camera)
+  else renderer.compile(scene,camera)
   const gl=renderer.getContext()
   const parallel=gl.getExtension('KHR_parallel_shader_compile')
   const pending=(renderer.info.programs??[]).map(p=>p.program as WebGLProgram)

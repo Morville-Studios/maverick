@@ -131,3 +131,61 @@ test('debug markers show the tier actually drawn without counting extra actors',
   assert.deepEqual(frame.overlay.items.slice(1).map(i=>i.color).sort(),[0x30db68,0xffbb33,0x3399ff].sort())
   assert.equal(frame.stats.impostors,1)
 })
+
+test('display coverage, stereo and distance share hysteresis across zoom and cuts',()=>{
+  const director=new CrowdDirector3D({...config,pixels:{below:[50,20],margin:3}})
+  const assets=resources(), player=actor('one',30)
+  const ortho=px=>({...view,camera:{...view.camera,kind:'orthographic',height:720/px}})
+  const tier=(px,otherViews=[])=>{
+    const {stats}=director.prepare([player],{...ortho(px),otherViews},assets)
+    return stats.full?0:stats.reduced?1:2
+  }
+  assert.equal(tier(60),0)
+  for(let i=0;i<300;i++)assert.equal(tier(i%2?48:52),0)
+  assert.deepEqual([46,48,20,16,22,24,52,54].map(n=>tier(n)),[1,1,1,2,2,1,1,0])
+  assert.equal(tier(10,[ortho(64)]),0)
+  player.model[14]=-5
+  assert.equal(tier(10),0)
+  assert.throws(()=>new CrowdDirector3D({...config,pixels:{below:[10,20],margin:1}}))
+})
+
+test('camera, profile and optional simulation tickets never advance authoritative clocks',async()=>{
+  const {ThrowableSphere3D,bindPose3D,PreviewQuality3D}=await import('../dist/production.js')
+  const clip=bindPose3D({root:'origin',linear:true,duration:1,tracks:{
+    origin:[{time:0},{time:1,pos:[1,0,0]}]},events:[{name:'strike',time:.5}]},
+    {joints:{origin:{target:'feet'}}})
+  function replay(mode,visibility){
+    const preview=new PreviewQuality3D({mode}), cursor=clip.cursor()
+    const ball=new ThrowableSphere3D([0,1,0],{radius:.12,obstacles:[{position:[0,-.1,0],rotation:[0,0,0,1],geometry:{kind:'box',halfExtents:[10,.1,10]}}]})
+    const director=new CrowdDirector3D(config), assets=resources(), input=[]
+    let seed=29, travel=0, tickets=0, impacts=0
+    const ticks=[]
+    for(let tick=1;tick<=240;tick++){
+      const seconds=tick/60
+      seed=(Math.imul(1664525,seed)+1013904223)>>>0
+      if(tick%60===1){
+        input.push(tick)
+        ball.grab(ball.position)
+        ball.release([seed/2**32,2,0])
+      }
+      const before=ball.velocity[1]
+      ball.advance(1/60)
+      if(before<0&&ball.velocity[1]>0)impacts++
+      const {delta,events}=cursor.advance(seconds)
+      travel+=delta[0]
+      const subject=actor('target',5,seconds)
+      const hidden=visibility==='hidden'||visibility==='alternate'&&tick%2===0
+      preview.observe(tick<120?30:10)
+      const plan=director.prepare([subject],hidden?{...view,camera:{...view.camera,target:[0,1,1]}}:view,assets)
+      tickets+=plan.physics.length
+      if(!hidden)assert.equal(plan.liveGroups[0].instances[0].palette[0],Math.fround(seconds))
+      ticks.push(JSON.stringify([tick,input,travel,events,ball.position,ball.velocity,impacts,subject.id,subject.motion]))
+    }
+    assert.ok(impacts>0)
+    assert.equal(tickets,visibility==='hidden'?0:visibility==='alternate'?120:240)
+    return ticks
+  }
+  const reference=replay('quality','visible')
+  for(const mode of ['performance','balanced','quality','auto'])
+    for(const visibility of ['hidden','alternate','visible'])assert.deepEqual(replay(mode,visibility),reference)
+})

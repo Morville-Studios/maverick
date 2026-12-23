@@ -158,3 +158,29 @@ test('irregular seconds, easing, separate masks and relative weights preserve sp
   assert.throws(()=>facialTrack3D(info,channels,{jointMask:{mouth:1}}),/mask/)
   assert.throws(()=>facialTrack3D(info,[{...channels[0],keys:[...keys,{frame:2,weight:0}]}]),/key/)
 })
+
+test('stream uses both views, switches complete leases and shares pending loads over ten cycles',async()=>{
+  const {library}=fixtures()
+  const view={width:640,height:360,camera:{kind:'orthographic',height:30,position:[0,0,0],target:[0,0,-1]}}
+  const zoom={...view,camera:{...view.camera,height:3}}
+  const select=views=>stream.detailForViews('vest',[0,0,-20],1,views,{below:[40],margin:4},1)
+  let requests=0
+  const read=async file=>{requests++;return bytes.get(file)}
+  const stream=new CharacterStream3D(library,manifest,build,read,'person')
+  assert.equal(select([view,zoom]),'gameplay')
+  assert.equal(select([view]),'crowd')
+  for(let i=0;i<10;i++){
+    const peer=new CharacterStream3D(library,manifest,build,read,'peer')
+    const lod=select(i%2?[view]:[zoom])
+    const [a,b]=await Promise.all([stream.switchTo('vest',lod,pose),peer.switchTo('vest',lod,pose)])
+    assert.equal(a.asset,b.asset)
+    assert.equal(a.motion.seconds,.42)
+    assert.equal(library.residency.entries,1)
+    assert.equal(library.residency.references,2)
+    peer.dispose()
+  }
+  assert.equal(requests,10)
+  stream.dispose()
+  assert.equal(library.residency.entries,0)
+  library.dispose()
+})

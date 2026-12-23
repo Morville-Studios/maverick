@@ -21,3 +21,11 @@ test('projection and material inputs must be finite and in range',()=>{
 test('unavailable devices have a specific error, no browser globals needed for import',()=>{
   assert.throws(()=>createViewport({getContext:()=>null}),e=>e instanceof ViewportError&&e.code==='webgl2-unavailable')
 })
+
+test('shared scene probe validates finite placement, size budget, surface roles and refresh',()=>{
+  const probe={position:[0,0,0]}
+  const run=(patch)=>validateFrame({camera,nodes:[],reflectionProbe:{...probe,...patch}},128)
+  run({size:128,surfaces:['eye','standard'],refresh:false})
+  for(const patch of [{position:[0,0,NaN]},{size:0},{size:256},{intensity:-1},{intensity:Infinity},{refresh:1},{surfaces:['oops']}])
+    assert.throws(()=>run(patch),RangeError)
+})

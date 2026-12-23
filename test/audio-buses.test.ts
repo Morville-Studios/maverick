@@ -88,3 +88,42 @@ test('SoundMixer manages Web Audio buses, preload, and playMusic/stopMusic', asy
     (globalThis as any).fetch = prevFetch;
   }
 });
+
+test('one-shot handles follow the suspended audio clock and finish exactly once', async () => {
+  const prev = (globalThis as any).window;
+  let clock = 2;
+  const starts: number[] = [];
+  const ends: Array<() => void> = [];
+  class Context {
+    get currentTime() { return clock; }
+    state = 'suspended';
+    destination = {};
+    createGain() { return {gain:{value:1}, connect(){}}; }
+    createBufferSource() {
+      return {onended:null as null|(()=>void), playbackRate:{value:1}, connect(){}, disconnect(){},
+        start(t:number) { starts.push(t); ends.push(this.onended!); }, stop(){}};
+    }
+  }
+  (globalThis as any).window = {AudioContext:Context};
+  try {
+    const mixer = new SoundMixer(new GameLog('test',GameLogLevels.warn),0);
+    const buffer = {duration:1} as AudioBuffer;
+    const a = mixer.schedule(buffer,{at:mixer.audioTime!+.06})!;
+    const b = mixer.schedule(buffer,{at:a.startTime,rate:2})!;
+    assert.deepEqual(starts,[2.06,2.06]);
+    assert.equal(b.elapsed,0);
+    a.cancel(); ends[0]();
+    assert.equal(await a.finished,'cancelled');
+    const replacement = mixer.schedule(buffer)!;
+    clock = 2.31;
+    assert.equal(b.elapsed,.5);
+    assert.equal(a.elapsed,0);
+    clock = 2.56;
+    ends[1](); b.cancel();
+    assert.equal(await b.finished,'ended');
+    assert.equal(b.elapsed,1);
+    mixer.dispose();
+    assert.equal(await replacement.finished,'cancelled');
+    assert.equal(mixer.schedule(buffer),null);
+  } finally { (globalThis as any).window = prev; }
+});

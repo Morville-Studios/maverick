@@ -27,6 +27,14 @@ export interface SoundPlayOptions {
   pan?: number;
 }
 
+/** One playback measured on the mixer clock. Elapsed is in source seconds. */
+export interface ScheduledSound {
+  readonly startTime: number;
+  readonly elapsed: number;
+  readonly finished: Promise<'ended' | 'cancelled'>;
+  cancel(): void;
+}
+
 /** Options for 2D positional audio via `SoundMixer.playSpatial`. */
 export interface SpatialSoundOptions extends Omit<SoundPlayOptions, 'pan'> {
   /** Maximum audible distance in world pixels (default `600`). */
@@ -55,6 +63,7 @@ export class SoundMixer {
   private routes = new Map<SoundChannel, {bus:string, gain:number}>();
   private audioCtx: AudioContext | null;
   private buses: { [name: string]: BusState };
+  private scheduled = new Set<ScheduledSound>();
   private activeWebSources: Set<AudioBufferSourceNode>;
   private activeMusicSource: AudioBufferSourceNode | null;
   private activeMusicGain: GainNode | null = null;
@@ -88,6 +97,63 @@ export class SoundMixer {
       this.channels[i] = new SoundChannel();
       this.channels[i].mute();
     }
+  }
+
+  private routeBuffer(ctx: AudioContext, buffer: AudioBuffer, busName: string, options: SoundPlayOptions) {
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = Boolean(options.loop);
+    if (options.rate !== undefined) {
+      source.playbackRate.value = options.rate;
+    }
+    const gain = ctx.createGain();
+    gain.gain.value = Math.min(1, Math.max(0, options.volume ?? 1));
+    source.connect(gain);
+    const busGain = this.buses[busName].gainNode;
+    const dest: AudioNode = busGain ?? ctx.destination;
+    if (options.pan !== undefined && typeof ctx.createStereoPanner === 'function') {
+      const panner = ctx.createStereoPanner();
+      panner.pan.value = Math.min(1, Math.max(-1, options.pan));
+      gain.connect(panner);
+      panner.connect(dest);
+    } else {
+      gain.connect(dest);
+    }
+    return source;
+  }
+
+  /** Absolute Web Audio time, frozen during suspension. Call unlock from a user gesture. */
+  get audioTime(): number | null { return this.audioCtx?.currentTime ?? null; }
+
+  /** Schedule a supplied buffer, without changing any other playback or resuming the context. */
+  schedule(buffer: AudioBuffer, options: Omit<SoundPlayOptions,'loop'> & { at?: number } = {}): ScheduledSound | null {
+    const ctx = this.audioCtx;
+    if (!ctx || ctx.state === 'closed') return null;
+    const bus = options.bus ?? 'sfx', rate = options.rate ?? 1, at = options.at ?? ctx.currentTime;
+    if (!Number.isFinite(at) || at < 0 || !Number.isFinite(rate) || rate <= 0 ||
+        !Number.isFinite(buffer.duration) || buffer.duration <= 0) throw new RangeError('Invalid sound timing');
+    if (!Object.prototype.hasOwnProperty.call(this.buses,bus)) this.initBus(bus, 1);
+    const source = this.routeBuffer(ctx, buffer, bus, {...options, loop:false});
+    const startTime = Math.max(ctx.currentTime, at);
+    let settle!: (state:'ended'|'cancelled') => void;
+    const finished = new Promise<'ended'|'cancelled'>(resolve => { settle = resolve; });
+    const elapsed = () => Math.min(buffer.duration, Math.max(0, ctx.currentTime-startTime)*rate);
+    let end: number | undefined;
+    const finish = (cancel: boolean) => {
+      if (end !== undefined) return;
+      end = cancel ? elapsed() : buffer.duration;
+      this.scheduled.delete(handle);
+      source.onended = null;
+      if (cancel) source.stop();
+      source.disconnect();
+      settle(cancel && end < buffer.duration ? 'cancelled' : 'ended');
+    };
+    const handle = {startTime, finished, get elapsed() { return end ?? elapsed(); }, cancel: () => finish(true)};
+    source.onended = () => finish(false);
+    this.scheduled.add(handle);
+    try { source.start(startTime); }
+    catch (error) { this.scheduled.delete(handle); source.disconnect(); throw error; }
+    return handle;
   }
 
   private createAudioContext(): AudioContext | null {
@@ -330,25 +396,7 @@ export class SoundMixer {
 
     if (this.audioCtx && this.buffers[id]) {
       await this.unlock();
-      const source = this.audioCtx.createBufferSource();
-      source.buffer = this.buffers[id];
-      source.loop = Boolean(options.loop);
-      if (options.rate !== undefined) {
-        source.playbackRate.value = options.rate;
-      }
-      const gain = this.audioCtx.createGain();
-      gain.gain.value = Math.min(1, Math.max(0, options.volume ?? 1));
-      source.connect(gain);
-      const busGain = this.buses[busName].gainNode;
-      const dest: AudioNode = busGain ?? this.audioCtx.destination;
-      if (options.pan !== undefined && typeof this.audioCtx.createStereoPanner === 'function') {
-        const panner = this.audioCtx.createStereoPanner();
-        panner.pan.value = Math.min(1, Math.max(-1, options.pan));
-        gain.connect(panner);
-        panner.connect(dest);
-      } else {
-        gain.connect(dest);
-      }
+      const source = this.routeBuffer(this.audioCtx, this.buffers[id], busName, options);
       this.activeWebSources.add(source);
       source.onended = () => {
         this.activeWebSources.delete(source);
@@ -524,6 +572,7 @@ export class SoundMixer {
   stopAll() {
     this.logger.info('Stopping audio channels');
     this.stopMusic();
+    for (const playback of Array.from(this.scheduled)) playback.cancel();
     const webSources = Array.from(this.activeWebSources);
     for (let i = 0; i < webSources.length; i += 1) {
       try {

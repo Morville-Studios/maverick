@@ -47,6 +47,8 @@ export class FrameProfiler3D {
   get capabilities(){
     const c=this.renderer.capabilities
     return {backend:'webgl2' as const,gpuTimer:!!this.timer,maxTextureSize:c.maxTextureSize,
+      maxRenderbufferSize:this.gl.getParameter?.(this.gl.MAX_RENDERBUFFER_SIZE)??null,
+      maxCubeSize:c.maxCubemapSize,parallelCompile:!!this.gl.getExtension('KHR_parallel_shader_compile'),
       maxSamples:c.maxSamples,maxAttributes:c.maxAttributes,maxVertexTextures:c.maxVertexTextures,
       floatTargets:!!this.gl.getExtension('EXT_color_buffer_float'),shaderStallMs:null}
   }
@@ -129,7 +131,7 @@ export class FrameProfiler3D {
     const scene=worlds.get(this.view)?.scene
     if(!scene||this.disposed)throw Error('Profiler unavailable')
     const buffers=new Set<ArrayBufferLike>(), textures=new Set<Texture>()
-    let textureBytesRGBA8=0
+    let textureBytesRGBA8=worlds.get(this.view)!.reflection?.colorBytes??0
     scene.traverse(node=>{
       const {geometry,material}=node as Mesh
       if(!geometry||!material)return

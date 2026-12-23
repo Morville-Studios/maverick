@@ -1,5 +1,24 @@
-import {MeshStandardMaterial,type Material,type Mesh,type Color} from 'three'
+import {MeshStandardMaterial,Material,type Mesh,type Object3D,type Color} from 'three'
 import {applyStudio,feather,inferSurface} from './studio.js'
+
+// Three sorts opaque draws by material.id before depth. Sharing a material
+// or allocating a private tint later must not change which coplanar face wins.
+// Reserve a single ID per pooled actor, with mesh slots in clone order.
+type Slot = {mesh:Mesh, base:MeshStandardMaterial, tint?:MeshStandardMaterial}
+const ranks = new WeakMap<Object3D,{rank:number,slot?:Slot,local?:Material | Material[]}>()
+type Draw = {object:Object3D, groupOrder:number, renderOrder:number, material:Material & {id:number}, z:number, id:number}
+function rank(draw:Draw) {
+  const order = ranks.get(draw.object)
+  const m:Material = draw.material
+  // Object, depth and normal passes replace materials and keep Three's order.
+  if (order && (m.type === "MeshToonMaterial" || order.slot?.base === m || order.slot?.tint === m ||
+    order.local === m || Array.isArray(order.local) && order.local.includes(m))) return order.rank
+  return draw.material.id
+}
+export function actorOpaqueSort(a:Draw,b:Draw) {
+  return a.groupOrder-b.groupOrder || a.renderOrder-b.renderOrder ||
+    rank(a)-rank(b) || a.material.id-b.material.id || a.z-b.z || a.id-b.id
+}
 
 export type ActorMaterialPool = Map<MeshStandardMaterial,MeshStandardMaterial>
 
@@ -13,7 +32,7 @@ export function releasePool(pool?:ActorMaterialPool) {
 export function bindActorMaterials(meshes:readonly Mesh[],studio:boolean,pool?:ActorMaterialPool) {
   const owned = new Set<Material>()
   const colors = new Map<MeshStandardMaterial,Color>()
-  const slots: {mesh:Mesh,base:MeshStandardMaterial,tint?:MeshStandardMaterial}[]=[]
+  const slots: Slot[]=[]
   function copy<T extends Material>(source:T):T {
     const m=source.clone()
     if(studio && m instanceof MeshStandardMaterial)applyStudio(m,inferSurface(m))
@@ -25,7 +44,10 @@ export function bindActorMaterials(meshes:readonly Mesh[],studio:boolean,pool?:A
     if(m instanceof MeshStandardMaterial)colors.set(m,m.color.clone())
     return m
   }
+  const anchor = pool && meshes.length ? (new Material() as Material & {id:number}).id : 0
+  let index = 0
   for(const mesh of meshes){
+    const rank = anchor + index++ / meshes.length
     const source=mesh.material
     const fringe=studio && source instanceof MeshStandardMaterial &&
       source.alphaTest>0 && inferSurface(source)==='hair'
@@ -34,9 +56,12 @@ export function bindActorMaterials(meshes:readonly Mesh[],studio:boolean,pool?:A
       let base=pool.get(source)
       if(!base)pool.set(source,base=copy(source))
       mesh.material=base
-      slots.push({mesh,base})
+      const slot={mesh,base}
+      slots.push(slot)
+      ranks.set(mesh,{rank,slot})
     }else{
       mesh.material=Array.isArray(source)?source.map(local):local(source)
+      if(pool) ranks.set(mesh,{rank,local:mesh.material})
       if(fringe&&mesh.material instanceof MeshStandardMaterial)owned.add(feather(mesh,mesh.material))
     }
   }
@@ -63,6 +88,7 @@ export function bindActorMaterials(meshes:readonly Mesh[],studio:boolean,pool?:A
     dispose(){
       owned.forEach(m=>m.dispose())
       owned.clear()
+      if(pool)for(const mesh of meshes)ranks.delete(mesh)
     }
   }
 }

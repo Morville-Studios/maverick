@@ -22,7 +22,7 @@ type WorldRenderer = WebGLRenderer & {
   present?:(scene:Scene,camera:Camera,draw:(lens?:Camera,content?:Scene)=>void)=>void
 }
 // Optional world effects share the viewport lifecycle without owning a frame loop.
-export const worlds = new WeakMap<object,{scene:Scene,leases:Set<{dispose():void}>}>()
+export const worlds = new WeakMap<object,{scene:Scene,leases:Set<{dispose():void}>,reflection:import('./reflections.js').SceneReflection}>()
 export const surfaces = new WeakMap<object, WorldRenderer>()
 function drawWorld(renderer:WorldRenderer, scene:Scene, camera:Camera) {
   if (renderer.present) renderer.present(scene,camera,(lens=camera,content=scene)=>renderer.render(content,lens))
@@ -342,11 +342,12 @@ export class ScreenPasses {
     material.color.setHex(0)
   }
 
-  render(scene: Scene,camera: Camera,frame: Frame3D,object: (id: string) => Mesh,capture: boolean) {
+  render(scene: Scene,camera: Camera,frame: Frame3D,object: (id: string) => Mesh,capture: boolean,
+    reflection?:import('./reflections.js').SceneReflection) {
     this.surfaces.clear()
     this.worldCamera = camera
     const renderer = this.renderer
-    if (!frame.overlays?.length && !frame.screens?.length) {
+    if (!reflection && !frame.overlays?.length && !frame.screens?.length) {
       this.dispose()
       drawWorld(renderer,scene,camera)
       return
@@ -354,7 +355,7 @@ export class ScreenPasses {
     const autoClear = renderer.autoClear
     const autoReset = renderer.info.autoReset
     renderer.info.autoReset = false
-    renderer.info.reset()
+    if (autoReset) renderer.info.reset()
     try {
       const active = new Set<string>()
       for (const pass of frame.screens ?? []) {
@@ -367,6 +368,8 @@ export class ScreenPasses {
           this.targets.delete(id)
         }
       }
+      // Capture after updating world screens. Keep all six faces in the draw counts.
+      reflection?.capture(renderer,scene)
       drawWorld(renderer,scene,camera)
       renderer.autoClear = false
       if (frame.overlays?.length) renderer.clearDepth()

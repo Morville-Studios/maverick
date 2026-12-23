@@ -1,3 +1,4 @@
+import { AnimatedBounds } from './animated-bounds.js'
 import { applyStudio, feather, inferSurface } from './studio.js'
 import {
   DataTexture, FloatType, RGBAFormat, InstancedBufferGeometry, InterleavedBuffer, InterleavedBufferAttribute, MeshDepthMaterial, RGBADepthPacking,
@@ -91,7 +92,7 @@ class LiveDraw {
     this.grayscale.value = !!input.grayscale
   }
 
-  bind(material: MeshStandardMaterial | MeshDepthMaterial, crowd: boolean) {
+  bind(material: MeshStandardMaterial | MeshDepthMaterial, crowd: boolean, alpha?: { value: number }) {
     const compile = material.onBeforeCompile.bind(material)
     const key = material.customProgramCacheKey() + (crowd ? '-cast' : '-solo')
     material.customProgramCacheKey = () => key
@@ -111,9 +112,10 @@ class LiveDraw {
         `)
       }
       if (material instanceof MeshDepthMaterial) return
+      shader.uniforms.liveAlpha = alpha!
       shader.uniforms.liveStyle = this.style
       shader.uniforms.liveGray = this.grayscale
-      shader.fragmentShader = 'uniform int liveStyle; uniform bool liveGray;\n' +
+      shader.fragmentShader = 'uniform float liveAlpha; uniform int liveStyle; uniform bool liveGray;\n' +
         shader.fragmentShader.replace('#include <opaque_fragment>', `
           if (liveStyle == 1) {
             float shade = max(dot(outgoingLight,vec3(.2126,.7152,.0722)),.001);
@@ -121,6 +123,8 @@ class LiveDraw {
           }
           if (liveStyle == 2) outgoingLight = vec3(.81,.70,.58) * (.22 + .78 * max(0.,dot(normal,normalize(vec3(.4,.6,1.)))));
           if (liveGray) outgoingLight = vec3(dot(outgoingLight,vec3(.2126,.7152,.0722)));
+          // Apply inspection after authored cutouts and feathering.
+          diffuseColor.a *= liveAlpha;
           #include <opaque_fragment>
         `)
     }
@@ -135,6 +139,7 @@ class LiveDraw {
 /** One editor-owned surface. The host keeps ownership of arrays and image bitmaps. */
 export class LivePreview {
   private readonly draw = new LiveDraw()
+  private bounds?: AnimatedBounds
   private crowd = false
   private readonly group = new Group()
   private readonly maps = new Map<ImageBitmap, Texture>()
@@ -144,6 +149,7 @@ export class LivePreview {
   private readonly fit = new Float32Array(10)
   private retired: (MeshStandardMaterial | MeshDepthMaterial)[] = []
   private tips: MeshStandardMaterial[] = []
+  private readonly opacity: { value: number }[] = []
   private meshes: SkinnedMesh<BufferGeometry, MeshStandardMaterial>[] = []
 
   constructor(scene: Scene, private readonly studio: boolean) { scene.add(this.group) }
@@ -195,7 +201,8 @@ export class LivePreview {
         metalnessMap: mr, roughnessMap: mr
       })
       if (p.color) material.color.setRGB(...p.color)
-      if (this.studio) applyStudio(material,p.surface ?? inferSurface(material))
+      if (p.surface) material.userData.surface = p.surface
+      if (this.studio) applyStudio(material,inferSurface(material))
       const mesh = new SkinnedMesh(geometry,material)
       mesh.bind(skeleton,new Matrix4())
       mesh.frustumCulled = false
@@ -208,8 +215,12 @@ export class LivePreview {
         fitMaterial(material,this.fit)
         if (tips) fitMaterial(tips,this.fit)
       }
-      this.draw.bind(material,crowd)
-      if (tips) this.draw.bind(tips,crowd)
+      const alpha = { value: 1 }
+      this.opacity.push(alpha)
+      material.userData.liveAlpha = alpha
+      if (tips) tips.userData.liveAlpha = alpha
+      this.draw.bind(material,crowd,alpha)
+      if (tips) this.draw.bind(tips,crowd,alpha)
       if (crowd || p.fitField) {
         const depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking })
         if (p.fitField) fitMaterial(depth,this.fit)
@@ -225,10 +236,14 @@ export class LivePreview {
     this.parts = parts
   }
 
-  sync(input: LiveSkin, limit: number) {
+  sync(input: LiveSkin, limit: number, revision?:number) {
     const { parts, palette, changed, segments } = input
     if (segments && (segments.length % 6 || !segments.every(Number.isFinite)))
       throw new RangeError('Expected finite diagnostic line endpoint pairs')
+    const opacity = input.partOpacity
+    if (opacity && (opacity.length > parts.length ||
+        opacity.some(a => a !== undefined && (!Number.isFinite(a) || a < 0 || a > 1))))
+      throw new RangeError('Invalid live part opacity')
     this.draw.update(input,limit)
     const crowd = input.instances !== undefined
     if (input.fitWeights) {
@@ -242,13 +257,24 @@ export class LivePreview {
     for (const tip of this.tips) tip.visible = !input.wireframe
     const dirty = changed?.length ? new Set(changed) : undefined
     this.meshes.forEach((mesh,i) => {
-      mesh.visible = input.instances?.length !== 0
+      const alpha = this.opacity[i].value = opacity?.[i] ?? 1
+      mesh.visible = alpha > 0 && input.instances?.length !== 0
+      mesh.castShadow = alpha === 1
+      if (mesh.material.transparent !== (alpha < 1)) {
+        mesh.material.transparent = alpha < 1
+        mesh.material.depthWrite = alpha === 1
+        mesh.material.needsUpdate = true
+      }
       if (mesh.geometry instanceof InstancedBufferGeometry) mesh.geometry.instanceCount = input.instances!.length
       mesh.material.wireframe = !!input.wireframe
       if (changed && !dirty?.has(i)) return
       mesh.geometry.attributes.position.needsUpdate = true
       mesh.geometry.attributes.normal.needsUpdate = true
     })
+    if(input.animatedBounds || this.bounds){
+      this.bounds ??= new AnimatedBounds(this.group)
+      this.bounds.update(input.animatedBounds,revision)
+    }
     if (segments?.length) {
       if (!this.lines) {
         this.lines = new LineSegments(new BufferGeometry(),
@@ -274,6 +300,7 @@ export class LivePreview {
   }
 
   private clearGeometry() {
+    this.bounds = undefined
     this.group.clear()
     this.retired.push(...this.tips)
     this.tips = []
@@ -282,6 +309,7 @@ export class LivePreview {
       this.retired.push(m.material)
       if (m.customDepthMaterial instanceof MeshDepthMaterial) this.retired.push(m.customDepthMaterial)
     }
+    this.opacity.length = 0
     this.meshes = []
     this.skeleton?.dispose()
     this.lines?.geometry.dispose()

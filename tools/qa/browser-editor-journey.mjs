@@ -114,6 +114,7 @@ try {
   assert.deepEqual(errors,[])
   console.log('Checked web ZIP and production scripts and running preview')
 }finally{
+  if(socket?.readyState===1)socket.send(JSON.stringify({id:2147483647,method:'Browser.close'}));
   socket?.close();child.kill();await built?.close();await server.close()
 }
 

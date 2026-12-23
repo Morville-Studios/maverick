@@ -147,7 +147,7 @@ write('package.json', json({
     preview: 'vite preview',
   },
   devDependencies: {
-    '@morvillestudios/maverick': '0.14.0',
+    '@morvillestudios/maverick': '0.15.0',
     typescript: '^5.0.4', vite: '^8.4.4',
   },
 }));

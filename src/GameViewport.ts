@@ -42,13 +42,7 @@ export interface DrawPositions {
   y: number;
 }
 
-/** Tile dimensions in pixels used for isometric 2.5D projection helpers. */
-export interface IsometricTileSize {
-  /** Full diamond width of one tile in logical pixels. */
-  tileWidth: number;
-  /** Full diamond height of one tile in logical pixels. */
-  tileHeight: number;
-}
+
 
 /** Drawing commands and optional access to the shared Three.js view. */
 export interface NativeSurface2D {
@@ -133,32 +127,7 @@ const DEFAULT_CONFIG: ViewPortConfig = {
   height: 270,
 };
 
-/** Converts 2D/2.5D world grid coordinates to isometric screen coordinates. */
-export function worldToIso(
-  x: number,
-  y: number,
-  z = 0,
-  tile: IsometricTileSize = { tileWidth: 64, tileHeight: 32 }
-): DrawPositions {
-  return {
-    x: (x - y) * (tile.tileWidth / 2),
-    y: (x + y) * (tile.tileHeight / 2) - z,
-  };
-}
-
-/** Converts isometric screen coordinates back to 2D world grid coordinates (at z = 0). */
-export function isoToWorld(
-  screenX: number,
-  screenY: number,
-  tile: IsometricTileSize = { tileWidth: 64, tileHeight: 32 }
-): DrawPositions {
-  const halfW = tile.tileWidth / 2;
-  const halfH = tile.tileHeight / 2;
-  return {
-    x: (screenX / halfW + screenY / halfH) / 2,
-    y: (screenY / halfH - screenX / halfW) / 2,
-  };
-}
+export {worldToIso,isoToWorld,type IsometricTileSize} from '@morvillestudios/maverick/render3d';
 
 /** Manages the HTML `<canvas>` 2D rendering context, DPR scaling, coordinate mapping, and drawing primitives. */
 export class GameViewport {

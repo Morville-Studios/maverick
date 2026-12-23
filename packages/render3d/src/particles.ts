@@ -172,7 +172,7 @@ export class ParticleEmitter3D extends WorldEffect3D {
     this.#last=seconds
     const o=this.#config,p=o.preset,m=this.#batch,pose=this.#pose,random=this.#random
     const elapsed=seconds-this.#start
-    if(elapsed<0||(!o.loop&&elapsed>=o.lifetime)){m.count=0;return}
+    if(elapsed<0||(!o.loop&&elapsed>=o.lifetime)){m.count=0;m.computeBoundingSphere();return}
     m.count=o.count
     for(let i=0;i<o.count;i++){
       const a=random[4*i],b=random[4*i+1],c=random[4*i+2],d=random[4*i+3]
@@ -236,6 +236,9 @@ export class ParticleEmitter3D extends WorldEffect3D {
       m.setMatrixAt(i,pose.matrix)
       m.setColorAt(i,this.#paint.copy(this.#from).lerp(this.#to,t))
     }
+    // Three sorts transparent batches by sphere centre even without culling.
+    // Reuse its storage and keep the sort key specific to this sample.
+    m.computeBoundingSphere()
     m.instanceMatrix.needsUpdate=true
     if(m.instanceColor)m.instanceColor.needsUpdate=true
   }

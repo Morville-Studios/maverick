@@ -64,6 +64,10 @@ export type ExposureSample={frame:Frame3D;views:readonly Panel[];options?:Option
 export function createCameraBank(view:Viewport,renderer:unknown,beforeDraw?:(scene:unknown,camera:unknown)=>void|(()=>void)):{
  readonly hdr:boolean
  readonly evaluations:number
+ /** Compile the requested panels, then present one frame. Keep inputs
+  * immutable until settlement. A newer draw or disposal cancels preparation.
+  * The optional beforeDraw callback runs only on presentation. */
+ prepareFrameAsync(data:Frame3D,panels:readonly Panel[],options?:Options & {signal?:AbortSignal}):Promise<ReturnType<Viewport['render']>>
  render(data:Frame3D,panels:readonly Panel[],options?:Options):ReturnType<Viewport['render']>
  reference(data:Frame3D,panels:readonly Panel[],options?:Options):Map<string,unknown>
  capture(data:Frame3D,panels:readonly Panel[],pass?:Pass,options?:Options):Pixels & {pass:Pass;labels?:Record<number,string>}

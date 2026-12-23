@@ -21,3 +21,4 @@ Add accepted cross cutting decisions here as `NNNN-short-title.md`. Each record 
 - [0053 Local fold relaxation](0053-fold-relaxation.md)
 - [0054 Garment ownership and compatibility](0054-garment-ownership.md)
 - [0055 Reusing actor materials](0055-actor-materials.md)
+- [0056 Runtime additions and compatibility for 0.15.0](0056-runtime-015.md)

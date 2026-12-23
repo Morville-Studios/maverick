@@ -1,4 +1,5 @@
-import type {Actor3D, AssetInfo} from './scene.js'
+import {detailIndex, projectedDetail3D, validateLimits, type DetailLimits3D, type DetailView3D} from './detail.js'
+import type {Actor3D, AssetInfo, Vec3} from './scene.js'
 import {castEntry, swapVariant, type CastBuild3D, type CastLibrary3D, type CharacterLease3D, type Detail3D} from './cast-library.js'
 import {validateActorPose} from './actors.js'
 
@@ -106,6 +107,18 @@ export class CharacterStream3D {
   get member(){return this.current?.entry.id}
   get lod(){return this.current?.entry.lod}
 
+  /** Select the most demanding visible view. Hidden actors keep their current lease. */
+  detailForViews(member:string, center:Vec3, radius:number, views:readonly DetailView3D[],
+    pixels:DetailLimits3D,hysteresis=0):Detail3D|undefined {
+    const tiers=this.manifest.variants.find(v=>v.member===member)?.tiers
+    if(!tiers||!Number.isFinite(hysteresis)||hysteresis<0)throw RangeError('Invalid detail request')
+    validateLimits(pixels,tiers.length-1)
+    const screen=projectedDetail3D(center,radius,views)
+    if(!screen)return this.member===member?this.lod:undefined
+    const current=member===this.member?tiers.findIndex(t=>t.lod===this.lod):-1
+    return tiers[detailIndex(screen.distance,screen.size,tiers.slice(1).map(t=>t.from),current,hysteresis,pixels)].lod
+  }
+
   /** Use the existing tier within the switch band to avoid camera jitter. */
   detail(member:string, metres:number, hysteresis=0):Detail3D {
     const variant=this.manifest.variants.find(v=>v.member===member)
@@ -113,11 +126,7 @@ export class CharacterStream3D {
       throw Error('Invalid character member or distance')
     const {tiers}=variant
     const current=member===this.member?tiers.findIndex(t=>t.lod===this.lod):-1
-    let index=Math.max(0,current)
-    const margin=current<0?0:hysteresis
-    while(index>0&&metres<tiers[index].from-margin)index--
-    while(index+1<tiers.length&&metres>=tiers[index+1].from+margin)index++
-    return tiers[index].lod
+    return tiers[detailIndex(metres,0,tiers.slice(1).map(t=>t.from),current,hysteresis)].lod
   }
 
   /** Sample the host's latest pose only after streaming. The callback returns

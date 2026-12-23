@@ -4,7 +4,7 @@ Maverick owns generic runtime physics, animation playback, material rendering an
 
 Start with the [first game](../README.md#first-game). It supplies a working HTML page, TypeScript file and development server. For a visual project, use the [generator](../packages/create-maverick/README.md) or [Room Studio](ROOM-STUDIO.md). For an existing app keep its own build tools. The [AI guide](AI-GUIDE.md) gives coding assistants a checklist for the same workflow.
 
-Start with [0.14.0 runtime changes](MAVERICK-014.md). For 0.13.0, see [character playback](../packages/render3d/INTERCHANGE.md), [physics](MAV-145-PHYSICS.md), [shots](CAMERA-PLAYBACK.md) and [smaller imports](LEAN-IMPORTS.md). See [Using Maverick 0.12.0](MAVERICK-012.md) for the room, character, profiling, debugging and recording examples.
+Start with [0.15.0 runtime changes](MAVERICK-015.md). For 0.13.0, see [character playback](../packages/render3d/INTERCHANGE.md), [physics](MAV-145-PHYSICS.md), [shots](CAMERA-PLAYBACK.md) and [smaller imports](LEAN-IMPORTS.md). See [Using Maverick 0.12.0](MAVERICK-012.md) for the room, character, profiling, debugging and recording examples.
 
 ## Start with Maverick's built-in features
 
@@ -12,12 +12,12 @@ Before choosing a library or writing your own calculations, follow the [capabili
 
 ## Install one version
 
-The unified API begins at 0.11.0. This guide targets 0.14.0. From the app folder, check availability with `npm view @morvillestudios/maverick@0.14.0 version`. When it returns `0.14.0`, run `npm install --save-exact @morvillestudios/maverick@0.14.0`. For a later release use its verified version throughout. Commit the app manifest and updated lockfile together. Three.js is a dependency of Maverick.
+The unified API begins at 0.11.0. This guide targets 0.15.0. From the app folder, check availability with `npm view @morvillestudios/maverick@0.15.0 version`. When it returns `0.15.0`, run `npm install --save-exact @morvillestudios/maverick@0.15.0`. For a later release use its verified version throughout. Commit the app manifest and updated lockfile together. Three.js is a dependency of Maverick.
 
 ### Before publication
 
 1. In the engine checkout, follow [Prepare and inspect](engineering/npm-release.md#prepare-and-inspect). Use `npm run verify:npm -- --local-only` to skip the registry dry run. Installing dependencies may still require network access.
-2. Find the exact filename and integrity in `.artifacts/npm/release.json`. Place the corresponding archive in a disposable app folder. For 0.14.0, run `npm install --no-save ./morvillestudios-maverick-0.14.0.tgz` there in place of the registry install. Install build tools first so a later install does not replace the temporary package.
+2. Find the exact filename and integrity in `.artifacts/npm/release.json`. Place the corresponding archive in a disposable app folder. For 0.15.0, run `npm install --no-save ./morvillestudios-maverick-0.15.0.tgz` there in place of the registry install. Install build tools first so a later install does not replace the temporary package.
 3. Run the same browser and build checks as for a registry install. Keep local file paths out of the app's committed dependencies. Repeat with the published version before reporting registry success.
 
 ## Choose an import

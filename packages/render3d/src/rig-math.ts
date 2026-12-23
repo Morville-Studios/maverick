@@ -7,6 +7,19 @@ export const mul=(a:Vec3,n:number):Vec3=>[a[0]*n,a[1]*n,a[2]*n]
 export const dot=(a:Vec3,b:Vec3)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2]
 export const cross=(a:Vec3,b:Vec3):Vec3=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]]
 export const length=(a:Vec3)=>Math.hypot(...a)
+/** Match Three.js lookAt with Y up, including its exact vertical fallback. */
+export function uprightBasis(direction:Vec3){
+  const size=length(direction)
+  if(!Number.isFinite(size)||!size)throw RangeError('Invalid camera direction')
+  let forward=mul(direction,1/size)
+  if(forward[0]===0&&forward[2]===0){
+    const tilted:Vec3=[0,forward[1],-.0001]
+    forward=mul(tilted,1/length(tilted))
+  }
+  const horizontal=cross(forward,[0,1,0])
+  const right=mul(horizontal,1/length(horizontal))
+  return {forward,right,up:cross(right,forward)}
+}
 export const clamp=(n:number,min:number,max:number)=>Math.max(min,Math.min(max,n))
 export function vector(v:readonly number[]):Vec3 {
   if(v.length!==3||!v.every(Number.isFinite))throw RangeError('Invalid physics vector')

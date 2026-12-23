@@ -7,6 +7,8 @@ import {RectAreaLightUniformsLib} from 'three/addons/lights/RectAreaLightUniform
 // All color operations happen in linear light before the final display conversion.
 const fragmentShader=`
 varying vec2 uv0;
+// Single-level render targets. Explicit LOD keeps sampling defined across
+// divergent silhouette and focus branches, including nested loop taps.
 uniform sampler2D image,depth;
 uniform vec2 clip,pixel;
 uniform float exposure,temperature,tint,contrast,saturation,focus,blur,bloom,contacts,vignette,grain,fog,rolloff,seed,outline;
@@ -36,7 +38,7 @@ vec3 scatter(vec2 coord,float z){
     if(useShadow>.5){
       vec4 proj=worldToShadow*vec4(p,1.);
       vec3 q=proj.xyz/proj.w;
-      if(q.z>unpackRGBAToDepth(texture2D(shadowDepth,q.xy))+.0005)beam=0.;
+      if(q.z>unpackRGBAToDepth(textureLod(shadowDepth,q.xy,0.))+.0005)beam=0.;
     }
     float d=(float(j)+.5)*lengthRay/24.;
     acc+=beam*exp(-volume*d)/max(.1,dot(delta,delta));
@@ -45,12 +47,12 @@ vec3 scatter(vec2 coord,float z){
   return lightTint*acc*volume*lengthRay/24.;
 }
 float metres(vec2 uv){
- float d=texture2D(depth,uv).r;
+ float d=textureLod(depth,uv,0.).r;
  return clip.x*clip.y/(clip.y-d*(clip.y-clip.x));
 }
 ${brushShader}
 vec3 paintAnime(vec3 rgb,vec2 uv,float z,vec3 original){
- vec4 style=maskedPaint?texture2D(paintMask,uv):vec4(0.);
+ vec4 style=maskedPaint?textureLod(paintMask,uv,0.):vec4(0.);
  float ink=style.a>0.?style.g:inkAmount;
  float width=style.a>0.?style.b*5.:inkWidth;
  float amount=style.a>0.?style.r:brushAmount;
@@ -83,7 +85,7 @@ vec3 paintAnime(vec3 rgb,vec2 uv,float z,vec3 original){
      vec2 p=uv+reach*dir;
      float other=metres(p);
      float silhouette=smoothstep(.012,.06,abs(z-other)/max(.001,min(z,other)));
-     vec3 neighbor=texture2D(image,p).rgb;
+     vec3 neighbor=textureLod(image,p,0.).rgb;
      float detail=smoothstep(.16,.6,length(original-neighbor)/(1.+length(original)));
      line=max(line,max(silhouette,detail*.68));
    }
@@ -95,7 +97,7 @@ void main(){
  vec2 offset=uv0-.5;
  vec2 coord=.5+offset*(1.+distortion*dot(offset,offset));
  if(any(lessThan(coord,vec2(0.)))||any(greaterThan(coord,vec2(1.)))){gl_FragColor=vec4(0.);return;}
- vec4 source=texture2D(image,coord);
+ vec4 source=textureLod(image,coord,0.);
  float z=metres(coord);
  float radius=clamp(blur*abs(1.0-focus/z),0.0,15.0);
  vec3 color=source.rgb,light=vec3(0.);
@@ -110,7 +112,7 @@ void main(){
      float keep=step(.25,radius)*(1.-smoothstep(.015,.12,abs(delta))*step(.01,focus-t)*step(.01,z-focus));
      // The foreground and the wall can both have nonzero blur. Avoid averaging
      // across their silhouette in either direction when edge protection is on.
-     vec3 c=texture2D(image,p).rgb;
+     vec3 c=textureLod(image,p,0.).rgb;
      #ifdef DEPTH_AWARE_FOCUS
      vec3 defocused=c;
      if(radius>.25){
@@ -123,7 +125,7 @@ void main(){
          // wall and subject even when rejecting the neighbouring sample.
          q=(floor(q/pixel)+.5)*pixel;
          sampleZ=metres(q);
-         defocused=texture2D(image,q).rgb;
+         defocused=textureLod(image,q,0.).rgb;
        }
        keep=smoothstep(.25,1.,radius)*(1.-smoothstep(.015,.08,abs(z-sampleZ)/min(z,sampleZ)));
      }
@@ -259,7 +261,7 @@ export function createOptics(renderer){
       const focus=Math.max(focal+.001,s.focus??3)
       const spot=group.children.find(o=>o.isSpotLight)
       const lut=view.lut
-      const mask=anime?masks.draw(scene,lens,view,width,height):null
+      const mask=anime?masks.draw(scene,lens,view,width,height,draw):null
       const values={
         maskedPaint:!!mask,surfacePaint:s.brushSpace==='surface',paintMask:mask,
         rim:anime?s.rim??0:0,rimColor:new T.Color(anime?s.rimColor??0xffd994:0),

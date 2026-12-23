@@ -180,3 +180,60 @@ export function bindPose3D(clip: PoseClip3D, binding: PoseBinding3D) {
     }
   }
 }
+
+/** Compile two named local-offset layouts. Missing offsets are neutral.
+ * Sample both clocks independently before blending. No travel or events advance here. */
+export function bindPoseBlend3D(joints: readonly string[], from: readonly string[], to: readonly string[],
+  mask?: Readonly<Record<string, number>>) {
+  const order = Object.freeze([...joints]), known = new Set(order)
+  requireValid(order.length && known.size === order.length && order.every(n => typeof n === 'string' && n.trim()),
+    'Expected unique named joints')
+  const weight = (n:number) => Number.isFinite(n) && n >= 0 && n <= 1
+  if (mask) for (const [name, value] of Object.entries(mask))
+    requireValid(known.has(name) && weight(value), 'Invalid joint mask')
+  const weights = order.map(n => mask ? Object.hasOwn(mask,n) ? mask[n] : 0 : 1)
+  function layout(names: readonly string[]) {
+    const copy = [...names]
+    requireValid(new Set(copy).size === copy.length && copy.every(n => known.has(n)), 'Invalid pose layout')
+    return { indices: order.map(n => copy.indexOf(n)), names: copy }
+  }
+  const left = layout(from), right = layout(to)
+  function check(p:LocalPose3D, names:readonly string[], input=true) {
+    const { rotations:q, translations:v } = p
+    requireValid(p.joints.length === names.length && names.every((n,i) => p.joints[i] === n) &&
+      q instanceof Float32Array && q.length === 4*names.length &&
+      v instanceof Float32Array && v.length === 3*names.length, 'Invalid pose layout')
+    if (!input) return
+    requireValid(v.every(Number.isFinite), 'Invalid translation')
+    for (let i=0; i<q.length; i+=4)
+      requireValid(Math.abs(Math.hypot(q[i],q[i+1],q[i+2],q[i+3])-1) < 1e-5, 'Expected unit quaternion')
+  }
+  function read(q:Float32Array, i:number):Q {
+    const k = 4*i
+    return i < 0 ? identity : [q[k],q[k+1],q[k+2],q[k+3]]
+  }
+  const overlaps = (a:Float32Array,b:Float32Array) => a.buffer === b.buffer &&
+    a.byteOffset < b.byteOffset+b.byteLength && b.byteOffset < a.byteOffset+a.byteLength
+  return {
+    blendInto(a:LocalPose3D, b:LocalPose3D, amount:number, into?:LocalPose3D):LocalPose3D {
+      requireValid(weight(amount), 'Invalid blend weight')
+      check(a,left.names)
+      check(b,right.names)
+      const result = into ?? {joints:order, translations:new Float32Array(3*order.length),
+        rotations:new Float32Array(4*order.length)}
+      check(result,order,false)
+      const {translations,rotations} = result
+      requireValid(!overlaps(translations,rotations) &&
+        [a.translations,a.rotations,b.translations,b.rotations].every(v =>
+          !overlaps(v,translations) && !overlaps(v,rotations)), 'Overlapping pose output')
+      for (let i=0; i<order.length; i++) {
+        const l=left.indices[i], r=right.indices[i], t=amount*weights[i]
+        const x=read(a.rotations,l), y=read(b.rotations,r)
+        rotations.set(t===0 ? x : t===1 ? y : interpolate(rotation(x),rotation(y),t),4*i)
+        for (let j=0; j<3; j++)
+          translations[3*i+j]=(l<0 ? 0 : a.translations[3*l+j])*(1-t)+(r<0 ? 0 : b.translations[3*r+j])*t
+      }
+      return result
+    }
+  }
+}

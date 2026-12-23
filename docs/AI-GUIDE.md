@@ -2,6 +2,8 @@
 
 ## First step for every task
 
+For 0.15.0 see the [runtime and migration guide](https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-015.md). Use /screen for screen-only draws, /render3d for mixed worlds, /physics to validate assets, /runtime-physics to simulate them and /pose to sample or blend. Preview budgets stay out of final capture. Avatarium owns asset construction, fitting and baking. Cinemo owns direction and film production.
+
 Check what Maverick already provides **before proposing a design, writing code or adding dependencies**. This applies to new projects, changes, fixes and reviews, even if the user only describes the desired result. No prompt reminder is required.
 
 1. Identify the installed version, public exports and types. Look for the existing integration in the host. When developing Maverick itself, inspect the source, tests and package exports for the target version.

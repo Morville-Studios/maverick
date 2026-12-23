@@ -1,4 +1,4 @@
-import { Wearable3D, swapWardrobe3D } from '@morvillestudios/maverick/production';
+import { PreviewQuality3D, Wearable3D, swapWardrobe3D } from '@morvillestudios/maverick/production';
 import { createCameraBank } from '@morvillestudios/maverick/cinematic';
 import { Game, Scene, gamepadStick, LoadingSession, mountGameShell } from '/engine.js';
 import { prepareGLB, prepareFrame, createViewport } from '@morvillestudios/maverick/render3d';
@@ -142,7 +142,7 @@ function frame() {
 }
 function resize() {
   const rect = worldCanvas.getBoundingClientRect();
-  viewport.resize(rect.width, rect.height, Math.min(devicePixelRatio || 1, 2)*quality.renderScale);
+  viewport.resize(rect.width, rect.height, Math.min(devicePixelRatio || 1, 2)*(preview?.settings.scale ?? quality.renderScale));
 }
 
 const instruction = 'Press A when the gold square crosses the white line.';
@@ -365,6 +365,9 @@ class OfficeGame extends Game {
       const items=monitor().items.map(item=>({...item,x:320+item.x*2,y:240+item.y*2,width:item.width*2,height:item.height*2}));
       return viewport.render2D(pass([...items,...overlays.flatMap(layer=>layer.items)]),0x20354b);
     }
+    const now=performance.now();
+    if(preview && lastDraw && now>lastDraw && preview.observe(now-lastDraw,{hidden:document.hidden,loading:this.IsPaused}))resize();
+    lastDraw=now;
     const scene={...frame(),screens:[monitor()],overlays};
     if(quality.shading==='realistic')return viewport.render(scene);
     bank ??= createCameraBank(viewport);
@@ -381,14 +384,19 @@ const host=hud.parentElement;
 let resume=false;
 const shell=mountGameShell(host,{
   title:'Maverick Office',storageKey:flat?'office-flat':'office',aspectRatio:3/2,
-  shading:flat?undefined:'anime',brightness:100,shadows:true,
+  profile:flat?undefined:'manual',shading:flat?undefined:'anime',brightness:100,shadows:true,
   onSettings(settings){
+    if(quality.profile!==settings.profile){
+      preview=controller(settings);
+      lastDraw=0;
+    }
     quality=settings;
     if(speech && !(settings.master * settings.sfx))stopVoice();
     if(viewport)resize();
     if(game)game.onDraw(0);
   },
   onMenuChange(open){
+    lastDraw=0;
     releaseControls();
     if(open){
       resume=!!game && !game.IsPaused;
@@ -401,7 +409,11 @@ const shell=mountGameShell(host,{
     }
   }
 });
-let quality=shell.settings;
+function controller({profile}){
+  return profile && profile!=='manual'?new PreviewQuality3D({mode:profile}):undefined;
+}
+let quality=shell.settings, preview=controller(quality), lastDraw=0;
+listen(document,'visibilitychange',()=>{lastDraw=0;});
 shell.surface.append(hud,host.querySelector('[data-maverick-loading]'));
 const loading = new LoadingSession({target:shell.surface});
 const testing = new URLSearchParams(location.search).has('test');

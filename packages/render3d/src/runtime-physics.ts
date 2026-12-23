@@ -1,0 +1,5 @@
+export * from './rig-runtime.js'
+export * from './rig-hits.js'
+export {cameraSegment3D,type RigSegmentFilter3D,type RigSegmentHit3D} from './rig-query.js'
+export * from './secondary-mesh.js'
+export * from './contact-surface.js'

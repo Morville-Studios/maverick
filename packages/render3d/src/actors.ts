@@ -1,3 +1,4 @@
+import { AnimatedBounds } from './animated-bounds.js'
 import { samplePose, sampleGeometry, type PoseSample3D, type GeometrySample3D } from './pose-output.js'
 import { bindActorMaterials, releasePool, type ActorMaterialPool } from './actor-materials.js'
 import {
@@ -13,6 +14,10 @@ export { AssetError } from './scene.js'
 
 /** Validate before mutating the renderer or committing a streamed variant. */
 export function validateActorPose(actor: Actor3D, info: AssetInfo) {
+  if (actor.clipOrder !== undefined && (!Array.isArray(actor.clipOrder) ||
+    new Set(actor.clipOrder).size !== actor.clipOrder.length ||
+    actor.clipOrder.some(name => !info.clips.some(c => c.name === name))))
+    throw new AssetError(actor.asset, 'unknown or duplicate clip order')
   if (actor.blend && (!actor.motion || actor.blend.clip === actor.motion.clip ||
     !(actor.blend.weight >= 0 && actor.blend.weight <= 1))) throw new RangeError('Invalid crossfade')
   if (actor.motions && (actor.motion || actor.blend || !actor.motions.length ||
@@ -79,6 +84,23 @@ function release(model: GLTF, close: boolean) {
   }
 }
 
+// Native image decode cannot be interrupted. Relinquish the ID immediately
+// and dispose the old parse if it eventually succeeds after a cancellation.
+function parseModel(start: () => Promise<GLTF>, signal: AbortSignal) {
+  return new Promise<GLTF>((resolve, reject) => {
+    const cancel = () => reject(new DOMException('Cancelled GLB decode', 'AbortError'))
+    signal.addEventListener('abort', cancel, {once:true})
+    start().then(model => {
+      signal.removeEventListener('abort', cancel)
+      if (signal.aborted) release(model,true)
+      else resolve(model)
+    }, error => {
+      signal.removeEventListener('abort', cancel)
+      reject(error)
+    })
+  })
+}
+
 interface Asset {
   pool?: ActorMaterialPool
   model: GLTF
@@ -118,15 +140,29 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean) {
   for(const mesh of meshes)if(mesh instanceof SkinnedMesh)mesh.frustumCulled=false
   const materials=bindActorMaterials(meshes,studio,asset.pool)
   scene.add(parent)
+  let bounds: AnimatedBounds | undefined
   let helper: SkeletonHelper | undefined
-  function apply(motion: Motion, weight: number) {
-    let action = actions.get(motion.clip)
+  let order: readonly string[] = []
+  function register(name: string) {
+    let action = actions.get(name)
     if (!action) {
-      action = mixer.clipAction(asset.model.animations.find(c => c.name === motion.clip)!)
-      actions.set(motion.clip, action)
+      action = mixer.clipAction(asset.model.animations.find(c => c.name === name)!)
+      actions.set(name, action)
     }
     action.play()
     action.paused = true
+    return action
+  }
+  function configure(names: readonly string[]) {
+    if (names.length === order.length && names.every((name,i) => name === order[i])) return
+    // Three blends quaternions in activation order. Reuse cached bindings,
+    // restoring the original pose before reactivating in authored order.
+    mixer.stopAllAction()
+    order = [...names]
+    for (const name of names) register(name)
+  }
+  function apply(motion: Motion, weight: number) {
+    const action = register(motion.clip)
     const d = action.getClip().duration
     action.time = motion.loop === false ? Math.min(d, Math.max(0, motion.seconds)) :
       ((motion.seconds % d) + d) % d
@@ -134,7 +170,7 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean) {
   }
   return {
     asset,
-    update(actor: Actor3D) {
+    update(actor: Actor3D, revision?: number) {
       parent.userData.actorId=actor.id
       parent.matrixAutoUpdate=true
       parent.position.set(...(actor.position ?? zero))
@@ -156,6 +192,7 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean) {
       // Restore the previous sample before the mixer reads any properties.
       for(let i=restore.length-1;i>=0;i--)restore[i]()
       restore.length=0
+      if (actor.clipOrder) configure(actor.clipOrder)
       // Each sample is absolute. No accumulated mixer time or fade history.
       for (const action of actions.values()) action.setEffectiveWeight(0)
       if (actor.motions) for (const motion of actor.motions) apply(motion, motion.weight)
@@ -188,6 +225,10 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean) {
         const previous=bone.quaternion.clone()
         restore.push(()=>bone.quaternion.copy(previous))
         bone.rotateX(angles[0]);bone.rotateY(angles[1]);bone.rotateZ(angles[2])
+      }
+      if(actor.animatedBounds || bounds){
+        bounds ??= new AnimatedBounds(parent)
+        bounds.update(actor.animatedBounds,revision)
       }
     },
     joint(name:string) {
@@ -251,7 +292,7 @@ export class Cast {
       const manager = new LoadingManager()
       let failed = false
       manager.onError = () => { failed = true }
-      parsed = await new GLTFLoader(manager).parseAsync(source, '')
+      parsed = await parseModel(() => new GLTFLoader(manager).parseAsync(source, ''), controller.signal)
       controller.signal.throwIfAborted()
       if (failed) throw Error('texture decode failed')
       const res = resources(parsed.scene)
@@ -301,7 +342,7 @@ export class Cast {
     this.assets.delete(id)
   }
 
-  sync(list: readonly Actor3D[]) {
+  sync(list: readonly Actor3D[],revision?:number) {
     const ids = new Map<string,Actor3D>()
     for (const actor of list) {
       const asset = this.assets.get(actor.asset)
@@ -331,7 +372,7 @@ export class Cast {
         this.actors.set(spec.id, next)
         actor = next
       }
-      actor.update(spec)
+      actor.update(spec,revision)
     }
     for(const {id,attachedTo} of list)if(attachedTo){
       this.current(id).follow(this.current(attachedTo.actor).joint(attachedTo.joint))

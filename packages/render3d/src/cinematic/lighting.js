@@ -1,3 +1,4 @@
+import {inheritReflection} from '../reflections.js'
 import * as T from 'three'
 import {CSM} from 'three/addons/csm/CSM.js'
 import {CSMShader} from 'three/addons/csm/CSMShader.js'
@@ -171,6 +172,7 @@ export function studio(renderer){
           bank.set(key,entry)
         }
         const {mat,defaults}=entry
+        inheritReflection(original,mat)
         for(const k of physicalKeys)mat[k]=surface?.[k]??defaults[k]
         mat.normalScale.copy(original.normalScale).multiplyScalar(surface?.normalScale??1)
         const layers=mat.userData.layers

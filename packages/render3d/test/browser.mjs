@@ -1,3 +1,8 @@
+import {checkPreviewIsolation} from './preview-capture.mjs'
+import {checkRecovery} from './recovery.mjs'
+import {reflectionFixture,checkReflections} from './reflection-fixture.mjs'
+import {checkCameraPreparation} from './bank-ready.mjs'
+import {texturedGLB,testGLB} from './glb-fixture.js'
 import {checkPreparation} from './shader-ready.mjs'
 import {serve} from '../server.mjs'
 import {spawn} from 'node:child_process'
@@ -29,7 +34,7 @@ const timeout=setTimeout(()=>{console.error('Browser regression timed out during
 // to exercise the actual GPU. The ordinary browser suite still uses the actual GPU.
 const software=delivery||interchange||process.argv.includes('--actors') && process.env.MAVERICK_TEST_GPU!=='hardware'
 const edge=spawn(process.env.EDGE||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
- ['--headless','--no-first-run','--disable-background-timer-throttling','--disable-renderer-backgrounding',
+ ['--headless',...(process.platform==='win32'?['--edge-skip-compat-layer-relaunch']:[]),'--no-first-run','--disable-background-timer-throttling','--disable-renderer-backgrounding',
  '--enable-gpu',...(software?['--use-angle=swiftshader','--enable-unsafe-swiftshader']:[]),
  '--window-size=900,850','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],
  {windowsHide:true,stdio:'ignore'})
@@ -100,6 +105,21 @@ try{
       await wait(50)
     }
     if(!mode)assert.equal(await evaluate('('+checkPreparation.toString()+')()'),true)
+    if(!mode){
+      const rig=Buffer.from(testGLB(.7,.8)).toString('base64')
+      const report=await evaluate('('+checkCameraPreparation.toString()+')('+JSON.stringify(rig)+','+JSON.stringify(Buffer.from(texturedGLB()).toString('base64'))+')')
+      console.log('Camera preparation',report)
+      assert.equal(report.retry.linked,0)
+      const reflections=await evaluate('('+checkReflections.toString()+')('+JSON.stringify(reflectionFixture())+')')
+      console.log('Reflections',JSON.stringify(reflections))
+      assert.equal(reflections.length,4)
+      const recovery=await evaluate('('+checkRecovery.toString()+')('+JSON.stringify(rig)+','+JSON.stringify(Buffer.from(texturedGLB()).toString('base64'))+')')
+      console.log('Recovery',recovery)
+      assert.equal(recovery.cycles,10)
+      const isolation=await evaluate('('+checkPreviewIsolation.toString()+')()')
+      console.log('Preview isolation',isolation)
+      assert.equal(isolation.hashes.length,6)
+    }
     const read=()=>evaluate("document.querySelector('#stats').textContent")
     const first=await read()
     assert.match(first,/ready/)

@@ -55,6 +55,9 @@ if (!process.argv.includes('--local-only')) {
 async function render(dir) {
   const entry = path.join(dir, 'probe.js')
   fs.copyFileSync('tools/qa/npm-browser.mjs',entry)
+  for(const file of ['animated-bounds.js','render-parity.js','glb-fixture.js']){
+    fs.copyFileSync('packages/render3d/test/'+file,path.join(dir,file))
+  }
   fs.copyFileSync('tools/qa/skin.browser.mjs',path.join(dir,'skin.browser.mjs'))
   fs.copyFileSync('test/webgl2-facade.browser.mjs',path.join(dir,'quad-check.mjs'))
   await build({root:dir, configFile:false, logLevel:'error', build:{
@@ -64,7 +67,7 @@ async function render(dir) {
   fs.writeFileSync(html,'<main style="height:128px;width:128px"></main><script src="probe.js"></script>')
   const browser = process.env.CHROME_BIN || (process.platform === 'win32'
     ? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe' : 'google-chrome')
-  const dom = execFileSync(browser, ['--headless=new','--use-angle=swiftshader','--enable-unsafe-swiftshader',
+  const dom = execFileSync(browser, ['--headless=new',...(process.platform==='win32'?['--edge-skip-compat-layer-relaunch']:[]),'--use-angle=swiftshader','--enable-unsafe-swiftshader',
     '--no-first-run','--disable-background-networking','--user-data-dir='+path.join(dir,'profile'),
     '--virtual-time-budget=10000','--dump-dom',pathToFileURL(html).href], {encoding:'utf8',timeout:60000,stdio:['ignore','pipe','pipe']})
   assert.match(dom, /<body>render-ok<\/body>/)
@@ -118,12 +121,14 @@ for (const kind of ['sprite','rig']) {
     [base.name+'/tween']: 'TweenManager TimerManager Signal',
     [base.name+'/color']: 'parseCubeData kelvinSRGB scopes safeAreas temperatureFromWarmth',
     [base.name+'/cast']: 'CastLibrary3D assetHash castEntry swapVariant performanceTrack inspectGLB',
-    [base.name+'/pose']: 'bindPose3D',
+    [base.name+'/screen']: 'createScreenViewport worldToIso isoToWorld',
+    [base.name+'/pose']: 'bindPose3D bindPoseBlend3D',
+    [base.name+'/runtime-physics']: 'CharacterPhysics3D ContactSurface3D SecondaryMesh3D cameraSegment3D',
     [base.name+'/crowd']: 'CrowdDirector3D CrowdPlanner3D bakeCrowdPoses3D',
     [base.name]: 'Game GamepadCheck gamepadStick GameLog LoadingScreen pickRaisedSurface occupiedFootprintCells rotateFootprintOffset mountGameShell Scene SceneManager SceneSerializer Camera2D GameViewport WebGL2Renderer InputManager isVisualPhysicsConfig BoxCollider2D boundsOverlap2D withinRadius2D CollisionSystem PhysicsContacts2D sampleFramePhysics2D KinematicBody SpriteManager AnimationPlayer SoundMixer TileMap ManagedTileMap GridPathfinder worldToIso isoToWorld SaveManager AssetManifestLoader LoadingSession LoadingBatch LoadingError UIManager mountManagedUI mountManagedUIAccessibility createManagedLighting VisualBehaviorRunner createVisualSceneHost',
     [base.name+'/render3d']: 'screenTextRuns snapshotScreenImage layoutScreenText ContactTimeline contactFrame AssetError createViewport mountViewport createNative2D validateScreen validateFrame CharacterAnimator3D CharacterController3D canSeeCharacter3D headingTo3D NavigationAgent3D NavigationGrid3D prepareGLB prepareFrame prepareFrameAsync',
     [base.name+'/cinematic']: 'cameraTrack3D timedTravel3D mediaClock temperatureFromWarmth createCameraBank frameSeconds validateViews captureRange captureSequence captureTake playback shutterSamples accumulate parseCube scopes safeAreas kelvin',
-    [base.name+'/production']: 'ThrowableSphere3D GarmentLayer3D GarmentCage3D ContactSurface3D PhysicsContacts3D queryRigHits3D contactFrame rigPlayback3D compareGLBVariants3D packAtlas3D FrameProfiler3D CharacterStream3D alignInteraction3D facialTrack3D CharacterPhysics3D SecondaryMesh3D TerrainGrid3D TerrainWalker3D CrowdPlanner3D CrowdDirector3D CastLibrary3D createRoomSimulation starterRoom roomDisplay prepareRoom bindPose3D performanceTrack ParticleEmitter3D particleSettings3D mountParticleEditor3D WaterSurface3D Breakable3D Wearable3D swapWardrobe3D landscapeNodes duplicateRoomObject',
+    [base.name+'/production']: 'StaticChunks3D selectTexture3D PreviewQuality3D projectedDetail3D bindPoseBlend3D cameraSegment3D ThrowableSphere3D GarmentLayer3D GarmentCage3D ContactSurface3D PhysicsContacts3D queryRigHits3D contactFrame rigPlayback3D compareGLBVariants3D packAtlas3D FrameProfiler3D CharacterStream3D alignInteraction3D facialTrack3D CharacterPhysics3D SecondaryMesh3D TerrainGrid3D TerrainWalker3D CrowdPlanner3D CrowdDirector3D CastLibrary3D createRoomSimulation starterRoom roomDisplay prepareRoom bindPose3D performanceTrack ParticleEmitter3D particleSettings3D mountParticleEditor3D WaterSurface3D Breakable3D Wearable3D swapWardrobe3D landscapeNodes duplicateRoomObject',
     [base.name+'/xr']: 'createHeadset attachXRInput pickScene3D'
   }
   for(const [entry,apis] of Object.entries(expected)){
@@ -198,9 +203,18 @@ for (const kind of ['sprite','rig']) {
     import {TweenManager,Easing} from '@morvillestudios/maverick/tween'
     import {parseCubeData,kelvinSRGB,scopes} from '@morvillestudios/maverick/color'
     import {CastLibrary3D,inspectGLB} from '@morvillestudios/maverick/cast'
-    import {bindPose3D,type LocalPose3D,type PoseClip3D,type PoseBinding3D} from '@morvillestudios/maverick/pose'
+    import {createScreenViewport,worldToIso} from '@morvillestudios/maverick/screen'
+    import {CharacterPhysics3D,cameraSegment3D} from '@morvillestudios/maverick/runtime-physics'
+    import {PreviewQuality3D} from '@morvillestudios/maverick/production'
+    void createScreenViewport
+    void worldToIso
+    void CharacterPhysics3D
+    void cameraSegment3D
+    new PreviewQuality3D({mode:'auto'}).observe(16)
+    import {bindPoseBlend3D,bindPose3D,type LocalPose3D,type PoseClip3D,type PoseBinding3D} from '@morvillestudios/maverick/pose'
     declare const clip:PoseClip3D, binding:PoseBinding3D
     const localPose:LocalPose3D=bindPose3D(clip,binding).sampleInto(0)
+    bindPoseBlend3D(localPose.joints,localPose.joints,localPose.joints).blendInto(localPose,localPose,.5)
     import {CrowdDirector3D,CrowdPlanner3D} from '@morvillestudios/maverick/crowd'
     new TweenManager().to({x:0},{x:1},1,Easing.linear)
     const data:Float32Array=parseCubeData('').data

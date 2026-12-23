@@ -12,7 +12,7 @@ const entries = {
   tween: ['', 'TweenManager Easing'],
   color: ['/cinematic', 'scopes safeAreas'],
   cast: ['/production', 'CastLibrary3D assetHash castEntry inspectGLB'],
-  ...(!baseline && {pose: ['/production', 'bindPose3D']}),
+  ...(!baseline && {'runtime-physics':['/production','CharacterPhysics3D cameraSegment3D ContactSurface3D SecondaryMesh3D'],pose: ['/production', 'bindPose3D bindPoseBlend3D']}),
   crowd: ['/production', 'CrowdPlanner3D CrowdDirector3D bakeCrowdPoses3D']
 }
 
@@ -26,7 +26,7 @@ if (isMainThread) {
       worker.once('exit',code=>reject(Error('Missing worker result for '+key+' ('+code+')')))
     })
     if (!baseline) {
-      assert.ok(result.bytes < 50000, 'Unexpected dependency size for '+key)
+      assert.ok(result.bytes < (key==='runtime-physics'?110000:50000), 'Unexpected dependency size for '+key)
       assert.equal(result.three,0, 'Unexpected Three.js dependency for '+key)
     }
     console.log(key,entry || 'root',result)
@@ -74,6 +74,9 @@ if (isMainThread) {
     assert.deepEqual(sampler.sampleInto(1),sampler.sampleInto(0))
     assert.deepEqual(sampler.sampleInto(.5),pose)
     assert.equal(api.bindPose3D,(await import('@morvillestudios/maverick/production')).bindPose3D)
+  } else if (key === 'runtime-physics') {
+    const all=await import('@morvillestudios/maverick/production')
+    for(const name of symbols.split(' '))assert.equal(api[name],all[name])
   } else if (key === 'crowd') {
     const track = api.bakeCrowdPoses3D(2,24,t=>new Float32Array(16).fill(t))
     assert.equal(track.at(1/24)[0],Math.fround(1/24))

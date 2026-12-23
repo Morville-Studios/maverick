@@ -1,6 +1,13 @@
 # Changelog
 
-## 0.14.0 (candidate)
+## 0.15.0 (candidate)
+
+- Opt into supported rig rest, query live colliders and inspect individual mesh parts. Use the lightweight physics worker entry, blend local poses and schedule independent audio buffers.
+- Prepare camera views asynchronously, set clip registration order and seek overlapping translucent effects. Correct shared material order and AMD optics warnings. Scene reflections are optional.
+- Select detail by display coverage, budget residency, cull trusted animated bounds and adapt preview quality independently of capture. Use the screen entry for small 2D and isometric builds.
+- Read the [migration guide](docs/MAVERICK-015.md) and [measurements](docs/benchmarks/production-015.md). Material sharing stays optional. The measured desktop controls missed the 60 fps target.
+
+## 0.14.0
 
 - Studio skin respects packed roughness in live and imported models. Painted skin keeps its previous fallback.
 - Import bindPose3D through the lightweight pose entry. Apply successive impulses to simulated rigs and opt into full-resolution garment self-contact.

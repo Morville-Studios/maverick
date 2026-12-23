@@ -16,3 +16,5 @@ export * from './compression.js'
 export * from './rig-hits.js'
 
 export * from './throwable.js'
+export * from './quality.js'
+export * from './static-chunks.js'

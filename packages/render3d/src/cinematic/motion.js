@@ -77,7 +77,10 @@ export function vectors(renderer,scene,lens,previous,draw){
         }else geometry.setIndex(index.clone())
       }
       const mesh=new T.Mesh(geometry,material)
-      mesh.frustumCulled=false;stage.add(mesh)
+      // These positions already include morphs, bones and world transforms.
+      // Keep conservative fallback when the source has no trusted bounds.
+      mesh.frustumCulled=obj.frustumCulled
+      stage.add(mesh)
     })
     renderer.setClearColor(0x808000,0)
     draw(lens,stage)

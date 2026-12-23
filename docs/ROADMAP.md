@@ -4,7 +4,7 @@
 
 This is the current cross-product delivery plan for Maverick. It replaces the old version-based modernization backlog, retained as [historical context](ROADMAP-modernization-history.md). The historical document is not a work queue or evidence of current status. Detailed contracts and task records remain authoritative for their own acceptance criteria; this roadmap coordinates their order and dependencies.
 
-## 0.14.0 — in progress
+## 0.14.0 — released
 
 **Avatarium and Cinemo come first.** Both teams supplied feedback on the published 0.13.0 package. The owner authorized implementation and verification. Git commits, pushes and publication remain with the owner.
 
@@ -23,7 +23,13 @@ The [milestone specification](SPEC-014.md) preserves all seven original acceptan
 
 ## 0.15.0 — Rendering optimization and hardware scalability
 
-**High priority · Planning only.** Follows 0.14.0. Preserve all current release gates, commitments and product ownership. No implementation is scheduled without the owner's signal.
+**Local candidate tested.** See [results and limits](benchmarks/production-015.md). See the [candidate guide](MAVERICK-015.md) for public APIs and adoption boundaries.
+
+The [Avatarium runtime requests](SPEC-015-AVATARIUM.md) take priority. After pinning the published 0.14.0 baseline, start with **M15-01 through M15-03** for reliable rest and wake-up, nearest live collider selection and inspection opacity per part. Next address **M15-04 through M15-06** for worker-safe physics imports, local pose blending and optional scene reflections. Investigate the Cel warning and shared material stall (M15-07 and M15-08) without assuming an engine defect. Scheduled one-shot playback (M15-09) is lower priority.
+
+The [Cinemo rendering requests](SPEC-015-CINEMO.md) add five priorities in order. Resolve shared-material image differences, make overlapping translucent particles seek consistently, prepare the actual camera views asynchronously with cancellation, support predictable clip registration and measure sustained rendering performance without losing quality. Preserve Avatarium's first batch above. No Cinemo workaround is cleared for removal yet.
+
+Keep all nine original performance stages. Use the same measurements and engine fixtures where they overlap. Product adoption and full editor or film tests stay with the consuming teams.
 
 1. Establish real-scene baselines, browser capabilities, recovery and optional module boundaries.
 2. Make visibility safe for animated models, multiple cameras, VR, shadows and reflections. Extend existing detail selection and evaluate occlusion and world chunks.
@@ -31,7 +37,7 @@ The [milestone specification](SPEC-014.md) preserves all seven original acceptan
 4. Add Performance, Balanced, Quality and Auto profiles with game controls and independent final-quality capture.
 5. Verify improvements on matched real workloads and report hardware gaps, including physical PICO 4, separately.
 
-See [SPEC-015](SPEC-015.md) for the current capability review, dependencies, risks and measurable acceptance criteria. [MAV-147](engineering/tasks/MAV-147.md) tracks the nine proposed stages.
+See [SPEC-015](SPEC-015.md) for the current capability review, dependencies, risks and measurable acceptance criteria. [MAV-147](engineering/tasks/MAV-147.md) tracks the nine stages.
 
 ## 0.13.0 shared playback and rendering
 

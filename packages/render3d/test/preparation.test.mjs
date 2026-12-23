@@ -55,3 +55,13 @@ test('shader readiness yields, checks link errors and stops polling after cancel
   gl.isContextLost=()=>true
   await assert.rejects(run(),/Context lost/)
 })
+
+test('transfer cancellation normalizes custom abort reasons without swallowing unrelated errors',async()=>{
+  const controller=new AbortController()
+  const view={loadGLB:async()=>assert.fail('Cancelled download reached registration')}
+  await assert.rejects(prepareGLB(view,'rig',source,{signal:controller.signal,
+    progress:()=>controller.abort('stop')}),{name:'AbortError'})
+  await assert.rejects(prepareGLB(view,'rig',source,{signal:controller.signal}),{name:'AbortError'})
+  await assert.rejects(prepareGLB(view,'rig','invalid URL'),{name:'TypeError'})
+  await assert.rejects(prepareGLB(view,'rig',source,{progress:()=>{throw Error('Transfer observer')}}),/Transfer observer/)
+})

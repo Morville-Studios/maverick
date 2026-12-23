@@ -17,6 +17,8 @@ export interface RigLimit3D {
 }
 
 export interface RigArticulation3D {
+  /** Opt in to support-aware settling on falls. Disabled by default. */
+  rest?:boolean|import('./rig-rest.js').RigRestOptions3D
   /** Extra sphere contacts on a rigid body. They contribute no additional mass. */
   probes?:readonly {body:string; offset:Vec3; radius:number}[]
   joints?:readonly RigLimit3D[]

@@ -111,7 +111,7 @@ const reach=(b:BoundShape3D)=>b.geometry.kind==='sphere'?b.geometry.radius:
   b.geometry.kind==='capsule'?b.geometry.height/2:length(b.geometry.halfExtents)
 const solid=(b:BoundShape3D)=>!['trigger','hitbox','hurtbox'].includes(b.role)
 
-function proxies(body:Body,config:Articulation):BoundShape3D[]{
+export function proxies(body:Body,config:Articulation):BoundShape3D[]{
   const extras=config.probes.get(body.id)
   return extras?[body,...extras.map(({offset,radius})=>({...body,
     position:add(body.position,rotate(body.rotation,offset)), geometry:{kind:'sphere' as const,radius}}))]:[body]
@@ -119,7 +119,7 @@ function proxies(body:Body,config:Articulation):BoundShape3D[]{
 
 // A resting pair can touch exactly after projection. Keep a small contact
 // margin against fixed geometry so gravity does not accumulate free-fall speed.
-function marginShape(shape:BoundShape3D,epsilon:number):BoundShape3D {
+export function marginShape(shape:BoundShape3D,epsilon:number):BoundShape3D {
   const g=shape.geometry
   return {...shape,geometry:g.kind==='box'?{...g,halfExtents:add(g.halfExtents,[epsilon,epsilon,epsilon])}:
     g.kind==='capsule'?{...g,height:g.height+2*epsilon,radius:g.radius+epsilon}:{...g,radius:g.radius+epsilon}}

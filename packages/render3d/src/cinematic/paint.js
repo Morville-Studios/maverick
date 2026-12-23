@@ -66,7 +66,7 @@ export function createPaintMask(renderer){
     entry.mat.alphaTest=source.alphaTest
     return entry.mat
   }
-  function draw(scene,lens,view,width,height){
+  function draw(scene,lens,view,width,height,submit){
     const s=view.settings??{}
     if(s.brushSpace!=='surface'&&!Object.values(view.surfaces??{}).some(m=>m.brush!=null||m.ink!=null||m.inkWidth!=null))
       return null
@@ -92,7 +92,7 @@ export function createPaintMask(renderer){
         obj.material=Array.isArray(source)?source.map(paint):paint(source)
       })
       renderer.setRenderTarget(buffer)
-      renderer.render(scene,lens)
+      submit(lens,scene)
       return buffer.texture
     } finally {
       renderer.setRenderTarget(previous)

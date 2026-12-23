@@ -123,3 +123,42 @@ export function packAtlas3D(tiles: readonly AtlasTile3D[], limit = 4096, gutter 
   }
   return {width,height,rgba,frames}
 }
+
+/** Host-supplied alternatives in preferred order. Select before requesting bytes.
+ * RGBA8 is always supported. Compressed formats require both upload and decoder support. */
+export interface TextureVariant3D {
+  id:string
+  width:number
+  height:number
+  format:'rgba8'|'etc2-rgba'|'bc3'|'astc-4x4'
+  mipmaps:boolean
+}
+export interface TextureLimits3D {
+  maxTextureSize:number
+  availableBytes:number
+  formats?:readonly TextureVariant3D['format'][]
+  requireMipmaps?:boolean
+}
+export function selectTexture3D<T extends TextureVariant3D>(variants:readonly T[], limits:TextureLimits3D){
+  const {maxTextureSize,availableBytes,formats=[],requireMipmaps=false}=limits
+  if(!Number.isSafeInteger(maxTextureSize)||maxTextureSize<1||!Number.isSafeInteger(availableBytes)||availableBytes<0)
+    throw RangeError('Invalid texture limits')
+  for(const variant of variants){
+    let {width,height}=variant
+    if(!variant.id||![width,height].every(n=>Number.isSafeInteger(n)&&n>0)||
+      !['rgba8','etc2-rgba','bc3','astc-4x4'].includes(variant.format)||typeof variant.mipmaps!=='boolean')
+      throw RangeError('Invalid texture variant')
+    if(Math.max(width,height)>maxTextureSize||requireMipmaps&&!variant.mipmaps||
+      variant.format!=='rgba8'&&!formats.includes(variant.format))continue
+    let bytes=0,levels=0
+    for(;;){
+      bytes+=variant.format==='rgba8'?width*height*4:Math.ceil(width/4)*Math.ceil(height/4)*16
+      levels++
+      if(!variant.mipmaps||width===1&&height===1)break
+      width=Math.max(1,Math.floor(width/2))
+      height=Math.max(1,Math.floor(height/2))
+    }
+    if(bytes<=availableBytes)return {variant,bytes,levels}
+  }
+  return undefined
+}

@@ -1,3 +1,8 @@
+import {checkAnimatedBounds} from './animated-bounds.js'
+import {checkRenderParity} from './render-parity.js'
+import {testGLB} from './glb-fixture.js'
+import {createViewport} from '@morvillestudios/maverick/render3d'
+import {shutterSamples} from '@morvillestudios/maverick/cinematic'
 import {bindPose3D} from '@morvillestudios/maverick/pose'
 import {validatePhysics,openPhysics} from '@morvillestudios/maverick/physics'
 import rigText from './rig.physics.json?raw'
@@ -206,6 +211,8 @@ async function probe() {
   check(!rig.children.length,'XR teardown')
   view.dispose()
   check(emitter.activeCount===0,'Particle cleanup')
+  await checkAnimatedBounds({createViewport,createCameraBank},testGLB)
+  await checkRenderParity({createViewport,createCameraBank,ParticleEmitter3D,shutterSamples},testGLB)
   document.body.textContent='render-ok'
 }
 probe().catch(error=>{document.body.textContent=error.stack+' '+(error.reason?.stack ?? '')})

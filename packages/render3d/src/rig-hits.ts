@@ -1,5 +1,5 @@
 import { ContactTimeline, type ContactSpan } from './contact-timeline.js'
-import { queryRigHits3D, type RigPhysicsFrame } from './physics.js'
+import { queryRigHits3D, type RigPhysicsFrame } from './rig-runtime.js'
 export { contactFrame, type ContactSpan } from './contact-timeline.js'
 
 export interface RigHitSample3D {

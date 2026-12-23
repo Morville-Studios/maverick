@@ -1,5 +1,7 @@
 /** Display settings are independent of logical scene dimensions. */
 export interface GameGraphicsOptions {
+  /** Expose preview quality choices. Selecting a scale directly switches to manual. */
+  profile?: 'manual' | 'performance' | 'balanced' | 'quality' | 'auto';
   /** Supply a default to expose the selector. Original restores authored camera looks. */
   shading?: 'realistic' | 'cel' | 'anime' | 'original';
   shadows?: boolean;
@@ -151,8 +153,8 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
     if (settings.filter) surface.style.imageRendering = settings.filter;
     if (!notify) return;
     if (store) {
-      const {renderScale,shading,brightness,shadows,filter} = settings;
-      try { doc.defaultView?.localStorage.setItem(store, JSON.stringify({scale:renderScale,shading,brightness,shadows,filter})); }
+      const {renderScale,profile,shading,brightness,shadows,filter} = settings;
+      try { doc.defaultView?.localStorage.setItem(store, JSON.stringify({scale:renderScale,profile,shading,brightness,shadows,filter})); }
       catch { /* Settings still work without storage. */ }
     }
     options.onSettings?.({...settings});
@@ -171,6 +173,10 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
     defaults.push(()=>set(initial));
     select.onchange = () => {
       set(values[select.selectedIndex] ?? initial);
+      if (key === 'renderScale' && profile) {
+        settings.profile = 'manual';
+        profile.value = 'manual';
+      }
       applyGraphics();
     };
     return select;
@@ -181,6 +187,8 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
     if (options.shading==='original') modes.unshift('original');
     shading = selector('shading','Shading',options.shading,modes,modes.map(v=>v==='original'?'Original':v==='anime'?'Anime':v==='cel'?'Cel':'Realistic'));
   }
+  const profile = options.profile && selector('profile','Preview quality',options.profile,
+    ['manual','performance','balanced','quality','auto'],['Manual','Performance','Balanced','Quality','Auto']);
   const scale = selector('renderScale','Render scale',1,[1,.8,.75,.65,.5],['100%','80%','75%','65%','50%']);
   if (options.shadows !== undefined) selector('shadows','Shadows',options.shadows,[true,false],['On','Off']);
   if (options.brightness !== undefined) selector('brightness','Brightness',options.brightness,[85,100,115],['85%','100%','115%']);

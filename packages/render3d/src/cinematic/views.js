@@ -1,3 +1,5 @@
+import {inheritReflection} from '../reflections.js'
+import {initializers,checkAbort} from '../shader-ready.js'
 import {attachProps} from './attachments.js'
 import {ScreenPasses,frameStats} from '../passes.js'
 import {snapshot,vectors} from './motion.js'
@@ -71,14 +73,15 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
   const cel=createCelPass()
   const lens=new T.PerspectiveCamera()
   let reference,previous,attachment,active,cached,disposed=false, evaluations=0
+  let checkPresentation
   function present(scene,camera,draw){
     if(!active){cached=undefined;return draw(camera)}
     const restore=beforeDraw?.(scene,camera)
-    try{return drawPanels(scene,camera,draw)}
+    try{checkPresentation?.();return drawPanels(scene,camera,draw)}
     finally{restore?.()}
   }
-  function drawPanels(scene,camera,draw){
-    if(!cached){
+  function drawPanels(scene,camera,draw,queue=false){
+    if(!cached&&!queue){
       if(Array.isArray(attachment))attachProps(scene.children,viewport,attachment)
       else if(attachment){
         const {actor,joint,offset,scale,children}=attachment
@@ -93,7 +96,7 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
     const clipped=renderer.getScissorTest(),size=renderer.getSize(new T.Vector2())
     const auto=renderer.autoClear
     try{
-      renderer.setScissorTest(false);renderer.clear()
+      if(!queue){renderer.setScissorTest(false);renderer.clear()}
       renderer.autoClear=true
       renderer.setScissorTest(true)
       for(let view of active){
@@ -128,7 +131,7 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
           if(view.look==='cel')return cel.draw(scene,lens,draw)
           // Queue material links together before the first per-mesh shader readback.
           // The panel's lighting and target must already be active.
-          if(precompile&&!compiled){
+          if(!queue&&precompile&&!compiled){
             renderer.compile(scene,lens)
             compiled=true
           }
@@ -147,6 +150,11 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
       renderer.setViewport(vp);renderer.setScissor(sc);renderer.setScissorTest(clipped)
       renderer.autoClear=auto
     }
+  }
+  function validate(views,options){
+    if(disposed||active)throw Error('Camera bank unavailable')
+    validateViews(views)
+    if(options.attachments && options.attachment)throw Error('Choose one attachment format')
   }
   renderer.present=present
   const bank = {
@@ -193,10 +201,45 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
     },
     get hdr(){return optics.hdr},
     get evaluations(){return evaluations},
+    async prepareFrameAsync(frame,views,options={}){
+      const {signal,capture}=options
+      checkAbort(signal)
+      validate(views,options)
+      const start=initializers.get(viewport)
+      if(!start||viewport.status!=='ready')throw Error('Viewport unavailable during preparation: '+viewport.status)
+      const check=()=>{
+        checkAbort(signal)
+        if(disposed)throw new DOMException('Camera bank disposed','AbortError')
+      }
+      return start(frame,signal,{
+        check,capture,
+        compile(scene,camera){
+          evaluations++
+          active=views
+          try{
+            // Reuse the actual lenses, light counts, material substitutions,
+            // offscreen targets and post passes without clearing or drawing.
+            drawPanels(scene,camera,(lens,content=scene)=>renderer.compile(content,lens),true)
+          }finally{active=null}
+        },
+        present(submit){
+          const {info}=renderer,reset=info.autoReset
+          attachment=options.attachments??options.attachment
+          active=views
+          precompile=false
+          checkPresentation=check
+          try{
+            if(reset){info.autoReset=false;info.reset()}
+            const stats=submit()
+            if(cached)Object.assign(cached,{frame,attachment})
+            return stats
+          }catch(error){cached=undefined;throw error}
+          finally{info.autoReset=reset;active=null;checkPresentation=null}
+        }
+      })
+    },
     render(frame,views,options={}){
-      if(disposed||active)throw Error('Camera bank unavailable')
-      validateViews(views)
-      if(options.attachments && options.attachment)throw Error('Choose one attachment format')
+      validate(views,options)
       attachment=options.attachments??options.attachment
       precompile=options.precompile===true
       active=views
@@ -243,12 +286,33 @@ export function createCelPass(){
         // Instanced skins carry their transforms and cel bands in LiveDraw.
         // Replacing that material would collapse every actor onto the origin.
         if(!obj.isMesh||!source?.isMeshStandardMaterial||obj.geometry?.isInstancedBufferGeometry)return
-        let target=toon.get(source)
+        let target=toon.get(source)?.target
         if(!target){
           target=new T.MeshToonMaterial({gradientMap:gradient,map:source.map,side:source.side,
             transparent:source.transparent,alphaTest:source.alphaTest,alphaMap:source.alphaMap})
-          toon.set(source,target)
+          const alpha=source.userData.liveAlpha
+          if(alpha){
+            target.customProgramCacheKey=()=>'live-toon-alpha'
+            target.onBeforeCompile=shader=>{
+              shader.uniforms.liveAlpha=alpha
+              shader.fragmentShader='uniform float liveAlpha;\n'+shader.fragmentShader.replace(
+                '#include <opaque_fragment>','diffuseColor.a *= liveAlpha;\n#include <opaque_fragment>')
+            }
+          }
+          source.addEventListener('dispose',release)
+          function release(){
+            source.removeEventListener('dispose',release)
+            target.dispose()
+            toon.delete(source)
+          }
+          toon.set(source,{target,release})
         }
+        if(target.transparent!==source.transparent){
+          target.transparent=source.transparent
+          target.needsUpdate=true
+        }
+        inheritReflection(source,target)
+        if(source.userData.liveAlpha)target.depthWrite=source.depthWrite
         target.color.copy(source.color)
         restore.push([obj,source]);obj.material=target
       })
@@ -256,7 +320,7 @@ export function createCelPass(){
     } finally { for(const [obj,source] of restore)obj.material=source }
   }
   return {draw:drawStylized,dispose(){
-    for(const material of toon.values())material.dispose()
+    for(const {release} of toon.values())release()
     gradient.dispose()
     toon.clear()
   }}

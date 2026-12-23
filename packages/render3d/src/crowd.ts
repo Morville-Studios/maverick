@@ -1,3 +1,5 @@
+import { projection, detailIndex, validateLimits, type DetailLimits3D, type DetailView3D } from './detail.js'
+export { projectedDetail3D, type DetailLimits3D, type DetailView3D } from './detail.js'
 import type { Camera, LiveInstance, LiveSkin, Motion, ScreenItem, Vec3 } from './scene.js'
 export {CrowdPlanner3D} from './terrain.js'
 
@@ -27,6 +29,7 @@ export interface CrowdPose3D {
 }
 export interface CrowdOptions3D {
   /** World-space distance thresholds and dead band, in metres. */
+  pixels?: DetailLimits3D
   reduceAt: number
   impostorAt: number
   hysteresis: number
@@ -42,6 +45,8 @@ export interface CrowdOptions3D {
 export interface CrowdView3D {
   /** Overlay the actual drawing tiers. Green is full, amber reduced, blue billboard. */
   debugTiers?:boolean
+  /** Other required views for conservative detail selection. Render each view separately. */
+  otherViews?: readonly DetailView3D[]
   camera: Camera
   /** Logical viewport dimensions for aspect ratio and screen-space impostors. */
   width: number
@@ -97,43 +102,6 @@ export function bakeCrowdPoses3D(frames: number, fps: number, sample: (seconds:n
   }
 }
 
-function normalize([x,y,z]: Vec3): Vec3 {
-  const length=Math.hypot(x,y,z)
-  if (!Number.isFinite(length) || !length) throw new RangeError('Invalid crowd camera')
-  return [x/length,y/length,z/length]
-}
-function cross(a: Vec3,b: Vec3): Vec3 {
-  return [a[1]*b[2]-a[2]*b[1], a[2]*b[0]-a[0]*b[2], a[0]*b[1]-a[1]*b[0]]
-}
-
-/** Upright camera matching the renderer's default world-up convention. */
-function projection({camera,width,height}: CrowdView3D) {
-  const {position:p,target:t,near=.05,far=500} = camera
-  const perspective = camera.kind==='perspective'
-  const vertical = perspective ? Math.tan(camera.fov/2) : camera.height/2
-  if (![width,height,near,far,vertical].every(Number.isFinite) ||
-      width<=0 || height<=0 || near<0 || far<=near || vertical<=0 ||
-      (perspective && (camera.fov<=0 || camera.fov>=Math.PI)))
-    throw new RangeError('Invalid crowd view')
-  const forward = normalize([t[0]-p[0],t[1]-p[1],t[2]-p[2]])
-  const right = normalize(cross(forward,Math.abs(forward[1])===1?[0,0,-1]:[0,1,0]))
-  const up = cross(right,forward)
-  const horizontal = vertical*width/height
-  const edgeX = perspective ? Math.hypot(1,horizontal) : 1
-  const edgeY = perspective ? Math.hypot(1,vertical) : 1
-  return ({model,radius}: CrowdActor3D) => {
-    const x=model[12]-p[0], y=model[13]+radius-p[1], z=model[14]-p[2]
-    const dot = (axis: Vec3) => x*axis[0]+y*axis[1]+z*axis[2]
-    const depth=dot(forward), side=dot(right), elevation=dot(up)
-    const scale=perspective ? depth : 1
-    if (depth+radius<near || depth-radius>far ||
-        Math.abs(side)>horizontal*scale+radius*edgeX ||
-        Math.abs(elevation)>vertical*scale+radius*edgeY) return null
-    const px=height/(2*vertical*Math.max(scale,.0001))
-    return {distance:Math.hypot(x,y,z), depth, x:width/2+side*px, y:height/2-elevation*px, size:2*radius*px}
-  }
-}
-
 interface History {
   tier: CrowdTier3D
   sampled: number
@@ -153,7 +121,8 @@ export class CrowdDirector3D {
         reduceAt<=hysteresis || impostorAt-reduceAt<=2*hysteresis || reducedFps<=0 ||
         ![poseBudget,physicsBudget,cacheEntries,options.instanceBudget??0,options.spriteBudget??0].every(n=>Number.isSafeInteger(n) && n>=0))
       throw new RangeError('Invalid crowd budgets or distances')
-    this.config={...options}
+    if(options.pixels) validateLimits(options.pixels,2)
+    this.config=structuredClone(options)
   }
 
   reset(): void {
@@ -162,15 +131,11 @@ export class CrowdDirector3D {
     this.tick=0
   }
 
-  private tier(distance: number, previous?: CrowdTier3D): CrowdTier3D {
-    const {reduceAt,impostorAt,hysteresis:h}=this.config
-    if (distance<reduceAt+(previous==='full'?h:previous?-h:0)) return 'full'
-    if (distance<impostorAt+(previous==='impostor'?-h:previous?h:0)) return 'reduced'
-    return 'impostor'
-  }
-
   prepare(actors: readonly CrowdActor3D[], view: CrowdView3D, assets: CrowdResources3D) {
     const project=projection(view)
+    const others=this.config.pixels ? (view.otherViews??[]).map(projection) : []
+    const tiers:CrowdTier3D[]=['full','reduced','impostor']
+    const distances=[this.config.reduceAt,this.config.impostorAt]
     const {poseBudget,physicsBudget,reducedFps,cacheEntries}=this.config
     const next = new Map<string,History>()
     const visible: {actor:CrowdActor3D; state:History; screen:NonNullable<ReturnType<typeof project>>}[]=[]
@@ -182,11 +147,18 @@ export class CrowdDirector3D {
           !motion.clip || !Number.isFinite(motion.seconds) || motion.seconds<0)
         throw new RangeError('Invalid crowd actor '+id)
       const previous=this.history.get(id)
-      const screen=project(actor)
+      const center:Vec3=[model[12],model[13]+radius,model[14]]
+      const screen=project(center,radius)
       const state = {tier:previous?.tier ?? 'full',sampled:previous?.sampled ?? 0,simulated:previous?.simulated ?? 0}
       next.set(id,state)
       if (!screen) { culled.push(id); continue }
-      state.tier=this.tier(screen.distance,previous?.tier)
+      let {distance,size}=screen
+      for(const projectOther of others){
+        const other=projectOther(center,radius)
+        if(other){distance=Math.min(distance,other.distance);size=Math.max(size,other.size)}
+      }
+      state.tier=tiers[detailIndex(distance,size,distances,previous?tiers.indexOf(previous.tier):-1,
+        this.config.hysteresis,this.config.pixels)]
       visible.push({actor,state,screen})
     }
 

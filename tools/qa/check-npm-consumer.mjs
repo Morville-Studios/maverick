@@ -43,7 +43,7 @@ const renderer = await import(names[0]+'/render3d')
 const cinema = await import(names[0]+'/cinematic')
 const xr = await import(names[0]+'/xr')
 const production = await import(names[0]+'/production')
-for(const [entry,api] of Object.entries({tween:'TweenManager',color:'kelvinSRGB',cast:'CastLibrary3D',pose:'bindPose3D',crowd:'CrowdPlanner3D'})) {
+for(const [entry,api] of Object.entries({screen:'createScreenViewport',tween:'TweenManager',color:'kelvinSRGB',cast:'CastLibrary3D','runtime-physics':'cameraSegment3D',pose:'bindPoseBlend3D',crowd:'CrowdPlanner3D'})) {
   const module=await import(names[0]+'/'+entry)
   assert.equal(typeof module[api],'function',api)
 }

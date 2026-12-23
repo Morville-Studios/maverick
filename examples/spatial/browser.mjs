@@ -17,7 +17,7 @@ const server=await preview({configFile:false,root:path.dirname(output),build:{ou
 const origin=(tls?'https':'http')+'://127.0.0.1:'+server.httpServer.address().port
 const profile=fs.mkdtempSync(path.join(os.tmpdir(),'square-'))
 const browser=spawn(process.env.EDGE||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-  ['--headless=new','--no-first-run','--no-proxy-server','--disable-background-networking','--use-angle=swiftshader','--enable-unsafe-swiftshader','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore',windowsHide:true})
+  ['--headless=new',...(process.platform==='win32'?['--edge-skip-compat-layer-relaunch']:[]),'--no-first-run','--no-proxy-server','--disable-background-networking','--use-angle=swiftshader','--enable-unsafe-swiftshader','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore',windowsHide:true})
 let ws
 try {
   const file=path.join(profile,'DevToolsActivePort')
@@ -79,8 +79,21 @@ try {
           input.dispatchEvent(new Event('change'))
         }
         change('Brightness','115')
-        change('Render scale','0.65')
         const office=location.pathname.startsWith('/office/')
+        if(office){
+          const canvas=shell.querySelector('canvas')
+          const original=canvas.getBoundingClientRect()
+          const profile=d.querySelector('select[aria-label="Preview quality"]')
+          profile.focus()
+          for(const [mode,scale] of [['performance',.65],['balanced',.8],['quality',1],['auto',1]]){
+            change('Preview quality',mode)
+            const rect=canvas.getBoundingClientRect()
+            if(Math.abs(canvas.width-original.width*Math.min(2,devicePixelRatio)*scale)>1||
+              document.activeElement!==profile||rect.width!==original.width||rect.height!==original.height)
+              throw Error('Office profile changed focus or input bounds '+mode)
+          }
+        }
+        change('Render scale','0.65')
         if(office){change('Shadows','false');change('Shading','realistic')}
         else change('Pixel filtering','auto')
         const result=d.open&&shell.querySelector('[data-surface]').style.filter.includes('115')
@@ -90,7 +103,7 @@ try {
         const reset=JSON.parse(localStorage.getItem(storage))
         d.close()
         return result&&saved.brightness===115&&reset.brightness===100&&saved.scale===.65&&reset.scale===1&&
-          (office?saved.shading==='realistic'&&!saved.shadows&&reset.shadows&&reset.shading==='anime':
+          (office?saved.profile==='manual'&&reset.profile==='manual'&&saved.shading==='realistic'&&!saved.shadows&&reset.shadows&&reset.shading==='anime':
           saved.filter==='auto'&&reset.filter==='pixelated')
       })()`)
       assert.equal(applied,true)
@@ -312,4 +325,5 @@ try {
     console.log('Town timing download separated five settings, live changes, stalls and rejected entry')
   }
   }
-}finally{ws?.close();browser.kill();await server.close()}
+}finally{if(ws?.readyState===1)ws.send(JSON.stringify({id:2147483647,method:'Browser.close'}));
+  ws?.close();browser.kill();await server.close()}

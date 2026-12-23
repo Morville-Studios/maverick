@@ -49,3 +49,20 @@ export function testGLB(length=0, width, material){
   }
   return encodeGLB(doc,bin)
 }
+
+export function texturedGLB(){
+  const src=testGLB()
+  const size=new DataView(src).getUint32(12,true)
+  const doc=JSON.parse(new TextDecoder().decode(new Uint8Array(src,20,size)))
+  const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=','base64')
+  const bin=new Uint8Array(36+Math.ceil(png.length/4)*4)
+  bin.set(new Uint8Array(src,28+size))
+  bin.set(png,36)
+  doc.buffers[0].byteLength=bin.length
+  doc.bufferViews.push({buffer:0,byteOffset:36,byteLength:png.length})
+  doc.images=[{mimeType:'image/png',bufferView:1}]
+  doc.textures=[{source:0}]
+  doc.materials=[{pbrMetallicRoughness:{baseColorTexture:{index:0}}}]
+  doc.meshes[0].primitives[0].material=0
+  return encodeGLB(doc,bin)
+}
