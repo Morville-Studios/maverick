@@ -72,7 +72,22 @@ Open **Landscape → Try stacked walkways** in a starter room. At X 4 and Z 3 th
 2. Set an NPC's start to `[-4,0,3]` and its patrol to `[[4,4.5,3],[-4,0,3]]`. Save, reopen and play. Actor and patrol coordinates select the closest surface by Y. The lower surface wins a tie. Actors cannot jump vertically between decks.
 3. Select a **Deck** to paint or erase one layer. A ring indicates another layer at the same X/Z. Hover or focus a cell for its elevations. A ground tile replaces the default floor. Erasing it restores the floor. Higher tiles leave the ground in place.
 
-A room's `landscape` array accepts `{x:4,z:3,y:2.1,deck:1}` and `{x:4,z:3,y:4.5,deck:2}` together. Decks 0–7 run from low to high. Omitted deck numbers still mean ground, or deck 1 with the original `bridge: true` flag. Use 0.12.0 or later for rooms with stacked decks. A shared edge permits crossing between levels when neighbouring centres differ by no more than 0.6 metres and the swept actor fits. Allow 1.8 metres for the actor beneath the 0.1 metre slab. Sloping ceilings use their lower edge for clearance. The automatic grid checks static solids and headroom. It does not simulate collisions between crossing actors.
+A room's `landscape` array accepts `{x:4,z:3,y:2.1,deck:1}` and `{x:4,z:3,y:4.5,deck:2}` together. Decks 0–7 run from low to high. Omitted deck numbers still mean ground, or deck 1 with the original `bridge: true` flag. Use 0.12.0 or later for rooms with stacked decks. A shared edge permits crossing between levels when neighbouring centres differ by no more than 0.6 metres and the swept actor fits. Allow 1.8 metres for the actor beneath the 0.1 metre slab. Sloping ceilings use their lower edge for clearance. The automatic grid checks static solids and headroom. Crossing actors may share a tile by default.
+
+### Actor collisions on stacked walkways
+
+In 0.14.0, enable actor collisions when creating a painted room simulation.
+
+```js
+import { createRoomSimulation } from '@morvillestudios/maverick/production'
+
+const game = createRoomSimulation(room, undefined, { actorCollisions: true })
+game.step({ x: 1 }) // one tick at 60 Hz
+```
+
+Give each actor a separate starting space. Moving actors snap to tile centres. Static actors keep their authored coordinates. A 0.5 metre wide, 1.8 metre tall upright box reserves the full walk between centres. Faces can touch. Actors on separate decks can pass at the same X and Z when vertical clearance permits. The room rejects overlapping starts and unpainted rooms with this option enabled.
+
+Actors take turns in room order. Players wait for a clear step. Patrols search around obstacles in slices of up to 128 nodes per tick, checking each step again before moving. Failed searches retry after 11 idle ticks. For opposing patrols, provide a side bay along the straight corridor. A patrol checks up to 128 cells behind it for a reachable bay, using only reversible steps. If someone takes the bay, the patrol checks for another route and retries the pending step once clear. A patrol stepping aside waits 40 ticks to let traffic pass. An occupied destination or a corridor with no passing space can block progress indefinitely. This local strategy cannot guarantee a solution for every crowd layout. Removing the option restores the original movement rules.
 
 ## Reproduce the browser check
 

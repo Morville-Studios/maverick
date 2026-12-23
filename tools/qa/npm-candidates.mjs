@@ -55,6 +55,7 @@ if (!process.argv.includes('--local-only')) {
 async function render(dir) {
   const entry = path.join(dir, 'probe.js')
   fs.copyFileSync('tools/qa/npm-browser.mjs',entry)
+  fs.copyFileSync('tools/qa/skin.browser.mjs',path.join(dir,'skin.browser.mjs'))
   fs.copyFileSync('test/webgl2-facade.browser.mjs',path.join(dir,'quad-check.mjs'))
   await build({root:dir, configFile:false, logLevel:'error', build:{
     outDir:'probe', lib:{entry, formats:['iife'], name:'Probe', fileName:()=>'probe.js'}
@@ -104,6 +105,11 @@ for (const kind of ['sprite','rig']) {
   const run = (...args) => execFileSync(process.execPath,args,{cwd:dir,stdio:'inherit'})
   // Exercise each roadmap runtime family through installed public entries.
   if(kind==='rig'){
+    // Run the same route and clearance assertions against the installed public entry.
+    const traffic=fs.readFileSync('packages/render3d/test/room-traffic.test.mjs','utf8')
+      .replace('@maverick/renderer-internal/production',base.name+'/production')
+    assert.ok(traffic.includes(base.name+'/production'))
+    run('--input-type=module','-e',traffic)
     fs.copyFileSync('tools/qa/npm-lean.mjs',path.join(dir,'npm-lean.mjs'))
     run('npm-lean.mjs')
   }
@@ -112,12 +118,13 @@ for (const kind of ['sprite','rig']) {
     [base.name+'/tween']: 'TweenManager TimerManager Signal',
     [base.name+'/color']: 'parseCubeData kelvinSRGB scopes safeAreas temperatureFromWarmth',
     [base.name+'/cast']: 'CastLibrary3D assetHash castEntry swapVariant performanceTrack inspectGLB',
+    [base.name+'/pose']: 'bindPose3D',
     [base.name+'/crowd']: 'CrowdDirector3D CrowdPlanner3D bakeCrowdPoses3D',
     [base.name]: 'Game GamepadCheck gamepadStick GameLog LoadingScreen pickRaisedSurface occupiedFootprintCells rotateFootprintOffset mountGameShell Scene SceneManager SceneSerializer Camera2D GameViewport WebGL2Renderer InputManager isVisualPhysicsConfig BoxCollider2D boundsOverlap2D withinRadius2D CollisionSystem PhysicsContacts2D sampleFramePhysics2D KinematicBody SpriteManager AnimationPlayer SoundMixer TileMap ManagedTileMap GridPathfinder worldToIso isoToWorld SaveManager AssetManifestLoader LoadingSession LoadingBatch LoadingError UIManager mountManagedUI mountManagedUIAccessibility createManagedLighting VisualBehaviorRunner createVisualSceneHost',
-    [base.name+'/render3d']: 'layoutScreenText ContactTimeline contactFrame AssetError createViewport mountViewport createNative2D validateScreen validateFrame CharacterAnimator3D CharacterController3D canSeeCharacter3D headingTo3D NavigationAgent3D NavigationGrid3D prepareGLB prepareFrame',
+    [base.name+'/render3d']: 'screenTextRuns snapshotScreenImage layoutScreenText ContactTimeline contactFrame AssetError createViewport mountViewport createNative2D validateScreen validateFrame CharacterAnimator3D CharacterController3D canSeeCharacter3D headingTo3D NavigationAgent3D NavigationGrid3D prepareGLB prepareFrame prepareFrameAsync',
     [base.name+'/cinematic']: 'cameraTrack3D timedTravel3D mediaClock temperatureFromWarmth createCameraBank frameSeconds validateViews captureRange captureSequence captureTake playback shutterSamples accumulate parseCube scopes safeAreas kelvin',
-    [base.name+'/production']: 'GarmentLayer3D GarmentCage3D ContactSurface3D PhysicsContacts3D queryRigHits3D contactFrame rigPlayback3D compareGLBVariants3D packAtlas3D FrameProfiler3D CharacterStream3D alignInteraction3D facialTrack3D CharacterPhysics3D SecondaryMesh3D TerrainGrid3D TerrainWalker3D CrowdPlanner3D CrowdDirector3D CastLibrary3D createRoomSimulation starterRoom roomDisplay prepareRoom bindPose3D performanceTrack ParticleEmitter3D particleSettings3D mountParticleEditor3D WaterSurface3D Breakable3D Wearable3D swapWardrobe3D landscapeNodes duplicateRoomObject',
-    [base.name+'/xr']: 'createHeadset attachXRInput'
+    [base.name+'/production']: 'ThrowableSphere3D GarmentLayer3D GarmentCage3D ContactSurface3D PhysicsContacts3D queryRigHits3D contactFrame rigPlayback3D compareGLBVariants3D packAtlas3D FrameProfiler3D CharacterStream3D alignInteraction3D facialTrack3D CharacterPhysics3D SecondaryMesh3D TerrainGrid3D TerrainWalker3D CrowdPlanner3D CrowdDirector3D CastLibrary3D createRoomSimulation starterRoom roomDisplay prepareRoom bindPose3D performanceTrack ParticleEmitter3D particleSettings3D mountParticleEditor3D WaterSurface3D Breakable3D Wearable3D swapWardrobe3D landscapeNodes duplicateRoomObject',
+    [base.name+'/xr']: 'createHeadset attachXRInput pickScene3D'
   }
   for(const [entry,apis] of Object.entries(expected)){
     run('-e',`const api=require('${entry}');
@@ -160,7 +167,12 @@ for (const kind of ['sprite','rig']) {
     if(validatePhysics(read('physics'),read('binding'),'combat').profile.id!=='combat')throw Error('CJS physics')
   `)
   run('--input-type=module','-e',snapshot+(kind==='rig' ? `
-    import {CharacterPhysics3D} from '@morvillestudios/maverick/production'
+    import {CharacterPhysics3D,GarmentLayer3D} from '@morvillestudios/maverick/production'
+    const positions=Float32Array.of(0,0,0,1,0,0,0,1,0)
+    const layer=new GarmentLayer3D({positions,indices:[0,1,2]})
+    assert.equal(layer.correct(positions,[],{selfContact:true,foldRelaxation:'local'}),0)
+    assert.throws(()=>layer.correct(positions,[],{foldRelaxation:'invalid'}),/fold relaxation/)
+    layer.dispose()
     const pose={root:{position:[0,0,0]},anchors:{
       spine:{position:[0,1,0]},hand:{position:[.3,1.1,0]},
       blade:{position:[.4,1.1,0]},braid:{position:[0,1.28,-.12]}
@@ -181,11 +193,14 @@ for (const kind of ['sprite','rig']) {
   }
   fs.writeFileSync(path.join(dir,'check.cts'),`import sdk = require('${base.name}'); import dist = require('${base.name}/dist'); import physics = require('@morvillestudios/maverick/physics'); const s:sdk.PhysicsSnapshot2D=physics.validatePhysics({},{}); const Game: typeof sdk.Game = dist.Game`)
   fs.writeFileSync(path.join(dir,'check.mts'),`import {Game} from '${base.name}'; import {Game as DistGame} from '${base.name}/dist'; import {type PhysicsSnapshot, type PhysicsDescriptor, type PhysicsBinding,validatePhysics} from '@morvillestudios/maverick/physics'; declare const d:PhysicsDescriptor,b:PhysicsBinding; const state:PhysicsSnapshot=validatePhysics(d,b);`+
-    (kind==='rig' ? `import {mountViewport,prepareFrame,prepareGLB} from '${base.name}/render3d'; import {createCameraBank,captureSequence} from '${base.name}/cinematic'; import {createHeadset} from '${base.name}/xr'; import {type RigPhysicsSnapshot,ParticleEmitter3D,WaterSurface3D,starterRoom,createRoomSimulation} from '${base.name}/production'; declare const game:Game; if(game.Viewport.Three)createCameraBank(game.Viewport.Three).dispose(); const rig:RigPhysicsSnapshot=state; createRoomSimulation(starterRoom()).step(); const view=mountViewport(document.body); new ParticleEmitter3D({preset:'snow'}).attach(view).update(1); new WaterSurface3D({reflection:256}).attach(view); const bank=createCameraBank(view); bank.dispose(); view.dispose()` : ''))
+    (kind==='rig' ? `import {mountViewport,prepareFrame,prepareFrameAsync,prepareGLB} from '${base.name}/render3d'; import {createCameraBank,captureSequence} from '${base.name}/cinematic'; import {createHeadset} from '${base.name}/xr'; import {type RigPhysicsSnapshot,type GarmentCorrection3D,ParticleEmitter3D,WaterSurface3D,starterRoom,createRoomSimulation} from '${base.name}/production'; const correction:GarmentCorrection3D={selfContact:true,foldRelaxation:'local'}; declare const game:Game; if(game.Viewport.Three)createCameraBank(game.Viewport.Three).dispose(); const rig:RigPhysicsSnapshot=state; createRoomSimulation(starterRoom()).step(); const view=mountViewport(document.body,{shareActorMaterials:true}); new ParticleEmitter3D({preset:'snow'}).attach(view).update(1); new WaterSurface3D({reflection:256}).attach(view); const bank=createCameraBank(view); bank.dispose(); view.dispose()` : ''))
   const leanTypes = `
     import {TweenManager,Easing} from '@morvillestudios/maverick/tween'
     import {parseCubeData,kelvinSRGB,scopes} from '@morvillestudios/maverick/color'
     import {CastLibrary3D,inspectGLB} from '@morvillestudios/maverick/cast'
+    import {bindPose3D,type LocalPose3D,type PoseClip3D,type PoseBinding3D} from '@morvillestudios/maverick/pose'
+    declare const clip:PoseClip3D, binding:PoseBinding3D
+    const localPose:LocalPose3D=bindPose3D(clip,binding).sampleInto(0)
     import {CrowdDirector3D,CrowdPlanner3D} from '@morvillestudios/maverick/crowd'
     new TweenManager().to({x:0},{x:1},1,Easing.linear)
     const data:Float32Array=parseCubeData('').data
@@ -239,4 +254,12 @@ for (const kind of ['sprite','rig']) {
   if (kind==='rig') await render(dir)
   fs.rmSync(dir,{recursive:true,force:true,maxRetries:4})
   console.log(kind==='rig'?'Unified consumer passed mixed rendering, actor loading, camera, particle and environment checks':'Isometric consumer passed')
+}
+
+// Exercise saved code and exported web games with the same archive as the clean consumers.
+const engine = packages.find(p => p.name === '@morvillestudios/maverick')
+assert.ok(engine)
+for (const project of ['management', 'circus', 'kungfu']) {
+  execFileSync(process.execPath, ['tools/qa/ide-packed-pilot.mjs', project, path.resolve(destination, engine.filename)],
+    {cwd:root, stdio:'inherit'})
 }

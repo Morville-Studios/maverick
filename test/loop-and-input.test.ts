@@ -78,7 +78,13 @@ test('single-step advances one fixed update while the game stays paused', () => 
 
 test('Game scales CSS mouse coordinates to logical viewport coordinates and tracks keyboard', () => {
   const listeners: Record<string, Function[]> = {};
+  let top = 50;
+  let focused = false;
   const fakeCanvas = {
+    focus(options?: FocusOptions) {
+      focused = true;
+      if (!options?.preventScroll) top = 0;
+    },
     width: 0,
     height: 0,
     style: {} as Record<string, string>,
@@ -88,7 +94,7 @@ test('Game scales CSS mouse coordinates to logical viewport coordinates and trac
       setTransform: () => {},
     }),
     // CSS size is 720x540 (2x of logical 360x270), offset at (100, 50)
-    getBoundingClientRect: () => ({ left: 100, top: 50, width: 720, height: 540 }),
+    getBoundingClientRect: () => ({ left: 100, top, width: 720, height: 540 }),
     addEventListener: (ev: string, fn: Function) => {
       (listeners[ev] ??= []).push(fn);
     },
@@ -100,8 +106,9 @@ test('Game scales CSS mouse coordinates to logical viewport coordinates and trac
   Object.setPrototypeOf(fakeCanvas, FakeCanvas.prototype);
   (globalThis as any).HTMLCanvasElement = FakeCanvas;
 
+  let game: StepGame | undefined;
   try {
-    const game = new StepGame({
+    game = new StepGame({
       name: 'InputTest',
       viewport: { width: 360, height: 270, dpr: 1 },
     });
@@ -120,6 +127,7 @@ test('Game scales CSS mouse coordinates to logical viewport coordinates and trac
       preventDefault: () => {},
     });
 
+    assert.equal(focused, true);
     assert.equal(game.lastMouse?.x, 180);
     assert.equal(game.lastMouse?.y, 135);
 
@@ -147,8 +155,8 @@ test('Game scales CSS mouse coordinates to logical viewport coordinates and trac
     });
     assert.equal(game.isKeyDown('ArrowRight'), false);
 
-    game.unmount();
   } finally {
+    game?.unmount();
     (globalThis as any).HTMLCanvasElement = prevCanvas;
   }
 });

@@ -1,8 +1,8 @@
 import { samplePose, sampleGeometry, type PoseSample3D, type GeometrySample3D } from './pose-output.js'
-import { applyStudio, feather, inferSurface } from './studio.js'
+import { bindActorMaterials, releasePool, type ActorMaterialPool } from './actor-materials.js'
 import {
   AnimationAction, AnimationMixer, Bone, Color, Group, LoadingManager, Material, Mesh,
-  MeshStandardMaterial, Object3D, Quaternion, Scene, Skeleton, SkeletonHelper, SkinnedMesh, Texture, Vector3
+  Object3D, Quaternion, Scene, Skeleton, SkeletonHelper, SkinnedMesh, Texture, Vector3
 } from 'three'
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import type { Actor3D, AssetInfo, Motion, Vec3 } from './scene.js'
@@ -47,18 +47,19 @@ export function validateActorPose(actor: Actor3D, info: AssetInfo) {
   }
 }
 
-function resources(root: Object3D) {
+function resources(root: Object3D, cloned=false) {
   const materials = new Set<Material>(), textures = new Set<Texture>()
   const meshes: Mesh[] = [], bones: Bone[] = []
   const skins = new Set<Skeleton>()
   root.traverse(o => {
     if (o instanceof Bone) bones.push(o)
-    if (o instanceof SkinnedMesh) skins.add(o.skeleton)
     if (o instanceof Mesh) {
       meshes.push(o)
       for (const m of Array.isArray(o.material) ? o.material : [o.material]) materials.add(m)
     }
   })
+  if(cloned)shareActorSkins(meshes)
+  for(const mesh of meshes)if(mesh instanceof SkinnedMesh)skins.add(mesh.skeleton)
   for (const material of materials) {
     for (const v of Object.values(material)) if (v instanceof Texture) textures.add(v)
   }
@@ -79,9 +80,27 @@ function release(model: GLTF, close: boolean) {
 }
 
 interface Asset {
+  pool?: ActorMaterialPool
   model: GLTF
   info: AssetInfo
   clone: (source: Object3D) => Object3D
+}
+
+// SkeletonUtils clones the same skin once per mesh. Three.js updates and
+// uploads a palette once per skeleton per frame. Reuse it only for identical
+// ordered bones and inverse binds inside this freshly cloned actor.
+export function shareActorSkins(meshes:readonly Mesh[]){
+  const palettes=new Map<Skeleton['boneInverses'],Skeleton>()
+  for(const mesh of meshes){
+    if(!(mesh instanceof SkinnedMesh))continue
+    const skin=mesh.skeleton
+    const shared=palettes.get(skin.boneInverses)
+    if(!shared)palettes.set(skin.boneInverses,skin)
+    else if(shared!==skin&&shared.bones.length===skin.bones.length&&
+      shared.bones.every((bone,i)=>bone===skin.bones[i])){
+      mesh.skeleton=shared
+    }
+  }
 }
 
 function instantiate(asset: Asset, scene: Scene, studio: boolean) {
@@ -90,26 +109,14 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean) {
   parent.add(root)
   const mixer = new AnimationMixer(root)
   const actions = new Map<string, AnimationAction>()
-  const { meshes, bones, skins } = resources(root)
+  const { meshes, bones, skins } = resources(root,true)
   const byName=new Map(bones.map(b=>[b.name,b]))
   const firstSkin=meshes.findIndex(m=>m instanceof SkinnedMesh)
   const morphs=meshes.filter(m=>m.morphTargetInfluences && m.morphTargetDictionary)
   const restore: Array<()=>void>=[]
-  const colors = new Map<MeshStandardMaterial, Color>()
-  function copy(material: Material) {
-    const m = material.clone()
-    if (studio && m instanceof MeshStandardMaterial) applyStudio(m,inferSurface(m))
-    if (m instanceof MeshStandardMaterial) colors.set(m, m.color.clone())
-    return m
-  }
-  for (const mesh of meshes) {
-    mesh.material = Array.isArray(mesh.material) ? mesh.material.map(copy) : copy(mesh.material)
-    // A rest-pose bounding sphere can incorrectly cull an animated limb.
-    if (mesh instanceof SkinnedMesh) mesh.frustumCulled = false
-    if (studio && mesh.material instanceof MeshStandardMaterial &&
-        mesh.material.alphaTest > 0 && inferSurface(mesh.material) === 'hair')
-      feather(mesh,mesh.material)
-  }
+  // Disable rest-pose culling before studio hair clones inherit the mesh flags.
+  for(const mesh of meshes)if(mesh instanceof SkinnedMesh)mesh.frustumCulled=false
+  const materials=bindActorMaterials(meshes,studio,asset.pool)
   scene.add(parent)
   let helper: SkeletonHelper | undefined
   function apply(motion: Motion, weight: number) {
@@ -128,6 +135,7 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean) {
   return {
     asset,
     update(actor: Actor3D) {
+      parent.userData.actorId=actor.id
       parent.matrixAutoUpdate=true
       parent.position.set(...(actor.position ?? zero))
       parent.rotation.set(...(actor.rotation ?? zero))
@@ -144,11 +152,7 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean) {
         mesh.castShadow = actor.castShadow ?? true
         mesh.receiveShadow = actor.receiveShadow ?? true
       }
-      for (const [m, original] of colors) {
-        const tint = actor.colors?.[m.name]
-        if (typeof tint === 'number') m.color.setHex(tint)
-        else m.color.copy(original)
-      }
+      materials.update(actor.colors)
       // Restore the previous sample before the mixer reads any properties.
       for(let i=restore.length-1;i>=0;i--)restore[i]()
       restore.length=0
@@ -216,7 +220,7 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean) {
       parent.removeFromParent()
       mixer.stopAllAction()
       mixer.uncacheRoot(root)
-      for (const m of resources(root).materials) m.dispose()
+      materials.dispose()
       for (const s of skins) s.dispose()
     }
   }
@@ -227,7 +231,7 @@ export class Cast {
   private readonly assets = new Map<string, Asset>()
   private readonly pending = new Map<string, AbortController>()
   private readonly actors = new Map<string, ReturnType<typeof instantiate>>()
-  constructor(private readonly scene: Scene, private readonly studio: boolean) {}
+  constructor(private readonly scene: Scene, private readonly studio: boolean, private readonly shareMaterials=false) {}
 
   async load(id: string, bytes: ArrayBuffer, signal?: AbortSignal): Promise<AssetInfo> {
     if (!id || this.pending.has(id) || this.assets.has(id)) throw new AssetError(id, 'missing or duplicate ID')
@@ -267,7 +271,9 @@ export class Cast {
         joints: Object.freeze(res.bones.map(b => b.name)),
         materials: Object.freeze(Array.from(res.materials, m => m.name))
       })
-      this.assets.set(id, { model: parsed, info, clone })
+      const animatedMaterial=parsed.animations.some(clip=>clip.tracks.some(t=>t.name.includes('.material')))
+      const pool=this.shareMaterials&&!animatedMaterial?new Map():undefined
+      this.assets.set(id, { model: parsed, info, clone, pool })
       return info
     } catch (error) {
       if (parsed) release(parsed, true)
@@ -290,6 +296,7 @@ export class Cast {
         this.actors.delete(key)
       }
     }
+    releasePool(asset.pool)
     release(asset.model, true)
     this.assets.delete(id)
   }
@@ -342,7 +349,10 @@ export class Cast {
     this.pending.clear()
     for (const actor of this.actors.values()) actor.dispose()
     this.actors.clear()
-    for (const asset of this.assets.values()) release(asset.model, dispose)
+    for (const asset of this.assets.values()) {
+      releasePool(asset.pool)
+      release(asset.model, dispose)
+    }
     if (dispose) this.assets.clear()
   }
 }

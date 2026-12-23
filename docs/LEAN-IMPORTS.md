@@ -1,4 +1,23 @@
-# Smaller imports for timing, color, cast and crowds
+# Smaller imports for timing, color, pose, cast and crowds
+
+## Immutable motion in 0.14.0
+
+Switch only the immutable binding import in Avatarium's boundMotion.js or another consumer. Both paths share the same function. To roll back, import bindPose3D from /production again. Keep editable animation and rig authoring in the host.
+
+```ts
+import { bindPose3D } from '@morvillestudios/maverick/pose'
+
+const arm = bindPose3D({
+  duration: 1,
+  tracks: { beam: [{ time: 0 }, { time: 1, pos: [0, 2, 0] }] }
+}, { joints: { beam: { target: 'boom' } } })
+const output = arm.sampleInto(0)
+arm.sampleInto(0.5, output) // output.translations[1] is now 1 metre
+```
+
+Use seconds. Each call overwrites the supplied rotation (XYZW) and translation arrays. For a bound root, use cursor().advance(seconds) for travel and events. Seek the cursor before rewinding. Pass false as the third sampleInto argument if the host handles root travel inside the pose. Never apply both.
+
+## Other entries
 
 Install `@morvillestudios/maverick` once. These entries let a tool use selected functions without starting the renderer. Existing imports from the root, `/cinematic` and `/production` still work.
 

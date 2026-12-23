@@ -4,22 +4,27 @@ import {mountGameShell} from '@morvillestudios/maverick'
 import {createCameraBank} from '@morvillestudios/maverick/cinematic'
 import {createViewport,prepareGLB} from '@morvillestudios/maverick/render3d'
 import {parade} from './parade.js'
+import {townBoard} from './board.js'
 import {square} from './square.js'
-import {advance,actor,createTown,pads,release,select,timing,turns} from './model.js'
-import {createHeadset} from '@morvillestudios/maverick/xr'
+import {advance,actor,createTown,pads,release,select,timing,turns,home,maxPeople} from './model.js'
+import {createHeadset,pickScene3D} from '@morvillestudios/maverick/xr'
 import {attachXR} from './xr.js'
+import {townSession} from './report.js'
 
 const $=id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),note=$('note')
 let paused=false,disposed=false
 const shell=mountGameShell(canvas.parentElement,{
   title:'Town Square',shading:'realistic',brightness:100,shadows:true,storageKey:'town',
-  onSettings:layout,
+  onSettings(settings){
+    headsetView?.setLook(settings.shading)
+    layout()
+  },
   onMenuChange(open){
     paused=open
     previous=undefined
     drag=null
-    up(desktop)
+    clearCursor()
   }
 })
 shell.surface.append(canvas,note)
@@ -32,10 +37,72 @@ if(navigator.xr)canvas.getContext('webgl2',{xrCompatible:true,alpha:true,antiali
 const view=createViewport(canvas)
 const rig=new T.Group(),ray=new T.Raycaster()
 let bank=createCameraBank(view,beforeDraw),headsetView,xr
-const desktop={id:'mouse'},mouse=new T.Vector2()
+const desktop={id:'mouse',inside:false},mouse=new T.Vector2()
 const live=new Map()
-let savedCamera,previous,angle=0,pitch=-.14,drag,ready=false,raf,scale=1
+let worldScene,savedCamera,previous,angle=0,pitch=-.14,drag,ready=false,raf,scale=1
 town.root.add(rig)
+const board=townBoard(town.root,rig)
+rig.userData.ignorePicking=true
+const hovered=new Map()
+let fireworks,hiddenEffect=false
+const presets=['fountain','ripple','smoke','fire','magic','explosion','sparks','off']
+function toggleBoard(){
+  if(board.menu.visible){board.menu.visible=false;return}
+  const head=headsetView?.getCamera()
+  const facing=head?new T.Euler().setFromQuaternion(head.quaternion,'YXZ'):null
+  board.show(facing?.y??angle,facing?.x??pitch,head?.height??1.55,head?.x,head?.z)
+}
+$('board').onclick=toggleBoard
+function keyboard(event){
+  if(!event.repeat&&!paused&&event.code==='KeyM')toggleBoard()
+}
+window.addEventListener('keydown',keyboard)
+function cycle(id){
+  const select=$(id)
+  select.selectedIndex=(select.selectedIndex+1)%select.options.length
+  select.onchange?.()
+}
+function command(action){
+  switch(action){
+    case 'weather':cycle('weather');break
+    case 'look':shell.cycleShading();break
+    case 'particles':{
+      const preset=presets[(presets.indexOf(hiddenEffect?'off':effect.preset)+1)%presets.length]
+      if(preset==='off'){effect.detach();rings.detach();hiddenEffect=true}
+      else {changeEffect({preset,position:preset==='fountain'||preset==='ripple'?fountain.position:[0,1.86,0]});editEffect()}
+      break
+    }
+    case 'fireworks':
+      fireworks??=new ParticleEmitter3D({preset:'fireworks',position:[0,4.4,0]}).attach(view)
+      fireworks.restart(state.time)
+      board.menu.visible=false
+      break
+    case 'less':case 'more':
+      state.people=T.MathUtils.clamp(state.people+(action==='more'?1:-1),0,maxPeople)
+      break
+    case 'resetBall':state.owner=null;state.sphere.reset(home);break
+    case 'quality':{
+      if(!capture&&quality.disabled)break
+      cycle('quality')
+      const preset=quality.value
+      if(capture){
+        const next=preset==='direct'?1:Number(preset)
+        try{
+          headsetView.setQuality(next,preset==='direct')
+          recordQuality(preset)
+          scale=next
+        }catch(error){
+          capture.failedPreset=preset
+          void fail(active,error)
+        }
+      }
+      break
+    }
+    case 'exit':void active?.end();break
+    case 'help':break
+    default:board.menu.visible=false
+  }
+}
 
 const fountain={preset:'fountain',position:[0,.58,0]}
 const pool=new WaterSurface3D({radius:1,position:[0,.58,0],amplitude:.015,wavelength:.55,speed:.21,reflection:256}).attach(view)
@@ -54,6 +121,7 @@ const crate=new Breakable3D({position:[-1.66,0,1.8],size:[.92,.92,.92],pieces:[4
 let blast
 function changeEffect(config){
   const next=new ParticleEmitter3D(config).attach(view)
+  hiddenEffect=false
   next.restart(state.time)
   effect.dispose()
   effect=next
@@ -116,7 +184,7 @@ function turn(direction){
   state.last='turn'
 }
 function hit(pointer) {
-  town.root.updateWorldMatrix(true,true)
+  if(!worldScene)return
   if(pointer===desktop){
     if(!savedCamera)return
     ray.setFromCamera(mouse,savedCamera)
@@ -124,41 +192,70 @@ function hit(pointer) {
     pointer.updateWorldMatrix(true,false)
     ray.setFromXRController(pointer)
   }
-  const contact=ray.intersectObjects(town.targets,false)[0]
-  if(pointer.line)pointer.line.scale.z=contact?.distance??4
-  if(state.owner===pointer){
-    const v=ray.ray.at(1.25,new T.Vector3())
-    v.y=Math.max(.2,v.y)
-    state.ball=v.toArray()
+  const contact=pickScene3D(ray,board.menu.visible?board.menu:worldScene)
+  const action=contact?.actor?.startsWith('local')?Number(contact.actor.slice(5)):contact?.action
+  if(pointer.line){
+    const length=contact?.distance??4
+    pointer.line.scale.z=length
+    pointer.dot.position.z=-Math.max(0,length-.02)
+    pointer.dot.material.color.setHex(action!==undefined?0x91ff58:0xffc447)
   }
-  return contact?.object.userData.action
+  hovered.set(pointer,action)
+  return action
 }
-function press(pointer) {
+function handTarget(pointer){
+  if(pointer!==desktop){
+    const grip=pointer.tip?.visible?pointer.tip:pointer.grip?.visible?pointer.grip:pointer
+    return grip.localToWorld(new T.Vector3(0,0,grip===pointer.tip?0:-.14)).toArray()
+  }
+  ray.setFromCamera(mouse,savedCamera)
+  return ray.ray.at(1.25,new T.Vector3()).toArray()
+}
+function grab(pointer){
+  if(hit(pointer)!=='ball')return false
+  return select(state,'ball',pointer,handTarget(pointer))
+}
+function press(pointer,kind) {
   const action=hit(pointer)
-  if(action==='exit'){active?.end();return true}
-  if(action==='left'||action==='right'){turn(action==='left'?1:-1);return true}
-  if(!select(state,action,pointer))return false
+  if(board.menu.visible){command(action);return true}
+  if(action==='board'){toggleBoard();return true}
+  if(action==='ball'&&pointer!==desktop&&kind!=='pinch'){
+    note.textContent='Grip to grab, swing and release to throw'
+    toggleBoard()
+    return true
+  }
+  if(!(action==='ball'?grab(pointer):select(state,action,pointer)))return false
   if(state.last==='teleport'){angle=0;pitch=-.14}
   note.textContent=state.last==='teleport'?'Moved to marker '+(state.pad+1):action==='ball'?'Release to drop':'Hello!'
   return true
 }
-const up=source=>release(state,source)
+const up=source=>{
+  if(source===desktop||live.get(source)?.hand)release(state,source)
+}
+function cancel(pointer){
+  hovered.delete(pointer)
+  release(state,pointer,[0,0,0])
+}
 // Only one presentation path owns this WebGL canvas at a time.
 function releaseHeadset(){
   xr?.reset()
+  hovered.clear()
   headsetView?.dispose()
   headsetView=xr=undefined
+  board.menu.visible=false
+  board.menu.removeFromParent()
   rig.traverse(obj=>{
     obj.geometry?.dispose()
     obj.material?.map?.dispose()
     obj.material?.dispose()
   })
-  rig.clear()
+  rig.clear();rig.add(board.menu)
 }
 function beforeDraw(scene,camera){
   if(town.root.parent!==scene)scene.add(town.root)
   camera.updateMatrixWorld()
   savedCamera=camera
+  worldScene=scene
 }
 function frame(ms) {
   if(!ready)return
@@ -167,18 +264,35 @@ function frame(ms) {
   const session=active
   if(session&&view.status!=='ready')throw Error('Renderer '+view.status)
   const dt=Math.min(.08,Math.max(0,elapsed/1000))
-  if(session||!paused)advance(state,dt)
+  if(session||!paused)advance(state,dt,state.owner?handTarget(state.owner):undefined)
   const [x,z]=pads[state.pad]
   rig.position.set(x,0,z);rig.rotation.y=state.yaw
   rig.updateMatrixWorld()
-  const current=[0,1,2].map(i=>actor(state,i))
+  const current=Array.from({length:state.people},(_,i)=>actor(state,i))
+  for(const [i,person] of town.people.entries())person.shadow.visible=i<state.people
   current.forEach((a,i)=>{
     const {hit,shadow}=town.people[i]
     const [x,,z]=a.position
     hit.position.set(x,.91,z);shadow.position.set(x,.025,z)
   })
   if(session)xr.update(dt)
-  else if(state.owner===desktop)hit(desktop)
+  else if(savedCamera&&!paused&&desktop.inside)hit(desktop)
+  let tracking=''
+  if(session){
+    const pointers=[...live.keys()]
+    if(!pointers.length)tracking='No input source · Wake a controller'
+    else if(!pointers.some(p=>p.visible))tracking='Tracking lost · Move hands into view'
+    if(tracking)capture.input.add(tracking)
+  }
+  const focus=new Set(hovered.values())
+  for(const [i,a] of current.entries())if(focus.has(i))a.colors.top=0xffdf43
+  for(const [key,panel] of board.buttons)panel.material.color.setHex(focus.has(key)?0xffce59:0xffffff)
+  for(const pad of town.targets)if(pad!==town.prop)pad.material.color.setHex(focus.has(pad.userData.action)?0xffdf43:0x98e6f3)
+  board.notice.material.color.setHex(focus.has('board')?0x9dffad:0xffffff)
+  board.update({weather:$('weather').selectedOptions[0].text,look:'Style · '+shell.settings.shading,
+    particles:'Effect · '+(hiddenEffect?'off':effect.preset),fireworks:'Launch fireworks',less:'− Walker',more:'+ Walker · '+state.people,
+    resetBall:'Return ball · '+state.score+' pts',quality:quality.selectedOptions[0].text,close:'Close ×',exit:'Exit VR'},state.score,!!session,tracking)
+  fireworks?.update(state.time)
   pool.setReflections(!session)
   pool.update(state.time)
   effect.update(state.time)
@@ -186,7 +300,8 @@ function frame(ms) {
   weather?.update(state.time)
   blast?.update(state.time)
   crate.update(state.time)
-  town.prop.position.fromArray(state.ball)
+  town.prop.position.fromArray(state.sphere.position)
+  town.prop.material.emissive.setHex(focus.has('ball')?0x678400:0)
   const yaw=state.yaw+angle
   const position=[x,1.64,z]
   const target=[x-Math.sin(yaw)*Math.cos(pitch),1.64+Math.sin(pitch),z-Math.cos(yaw)*Math.cos(pitch)]
@@ -201,26 +316,60 @@ function frame(ms) {
   if(session && !stats.draws)throw Error('Empty headset frame')
   if(session && capture){
     for(const source of live.values())capture.input.add(source.handedness+' '+(source.hand?'hand':'controller'))
-    capture.timing.add(state.last==='walk'&&moving?'head':state.last,elapsed,session.frameRate??0)
+    if(capture.checkFrame){
+      const code=canvas.getContext('webgl2').getError()
+      if(code)throw Error('WebGL error '+code)
+      capture.checkFrame=false
+    }
+    capture.sample(state.last==='walk'&&moving?'head':state.last,elapsed,session.frameRate??0)
   }else desktopTiming.add(state.last,elapsed,0)
   state.last='walk'
   canvas.dataset.draws=stats.draws
   if(location.search==='?qa'){
+    canvas.dataset.focus=JSON.stringify([...focus].filter(v=>v!==undefined))
+    canvas.dataset.tracking=tracking
+    canvas.dataset.controllers=[...live.keys()].filter(p=>p.visible&&p.model?.visible).length
+    canvas.dataset.hands=[...live.keys()].filter(p=>p.visible&&p.tip?.visible).length
     const project=v=>{
       const p=v.clone().project(savedCamera)
       const r=canvas.getBoundingClientRect()
       return [r.x+(1+p.x)*r.width/2,r.y+(1-p.y)*r.height/2]
     }
-    canvas.dataset.points=JSON.stringify([town.people[0].hit,town.prop,town.targets.find(m=>m.userData.action==='pad1')].map(m=>project(m.position)))
+    canvas.dataset.style=shell.settings.shading
+    canvas.dataset.people=state.people
+    canvas.dataset.weather=$('weather').value
+    const points=[town.people[0].hit,town.prop,town.targets.find(m=>m.userData.action==='pad1')]
+    canvas.dataset.points=JSON.stringify(points.map(m=>project(m.position)))
+    if(!session){
+      canvas.dataset.targets=JSON.stringify(points.map(m=>{
+        const p=m.position.clone().project(savedCamera)
+        ray.setFromCamera(p,savedCamera)
+        const target=pickScene3D(ray,worldScene)
+        return target?.actor??target?.action
+      }))
+    }
   }
   canvas.dataset.pad=state.pad
+  canvas.dataset.menu=board.menu.visible
+  canvas.dataset.score=state.score
   canvas.dataset.held=state.owner!==null
   canvas.dataset.waving=state.wave.filter(t=>t>state.time).length
 }
 function preview(ms){frame(ms);raf=requestAnimationFrame(preview)}
+function leaveCanvas(){
+  desktop.inside=false
+  hovered.delete(desktop)
+}
+function clearCursor(){
+  drag=null
+  leaveCanvas()
+  up(desktop)
+}
 function cursor(e){
   const rect=canvas.getBoundingClientRect()
   mouse.set(2*(e.clientX-rect.left)/rect.width-1,1-2*(e.clientY-rect.top)/rect.height)
+  desktop.inside=Math.abs(mouse.x)<=1&&Math.abs(mouse.y)<=1
+  if(!desktop.inside)hovered.delete(desktop)
 }
 canvas.onpointerdown=e=>{
   if(!ready||active||paused)return
@@ -229,23 +378,35 @@ canvas.onpointerdown=e=>{
   if(!press(desktop))drag=[e.clientX,e.clientY]
 }
 canvas.onpointermove=e=>{
+  if(active||paused)return
   cursor(e)
   if(!drag)return
   angle-=(e.clientX-drag[0])*.005
   pitch=T.MathUtils.clamp(pitch-(e.clientY-drag[1])*.005,-1.12,.75)
   drag=[e.clientX,e.clientY];state.last='turn'
 }
-canvas.onlostpointercapture=canvas.onpointercancel=canvas.onpointerup=()=>{drag=null;up(desktop)}
-window.addEventListener('blur',()=>{drag=null;up(desktop)})
+canvas.onpointerleave=leaveCanvas
+canvas.onpointercancel=clearCursor
+canvas.onlostpointercapture=canvas.onpointerup=e=>{
+  if(e?.pointerType==='touch')leaveCanvas()
+  drag=null;up(desktop)
+}
+window.addEventListener('blur',clearCursor)
 $('left').onclick=()=>turn(1)
 $('right').onclick=()=>turn(-1)
 $('report').onclick=()=>{
   const a=document.createElement('a')
   a.href=URL.createObjectURL(new Blob([JSON.stringify({agent:navigator.userAgent,desktop:desktopTiming.report(),
-    sessions:sessions.map(({scale,preset,input,timing,size,drawn,error})=>({size,drawn,error,scale,preset,shadows:scale>=1,input:[...input],frames:timing.report()}))},null,2)],{type:'application/json'}))
+    sessions:sessions.map(session=>session.report())},null,2)],{type:'application/json'}))
   a.download='town-timings.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)
 }
 const enter=$('enter'),quality=$('quality')
+function recordQuality(preset){
+  const applied=headsetView.quality
+  canvas.dataset.aa=applied.antialias
+  capture.change(preset,applied)
+  capture.checkFrame=true
+}
 let active=null
 function resume(session){
   if(session!==active)return
@@ -267,45 +428,64 @@ async function fail(session,error){
 enter.onclick=async()=>{
   if(active){await active.end();return}
   enter.disabled=true
+  quality.disabled=true
+  note.textContent='Starting VR…'
+  const attempt=townSession(quality.value)
+  sessions.push(attempt)
   let session
   try{
     session=await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor'],optionalFeatures:['hand-tracking']})
     if(disposed){await session.end();return}
     active=session
     session.addEventListener('end',()=>resume(session),{once:true})
-    cancelAnimationFrame(raf);up(desktop);previous=undefined;drag=null
-    quality.disabled=true
-    const direct=quality.value==='direct'
-    scale=direct?1:Number(quality.value)
-    capture={scale,preset:quality.value,input:new Set(),timing:timing(),drawn:0}
-    sessions.push(capture)
-    const guard=()=>{
-      clearTimeout(capture.timer)
-      if(session.visibilityState!=='hidden')
-        capture.timer=setTimeout(()=>fail(session,Error('No tracked frame received. Recenter and retry.')),10000)
+    cancelAnimationFrame(raf);clearCursor();previous=undefined
+    capture=attempt
+    const direct=attempt.preset==='direct'
+    scale=attempt.scale
+    // Reschedule only when the deadline expires. A session can stall after
+    // successful draws, including after switching presets in Town Hall.
+    const timeout=10000
+    let lastDraw
+    function checkTracking(){
+      if(active!==session||session.visibilityState!=='visible')return
+      const remaining=lastDraw+timeout-performance.now()
+      if(remaining>0)attempt.timer=setTimeout(checkTracking,remaining)
+      else {
+        const setup=attempt.phase==='setup'
+        void fail(session,Error(setup?'VR setup timed out. Retry entry.':'No tracked frame received. Recenter and retry.'))
+      }
     }
+    function guard(){
+      clearTimeout(attempt.timer)
+      previous=undefined
+      lastDraw=performance.now()
+      if(session.visibilityState==='visible')attempt.timer=setTimeout(checkTracking,timeout)
+    }
+    attempt.phase='setup'
     bank.dispose()
     headsetView=createHeadset(view,rig,beforeDraw)
-    xr=attachXR({renderer:{xr:headsetView},rig,town,press,up,turn,hit,live})
+    hovered.clear()
+    headsetView.setLook(shell.settings.shading)
+    xr=attachXR({renderer:{xr:headsetView},rig,press,up,grab,release:p=>release(state,p),cancel,menu:toggleBoard,turn,hit,live})
     guard()
     session.addEventListener('visibilitychange',()=>{if(session===active)guard()})
     const gl=canvas.getContext('webgl2')
     if(!gl.getContextAttributes()?.xrCompatible)await gl.makeXRCompatible()
+    if(active!==session||attempt.error)return
     const space=await session.requestReferenceSpace('local-floor')
-    if(active!==session)return
+    if(active!==session||attempt.error)return
     capture.size=headsetView.start(session,scale,space,direct)
+    recordQuality(attempt.preset)
+    // Device setup has its own deadline. Start tracking time at the first frame request.
+    guard()
     enter.disabled=false;enter.textContent='Exit VR'
+    note.textContent='VR active · Grip grabs · Trigger selects'
     function render(ms,xrFrame){
       if(session!==active||capture.error)return
       try{
         if(headsetView.prepare(xrFrame,space)){
           frame(ms)
-          if(!capture.drawn){
-            const code=gl.getError()
-            if(code)throw Error('WebGL error '+code)
-          }
-          capture.drawn++
-          clearTimeout(capture.timer)
+          lastDraw=performance.now()
         }
         session.requestAnimationFrame(render)
       }catch(error){fail(session,error)}
@@ -313,7 +493,11 @@ enter.onclick=async()=>{
     session.requestAnimationFrame(render)
   }catch(error){
     if(session)await fail(session,error)
-    else{enter.disabled=false;note.textContent='VR unavailable: '+error.message}
+    else{
+      attempt.error=error.message||String(error)
+      quality.disabled=false;enter.disabled=false
+      note.textContent='VR unavailable: '+attempt.error
+    }
   }
 }
 async function init(){
@@ -339,6 +523,10 @@ window.addEventListener('pagehide',e=>{
   void session?.end().catch(()=>{})
   releaseHeadset()
   bank.dispose()
+  window.removeEventListener('keydown',keyboard)
+  window.removeEventListener('blur',clearCursor)
+  board.dispose()
+  fireworks?.dispose()
   editor.dispose()
   view.dispose()
   shell.dispose()

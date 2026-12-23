@@ -30,3 +30,28 @@ test('covered draw checks viewport readiness',()=>{
   assert.equal(prepareFrame(view,frame).frame,frame)
   assert.throws(()=>prepareFrame(view,{items:[]}),/lost/)
 })
+
+test('shader readiness yields, checks link errors and stops polling after cancellation',async()=>{
+  const {preparePrograms}=await import('../dist/shader-ready.js')
+  let checks=0,linked=true,parallel=true
+  const gl={
+    LINK_STATUS:1,flush(){},isContextLost:()=>false,
+    getExtension:()=>parallel?{COMPLETION_STATUS_KHR:2}:null,
+    getProgramParameter:(_,key)=>key===1?linked:++checks>1,
+    getProgramInfoLog:()=>'invalid link',getAttachedShaders:()=>[{}],getShaderInfoLog:()=>'vertex problem'
+  }
+  const renderer={compile(){},getContext:()=>gl,info:{programs:[{program:{}}]}}
+  const run=(check=()=>{})=>preparePrograms(renderer,{}, {},check)
+  const preparing=run()
+  assert.equal(checks,0)
+  await preparing
+  assert.equal(checks,2)
+  await assert.rejects(run(()=>{throw Error('cancelled')}),/cancelled/)
+  assert.equal(checks,2)
+  parallel=false
+  await run()
+  linked=false
+  await assert.rejects(run(),/invalid link\nvertex problem/)
+  gl.isContextLost=()=>true
+  await assert.rejects(run(),/Context lost/)
+})

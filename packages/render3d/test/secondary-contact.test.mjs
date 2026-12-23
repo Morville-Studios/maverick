@@ -3,8 +3,77 @@ import assert from 'node:assert/strict'
 import {BufferAttribute,BufferGeometry} from 'three'
 import {GarmentCage3D,GarmentLayer3D,SecondaryMesh3D,Wearable3D,ContactSurface3D} from '../dist/production.js'
 
+test('uneven garment trees visit each overlapping pair once after repeated pose changes',()=>{
+  function shell(count,vertical){
+    const vertices=[]
+    for(let i=0;i<count;i++){
+      const x=i*4
+      vertices.push(...(vertical?[x,-.5,-1,x,-.5,1,x,.5,1]:[x-1,-1,0,x+1,-1,0,x,1,0]))
+    }
+    const positions=Float32Array.from(vertices)
+    return {positions,indices:Uint32Array.from({length:count*3},(_,i)=>i)}
+  }
+  const base=shell(71,false),cross=shell(37,true)
+  const large=new GarmentLayer3D(base),small=new GarmentLayer3D(cross)
+  for(const offset of [0,4*70,4*53,1.5,0]){
+    small.update(cross.positions.map((v,i)=>i%3===0?v+offset:v))
+    const expected=offset===1.5?0:Math.min(37,71-offset/4)
+    assert.equal(large.crossings(small),expected)
+    assert.equal(small.crossings(large),expected)
+  }
+  const positions=Float32Array.from([...base.positions,...cross.positions])
+  const both=new GarmentLayer3D({positions,indices:Uint32Array.from({length:positions.length/3},(_,i)=>i)})
+  assert.equal(both.crossings(),37)
+  for(const layer of [large,small,both])layer.dispose()
+})
+
+test('a narrow garment crossing just inside a face counts once in either order',()=>{
+  const indices=[0,1,2]
+  const patch=new GarmentLayer3D({positions:[0,0,0,1,0,0,0,1,0],indices})
+  const pose=x=>Float32Array.of(x,.1,-.1,x,.1,.1,x,.3,.1)
+  const seam=new GarmentLayer3D({positions:pose(0),indices,pins:indices})
+  for(const [distance,count] of [[0,0],[1.7e-6,1],[5e-7,0],[-2e-6,0],[6.2e-6,1]]){
+    const positions=pose(distance)
+    seam.update(positions)
+    assert.equal(patch.crossings(seam),count)
+    assert.equal(seam.crossings(patch),count)
+    assert.equal(seam.correct(positions,[patch]),count)
+    assert.deepEqual(positions,pose(distance))
+  }
+  // A crossing near a segment endpoint has a separate tolerance.
+  for(const [distance,count] of [[0,0],[5e-7,0],[5e-6,1]]){
+    seam.update(Float32Array.of(.2,.2,-distance,.2,.3,1,.2,.1,1))
+    assert.equal(patch.crossings(seam),count)
+    assert.equal(seam.crossings(patch),count)
+  }
+  patch.dispose()
+  seam.dispose()
+})
+
 const settings={group:1,accepts:1}
 const point=(position,layer='shell',inverseMass=1)=>({position,inverseMass,layer,radius:.001})
+test('panel stiffness, damping, initial velocity, drag and density vary independently',()=>{
+  const options={...settings,substeps:1,points:[point([0,1,0],'shell',0),point([1,1,0])],edges:[{a:0,b:1}]}
+  const sample=(parameters,speed=6)=>{
+    const panel=new SecondaryMesh3D({...options,damping:0,edgeStiffness:0,...parameters})
+    const frame=panel.frame
+    frame.velocities[1]=[speed,0,0]
+    panel.restore(frame)
+    const {positions}=panel.step(new Map(),[],[0,9.81,0])
+    panel.dispose()
+    assert.deepEqual(positions[0],[0,1,0])
+    return positions[1][0]-1
+  }
+  assert(Math.abs(sample({})-.1)<1e-8)
+  assert(Math.abs(sample({},3)-.05)<1e-8)
+  for(const iterations of [1,5,10])assert(Math.abs(sample({iterations,edgeStiffness:.6})-.04)<1e-8)
+  assert.equal(sample({edgeStiffness:1}),0)
+  assert(sample({damping:8})<sample({damping:2}))
+  assert(sample({surfaceDensity:.04})<sample({surfaceDensity:.16}))
+  assert(sample({surfaceDensity:.04,dragCoefficient:.8})<sample({surfaceDensity:.04,dragCoefficient:.2}))
+  for(const invalid of [{damping:-1},{damping:NaN},{edgeStiffness:1.1},{edgeStiffness:-1}])
+    assert.throws(()=>sample(invalid),RangeError)
+})
 const xyz=(p,i)=>Array.from(p.slice(3*i,3*i+3))
 const level=[0,9.81,0]
 const patch=new Float32Array([-.04,1,-.04,.04,1,-.04,0,1,.04])
@@ -119,10 +188,99 @@ test('full-resolution layers resolve crossed faces without moving inner or pinne
   assert.deepEqual(locked,fold)
   const self=new GarmentLayer3D({positions:[...patch,...fold],indices:[0,1,2,3,4,5]})
   assert.equal(self.crossings(),1)
+  const posed=new Float32Array([...patch,...fold])
+  const original=posed.slice()
+  assert.equal(self.correct(posed,[],{selfContact:true}),0)
+  assert.equal(self.crossings(),0)
+  const repeat=original.slice()
+  assert.equal(self.correct(repeat,[],{selfContact:true}),0)
+  assert.deepEqual(repeat,posed)
+  const fixed=new GarmentLayer3D({positions:original,indices:[0,1,2,3,4,5],pins:[0,1,2,3,4,5]})
+  const lockedSelf=original.slice()
+  assert.equal(fixed.correct(lockedSelf,[],{selfContact:true}),1)
+  assert.deepEqual(lockedSelf,original)
+  fixed.dispose()
   for(const layer of [skin,shell,pinned,self]){
     layer.dispose()
     assert.throws(()=>layer.crossings(),/disposed/)
   }
+})
+
+test('mounted components translate as separate rigid groups across a garment',()=>{
+  const panel=new GarmentLayer3D({positions:[-1,-1,0,1,-1,0,0,1,0],indices:[0,1,2]})
+  const positions=Float32Array.of(-.2,0,-.002, -.1,0,.001, -.2,.1,.003,
+    .1,0,.005, .2,0,.003, .1,.1,.004)
+  const details=new GarmentLayer3D({positions,indices:[0,1,2,3,4,5],
+    welds:[[0,1],[0,2],[3,4],[3,5]]})
+  const initial=positions.slice()
+  assert.equal(details.crossings(panel),1)
+  assert.equal(details.correct(positions,[panel],{passes:24}),0)
+  assert.equal(details.crossings(panel),0)
+  assert(positions[2]>0)
+  for(let i=0;i<9;i++){
+    const shift=positions[i%3]-initial[i%3]
+    assert(Math.abs(positions[i]-initial[i]-shift)<1e-7)
+  }
+  assert.deepEqual(positions.slice(9),initial.slice(9))
+  details.dispose()
+  panel.dispose()
+})
+
+test('transitive welded copies stay fixed when only the last duplicate is pinned',()=>{
+  const positions=Float32Array.from([...fold,...fold,...fold])
+  const welds=[[0,3],[3,6],[1,4],[4,7],[2,5],[5,8]]
+  const indices=[0,1,2],skin=new GarmentLayer3D({positions:patch,indices})
+  const locked=new GarmentLayer3D({positions,indices,welds,pins:[6,7,8]})
+  const free=new GarmentLayer3D({positions,indices,welds})
+  const out=positions.slice()
+  assert.equal(locked.correct(out,[skin],{selfContact:true}),1)
+  assert.deepEqual(out,positions)
+  assert.equal(free.correct(out,[skin],{selfContact:true}),0)
+  assert.notDeepEqual(out,positions)
+  assert.deepEqual(out.slice(0,9),out.slice(9,18))
+  assert.deepEqual(out.slice(0,9),out.slice(18))
+  for(const layer of [skin,locked,free])layer.dispose()
+})
+
+test('local fold smoothing preserves pins, reports residuals and leaves default solves unchanged',()=>{
+  // A connected four-triangle fan pokes through a pinned sheet.
+  const input=Float32Array.from([
+    -.03,-.03,0, .03,-.03,0, 0,.03,0,
+    -.01,-.01,.005, .01,-.01,.005, .01,.01,.005, -.01,.01,.005, 0,0,-.014
+  ])
+  const indices=[0,1,2,3,4,7,4,5,7,5,6,7,6,3,7]
+  const layer=new GarmentLayer3D({positions:input,indices,pins:[0,1,2,3,4,5,6]})
+  const run=foldRelaxation=>{
+    const p=input.slice()
+    const left=layer.correct(p,[],{selfContact:true,passes:1,foldRelaxation})
+    assert.equal(layer.crossings(),left)
+    assert.deepEqual(p.slice(0,21),input.slice(0,21))
+    return {p,left}
+  }
+  const normal=run()
+  assert.ok(normal.left>0)
+  const local=run('local')
+  assert.equal(local.left,0)
+  assert.ok(local.p[23]>0)
+  assert.deepEqual(run('progressive'),normal)
+  assert.deepEqual(run('local'),local)
+  assert.throws(()=>run('unknown'),/fold relaxation/)
+  assert.equal(layer.crossings(),0)
+  assert.deepEqual(run(),normal)
+  layer.dispose()
+})
+
+test('intentional self overlap excludes only the authored face pair',()=>{
+  const positions=new Float32Array([...patch,...fold,...fold])
+  const data={positions,indices:[0,1,2,3,4,5,6,7,8]}
+  assert.throws(()=>new GarmentLayer3D({...data,excludeSelfPairs:[[0,3]]}),/exclusion/)
+  const layer=new GarmentLayer3D({...data,excludeSelfPairs:[[1,0]],pins:[0,1,2,3,4,5]})
+  assert.equal(layer.crossings(),1)
+  const out=positions.slice()
+  assert.equal(layer.correct(out,[],{selfContact:true}),0)
+  assert.deepEqual(out.slice(0,18),positions.slice(0,18))
+  assert.equal(layer.crossings(),0)
+  layer.dispose()
 })
 
 test('different hair lengths stay behind a rotating, braking and striking shoulder',()=>{

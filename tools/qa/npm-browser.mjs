@@ -1,3 +1,4 @@
+import {bindPose3D} from '@morvillestudios/maverick/pose'
 import {validatePhysics,openPhysics} from '@morvillestudios/maverick/physics'
 import rigText from './rig.physics.json?raw'
 import binding from './rig.binding.json'
@@ -5,14 +6,19 @@ import manifest from './rig.manifest.json'
 import {createHeadset} from '@morvillestudios/maverick/xr'
 import {FrameProfiler3D,roomDisplay,performanceTrack,ParticleEmitter3D,WaterSurface3D,Breakable3D} from '@morvillestudios/maverick/production'
 import {Group} from 'three'
+import {checkSkin} from './skin.browser.mjs'
 import {checkQuadFacade} from './quad-check.mjs'
 import {WebGL2Renderer,Game, worldToIso, GameLog, GameLogLevels, LoadingSession, Easing} from '@morvillestudios/maverick'
-import {mountViewport, prepareGLB, prepareFrame} from '@morvillestudios/maverick/render3d'
+import {mountViewport, prepareGLB, prepareFrame, prepareFrameAsync} from '@morvillestudios/maverick/render3d'
 import {createCameraBank, frameSeconds, passes, scopes} from '@morvillestudios/maverick/cinematic'
 
 function check(ok, message) {
   if (!ok) throw Error(message)
 }
+
+const crane=bindPose3D({duration:1,tracks:{beam:[{time:0},{time:1,pos:[0,2,0]}]}},
+  {joints:{beam:{target:'arm'}}})
+check(crane.sampleInto(.5).translations[1]===1,'Independent pose sampler')
 
 // Generate an embedded animated skin. No network, external model or host assets.
 function actorURL() {
@@ -113,6 +119,7 @@ async function probe() {
   new GameLog('Avatarium',GameLogLevels.warn)
   const view=mountViewport(document.querySelector('main'),{studio:true})
   view.resize(128,128,1)
+  await checkSkin(view)
   const camera={kind:'perspective',position:[0,0,4],target:[0,0,0],fov:0.7}
   const frame={camera,sun:{position:[3,6,3],intensity:3},nodes:[]}
   const meter=new FrameProfiler3D(view,2)
@@ -158,6 +165,11 @@ async function probe() {
   loading.dispose()
   const box={...frame,nodes:[{id:'subject',shape:'box',color:0xff0000}]}
   const shots=panels.map(({focusOn,...panel})=>panel)
+  bank.render(box,shots)
+  const evaluations=bank.evaluations
+  const superseded=prepareFrameAsync(view,frame).then(()=>false,error=>error.name==='AbortError')
+  bank.render(box,shots)
+  check(await superseded && bank.evaluations===evaluations+1,'Stale camera frame during preparation')
   const image=bank.capture(box,shots)
   check(scopes(image).histogram.reduce((a,b)=>a+b)===128*128,'Histogram')
   for(const x of [32,96]){

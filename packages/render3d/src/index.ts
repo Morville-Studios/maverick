@@ -1,4 +1,5 @@
-import { ScreenPasses, surfaces, worlds } from './passes.js'
+import { preparePrograms } from './shader-ready.js'
+import { frameStats, ScreenPasses, surfaces, worlds } from './passes.js'
 import { LivePreview } from './live.js'
 import { Cast } from './actors.js'
 import {
@@ -7,6 +8,7 @@ import {
 } from 'three'
 import { validateFrame, type ScreenPass, type Frame3D, type Node3D, type Sample, type AssetInfo, type Vec3 } from './scene.js'
 export * from './scene.js'
+export {screenTextRuns,snapshotScreenImage} from './screen-content.js'
 export {layoutScreenText, type ScreenTextStyle} from './screen-text.js'
 export {createNative2D} from './native2d.js'
 export * from './character.js'
@@ -59,8 +61,14 @@ export interface MountedViewport3D extends SamplingViewport3D {
 
 const mountedHosts = new WeakSet<HTMLElement>()
 
+export interface ActorRenderOptions3D {
+  studio?: boolean
+  /** Share opaque GLB materials between actors. May change ordering at equal depth. */
+  shareActorMaterials?: boolean
+}
+
 /** Append one engine-owned surface. The host drives subsequent resize and sampling. */
-export function mountViewport(host: HTMLElement, options: { studio?: boolean } = {}): MountedViewport3D {
+export function mountViewport(host: HTMLElement, options: ActorRenderOptions3D = {}): MountedViewport3D {
   if (mountedHosts.has(host)) throw new ViewportError('surface-busy')
   const canvas = host.ownerDocument.createElement('canvas')
   canvas.style.display = 'block'
@@ -100,7 +108,7 @@ export function mountViewport(host: HTMLElement, options: { studio?: boolean } =
 }
 
 /** One host-owned canvas. No clock, resize observer, Game, or UI dependencies. */
-export function createViewport(canvas: HTMLCanvasElement, { studio = false, retain2D = false }: { studio?: boolean, retain2D?: boolean } = {}): SamplingViewport3D {
+export function createViewport(canvas: HTMLCanvasElement, { studio = false, retain2D = false, shareActorMaterials = false }: ActorRenderOptions3D & { retain2D?: boolean } = {}): SamplingViewport3D {
   if (active.has(canvas)) throw new ViewportError('surface-busy')
   let renderer: WebGLRenderer
   try {
@@ -115,7 +123,7 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false, reta
   renderer.shadowMap.type = PCFSoftShadowMap
   const scene = new Scene()
   const passes = new ScreenPasses(renderer)
-  const cast = new Cast(scene,studio)
+  const cast = new Cast(scene,studio,shareActorMaterials)
   const previews: LivePreview[] = []
   const background = new Color()
   scene.background = retain2D ? null : background
@@ -162,7 +170,9 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false, reta
     entry.object.removeFromParent()
     if (entry.object instanceof Mesh) entry.object.material.dispose()
   }
+  let revision=0
   function releaseScene() {
+    revision++
     surfaces.get(viewport)?.releaseBank?.(disposed)
     passes.dispose()
     for (const preview of previews) preview.dispose()
@@ -190,6 +200,7 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false, reta
       if (old) remove(old)
       const object = n.shape === 'group' ? new Group() :
         new Mesh(n.shape === 'box' ? (box ??= new BoxGeometry()) : (sphere ??= new SphereGeometry(.5,32,24)), new MeshStandardMaterial())
+      object.userData.frameNodeId = n.id
       objects.set(n.id, { shape: n.shape, object })
     }
     // Detach changed links first so reversing a hierarchy cannot form a temporary cycle.
@@ -218,15 +229,10 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false, reta
       }
     }
   }
-  function stats(drawn: boolean): Stats {
-    const { render, memory } = renderer.info
-    return { status: status(), draws: drawn ? render.calls : 0, triangles: drawn ? render.triangles : 0,
-      textures: memory.textures, geometries: memory.geometries }
-  }
-  function render(frame: Frame3D, {capture = false, clear = true} = {}) {
-    ensureLive()
-    if (status() !== 'ready') return stats(false)
+  function setup(frame: Frame3D) {
     validateFrame(frame, renderer.capabilities.maxTextureSize)
+    // Preparation can replace the scene before a draw, even if later aborted.
+    surfaces.get(viewport)?.releaseBank?.(false)
     cast.sync(frame.actors ?? [])
     const groups = frame.liveGroups ?? (frame.live ? [frame.live] : [])
     while (previews.length > groups.length) previews.pop()!.dispose()
@@ -261,13 +267,23 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false, reta
     camera.position.set(...c.position)
     camera.lookAt(...c.target)
     camera.updateProjectionMatrix()
+    return camera
+  }
+  type Lens=PerspectiveCamera|OrthographicCamera
+  function render(frame: Frame3D, {capture = false, clear = true} = {}) {
+    ensureLive()
+    if (status() !== 'ready') return frameStats(renderer,status(),false)
+    revision++
+    return submit(frame,setup(frame),capture,clear)
+  }
+  function submit(frame:Frame3D,camera:Lens,capture:boolean,clear:boolean){
     try {
       if (retain2D) renderer.autoClear = clear
       passes.render(scene,camera,frame,id => objects.get(id)!.object as Mesh,capture)
     } finally {
       for (const preview of previews) preview.releaseRetired()
     }
-    return stats(true)
+    return frameStats(renderer,status(),true)
   }
   const viewport: SamplingViewport3D = {
     async loadGLB(id, bytes, signal) {
@@ -275,7 +291,7 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false, reta
       if (lost) throw new Error('Wait for WebGL restoration before loading')
       return cast.load(id, bytes, signal)
     },
-    unloadGLB(id) { ensureLive(); cast.unload(id); surfaces.get(viewport)?.releaseBank?.(false) },
+    unloadGLB(id) { ensureLive(); cast.unload(id); revision++; surfaces.get(viewport)?.releaseBank?.(false) },
     joints(id) { ensureLive(); return cast.current(id).joints() },
     readPose(id,mesh,into) { ensureLive(); return cast.current(id).readPose(mesh,into) },
     readGeometry(id,mesh,into) { ensureLive(); return cast.current(id).readGeometry(mesh,into) },
@@ -287,6 +303,7 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false, reta
       if (x > renderer.capabilities.maxTextureSize || y > renderer.capabilities.maxTextureSize)
         throw new RangeError('Size exceeds texture limit')
       if (width === x && height === y) return
+      revision++
       width = x
       height = y
       if (!lost && x && y) renderer.setSize(x, y, false)
@@ -305,7 +322,7 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false, reta
     sample(seconds, sceneAt) {
       ensureLive()
       if (!Number.isFinite(seconds)) throw new RangeError('Invalid time')
-      return status() === 'ready' ? render(sceneAt(seconds)) : stats(false)
+      return status() === 'ready' ? render(sceneAt(seconds)) : frameStats(renderer,status(),false)
     },
     dispose() {
       if (disposed) return
@@ -314,6 +331,7 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false, reta
       canvas.removeEventListener('webglcontextrestored', onRestore)
       releaseScene()
       for(const lease of worlds.get(viewport)?.leases ?? [])lease.dispose()
+      initializers.delete(viewport)
       worlds.delete(viewport)
       scene.clear()
       surfaces.delete(viewport)
@@ -321,6 +339,22 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false, reta
       active.delete(canvas)
     }
   }
+  initializers.set(viewport,async (frame,signal)=>{
+    const token=++revision
+    const camera=setup(frame)
+    function check(){
+      signal?.throwIfAborted()
+      if(token!==revision||status()!=='ready')throw new DOMException('Viewport preparation superseded','AbortError')
+    }
+    try {
+      await preparePrograms(renderer,scene,camera,check)
+      check()
+    } catch(error) {
+      if(token===revision)for(const preview of previews)preview.releaseRetired()
+      throw error
+    }
+    return submit(frame,camera,false,true)
+  })
   worlds.set(viewport,{scene,leases:new Set()})
   surfaces.set(viewport,renderer)
   return viewport
@@ -377,3 +411,18 @@ export function prepareFrame(view: Viewport3D, initial: Frame3D | ScreenPass) {
 }
 
 export * from './contact-timeline.js'
+
+type Prepare=(frame:Frame3D,signal?:AbortSignal)=>Promise<Stats>
+const initializers=new WeakMap<Viewport3D,Prepare>()
+
+/** Submit an initial viewport frame after preparing its world materials.
+ * Keep frame data stable until settlement. A newer render supersedes this one.
+ * Without parallel shader compilation, the driver can block during linking.
+ */
+export async function prepareFrameAsync(view:Viewport3D,frame:Frame3D,
+  {signal}:{signal?:AbortSignal}={}):Promise<Stats>{
+  signal?.throwIfAborted()
+  const start=initializers.get(view)
+  if(!start||view.status!=='ready')throw Error('Viewport unavailable during preparation: '+view.status)
+  return start(frame,signal)
+}

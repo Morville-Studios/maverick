@@ -10,10 +10,20 @@ Check what Maverick already provides **before proposing a design, writing code o
 4. If the API seems insufficient, check configuration, version and supported extensions. Reproduce the missing behavior with the public API. When authorized, implement reusable support in Maverick, export it, test the packed package and use it in the host. Otherwise record the gap and continue independent work. Do not hide it behind a second implementation.
 5. Review the diff for duplicated behavior. Exercise the actual engine path in a test. Check that the result still works using the installed package alone.
 
+## Runtime choices from 0.14.0
+
+For actors sharing a GLB, profile `createViewport(canvas, { shareActorMaterials: true })` from `/render3d` against the default. Keep it off when equal-depth surface order matters. Compare identical frames and independent tints.
+
+Use `/pose` for immutable `bindPose3D` sampling with reusable typed arrays. The same binding remains available from `/production`.
+
+Use /production for ThrowableSphere3D (metres and seconds) and createRoomSimulation(room, undefined, {actorCollisions:true}) for stacked terrain with independent spawns. Keep scoring in the game. Avatarium supplies fitted assets.
+
+Use /xr for createHeadset, attachXRInput and pickScene3D. Use the same visible surface for hover and activation. Bind grip to grab and release, select to activation and cancel to interrupted tracking. A simulator cannot confirm device support.
+
 ## Runtime choices from 0.13.0
 
 - Read the installed declarations before choosing a path. Use `/tween`, `/color`, `/cast` and `/crowd` for independent tasks. Load the renderer only when needed.
-- Use `/production` for shared casts, poses, particles, clothing and impacts. Bind the actual asset first. Choose one writer per motion channel. Use `impact` for a selected hit and keep legacy launches on `fall`. Check profile availability through `/physics`. Drive contacts at fixed ticks and keep preview seeks free of game effects.
+- Use `/production` for shared casts, poses, particles, playback of exported wardrobe assets and impacts. Bind the actual asset first. Choose one writer per motion channel. Use `impact` for a selected hit and keep legacy launches on `fall`. Check profile availability through `/physics`. Drive contacts at fixed ticks and keep preview seeks free of game effects.
 - Use `cameraTrack3D`, `timedTravel3D` and `mediaClock` from `/cinematic` for shot motion and playback timing. Preserve existing grades. Convert a normalized warmth control with `temperatureFromWarmth`. Pass sharp overlays to `bank.expose` as `finalScreen`. Keep creative direction, the edit and final encoding in Cinemo.
 - [Character examples](https://github.com/Morville-Studios/maverick/blob/master/packages/render3d/INTERCHANGE.md) · [Physics examples](https://github.com/Morville-Studios/maverick/blob/master/docs/MAV-145-PHYSICS.md) · [Camera examples](https://github.com/Morville-Studios/maverick/blob/master/docs/CAMERA-PLAYBACK.md) · [Import costs](https://github.com/Morville-Studios/maverick/blob/master/docs/LEAN-IMPORTS.md)
 
@@ -23,9 +33,17 @@ Always use the exact product name **Cinemo** for the filmmaking application. The
 
 | Owner | Responsibilities |
 | --- | --- |
-| Maverick | Game engine and game scenes. Loads and validates exported assets, interprets rigs and clips, blends poses, renders frames and runs collision detection, physics, cameras, input and audio. |
-| Avatarium | Creates, edits, tests and exports models, clothing, rigs and animations. Owns finger poses, facial expressions, skinning weights, clip authoring and testing each motion on its model. |
+| Maverick | Generic runtime physics and collision queries, rig and animation playback, material rendering, scene performance, cameras, input and audio. Loads and validates exported assets. |
+| Avatarium | Model, rig and animation creation, testing, baking and export. Owns finger poses, expressions, skinning weights, garment construction, fitting, garment-specific collision correction and cloth behavior. |
 | Cinemo | Directs cutscenes and films. Chooses assets, cues, shots, edits, sound and timing. Produces sample videos and final media including AVI and MP4. |
+
+Before adding physics for a clothing request, show a use outside clothing using ordinary bodies, meshes or constraints. Bring a failing surface query or clip playback case to Maverick. Route wrong drape, seams, garment layering, fit or baked motion to Avatarium. Preserve existing GarmentLayer3D and GarmentCage3D calls for compatibility. Pause specialized solver development in Maverick. Keep wardrobe editors in Avatarium and film production tools in Cinemo.
+
+Avatarium defines the garment outline, fit, skin weights, material roles and motion. It tests the garment on its model, corrects clipping and bakes animation where needed. Export versioned assets with stable rig, clip and material identifiers. Use the published @morvillestudios/maverick package for preview and playback in both Avatarium and Cinemo. Maverick renders the supplied geometry, materials and animation and owns generic physics and scene performance. Cinemo chooses shots, timing and edits and produces the film.
+
+Check the installed API and existing integrations before implementing anything. Keep one writer per motion channel. Disable live updates on a baked channel. Preserve working imports and assets. Never copy engine source, add a parallel renderer or require a sibling checkout.
+
+If the sleeve clips in the source motion, Avatarium fixes the fit or bake. If a validated export plays differently or renders slowly, send Maverick the smallest authorized fixture, asset and package versions, clip time, expected and actual frames, camera, resolution and device timings. If the cue is late in a shot, Cinemo checks the timeline. Compare the same asset and settings before retiring a workaround. Record the owning project, public API, evidence and rollback path in the handoff.
 
 If a hand pose is wrong in a source clip, fix and test it in Avatarium. If the exported clip plays incorrectly across consumers, fix playback in Maverick. If the right gesture happens in the wrong shot, change the cue in Cinemo. Games choose when actions occur. Maverick can test playback against fixtures and capture frames without becoming a character editor or movie production tool.
 

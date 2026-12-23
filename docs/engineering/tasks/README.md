@@ -8,6 +8,10 @@ The historical Circus delegation order and worker boundaries are in [the 2026-11
 
 ## Current records
 
+- [MAV-147 – 0.15.0, rendering optimization and hardware scalability, high priority, planning only](MAV-147.md)
+
+- [MAV-146 – 0.14.0, Avatarium and Cinemo first, in progress](MAV-146.md)
+
 - [MAV-137 – 0.12.0 local roadmap work](MAV-137.md)
 - [MAV-136 – Release review and cleanup](MAV-136.md)
 - [MAV-135 – Using Maverick](MAV-135.md)

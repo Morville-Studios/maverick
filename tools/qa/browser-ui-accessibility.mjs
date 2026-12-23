@@ -2,28 +2,26 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
+import { browserSession } from './browser-session.mjs';
+import { editorBrowser } from './editor-browser.mjs';
 
 const repo = process.cwd();
+const project = path.resolve(repo, process.env.MAVERICK_QA_PROJECT || '.artifacts/mav098-title');
 const management = process.argv.includes('--management');
-const builtGame = management ? path.join(repo, 'examples/management/dist') : process.argv.includes('--game') ? path.join(repo, '.artifacts/mav098-title/dist') : null;
+const builtGame = management ? path.join(repo, 'examples/management/dist') : process.argv.includes('--game') ? path.join(project, 'dist') : null;
+const wizard = process.argv.includes('--wizard');
 const codeStudio = process.argv.includes('--code');
 const server = http.createServer((req, res) => {
   if (builtGame) { const relative = req.url === '/' ? 'index.html' : req.url.slice(1); const target = path.resolve(builtGame, relative); if (!target.startsWith(builtGame + path.sep) || !fs.existsSync(target)) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'content-type': target.endsWith('.js') ? 'text/javascript' : 'text/html' }); res.end(fs.readFileSync(target)); }
-  else if (codeStudio) { const root = path.join(repo, 'tools/editor'); const target = path.resolve(root, req.url === '/' ? 'code-studio.html' : req.url.slice(1)); if (!target.startsWith(root + path.sep) || !fs.existsSync(target)) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'content-type': /\.m?js$/.test(target) ? 'text/javascript' : target.endsWith('.css') ? 'text/css' : 'text/html' }); res.end(fs.readFileSync(target)); }
+  else if (codeStudio || wizard) { const root = path.join(repo, 'tools/editor'); const target = path.resolve(root, req.url === '/' ? (wizard ? 'new-project.html' : 'code-studio.html') : req.url.slice(1)); if (!target.startsWith(root + path.sep) || !fs.existsSync(target)) { res.writeHead(404); res.end(); return; } res.writeHead(200, { 'content-type': /\.m?js$/.test(target) ? 'text/javascript' : target.endsWith('.css') ? 'text/css' : 'text/html' }); res.end(fs.readFileSync(target)); }
   else if (req.url === '/engine.js') { res.writeHead(200, { 'content-type': 'text/javascript' }); res.end(fs.readFileSync(path.join(repo, 'dist/browser/index.js'))); }
   else { res.writeHead(200, { 'content-type': 'text/html' }); res.end('<!doctype html><title>Managed UI test</title><main id="host"></main>'); }
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
-const browserRoot = path.join(process.env.USERPROFILE, 'AppData/Local/ms-playwright');
-const version = fs.readdirSync(browserRoot).filter(name => name.startsWith('chromium_headless_shell-')).sort().at(-1);
-const binary = process.env.MAVERICK_CHROMIUM_PATH ?? path.join(browserRoot, version, 'chrome-headless-shell-win64/chrome-headless-shell.exe');
-const browser = spawn(binary, ['--headless=new', '--disable-background-networking', '--no-proxy-server', '--remote-debugging-port=9233', `--user-data-dir=${path.join(repo, '.artifacts', `accessible-ui-${process.pid}`)}`, 'about:blank'], { windowsHide: true, stdio: 'ignore' });
-let targets;
-for (let i = 0; i < 100; i++) { try { targets = await (await fetch('http://127.0.0.1:9233/json')).json(); break; } catch { await new Promise(resolve => setTimeout(resolve, 100)); } }
-if (!targets) throw new Error('Chromium did not start.');
-const socket = new WebSocket(targets.find(item => item.type === 'page').webSocketDebuggerUrl);
-await new Promise((resolve, reject) => { socket.onopen = resolve; socket.onerror = reject; });
+const {socket, close} = await browserSession(editorBrowser).catch(error => {
+  server.close();
+  throw error;
+});
 let serial = 0; const pending = new Map(), errors = [];
 socket.onmessage = event => { const message = JSON.parse(event.data); if (message.method === 'Runtime.exceptionThrown') errors.push(message.params.exceptionDetails.text); if (pending.has(message.id)) { pending.get(message.id)(message); pending.delete(message.id); } };
 function send(method, params = {}) { return new Promise(resolve => { const id = ++serial; pending.set(id, resolve); socket.send(JSON.stringify({ id, method, params })); }); }
@@ -32,19 +30,41 @@ try {
   console.log((await send('Browser.getVersion')).result.product);
   await send('Runtime.enable'); await send('Page.enable'); await send('Accessibility.enable');
   await send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/` });
-  await new Promise(resolve => setTimeout(resolve, 400));
-  if (management) {
+  if (builtGame) {
+    for (let i=0; i<150; i++) {
+      if (await evaluate("!!document.querySelector('#maverick-accessibility button') && !document.querySelector('[data-maverick-loading]')")) break;
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    assert.ok(await evaluate("!!document.querySelector('#maverick-accessibility button') && !document.querySelector('[data-maverick-loading]')"),
+      await evaluate("document.body.innerText.slice(0,300)") + errors.join('\n'));
+  } else await new Promise(resolve => setTimeout(resolve, 400));
+  if (wizard) {
+    const { checkWizard } = await import('./wizard-accessibility.mjs');
+    await checkWizard(send, evaluate);
+    assert.deepEqual(errors, []);
+  } else if (management) {
     const result = await evaluate(`(async () => {
       const host=document.querySelector('#maverick-accessibility'); const wait=ms=>new Promise(r=>setTimeout(r,ms));
       const button=text=>{ const found=[...host.querySelectorAll('button')].find(b=>b.textContent===text && !b.closest('[inert]')); if(!found) throw Error('Missing button '+text+' in '+host.textContent); found.click(); };
       button('Load game'); button('Slot 5'); await wait(80); const empty=host.textContent; button('Close');
       button('Start'); await wait(150);
-      const canvas=document.querySelector('canvas'), rect=canvas.getBoundingClientRect();
-      const blockedX=rect.left+320/640*rect.width, blockedY=rect.top+212/360*rect.height;
-      for(const kind of ['mousedown','mouseup','click']) canvas.dispatchEvent(new MouseEvent(kind,{bubbles:true,button:0,clientX:blockedX,clientY:blockedY}));
+      // Exercise a partially scrolled canvas regardless of the browser window size.
+      const canvas=document.querySelector('canvas');
+      document.body.style.paddingBottom='100vh';
+      window.scrollBy(0,canvas.getBoundingClientRect().top+74);
+      const rect=canvas.getBoundingClientRect();
+      if(Math.abs(rect.top+74)>1)throw Error('Could not position the scrolled canvas');
+      function clickTile(x,y){
+        const bounds=canvas.getBoundingClientRect();
+        const clientX=bounds.left+x/640*bounds.width,clientY=bounds.top+y/360*bounds.height;
+        for(const kind of ['mousedown','mouseup','click'])
+          canvas.dispatchEvent(new MouseEvent(kind,{bubbles:true,button:0,clientX,clientY}));
+      }
+      clickTile(320,212);
+      if(document.activeElement!==canvas||canvas.getBoundingClientRect().top!==rect.top)
+        throw Error('Pointer focus moved the scrolled canvas or failed to focus it');
       await wait(300); const blocked=host.textContent;
-      const x=rect.left+352/640*rect.width, y=rect.top+196/360*rect.height;
-      for(const kind of ['mousedown','mouseup','click']) canvas.dispatchEvent(new MouseEvent(kind,{bubbles:true,button:0,clientX:x,clientY:y}));
+      clickTile(352,196);
       await wait(450); canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true})); await wait(100); canvas.dispatchEvent(new KeyboardEvent('keyup',{key:'Enter',bubbles:true})); await wait(100);
       const farm=host.textContent;
       const touch=new Touch({identifier:7,target:canvas,clientX:rect.left+320/640*rect.width,clientY:rect.top+180/360*rect.height});
@@ -62,7 +82,7 @@ try {
       button('Settings'); const restoredDay=!host.querySelector('input[type=checkbox]').checked; button('Close');
       button('Load'); button('Slot 3'); await wait(150);
       const loaded=host.textContent; const saves=[1,2,3,4,5].map(i=>JSON.parse(localStorage.getItem('maverick-management:save:'+i)).data);
-      for(const kind of ['mousedown','mouseup','click']) canvas.dispatchEvent(new MouseEvent(kind,{bubbles:true,button:0,clientX:x,clientY:y}));
+      clickTile(352,196);
       await wait(400); button('Deliver'); await wait(100);
       const delivered=host.textContent;
       button('Save'); button('Slot 3'); await wait(100);
@@ -80,7 +100,7 @@ try {
       for(let i=0;i<100 && !host.textContent.includes('At store');i++) await wait(30);
       if (!host.querySelector('[role=status][data-maverick-node=objective]')?.textContent.includes('At store')) throw Error('Store arrival was not announced');
       button('Collect'); await wait(120);
-      if (!host.querySelector('[role=status][data-maverick-node=supplies]')?.textContent.includes('Supplies: 1')) throw Error('Collection was not announced');
+      if (!host.querySelector('[role=status][data-maverick-node=supplies]')?.textContent.includes('Supplies: 1')) throw Error('Collection was not announced. '+host.textContent+' after '+delivered);
       return {delivered,nested,unchanged,restored,invalid,empty,blocked,farm,touchPosition,inventory,market,loadedFarm,restoredDay,loaded,saves};
     })()`);
     assert.match(result.empty, /Slot 5 is empty/); assert.match(result.blocked, /Farm.*\(2,2\)/); assert.match(result.farm, /Farm.*Supplies: 1.*\(3,2\)/); assert.match(result.touchPosition, /Farm.*\(2,2\)/); assert.match(result.inventory, /Supplies: 1/);
@@ -99,13 +119,16 @@ try {
     const tree = await send('Accessibility.getFullAXTree');
     assert.ok(tree.result.nodes.some(node => node.name?.value === 'Start game'));
     await evaluate(`document.querySelector('#maverick-accessibility button').click()`);
-    await new Promise(resolve => setTimeout(resolve, 300));
+    for (let i=0; i<100; i++) {
+      if (!await evaluate("document.querySelector('#maverick-accessibility').textContent.includes('Start game')")) break;
+      await new Promise(resolve => setTimeout(resolve, 100));
+    }
     const remaining = await evaluate(`document.querySelector('#maverick-accessibility').textContent`);
     assert.ok(!remaining.includes('Start game'));
     assert.deepEqual(errors, []);
     console.log('Generated visual game exposed its managed title and transitioned through an accessible button.');
   } else if (codeStudio) {
-    const project = path.join(repo, '.artifacts/mav098-title'), files = [];
+    const files = [];
     function collect(dir, prefix) { for (const entry of fs.readdirSync(dir, { withFileTypes: true })) { const full = path.join(dir, entry.name), relative = `${prefix}/${entry.name}`; if (entry.isDirectory()) collect(full, relative); else files.push({path:relative,base64:fs.readFileSync(full).toString('base64')}); } }
     collect(path.join(project, 'src'), 'src');
     files.push({path:'maverick.project.json',base64:fs.readFileSync(path.join(project, 'maverick.project.json')).toString('base64')});
@@ -198,4 +221,4 @@ try {
   assert.deepEqual(errors, []);
   console.log('Chromium accessible UI controls, commands, resize, accessibility tree and disposal passed.');
   }
-} finally { socket.close(); browser.kill(); server.close(); }
+} finally { close(); server.close(); }

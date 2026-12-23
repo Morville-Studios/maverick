@@ -49,7 +49,16 @@ export type Panel={
   seed?:number;jitter?:readonly number[];transparent?:boolean
 }
 export type Pass='beauty'|'alpha'|'depth'|'normal'|'id'|'shadow'|'motion'
-export type Options={capture?:boolean;previous?:Map<string,unknown>;attachment?:{joint:string;actor:string;offset:number[];scale:number;children:number}}
+export type Options={
+  /** Queue material programs once on the first requested non-cel beauty pass. */
+  precompile?:boolean
+  capture?:boolean
+  previous?:Map<string,unknown>
+  /** Use this legacy single-group selector or attachments, never both. */
+  attachment?:{joint:string;actor:string;offset:number[];scale:number;children:number}
+  /** Immutable root node bindings with world offsets in metres. Replace the list to change a binding. */
+  attachments?:readonly {node:string;actor:string;joint:string;offset?:Point}[]
+}
 export type Pixels={width:number;height:number;rgba:Uint8Array|Uint8ClampedArray}
 export type ExposureSample={frame:Frame3D;views:readonly Panel[];options?:Options}
 export function createCameraBank(view:Viewport,renderer:unknown,beforeDraw?:(scene:unknown,camera:unknown)=>void|(()=>void)):{
@@ -58,7 +67,7 @@ export function createCameraBank(view:Viewport,renderer:unknown,beforeDraw?:(sce
  render(data:Frame3D,panels:readonly Panel[],options?:Options):ReturnType<Viewport['render']>
  reference(data:Frame3D,panels:readonly Panel[],options?:Options):Map<string,unknown>
  capture(data:Frame3D,panels:readonly Panel[],pass?:Pass,options?:Options):Pixels & {pass:Pass;labels?:Record<number,string>}
- expose(params:{frame:number;rate:import('./capture.js').FrameRate;start?:number;end?:number;count?:number;seed?:number;angle?:number;finalScreen?:import('../index.js').ScreenPass|readonly import('../index.js').ScreenPass[];signal?:AbortSignal;target?:Pixels},
+ expose(params:{frame:number;rate:import('./capture.js').FrameRate;start?:number;end?:number;count?:number;seed?:number;angle?:number;screenTiming?:'final'|'sample';finalScreen?:import('../index.js').ScreenPass|readonly import('../index.js').ScreenPass[];signal?:AbortSignal;target?:Pixels},
    sample:(time:number)=>ExposureSample|Promise<ExposureSample>):Promise<Pixels>
  dispose():void
 }

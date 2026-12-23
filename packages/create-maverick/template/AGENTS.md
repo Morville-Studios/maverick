@@ -1,6 +1,6 @@
 # Maverick project instructions
 
-Avatarium creates models and animations and tests each motion on its model. Maverick interprets those assets, renders scenes and runs game physics. Cinemo directs cutscenes and exports finished videos. Follow the ownership and review rules in the installed AI guide.
+Maverick owns generic runtime physics, animation playback, material rendering and scene performance. Avatarium creates models and animations, constructs and fits garments, corrects garment collisions, defines cloth behavior and bakes animations. Cinemo directs shots and produces films. Follow the ownership and review rules in the installed AI guide.
 
 ## First step for every task
 

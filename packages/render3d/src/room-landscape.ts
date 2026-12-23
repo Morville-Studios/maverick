@@ -1,3 +1,4 @@
+import {RoomTraffic} from './room-traffic.js'
 import {TerrainGrid3D, TerrainWalker3D, type TerrainCell3D, type TerrainWaypoint3D} from './terrain.js'
 import type {CharacterController3D, CharacterInput3D, CharacterObstacle3D} from './character.js'
 import type {Node3D,Vec3} from './scene.js'
@@ -62,7 +63,7 @@ export function landscapeNodes(room:Room3D):Node3D[]{
 }
 
 /** Grid travel is opt-in. Empty tiles are level ground and decorated boxes remain obstacles. */
-export function buildLandscape(room:Room3D,obstacles:CharacterObstacle3D[]){
+export function buildLandscape(room:Room3D,obstacles:CharacterObstacle3D[],collisions=false){
   const [a,b,c,d]=room.bounds
   const cells:TerrainCell3D[]=[],links:{from:string;to:string}[]=[]
   const stacks=new Map<string,TerrainCell3D[]>()
@@ -100,7 +101,12 @@ export function buildLandscape(room:Room3D,obstacles:CharacterObstacle3D[]){
     if(!grid.findPath(id,id).length)throw Error('Blocked start or goal '+id)
     return grid.point(id)
   }
+  const traffic=collisions&&room.actors.length>1?new RoomTraffic(grid):undefined
   return (actor:RoomActor3D,body:CharacterController3D)=>{
+    if(actor.control==='static'){
+      traffic?.register(actor.id,body.state)
+      return
+    }
     let cell=at(actor.position),goal=cell,walker:TerrainWalker3D|undefined,index=0
     const state=body.state
     state.x=cell.x;state.z=cell.z;state.y=cell.y;state.grounded=true
@@ -113,20 +119,26 @@ export function buildLandscape(room:Room3D,obstacles:CharacterObstacle3D[]){
         routes.push(path)
       }
     }
+    const travel=traffic?.register(actor.id,cell)
+    const advanceRoute=()=>{index=index+1===routes.length?1:index+1}
     return (input:CharacterInput3D)=>{
       state.moving=state.running=false
       if(!walker){
         if(routes.length){
           const path=routes[index]
           goal=path[path.length-1]
-          walker=new TerrainWalker3D(grid,path,body.walkSpeed)
-          index=index+1===routes.length?1:index+1
+          if(travel){
+            const next=travel.next(cell,path)
+            if(!next)return
+            if(next===cell){advanceRoute();return}
+            walker=new TerrainWalker3D(grid,[cell,next],body.walkSpeed)
+          }else walker=new TerrainWalker3D(grid,path,body.walkSpeed)
         }else{
           const x=input.x??0,z=input.z??0
           if(!Number.isFinite(x)||!Number.isFinite(z))throw Error('Invalid movement')
           const dx=Math.abs(x)>=Math.abs(z)?Math.sign(x):0,dz=dx?0:Math.sign(z)
           const next=grid.neighbours(cell.id).find(p=>p.x===cell.x+dx&&p.z===cell.z+dz)
-          if(!next)return
+          if(!next||travel&&!travel.reserve(cell,next))return
           goal=next
           walker=new TerrainWalker3D(grid,[cell,next],input.run?body.runSpeed:body.walkSpeed)
         }
@@ -139,7 +151,11 @@ export function buildLandscape(room:Room3D,obstacles:CharacterObstacle3D[]){
         state.distance+=distance
       }
       state.x=x;state.y=y;state.z=z
-      if(status==='arrived'){cell=goal;walker=undefined}
+      if(status==='arrived'){
+        cell=travel?.arrive()??goal
+        if(routes.length&&goal===cell)advanceRoute()
+        walker=undefined
+      }
     }
   }
 }

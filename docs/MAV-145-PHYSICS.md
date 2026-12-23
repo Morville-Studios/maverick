@@ -1,5 +1,7 @@
 # Impacts, hair and clothing
 
+**Current ownership.** [Garment ownership and compatibility](adr/0054-garment-ownership.md) supersedes earlier garment assignments. Avatarium owns garment construction, fitting, garment-specific collision correction, cloth behavior and animation baking. Existing APIs remain available. Specialized solver work in Maverick is paused. Prioritize generic runtime physics, animation playback, material rendering and scene performance. Cinemo owns direction and film production.
+
 Use `@morvillestudios/maverick/production` from the single Maverick package.
 Avatarium supplies fitted assets, animation, rig IDs, joints, pins, collision
 probes and response settings. Maverick evaluates physics in metres at a fixed

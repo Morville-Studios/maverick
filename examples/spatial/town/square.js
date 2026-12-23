@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {pads,home} from './model.js'
+import {pads,home,basket,rimRadius,maxPeople} from './model.js'
 
 export function square() {
   const root=new T.Group(), targets=[]
@@ -66,15 +66,22 @@ export function square() {
   column(home[0],.46,home[2],.52,.92,.52,teal)
   column(home[0],.915,home[2],.7,.07,.7,cream)
   pads.forEach(([x,z],i)=>{
-    ring(x,z,.75,.15,0x016cb2)
-    ring(x,z,.6,.07,0x00eaff)
+    const rim=ring(x,z,.75,.15,0x016cb2)
+    const inner=ring(x,z,.6,.07,0x00eaff)
+    rim.userData.action=inner.userData.action='pad'+i
     const hit=column(x,.005,z,1.52,.01,1.52,0x98e6f3)
+    hit.material=hit.material.clone()
     hit.userData.action='pad'+i;targets.push(hit)
   })
-  const people=Array.from({length:3},(_,i)=>{
-    const hit=block(root,0,.91,0,.66,1.85,.65,0x123456)
-    hit.material.visible=false
-    hit.userData.action=i;targets.push(hit)
+  const [bx,by,bz]=basket
+  block(root,bx,1,bz-.63,.14,2,.14,teal)
+  block(root,bx,by+.34,bz-.5,1.64,1.1,.09,cream)
+  block(root,bx,by+.34,bz-.45,.75,.56,.02,roof)
+  block(root,bx,by+.34,bz-.43,.67,.48,.02,cream)
+  const rim=item(root,new T.TorusGeometry(rimRadius,.032,10,48),bx,by,bz,1,1,1,0xff5111)
+  rim.rotation.x=Math.PI/2
+  const people=Array.from({length:maxPeople},(_,i)=>{
+    const hit=new T.Object3D()
     const shadow=column(0,.025,0,.86,.008,.46,0xb59e88)
     return {hit,shadow}
   })

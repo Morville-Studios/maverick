@@ -12,7 +12,7 @@ export function encodeGLB(doc,bin){
 }
 
 // A rigid triangle or a two-bone creature with the same point at its local pivot.
-export function testGLB(length=0, width){
+export function testGLB(length=0, width, material){
   const rig=length>0
   const bin=new Uint8Array(rig?(width?136:104):36)
   new Float32Array(bin.buffer,0,9).set([0,0,0, 1,0,0, 0,1,0])
@@ -21,6 +21,10 @@ export function testGLB(length=0, width){
     meshes:[{name:'shell',primitives:[{attributes:{POSITION:0}}]}],
     buffers:[{byteLength:bin.length}],bufferViews:[{buffer:0,byteLength:36}],
     accessors:[{componentType:5126,type:'VEC3',count:3,bufferView:0,min:[0,0,0],max:[1,1,0]}]
+  }
+  if(material){
+    doc.materials=[material]
+    doc.meshes[0].primitives[0].material=0
   }
   if(rig){
     doc.scenes[0].nodes.push(1)

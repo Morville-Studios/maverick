@@ -8,3 +8,16 @@ Add accepted cross cutting decisions here as `NNNN-short-title.md`. Each record 
 
 - [0043 – Product boundaries and maintenance](0043-product-ownership.md)
 - [0044 – Shared playback and rendering](0044-shared-playback.md)
+
+- [0045 – Additive runtime controls](0045-runtime-014.md)
+- [0046 – Cinematic attachments](0046-cinematic-attachments.md)
+- [0047 – Pose entry](0047-pose-entry.md)
+- [0048 – Screen delivery](0048-screen-delivery.md)
+- [0049 – XR interaction](0049-xr-interaction.md)
+- [0050 – Repeated impact](0050-repeat-impulse.md)
+
+- [0051 Stacked room traffic](0051-room-traffic.md)
+- [0052 Awaiting a first viewport draw](0052-viewport-readiness.md)
+- [0053 Local fold relaxation](0053-fold-relaxation.md)
+- [0054 Garment ownership and compatibility](0054-garment-ownership.md)
+- [0055 Reusing actor materials](0055-actor-materials.md)

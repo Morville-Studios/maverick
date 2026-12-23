@@ -10,7 +10,7 @@
     "install:candidates": "cd ../.. && node examples/spatial/install-candidates.mjs",
     "build:town": "cd ../.. && node examples/spatial/build.mjs",
     "preview:town": "cd ../.. && node examples/spatial/preview.mjs",
-    "test:town": "cd ../.. && node --test examples/spatial/town/model.test.js examples/spatial/town/xr.test.js && node examples/spatial/browser.mjs --stereo",
+    "test:town": "cd ../.. && node --test examples/spatial/town/model.test.js examples/spatial/town/xr.test.js examples/spatial/town/picking.test.js && node examples/spatial/build.mjs town && node examples/spatial/browser.mjs --stereo",
     "test:cinematic-core": "npm test --prefix ../../packages/render3d",
     "build:cinema": "cd ../.. && node examples/spatial/build.mjs cinema",
     "test:cinema": "cd ../.. && node examples/spatial/browser.mjs --cinema",

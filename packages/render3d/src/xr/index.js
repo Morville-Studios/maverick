@@ -1,6 +1,11 @@
+import {FXAAShader} from 'three/addons/shaders/FXAAShader.js'
+import {createCelPass} from '../cinematic/views.js'
+import {createOptics} from '../cinematic/optics.js'
+import {ShaderMaterial,UniformsUtils,Vector3} from 'three'
 import {surfaces} from '../passes.js'
 import {WebGLRenderTarget,PerspectiveCamera,Quaternion,OrthographicCamera,Mesh,MeshBasicMaterial,PlaneGeometry,Scene} from 'three'
 import {WebXRController} from 'three/src/renderers/webxr/WebXRController.js'
+export {pickScene3D} from './pick.js'
 export {attachXRInput} from './input.js'
 
 // Use the core WebXR layer even when the browser advertises projection layers.
@@ -12,29 +17,45 @@ export function createHeadset(viewport,rig,beforeDraw){
   let disposed=false
   const gl=renderer.getContext()
   const eye=new PerspectiveCamera()
+  eye.near=.04;eye.far=80
   rig.add(eye)
   const slots=[new WebXRController(),new WebXRController()]
-  const sources=new Map(), head={quaternion:new Quaternion()}
-  let target,layer,views,events,pass
+  const sources=new Map(), head={quaternion:new Quaternion(),height:1.55,x:0,z:0}
+  let target,layer,views,events,pass,cel,optics
+  let look='realistic',quality
+  function paint(scene,render,w,h){
+    if(look==='cel')return (cel??=createCelPass()).draw(scene,eye,render)
+    if(look==='anime')return (optics??=createOptics(renderer)).apply(scene,eye,{look,lights:[]},w,h,()=>render(eye),render)
+    return render(eye)
+  }
   // Keep the browser's XR layer at its default size. Scale only the scene
   // and present each eye into its full, browser-supplied viewport.
   function scaledPass(scale){
-    const samples=scale>=1?Math.min(renderer.capabilities.maxSamples,scale>1?2:4):0
+    // Avoid a large multisampled color/depth allocation on mobile GPUs.
+    // Full and Sharp antialias in the existing eye presentation pass.
+    const aa=scale>=1
     const buffer=new WebGLRenderTarget(1,1,{
-      samples,resolveDepthBuffer:false,colorSpace:renderer.outputColorSpace
+      samples:0,resolveDepthBuffer:false,colorSpace:renderer.outputColorSpace
     })
     const camera=new OrthographicCamera(-1,1,1,-1,0,1)
     const scene=new Scene()
-    const quad=new Mesh(new PlaneGeometry(2,2),new MeshBasicMaterial({
+    const uniforms=UniformsUtils.clone(FXAAShader.uniforms)
+    uniforms.tDiffuse.value=buffer.texture
+    const quad=new Mesh(new PlaneGeometry(2,2),aa?new ShaderMaterial({
+      uniforms,vertexShader:FXAAShader.vertexShader,
+      fragmentShader:FXAAShader.fragmentShader.replace(/}\s*$/, '\n#include <colorspace_fragment>\n}'),
+      depthTest:false,depthWrite:false,toneMapped:false
+    }):new MeshBasicMaterial({
       map:buffer.texture,depthTest:false,depthWrite:false,toneMapped:false
     }))
     quad.frustumCulled=false
     scene.add(quad)
     return {
-      draw(render,v){
+      draw(world,render,v){
         buffer.setSize(Math.max(1,Math.round(v.width*scale)),Math.max(1,Math.round(v.height*scale)))
+        uniforms.resolution.value.set(1/buffer.width,1/buffer.height)
         renderer.setRenderTarget(buffer)
-        render(eye)
+        paint(world,render,buffer.width,buffer.height)
         renderer.setRenderTarget(target)
         render(camera,scene)
       },
@@ -45,6 +66,26 @@ export function createHeadset(viewport,rig,beforeDraw){
       }
     }
   }
+  const forward=new Vector3(0,0,-1),direction=new Vector3()
+  function track(slot,source,frame,space){
+    slot.update(source,frame,space)
+    if(!source.hand)return
+    const hand=slot.getHandSpace(),ray=slot.getTargetRaySpace()
+    const tip=hand.joints['index-finger-tip'],base=hand.joints['index-finger-metacarpal']??hand.joints.wrist
+    if(!hand.visible||!tip?.visible||!hand.joints['thumb-tip']?.visible){
+      hand.inputState.pinching=false
+      ray.visible=false
+      return
+    }
+    if(ray.visible||!base?.visible)return
+    // Some browsers supply joints without a target ray. Aim along the index finger.
+    direction.subVectors(tip.position,base.position)
+    if(direction.lengthSq()<1e-6)return
+    ray.position.copy(tip.position)
+    ray.quaternion.setFromUnitVectors(forward,direction.normalize())
+    ray.updateMatrix()
+    ray.visible=true
+  }
   function disconnect(source){
     sources.get(source)?.disconnect(source)
     sources.delete(source)
@@ -53,7 +94,7 @@ export function createHeadset(viewport,rig,beforeDraw){
     const inputs=Array.from(session.inputSources)
     for(const source of sources.keys())if(!inputs.includes(source))disconnect(source)
     for(const source of inputs){
-      if(sources.has(source)||source.targetRayMode!=='tracked-pointer')continue
+      if(sources.has(source)||(!source.hand&&source.targetRayMode!=='tracked-pointer'))continue
       const slot=slots.find(s=>![...sources.values()].includes(s))
       if(slot){sources.set(source,slot);slot.connect(source)}
     }
@@ -61,7 +102,7 @@ export function createHeadset(viewport,rig,beforeDraw){
   renderer.present=(scene,camera,draw)=>{
     const restore=beforeDraw?.(scene,camera)
     try{
-      if(layer && views?.length)headset.draw(draw)
+      if(layer && views?.length)headset.draw(draw,scene)
       else draw(camera)
     }finally{restore?.()}
   }
@@ -71,6 +112,21 @@ export function createHeadset(viewport,rig,beforeDraw){
   }
   const headset={
     getController:i=>slots[i].getTargetRaySpace(),
+    getGrip:i=>slots[i].getGripSpace(),
+    get quality(){return quality&&{...quality}},
+    setLook(value){
+      if(!['realistic','cel','anime'].includes(value))throw RangeError('Invalid headset look')
+      look=value
+    },
+    setQuality(scale,direct=false){
+      if(!layer)throw Error('Headset inactive')
+      if(!Number.isFinite(scale)||scale<=0||scale>2)throw RangeError('Invalid headset scale')
+      const next=direct?null:scaledPass(scale)
+      pass?.dispose()
+      pass=next
+      quality={scale:direct?1:scale,direct,samples:0,antialias:!direct&&scale>=1?'fxaa':'none',
+        width:layer.framebufferWidth,height:layer.framebufferHeight}
+    },
     getHand:i=>slots[i].getHandSpace(),
     getCamera:()=>head,
     start(session,scale,space,direct){
@@ -82,7 +138,7 @@ export function createHeadset(viewport,rig,beforeDraw){
       target=new WebGLRenderTarget(w,h,{colorSpace:renderer.outputColorSpace})
       target.isXRRenderTarget=true
       target.scissorTest=true
-      if(!direct)pass=scaledPass(scale)
+      headset.setQuality(scale,direct)
       events=new AbortController()
       const options={signal:events.signal}
       session.addEventListener('inputsourceschange',()=>sync(session),options)
@@ -91,7 +147,7 @@ export function createHeadset(viewport,rig,beforeDraw){
         session.addEventListener(type,e=>{
           const slot=sources.get(e.inputSource)
           if(!slot)return
-          slot.update(e.inputSource,e.frame,space)
+          track(slot,e.inputSource,e.frame,space)
           slot.dispatchEvent({type,data:e.inputSource})
         },options)
       }
@@ -103,10 +159,13 @@ export function createHeadset(viewport,rig,beforeDraw){
       if(!views?.length)return false
       const {x,y,z,w}=pose.transform.orientation
       head.quaternion.set(x,y,z,w)
-      for(const [source,slot] of sources)slot.update(source,frame,space)
+      head.height=pose.transform.position?.y??1.55
+      head.x=pose.transform.position?.x??0
+      head.z=pose.transform.position?.z??0
+      for(const [source,slot] of sources)track(slot,source,frame,space)
       return true
     },
-    draw(render){
+    draw(render,scene){
       if(!layer.framebuffer)throw Error('No headset framebuffer')
       renderer.setRenderTargetFramebuffer(target,layer.framebuffer)
       try{
@@ -119,8 +178,8 @@ export function createHeadset(viewport,rig,beforeDraw){
           eye.matrix.decompose(eye.position,eye.quaternion,eye.scale)
           eye.projectionMatrix.fromArray(view.projectionMatrix)
           eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert()
-          if(pass)pass.draw(render,v)
-          else{renderer.setRenderTarget(target);render(eye)}
+          if(pass)pass.draw(scene,render,v)
+          else{renderer.setRenderTarget(target);paint(scene,render,v.width,v.height)}
         }
       }finally{renderer.setRenderTarget(null)}
     },
@@ -135,7 +194,9 @@ export function createHeadset(viewport,rig,beforeDraw){
     stop(){
       events?.abort()
       pass?.dispose()
-      pass=undefined
+      pass=quality=undefined
+      cel?.dispose();optics?.dispose()
+      cel=optics=undefined
       for(const source of sources.keys())disconnect(source)
       if(target){
         renderer.setRenderTargetFramebuffer(target,null)

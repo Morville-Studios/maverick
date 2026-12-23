@@ -25,6 +25,8 @@ export interface GameShell {
   readonly surface: HTMLElement;
   readonly settings: Readonly<GameDisplaySettings>;
   readonly fullscreen: boolean;
+  /** Advance the Graphics menu selection from an in-game control. */
+  cycleShading(): void;
   setFullscreen(active: boolean): Promise<void>;
   dispose(): void;
 }
@@ -173,10 +175,11 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
     };
     return select;
   }
+  let shading: HTMLSelectElement | undefined;
   if (options.shading) {
     const modes: NonNullable<GameGraphicsOptions['shading']>[] = ['realistic','cel','anime'];
     if (options.shading==='original') modes.unshift('original');
-    selector('shading','Shading',options.shading,modes,modes.map(v=>v==='original'?'Original':v==='anime'?'Anime':v==='cel'?'Cel':'Realistic'));
+    shading = selector('shading','Shading',options.shading,modes,modes.map(v=>v==='original'?'Original':v==='anime'?'Anime':v==='cel'?'Cel':'Realistic'));
   }
   const scale = selector('renderScale','Render scale',1,[1,.8,.75,.65,.5],['100%','80%','75%','65%','50%']);
   if (options.shadows !== undefined) selector('shadows','Shadows',options.shadows,[true,false],['On','Off']);
@@ -247,6 +250,11 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
   return {
     surface, get settings(){ return {...settings}; }, get fullscreen(){return full();},
     setFullscreen,
+    cycleShading() {
+      if (disposed || !shading) return;
+      shading.selectedIndex = (shading.selectedIndex + 1) % shading.options.length;
+      shading.dispatchEvent(new Event('change'));
+    },
     dispose() {
       if (disposed) return;
       disposed = true;

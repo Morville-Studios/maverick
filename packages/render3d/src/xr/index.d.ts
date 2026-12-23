@@ -3,7 +3,7 @@ import type {Viewport3D} from '../index.js'
 export interface XRInputSource3D {
   readonly hand?:unknown
   readonly handedness?:string
-  readonly gamepad?:{readonly axes:readonly number[]}|null
+  readonly gamepad?:{readonly axes:readonly number[]; readonly buttons?:readonly {pressed:boolean}[]}|null
 }
 
 /** Attach before start. Call update after each tracked frame and dispose before headset teardown. */
@@ -12,7 +12,11 @@ export function attachXRInput<Group extends {visible:boolean}>(headset:{
   getHand(index:0|1):Group
 }, options?:{
   sources?:Map<Group,XRInputSource3D>
-  press?:(pointer:Group)=>void
+  press?:(pointer:Group,kind:'select'|'pinch'|'squeeze')=>void
+  grab?:(pointer:Group)=>void
+  release?:(pointer:Group)=>void
+  cancel?:(pointer:Group)=>void
+  menu?:(pointer:Group)=>void
   up?:(pointer:Group)=>void
   canSqueeze?:(pointer:Group)=>boolean
   /** Positive for left and negative for right, once per stick deflection. */
@@ -27,9 +31,19 @@ export function createHeadset<Group extends {isGroup:boolean}>(
 ): {
   getController(index:0|1):Group
   getHand(index:0|1):Group
-  getCamera():{quaternion:{x:number;y:number;z:number;w:number}}
+  getGrip(index:0|1):Group
+  setQuality(scale:number,direct?:boolean):void
+  setLook(look:'realistic'|'cel'|'anime'):void
+  readonly quality:undefined|{scale:number;direct:boolean;samples:number;antialias:'none'|'fxaa';width:number;height:number}
+  /** Latest viewer pose in local-floor meters before application locomotion. */
+  getCamera():{x:number;z:number;height:number;quaternion:{x:number;y:number;z:number;w:number}}
   start(session:object,scale:number,space:object,direct?:boolean):[number,number]
   prepare(frame:object,space:object):boolean
   stop():void
   dispose():void
+}
+
+/** Closest visible surface, including occluders. Supply a Three.js raycaster and scene root. */
+export function pickScene3D(raycaster:object,scene:object):undefined|{
+  actor?:string; action?:unknown; distance:number; point:[number,number,number]
 }

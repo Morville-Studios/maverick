@@ -37,6 +37,10 @@ export interface SecondaryMeshOptions3D {
   surfaceDensity?:number
   /** Effective drag coefficient, accounting for area presented to the air. */
   dragCoefficient?:number
+  /** Velocity decay per second in still air. Defaults to 1.5. */
+  damping?:number
+  /** Fraction of isolated edge error removed per substep, from 0 to 1. */
+  edgeStiffness?:number
   group:number
   accepts:number
   iterations?:number
@@ -68,6 +72,8 @@ export class SecondaryMesh3D {
   private readonly joins=new Set<string>()
   private readonly fabric:ClothContacts
   private readonly drag:number
+  private readonly velocityRetention:number
+  private readonly edgeFraction:number
   private readonly hz:number
   private readonly floor:number
   private readonly iterations:number
@@ -88,6 +94,11 @@ export class SecondaryMesh3D {
       !Number.isInteger(this.substeps)||this.substeps<1||this.substeps>16||
       !options.points.length||options.points.length>256||options.edges.length>2048)
       throw RangeError('Unsupported secondary simulation budget')
+    const {damping=1.5,edgeStiffness=1}=options
+    if(!Number.isFinite(damping)||damping<0||!Number.isFinite(edgeStiffness)||edgeStiffness<0||edgeStiffness>1)
+      throw RangeError('Invalid secondary damping or edge stiffness')
+    this.velocityRetention=Math.exp(-damping*(1/(this.hz*this.substeps)))
+    this.edgeFraction=1-Math.pow(1-edgeStiffness,1/this.iterations)
     this.points=options.points.map(p=>{
       if(!(p.radius>0&&Number.isFinite(p.radius)&&p.inverseMass>=0&&Number.isFinite(p.inverseMass))||!p.layer)
         throw RangeError('Invalid secondary point')
@@ -137,7 +148,7 @@ export class SecondaryMesh3D {
     const acceleration=add(vector(wind),[0,-9.81,0])
     const air=vector(environment.airVelocity??zero)
     const dt=1/(this.hz*this.substeps)
-    const damping=Math.exp(-1.5*dt)
+    const damping=this.velocityRetention
     const {guide}=environment
     if(guide&&(guide.positions.length!==p.length||!Number.isFinite(guide.rate)||guide.rate<0||
       guide.travel!==undefined&&(!Number.isFinite(guide.travel)||guide.travel<0)))throw RangeError('Invalid cloth guide')
@@ -150,10 +161,10 @@ export class SecondaryMesh3D {
       if(weights[i]!==0)throw Error('Unknown or unpinned vertex '+i)
       targets.set(i,vector(pos))
     }
-    function separate(i:number,j:number,distance:number,wa=weights[i],wb=weights[j]){
+    function separate(i:number,j:number,distance:number,wa=weights[i],wb=weights[j],fraction=1){
       if(!wa&&!wb)return
       const delta=sub(p[i],p[j]),n=length(delta)
-      const correction=mul(n?mul(delta,1/n):[1,0,0],(distance-n)/(wa+wb))
+      const correction=mul(n?mul(delta,1/n):[1,0,0],fraction*(distance-n)/(wa+wb))
       p[i]=add(p[i],mul(correction,wa))
       p[j]=sub(p[j],mul(correction,wb))
     }
@@ -178,7 +189,7 @@ export class SecondaryMesh3D {
         }
       }
       for(let iter=0;iter<this.iterations;iter++){
-        for(const e of this.edges)separate(e.a,e.b,e.length)
+        for(const e of this.edges)separate(e.a,e.b,e.length,weights[e.a],weights[e.b],this.edgeFraction)
         if(guide?.travel!==undefined&&goals)for(let i=0;i<p.length;i++){
           if(!weights[i])continue
           const delta=sub(p[i],goals[i]),d=length(delta)

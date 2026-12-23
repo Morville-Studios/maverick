@@ -1,6 +1,6 @@
 {
   "name": "@morvillestudios/maverick",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "Maverick Game Engine — TypeScript browser engine for 2D, 2.5D and 3D games",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
@@ -140,6 +140,11 @@
       "types": "./dist/render3d/cast.d.ts",
       "import": "./dist/render3d/cast.js",
       "require": "./dist/render3d/cast.js"
+    },
+    "./pose": {
+      "types": "./dist/render3d/pose-binding.d.ts",
+      "import": "./dist/render3d/pose-binding.js",
+      "require": "./dist/render3d/pose-binding.js"
     },
     "./crowd": {
       "types": "./dist/render3d/crowd.d.ts",

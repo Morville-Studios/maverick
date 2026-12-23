@@ -166,21 +166,75 @@ try {
       assert.equal(result.error,0)
       assert.ok(result.eyes.every(colors=>colors>100))
       assert.ok(result.widths.includes(Math.round(256*(Number(value)||1))))
-      if(Number(value)>=1)assert.ok(result.samples>=2)
+      if(Number(value)>=1){
+        assert.equal(result.fxaa,true)
+        assert.equal(result.samples,0,'No multisample eye target')
+        assert.equal(await run("document.querySelector('canvas').dataset.aa"),'fxaa')
+      }
+      if(value==='1'){
+        await run("document.getElementById('board').click()")
+        const expect=async(key,text)=>wait("document.querySelector('canvas').dataset."+key+"==='"+text+"'")
+        await expect('menu','true')
+        await run("switchInput('none')")
+        await expect('tracking','No input source · Wake a controller')
+        await run("switchInput('hand')")
+        await expect('controllers','0')
+        await expect('hands','1')
+        await run("stereo.pinch=true")
+        await expect('weather','rain')
+        await run("stereo.lost=true")
+        await expect('tracking','Tracking lost · Move hands into view')
+        await run("stereo.pinch=false;stereo.lost=false")
+        await expect('hands','1')
+        await run("switchInput('controller')")
+        await expect('hands','0')
+        await expect('controllers','2')
+        for(const [row,column,key,text] of [
+          [0,0,'weather','snow'],[0,1,'style','cel'],[0,1,'style','anime'],
+          [2,1,'people','4'],[2,0,'people','3'],[1,0,'effect','ripple'],
+          [3,1,'aa','fxaa'],[3,1,'aa','none'],[0,1,'style','realistic'],[1,1,'menu','false']
+        ]){
+          await run('aimAtPanel('+row+','+column+')')
+          await expect(key,text)
+        }
+        for(const style of ['cel','realistic']){
+          await run(`(() => {
+            const select=document.querySelector('select[aria-label="Shading"]')
+            select.value='${style}'
+            select.dispatchEvent(new Event('change'))
+          })()`)
+          await expect('style',style)
+        }
+        assert.equal(await run("document.getElementById('enter').textContent"),'Exit VR')
+      }
       await run("document.getElementById('enter').click()")
       await wait("document.getElementById('enter').textContent==='Enter VR'")
     }
   }
   const clip={x:0,y:66,width:1120,height:526,scale:.65}
   fs.writeFileSync(path.join(output,'gallery.png'),Buffer.from((await send('Page.captureScreenshot',{clip})).data,'base64'))
-  const fire=async(i,down=true)=>run(`(()=>{
-    const c=document.querySelector('canvas'),[clientX,clientY]=JSON.parse(c.dataset.points)[${i}]
+  const fire=async(i,down=true)=>{
+    const target=['local0','ball','pad1'][i]
+    await wait(`(()=>{const c=document.querySelector('canvas')
+      if(JSON.parse(c.dataset.targets)[${i}]!=='${target}')return false
+    const [clientX,clientY]=JSON.parse(c.dataset.points)[${i}]
     const ev={clientX,clientY,pointerId:1}
     c.setPointerCapture=()=>{}
     c.onpointerdown(ev)
     if(!${down})c.onpointerup(ev)
-    return document.querySelector('#note').textContent
+    return true
+    })()`)
+    return run("document.querySelector('#note').textContent")
+  }
+  const focus="document.querySelector('canvas').dataset.focus"
+  await run(`(()=>{
+    const c=document.querySelector('canvas'),[clientX,clientY]=JSON.parse(c.dataset.points)[1]
+    c.dispatchEvent(new PointerEvent('pointermove',{clientX,clientY}))
   })()`)
+  await wait(focus+"==='[\"ball\"]'")
+  await run("document.querySelector('canvas').dispatchEvent(new PointerEvent('pointerleave'))")
+  await wait(focus+"==='[]'")
+  console.log('Desktop hover selected the visible ball and cleared on exit')
   assert.equal(await fire(0,false),'Hello!')
   await wait("document.querySelector('canvas').dataset.waving==='1'")
   await send('Page.captureScreenshot').then(r=>fs.writeFileSync(path.join(output,'wave.png'),Buffer.from(r.data,'base64')))
@@ -192,10 +246,70 @@ try {
   await wait("document.querySelector('canvas').dataset.pad==='1'")
   console.log('Desktop wave, pickup, release and teleport passed')
   if(stereo){
-    await run("stereo.stall=true;document.getElementById('enter').click()")
-    await wait("document.getElementById('note').textContent.includes('No tracked frame') && !document.getElementById('enter').disabled")
+    // Stop callbacks after both eyes have drawn, then verify a fresh entry
+    // that never receives a frame. The report must distinguish these cases.
+    await run("delete stereo.eyes;document.getElementById('enter').click()")
+    await wait('!!stereo.eyes')
+    await run("setHeadsetVisibility('hidden')")
+    await sleep(10500)
+    assert.equal(await run("document.getElementById('enter').textContent"),'Exit VR')
+    await run("setHeadsetVisibility('visible');stereo.resumedAt=stereo.frames")
+    await wait("stereo.frames>=stereo.resumedAt+3")
+    await run("stereo.stall=true")
+    const recovered="document.getElementById('note').textContent.includes('No tracked frame') && document.getElementById('enter').textContent==='Enter VR'"
+    await wait(recovered)
+    await run("document.getElementById('enter').click()")
+    await wait("document.getElementById('enter').textContent==='Exit VR'")
+    await wait(recovered)
+    // An unresolved reference space must not be reported as a tracking failure.
+    await run("stereo.stall=false;stereo.holdSpace=true;document.getElementById('enter').click()")
+    await wait("typeof window.resumeSpace==='function'")
+    await wait("document.getElementById('note').textContent.includes('VR setup timed out') && document.getElementById('enter').textContent==='Enter VR'")
+    await run("stereo.holdSpace=false;resumeSpace()")
+    assert.equal(await run("document.getElementById('enter').textContent"),'Enter VR')
     assert.deepEqual(errors,[])
     console.log('Missing XR frames returned to desktop with a diagnostic')
+    const report=await run(`(async()=>{
+      const button=document.getElementById('enter')
+      navigator.xr.requestSession=async()=>{throw Error('Permission declined')}
+      await button.onclick()
+      const anchor=HTMLAnchorElement.prototype,click=anchor.click
+      let url
+      try{
+        anchor.click=function(){url=this.href}
+        document.getElementById('report').click()
+      }finally{anchor.click=click}
+      return (await fetch(url)).json()
+    })()`)
+    assert.equal(report.sessions.length,9)
+    const [full,balanced,light,sharp,direct,interrupted,stalled,setup,denied]=report.sessions
+    assert.deepEqual(full.changes.map(c=>c.preset),['1','1.25','direct'])
+    assert.deepEqual([full,balanced,light,sharp,direct].map(s=>s.changes[0].scale),[1,.8,.65,1.25,1])
+    for(const session of report.sessions.slice(0,5)){
+      assert.equal(session.error,undefined)
+      assert(session.readyMs>=0&&session.firstDrawMs>=session.readyMs)
+      assert.equal(session.drawn,session.changes.reduce((n,c)=>n+c.drawn,0))
+      assert(session.changes.every(c=>c.drawn>0))
+    }
+    assert(Object.keys(full.changes[0].frames).some(key=>key.endsWith('@90')))
+    assert.equal(direct.changes[0].direct,true)
+    assert.match(interrupted.error,/No tracked frame/)
+    assert(interrupted.drawn>0)
+    assert.equal(stalled.drawn,0)
+    assert.match(stalled.error,/No tracked frame/)
+    assert.equal(interrupted.failedPhase,'drawing')
+    assert.equal(stalled.failedPhase,'first-frame')
+    assert.equal(stalled.firstDrawMs,undefined)
+    assert.equal(setup.failedPhase,'setup')
+    assert.equal(setup.readyMs,undefined)
+    assert.equal(setup.drawn,0)
+    assert.equal(denied.failedPhase,'request')
+    assert.equal(denied.error,'Permission declined')
+    assert.equal(denied.failedPreset,denied.preset)
+    assert.equal(denied.drawn,0)
+    assert.deepEqual(denied.changes,[])
+    assert(await run("!document.getElementById('quality').disabled && !document.getElementById('enter').disabled"))
+    console.log('Town timing download separated five settings, live changes, stalls and rejected entry')
   }
   }
 }finally{ws?.close();browser.kill();await server.close()}

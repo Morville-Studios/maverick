@@ -1,4 +1,4 @@
-import { renderWizardProject, writeWizardProject } from './project-wizard-files.mjs';
+import { validateWizardOptions, renderWizardProject, writeWizardProject } from './project-wizard-files.mjs';
 import { openManagedProject } from './managed-project.mjs';
 
 const $ = id => document.getElementById(id);
@@ -9,14 +9,18 @@ $('project-id').addEventListener('input', () => { idEdited = true; });
 $('project-name').addEventListener('input', () => { if (!idEdited) $('project-id').value = slug($('project-name').value); });
 $('create').addEventListener('click', async () => {
   $('create').disabled = true;
+  $('next').hidden = true;
+  status('');
   try {
     const options = { projectName: $('project-name').value.trim(), projectId: $('project-id').value.trim(), width: Number($('width').value), height: Number($('height').value), template: $('template').value, inputPreset: $('input-preset').value, startupScene: $('startup-scene').value, basePath: $('base-path').value.trim() };
-    const response = await fetch('./new-project-template.json', { cache: 'no-store' });
-    if (!response.ok) throw new Error(`Project template could not load (${response.status}).`);
-    const rendered = renderWizardProject(await response.json(), options);
+    validateWizardOptions(options);
+    // A network wait can consume the browser's transient user activation.
     if (!window.showDirectoryPicker) throw new Error('Local folder creation needs a supported browser on localhost or HTTPS. Use create-maverick from a terminal for the same project files.');
     const directory = await window.showDirectoryPicker({ mode: 'readwrite' });
     if (directory.name !== options.projectName) throw new Error(`Choose or create an empty folder named “${options.projectName}” so its path matches the project name.`);
+    const response = await fetch('./new-project-template.json', { cache: 'no-store' });
+    if (!response.ok) throw new Error(`Project template could not load (${response.status}).`);
+    const rendered = renderWizardProject(await response.json(), options);
     status(`Creating ${options.projectId} in the empty folder “${directory.name}”…`);
     await writeWizardProject(directory, rendered);
     const reopened = await openManagedProject(directory);

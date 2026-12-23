@@ -1,17 +1,35 @@
+import {ThrowableSphere3D} from '@morvillestudios/maverick/production'
 import {headingTo3D} from '@morvillestudios/maverick/render3d'
 
 export const pads = [[0,5],[-4,1],[4,1],[0,-4]]
 export const home = [1.45,1.14,2.6]
 export const turns = Math.PI/6
+export const basket=[2.55,2.25,.55]
+export const rimRadius=.46
+export const maxPeople=9
+const box=(position,halfExtents)=>({position,rotation:[0,0,0,1],geometry:{kind:'box',halfExtents}})
+const [bx,by,bz]=basket
+const obstacles=[
+  box([0,-.1,0],[19,.1,19]),box([home[0],.475,home[2]],[.32,.475,.32]),
+  box([bx,by+.34,bz-.5],[.82,.55,.045]),box([bx,1,bz-.63],[.07,1,.07]),
+  box([0,.27,0],[1,.27,1]),
+  ...Array.from({length:24},(_,i)=>{
+    const a=i*Math.PI/12
+    return {position:[bx+rimRadius*Math.cos(a),by,bz+rimRadius*Math.sin(a)],
+      rotation:[0,0,0,1],geometry:{kind:'sphere',radius:.032}}
+  })
+]
 export function createTown() {
-  return {time:0, yaw:0, pad:0, owner:null, ball:[...home], wave:[0,0,0], clocks:[0,0,0], last:'walk'}
+  return {time:0, yaw:0, pad:0, owner:null, sphere:new ThrowableSphere3D(home,{radius:.19,obstacles}),
+    score:0,people:3,wave:Array(maxPeople).fill(0),clocks:Array(maxPeople).fill(0), last:'walk'}
 }
-export function select(world, target, source) {
+export function select(world, target, source, hand=world.sphere.position) {
   if(world.owner === source) return false
   if (target === 'ball') {
     if(world.owner !== null) return false
+    world.sphere.grab(hand)
     world.owner = source
-  } else if(Number.isInteger(target) && target>=0 && target<3) {
+  } else if(Number.isInteger(target) && target>=0 && target<world.people) {
     world.wave[target] = world.time + 2.1
   } else if(typeof target==='string' && /^pad[0-3]$/.test(target)) {
     world.pad = Number(target.at(-1))
@@ -23,21 +41,33 @@ export function select(world, target, source) {
   world.last='select'
   return true
 }
-export function release(world,source) {
-  if(world.owner!==source) return false
+export function release(world,source,velocity) {
+  if(world.owner!==source)return false
+  world.sphere.release(velocity)
   world.owner=null
-  const [x,,z]=world.ball
-  if(!Number.isFinite(x+z)||Math.hypot(x,z)<1.35||Math.hypot(x,z)>6||Math.hypot(x-home[0],z-home[2])<.55) world.ball=[...home]
-  else world.ball[1]=.19
   world.last='release'
   return true
 }
-export function advance(world,seconds) {
+
+export function advance(world,seconds,hand) {
+  const sphere=world.sphere
+  // Check the scoring plane at short intervals even after a slow desktop frame.
+  for(let remaining=seconds;remaining>0;){
+    const dt=Math.min(remaining,sphere.held?remaining:1/60)
+    const [x0,y0,z0]=sphere.position
+    const [x,y,z]=sphere.advance(dt,hand)
+    if(!sphere.held&&y0>by&&y<=by){
+      const t=(by-y0)/(y-y0)
+      if(Math.hypot(x0+(x-x0)*t-bx,z0+(z-z0)*t-bz)<rimRadius-sphere.radius)world.score++
+    }
+    if(!sphere.held&&(y<-.2||Math.hypot(x,z)>7))sphere.reset(home)
+    remaining-=dt
+  }
   world.time+=seconds
   world.clocks.forEach((t,i)=>{ if(world.wave[i]<=world.time)world.clocks[i]=t+seconds })
 }
 export function actor(world,i) {
-  const angle = i*2*Math.PI/3 + world.clocks[i]*.34
+  const angle = i*2*Math.PI/Math.max(3,world.people) + world.clocks[i]*.34
   const x = 2.35*Math.sin(angle), z = 2.35*Math.cos(angle)
   const left = Math.max(0,world.wave[i]-world.time)
   const [px,pz]=pads[world.pad]
@@ -49,7 +79,7 @@ export function actor(world,i) {
       upper_arm_r:[0,.025,-1.73],
       forearm_r:[-.85-.32*wave,-.26+.24*wave,-1.2-.34*wave]
     }:undefined,
-    colors:{top:[0xe98834,0x238b86,0x7354bb][i]},
+    colors:{top:[0xe98834,0x238b86,0x7354bb][i%3]},
     motion:{clip:left?'idle':'walk',seconds:world.clocks[i]*.88+i}}
 }
 export function timing() {
@@ -58,9 +88,10 @@ export function timing() {
     add(label,ms,hz) {
       if(!(ms>0)) return
       const key = label+'@'+hz
-      if(!buckets.has(key)) buckets.set(key,{frames:0,spikes:0,maxMs:0})
+      if(!buckets.has(key)) buckets.set(key,{frames:0,spikes:0,overBudget:hz>0?0:null,maxMs:0})
       const data=buckets.get(key)
       data.frames++
+      if(hz>0 && ms>1000/hz) data.overBudget++
       if(hz && ms>1100/hz) data.spikes++
       data.maxMs=Math.max(data.maxMs,Math.round(ms*10)/10)
     },

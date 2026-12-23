@@ -16,12 +16,13 @@ writeFileSync(resolve(temp,'example.ts'),example)
 const cinema=readFileSync('README.md','utf8').replaceAll('\r\n','\n').split('## Cinematic views and capture')[1].split('```ts\n')[1].split('```')[0]
 writeFileSync(resolve(temp,'cinema.ts'),cinema)
 writeFileSync(resolve(temp,'mounted.ts'),`
-import {prepareGLB, prepareFrame, createNative2D, mountViewport, type ScreenPass, type MountedViewport3D} from '@morvillestudios/maverick/render3d'
+import {prepareGLB, prepareFrame, prepareFrameAsync, createNative2D, mountViewport, type ScreenPass, type MountedViewport3D} from '@morvillestudios/maverick/render3d'
 const view: MountedViewport3D = mountViewport(document.body, {studio: true})
 view.canvas.addEventListener('pointerdown', event => console.log(event.clientX))
 view.resize(100, 60, 2)
 const pass: ScreenPass = {width: 100, height: 60, items: [{x:5,y:5,width:8,height:8,color:0xff0000}]}
 prepareFrame(view, pass)
+await prepareFrameAsync(view,{nodes:[],camera:{kind:'perspective',position:[0,0,2],target:[0,0,0],fov:1}})
 const lease = await prepareGLB(view, 'actor', './actor.glb', {clips:['walk']})
 lease.release()
 view.render2D(pass)

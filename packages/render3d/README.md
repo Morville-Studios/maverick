@@ -221,6 +221,8 @@ Resize before calling prepareFrame(view, firstFrame) under the cover. This submi
 
 ## Cinematic views and capture
 
+For scenes with many materials, try `bank.render(frame, panels, {precompile:true})` on the first non-cel beauty view. This queues material programs once per bank with the panel lighting active. Compare [startup and warm timing](../../docs/CINEMO-PREVIEW-014.md) before adopting it. The default leaves the original rendering order intact.
+
 Import the camera bank directly. Remove any earlier Three interception plugin and private engine copies. Supply one immutable frame for all panels. Panel rectangles use normalized bottom-left coordinates. Vertical field of view uses radians, roll uses degrees and focus uses metres.
 
 ```ts

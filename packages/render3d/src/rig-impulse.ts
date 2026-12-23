@@ -85,7 +85,7 @@ export function angularChange(b:Body, torque:Vec3):Vec3 {
 }
 
 /** Compute a complete release before changing the active simulation. */
-export function releaseMotion(bodies:Map<string,Body>, joints:readonly Joint[], id:string, impulse:Vec3, options:RigImpact3D){
+export function releaseMotion(bodies:Map<string,Body>, joints:readonly Joint[], id:string, impulse:Vec3, options:RigImpact3D, inherit=false){
   const pending=new Map<string,{velocity:Vec3; angular:Vec3}>()
   for(const motion of options.motion??[]){
     const key=motion.id
@@ -100,7 +100,7 @@ export function releaseMotion(bodies:Map<string,Body>, joints:readonly Joint[], 
   while(body){
     if(visited.has(body.id))throw Error('Cyclic impact chain')
     visited.add(body.id)
-    const incoming=pending.get(body.id)??{velocity:zero,angular:zero}
+    const incoming=inherit?body:pending.get(body.id)??{velocity:zero,angular:zero}
     const parents=cap?joints.filter(j=>j.b===body!.id&&bodies.get(j.a)?.role==='ragdoll'):[]
     if(parents.length>1)throw Error('Ambiguous impact chain '+body.id)
     const parent=parents.length?bodies.get(parents[0].a):undefined

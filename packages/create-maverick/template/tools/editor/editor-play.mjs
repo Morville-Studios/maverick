@@ -262,22 +262,24 @@ export function bindPlay(state, {
         return;
       }
       let game;
+      playBtn.disabled = true;
       try {
         const { MyGame } = await import('../../src/game/MyGame.ts');
         game = new MyGame();
+        if (typeof game.prepareEditorPlay === 'function') await game.prepareEditorPlay();
         canvas.style.display = 'none';
         playRoot.style.display = 'block';
+        const id = quickPlay ? state.managedSceneId : state.managedProject.index.startupSceneId;
         if (typeof game.launchProject === 'function' && typeof game.launch === 'function') {
           game.mount(playRoot, {deferStart:true});
-          const id = quickPlay ? state.managedSceneId : state.managedProject.index.startupSceneId;
           const request = game.launchProject(id,quickPlay);
           attachPlayTrace(game, state.managedProject);
           observeLaunch(game, request, "Playing saved scene '" + id + "' with the project's real classes.");
           return;
         }
         game.mount(playRoot);
-        if (!game.Scenes.has(state.managedSceneId)) throw new Error(`Scene '${state.managedSceneId}' is absent from the compiled game. Run check:project and rebuild.`);
-        if (game.Scenes.Current?.Id !== state.managedSceneId) game.Scenes.switchTo(state.managedSceneId, game);
+        if (!game.Scenes.has(id)) throw new Error(`Scene '${id}' is absent from the compiled game. Run check:project and rebuild.`);
+        if (game.Scenes.Current?.Id !== id) game.Scenes.switchTo(id, game);
         attachPlayTrace(game, state.managedProject);
         activePlayGame = game;
         startPlayInspector();
@@ -285,14 +287,14 @@ export function bindPlay(state, {
         stepBtn.style.display = 'inline-block';
         pauseBtn.textContent = '⏸ Pause';
         playBtn.textContent = '■ Stop Scene';
-        statusEl.textContent = `Playing saved scene '${state.managedSceneId}' with the project's real classes.`;
+        statusEl.textContent = `Playing saved scene '${id}' with the project's real classes.`;
       } catch (error) {
         detachPlayTrace();
         game?.unmount();
         playRoot.style.display = 'none';
         canvas.style.display = 'block';
         showProjectError(error);
-      }
+      } finally { playBtn.disabled = false; }
       return;
     }
 

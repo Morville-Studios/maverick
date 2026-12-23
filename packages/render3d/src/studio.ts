@@ -58,8 +58,8 @@ export function applyStudio(m: MeshStandardMaterial, surface: Surface, tips = fa
         ${surface === 'fabric' ? '' : 'roughnessFactor = roughness * (.55 + .9 * packedMR.g);'}
       #else
         float cavity = 1.0;
+        ${surface === 'skin' ? 'roughnessFactor = .50;' : ''}
       #endif
-      ${surface === 'skin' ? 'roughnessFactor = .50;' : ''}
       ${surface === 'hair' ? 'roughnessFactor = max(.78, roughnessFactor);' : ''}
       ${surface === 'fabric' ? `
         roughnessFactor = max(.65, roughnessFactor);

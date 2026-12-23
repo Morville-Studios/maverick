@@ -1,5 +1,7 @@
 # Shared asset physics and layered viewports
 
+**Current ownership.** [Garment ownership and compatibility](adr/0054-garment-ownership.md) supersedes earlier garment assignments. Avatarium owns garment construction, fitting, garment-specific collision correction, cloth behavior and animation baking. Existing APIs remain available. Specialized solver work in Maverick is paused. Prioritize generic runtime physics, animation playback, material rendering and scene performance. Cinemo owns direction and film production.
+
 > For current installation, rendering and compatibility see [Using Maverick](USAGE.md) and [ADR-0041](adr/0041-unified-renderer.md). Older baselines describe the project at the time of the specification.
 
 **Proposed · owner-requested specification · 2026-12-20.** See [MAV-111](engineering/tasks/MAV-111.md) for implemented layers and remaining qualification. P1 ships in the 0.10.0 release under [ADR-0040](adr/0040-public-physics.md), with 2D and 3D runtime consumers. Coordinates with [3D production](SPEC-3D-PRODUCTION.md), [MAV-110](engineering/tasks/MAV-110.md) and the [proposed character runtime](adr/0031-shared-character-runtime.md). No new API or file format is released by this document.

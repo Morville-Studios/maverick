@@ -282,10 +282,23 @@ export class CharacterPhysics3D {
 
   /** Release with one world impulse in N s on the selected body. */
   impact(id:string,impulse:Vec3,options:RigImpact3D={}) {
+    this.applyHit(id,impulse,options,true)
+  }
+
+  /** Add a world impulse (N s) to an active fall without restarting it or replacing body motion. */
+  applyImpulse(id:string,impulse:Vec3,options:Omit<RigImpact3D,'motion'>={}) {
+    this.applyHit(id,impulse,options,false)
+  }
+
+  private applyHit(id:string,impulse:Vec3,options:RigImpact3D,release:boolean){
     this.check()
+    if(!release){
+      if(!this.falling||this.bodies.get(id)?.role!=='ragdoll')throw Error('No falling body '+id)
+      if(options.motion!==undefined)throw RangeError('Initial motion requires impact')
+    }
     const joints=this.snapshot.descriptor.constraints.filter(j=>this.snapshot.profile.constraints.includes(j.id))
-    const motion=releaseMotion(this.bodies,joints,id,impulse,options)
-    this.fall(id)
+    const motion=releaseMotion(this.bodies,joints,id,impulse,options,!release)
+    if(release)this.fall(id)
     for(const [name,values] of motion){
       const b=this.bodies.get(name)!
       b.velocity=values.velocity

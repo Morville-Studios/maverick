@@ -1,5 +1,5 @@
 import { editorBrowser, editorBrowserFlags } from './editor-browser.mjs';
-// Pass a disposable default starter generated with --project-id editor-qa.
+// Pass a disposable editor-qa starter or a prepared example under .artifacts.
 import {pathToFileURL} from 'node:url'
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -11,8 +11,13 @@ import { setTimeout as wait } from 'node:timers/promises';
 
 const project=path.resolve(process.argv[2])
 const read=file=>fs.readFileSync(path.join(project,file),'utf8')
-assert.equal(JSON.parse(read('maverick.project.json')).projectId,'editor-qa')
-const scene='src/content/scenes/StarterScene.ts'
+const {projectId,resources}=JSON.parse(read('maverick.project.json'))
+const pilot=['circus','kungfu','management'].includes(projectId)
+if(pilot)assert.ok(fs.realpathSync(project).startsWith(fs.realpathSync('.artifacts')+path.sep),'Use a disposable project')
+else assert.equal(projectId,'editor-qa')
+const sceneId=pilot&&projectId!=='management'?'title':'starter'
+const scene=resources.find(r=>r.kind==='scene'&&r.id===sceneId).script
+assert.ok(scene)
 let built
 const {createServer,preview}=await import(pathToFileURL(path.join(project,'node_modules/vite/dist/node/index.js')))
 const server=await createServer({root:project,server:{host:'127.0.0.1',port:0,hmr:false},logLevel:'error'})
@@ -43,7 +48,11 @@ try {
   const errors=[],pending=new Map()
   socket.onmessage=({data})=>{
     const {id,method,result,error,params}=JSON.parse(data)
-    if(method==='Runtime.exceptionThrown')errors.push(params.exceptionDetails.text)
+    if(method==='Runtime.exceptionThrown'){
+      const detail=params.exceptionDetails
+      errors.push(detail.exception?.description??detail.text)
+      console.error(errors.at(-1))
+    }
     pending.get(id)?.(result,error)
   }
   function send(method,params={}){
@@ -74,7 +83,7 @@ try {
     const files=['maverick.project.json',...fs.readdirSync(path.join(project,'src'),{recursive:true})
       .map(f=>'src/'+f.replaceAll('\\','/')).filter(f=>fs.statSync(path.join(project,f)).isFile())]
     const contents=files.map(f=>[f,fs.readFileSync(path.join(project,f)).toString('base64')])
-    const arg={contents,scene,step}
+    const arg={contents,scene,step,sceneId,pilot}
     const result=await evaluate('('+exercise.toString()+')('+JSON.stringify(arg)+')')
     console.log(step,result)
     assert.equal(result,true)
@@ -108,7 +117,7 @@ try {
   socket?.close();child.kill();await built?.close();await server.close()
 }
 
-async function exercise({contents,scene,step}){
+async function exercise({contents,scene,step,sceneId,pilot}){
   const $=id=>document.getElementById(id)
   const status=()=>($('editor-status')??$('status'))?.textContent
   async function until(test,n=300){
@@ -125,22 +134,25 @@ async function exercise({contents,scene,step}){
   }
   window.showDirectoryPicker=async()=>folder
   if(step==='debug'||step==='play'){
-    const settings=$('ins-state')
-    const original=settings.value
-    settings.value=JSON.stringify({color:'#ac4321'})
-    settings.dispatchEvent(new Event('change'))
-    if(!status().includes('instance state overrides'))throw Error('Could not edit hero settings: '+status())
-    $('btn-undo').click()
-    if(settings.value!==original)throw Error('Undo did not restore hero settings')
-    $('btn-redo').click()
-    if(JSON.parse(settings.value).color!=='#ac4321')throw Error('Redo did not restore edited hero settings')
+    if(!pilot){
+      const settings=$('ins-state')
+      const original=settings.value
+      settings.value=JSON.stringify({color:'#ac4321'})
+      settings.dispatchEvent(new Event('change'))
+      if(!status().includes('instance state overrides'))throw Error('Could not edit hero settings: '+status())
+      $('btn-undo').click()
+      if(settings.value!==original)throw Error('Undo did not restore hero settings')
+      $('btn-redo').click()
+      if(JSON.parse(settings.value).color!=='#ac4321')throw Error('Redo did not restore edited hero settings')
+    }
     $('btn-open-project').click()
     await until(()=>!$('btn-export-web').disabled)
+    if(pilot&&sceneId==='title')$('full-launch').checked=true
     const inspector=()=>$('play-inspector').textContent
     const paused=()=>$('btn-pause').textContent.includes('Resume')
     for(let i=0;i<2;i++){
       $('btn-play').click()
-      await until(()=>inspector().includes('Scene: starter')&&$('play-root').querySelector('canvas'))
+      await until(()=>inspector().includes('Scene: '+sceneId)&&$('play-root').querySelector('canvas'))
       if(step==='debug'){
         await until(()=>paused()&&inspector().includes('Before '+scene+':')&&inspector().includes('dt = '))
       }else{
@@ -149,6 +161,7 @@ async function exercise({contents,scene,step}){
         $('btn-pause').click()
         await until(paused)
       }
+      if($('btn-step').disabled)throw Error('Step disabled: '+status())
       $('btn-step').click()
       await until(()=>status().includes('Stepped 1 fixed frame.'))
       $('btn-pause').click()
@@ -165,13 +178,18 @@ async function exercise({contents,scene,step}){
     $('files').value=scene;await $('files').onchange()
     const source=$('source')
     if(step==='save'){
-      source.value=source.value.includes('Editor QA starter')?source.value.replace('Editor QA starter','Editor QA repeat'):source.value.replace(/Maverick starter|Editor QA repeat/,'Editor QA starter')
+      if(pilot){
+        // Make a visible, reversible code edit without changing the game clock.
+        const comment=source.value.includes('// Editor QA update 1')?'// Editor QA update 2':'// Editor QA update 1'
+        source.value=source.value.replace(/ *\/\/ Editor QA update.*\n/g,'\n')
+          .replace(/(onUpdate\([^)]*\)[^{]*\{)\s*/, '$1\n    '+comment+'\n    ')
+      }else source.value=source.value.includes('Editor QA starter')?source.value.replace('Editor QA starter','Editor QA repeat'):source.value.replace(/Maverick starter|Editor QA repeat/,'Editor QA starter')
       source.dispatchEvent(new Event('input'))
       await $('export').onclick()
       await until(()=>status().includes('Saved '+scene))
     }else if(step==='arm'){
       if(!source.value.includes('Editor QA '))throw Error('Edit was not saved')
-      const line=source.value.split('\n').findIndex(v=>v.includes('this.elapsed += dt'))+1
+      const line=source.value.split('\n').findIndex(v=>v.includes(pilot?'// Editor QA update':'this.elapsed += dt'))+(pilot?2:1)
       $('line-number').value=line;$('go-line').click();$('break-line').click()
       await until(()=>status().includes('Breakpoint before '+scene+':'+line))
     }else{

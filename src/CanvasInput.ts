@@ -144,7 +144,8 @@ export function bindCanvasEvents(game: Game, canvas: HTMLCanvasElement, pressedK
     e.preventDefault();
     suppressNextClick = game.UI.HasModal;
     if (typeof canvas.focus === 'function') {
-      canvas.focus();
+      // Keep the hit target under the pointer through mouseup and click.
+      canvas.focus({ preventScroll: true });
     }
     setFocused(true);
     void game.Sounds.unlock();

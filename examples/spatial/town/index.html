@@ -20,7 +20,8 @@ button[aria-pressed=true]:enabled:hover{background:#ffd99d}
 </style></head>
 <body><main><header><h1>VR Town Square</h1><small id="support">Desktop preview</small>
 <select id="quality" aria-label="VR quality"><option value=".8">Balanced · 80%</option><option value=".65">Light · 65%</option><option value="1" selected>Full · 100% + AA</option><option value="1.25">Sharp · 125% + AA</option><option value="direct">Compatibility · 100%</option></select>
-<select id="weather" aria-label="Weather"><option value="">Clear sky</option><option value="rain">Rain</option><option value="snow">Snow</option><option value="wind">Wind</option><option value="petals">Cherry blossoms</option></select>
+<button id="board">Town Hall (M)</button>
+<select hidden id="weather" aria-label="Weather"><option value="">Clear sky</option><option value="rain">Rain</option><option value="snow">Snow</option><option value="wind">Wind</option><option value="petals">Cherry blossoms</option></select>
 <button id="enter" disabled>Enter VR</button></header>
 <section><canvas tabindex="0" aria-label="Town square"></canvas><aside id="note" role="status">Loading the square…</aside></section>
 <footer>
@@ -34,6 +35,6 @@ button[aria-pressed=true]:enabled:hover{background:#ffd99d}
 <details><summary>VR controls &amp; fit</summary>
 <p>Full smooths edges. Sharp renders extra detail at a higher GPU cost. Use Compatibility for direct rendering or try Balanced and Light for performance.</p>
 <p>Stand in a clear area. Center the headset, tighten the straps gently and adjust lens spacing using the headset controls. IPD means the distance between your pupils. Align the lenses for a clear, comfortable view.</p>
-<p>Point either controller and press the trigger, or pinch with tracked hands when available. Hold to carry the ball. Release to drop. Use the stick or turn buttons for snap turns. Face forward and use your headset’s recenter command to reset your view. Select EXIT or use the headset menu to leave VR.</p>
+<p>Point either controller and press the trigger, or pinch with tracked hands when available. Aim at the gold ball and hold the grip to catch it. Swing and release to throw. Flick the stick to turn. Press A or X or select the Town Hall sign for weather, style, effects, walkers and quality. Press M on desktop. Face forward and use your headset’s recenter command to reset your view. Select Exit VR in Town Hall or use the headset menu to leave VR.</p>
 <button id="report">Save frame timings</button></details></footer></main>
 <script type="module" src="./main.js"></script></body></html>

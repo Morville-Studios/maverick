@@ -1,0 +1,1 @@
+import{t as e}from"./CircusGame-BRGiP8SV.js";var t=Number(new URLSearchParams(location.search).get(`stage`)??1),n=Math.min(5,Math.max(1,Math.floor(t)||1)),r=new e;try{await r.initialize(),r.mount(document.getElementById(`root`)),r.Scenes.switchTo(`stage${n}`,r),setTimeout(()=>r.pause(),1200)}catch(e){document.body.textContent=`Could not start stage ${n}: ${e.message||e}`}

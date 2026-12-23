@@ -4,12 +4,41 @@
 
 This is the current cross-product delivery plan for Maverick. It replaces the old version-based modernization backlog, retained as [historical context](ROADMAP-modernization-history.md). The historical document is not a work queue or evidence of current status. Detailed contracts and task records remain authoritative for their own acceptance criteria; this roadmap coordinates their order and dependencies.
 
+## 0.14.0 — in progress
+
+**Avatarium and Cinemo come first.** Both teams supplied feedback on the published 0.13.0 package. The owner authorized implementation and verification. Git commits, pushes and publication remain with the owner.
+
+1. **Shared runtime** — prioritize first draw, frame pacing, material rendering, pose playback, generic collision queries and scene resource use. Keep Avatarium fitting and cloth work with its owner. See [the API review and migration proposal](adr/0054-garment-ownership.md).
+2. **Cinemo** — prove which local implementations can use existing APIs, then address startup and preview pacing, focus and glass, hair highlights, graphics and video, attachments and particle timing.
+3. **Original game and platform work** — retain VR reliability, Town Square, interactive object physics, multilevel navigation, crowds, character playback, asset compression and WebGPU evaluation.
+4. **Verification and delivery** — verify editor, accessibility, browser, performance and isolated candidate archive behavior. Track [physical hardware and operator tests](EXTERNAL-TESTING.md) separately. Avatarium and Cinemo each own adoption after release. Reconcile documentation, package verification and release readiness.
+
+**Local results.** [Avatarium](AVATARIUM-014.md) matched all 540 corrected poses across cold and prepared runs. Avatarium retains editing cadence, garment correction time and shape parity checks. [Cinemo](CINEMO-014.md) matched all 20 exported films. Opening preparation improved startup on this PC. The [timer comparison](CINEMO-PREVIEW-014.md#0140-candidate-retest--165) found no consistent benefit from an earlier wake. The [standalone comparison player](CINEMO-014.md#comparison-player-cancellation) still needs a Cinemo fix. [Device and platform verification](EXTERNAL-TESTING.md) remains separate.
+
+**Performance evidence.** See [startup and playback](CINEMO-PREVIEW-014.md) and the 200-actor scene. Compare first visible frame, warm frame times, draw calls, distinct pose evaluations and resource disposal at fixed resolution and image quality. Separate GPU readback from ordinary frame presentation. Keep existing rendering defaults. Treat garment fitting time and movie encoding as host measurements.
+
+See the [full and reduced production measurements](benchmarks/production-014.md) for desktop crowd, pose and capture costs.
+
+The [milestone specification](SPEC-014.md) preserves all seven original acceptance sections. [MAV-146](engineering/tasks/MAV-146.md) lists execution order, dependencies and evidence. Hardware observations and post-release adoption are recorded separately.
+
+## 0.15.0 — Rendering optimization and hardware scalability
+
+**High priority · Planning only.** Follows 0.14.0. Preserve all current release gates, commitments and product ownership. No implementation is scheduled without the owner's signal.
+
+1. Establish real-scene baselines, browser capabilities, recovery and optional module boundaries.
+2. Make visibility safe for animated models, multiple cameras, VR, shadows and reflections. Extend existing detail selection and evaluate occlusion and world chunks.
+3. Budget visual animation, texture and material work, lighting, shadows and effects. Preserve gameplay, input and deterministic physics.
+4. Add Performance, Balanced, Quality and Auto profiles with game controls and independent final-quality capture.
+5. Verify improvements on matched real workloads and report hardware gaps, including physical PICO 4, separately.
+
+See [SPEC-015](SPEC-015.md) for the current capability review, dependencies, risks and measurable acceptance criteria. [MAV-147](engineering/tasks/MAV-147.md) tracks the nine proposed stages.
+
 ## 0.13.0 shared playback and rendering
 
 **Implemented and tested locally.** The engine passed the matched fall, character and video comparisons. Strict timing and Avatarium wardrobe checks remain open for migration. Publication and registry checks follow owner release. See the [comparison record and migration advice](MAV-145-RESULTS.md). [MAV-145](engineering/tasks/MAV-145.md) tracks the work after the current 0.12.x changes. The earlier release checks below remain open on their own terms.
 
 1. Use published **0.12.0** as the comparison baseline. Retain both teams' findings and [record which builds the evidence covers](engineering/tasks/MAV-145.md#version-evidence). Separate asset problems and application settings from missing engine behavior.
-2. Start the [Avatarium comparisons](AVATARIUM-RUNTIME-PLAN.md) with Blender exports, then fix verified impact, fall and clothing problems while preserving precise pins and ground contact.
+2. Start the [Avatarium comparisons](AVATARIUM-RUNTIME-PLAN.md) with Blender exports, then fix runtime impact, fall and playback defects. Route clothing fit to Avatarium.
 3. In parallel, start the [Cinemo comparisons](CINEMO-RENDERING-PLAN.md) with light, color and focus. Then test camera moves, effects across cuts and sharp graphics during motion blur.
 4. Prove the same poses, contacts and frames survive seeking, baking, equipment changes and reuse in games. Recommend migration separately for each behavior after a published package passes.
 
@@ -27,7 +56,7 @@ The code now includes stacked room surfaces and routing, Play statement inspecti
 
 [MAV-117](engineering/tasks/MAV-117.md) implements a [five-second launch splash and asset readiness lifecycle](SPEC-LOADING.md) for games and scenes. [ADR-0034](adr/0034-loading.md) was approved. [Tutorial 19](tutorial/19-loading.html) runs the local SDK. The loading API shipped with 0.9.0.
 
-Avatarium creates models and animations and tests each motion on its model. Maverick interprets those assets, renders scenes and runs game physics. Cinemo directs cutscenes and exports finished videos. Follow the [ownership decision and architecture review scale](adr/0043-product-ownership.md) for every task.
+Maverick owns generic runtime physics, animation playback, material rendering and scene performance. Avatarium creates models and animations, constructs and fits garments, corrects garment collisions, defines cloth behavior and bakes animations. Cinemo directs shots and produces films. Follow the [ownership decision and architecture review scale](adr/0043-product-ownership.md) for every task.
 
 ## Product and ownership
 
@@ -98,7 +127,7 @@ The [adapter](../examples/spatial/cinemo/README.md) builds a separate Cinemo edi
 | --- | --- |
 | Maverick | Reusable camera, shader, lighting and artistic effects, including realistic and cel-shaded looks. Render several cameras from one evaluated 3D scene at a single time point. |
 | Cinemo | Film timeline, camera placement and timing, shot selection, cuts, split-screen layout, per-shot look and human override of AI direction. |
-| Avatarium | Model, rig and motion authoring, testing and export. |
+| Avatarium | Model, rig and motion authoring, garment fitting and correction, cloth behavior, testing, baking and export. |
 
 **Acceptance.** Evaluate a performance once at a chosen time. Render wide, close-up and reaction views from that same state. Use them for a cut and a split-screen in a Cinemo fixture. Change camera order and per-shot looks, then verify identical actor poses, animation time and simulation state with no replay, extra ticks or duplicate events. Verify a human can override the AI-directed shot in Cinemo. Retain the [cinematic playback checks](#cinematic-production-and-playback) below.
 
@@ -143,7 +172,7 @@ These sections preserve the existing technical scope and evidence. The delivery 
 - Agree and validate a versioned character package: stable identities, rigs, dependency hashes, clips, materials, sockets, wardrobe, coverage, supported morphs and detail tiers. A clean game can load two distinct characters, change wardrobe mid-motion and reject incompatible assets without corrupting the current actor. Avatarium produces assets; Maverick consumes them.
 - Deliver retargeting, blending, events, facial/viseme controls, locomotion and interactions according to the 3D-4 gates. Keep live and baked effects under one explicit authority per channel.
 - P1 in the engine’s /physics entry supplies the [shared shape definitions and validation fixtures](../packages/physics-contract/README.md). The 0.10.0 release includes P2 for compatible 2D frame and collision behavior and P3 for 3D profiles, bone-bound volumes, ragdoll handoff and live/baked authority. Preserve per-instance state and fixed-tick event ordering. See [MAV-111](engineering/tasks/MAV-111.md).
-- Follow the later 3D-5/6 gates for cloth, hair, secondary motion, collision, caching, streaming, LOD and measured crowds. The 1–200 actor sweep and exploratory larger RTS workloads are measurements, not a performance promise. Physics, outfit fitting and crowd certification do not gate the basic renderer migration in the shared viewport workstream.
+- Follow the later 3D-5/6 gates for playback of exported assets, hair, generic secondary motion, collision, caching, streaming, LOD and measured crowds. The 1–200 actor sweep and exploratory larger RTS workloads are measurements, not a performance promise. Physics, outfit fitting and crowd certification do not gate the basic renderer migration in the shared viewport workstream.
 - **Exit:** independent editor and game consumers agree on pinned asset identity, pose, timings, shapes and supported profiles; failures and unsupported capabilities are explicit. Portability to Unity/Unreal requires separate verified importer fixtures.
 
 ### Cinematic production and playback

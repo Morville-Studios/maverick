@@ -1,6 +1,18 @@
 # Changelog
 
-## 0.12.0 (unreleased)
+## 0.14.0 (candidate)
+
+- Studio skin respects packed roughness in live and imported models. Painted skin keeps its previous fallback.
+- Import bindPose3D through the lightweight pose entry. Apply successive impulses to simulated rigs and opt into full-resolution garment self-contact.
+- Enable moving actor collisions on stacked terrain. Use throwable spheres for held contact, throws, bounce and settling.
+- Pick visible surfaces and use separate XR grip and select actions. Change style, eye resolution and effects from Town Hall. Full and Sharp now use FXAA.
+- Follow multiple named attachments and reuse captured screen content. See the [migration guide](docs/MAVERICK-014.md) and [open checks](docs/engineering/tasks/MAV-146.md).
+
+## 0.13.0
+
+- Added fitted character playback, garment contact and cinematic controls. See the [comparison results](docs/MAV-145-RESULTS.md).
+
+## 0.12.0
 
 - Author and navigate stacked surfaces in Room Studio. Inspect saved statements in local Play.
 - Navigate Market by keyboard and announce changing HUD labels.

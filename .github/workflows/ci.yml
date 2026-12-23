@@ -24,6 +24,7 @@ jobs:
       - run: npm ci --prefix examples/spatial --ignore-scripts
       - run: npm run typecheck
       - run: npm test
+      - run: node --test tools/qa/cinemo-packets.test.mjs
       - run: npm test --prefix packages/physics-contract
       - run: npm run test:consumer --prefix packages/physics-contract
       - run: npm run build
@@ -86,7 +87,7 @@ jobs:
       - run: npm run verify:npm -- --local-only
       - run: npm ci --prefix examples/spatial --ignore-scripts
       - run: npm --prefix examples/spatial run install:candidates
-      - run: node --test examples/spatial/town/xr.test.js
+      - run: node --test examples/spatial/town/xr.test.js examples/spatial/town/picking.test.js
   dependency-review:
     runs-on: ubuntu-latest
     steps:

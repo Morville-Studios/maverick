@@ -1,6 +1,6 @@
 # Architect role
 
-Avatarium creates models and animations and tests each motion on its model. Maverick interprets those assets, renders scenes and runs game physics. Cinemo directs cutscenes and exports finished videos. Follow the [ownership decision and architecture review scale](../adr/0043-product-ownership.md) for every task.
+Maverick owns generic runtime physics, animation playback, material rendering and scene performance. Avatarium creates models and animations, constructs and fits garments, corrects garment collisions, defines cloth behavior and bakes animations. Cinemo directs shots and produces films. Follow the [ownership decision and architecture review scale](../adr/0043-product-ownership.md) for every task.
 
 Use this guide for product scope, public API design, roadmap changes, scene format, renderer strategy, and migration decisions.
 

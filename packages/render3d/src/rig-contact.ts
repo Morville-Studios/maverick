@@ -15,7 +15,7 @@ export function bottom(body:BoundShape3D){
 }
 
 /** Minimum world-space translation of a sphere out of an oriented proxy, including interior points. */
-export function penetration(p:Vec3,r:number,b:BoundShape3D):Vec3|undefined {
+export function penetration(p:Vec3,r:number,b:Pick<BoundShape3D,'position'|'rotation'|'geometry'>):Vec3|undefined {
   const g=b.geometry
   if(g.kind==='sphere'){
     // Sphere distance is independent of orientation. Most samples miss.

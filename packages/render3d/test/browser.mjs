@@ -1,3 +1,4 @@
+import {checkPreparation} from './shader-ready.mjs'
 import {serve} from '../server.mjs'
 import {spawn} from 'node:child_process'
 import {setTimeout as wait} from 'node:timers/promises'
@@ -98,6 +99,7 @@ try{
       if(await evaluate("document.querySelector('#stats')?.textContent.includes('ready')"))break
       await wait(50)
     }
+    if(!mode)assert.equal(await evaluate('('+checkPreparation.toString()+')()'),true)
     const read=()=>evaluate("document.querySelector('#stats').textContent")
     const first=await read()
     assert.match(first,/ready/)

@@ -14,3 +14,5 @@ export * from './diagnostics.js'
 export * from './compression.js'
 
 export * from './rig-hits.js'
+
+export * from './throwable.js'

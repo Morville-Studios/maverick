@@ -22,7 +22,7 @@ Basic, Circus, Kung Fu, Management, Office, Town Square, After School and the re
 
 **After School** opens with Anime, Realistic and Cel views of one rooftop scene. Select Living room to return to the indoor set. **Office** starts in Anime unless you saved another choice. In **Office**, open **Graphics → Shading** and choose **Realistic**, **Cel** or **Anime**. The preview updates while the simulation is paused. Office remembers the selection on this browser. Town Square offers the same choices on desktop. After School and generated rooms offer **Original** to restore authored camera looks. The renderer preview switches to perspective for Cel and Anime.
 
-To add the selector to a 3D host, pass `shading: 'realistic'` to `mountGameShell`. Use `shell.settings.shading` for the initial camera look and apply changes through `onSettings`. Use `shading: 'original'` when the host restores a separate look per camera. Omit this option on 2D games.
+To add the selector to a 3D host, pass `shading: 'realistic'` to `mountGameShell`. Use `shell.settings.shading` for the initial camera look and apply changes through `onSettings`. Use `shading: 'original'` when the host restores a separate look per camera. Omit this option on 2D games. Call `shell.cycleShading()` from an in-game control such as Town Hall to advance the same menu selection. It saves the choice when a storage key is configured and calls `onSettings`. It does nothing without a shading selector or after disposal.
 
 ## Anime shading
 

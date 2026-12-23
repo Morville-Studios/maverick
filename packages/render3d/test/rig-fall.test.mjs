@@ -95,3 +95,34 @@ test('extra contact spheres support a rotating assembly on a raised obstacle',()
   }
   for(const b of actor.checkpoint().state)assert.ok(Math.abs(b.velocity[1])<1)
 })
+
+test('secondary hits add momentum and torque without restarting the fall',()=>{
+  const actor=setup()
+  assert.throws(()=>actor.applyImpulse('end',[1,0,0]),/No falling body/)
+  actor.impact('top',[3,0,0],{motion:[{id:'end',velocity:[0,3,1],angular:[1,2,3]}]})
+  const snapshot=actor.checkpoint()
+  assert.throws(()=>actor.applyImpulse('end',[1,0,0],{motion:[]}),/Initial motion/)
+  assert.throws(()=>actor.applyImpulse('missing',[1,0,0]),/No falling body/)
+  assert.throws(()=>actor.applyImpulse('end',[1,0,0],{point:[0,NaN,0]}))
+  assert.deepEqual(actor.checkpoint(),snapshot)
+  actor.applyImpulse('end',[1,0,0],{point:[0,.6,0]})
+  const [top,end]=actor.checkpoint().state
+  assert.deepEqual(top.velocity,[1,0,0])
+  assert.deepEqual(end.velocity,[1,3,1])
+  near(end.angular[2],3-.1/(.4*.1*.1))
+  actor.applyImpulse('end',[0,0,-45],{maxSpeedChange:6})
+  const [a,b]=actor.checkpoint().state
+  assert.deepEqual(a.velocity,[1,0,-13])
+  assert.deepEqual(b.velocity,[1,3,-5])
+  const repeat=()=>{
+    actor.step(pose)
+    actor.applyImpulse('end',[0,1,0])
+    return actor.step(pose)
+  }
+  const hit=actor.checkpoint(), frame=repeat()
+  actor.restore(hit,pose)
+  assert.deepEqual(repeat(),frame)
+  actor.recover(pose)
+  assert.throws(()=>actor.applyImpulse('top',[1,0,0]),/No falling body/)
+  actor.dispose()
+})

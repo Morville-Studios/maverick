@@ -140,7 +140,7 @@ export function duplicateRoomObject(room:Room3D,id:string,copyId:string,offset:V
 export type RoomBehavior3D=(actor:Readonly<RoomActor3D>,tick:number,input:CharacterInput3D)=>CharacterInput3D
 
 /** Fixed 60 Hz gameplay. Drawing, editor inspection and captures never advance the simulation. */
-export function createRoomSimulation(source:Room3D,behavior?:RoomBehavior3D) {
+export function createRoomSimulation(source:Room3D,behavior?:RoomBehavior3D, options:{actorCollisions?:boolean}={}) {
   const room=structuredClone(source)
   const boxes=roomColliders(room)
   const [minX,minZ,maxX,maxZ]=room.bounds
@@ -155,12 +155,13 @@ export function createRoomSimulation(source:Room3D,behavior?:RoomBehavior3D) {
     for(const v of Object.values(value))if(v&&typeof v==='object'&&!Object.isFrozen(v))freeze(v)
   }
   freeze(room)
-  const terrain=room.landscape?.length?buildLandscape(room,boxes):undefined
+  if(options.actorCollisions&&grid)throw Error('Actor collisions require a painted landscape')
+  const terrain=room.landscape?.length?buildLandscape(room,boxes,options.actorCollisions):undefined
   const tiles=landscapeNodes(room)
   const agents=room.actors.map(actor=>{
     const body=new CharacterController3D({position:actor.position})
     const nav=grid&&actor.control==='patrol'?new NavigationAgent3D(grid,body):undefined
-    return {actor,body,nav,move:actor.control==='static'?undefined:terrain?.(actor,body),index:0,elapsed:0,clip:actor.idle}
+    return {actor,body,nav,move:terrain?.(actor,body),index:0,elapsed:0,clip:actor.idle}
   })
   let tick=0
   return {

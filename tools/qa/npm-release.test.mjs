@@ -31,12 +31,12 @@ test('consumer checker accepts pinned fixture metadata and rejects local paths a
     const {version} = JSON.parse(fs.readFileSync(path.join(directory,'package.json'),'utf8'))
     const key = 'node_modules/'+name
     fs.mkdirSync(path.join(cwd,key),{recursive:true})
-    write(key+'/package.json',{name,version,type:'module',exports:{'.':'./index.js','./render3d':'./index.js','./physics':'./index.js','./dist':'./index.js','./cinematic':'./index.js','./production':'./index.js','./tween':'./index.js','./color':'./index.js','./cast':'./index.js','./crowd':'./index.js','./xr':'./index.js'}})
+    write(key+'/package.json',{name,version,type:'module',exports:{'.':'./index.js','./render3d':'./index.js','./physics':'./index.js','./dist':'./index.js','./cinematic':'./index.js','./production':'./index.js','./tween':'./index.js','./color':'./index.js','./cast':'./index.js','./pose':'./index.js','./crowd':'./index.js','./xr':'./index.js'}})
     fs.writeFileSync(path.join(cwd,key,'index.js'),[
       'export async function openPhysics(){return null}',
       'export class Game {launch(){}}',
       'export function frameSeconds(frame,rate){return frame/rate.numerator}',
-      ...['TweenManager','kelvinSRGB','CrowdPlanner3D','GarmentLayer3D','SecondaryMesh3D','rigPlayback3D','layoutScreenText','ContactTimeline','cameraTrack3D','mediaClock','attachXRInput','AssetError','pickRaisedSurface','occupiedFootprintCells','LoadingScreen','PhysicsError','validatePhysics','CharacterPhysics3D','CastLibrary3D','performanceTrack','createRoomSimulation','prepareRoom','roomDisplay','ParticleEmitter3D','mountParticleEditor3D','WaterSurface3D','Breakable3D','mountGameShell','PhysicsContacts2D','LoadingSession','mountViewport','createViewport','prepareFrame','prepareGLB','createNative2D',
+      ...['bindPose3D','TweenManager','kelvinSRGB','CrowdPlanner3D','GarmentLayer3D','SecondaryMesh3D','rigPlayback3D','layoutScreenText','ContactTimeline','cameraTrack3D','mediaClock','attachXRInput','AssetError','pickRaisedSurface','occupiedFootprintCells','LoadingScreen','PhysicsError','validatePhysics','CharacterPhysics3D','CastLibrary3D','performanceTrack','createRoomSimulation','prepareRoom','roomDisplay','ParticleEmitter3D','mountParticleEditor3D','WaterSurface3D','Breakable3D','mountGameShell','PhysicsContacts2D','LoadingSession','mountViewport','createViewport','prepareFrame','prepareGLB','createNative2D',
         'createCameraBank','captureRange','playback','scopes','parseCube','createHeadset'].map(api=>'export function '+api+'(){}')
     ].join('\n'))
     devDependencies[name]=version

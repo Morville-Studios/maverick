@@ -1,5 +1,5 @@
-import {createViewport,layoutScreenText} from '@morvillestudios/maverick/render3d'
-import {ParticleEmitter3D} from '@morvillestudios/maverick/production'
+import {createViewport,layoutScreenText,snapshotScreenImage,screenTextRuns} from '@morvillestudios/maverick/render3d'
+import {ParticleEmitter3D,FrameProfiler3D} from '@morvillestudios/maverick/production'
 import {createCameraBank,safeAreas} from '/dist/cinematic/index.js'
 
 function check(ok,message){if(!ok)throw Error(message)}
@@ -29,6 +29,35 @@ export async function verify(){
   const sample=()=>({frame,views:panels})
   const report={}
   try{
+    const target={...frame,nodes:[{id:'test',shape:'box',position:[0,0,0],color:0xec5e33}]}
+    const split=[{...camera,id:'a',rect:[0,0,.5,1]},{...camera,id:'b',rect:[.5,0,.5,1]}]
+    const baseline=bank.render(target,panels)
+    const evaluations=bank.evaluations
+    const cached=bank.render(target,split)
+    check(bank.evaluations===evaluations,'Panels should reuse the evaluated scene')
+    check(baseline.draws>0&&cached.draws===2*baseline.draws&&cached.triangles===2*baseline.triangles,
+      'Cached camera statistics missed a panel')
+    const ink=[{...panels[0],look:'anime'}]
+    const painted=bank.render({...target},ink)
+    check(painted.draws>baseline.draws&&painted.triangles>baseline.triangles,'Lost geometry before postprocessing')
+    const meter=new FrameProfiler3D(view)
+    try{
+      const measured=meter.measure(0,()=>bank.render(target,ink))
+      const sample=meter.report().samples[0]
+      check(sample.draws===painted.draws&&sample.triangles===painted.triangles&&measured.draws===sample.draws,
+        'Camera and frame profiler disagree')
+    }finally{meter.dispose()}
+    const single=bank.render(target,panels)
+    check(single.draws===baseline.draws&&single.triangles===baseline.triangles,'Counts leaked across renders')
+    let rejected=false
+    try{bank.render(target,[{...panels[0],rect:[0,0,.00001,1]}])}
+    catch(e){rejected=e.message.includes('smaller than one pixel')}
+    check(rejected&&view.render(target).draws===baseline.draws,'Failed panel left counters accumulating')
+    report.panelDraws=[baseline.draws,cached.draws,painted.draws]
+    const first=bank.capture(target,panels,'beauty',{precompile:true})
+    check(first.rgba.some((v,i)=>i%4===0&&v>50),'Prepared mesh missing')
+    const repeat=bank.capture({...target},panels)
+    check(first.rgba.every((value,i)=>value===repeat.rgba[i]),'Shader preparation changed the image')
     paint.fillStyle='#ff0000'
     paint.fillRect(0,0,8,8)
     let reference
@@ -51,6 +80,23 @@ export async function verify(){
     paint.fillRect(0,0,8,8)
     await bank.expose(request,sample)
     check(pixel(output,12,12)[1]>250,'Dynamic screen image was cached')
+    const still=await snapshotScreenImage(image)
+    try{
+      paint.fillStyle='#ff0000'
+      paint.fillRect(0,0,8,8)
+      const layers=[{width:w,height:h,items:[{...sprite,image:still},{...sprite,x:48}]}]
+      const a=await bank.expose({frame:12,rate:24,count:2},()=>({frame:{...frame,overlays:layers},views:panels}))
+      await bank.expose({...request,count:2,finalScreen:layers,screenTiming:'sample'},sample)
+      check(output.rgba.every((v,i)=>a.rgba[i]===v),'Sample screen changed legacy bytes')
+      check(pixel(output,12,12)[1]>250&&pixel(output,60,12)[0]>250,'Recycled frame overwrote borrowed offset')
+    }finally{still.close()}
+    paint.fillStyle='#00ff00'
+    paint.fillRect(0,0,8,8)
+    const text='東京e\u0301🚀A'.repeat(682)+'ABCD'
+    paint.font='14px sans-serif'
+    const runs=screenTextRuns(text,s=>paint.measureText(s).width,{maxWidth:128})
+    check(Array.from(text).length===4096&&runs.map(r=>r.text).join('')===text&&
+      runs.every(run=>run.width<=128),'Unbounded ticker')
     if(typeof VideoFrame!=='undefined'){
       const video=new VideoFrame(image,{timestamp:0})
       try{

@@ -1,0 +1,103 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import {Mesh, MeshStandardMaterial, MeshPhysicalMaterial, Scene} from 'three'
+import {bindActorMaterials,releasePool} from '../dist/actor-materials.js'
+import {Cast} from '../dist/actors.js'
+import {testGLB} from './glb-fixture.js'
+
+test('actors share only matching source materials and release private tints independently',()=>{
+  const pool=new Map()
+  const source=new MeshStandardMaterial({color:0x102030})
+  source.name='cloth'
+  const mesh=()=>new Mesh(undefined,source)
+  const a=mesh(), b=mesh(), c=mesh()
+  c.material=source.clone()
+  const first=bindActorMaterials([a],true,pool)
+  const second=bindActorMaterials([b,c],true,pool)
+  const shared=a.material
+  assert.equal(shared,b.material)
+  assert.notEqual(shared,c.material)
+  assert.notEqual(shared,source)
+  let baseDisposed=0,privateDisposed=0
+  shared.addEventListener('dispose',()=>baseDisposed++)
+  first.update({cloth:0xff0000})
+  const tint=a.material
+  tint.addEventListener('dispose',()=>privateDisposed++)
+  assert.notEqual(tint,shared)
+  assert.equal(tint.color.getHex(),0xff0000)
+  assert.equal(shared.color.getHex(),0x102030)
+  assert.equal(tint.customProgramCacheKey(),shared.customProgramCacheKey())
+  first.update()
+  assert.equal(a.material,shared)
+  first.update({cloth:0})
+  assert.equal(a.material,tint)
+  assert.equal(a.material.color.getHex(),0)
+  first.update({})
+  assert.equal(a.material,shared)
+  first.dispose()
+  assert.equal(privateDisposed,1)
+  second.dispose()
+  assert.equal(baseDisposed,0)
+  releasePool(pool)
+  assert.equal(baseDisposed,1)
+  assert.equal(pool.size,0)
+})
+
+test('transparent, physical, studio fringes and groups remain actor-local',()=>{
+  const pool=new Map()
+  const hair=new MeshStandardMaterial({alphaTest:.3})
+  hair.userData.surface='hair'
+  const materials=[hair,new MeshStandardMaterial({transparent:true}),new MeshPhysicalMaterial(),
+    new MeshStandardMaterial({depthWrite:false}),[new MeshStandardMaterial()]]
+  const meshes=materials.map(m=>new Mesh(undefined,m))
+  const actor=bindActorMaterials(meshes,true,pool)
+  assert.equal(pool.size,0)
+  const tips=meshes[0].children[0].material
+  assert.equal(tips.color,meshes[0].material.color)
+  let disposed=false
+  tips.addEventListener('dispose',()=>disposed=true)
+  actor.dispose()
+  assert.ok(disposed)
+})
+
+test('loaded actor sharing is opt-in, scoped to an asset and reset on context loss',async()=>{
+  for(const enabled of [false,true]){
+    const scene=new Scene(),cast=new Cast(scene,false,enabled)
+    const list=['one','one','two'].map((asset,i)=>({asset,id:String(i)}))
+    const materials=()=>{
+      const result=[]
+      scene.traverse(o=>{if(o.isMesh)result.push(o.material)})
+      return result
+    }
+    await cast.load('one',testGLB(1))
+    await cast.load('two',testGLB(1))
+    cast.sync(list)
+    const [a,b,c]=materials()
+    assert.equal(a===b,enabled)
+    assert.notEqual(a,c)
+    let disposed=0
+    b.addEventListener('dispose',()=>disposed++)
+    cast.sync(list.slice(1))
+    assert.equal(disposed,0)
+    cast.reset(false)
+    assert.equal(disposed,1)
+    cast.sync(list)
+    assert.notEqual(materials()[0],a)
+    cast.unload('one')
+    assert.equal(materials().length,1)
+    cast.reset(true)
+    assert.equal(materials().length,0)
+  }
+})
+
+test('animated hair and its fringe both ignore rest-pose bounds',async()=>{
+  for(const enabled of [false,true]){
+    const scene=new Scene(),cast=new Cast(scene,true,enabled)
+    await cast.load('hair',testGLB(1,undefined,{name:'bob1Mat',alphaMode:'MASK'}))
+    cast.sync([{id:'actor',asset:'hair'}])
+    const layers=[]
+    scene.traverse(o=>{if(o.isSkinnedMesh)layers.push(o.frustumCulled)})
+    assert.deepEqual(layers,[false,false])
+    cast.reset(true)
+  }
+})

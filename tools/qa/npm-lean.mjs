@@ -12,6 +12,7 @@ const entries = {
   tween: ['', 'TweenManager Easing'],
   color: ['/cinematic', 'scopes safeAreas'],
   cast: ['/production', 'CastLibrary3D assetHash castEntry inspectGLB'],
+  ...(!baseline && {pose: ['/production', 'bindPose3D']}),
   crowd: ['/production', 'CrowdPlanner3D CrowdDirector3D bakeCrowdPoses3D']
 }
 
@@ -59,6 +60,20 @@ if (isMainThread) {
       assert.deepEqual([...lut.data.slice(0,4)], [0,1,0,1])
       assert.equal(api.kelvinSRGB(1000)[2],0)
     }
+  } else if (key === 'pose') {
+    const sampler=api.bindPose3D({duration:1,root:'cart',tracks:{
+      cart:[{time:0},{time:1,pos:[2,0,0]}],
+      arm:[{time:0},{time:1,rot:[0,0,1,0]}]
+    }},{stride:2,joints:{cart:{target:'base'},arm:{target:'boom'}}})
+    const pose=sampler.sampleInto(0)
+    assert.equal(sampler.sampleInto(.5,pose,false),pose)
+    assert.equal(pose.translations[0],2)
+    assert.equal(pose.rotations[6],Math.fround(Math.SQRT1_2))
+    assert.equal(sampler.sampleInto(.5,pose).translations[0],0)
+    assert.deepEqual(sampler.cursor().advance(1).delta,[4,0,0])
+    assert.deepEqual(sampler.sampleInto(1),sampler.sampleInto(0))
+    assert.deepEqual(sampler.sampleInto(.5),pose)
+    assert.equal(api.bindPose3D,(await import('@morvillestudios/maverick/production')).bindPose3D)
   } else if (key === 'crowd') {
     const track = api.bakeCrowdPoses3D(2,24,t=>new Float32Array(16).fill(t))
     assert.equal(track.at(1/24)[0],Math.fround(1/24))

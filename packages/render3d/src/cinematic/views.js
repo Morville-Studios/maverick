@@ -1,4 +1,5 @@
-import {ScreenPasses} from '../passes.js'
+import {attachProps} from './attachments.js'
+import {ScreenPasses,frameStats} from '../passes.js'
 import {snapshot,vectors} from './motion.js'
 import {accumulate,shutterSamples} from './capture.js'
 import {captureMaterials,readPixels,passes} from './capture.js'
@@ -64,33 +65,12 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
   if(renderer.present)throw Error('Surface occupied')
   let overlays
   let pass='beauty'
+  let precompile=false,compiled=false
   const materials=captureMaterials(renderer)
   const optics=createOptics(renderer)
-  const toon=new Map()
-  const gradient=new T.DataTexture(new Uint8Array([60,145,218,255]),4,1,T.RedFormat)
-  gradient.needsUpdate=true
+  const cel=createCelPass()
   const lens=new T.PerspectiveCamera()
   let reference,previous,attachment,active,cached,disposed=false, evaluations=0
-  function drawStylized(scene,draw){
-    const restore=[]
-    try{
-      scene.traverse(obj=>{
-        const source=obj.material
-        // Instanced skins carry their transforms and cel bands in LiveDraw.
-        // Replacing that material would collapse every actor onto the origin.
-        if(!obj.isMesh||!source?.isMeshStandardMaterial||obj.geometry?.isInstancedBufferGeometry)return
-        let target=toon.get(source)
-        if(!target){
-          target=new T.MeshToonMaterial({gradientMap:gradient,map:source.map,side:source.side,
-            transparent:source.transparent,alphaTest:source.alphaTest,alphaMap:source.alphaMap})
-          toon.set(source,target)
-        }
-        target.color.copy(source.color)
-        restore.push([obj,source]);obj.material=target
-      })
-      draw(lens)
-    } finally { for(const [obj,source] of restore)obj.material=source }
-  }
   function present(scene,camera,draw){
     if(!active){cached=undefined;return draw(camera)}
     const restore=beforeDraw?.(scene,camera)
@@ -99,7 +79,8 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
   }
   function drawPanels(scene,camera,draw){
     if(!cached){
-      if(attachment){
+      if(Array.isArray(attachment))attachProps(scene.children,viewport,attachment)
+      else if(attachment){
         const {actor,joint,offset,scale,children}=attachment
         const point=viewport.joints(actor)[joint]
         const props=scene.children.filter(o=>o.isGroup&&o.scale.x===scale&&o.children.length===children)
@@ -143,7 +124,16 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
         projection(lens,view,width,height)
         if(reference)reference.set(view.id,snapshot(scene,lens))
         if(pass==='motion'){vectors(renderer,scene,lens,previous?.get(view.id),draw);continue}
-        const paint=()=>view.look==='cel'?drawStylized(scene,draw):draw(lens)
+        const paint=()=>{
+          if(view.look==='cel')return cel.draw(scene,lens,draw)
+          // Queue material links together before the first per-mesh shader readback.
+          // The panel's lighting and target must already be active.
+          if(precompile&&!compiled){
+            renderer.compile(scene,lens)
+            compiled=true
+          }
+          return draw(lens)
+        }
         if(pass!=='beauty')materials.draw(pass,scene,lens,draw)
         else{
           const bg=scene.background,alpha=renderer.getClearAlpha()
@@ -165,17 +155,22 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
       try{this.render(frame,views,options);return reference}finally{reference=null}
     },
     async expose(params,sample){
-      const {finalScreen,signal,target}=params
+      const {finalScreen,screenTiming='final',signal,target}=params
+      if(!['final','sample'].includes(screenTiming))throw RangeError('Invalid screen timing')
+      const layers=screenTiming==='sample'&&finalScreen
+        ? Array.isArray(finalScreen)?finalScreen:[finalScreen]
+        : null
       signal?.throwIfAborted()
       const pixels=await accumulate(shutterSamples(params),async mark=>{
         signal?.throwIfAborted()
         const {frame,views,options}=await sample(mark.seconds)
         signal?.throwIfAborted()
-        return this.capture(frame,views.map(v=>({...v,jitter:mark.jitter})),'beauty',options)
+        const scene=layers?.length ? {...frame,overlays:[...(frame.overlays??[]),...layers]} : frame
+        return this.capture(scene,views.map(v=>({...v,jitter:mark.jitter})),'beauty',options)
       })
       signal?.throwIfAborted()
       if(disposed)throw Error('Camera bank unavailable')
-      if(finalScreen){
+      if(finalScreen&&screenTiming==='final'){
         overlays??=new ScreenPasses(renderer)
         overlays.compose(pixels.width,pixels.height,pixels.rgba,finalScreen)
         return readPixels(renderer,'beauty',target)
@@ -201,31 +196,68 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
     render(frame,views,options={}){
       if(disposed||active)throw Error('Camera bank unavailable')
       validateViews(views)
-      attachment=options.attachment
+      if(options.attachments && options.attachment)throw Error('Choose one attachment format')
+      attachment=options.attachments??options.attachment
+      precompile=options.precompile===true
       active=views
+      // Three resets counters at each draw. Keep all panels and postprocessing
+      // in one frame, respecting an enclosing FrameProfiler3D measurement.
+      const {info}=renderer,reset=info.autoReset
       try{
+        if(reset){info.autoReset=false;info.reset()}
         if(cached?.frame===frame && viewport.status==='ready' && cached.attachment===attachment &&
           !frame.screens?.length && !frame.overlays?.length){
           present(cached.scene,cached.camera,cached.draw)
-          return cached.stats
+          return frameStats(renderer,viewport.status,true)
         }
         cached=undefined
         const stats=viewport.render(frame,{capture:!!options.capture})
         evaluations++
-        if(cached)Object.assign(cached,{frame,stats,attachment})
+        if(cached)Object.assign(cached,{frame,attachment})
         return stats
       }catch(error){cached=undefined;throw error}
-      finally{active=null}
+      finally{info.autoReset=reset;active=null}
     },
     dispose(){
       if(disposed)return
       disposed=true;cached=undefined
       if(renderer.present===present){delete renderer.present;delete renderer.releaseBank}
-      for(const material of toon.values())material.dispose()
+      cel.dispose()
       overlays?.dispose()
-      materials.dispose();optics.dispose();gradient.dispose();toon.clear()
+      materials.dispose();optics.dispose()
     }
   }
   renderer.releaseBank=dispose=>{cached=undefined;if(dispose)bank.dispose()}
   return bank
+}
+
+export function createCelPass(){
+  const toon=new Map()
+  const gradient=new T.DataTexture(new Uint8Array([60,145,218,255]),4,1,T.RedFormat)
+  gradient.needsUpdate=true
+  function drawStylized(scene,lens,draw){
+    const restore=[]
+    try{
+      scene.traverse(obj=>{
+        const source=obj.material
+        // Instanced skins carry their transforms and cel bands in LiveDraw.
+        // Replacing that material would collapse every actor onto the origin.
+        if(!obj.isMesh||!source?.isMeshStandardMaterial||obj.geometry?.isInstancedBufferGeometry)return
+        let target=toon.get(source)
+        if(!target){
+          target=new T.MeshToonMaterial({gradientMap:gradient,map:source.map,side:source.side,
+            transparent:source.transparent,alphaTest:source.alphaTest,alphaMap:source.alphaMap})
+          toon.set(source,target)
+        }
+        target.color.copy(source.color)
+        restore.push([obj,source]);obj.material=target
+      })
+      draw(lens)
+    } finally { for(const [obj,source] of restore)obj.material=source }
+  }
+  return {draw:drawStylized,dispose(){
+    for(const material of toon.values())material.dispose()
+    gradient.dispose()
+    toon.clear()
+  }}
 }

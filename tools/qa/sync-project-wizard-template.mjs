@@ -16,7 +16,8 @@ const compiled = '// Generated from src/VisualPhysicsConfig.ts by sync-project-w
     newLine: ts.NewLineKind.LineFeed } }).outputText;
 if (process.argv.includes('--write')) fs.writeFileSync(checker, compiled);
 else assert.equal(fs.readFileSync(checker,'utf8').replaceAll('\r\n','\n'), compiled, 'Stale physics validator');
-const sharedEditorFiles = [...sceneEditorFiles, 'behavior-studio.js', 'behavior-timeline.mjs'];
+const sharedEditorFiles = [...sceneEditorFiles, 'behavior-studio.js', 'behavior-timeline.mjs',
+  'new-project.html', 'new-project.js', 'project-wizard-files.mjs'];
 for (const dir of ['docs/tutorial/editor', 'examples/management/tools/editor', 'packages/create-maverick/template/tools/editor']) {
   for (const name of sharedEditorFiles) {
     // Management has its own Play adapter for its older debugger and launch flow.
@@ -34,12 +35,6 @@ const destinations = [
   path.join(repo, 'docs/tutorial/editor/new-project-template.json'),
   path.join(repo, 'examples/management/tools/editor/new-project-template.json'),
 ];
-for (const file of ['new-project.html','new-project.js','project-wizard-files.mjs']) {
-  const source = fs.readFileSync(path.join(repo,'tools/editor',file),'utf8');
-  const target = path.join(repo,'examples/management/tools/editor',file);
-  if (process.argv.includes('--write')) fs.writeFileSync(target, source);
-  else assert.equal(fs.readFileSync(target,'utf8'),source,'Stale Management wizard '+file);
-}
 fs.mkdirSync(artifacts, { recursive: true });
 const root = path.join(fs.mkdtempSync(path.join(artifacts, 'wizard-sync-')), 'wizard-template');
 execFileSync(process.execPath, [path.join(repo, 'packages/create-maverick/bin/create-maverick.js'), root, '--project-id', 'wizard-template'], { cwd: repo, stdio: 'pipe' });

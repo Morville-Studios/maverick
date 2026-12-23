@@ -1,5 +1,7 @@
 # Avatarium comparison plan
 
+**Current ownership.** [Garment ownership and compatibility](adr/0054-garment-ownership.md) supersedes earlier garment assignments. Avatarium owns garment construction, fitting, garment-specific collision correction, cloth behavior and animation baking. Existing APIs remain available. Specialized solver work in Maverick is paused. Prioritize generic runtime physics, animation playback, material rendering and scene performance. Cinemo owns direction and film production.
+
 Approved tests for [MAV-145](engineering/tasks/MAV-145.md). All numbers below describe the earlier Avatarium run or future targets. Use the [shared comparison rules](engineering/tasks/MAV-145.md#comparison-rules) for new results.
 
 Avatarium owns model, rig, action, material and fitting authoring, local AI jobs, Blender integration, release writing and independent checks. Blender can supply modeling, grooming, weighting, animation and offline simulation. Maverick interprets exported data in an editor, game or film. Keep private references, editable files and authoring tools out of playback. Use existing assets while AVA-33 onward is still planned.

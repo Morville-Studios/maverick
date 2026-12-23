@@ -9,6 +9,13 @@ import {
 } from 'three'
 import type { Frame3D, ScreenItem, ScreenPass } from './scene.js'
 
+// Return a fresh snapshot even when multiple panels reuse an evaluated scene.
+export function frameStats(renderer: WebGLRenderer, status: import('./index.js').Status, drawn: boolean) {
+  const { render, memory } = renderer.info
+  return { status, draws: drawn ? render.calls : 0, triangles: drawn ? render.triangles : 0,
+    textures: memory.textures, geometries: memory.geometries }
+}
+
 // One bank per viewport. Only the world pass is redirected, never HUD or offscreen draws.
 type WorldRenderer = WebGLRenderer & {
   releaseBank?:(dispose:boolean)=>void
