@@ -1,6 +1,6 @@
 import {
   Color, CubeCamera, Light, Mesh, MeshStandardMaterial, WebGLCubeRenderTarget,
-  type Material, type Scene, type WebGLRenderer
+  type Material, type Object3D, type Scene, type WebGLRenderer
 } from 'three'
 import type { ReflectionProbe3D } from './scene.js'
 import { inferSurface } from './studio.js'
@@ -65,11 +65,12 @@ export function inheritReflection(source: Material, target: Material) {
 }
 
 /** One world probe per evaluated scene, shared by all receiver instances.
- * Only ordinary world nodes contribute. Never render a receiver into itself. */
+ * Explicit contributors and receivers are disjoint to avoid texture feedback. */
 export class SceneReflection {
   private camera?: CubeCamera
   private dirty=true
   private receivers=new Set<Material>()
+  private contributors=new Set<Object3D>()
   private binding?: Binding
   private readonly black = new Color(0)
   get colorBytes() {
@@ -94,9 +95,15 @@ export class SceneReflection {
       p.fromArray(spec.position)
       this.binding!.strength.value = spec.intensity ?? .35
     }
+    const guests=new Set<Object3D>()
     const next=new Set<Material>()
     for (const root of scene.children) {
       if (root.userData.frameNodeId || root instanceof Light) continue
+      if(spec.contributors?.actors?.includes(root.userData.actorId)||
+        spec.contributors?.liveGroups?.includes(root.userData.liveSlot)){
+        guests.add(root)
+        continue
+      }
       root.traverse(object => {
         if (!(object instanceof Mesh)) return
         for (const m of Array.isArray(object.material) ? object.material : [object.material]) {
@@ -109,12 +116,14 @@ export class SceneReflection {
       })
     }
     for(const m of this.receivers)if(!next.has(m))bind(m)
+    this.dirty ||= guests.size!==this.contributors.size||[...guests].some(o=>!this.contributors.has(o))
+    this.contributors=guests
     this.receivers=next
   }
   capture(renderer: WebGLRenderer, scene: Scene) {
     const camera = this.camera
     if (!camera || !this.dirty) return
-    const hidden = scene.children.filter(o=>o.visible && !o.userData.frameNodeId && !(o instanceof Light))
+    const hidden = scene.children.filter(o=>o.visible && !this.contributors.has(o) && !o.userData.frameNodeId && !(o instanceof Light))
     const background=scene.background, shadow=renderer.shadowMap.enabled, xr=renderer.xr.enabled
     const target=renderer.getRenderTarget(), face=renderer.getActiveCubeFace(), level=renderer.getActiveMipmapLevel()
     try {
@@ -134,6 +143,7 @@ export class SceneReflection {
   dispose() {
     for(const m of this.receivers)bind(m)
     this.receivers.clear()
+    this.contributors.clear()
     this.camera?.renderTarget.dispose()
     this.camera = undefined
     this.dirty=true

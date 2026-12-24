@@ -5,61 +5,70 @@ import fs from 'node:fs'
 import path from 'node:path'
 import {fileURLToPath} from 'node:url'
 
-assert.ok(!('MAVERICK_ROOT' in process.env),'Unset MAVERICK_ROOT')
-const root = fs.realpathSync(process.cwd())
-assert.equal(fs.realpathSync(path.dirname(fileURLToPath(import.meta.url))),root)
-const read = file => JSON.parse(fs.readFileSync(file,'utf8'))
-const release = read('release.json')
-const lock = read('package-lock.json').packages
-const manifest = read('package.json')
-const retired = '@morvillestudios/maverick-render3d'
-const sections=['dependencies','devDependencies','optionalDependencies','peerDependencies']
-const legacyPin=sections.some(section=>Object.entries(manifest[section] ?? {}).some(
-  ([name,pin])=>name===retired || pin==='npm:'+retired || pin.startsWith('npm:'+retired+'@')))
-const legacyInstall=Object.entries(lock).some(([key,pkg])=>
-  key.endsWith('node_modules/'+retired) || pkg.name===retired)
-assert.ok(!legacyPin && !legacyInstall,'Remove '+retired+' and regenerate the lockfile before verifying Maverick')
-const names = ['@morvillestudios/maverick']
-assert.deepEqual(release.packages.map(pkg=>pkg.name),names)
-for (const {name,version,integrity} of release.packages) {
-  assert.equal(manifest.dependencies?.[name] ?? manifest.devDependencies?.[name],version)
-  const key = 'node_modules/'+name
-  const installed = lock[key]
-  assert.equal(installed.version,version)
-  assert.equal(installed.integrity,integrity)
-  assert.equal(new URL(installed.resolved).origin,'https://registry.npmjs.org')
-  assert.ok(!installed.link)
-  const entry = fs.realpathSync(fileURLToPath(import.meta.resolve(name)))
-  assert.ok(entry.startsWith(path.join(root,key)+path.sep))
-  assert.equal(read(path.join(key,'package.json')).version,version)
-  console.log('Verified',name,version,integrity,entry)
+// The tarball and the registry install must expose the same runtime features.
+export function requiredAPIs(name) {
+  const expected = {
+    [name+'/physics']: 'resolvePhysicsProfile validatePhysics openPhysics PhysicsError',
+    [name+'/tween']: 'TweenManager TimerManager Signal',
+    [name+'/color']: 'parseCubeData kelvinSRGB scopes safeAreas temperatureFromWarmth',
+    [name+'/cast']: 'CastLibrary3D assetHash castEntry swapVariant performanceTrack inspectGLB',
+    [name+'/screen']: 'createScreenViewport worldToIso isoToWorld',
+    [name+'/pose']: 'bindPose3D bindPoseBlend3D bindLocomotion3D',
+    [name+'/runtime-physics']: 'PhysicsWorld3D castShape3D overlapShape3D raycast3D CharacterPhysics3D ContactSurface3D SecondaryMesh3D cameraSegment3D',
+    [name+'/crowd']: 'CrowdDirector3D CrowdPlanner3D bakeCrowdPoses3D',
+    [name]: 'ComponentRegistry RuntimeDiagnostics RuntimeTrace ReplicationServer ReplicationClient validateFixedInput FixedReplay captureInputFrame SubtitleTrack controlProfile saveControlProfile loadControlProfile Game GamepadCheck gamepadStick GameLog LoadingScreen pickRaisedSurface occupiedFootprintCells rotateFootprintOffset mountGameShell Scene SceneManager SceneSerializer Camera2D GameViewport WebGL2Renderer InputManager isVisualPhysicsConfig BoxCollider2D boundsOverlap2D withinRadius2D CollisionSystem PhysicsContacts2D sampleFramePhysics2D KinematicBody SpriteManager AnimationPlayer SoundMixer TileMap ManagedTileMap GridPathfinder worldToIso isoToWorld SaveManager AssetManifestLoader LoadingSession LoadingBatch LoadingError UIManager mountManagedUI mountManagedUIAccessibility createManagedLighting VisualBehaviorRunner createVisualSceneHost',
+    [name+'/render3d']: 'screenTextRuns snapshotScreenImage layoutScreenText ContactTimeline contactFrame AssetError createViewport mountViewport createNative2D validateScreen validateFrame CharacterAnimator3D CharacterController3D canSeeCharacter3D headingTo3D NavigationAgent3D NavigationGrid3D prepareGLB prepareFrame prepareFrameAsync',
+    [name+'/cinematic']: 'cameraTrack3D timedTravel3D mediaClock temperatureFromWarmth createCameraBank frameSeconds validateViews captureRange captureSequence captureTake playback shutterSamples accumulate parseCube scopes safeAreas kelvin',
+    [name+'/production']: 'diagnoseShader3D MeshClusters3D WorldCells3D worldPoint3D localPoint3D GameCamera3D GroundController3D generateTerrain3D NavigationMesh3D BehaviorTree3D PatrolPursuit3D steerCrowd3D WorldStream3D TerrainSurface3D SurfaceMarks3D Weather3D sampleSun3D validateMaterial3D decodeMeshoptGLB3D loadKTX2Texture3D plantFoot3D bindLocomotion3D bindLoadedMotion3D StaticChunks3D selectTexture3D PreviewQuality3D projectedDetail3D bindPoseBlend3D cameraSegment3D ThrowableSphere3D GarmentLayer3D GarmentCage3D ContactSurface3D PhysicsContacts3D queryRigHits3D contactFrame rigPlayback3D compareGLBVariants3D packAtlas3D FrameProfiler3D CharacterStream3D alignInteraction3D facialTrack3D CharacterPhysics3D SecondaryMesh3D TerrainGrid3D TerrainWalker3D CrowdPlanner3D CrowdDirector3D CastLibrary3D createRoomSimulation starterRoom roomDisplay prepareRoom bindPose3D performanceTrack ParticleEmitter3D particleSettings3D mountParticleEditor3D WaterSurface3D Breakable3D Wearable3D swapWardrobe3D landscapeNodes duplicateRoomObject',
+    [name+'/xr']: 'createHeadset attachXRInput pickScene3D'
+  }
+  expected[name+'/dist']=expected[name]
+  return expected
 }
-const base = await import(names[0])
-const physics = await import(names[0]+'/physics')
-for(const api of ['validatePhysics','openPhysics','PhysicsError'])assert.equal(typeof physics[api],'function',api)
-assert.equal(await physics.openPhysics({}, {}, ()=>assert.fail()),null)
-const dist = await import(names[0]+'/dist')
-const renderer = await import(names[0]+'/render3d')
-const cinema = await import(names[0]+'/cinematic')
-const xr = await import(names[0]+'/xr')
-const production = await import(names[0]+'/production')
-for(const [entry,api] of Object.entries({screen:'createScreenViewport',tween:'TweenManager',color:'kelvinSRGB',cast:'CastLibrary3D','runtime-physics':'cameraSegment3D',pose:'bindPoseBlend3D',crowd:'CrowdPlanner3D'})) {
-  const module=await import(names[0]+'/'+entry)
-  assert.equal(typeof module[api],'function',api)
+
+async function verifyInstall() {
+  assert.ok(!('MAVERICK_ROOT' in process.env),'Unset MAVERICK_ROOT')
+  const root = fs.realpathSync(process.cwd())
+  assert.equal(fs.realpathSync(path.dirname(fileURLToPath(import.meta.url))),root)
+  const read = file => JSON.parse(fs.readFileSync(file,'utf8'))
+  const release = read('release.json')
+  const lock = read('package-lock.json').packages
+  const manifest = read('package.json')
+  const retired = '@morvillestudios/maverick-render3d'
+  const sections=['dependencies','devDependencies','optionalDependencies','peerDependencies']
+  const legacyPin=sections.some(section=>Object.entries(manifest[section] ?? {}).some(
+    ([name,pin])=>name===retired || pin==='npm:'+retired || pin.startsWith('npm:'+retired+'@')))
+  const legacyInstall=Object.entries(lock).some(([key,pkg])=>
+    key.endsWith('node_modules/'+retired) || pkg.name===retired)
+  assert.ok(!legacyPin && !legacyInstall,'Remove '+retired+' and regenerate the lockfile before verifying Maverick')
+  const names = ['@morvillestudios/maverick']
+  assert.deepEqual(release.packages.map(pkg=>pkg.name),names)
+  for (const {name,version,integrity} of release.packages) {
+    assert.equal(manifest.dependencies?.[name] ?? manifest.devDependencies?.[name],version)
+    const key = 'node_modules/'+name
+    const installed = lock[key]
+    assert.equal(installed.version,version)
+    assert.equal(installed.integrity,integrity)
+    assert.equal(new URL(installed.resolved).origin,'https://registry.npmjs.org')
+    assert.ok(!installed.link)
+    const entry = fs.realpathSync(fileURLToPath(import.meta.resolve(name)))
+    assert.ok(entry.startsWith(path.join(root,key)+path.sep))
+    assert.equal(read(path.join(key,'package.json')).version,version)
+    console.log('Verified',name,version,integrity,entry)
+  }
+  const [name]=names
+  for(const [entry,apis] of Object.entries(requiredAPIs(name))){
+    const module=await import(entry)
+    for(const api of apis.split(' '))assert.equal(typeof module[api],'function',entry+' '+api)
+  }
+  const physics=await import(name+'/physics')
+  assert.equal(await physics.openPhysics({}, {}, ()=>assert.fail()),null)
+  const cinema=await import(name+'/cinematic')
+  assert.equal(cinema.frameSeconds(12,{numerator:24,denominator:1}),.5)
+  for(const entry of [name,name+'/dist']){
+    const {Game}=await import(entry)
+    assert.equal(typeof Game.prototype.launch,'function')
+  }
 }
-for(const api of ['GarmentLayer3D','SecondaryMesh3D','rigPlayback3D','CharacterPhysics3D','CastLibrary3D','performanceTrack','createRoomSimulation','prepareRoom','roomDisplay','ParticleEmitter3D','mountParticleEditor3D','WaterSurface3D','Breakable3D'])
-  assert.equal(typeof production[api],'function',api)
-for (const entry of [base,dist]) {
-  for(const api of ['LoadingScreen','pickRaisedSurface','occupiedFootprintCells'])assert.equal(typeof entry[api],'function',api)
-  assert.equal(typeof entry.mountGameShell,'function')
-  assert.equal(typeof entry.PhysicsContacts2D,'function')
-  assert.equal(typeof entry.Game.prototype.launch,'function')
-  assert.equal(typeof entry.LoadingSession,'function')
-}
-for(const api of ['layoutScreenText','ContactTimeline','AssetError','mountViewport','createViewport','prepareFrame','prepareGLB','createNative2D'])
-  assert.equal(typeof renderer[api],'function',api)
-for(const api of ['cameraTrack3D','mediaClock','createCameraBank','captureRange','playback','scopes','parseCube'])
-  assert.equal(typeof cinema[api],'function',api)
-assert.equal(typeof xr.attachXRInput,'function')
-assert.equal(typeof xr.createHeadset,'function')
-assert.equal(cinema.frameSeconds(12,{numerator:24,denominator:1}),.5)
+
+if(process.argv[1]&&fs.realpathSync(process.argv[1])===fileURLToPath(import.meta.url))await verifyInstall()

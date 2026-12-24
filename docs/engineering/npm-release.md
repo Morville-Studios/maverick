@@ -1,6 +1,6 @@
 # Maverick npm release guide
 
-The 0.16.0 candidate consolidates all engine features into one MIT-licensed package. The root declares Three.js 0.180.0. Keep applicable license notices when bundling. The private compiler workspace under packages/render3d supplies the implementation. Only the engine is published. The archive excludes demos, character models, authoring tools and test data.
+The [expanded 0.17.0 milestone](../SPEC-017.md#expanded-0170-requirements) remains open. A master push still triggers automated publication after CI. Keep unreleased work off master until ready. Ship reusable runtime features in one MIT-licensed package. The root declares Three.js 0.180.0. Keep applicable license notices when bundling. The private compiler workspace under packages/render3d supplies the implementation. Only the engine is published. The archive excludes demos, character models, authoring tools and test data.
 
 | Entry under @morvillestudios/maverick | Modules | Purpose |
 | --- | --- | --- |
@@ -39,7 +39,7 @@ node tools/qa/sync-headless.mjs --check
 npm run verify:npm
 ```
 
-The final command builds and packs Maverick, checks the file list, types, licenses, dependencies and integrity, then tests independent projects. It checks publication eligibility on npm with a dry run. Use `npm run verify:npm -- --local-only` to omit the publication check. Exercise 2D and 3D physics, generated games, Vite bundles and WebGL2. Inspect installed packages and emitted code for unexpected editor dependencies. [Maverick IDE](https://github.com/Morville-Studios/maverick-ide) owns editor journeys and export pilots. Its installation is independent of engine release preparation. Set CHROME_BIN if Chromium is outside its default location. The test enables the built-in WebSocket client on Node 20. Review the archive and `.artifacts/npm/release.json`. A local manifest can include uncommitted changes. Publish only the tested workflow artifact.
+The final command builds and packs Maverick, checks the file list, types, licenses, dependencies and integrity, then tests independent projects. It checks publication eligibility on npm with a dry run. Use `npm run verify:npm -- --local-only` to omit the publication check. In Windows PowerShell use `npm.cmd run verify:npm -- --local-only` to preserve the option. Exercise 2D and 3D physics, generated games, Vite bundles and WebGL2. Inspect installed packages and emitted code for unexpected editor dependencies. [Maverick IDE](https://github.com/Morville-Studios/maverick-ide) owns editor journeys and export pilots. Its installation is independent of engine release preparation. Set CHROME_BIN if Chromium is outside its default location. The test enables the built-in WebSocket client on Node 20. Review the archive and `.artifacts/npm/release.json`. A local manifest can include uncommitted changes. Publish only the tested workflow artifact.
 
 ## Migrate a game or host
 
@@ -50,13 +50,13 @@ For mixed scenes let Game mount the shared viewport. Load assets through game.Vi
 Before publication install the workflow archive for local testing in a clean consumer. Keep the temporary file pin out of the final lockfile.
 
 ```sh
-npm install --no-save ./morvillestudios-maverick-0.16.0.tgz
+npm install --no-save ./morvillestudios-maverick-0.17.0.tgz
 ```
 
 After publication install the exact registry version from the approved release manifest. For a bundled build use the following command for the baseline.
 
 ```sh
-npm install --save-dev --save-exact @morvillestudios/maverick@0.16.0
+npm install --save-dev --save-exact @morvillestudios/maverick@0.17.0
 ```
 
 Commit the consumer manifest and regenerated lockfile together after verifying the integration. For a coordinated baseline change, update the manifests, locks, and CLI pin together. Regenerate the headless validator with `node tools/qa/sync-headless.mjs --write`.
@@ -65,12 +65,12 @@ Commit the consumer manifest and regenerated lockfile together after verifying t
 
 Each [master push](../../.github/workflows/publish-npm.yml) queues the entire CI and release sequence. Pull requests run CI only. GitHub's maximum concurrency queue holds up to 100 pending runs. The npm-production environment restricts deployments to master with no reviewer. Keep the engine npm trusted publisher bound to Morville-Studios/maverick, publish-npm.yml and npm-production. Only the publish job receives OIDC permission.
 
-[Run 11](https://github.com/Morville-Studios/maverick/actions/runs/50743017228) published the previous 0.10.0 engine and separate renderer. For the first split release, push Maverick first. Allow its registry-install check to succeed before pushing the IDE, whose independent workflow installs the exact public 0.16.0 package. The commit that changes the root version to 0.16.0 publishes 0.16.0 when pushed as the master tip. Each subsequent first-parent commit adds one patch until the next version change. Both jobs use full Git history so reruns select the same version. Pushing multiple commits together publishes only the tip and may leave gaps. The runner stamps the manifest, lock and scaffold in its checkout without committing.
+[Run 11](https://github.com/Morville-Studios/maverick/actions/runs/50743017228) published the previous 0.10.0 engine and separate renderer. The independent IDE consumes a published engine and is outside the engine release workflow. The commit that changes the root version to 0.17.0 publishes 0.17.0 when pushed as the master tip. Each subsequent first-parent commit adds one patch until the next version change. Both jobs use full Git history so reruns select the same version. Pushing multiple commits together publishes only the tip and may leave gaps. The runner stamps the manifest, lock and scaffold in its checkout without committing.
 
-After CI passes, the prepare job checks the stamped package and builds demos using the archive. It uploads the archive and release.json for 14 days. The publication job verifies manifest and archive hashes, publishes to latest, waits for matching registry metadata and installs the exact version with a fresh cache. Retain workflow and registry evidence before declaring success.
+After CI passes, the prepare job checks the stamped package and builds demos using the archive. It uploads the archive and release.json for 14 days. The publication job verifies manifest and archive hashes, publishes to latest, waits for matching registry metadata and installs the exact version with a fresh cache. Both local archive checks and registry checks use [the same required API list](../../tools/qa/check-npm-consumer.mjs) for all 14 public imports. Retain workflow and registry evidence before declaring success.
 
 ## Recovery and host acceptance
 
-A fresh push fails on a version collision. For an interrupted publication, compare the registry integrity from `npm view @morvillestudios/maverick@0.16.0 dist.integrity` with the manifest, substituting the run's actual version. Rerun the failed publish job with the original artifacts. A matching version can be verified again. Conflicting bytes block publication. Never overwrite or unpublish an existing release to retry.
+A fresh push fails on a version collision. For an interrupted publication, compare the registry integrity from `npm view @morvillestudios/maverick@0.17.0 dist.integrity` with the manifest, substituting the run's actual version. Rerun the failed publish job with the original artifacts. A matching version can be verified again. Conflicting bytes block publication. Never overwrite or unpublish an existing release to retry.
 
 Keep both original projects on their published stable dependency until approval and publication. Verify the candidate with Maverick’s clean package consumers. Avatarium and Cinemo own [adoption and product checks](../MAVERICK-016.md) after release.

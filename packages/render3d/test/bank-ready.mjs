@@ -3,7 +3,7 @@ export async function checkCameraPreparation(glb,textured) {
   const {createViewport,prepareGLB}=await import('/dist/index.js')
   const {createCameraBank}=await import('/dist/cinematic/index.js')
   const canvas=document.createElement('canvas')
-  canvas.width=192;canvas.height=96
+  canvas.width=640;canvas.height=360
   const view=createViewport(canvas,{studio:true})
   const gl=canvas.getContext('webgl2')
   const parallel=!!gl.getExtension('KHR_parallel_shader_compile')
@@ -22,15 +22,15 @@ export async function checkCameraPreparation(glb,textured) {
   ]
   const assert=(ok,message)=>{if(!ok)throw Error(message)}
   const pixels=()=>{
-    const out=new Uint8Array(192*96*4)
-    gl.readPixels(0,0,192,96,gl.RGBA,gl.UNSIGNED_BYTE,out)
+    const out=new Uint8Array(canvas.width*canvas.height*4)
+    gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,out)
     return out
   }
   const expectAbort=async promise=>{
     try{await promise}catch(e){if(e.name==='AbortError')return;throw e}
     throw Error('Expected cancellation')
   }
-  const prepare=(signal)=>bank.prepareFrameAsync(frame,panels,{signal})
+  const prepare=(signal,measure)=>bank.prepareFrameAsync(frame,panels,{signal,measure})
   async function measure(){
     const before=bank.evaluations,calls=presentations,links=programs
     const tasks=[]
@@ -38,11 +38,15 @@ export async function checkCameraPreparation(glb,textured) {
       ? new PerformanceObserver(list=>tasks.push(...list.getEntries())) : null
     observer?.observe({entryTypes:['longtask']})
     const start=performance.now()
-    const pending=prepare()
+    let timing,image
+    const pending=prepare(undefined,{report:t=>{timing=t},readback:()=>{image=pixels()}})
     const queueMs=performance.now()-start
     const stats=await pending
     const elapsedMs=performance.now()-start
-    const image=pixels()
+    assert(timing&&timing.readbackMs!==null&&Object.values(timing).every(v=>Number.isFinite(v)&&v>=0),'Invalid stage timings')
+    assert(timing.texturesVisited>=1,'Missing texture preparation')
+    const sum=timing.setupMs+timing.compileMs+timing.linkWaitMs+timing.textureUploadMs+timing.presentationMs+timing.readbackMs
+    assert(Math.abs(timing.totalMs-sum)<.001,'Unaccounted preparation time')
     assert(bank.evaluations===before+1&&presentations===calls+1,'Repeated evaluation or presentation')
     const pose=view.readPose('extra').worldMatrices
     // Let the browser report any tasks exceeding the 50 ms observer threshold.
@@ -54,7 +58,7 @@ export async function checkCameraPreparation(glb,textured) {
     assert(pixels().every((p,i)=>image[i]===p),'Prepared pixels changed')
     assert(view.readPose('extra').worldMatrices.every((v,i)=>v===pose[i]),'Prepared pose changed')
     assert(new Set(image).size>10,'Blank panels')
-    return {...stats,longestTaskMs,queueMs,elapsedMs,linked:programs-links}
+    return {...stats,timing,longestTaskMs,queueMs,elapsedMs,linked:programs-links}
   }
   try{
     const source='data:application/octet-stream;base64,'+glb
@@ -76,7 +80,18 @@ export async function checkCameraPreparation(glb,textured) {
       await prepareGLB(view,'tex',source)
       view.unloadGLB('tex')
     }finally{window.createImageBitmap=decode;finish()}
+    await view.loadGLB('mapped',Uint8Array.from(atob(textured),s=>s.charCodeAt(0)).buffer)
+    frame.actors.push({id:'map',asset:'mapped',position:[-.7,-.3,-.1]},
+      {id:'crossing',asset:'rig',motion:{clip:'walk',seconds:.125},position:[30,0,0]})
+    frame.boundsRevision=1
+    frame.actors.at(-1).animatedBounds={center:[30,0,0],radius:3,revision:1}
+    frame.sun={position:[1,2,3],intensity:1,shadows:true}
     const cold=await measure(),warm=await measure()
+    frame.actors.at(-1).position=[.3,0,0]
+    frame.boundsRevision=2
+    frame.actors.at(-1).animatedBounds={center:[.3,0,0],radius:3,revision:2}
+    const crossing=await measure()
+    assert(crossing.draws>warm.draws,'Hidden rig did not cross into view')
     const pre=new AbortController()
     pre.abort('custom reason')
     await expectAbort(prepare(pre.signal))
@@ -94,10 +109,10 @@ export async function checkCameraPreparation(glb,textured) {
     await expectAbort(prepare(c.signal))
     cancel=null
     const retry=await measure()
-    assert(retry.geometries===warm.geometries&&retry.textures===warm.textures&&retry.linked===0,'Resources grew on retry')
+    assert(retry.geometries===crossing.geometries&&retry.textures===crossing.textures&&retry.linked===0,'Resources grew on retry')
     const final=prepare()
     bank.dispose()
     await expectAbort(final)
-    return {parallel,cold,warm,retry}
+    return {parallel,cold,warm,crossing,retry}
   }finally{bank.dispose();view.dispose()}
 }

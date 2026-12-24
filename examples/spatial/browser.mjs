@@ -209,6 +209,12 @@ try {
         ]){
           await run('aimAtPanel('+row+','+column+')')
           await expect(key,text)
+          // The menu label changes synchronously. Let the headset present
+          // the selected preset before another simulated click can replace it.
+          if(key==='aa'){
+            const selectedAt=await run('stereo.frames')
+            await wait('stereo.frames>'+selectedAt)
+          }
         }
         for(const style of ['cel','realistic']){
           await run(`(() => {
@@ -302,7 +308,7 @@ try {
       assert.equal(session.error,undefined)
       assert(session.readyMs>=0&&session.firstDrawMs>=session.readyMs)
       assert.equal(session.drawn,session.changes.reduce((n,c)=>n+c.drawn,0))
-      assert(session.changes.every(c=>c.drawn>0))
+      assert(session.changes.every(c=>c.drawn>0),JSON.stringify(session.changes))
     }
     assert(Object.keys(full.changes[0].frames).some(key=>key.endsWith('@90')))
     assert.equal(direct.changes[0].direct,true)

@@ -6,7 +6,24 @@ This is the current cross-product delivery plan for Maverick. It replaces the ol
 
 ## Current priorities
 
-The owner has set the following order. The owner approved the 0.16.0 separation. The 0.17.0 implementation remains deferred. These two milestones take precedence over earlier sequencing and IDE expansion goals below. Preserve historical evidence and existing functionality.
+0.18.0 is the next proposed milestone. The 0.16.0 separation and 0.17.0 local results remain the baseline.
+
+### 0.18.0 — Production quality and competitive verification
+
+**Planning only.** [Permanent checklist](ENGINE-PARITY.md) · [Measurable acceptance criteria](SPEC-018.md) · [Work order and evidence](engineering/tasks/MAV-150.md)
+
+Keep P01–P12 passing. Carry every open item P13–P37 into this milestone. The owner must approve any change to an agreed goal. Implementation has not started.
+
+| Order | Scope | Required result |
+|---|---|---|
+| 1 | P01–P12 | Reproduce and retain the 0.17.0 acceptance cases. |
+| 2 | [P13–P15](SPEC-018.md#measurement-and-release) | Matched Unity, Unreal and Godot comparisons, automatic regression detection and profiler accuracy. |
+| 3 | [P16–P25](SPEC-018.md#rendering-and-scale) | 200 full-detail actors, skinning, illumination, reflections, geometry, shaders, decals, crowd capture, particles and authored visuals. |
+| 4 | [P26–P33](SPEC-018.md#worlds-simulation-and-recovery) | Platforms, route recovery, large worlds, assets, draw recovery, multiplayer and physics stress. |
+| 5 | [P34–P36](SPEC-018.md#production-workflow) | Headless debugging, delivery, upgrades, public extensions and documentation. |
+| External | [P37](EXTERNAL-TESTING.md) | Physical, operator and Steam checks tracked separately. |
+
+The proposed full-detail goal is 16.67 ms p95 at 1080p. The verified tiered gameplay test remains a separate regression.
 
 ### 0.16.0 — Engine and IDE separation
 
@@ -16,13 +33,20 @@ The independent IDE and headless games passed against the same archive before re
 
 [Migration guide](MAVERICK-016.md) · [Verification record](engineering/SEPARATION-016.md) · [Eight acceptance checks](SPEC-016.md) · [MAV-148](engineering/tasks/MAV-148.md)
 
-### 0.17.0 — AI-first runtime feature completion
+### 0.17.0 — Runtime completion, performance and reliability
 
-The former 0.16.0 runtime proposal moves here. Prioritize general 3D physics and navigation, reusable runtime and AI authoring APIs, production assets, programmable materials and a bounded competitive inventory, in that order. The goal is a substantial AI-created 3D browser game using public Maverick APIs without IDE-only steps or duplicated engine systems.
+**AC1–AC19 verified locally · Release pending.** The original eight pillars remain in scope. [Ten additional requirements](SPEC-017.md#expanded-0170-requirements) cover dynamic global illumination, virtualized geometry, large-scale rendering and crowds, advanced physics, shader programming, open worlds, multiplayer synchronization, PC and mobile delivery with Steam preparation for Windows and Linux, GPU simulation and production profiling. The [earlier results](engineering/RUNTIME-017.md#disposition) cover the first pass only. See [results and limitations](engineering/EXPANDED-017.md) for the expanded archive.
 
-Carry forward Avatarium and Cinemo feedback, performance, stalls, crowd costs, material sharing, reflections, compression, adaptive quality and optional WebGPU evaluation. Track performance, defects, hardware verification and host adoption separately from feature completion.
+| Work | Required outcome |
+|---|---|
+| Existing features and defects | Account for every public capability and older open item. Reproduce, correct and retest engine defects across 2D, isometric, 3D, mixed scenes and XR. |
+| Rendering and playback | Actor reflections, draw recovery, camera startup timings, repeated actors and joint-specific clip playback. Preserve isolated materials and authored looks. |
+| Game development | Physics and navigation, reusable game behaviors, asset decoding and streaming, programmable materials and a documented comparison with five engines. |
+| Proof | Play a complete multi-area mission from a clean package install. Compare old games, measured performance and optional imports. Publish a feature-by-feature result and list every outstanding issue. |
 
-[Runtime plan and acceptance checks](SPEC-017.md) · [MAV-149](engineering/tasks/MAV-149.md)
+[All eight approved pillars](SPEC-017.md#approved-additions) include collision queries and constraints, character movement and animation, NPCs, rendering, cameras and 3D audio, world streaming, data-driven gameplay, replay, diagnostics and accessibility.
+
+[Runtime guide](MAVERICK-017.md) · [Game example](../examples/mission/README.md) · [Verification](engineering/EXPANDED-017.md) · [Detailed scope and acceptance](SPEC-017.md) · [Delivery sequence and issue tracking](engineering/tasks/MAV-149.md) · [External testing](EXTERNAL-TESTING.md)
 
 ## Prior milestones and workstream references
 
@@ -108,7 +132,7 @@ The current engine has 2D and isometric game and managed-editor workflows with r
 
 Status words refer to evidence, not intent: **implemented** requires working functionality, **verified** requires the task's recorded acceptance evidence, and **integrated** requires incorporation into the target branch. A planned feature is not complete because a demo or schema exists.
 
-## Delivery order
+## Historical delivery order
 
 [Local verification](engineering/tasks/MAV-113.md) covers the npm pair, Town Square desktop interactions, four exports, the synchronized camera fixture and Windows packaging. [MAV-115](engineering/tasks/MAV-115.md) adds a tested Cinemo integration in a separate working copy and the cinematic camera study. [MAV-116](engineering/tasks/MAV-116.md) extends the original camera study with cinematic finishing and sampled capture. Host adoption, physical qualification and Steam client verification remain open.
 
@@ -130,7 +154,7 @@ Record a separate on-device result for each row. Include build URL and revision,
 
 | Reference headset | Browser | Controllers and comfort | Hands | Frame pacing |
 | --- | --- | --- | --- | --- |
-| Original PICO 4 | PICO Browser (target, actual browser unconfirmed) | Owner entered VR at 100% with pixelation. 65% and 80% exited on entry. [Revised presets await retest](engineering/tasks/MAV-113.md#pico-4-retest). | Untested | Unmeasured |
+| Original PICO 4 | Standalone browser, version unconfirmed | [Later owner test](RELEASE-012-QA.md) passed Light, Balanced and Compatibility. Full and Sharp exited. Controller interaction worked. Revised builds need retesting. | Hands disappeared in immersive mode and pinch failed. | Smooth tracking reported at 80%, timings unmeasured. |
 | Quest 3 | Meta Quest Browser | Untested | Untested | Untested |
 
 **Performance acceptance.** Compare frame times with the active headset refresh budget. Record spikes during head turns, NPC movement, selection and teleporting. If needed, try lower render scale and simpler shadows, rerun the same interactions and record the chosen settings. Check that labels, pointers, selection feedback, teleport targets and the exit remain easy to see.
@@ -161,11 +185,11 @@ The [adapter](../examples/spatial/cinemo/README.md) builds a separate Cinemo edi
 
 ### Separate follow-ups
 
-The [shared game window](GAME-DISPLAY.md) now provides fullscreen switching, audio controls and resolution scaling. The optional cinematic pipeline supports painted anime looks. Desktop and Steam packaging remain independent follow-ups.
+The [shared game window](GAME-DISPLAY.md) now provides fullscreen switching, audio controls and resolution scaling. The optional cinematic pipeline supports painted anime looks. See [PC builds and Steam previews](GAME-DELIVERY-017.md) and P35–P37 for the next checks.
 
 ## Supporting workstreams
 
-These sections preserve the existing technical scope and evidence. The delivery order above governs scheduling in this thread.
+These sections preserve the existing technical scope and evidence. Use the current priorities above for scheduling. The independent IDE owns the authoring workflows described below.
 
 ### Baseline, contracts and integration preparation
 

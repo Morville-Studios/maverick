@@ -47,7 +47,7 @@ function radians(v:number){
 export class Articulation {
   readonly probes=new Map<string,{offset:Vec3;radius:number}[]>()
   readonly limits=new Map<string,RigLimit3D>()
-  constructor(snapshot:RigPhysicsSnapshot, options:RigArticulation3D){
+  constructor(snapshot:{descriptor:{shapes:readonly {id:string;role:string}[];constraints:readonly {id:string}[]}}, options:RigArticulation3D){
     for(const {body,offset,radius} of options.probes??[]){
       if(!snapshot.descriptor.shapes.some(s=>s.id===body&&s.role==='ragdoll')||!Number.isFinite(radius)||radius<=0)
         throw RangeError('Invalid contact probe '+body)

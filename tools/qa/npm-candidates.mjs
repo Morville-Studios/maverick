@@ -1,3 +1,4 @@
+import {requiredAPIs} from './check-npm-consumer.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
@@ -23,7 +24,7 @@ const packages = candidates.map(({directory, name, tag}) => {
   const paths = files.map(file => file.path)
   inspectFiles(directory,paths)
   const allowed = /^dist\/(?:esm\/TimersAndTweens\.(?:js|d\.ts)|(?:esm|cjs)\/(?:index\.js|package\.json)|index\.d\.ts|physics\/index\.(?:[mc]js|d\.[mc]ts)|render3d\/(?:package\.json|[\w/-]+(?:\.d\.ts|\.js)))$/
-  const required = ['LICENSE','README.md','package.json','docs/AI-GUIDE.md','dist/index.d.ts']
+  const required = ['tools/desktop/deliver.mjs','tools/desktop/launcher.go','LICENSE','README.md','package.json','docs/AI-GUIDE.md','dist/index.d.ts']
   for (const file of paths) assert.ok(required.includes(file) || allowed.test(file), file)
   for (const file of required) assert.ok(paths.includes(file), file)
   for(const file of paths.filter(name=>name.endsWith('.js'))){
@@ -55,7 +56,7 @@ if (!process.argv.includes('--local-only')) {
 async function render(dir) {
   const entry = path.join(dir, 'probe.js')
   fs.copyFileSync('tools/qa/npm-browser.mjs',entry)
-  for(const file of ['animated-bounds.js','render-parity.js','glb-fixture.js']){
+  for(const file of ['animated-bounds.js','render-parity.js','glb-fixture.js','material-probe.js','cluster-probe.js']){
     fs.copyFileSync('packages/render3d/test/'+file,path.join(dir,file))
   }
   fs.copyFileSync('tools/qa/skin.browser.mjs',path.join(dir,'skin.browser.mjs'))
@@ -110,21 +111,7 @@ for (const kind of ['sprite','rig']) {
     fs.copyFileSync('tools/qa/npm-lean.mjs',path.join(dir,'npm-lean.mjs'))
     run('npm-lean.mjs')
   }
-  const expected = {
-    [base.name+'/physics']: 'resolvePhysicsProfile validatePhysics openPhysics',
-    [base.name+'/tween']: 'TweenManager TimerManager Signal',
-    [base.name+'/color']: 'parseCubeData kelvinSRGB scopes safeAreas temperatureFromWarmth',
-    [base.name+'/cast']: 'CastLibrary3D assetHash castEntry swapVariant performanceTrack inspectGLB',
-    [base.name+'/screen']: 'createScreenViewport worldToIso isoToWorld',
-    [base.name+'/pose']: 'bindPose3D bindPoseBlend3D',
-    [base.name+'/runtime-physics']: 'CharacterPhysics3D ContactSurface3D SecondaryMesh3D cameraSegment3D',
-    [base.name+'/crowd']: 'CrowdDirector3D CrowdPlanner3D bakeCrowdPoses3D',
-    [base.name]: 'Game GamepadCheck gamepadStick GameLog LoadingScreen pickRaisedSurface occupiedFootprintCells rotateFootprintOffset mountGameShell Scene SceneManager SceneSerializer Camera2D GameViewport WebGL2Renderer InputManager isVisualPhysicsConfig BoxCollider2D boundsOverlap2D withinRadius2D CollisionSystem PhysicsContacts2D sampleFramePhysics2D KinematicBody SpriteManager AnimationPlayer SoundMixer TileMap ManagedTileMap GridPathfinder worldToIso isoToWorld SaveManager AssetManifestLoader LoadingSession LoadingBatch LoadingError UIManager mountManagedUI mountManagedUIAccessibility createManagedLighting VisualBehaviorRunner createVisualSceneHost',
-    [base.name+'/render3d']: 'screenTextRuns snapshotScreenImage layoutScreenText ContactTimeline contactFrame AssetError createViewport mountViewport createNative2D validateScreen validateFrame CharacterAnimator3D CharacterController3D canSeeCharacter3D headingTo3D NavigationAgent3D NavigationGrid3D prepareGLB prepareFrame prepareFrameAsync',
-    [base.name+'/cinematic']: 'cameraTrack3D timedTravel3D mediaClock temperatureFromWarmth createCameraBank frameSeconds validateViews captureRange captureSequence captureTake playback shutterSamples accumulate parseCube scopes safeAreas kelvin',
-    [base.name+'/production']: 'StaticChunks3D selectTexture3D PreviewQuality3D projectedDetail3D bindPoseBlend3D cameraSegment3D ThrowableSphere3D GarmentLayer3D GarmentCage3D ContactSurface3D PhysicsContacts3D queryRigHits3D contactFrame rigPlayback3D compareGLBVariants3D packAtlas3D FrameProfiler3D CharacterStream3D alignInteraction3D facialTrack3D CharacterPhysics3D SecondaryMesh3D TerrainGrid3D TerrainWalker3D CrowdPlanner3D CrowdDirector3D CastLibrary3D createRoomSimulation starterRoom roomDisplay prepareRoom bindPose3D performanceTrack ParticleEmitter3D particleSettings3D mountParticleEditor3D WaterSurface3D Breakable3D Wearable3D swapWardrobe3D landscapeNodes duplicateRoomObject',
-    [base.name+'/xr']: 'createHeadset attachXRInput pickScene3D'
-  }
+  const expected = requiredAPIs(base.name)
   for(const [entry,apis] of Object.entries(expected)){
     run('-e',`const api=require('${entry}');
       for(const key of '${apis}'.split(' '))if(typeof api[key]!=='function')throw Error('Missing CJS '+key)`)
@@ -216,6 +203,18 @@ for (const kind of ['sprite','rig']) {
     scopes({width:1,height:1,rgba:new Uint8Array(4)})
     inspectGLB(new ArrayBuffer(0),{metadata:true})
     new CrowdPlanner3D()
+    import {RuntimeTrace,RuntimeDiagnostics,ReplicationServer,ReplicationClient,type ReplicationRules} from '@morvillestudios/maverick'
+    import {FrameProfiler3D,diagnoseShader3D,type ShaderGraph3D} from '@morvillestudios/maverick/production'
+    import type {Viewport3D,LiveSkin} from '@morvillestudios/maverick/render3d'
+    declare const surface:Viewport3D, skin:LiveSkin, shader:ShaderGraph3D
+    diagnoseShader3D(shader)
+    const meter=new FrameProfiler3D(surface)
+    new RuntimeTrace(new RuntimeDiagnostics(),meter).record(0,16)
+    declare const rules:ReplicationRules<{x:number},string>
+    const authority=new ReplicationServer('match',1/60,rules)
+    const peer=new ReplicationClient('match','p',rules)
+    peer.receive(authority.packet('p'))
+    void skin.bakedMotion
     void CrowdDirector3D
     void CastLibrary3D
   `

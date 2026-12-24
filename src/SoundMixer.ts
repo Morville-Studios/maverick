@@ -1,3 +1,4 @@
+import { setListener, spatialVoice, type Listener3D, type SoundPoint3D, type SpatialSound3D, type SpatialSoundOptions3D } from './SpatialAudio';
 import { appendCacheBust } from './CacheBust';
 import { GameLog } from './GameLog';
 import { SoundChannel } from './SoundChannel';
@@ -63,6 +64,7 @@ export class SoundMixer {
   private routes = new Map<SoundChannel, {bus:string, gain:number}>();
   private audioCtx: AudioContext | null;
   private buses: { [name: string]: BusState };
+  private spatialVoices = new Set<SpatialSound3D>();
   private scheduled = new Set<ScheduledSound>();
   private activeWebSources: Set<AudioBufferSourceNode>;
   private activeMusicSource: AudioBufferSourceNode | null;
@@ -120,6 +122,23 @@ export class SoundMixer {
       gain.connect(dest);
     }
     return source;
+  }
+
+  /** Update the listener once per camera frame. False means Web Audio is unavailable. */
+  setListener3D(pose: Listener3D): boolean {
+    const ctx = this.audioCtx;
+    return !!ctx?.listener && ctx.state !== 'closed' && setListener(ctx.listener, pose);
+  }
+
+  /** Play a decoded source on the existing bus. Unlock from a gesture first. */
+  playSpatial3D(id: string, position: SoundPoint3D, options: SpatialSoundOptions3D = {}): SpatialSound3D | null {
+    const ctx = this.audioCtx, bus = options.bus ?? 'sfx';
+    if (!Object.prototype.hasOwnProperty.call(this.sources, id)) throw new Error('Unknown audio source ' + id);
+    if (!ctx || ctx.state !== 'running' || this.loading || !this.buffers[id] || !ctx.createPanner || !ctx.createBiquadFilter) return null;
+    if (!Object.prototype.hasOwnProperty.call(this.buses, bus)) this.initBus(bus, 1);
+    const destination = this.buses[bus].gainNode;
+    if (!destination) return null;
+    return spatialVoice(ctx, this.buffers[id], destination, position, options, this.spatialVoices);
   }
 
   /** Absolute Web Audio time, frozen during suspension. Call unlock from a user gesture. */
@@ -572,6 +591,7 @@ export class SoundMixer {
   stopAll() {
     this.logger.info('Stopping audio channels');
     this.stopMusic();
+    for (const voice of Array.from(this.spatialVoices)) voice.stop();
     for (const playback of Array.from(this.scheduled)) playback.cancel();
     const webSources = Array.from(this.activeWebSources);
     for (let i = 0; i < webSources.length; i += 1) {

@@ -1,3 +1,4 @@
+import { controlProfile, type ControlProfile, type InputDevice } from './ControlProfile';
 import type { GameMouseButtons } from './CanvasInput';
 
 /** Active touch point in logical canvas coordinates. */
@@ -22,6 +23,38 @@ export type InputBinding =
  */
 export class InputManager {
   private _bindings: Map<string, InputBinding[]> = new Map();
+  private _currentDevice: InputDevice | null = null;
+  private _activeAxes = new Set<string>();
+  private _sensitivity = 1;
+  private _deadzone = 0.15;
+  private _invertedAxes = new Set<number>();
+
+  /** Last newly pressed control or stick engagement, for on-screen hints. */
+  get currentDevice(): InputDevice | null { return this._currentDevice; }
+
+  /** Replace bindings as one operation. Held controls require release on a profile switch. */
+  applyProfile(value: ControlProfile) {
+    const profile = controlProfile(value);
+    if (!this._suppressed) { this.setSuppressed(true); this.setSuppressed(false); }
+    this._bindings.clear();
+    for (const name of Object.keys(profile.actions)) this.bindAction(name, [...profile.actions[name]]);
+    this._sensitivity = profile.sensitivity!;
+    this._deadzone = profile.deadzone!;
+    // A lower dead zone can expose a held stick that was previously treated as neutral.
+    this._pads.forEach((pad, i) => {
+      if (pad.connected !== false) this.pollAxes(pad, pad.index ?? i, true);
+    });
+    this._invertedAxes = new Set(profile.invertedAxes);
+  }
+
+  /** Return a copy suitable for remapping or saving. */
+  getProfile(): ControlProfile {
+    const actions: ControlProfile['actions'] = Object.create(null);
+    this._bindings.forEach((bindings, name) => { actions[name] = bindings; });
+    return controlProfile({ actions, deadzone: this._deadzone, sensitivity: this._sensitivity,
+      invertedAxes: Array.from(this._invertedAxes) });
+  }
+
   private _keysDown: Set<string> = new Set();
   private _mouseDown: Set<GameMouseButtons> = new Set();
   private _polledButtonCounts = new Map<number, number>();
@@ -46,6 +79,7 @@ export class InputManager {
       for (const button of Array.from(this._mouseDown)) this._blockedMouse.add(button);
       for (const [index, buttons] of Array.from(this._gamepadDown)) for (const button of Array.from(buttons)) this._blockedGamepad.add(`${index}:${button}`);
       for (const id of Array.from(this._touches.keys())) this._blockedTouches.add(id);
+      this._activeAxes.forEach(key => this._blockedAxes.add(key));
       this._keysDown.clear(); this._mouseDown.clear(); this._gamepadDown.clear(); this._touches.clear();
       this._prevActions.clear(); this._currActions.clear();
     }
@@ -75,6 +109,7 @@ export class InputManager {
     if (pressed && this._suppressed) this._blockedKeys.add(key);
     if (pressed && (this._suppressed || this._blockedKeys.has(key))) return;
     if (pressed) {
+      if (!this._keysDown.has(key)) this._currentDevice = 'keyboard';
       this._keysDown.add(key);
     } else {
       this._keysDown.delete(key);
@@ -87,6 +122,7 @@ export class InputManager {
     if (pressed && this._suppressed) this._blockedMouse.add(button);
     if (pressed && (this._suppressed || this._blockedMouse.has(button))) return;
     if (pressed) {
+      if (!this._mouseDown.has(button)) this._currentDevice = 'mouse';
       this._mouseDown.add(button);
     } else {
       this._mouseDown.delete(button);
@@ -105,6 +141,7 @@ export class InputManager {
       this._gamepadDown.set(gamepadIndex, buttons);
     }
     if (pressed) {
+      if (!buttons.has(button)) this._currentDevice = 'gamepad';
       buttons.add(button);
     } else {
       buttons.delete(button);
@@ -130,7 +167,12 @@ export class InputManager {
       const pad = pads[index];
       const remaining = pad && pad.connected !== false ? pad.buttons.length : 0;
       for (let b = remaining; b < count; b++) this.setGamepadButtonState(b, false, index);
-      if (!remaining) this._polledButtonCounts.delete(index);
+      if (!pad || pad.connected === false) {
+        this._polledButtonCounts.delete(index);
+        for (const set of [this._blockedAxes, this._activeAxes]) {
+          set.forEach(key => { if (key.startsWith(index + ':')) set.delete(key); });
+        }
+      }
     });
     for (let i = 0; i < pads.length; i += 1) {
       const pad = pads[i];
@@ -139,16 +181,26 @@ export class InputManager {
       for (let b = 0; b < pad.buttons.length; b += 1) {
         this.setGamepadButtonState(b, Boolean(pad.buttons[b]?.pressed), pad.index ?? i);
       }
-      for (let axis = 0; axis < pad.axes.length; axis++) {
-        const key = `${pad.index ?? i}:${axis}`;
-        if (Math.abs(pad.axes[axis]) < 0.15) this._blockedAxes.delete(key);
-        else if (this._suppressed) this._blockedAxes.add(key);
+      this.pollAxes(pad, pad.index ?? i, this._suppressed);
+    }
+  }
+
+  private pollAxes(pad: Gamepad, index: number, suppressed: boolean) {
+    for (let axis = 0; axis < pad.axes.length; axis++) {
+      const key = `${index}:${axis}`;
+      if (!pad.axes[axis] || Math.abs(pad.axes[axis]) < this._deadzone) {
+        this._blockedAxes.delete(key);
+        this._activeAxes.delete(key);
+      } else {
+        if (suppressed) this._blockedAxes.add(key);
+        else if (!this._blockedAxes.has(key) && !this._activeAxes.has(key)) this._currentDevice = 'gamepad';
+        this._activeAxes.add(key);
       }
     }
   }
 
   /** Reads an analog stick axis in `[-1, 1]` with deadzone filtering (returns `0` if unavailable). */
-  getGamepadAxis(axisIndex: number, gamepadIndex = 0, deadzone = 0.15): number {
+  getGamepadAxis(axisIndex: number, gamepadIndex = 0, deadzone = this._deadzone): number {
     if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
       return 0;
     }
@@ -156,10 +208,12 @@ export class InputManager {
     const pad = pads?.[gamepadIndex];
     const value = pad?.connected === false ? 0 : pad?.axes?.[axisIndex] ?? 0;
     const key = `${gamepadIndex}:${axisIndex}`;
-    if (Math.abs(value) < 0.15) this._blockedAxes.delete(key);
+    if (!value || Math.abs(value) < this._deadzone) this._blockedAxes.delete(key);
     else if (this._suppressed) this._blockedAxes.add(key);
     if (this._suppressed || this._blockedAxes.has(key)) return 0;
-    return Math.abs(value) < deadzone ? 0 : value;
+    if (!value || Math.abs(value) < deadzone) return 0;
+    const axis = this._invertedAxes.has(axisIndex) ? -value : value;
+    return Math.max(-1, Math.min(1, axis * this._sensitivity));
   }
 
   /** Updates or removes an active touch point in logical canvas coordinates. */
@@ -176,6 +230,7 @@ export class InputManager {
       existing.x = x;
       existing.y = y;
     } else {
+      this._currentDevice = 'touch';
       this._touches.set(id, { id, x, y, startX: x, startY: y });
     }
   }
@@ -222,6 +277,7 @@ export class InputManager {
     this._prevActions.clear();
     this._currActions.clear();
     this._pads = [];
+    this._currentDevice = null; this._activeAxes.clear();
     this._blockedKeys.clear(); this._blockedMouse.clear(); this._blockedGamepad.clear(); this._blockedAxes.clear(); this._blockedTouches.clear();
   }
 

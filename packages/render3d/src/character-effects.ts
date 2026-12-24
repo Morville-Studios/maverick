@@ -1,3 +1,4 @@
+import { validateLayers } from './clip-ownership.js'
 import {SecondaryMesh3D, type BoundShape3D, type SecondaryEnvironment3D, type SecondaryMeshFrame3D} from './physics.js'
 import type {Actor3D,AssetInfo,Node3D,Vec3} from './scene.js'
 
@@ -16,7 +17,8 @@ export function swapWardrobe3D(actor:Actor3D,source:WardrobeAsset3D,target:Wardr
   const {info}=target
   for(const joint of [...source.info.joints,...Object.keys(actor.jointOffsets??{}),...actor.localPose?.joints??[]])
     if(!info.joints.includes(joint))throw Error('Missing wardrobe joint '+joint)
-  for(const motion of [actor.motion,actor.blend,...actor.motions??[]])
+  validateLayers(actor,info)
+  for(const motion of [...actor.clipLayers??[],actor.motion,actor.blend,...actor.motions??[]])
     if(motion&&!info.clips.some(c=>c.name===motion.clip))throw Error('Missing wardrobe clip '+motion.clip)
   for(const name of [...Object.keys(actor.morphs??{}),...Object.keys(actor.morphOffsets??{})])
     if(!info.morphs?.includes(name))throw Error('Missing wardrobe morph '+name)

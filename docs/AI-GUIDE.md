@@ -2,6 +2,10 @@
 
 ## First step for every task
 
+For [0.17.0](https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-017.md), use PhysicsWorld3D and castShape3D from /runtime-physics, GameCamera3D, GroundController3D, NavigationMesh3D, BehaviorTree3D, WorldStream3D and SurfaceMarks3D from /production. Check the root ControlProfile types, FixedReplay, ComponentRegistry and RuntimeDiagnostics before implementing game-side systems.
+
+Use [ReplicationServer and ReplicationClient](https://github.com/Morville-Studios/maverick/blob/master/docs/REPLICATION-017.md) with authenticated peer IDs for authoritative play. Use RuntimeTrace for [frame budgets](https://github.com/Morville-Studios/maverick/blob/master/docs/GPU-017.md) and /production for MeshClusters3D, WorldCells3D and diagnoseShader3D. Start with the existing shader graph, animated pose rows and ParticleEmitter3D kernels. Keep CPU gameplay and exported assets authoritative. Package a self-contained web build for Windows, Linux or mobile with the installed maverick-deliver command. Steam is optional. Keep authored clips, terrain data, objectives, NPC choices and sound files with the game. Verify actual installed declarations before relying on new interfaces.
+
 For [0.16.0](https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-016.md), start with public APIs and structured game files. Choose the smallest relevant runtime imports. Game development and builds require no IDE. The independent [Maverick IDE](https://github.com/Morville-Studios/maverick-ide) owns the Studios and visual debugging. Keep IDE code and dependencies out of game projects, Avatarium and Cinemo.
 
 For 0.15.0 see the [runtime and migration guide](https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-015.md). Use /screen for screen-only draws, /render3d for mixed worlds, /physics to validate assets, /runtime-physics to simulate them and /pose to sample or blend. Preview budgets stay out of final capture. Avatarium owns asset construction, fitting and baking. Cinemo owns direction and film production.
@@ -107,7 +111,7 @@ All paths in the [import table](https://github.com/Morville-Studios/maverick/blo
 
 ## Verify and report
 
-- Use the app's own test and build scripts. In a 0.16.0 generated project, edit authored files and the index. Run `npm run generate:project` after indexed content changes, then `npm run check:project`, `npm test` and `npm run build`. Launch `npm run dev` and open the printed game URL. Add gameplay assertions for the feature under test. In a browser check the visible result, input mapping after resize, fullscreen return when enabled, and repeated open/close. Capture any browser errors.
+- Use the app's own test and build scripts. In a generated project, edit authored files and the index. Run `npm run generate:project` after indexed content changes, then `npm run check:project`, `npm test` and `npm run build`. Launch `npm run dev` and open the printed game URL. Add gameplay assertions for the feature under test. In a browser check the visible result, input mapping after resize, fullscreen return when enabled, and repeated open/close. Capture any browser errors.
 - For package work follow [release verification](https://github.com/Morville-Studios/maverick/blob/master/docs/engineering/npm-release.md). Test in a clean consumer with only the archive. Verify an actual registry install after publication. Distinguish simulated host checks from a real Avatarium or Cinemo run.
 - Report the version and installation source, what changed, checks actually run, observed output and outstanding work. Leave publishing, deprecation and Git operations to the owner unless explicitly authorized.
 

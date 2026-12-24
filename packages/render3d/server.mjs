@@ -34,7 +34,7 @@ export async function serve(port=0){
   }
   routes.set('/packages/render3d/dist/character.js','dist/character.js')
   routes.set('/packages/render3d/dist/navigation.js','dist/navigation.js')
-  for(const file of ['csm/CSM','csm/CSMFrustum','csm/CSMShader','lights/RectAreaLightUniformsLib','lights/RectAreaLightTexturesLib','loaders/GLTFLoader','utils/BufferGeometryUtils','utils/SkeletonUtils','objects/Reflector'])
+  for(const file of ['libs/ktx-parse.module','csm/CSM','csm/CSMFrustum','csm/CSMShader','lights/RectAreaLightUniformsLib','lights/RectAreaLightTexturesLib','loaders/GLTFLoader','utils/BufferGeometryUtils','utils/SkeletonUtils','objects/Reflector'])
     routes.set('/addons/'+file+'.js','node_modules/three/examples/jsm/'+file+'.js')
   for(const id of ['rowan','amara']){
     routes.set('/'+id+'.glb',new URL('docs/tutorial/office/'+id+'.glb',root))

@@ -1,0 +1,6 @@
+{
+  "id":"observatory",
+  "palette":{"sky":3296859,"pines":1743467,"leaves":12163239,"grass":4030071,"rock":2637608,"sun":16766158},
+  "pads":[{"id":"west","x":-3,"z":2},{"id":"east","x":3,"z":-1},{"id":"summit","x":0,"z":-5}],
+  "route":["west","east","summit"]
+}

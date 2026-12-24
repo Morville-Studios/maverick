@@ -67,19 +67,22 @@ export function bindActorMaterials(meshes:readonly Mesh[],studio:boolean,pool?:A
   }
   let tinted=false
   return {
-    update(overrides?:Readonly<Record<string,number>>){
+    update(overrides?:Readonly<Record<string,number>>, contributor=false){
       for(const [m,original] of colors){
         const value=overrides?.[m.name]
         if(typeof value==='number')m.color.setHex(value)
         else m.color.copy(original)
       }
-      if(!overrides&&!tinted)return
+      if(!contributor&&!overrides&&!tinted)return
       tinted=false
       for(const slot of slots){
         const value=overrides?.[slot.base.name]
-        if(typeof value==='number'){
+        // Probe guests cannot share a receiver's cube-sampling shader. Reuse
+        // the private tint slot without replacing the actor or its animation.
+        if(contributor||typeof value==='number'){
           if(!slot.tint)owned.add(slot.tint=copy(slot.base))
-          slot.tint.color.setHex(value)
+          if(typeof value==='number')slot.tint.color.setHex(value)
+          else slot.tint.color.copy(slot.base.color)
           slot.mesh.material=slot.tint
           tinted=true
         }else slot.mesh.material=slot.base

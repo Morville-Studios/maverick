@@ -75,7 +75,7 @@ function round(p:Vec3,d:Vec3,r:number):Hit|undefined {
   if(t>=0)return {distance:t,normal:mul(add(p,mul(d,t)),1/r)}
 }
 
-function intersect(p:Vec3,d:Vec3,g:PhysicsGeometry3D):Hit|undefined {
+export function intersect(p:Vec3,d:Vec3,g:PhysicsGeometry3D):Hit|undefined {
   if(g.kind==='box')return box(p,d,g.halfExtents)
   const r=g.radius,axis=g.kind==='sphere'?zero:g.axis,half=g.kind==='sphere'?0:g.height/2-r
   const axial=dot(p,axis), speed=dot(d,axis)

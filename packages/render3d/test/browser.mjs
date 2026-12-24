@@ -13,7 +13,9 @@ import assert from 'node:assert/strict'
 const interchange=process.argv.includes('--interchange')
 if(interchange&&!process.env.MAVERICK_GLBS)throw Error('Set MAVERICK_GLBS to the six Blender fixtures')
 const delivery=process.argv.includes('--delivery')
-const worker=delivery?'delivery':interchange?'interchange':process.argv.find(arg=>arg.startsWith('--actor-worker='))?.split('=')[1]
+const repeated=process.argv.includes('--repeated-actors')
+const lightGraph=process.argv.includes('--light-graph')
+const worker=lightGraph?'light-graph':repeated?'repeated':delivery?'delivery':interchange?'interchange':process.argv.find(arg=>arg.startsWith('--actor-worker='))?.split('=')[1]
 if(process.argv.includes('--actors') && !worker){
   // Each mode owns a fresh browser and GPU context. Reusing a restored context
   // across page navigations can stall some headless browser/driver combinations.
@@ -35,7 +37,7 @@ const timeout=setTimeout(()=>{console.error('Browser regression timed out during
 const software=delivery||interchange||process.argv.includes('--actors') && process.env.MAVERICK_TEST_GPU!=='hardware'
 const edge=spawn(process.env.EDGE||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
  ['--headless',...(process.platform==='win32'?['--edge-skip-compat-layer-relaunch']:[]),'--no-first-run','--disable-background-timer-throttling','--disable-renderer-backgrounding',
- '--enable-gpu',...(software?['--use-angle=swiftshader','--enable-unsafe-swiftshader']:[]),
+ '--enable-gpu',...(repeated||lightGraph?['--enable-webgl-developer-extensions']:[]),...(software?['--use-angle=swiftshader','--enable-unsafe-swiftshader']:[]),
  '--window-size=900,850','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],
  {windowsHide:true,stdio:'ignore'})
 let ws
@@ -82,6 +84,25 @@ try{
     }
 
   }
+  if(lightGraph){
+    const {checkLightGraph}=await import('./light-graph.mjs')
+    await page('delivery')
+    const {checkMaterials}=await import('./material-probe.js')
+    await evaluate("(async()=>{ const {createDefaultContainer,write,VK_FORMAT_BC3_UNORM_BLOCK,VK_FORMAT_ETC2_R8G8B8A8_UNORM_BLOCK}=await import('/addons/libs/ktx-parse.module.js');await ("+checkMaterials.toString()+")({...await import('/dist/index.js'),...await import('/dist/gpu-texture.js')})})()")
+    const rig=Buffer.from(testGLB(.2,1)).toString('base64')
+    const report=await evaluate('('+checkLightGraph.toString()+')('+JSON.stringify(rig)+')')
+    console.log('Lighting and shaders',JSON.stringify(report))
+    const reflections=await evaluate('('+checkReflections.toString()+')('+JSON.stringify(reflectionFixture())+')')
+    console.log('Reflected actors',reflections.map(r=>[r.mode,r.n,r.guestPositive.x,r.guestNegative.x]))
+  }
+  if(repeated){
+    const {repeatedCast}=await import('./repeated-cast.mjs')
+    await page('delivery')
+    const veil=Buffer.from(testGLB(0,0,{name:'veil',alphaMode:'BLEND',pbrMetallicRoughness:{baseColorFactor:[.3,.5,1,.25]}})).toString('base64')
+    const report=await evaluate('('+repeatedCast.toString()+')('+JSON.stringify(veil)+','+process.argv.includes('--reverse')+','+process.argv.includes('--no-readback')+')')
+    assert.equal(report.tests.reduce((n,row)=>n+row.comparisons,0),58)
+    console.log('Repeated actors',JSON.stringify(report))
+  }
   if(delivery){
     phase='Exposure, frames and particle passes'
     await page('delivery')
@@ -107,12 +128,15 @@ try{
     if(!mode)assert.equal(await evaluate('('+checkPreparation.toString()+')()'),true)
     if(!mode){
       const rig=Buffer.from(testGLB(.7,.8)).toString('base64')
-      const report=await evaluate('('+checkCameraPreparation.toString()+')('+JSON.stringify(rig)+','+JSON.stringify(Buffer.from(texturedGLB()).toString('base64'))+')')
+      const alphaRig=Buffer.from(testGLB(.7,.8,{alphaMode:'BLEND',pbrMetallicRoughness:{baseColorFactor:[1,.5,.2,.75]}})).toString('base64')
+      const report=await evaluate('('+checkCameraPreparation.toString()+')('+JSON.stringify(alphaRig)+','+JSON.stringify(Buffer.from(texturedGLB()).toString('base64'))+')')
       console.log('Camera preparation',report)
       assert.equal(report.retry.linked,0)
       const reflections=await evaluate('('+checkReflections.toString()+')('+JSON.stringify(reflectionFixture())+')')
       console.log('Reflections',JSON.stringify(reflections))
       assert.equal(reflections.length,4)
+      const pooled=await evaluate('('+checkReflections.toString()+')('+JSON.stringify(reflectionFixture())+',true)')
+      assert.equal(pooled.length,4)
       const recovery=await evaluate('('+checkRecovery.toString()+')('+JSON.stringify(rig)+','+JSON.stringify(Buffer.from(texturedGLB()).toString('base64'))+')')
       console.log('Recovery',recovery)
       assert.equal(recovery.cycles,10)

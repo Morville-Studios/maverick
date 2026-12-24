@@ -10,10 +10,15 @@ import {cpus} from 'node:os'
 
 import {checkCelDiagnostics} from '../../packages/render3d/test/cel-diagnostics.js'
 const diagnostic=process.argv.includes('--diagnostics')
-const flags=new Set(['--tiers','--diagnostics','--sustained','--baseline','--walkers','--pacing-only','--include-repeated','--shared-materials','--software'])
+const profileGPU=process.argv.includes('--gpu-profile')
+import {gameplay} from './gameplay-017.mjs'
+const simulation=process.argv.includes('--simulation')
+const uncapped=process.argv.includes('--uncapped')
+const expanded=simulation||process.argv.includes('--gameplay')
+const flags=new Set(['--simulation','--gameplay','--uncapped','--gpu-profile','--tiers','--diagnostics','--sustained','--baseline','--walkers','--pacing-only','--include-repeated','--shared-materials','--software'])
 for(const arg of process.argv.slice(2))assert(flags.has(arg),'Unknown benchmark option '+arg)
 const baseline=process.argv.includes('--baseline'),walkers=process.argv.includes('--walkers')
-const base=baseline?'.artifacts/m147/baseline/':'.artifacts/npm/'
+const base=baseline?resolve(process.env.MAVERICK_REFERENCE_DIR??'.artifacts/m147/baseline')+'/':'.artifacts/npm/'
 const modules=baseline?base+'node_modules/':'examples/spatial/node_modules/'
 const detail=process.env.MAVERICK_CROWD_FIXTURES?'crowd':'full'
 const models=resolve(process.env.MAVERICK_CROWD_FIXTURES??'docs/tutorial/cinema')
@@ -29,16 +34,20 @@ const installed=json(modules+'.package-lock.json').packages['node_modules/'+engi
 assert.equal(installed.integrity,pkg.integrity,'Install the local archive in examples/spatial first')
 const entries=json(modules+engine+'/package.json').exports
 const imports={three:'/three/build/three.module.js','three/addons/':'/three/examples/jsm/','three/src/':'/three/src/'}
+if(expanded){
+  imports[engine]='/'+engine+'/'+entries['.'].import.default.slice(2)
+  imports[engine+'/crowd']='/'+engine+'/'+entries['./crowd'].import.slice(2)
+}
 for(const key of ['render3d','production','cinematic']){
   imports[engine+'/'+key]='/'+engine+'/'+entries['./'+key].import.slice(2)
 }
 const sustained=process.argv.includes('--sustained')
-const pacing=sustained||walkers||process.argv.includes('--pacing-only')
+const pacing=profileGPU||sustained||walkers||process.argv.includes('--pacing-only')
 const repeated=process.argv.includes('--include-repeated')
 if(repeated&&!pacing)throw Error('--include-repeated requires --pacing-only')
-const sharing=process.argv.includes('--shared-materials')
-const entry=process.argv.includes('--tiers')?'('+tierTrial.toString()+')()':diagnostic?'('+checkCelDiagnostics.toString()+")({...(await import('@morvillestudios/maverick/render3d')),...(await import('@morvillestudios/maverick/cinematic'))},'/rowan.glb')":
-  '('+trial.toString()+')('+[pacing,sharing,repeated,walkers,sustained].join(',')+')'
+const sharing=expanded||process.argv.includes('--shared-materials')
+const entry=expanded?'('+gameplay.toString()+')('+simulation+','+uncapped+')':process.argv.includes('--tiers')?'('+tierTrial.toString()+')()':diagnostic?'('+checkCelDiagnostics.toString()+")({...(await import('@morvillestudios/maverick/render3d')),...(await import('@morvillestudios/maverick/cinematic'))},'/rowan.glb')":
+  '('+trial.toString()+')('+[pacing,sharing,repeated,walkers,sustained,profileGPU].join(',')+')'
 const page='<canvas></canvas><script type="importmap">'+JSON.stringify({imports})+'</script>'+
   '<script type="module">'+entry+'.then(result=>fetch("/result",{method:"POST",body:JSON.stringify(result)}),error=>fetch("/result",{method:"POST",body:JSON.stringify({error:error.stack})}))</script>'
 const {promise,resolve:done,reject}=Promise.withResolvers()
@@ -64,7 +73,9 @@ await once(server,'listening')
 const software=process.argv.includes('--software')
 const profile=mkdtempSync(resolve(process.env.MAVERICK_QA_DIR??'.artifacts','production-'))
 const binary=process.env.CHROME_BIN??(process.platform==='win32'?'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe':'google-chrome')
-const child=spawn(binary,['--headless','--enable-gpu','--disable-background-timer-throttling','--disable-renderer-backgrounding','--remote-debugging-port=0','--disable-background-networking','--no-first-run',
+const child=spawn(binary,['--headless',...(process.platform==='win32'?['--edge-skip-compat-layer-relaunch']:[]),'--enable-gpu','--disable-background-timer-throttling','--disable-renderer-backgrounding','--remote-debugging-port=0','--disable-background-networking','--no-first-run',
+  ...(uncapped?['--disable-frame-rate-limit','--disable-gpu-vsync']:[]),
+  ...(profileGPU?['--enable-webgl-developer-extensions']:[]),
   ...(software?['--use-angle=swiftshader','--enable-unsafe-swiftshader']:[]),
   '--user-data-dir='+profile,'http://127.0.0.1:'+server.address().port+'/'],{stdio:['ignore','ignore','inherit'],windowsHide:true})
 child.on('error',reject)
@@ -75,6 +86,12 @@ try{
   const result=JSON.parse(await promise)
   if(result.error)throw Error(result.error)
   const {preview,...report}=result
+  if(report.trace){
+    const location=resolve(profile,'trace.json')
+    writeFileSync(location,JSON.stringify(report.trace))
+    const {frames,stalls,...metrics}=report.trace
+    report.trace={...metrics,frames:frames.length,stalls:stalls.length,location}
+  }
   const still=resolve(profile,'pair.png')
   if(preview)writeFileSync(still,Buffer.from(preview.split(',')[1],'base64'))
   console.log(JSON.stringify({version:pkg.version,integrity:pkg.integrity,cpu:cpus()[0].model.trim(),software,detail,sharing,fixtures,still:preview?still:undefined,...report},null,2))
@@ -90,7 +107,7 @@ try{
   server.close()
 }
 
-async function trial(pacing,shareActorMaterials,repeated,walkers,sustained){
+async function trial(pacing,shareActorMaterials,repeated,walkers,sustained,profileGPU){
   const {createViewport}=await import('@morvillestudios/maverick/render3d')
   const {FrameProfiler3D,CrowdDirector3D}=await import('@morvillestudios/maverick/production')
   const {createCameraBank,captureTake}=await import('@morvillestudios/maverick/cinematic')
@@ -151,7 +168,35 @@ async function trial(pacing,shareActorMaterials,repeated,walkers,sustained){
     cancelled.abort()
     await pending.then(()=>{throw Error('Cancelled model resolved')},err=>{if(err.name!=='AbortError')throw err})
     await load()
-    for(const single of pacing&&!repeated?[false]:[false,true])for(const count of walkers?[2,12]:[1,2,12,50,100,200]){
+    // Dedicated asynchronous trial. A synchronous loop fills the four pending
+    // timer slots during warm-up. Never count those samples as measured frames.
+    if(profileGPU){
+      const upload=gl.texSubImage2D.bind(gl)
+      let bytes=0
+      gl.texSubImage2D=(...args)=>{
+        if(args[8] instanceof Float32Array)bytes+=args[4]*args[5]*16
+        return upload(...args)
+      }
+      const tick=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+      for(const single of [false,true])for(const count of [1,12,50,200]){
+        const rows=[]
+        for(let i=0;i<warmup+10;i++){
+          bytes=0
+          meter.measure(i,()=>view.render(frame(count,i,single)))
+          let row
+          for(let poll=0;poll<10;poll++){
+            await tick()
+            row=meter.report().samples.at(-1)
+            if(row.gpuMs!==null||!meter.capabilities.gpuTimer)break
+          }
+          if(row.revision!==i||row.stale||!row.draws)throw Error('Invalid GPU sample')
+          if(i>=warmup)rows.push({...row,bytes})
+        }
+        result.crowds.push({count,single,rows})
+      }
+      gl.texSubImage2D=upload
+    }
+    if(!profileGPU)for(const single of pacing&&!repeated?[false]:[false,true])for(const count of walkers?[2,12]:[1,2,12,50,100,200]){
       const times=[],poses=new Set(),heads=[],waits=[]
       for(let i=0;i<warmup+samples;i++){
         const start=now()
@@ -201,7 +246,13 @@ async function trial(pacing,shareActorMaterials,repeated,walkers,sustained){
         }
         flush()
         if(intervals.length<samples||cpu.length!==intervals.length||start-measuredStart<duration)throw Error('Incomplete callback trial')
-        result.crowds.at(-1).raw={intervals,cpu,waits,history}
+        // The synchronous loop cannot collect delayed GPU queries. Poll after
+        // yielding to the browser, without introducing waits into the paced run.
+        const resolved=meter.report().samples.slice(-samples)
+        const gpu=resolved.flatMap(s=>s.gpuMs===null?[]:[s.gpuMs])
+        result.crowds.at(-1).gpuSamples=gpu.length
+        result.crowds.at(-1).gpuMs=gpu.length?summary(gpu):null
+        result.crowds.at(-1).raw={intervals,cpu,waits,history:resolved}
         result.crowds.at(-1).paced={measuredMs:round(start-measuredStart),frames:intervals.length,callbackMs:summary(intervals),submitMs:summary(cpu),
           callbacksPerSecond:round(1000*intervals.length/intervals.reduce((a,b)=>a+b,0))}
       }
@@ -352,19 +403,50 @@ async function tierTrial(){
     image.getContext('2d').fillRect(0,0,8,8)
     const assets={skins:new Map([['rig',{full:skin,reduced:skin}]]),
       sample:({motion})=>matrix(0,motion.seconds*.02,0),impostor:()=>({image,crop:[0,0,8,8]})}
-    function draw(z,shared){
+    function makeDraw(z,shared,width,height){
       const director=new CrowdDirector3D({reduceAt:10,impostorAt:20,hysteresis:1,poseBudget:200,
         physicsBudget:0,reducedFps:10,cacheEntries:200})
       const actors=Array.from({length:200},(_,i)=>({id:String(i),skin:'rig',radius:.2,
         model:matrix((i%20-9.5)*.25,(Math.floor(i/20)-4.5)*.25,z),
         motion:{clip:'walk',seconds:shared?0:i/200}}))
-      const {liveGroups,overlay,stats}=director.prepare(actors,{camera,width,height},assets)
-      bytes=0
-      const {draws,triangles}=view.render({camera,nodes:[],liveGroups,overlays:[overlay]})
-      return {...stats,draws,triangles,bytes}
+      return (frame=0)=>{
+        for(let i=0;i<actors.length;i++)actors[i].motion.seconds=frame/60+(shared?0:i/200)
+        const {liveGroups,overlay,stats}=director.prepare(actors,{camera,width,height},assets)
+        bytes=0
+        const {draws,triangles}=view.render({camera,nodes:[],liveGroups,overlays:[overlay]})
+        return {...stats,draws,triangles,bytes}
+      }
     }
+    const draw=(z,shared)=>makeDraw(z,shared,width,height)()
     const independent=draw(-5,false),shared=draw(-5,true),sprites=draw(-25,true)
-    const result={independent,shared,sprites}
+    view.resize(1920,1080,1)
+    const next=()=>new Promise(resolve=>requestAnimationFrame(()=>resolve(performance.now())))
+    const gameplay=[]
+    for(const [tier,render] of [['idle',()=>{}],['independent',makeDraw(-5,false,1920,1080)],
+      ['shared',makeDraw(-5,true,1920,1080)],['sprites',makeDraw(-25,true,1920,1080)]]){
+      const callbacks=[],cpu=[]
+      let start=await next(),last
+      for(let i=0;i<70;i++){
+        last=render(i)
+        const cost=performance.now()-start
+        const end=await next()
+        if(i>=10){callbacks.push(end-start);cpu.push(cost)}
+        start=end
+      }
+      const p95=xs=>Number(xs.sort((a,b)=>a-b)[56].toFixed(2))
+      gameplay.push({tier,p95:p95(callbacks),submitP95:p95(cpu),last})
+    }
+    // Capability only. No renderer substitution or device allocation during the trial.
+    const webgpu={exposed:Boolean(navigator.gpu),adapter:false}
+    try{
+      const adapter=await navigator.gpu?.requestAdapter()
+      if(adapter){
+        webgpu.adapter=true
+        webgpu.maxTextureDimension2D=adapter.limits.maxTextureDimension2D
+        webgpu.timestampQuery=adapter.features.has('timestamp-query')
+      }
+    }catch(error){webgpu.error=String(error)}
+    const result={independent,shared,sprites,webgpu,gameplay}
     if(independent.samples!==200||shared.samples!==1||sprites.impostors!==200||
       sprites.triangles>=independent.triangles||!sprites.draws)throw Error(JSON.stringify(result))
     return result

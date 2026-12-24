@@ -12,7 +12,7 @@ The [product roadmap](ROADMAP.md) coordinates game creation and shared engine wo
 
 ## Observed repository state
 
-- Package: `@morvillestudios/maverick` release candidate [0.16.0](MAVERICK-016.md) (renamed from `game-reactor`; React and Storybook removed per [ADR-0001](adr/0001-remove-react-and-storybook.md)).
+- Package: `@morvillestudios/maverick` in development for [0.17.0](SPEC-017.md) with [expanded runtime checks](engineering/EXPANDED-017.md) (renamed from `game-reactor`; React and Storybook removed per [ADR-0001](adr/0001-remove-react-and-storybook.md)).
 - Language and runtime: TypeScript, Three.js on WebGL2 for 2D, isometric and 3D scenes, zero runtime UI framework dependencies (React and Storybook removed per ADR-0001).
 - Build: Rollup creates CommonJS and ESM outputs and bundles declarations. See [all public entry points](engineering/npm-release.md).
 - Runtime: one `Game` owns the viewport, element manager, sprite manager, font manager, sound mixer, logger, mutable state, and DOM canvas mounting (`mount`/`unmount`).

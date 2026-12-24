@@ -1,6 +1,14 @@
 # Feature inventory
 
-## 0.16.0 candidate
+[Permanent comparison checklist](ENGINE-PARITY.md) · [Proposed 0.18.0 tests](SPEC-018.md). Proposed targets are separate from this inventory of existing behavior.
+
+## 0.17.0 runtime
+
+See the [expanded verification record](engineering/EXPANDED-017.md) for coverage and device limits. Use [multiplayer](REPLICATION-017.md), [virtual geometry and connected cells](WORLD-017.md), [rotating and high-speed contacts](benchmarks/continuous-017.md), [shader graphs and indirect light](benchmarks/light-graph-017.md), [GPU playback and tracing](GPU-017.md) and [game delivery](MAVERICK-017.md#delivery).
+
+The [runtime guide](MAVERICK-017.md) links working interfaces and limitations. Use /runtime-physics for world bodies, hinges, springs, ropes and swept queries. Use /production for gameplay cameras, mesh navigation, terrain, NPC behavior, world streaming, weather, surface marks, loaded motion layers, material programs, KTX2 and meshopt. Use /render3d and /cinematic for probe contributors and preparation timing. The root includes input profiles, spatial audio, game accessibility settings, replay, components and diagnostics. See [verification status](engineering/RUNTIME-017.md).
+
+## 0.16.0 engine and IDE separation
 
 Use [the project workflow](MAVERICK-016.md) to create, validate, test and build games without a visual editor. The runtime still exposes 14 public imports, including the standalone particle inspector for hosts. [Maverick IDE](https://github.com/Morville-Studios/maverick-ide) owns the Studios, editor service, visual wizard and human-facing debug panels. Historical editor results below refer to the versions that were tested.
 
@@ -64,7 +72,7 @@ The /render3d entry also provides an upright swept-box `CharacterController3D` w
 
 `NavigationGrid3D` and `NavigationAgent3D` provide clearance-aware flat-ground grid paths and fixed-step goal following with temporary-obstacle replanning. The office colleagues use them to navigate around furnishings, the player and each other. This is not a navmesh, slope or moving-platform solution.
 
-The core APIs are reexported by src/index.ts. The [package guide](engineering/npm-release.md) lists each public entry for the 0.16.0 candidate. Earlier task records describe the versions originally tested.
+The core APIs are reexported by src/index.ts. The [package guide](engineering/npm-release.md) lists each public entry for the 0.17.0 candidate. Earlier task records describe the versions originally tested.
 
 | Area | Status | Current behavior and limits |
 | --- | --- | --- |
@@ -124,7 +132,7 @@ The core APIs are reexported by src/index.ts. The [package guide](engineering/np
 
 1. [0.12.0 verification](RELEASE-012-QA.md) covers the editor, font rendering, keyboard navigation and physical device checks. The native folder dialog and unconfirmed hardware interactions remain open.
 2. [IDE delivery](https://github.com/Morville-Studios/maverick-ide/blob/master/docs/engineering/IDE-DELIVERY.md) includes the graphical editor journey and the Market pilot. See the verification record for coverage limits.
-3. The CI commands pass locally in Node 20 and 22 Linux containers; the submitted revision still needs a hosted GitHub CI run. Ekonomiya migration remains deferred.
+3. Historical local runs in Node 20 and 22 Linux containers apply to earlier revisions. See [0.17 candidate checks](engineering/RUNTIME-017.md) for the current environment. Hosted CI remains separate. Ekonomiya migration remains deferred.
 
 ## Source of truth and status discipline
 

@@ -1,9 +1,12 @@
+import type { RuntimeDiagnostics } from './RuntimeDiagnostics';
 import { Game } from './Game';
 import { GameElement } from './GameElement';
 import { GameLog } from './GameLog';
 
 /** Manages named `GameElement` instances with insertion-order updates and optional depth-sorted drawing. */
 export class GameElementManager {
+  /** Optional timing sink for this manager and scene-owned visual scripts. */
+  diagnostics?: RuntimeDiagnostics;
   private _elements: { [key: string]: GameElement };
   private _elementIndex: GameElement[];
   private _logger: GameLog;
@@ -120,9 +123,17 @@ export class GameElementManager {
   update(game: Game, timeDelta: number) {
     for (let i = 0; i < this._elementIndex.length; i += 1) {
       if (this._elementIndex[i].onUpdate && typeof this._elementIndex[i].onUpdate === 'function') {
-        this._elementIndex[i].onUpdate(game, timeDelta);
+        const element = this._elementIndex[i];
+        if (this.diagnostics) this.diagnostics.time('update',element.Config.name,()=>element.onUpdate(game,timeDelta));
+        else element.onUpdate(game,timeDelta);
       }
     }
+  }
+
+  /** @internal Shared path for unsorted, sorted and elevated drawing. */
+  drawElement(element: GameElement, game: Game, dt: number) {
+    if (this.diagnostics) this.diagnostics.time('draw',element.Config.name,()=>element.onDraw(game,dt));
+    else element.onDraw(game,dt);
   }
 
   /**
@@ -133,7 +144,7 @@ export class GameElementManager {
   redraw(game: Game, timeDelta: number) {
     for (let i = 0; i < this._elementIndex.length; i += 1) {
       if (this._elementIndex[i].onDraw && typeof this._elementIndex[i].onDraw === 'function') {
-        this._elementIndex[i].onDraw(game, timeDelta);
+        this.drawElement(this._elementIndex[i],game,timeDelta);
       }
     }
   }
@@ -151,7 +162,7 @@ export class GameElementManager {
     });
     for (let i = 0; i < sorted.length; i += 1) {
       if (sorted[i].onDraw && typeof sorted[i].onDraw === 'function') {
-        sorted[i].onDraw(game, timeDelta);
+        this.drawElement(sorted[i],game,timeDelta);
       }
     }
   }

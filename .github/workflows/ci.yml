@@ -82,6 +82,16 @@ jobs:
       # PRs can change package contents before a release version is assigned.
       - run: npm run verify:npm -- --local-only
       - run: npm ci --prefix examples/spatial --ignore-scripts
+      - name: Verify Dawn Relay with only the packed engine
+        if: matrix.node-version == '22.12.0'
+        run: |
+          ENGINE=$(node -p "require('./.artifacts/npm/release.json').packages[0].filename")
+          GAME=$(mktemp -d)
+          cp -R examples/mission/. "$GAME/"
+          cd "$GAME"
+          npm install --ignore-scripts --no-save "$GITHUB_WORKSPACE/.artifacts/npm/$ENGINE"
+          npm test
+          npm run build
       - run: npm --prefix examples/spatial run install:candidates
       - run: node --test examples/spatial/town/xr.test.js examples/spatial/town/picking.test.js
   dependency-review:

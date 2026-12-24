@@ -21,6 +21,8 @@ Proposed -> Ready -> In progress -> Review -> Verified -> Integrated. Blocked is
 Lead assigns one writer per path or isolates writers using worktrees. Record base commit and branch. Keep reviewer read-only by default. Integrate dependency order and rerun validation. If independent agents are unavailable, run sequentially.
 
 ## Quality gates
+
+Apply the [permanent comparison rules](../ENGINE-PARITY.md#permanent-rules) at planning, review and release. Record the ID, target, evidence and verdict. Reconcile open IDs with the next roadmap before closing a milestone.
 For runtime changes: typecheck, unit tests, build, relevant browser smoke. For package changes: additionally inspect `npm pack --dry-run`, pack locally, install into a temporary consumer and verify documented ESM/CJS and declaration entry points. For documentation-only changes: check links, examples and factual claims; run code checks if examples or executable files change. Do not invent a browser check if no browser is available. Record skipped checks and rationale.
 
 ## Handover

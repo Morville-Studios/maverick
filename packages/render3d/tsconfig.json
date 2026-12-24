@@ -5,7 +5,7 @@
     "moduleResolution": "NodeNext",
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["@webgpu/types"], "strict": true,
-    "declaration": true,
+    "declaration": true, "stripInternal": true,
     "noEmitOnError": true,
     "outDir": "dist",
     "rootDir": "src"

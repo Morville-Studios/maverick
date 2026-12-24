@@ -1,3 +1,8 @@
+import {checkClusters} from './cluster-probe.js'
+import {MeshClusters3D,WorldCells3D,TerrainSurface3D,generateTerrain3D} from '@morvillestudios/maverick/production'
+import {PhysicsWorld3D} from '@morvillestudios/maverick/runtime-physics'
+import {checkMaterials} from './material-probe.js'
+import {loadKTX2Texture3D} from '@morvillestudios/maverick/production'
 import {checkAnimatedBounds} from './animated-bounds.js'
 import {checkRenderParity} from './render-parity.js'
 import {testGLB} from './glb-fixture.js'
@@ -115,6 +120,13 @@ function checkGame() {
 }
 
 async function probe() {
+  await checkClusters({createViewport,MeshClusters3D,WorldCells3D,TerrainSurface3D,generateTerrain3D})
+  const barrier=x=>({id:'wall'+x,position:[x,0,0],geometry:{kind:'box',halfExtents:[.1,2,2]},surface:{restitution:1,friction:0}})
+  const world=new PhysicsWorld3D({gravity:[0,0,0],bodies:[barrier(-1),barrier(1),{
+    id:'cube',position:[0,0,0],geometry:{kind:'box',halfExtents:[.1,.1,.1]},
+    velocity:[600,0,0],continuous:true,mass:1,surface:{restitution:1,friction:0}
+  }]})
+  check(world.step()===3 && world.lastSweep.remaining===0,'continuous box ricochet')
   checkGame()
   checkQuadFacade({WebGL2Renderer,Game})
   const rigData=validatePhysics(JSON.parse(rigText),binding,'cinematic')
@@ -213,6 +225,7 @@ async function probe() {
   check(emitter.activeCount===0,'Particle cleanup')
   await checkAnimatedBounds({createViewport,createCameraBank},testGLB)
   await checkRenderParity({createViewport,createCameraBank,ParticleEmitter3D,shutterSamples},testGLB)
+  await checkMaterials({createViewport,loadKTX2Texture3D})
   document.body.textContent='render-ok'
 }
 probe().catch(error=>{document.body.textContent=error.stack+' '+(error.reason?.stack ?? '')})

@@ -61,14 +61,33 @@ function jointRows(rows:Constraint[],a:Motion,b:Motion,j:Joint,override:RigLimit
   }
 }
 
-function contact(rows:Constraint[],a:Motion,b:Motion|undefined,point:Vec3,n:Vec3,depth:number,h:number){
+
+type FinishImpact = () => Constraint | undefined
+
+// A swept impact partway through the tick has two different velocities.
+// Integrate with average travel, then restore the outgoing normal speed.
+// Ignore later speculative hits that an earlier collision prevented.
+function sweptRow(finish:FinishImpact[],a:Motion,b:Motion|undefined,n:Vec3,
+  ta:Vec3,tb:Vec3,speed:number,fraction:number,outgoing:number){
+  const target=speed*fraction+outgoing*(1-fraction)
+  if(fraction>0)finish.push(()=>{
+    const solved=dot(a.v,n)+dot(a.w,ta)-(b?dot(b.v,n)+dot(b.w,tb):0)
+    if(Math.abs(solved-target)<=1e-7*Math.max(1,Math.abs(target)))
+      return new Constraint(a,b,n,ta,tb,outgoing,0)
+  })
+  return new Constraint(a,b,n,ta,tb,target,0)
+}
+
+export function contact(rows:Constraint[],a:Motion,b:Motion|undefined,point:Vec3,n:Vec3,depth:number,h:number,finish?:FinishImpact[]){
   const ra=sub(point,a.body.position), rb=b?sub(point,b.body.position):zero
   const ta=cross(ra,n), tb=cross(rb,n)
   const speed=dot(a.v,n)+dot(a.w,ta)-(b?dot(b.v,n)+dot(b.w,tb):0)
   const restitution=b?Math.min(a.body.restitution,b.body.restitution):a.body.restitution
   const bounce=speed<-.5?-speed*restitution:0
   const target=depth<0?depth/h:Math.max(bounce,bias(Math.max(0,depth-.0001),h))
-  const normal=new Constraint(a,b,n,ta,tb,target,0)
+  const normal=finish&&depth<0&&speed<0&&speed*h<=depth
+    ? sweptRow(finish,a,b,n,ta,tb,speed,depth/(speed*h),bounce)
+    : new Constraint(a,b,n,ta,tb,target,0)
   rows.push(normal)
   if(depth<-.0001)return
   const friction=b?Math.sqrt(a.body.friction*b.body.friction):a.body.friction
@@ -77,7 +96,7 @@ function contact(rows:Constraint[],a:Motion,b:Motion|undefined,point:Vec3,n:Vec3
     rows.push(new Constraint(a,b,axis,cross(ra,axis),cross(rb,axis),0,0,normal,friction))
 }
 
-function support(shape:BoundShape3D,n:Vec3,other:Vec3):Vec3 {
+export function support(shape:BoundShape3D,n:Vec3,other:Vec3):Vec3 {
   const g=shape.geometry, p=shape.position
   if(g.kind==='sphere')return add(p,mul(n,g.radius))
   const local=rotate(inverse(shape.rotation),n), delta=rotate(inverse(shape.rotation),sub(other,p))
@@ -88,12 +107,13 @@ function support(shape:BoundShape3D,n:Vec3,other:Vec3):Vec3 {
   return add(p,rotate(shape.rotation,[extent(axes[0],x),extent(axes[1],y),extent(axes[2],z)]))
 }
 
-function ground(rows:Constraint[],a:Motion,shape:BoundShape3D,floor:number,h:number){
+function ground(rows:Constraint[],a:Motion,shape:BoundShape3D,floor:number,h:number,finish?:FinishImpact[],sweep=false){
   const g=shape.geometry, p=shape.position
   function at(center:Vec3,r=0){
     const depth=floor-center[1]+r
     const normalSpeed=a.v[1]+dot(a.w,cross(sub(center,a.body.position),up))
-    if(depth>=Math.min(-.002,normalSpeed*h-.0001))contact(rows,a,undefined,[center[0],center[1]-r,center[2]],up,depth,h)
+    if(sweep&&depth<0&&(depth<-.0001||normalSpeed*h<-.0001))return
+    if(depth>=Math.min(-.002,normalSpeed*h-.0001))contact(rows,a,undefined,[center[0],center[1]-r,center[2]],up,depth,h,finish)
   }
   if(g.kind==='sphere')at(p,g.radius)
   else if(g.kind==='capsule'){
@@ -107,7 +127,7 @@ function ground(rows:Constraint[],a:Motion,shape:BoundShape3D,floor:number,h:num
   }
 }
 
-const reach=(b:BoundShape3D)=>b.geometry.kind==='sphere'?b.geometry.radius:
+export const reach=(b:BoundShape3D)=>b.geometry.kind==='sphere'?b.geometry.radius:
   b.geometry.kind==='capsule'?b.geometry.height/2:length(b.geometry.halfExtents)
 const solid=(b:BoundShape3D)=>!['trigger','hitbox','hurtbox'].includes(b.role)
 
@@ -125,34 +145,69 @@ export function marginShape(shape:BoundShape3D,epsilon:number):BoundShape3D {
     g.kind==='capsule'?{...g,height:g.height+2*epsilon,radius:g.radius+epsilon}:{...g,radius:g.radius+epsilon}}
 }
 
-function collide(rows:Constraint[],a:Motion,b:Motion|undefined,x:BoundShape3D,y:BoundShape3D,h:number){
+// For parallel box faces the resultant normal force may act anywhere on the
+// shared rectangle. Apply it at the centre and bound the two tipping moments
+// by the corresponding half spans. This avoids injecting spin from corner order.
+function faceContacts(rows:Constraint[],a:Motion,b:Motion,x:BoundShape3D,y:BoundShape3D,n:Vec3,h:number,depth:number){
+  if(x.geometry.kind!=='box'||y.geometry.kind!=='box')return false
+  const dx=rotate(inverse(x.rotation),n),dy=rotate(inverse(y.rotation),n)
+  const i=dx.findIndex(c=>Math.abs(c)>.99999),j=dy.findIndex(c=>Math.abs(c)>.99999)
+  if(i<0||j<0)return false
+  const nx=mul(rotate(x.rotation,axes[i]),Math.sign(dx[i]))
+  const ny=mul(rotate(y.rotation,axes[j]),Math.sign(dy[j]))
+  const faceA=sub(x.position,mul(nx,x.geometry.halfExtents[i]))
+  const faceB=add(y.position,mul(ny,y.geometry.halfExtents[j]))
+  const offset=sub(faceB,faceA)
+  let point=add(faceA,mul(n,dot(offset,n)*.5))
+  const spans:{axis:Vec3;half:number}[]=[]
+  for(let k=0;k<3;k++)if(k!==i){
+    const along=rotate(x.rotation,axes[k])
+    const m=rotate(inverse(y.rotation),along).findIndex(c=>Math.abs(c)>.99999)
+    if(m<0)return false
+    const s=dot(offset,along),u=x.geometry.halfExtents[k],v=y.geometry.halfExtents[m]
+    const lo=Math.max(-u,s-v),hi=Math.min(u,s+v)
+    if(hi<=lo)return false
+    point=add(point,mul(along,(hi+lo)*.5))
+    spans.push({axis:cross(along,n),half:(hi-lo)*.5})
+  }
+  const index=rows.length
+  contact(rows,a,b,point,n,Math.max(0,depth),h)
+  // Relax angular error gradually to avoid exciting tall stacks.
+  const tilt=cross(nx,ny)
+  for(const {axis,half} of spans)
+    rows.push(new Constraint(a,b,zero,axis,axis,bias(dot(tilt,axis),h)*.1,0,rows[index],half))
+  return true
+}
+
+function collide(rows:Constraint[],a:Motion,b:Motion|undefined,x:BoundShape3D,y:BoundShape3D,h:number,world=false){
   const d=sub(x.position,y.position), max=reach(x)+reach(y)
-  const margin=b?0:.00005
+  const margin=b&&!world?0:.00005
   if(dot(d,d)>=(max+margin)*(max+margin))return 0
-  const push=separation(x,b?y:marginShape(y,margin))
+  const push=separation(x,margin?marginShape(y,margin):y)
   if(!push)return 0
   const depth=length(push), n=mul(push,1/depth)
+  if(world&&b&&faceContacts(rows,a,b,x,y,n,h,depth-margin))return depth>margin?1:0
   const px=support(x,mul(n,-1),y.position), py=support(y,n,px)
   const point=mul(add(support(x,mul(n,-1),py),py),.5)
   contact(rows,a,b,point,n,depth-margin,h)
   return depth>margin?1:0
 }
 
-function contacts(rows:Constraint[],all:Motion[],config:Articulation,obstacles:readonly BoundShape3D[],floor:number,h:number){
+function contacts(rows:Constraint[],all:Motion[],config:Articulation,obstacles:readonly BoundShape3D[],floor:number,h:number,finish?:FinishImpact[],continuous?:ReadonlySet<string>){
   let count=0
   const shapes=all.map(a=>proxies(a.body,config))
   for(let i=0;i<all.length;i++){
     const a=all[i], x=a.body
     if(!a.im||!solid(x))continue
     for(const p of shapes[i]){
-      ground(rows,a,p,floor,h)
+      ground(rows,a,p,floor,h,finish,continuous?.has(x.id))
       for(const obstacle of obstacles)if((x.group&obstacle.accepts)&&(obstacle.group&x.accepts))
         count+=collide(rows,a,undefined,p,obstacle,h)
       for(let j=0;j<all.length;j++){
         const b=all[j],y=b.body
         if(i===j||(b.im&&j<i)||!(x.group&y.accepts)||!(y.group&x.accepts)||
           x.excludes.includes(y.id)||y.excludes.includes(x.id)||!solid(y))continue
-        for(const q of shapes[j])count+=collide(rows,a,b,p,q,h)
+        for(const q of shapes[j])count+=collide(rows,a,b,p,q,h,!!finish)
       }
     }
   }
@@ -177,12 +232,14 @@ function project(b:Body,config:Articulation,obstacles:readonly BoundShape3D[],fl
   if(depth>0)b.position=add(b.position,[0,depth,0])
 }
 
-function advance(a:Motion,config:Articulation,obstacles:readonly BoundShape3D[],floor:number,h:number){
+function advance(a:Motion,config:Articulation,obstacles:readonly BoundShape3D[],floor:number,h:number,moved:boolean){
   const b=a.body
   b.velocity=a.v
   b.angular=mul(a.w,Math.exp(-h))
-  b.position=add(b.position,mul(a.v,h))
-  b.rotation=spun(b.rotation,b.angular,h)
+  if(!moved){
+    b.position=add(b.position,mul(a.v,h))
+    b.rotation=spun(b.rotation,b.angular,h)
+  }
   project(b,config,obstacles,floor)
 }
 
@@ -208,7 +265,9 @@ function stabilize(bodies:Map<string,Body>,joints:readonly Joint[],config:Articu
 
 /** Velocity impulses transfer linear and angular momentum through linked pivots. */
 export function stepFall(bodies:Map<string,Body>,joints:readonly Joint[],config:Articulation,
-  obstacles:readonly BoundShape3D[],floor:number,h:number,iterations:number){
+  obstacles:readonly BoundShape3D[],floor:number,h:number,iterations:number,
+  extraRows?:(motions:ReadonlyMap<string,Motion>,rows:Constraint[],finish:FinishImpact[])=>void,
+  sweep?:{ids:ReadonlySet<string>;advance:(motions:Motion[])=>number}){
   const motions=new Map<string,Motion>()
   for(const [id,body] of bodies)motions.set(id,new Motion(body))
   const all=[...motions.values()], rows:Constraint[]=[]
@@ -216,10 +275,20 @@ export function stepFall(bodies:Map<string,Body>,joints:readonly Joint[],config:
     const a=motions.get(j.a)!,b=motions.get(j.b)!
     if(a.im||b.im)jointRows(rows,a,b,j,config.limits.get(j.id),h)
   }
-  const count=contacts(rows,all,config,obstacles,floor,h)
+  // Legacy rig falls keep their original contact and settling policy.
+  const finish:FinishImpact[]|undefined=extraRows?[]:undefined
+  if(extraRows&&finish)extraRows(motions,rows,finish)
+  let count=contacts(rows,all,config,obstacles,floor,h,finish,sweep?.ids)
   for(let iteration=0;iteration<iterations;iteration++)
     for(const row of rows)row.solve()
-  for(const a of all)if(a.im)advance(a,config,obstacles,floor,h)
+  if(sweep)count+=sweep.advance(all)
+  for(const a of all)if(a.im)advance(a,config,obstacles,floor,h,!!sweep)
+  if(finish?.length){
+    const outgoing=finish.map(complete=>complete()).filter((row):row is Constraint=>row!==undefined)
+    for(let i=0;i<iterations;i++)for(const row of outgoing)row.solve()
+    // advance shares a.v with the body. Angular damping creates a separate vector.
+    for(const a of all)if(a.im)a.body.angular=mul(a.w,Math.exp(-h))
+  }
   stabilize(bodies,joints,config,obstacles,floor,Math.min(4,iterations))
   return count
 }

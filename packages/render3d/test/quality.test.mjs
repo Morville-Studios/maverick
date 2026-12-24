@@ -38,3 +38,17 @@ test('optional lamps and effects obey limits without changing required shadows o
   assert.equal(q.refreshReflection(1,true),true)
   for(let i=0;i<600;i++)assert.equal(q.observe(i>300?50:5),false)
 })
+
+test('a floor miss clears at the same profile without changing manual overrides',()=>{
+  const q=new PreviewQuality3D({mode:'auto',minimum:'quality',targetHz:60,overrides:{scale:.9}})
+  for(let i=0;i<12;i++)assert.equal(q.observe(32),false)
+  assert.equal(q.settings.reason,'floor-miss')
+  for(let i=0;i<85;i++)q.observe(16)
+  q.observe(16,{hidden:true})
+  for(let i=0;i<89;i++)q.observe(16)
+  assert.equal(q.settings.reason,'floor-miss')
+  assert.equal(q.observe(16),false)
+  assert.equal(q.settings.reason,'recovery')
+  assert.equal(q.settings.level,'quality')
+  assert.equal(q.settings.scale,.9)
+})

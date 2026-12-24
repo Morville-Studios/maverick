@@ -1,3 +1,4 @@
+import { validateLayers } from './clip-ownership.js'
 import type {Viewport3D} from './index.js'
 import type {Actor3D, AssetInfo, Vec3} from './scene.js'
 
@@ -176,7 +177,8 @@ export function swapVariant(actor:Actor3D,source:CharacterLease3D,target:Charact
   const {entry:from}=source,{entry:to,asset:next}=target
   if(!from.rigProfile||from.rigProfile!==to.rigProfile||from.rigVersion!==to.rigVersion)
     throw Error('Incompatible rig')
-  for(const motion of [...(actor.motions??[]),actor.motion,actor.blend]){
+  validateLayers(actor,next)
+  for(const motion of [...actor.clipLayers??[],...(actor.motions??[]),actor.motion,actor.blend]){
     if(!motion)continue
     const clip=from.clips.find(c=>c.name===motion.clip)
     if(!clip||!next.clips.some(c=>c.name===clip.name&&Math.abs(c.duration-clip.duration)<.0001))

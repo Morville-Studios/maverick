@@ -17,6 +17,10 @@ Maverick owns generic runtime physics, animation playback, material rendering an
 | Load just the tools I need | [Small imports for tweening, color, cast and crowd tools](https://github.com/Morville-Studios/maverick/blob/master/docs/LEAN-IMPORTS.md) |
 | Try a controller | [Play Sky Runner and test buttons, triggers and sticks](https://maverick.morvillestudios.com/controller/) · [Example source](https://github.com/Morville-Studios/maverick/tree/master/examples/controller) |
 | Build a first game | [Run the example below](#first-game) or [open the interactive tutorials](https://maverick.morvillestudios.com/) |
+| Ship a Windows, Linux or mobile web game | [Delivery and Steam preparation](https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-017.md#delivery) |
+| Synchronize multiple players | [Authoritative play and reconnect](https://github.com/Morville-Studios/maverick/blob/master/docs/REPLICATION-017.md) |
+| Profile frames and animate crowds | [GPU and CPU paths](https://github.com/Morville-Studios/maverick/blob/master/docs/GPU-017.md) |
+| Use the new physics, cameras, navigation, animation, materials, streaming, audio and replay APIs | [0.17 runtime guide](https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-017.md) |
 | Generate a game project | [Project generator](https://github.com/Morville-Studios/maverick/blob/master/packages/create-maverick/README.md) · [0.16.0 migration](https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-016.md) |
 | Add 3D to a game or use Maverick in an editor | [Drawing, loading and cleanup](https://github.com/Morville-Studios/maverick/blob/master/docs/USAGE.md) |
 | Give a coding assistant project instructions | [AI integration guide](https://github.com/Morville-Studios/maverick/blob/master/docs/AI-GUIDE.md) |
@@ -39,14 +43,14 @@ Import `Game` from `@morvillestudios/maverick` in your browser entry file. Keep 
 
 ### Start a new game
 
-Use Node.js 22.12 or later and a browser with WebGL2. See the [engine and IDE separation guide](https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-016.md). These examples target 0.16.0. If that version is not yet available on npm, use the [local archive instructions](https://github.com/Morville-Studios/maverick/blob/master/docs/USAGE.md#before-publication) for the engine install.
+Use Node.js 22.12 or later and a browser with WebGL2. See the [engine and IDE separation guide](https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-016.md). These examples target 0.17.0. If that version is not yet available on npm, use the [local archive instructions](https://github.com/Morville-Studios/maverick/blob/master/docs/USAGE.md#before-publication) for the engine install.
 
 ```sh
 mkdir hit-the-zone
 cd hit-the-zone
 npm init -y
 npm install --save-dev vite@8.4.4 typescript@5.8.3
-npm install --save-exact @morvillestudios/maverick@0.16.0
+npm install --save-exact @morvillestudios/maverick@0.17.0
 ```
 
 Create `index.html` in that folder.

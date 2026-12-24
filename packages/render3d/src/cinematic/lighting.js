@@ -1,3 +1,4 @@
+import {sampleSun3D} from '../solar-clock.js'
 import {inheritReflection} from '../reflections.js'
 import * as T from 'three'
 import {CSM} from 'three/addons/csm/CSM.js'
@@ -122,10 +123,10 @@ export function studio(renderer){
         scene.environmentIntensity=s.environment??1
       }
       if(s.hour!=null&&sun){
-        const a=(s.hour-6)*Math.PI/12,alt=Math.sin(a)
-        sun.position.set(6*Math.cos(a),Math.max(.1,alt*7),2)
-        sun.color.copy(kelvin(alt<0?9700:2400+4100*alt))
-        sun.intensity*=Math.max(.08,alt)
+        const sample=sampleSun3D(s.hour)
+        sun.position.set(...sample.position)
+        sun.color.copy(kelvin(sample.temperature))
+        sun.intensity*=sample.strength
       }
       const cascades=s.cascades&&sun?.castShadow&&view.look!=='cel'
       if(cascades){

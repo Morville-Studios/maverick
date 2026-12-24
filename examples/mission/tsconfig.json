@@ -1,0 +1,8 @@
+{
+  "compilerOptions":{
+    "target":"ES2022","module":"NodeNext","moduleResolution":"NodeNext",
+    "types":[],"strict":true,"outDir":".mission-check","rootDir":"src",
+    "lib":["ES2022","DOM","DOM.Iterable"]
+  },
+  "include":["src/**/*.ts"]
+}

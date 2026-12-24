@@ -97,3 +97,28 @@ test('reattaching a burst keeps age through seeks and resets at the next cue',()
   assert.equal(burst.sampleAt(12).start,18)
   burst.dispose();fresh.dispose()
 })
+
+test('GPU previews preserve CPU sampling, motion data, restarts and fallback',()=>{
+  for(const preset of particlePresets3D){
+    const v={},scene=new Scene()
+    worlds.set(v,{scene,leases:new Set()})
+    const opts={preset,count:7,seed:97,wind:[.01,0,-.1]}
+    const cpu=new ParticleEmitter3D(opts)
+    const gpu=new ParticleEmitter3D(opts,undefined,'gpu').attach(v)
+    const ids=new ParticleEmitter3D(opts,'pick','gpu')
+    assert.equal(ids.simulation,'cpu')
+    assert.equal(gpu.simulation,['snow','magic','fireworks','sparks','explosion'].includes(preset)?'gpu':'cpu')
+    for(const emitter of [cpu,gpu]){
+      emitter.restart(2)
+      emitter.update(2.27,[2,3,4])
+    }
+    const before=snapshot(scene,new PerspectiveCamera()).meshes.values().next().value
+    gpu.detach();cpu.attach(v)
+    const after=snapshot(scene,new PerspectiveCamera()).meshes.values().next().value
+    assert.deepEqual(before.points,after.points)
+    assert.deepEqual(before.cycles,after.cycles)
+    assert.deepEqual(gpu.sampleAt(2),cpu.sampleAt(2))
+    if(preset!=='ripple')assert.deepEqual(gpu.nodes('id',2.1),cpu.nodes('id',2.1))
+    for(const emitter of [cpu,gpu,ids])emitter.dispose()
+  }
+})

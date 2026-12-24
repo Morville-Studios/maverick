@@ -1,3 +1,4 @@
+import type {PreparationMeasure3D,startPreparationTrace} from './preparation-timing.js'
 import type {Camera,Scene,WebGLRenderer} from 'three'
 
 import type { Stats, Viewport3D } from './index.js'
@@ -10,7 +11,7 @@ interface PanelPreparation {
   check(): void
   capture?: boolean
 }
-type Prepare = (frame: import('./scene.js').Frame3D, signal?: AbortSignal, panels?: PanelPreparation) => Promise<Stats>
+type Prepare = (frame: import('./scene.js').Frame3D, signal?: AbortSignal, panels?: PanelPreparation, measure?:PreparationMeasure3D) => Promise<Stats>
 export const initializers = new WeakMap<Viewport3D, Prepare>()
 
 export function checkAbort(signal?: AbortSignal) {
@@ -20,9 +21,10 @@ export function checkAbort(signal?: AbortSignal) {
 // Three's compileAsync continues polling disposed materials after cancellation.
 // Queue with compile instead, then poll the renderer's own WebGL programs only
 // while this frame still owns the viewport. Keep Three's diagnostics enabled.
-export async function preparePrograms(renderer:WebGLRenderer,scene:Scene,camera:Camera,check:()=>void, panels?:PanelPreparation){
+export async function preparePrograms(renderer:WebGLRenderer,scene:Scene,camera:Camera,check:()=>void, panels?:PanelPreparation, trace?:ReturnType<typeof startPreparationTrace>){
   if (panels) panels.compile(scene,camera)
   else renderer.compile(scene,camera)
+  trace?.compiled()
   const gl=renderer.getContext()
   const parallel=gl.getExtension('KHR_parallel_shader_compile')
   const pending=(renderer.info.programs??[]).map(p=>p.program as WebGLProgram)

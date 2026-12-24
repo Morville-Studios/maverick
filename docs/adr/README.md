@@ -23,3 +23,6 @@ Add accepted cross cutting decisions here as `NNNN-short-title.md`. Each record 
 - [0055 Reusing actor materials](0055-actor-materials.md)
 - [0056 Runtime additions and compatibility for 0.15.0](0056-runtime-015.md)
 - [0057 Independent Maverick IDE](0057-independent-ide.md)
+- [0058 Runtime extensions](0058-runtime-017.md)
+
+- [0059 Expanded 0.17 runtime](0059-expanded-runtime.md)

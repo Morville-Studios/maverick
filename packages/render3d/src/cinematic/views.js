@@ -1,3 +1,4 @@
+import {validateIndirect} from './indirect.js'
 import {inheritReflection} from '../reflections.js'
 import {initializers,checkAbort} from '../shader-ready.js'
 import {attachProps} from './attachments.js'
@@ -30,6 +31,7 @@ function validateOptics({settings:s,lightMode,surfaces}){
   if(s?.brushSpace!==undefined&&!['panel','surface'].includes(s.brushSpace))throw RangeError('Invalid brushSpace')
   if(s?.focusGuide!==undefined&&(!Number.isFinite(s.focusGuide)||s.focusGuide<=0))throw RangeError('Invalid focusGuide')
   if(s?.depthAwareFocus!==undefined&&typeof s.depthAwareFocus!=='boolean')throw TypeError('Invalid depthAwareFocus')
+  validateIndirect(s?.indirect)
   if(!surfaces)return
   for(const [name,surface] of Object.entries(surfaces)){
     if(!surface||typeof surface!=='object'||(surface.detail!==undefined&&typeof surface.detail!=='boolean'))
@@ -236,7 +238,7 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
           }catch(error){cached=undefined;throw error}
           finally{info.autoReset=reset;active=null;checkPresentation=null}
         }
-      })
+      },options.measure)
     },
     render(frame,views,options={}){
       validate(views,options)

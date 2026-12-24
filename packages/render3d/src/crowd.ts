@@ -191,7 +191,9 @@ export class CrowdDirector3D {
         if (!rig) throw new RangeError('Missing '+tier+' crowd skin '+skin)
         const seconds=tier==='reduced' && !action ? Math.floor(motion.seconds*reducedFps)/reducedFps : motion.seconds
         const key=JSON.stringify([skin,tier,variant,action,motion.clip,seconds,motion.loop!==false])
-        let palette=poses.get(key) ?? this.cache.get(key)
+        const baked=!variant && !action && rig.bakedMotion?.clip===motion.clip
+          ? rig.bakedMotion.poses.at(seconds,motion.loop!==false) : undefined
+        let palette=baked ?? poses.get(key) ?? this.cache.get(key)
         if (palette) shared++
         else if (samples<poseBudget) {
           const output=assets.sample({skin,tier,variant,action,motion:{...motion,seconds}})
@@ -201,7 +203,7 @@ export class CrowdDirector3D {
         }
         if (palette) {
           if (palette.length!==rig.palette.length) throw new RangeError('Changed crowd rig without reset')
-          poses.set(key,palette)
+          if(!baked)poses.set(key,palette)
           instances.get(skin)![tier].push({model:actor.model,palette})
           state.sampled=frame
           if(view.debugTiers)markers.push({x:screen.x-4,y:screen.y-4,width:8,height:8,

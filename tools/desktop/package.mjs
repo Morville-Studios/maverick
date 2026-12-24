@@ -1,6 +1,6 @@
+import {buildGame} from './deliver.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
-import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
 
@@ -13,7 +13,6 @@ const {files}=JSON.parse(fs.readFileSync(path.join(exportsDir,'inventory.json'))
 const output=path.resolve('.artifacts/desktop',name)
 fs.mkdirSync(output,{recursive:true})
 const work=fs.mkdtempSync(path.join(output,'build-'))
-const exe=path.join(work,'content',name+'.exe')
 for(const {file,sha256} of files){
   assert.ok(file.split('/').every(part=>/^[\w.-]+$/.test(part)&&!part.startsWith('.')))
   const bytes=fs.readFileSync(path.join(exportsDir,name,file))
@@ -22,32 +21,5 @@ for(const {file,sha256} of files){
   fs.mkdirSync(path.dirname(target),{recursive:true})
   fs.writeFileSync(target,bytes)
 }
-fs.copyFileSync('tools/desktop/launcher.go',path.join(work,'main.go'))
-fs.mkdirSync(path.dirname(exe))
-execFileSync('go',['build','-trimpath','-ldflags','-X main.title='+name+' -X main.port='+(49370+games.indexOf(name)),'-o',exe,'main.go'],
-  {cwd:work,env:{...process.env,GOOS:'windows',GOARCH:'amd64',CGO_ENABLED:'0',GOPROXY:'off'},stdio:'inherit'})
-if(process.platform==='win32')execFileSync(exe,['--probe'],{stdio:'inherit'})
-if(app && depot){
-  const script=`"AppBuild"
-{
-  "AppID" "${app}"
-  "Desc" "${name} Windows x64 preview"
-  "Preview" "1"
-  "ContentRoot" "content"
-  "BuildOutput" "logs"
-  "Depots"
-  {
-    "${depot}"
-    {
-      "FileMapping"
-      {
-        "LocalPath" "${name}.exe"
-        "DepotPath" "."
-      }
-    }
-  }
-}
-`
-  fs.writeFileSync(path.join(work,'preview.vdf'),script)
-}
+const exe=buildGame(name,path.join(work,'public'),work,'windows',app,depot,49370+games.indexOf(name))
 console.log(exe)

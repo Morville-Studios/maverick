@@ -1,3 +1,7 @@
+import {bindGraph} from './shader-binding.js'
+import {applyMaterial3D,validateMaterial3D} from './material-program.js'
+import {startPreparationTrace, type PreparationMeasure3D} from './preparation-timing.js'
+export type {PreparationTiming3D, PreparationMeasure3D} from './preparation-timing.js'
 import { preparePrograms, initializers, checkAbort } from './shader-ready.js'
 import { frameStats, ScreenPasses, surfaces, worlds } from './passes.js'
 import { SceneReflection } from './reflections.js'
@@ -64,6 +68,8 @@ export interface ActorRenderOptions3D {
   studio?: boolean
   /** Share opaque GLB materials between actors. May change ordering at equal depth. */
   shareActorMaterials?: boolean
+  /** Reuse unchanged absolute motion and bone palettes across repeated views. */
+  cacheActorPoses?: boolean
 }
 
 /** Append one engine-owned surface. The host drives subsequent resize and sampling. */
@@ -107,7 +113,7 @@ export function mountViewport(host: HTMLElement, options: ActorRenderOptions3D =
 }
 
 /** One host-owned canvas. No clock, resize observer, Game, or UI dependencies. */
-export function createViewport(canvas: HTMLCanvasElement, { studio = false, retain2D = false, shareActorMaterials = false }: ActorRenderOptions3D & { retain2D?: boolean } = {}): SamplingViewport3D {
+export function createViewport(canvas: HTMLCanvasElement, { studio = false, retain2D = false, shareActorMaterials = false, cacheActorPoses = false }: ActorRenderOptions3D & { retain2D?: boolean } = {}): SamplingViewport3D {
   const surface=openSurface(canvas,retain2D,releaseScene)
   const {renderer,status,ensureLive}=surface
   if (shareActorMaterials) renderer.setOpaqueSort(actorOpaqueSort)
@@ -115,7 +121,7 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false, reta
   const scene = new Scene()
   const passes = new ScreenPasses(renderer)
   const reflection = new SceneReflection()
-  const cast = new Cast(scene,studio,shareActorMaterials)
+  const cast = new Cast(scene,studio,shareActorMaterials,cacheActorPoses)
   const previews: LivePreview[] = []
   const background = new Color()
   scene.background = retain2D ? null : background
@@ -138,7 +144,10 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false, reta
   const objects = new Map<string, Entry>()
   function remove(entry: Entry) {
     entry.object.removeFromParent()
-    if (entry.object instanceof Mesh) entry.object.material.dispose()
+    if (entry.object instanceof Mesh) {
+      bindGraph(scene,entry.object)
+      entry.object.material.dispose()
+    }
   }
   let revision=0
   function releaseScene() {
@@ -192,6 +201,9 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false, reta
           o.material.emissive.setHex(0)
           o.material.needsUpdate = true
         }
+        if(!o.material.emissiveMap)o.material.emissive.setHex(n.emissive??0)
+        applyMaterial3D(o.material,n.materialProgram)
+        bindGraph(scene,o,n.materialProgram?.enabled===false?undefined:n.materialProgram?.shader)
         o.material.color.setHex(n.color ?? 0xffffff)
         o.material.roughness = n.roughness ?? .65
         o.material.metalness = n.metalness ?? 0
@@ -202,13 +214,18 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false, reta
   }
   function setup(frame: Frame3D) {
     validateFrame(frame, renderer.capabilities.maxTextureSize)
+    for(const node of frame.nodes)if(node.materialProgram){
+      if(node.shape==='group')throw Error('Groups cannot carry materials')
+      validateMaterial3D(node.materialProgram)
+    }
     // Preparation can replace the scene before a draw, even if later aborted.
     surfaces.get(viewport)?.releaseBank?.(false)
-    cast.sync(frame.actors ?? [], frame.boundsRevision)
+    const contributors=frame.reflectionProbe?.contributors?.actors
+    cast.sync(frame.actors ?? [], frame.boundsRevision,contributors?new Set(contributors):undefined)
     const groups = frame.liveGroups ?? (frame.live ? [frame.live] : [])
     while (previews.length > groups.length) previews.pop()!.dispose()
     groups.forEach((input, i) => {
-      const preview = previews[i] ??= new LivePreview(scene, studio)
+      const preview = previews[i] ??= new LivePreview(scene, studio, i)
       preview.sync(input, renderer.capabilities.maxTextureSize, frame.boundsRevision)
     })
     sync(frame.nodes, frame.screens)
@@ -296,24 +313,30 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false, reta
       })
     }
   }
-  initializers.set(viewport,async (frame,signal,panels)=>{
+  initializers.set(viewport,async (frame,signal,panels,measure)=>{
     checkAbort(signal)
     const token=++revision
+    const trace=measure?startPreparationTrace(renderer,measure):undefined
     const camera=setup(frame)
+    trace?.setup()
     function check(){
       checkAbort(signal)
       panels?.check()
       if(token!==revision||status()!=='ready')throw new DOMException('Viewport preparation superseded','AbortError')
     }
     try {
-      await preparePrograms(renderer,scene,camera,check,panels)
+      await preparePrograms(renderer,scene,camera,check,panels,trace)
       check()
+      trace?.linked(scene)
+      if(trace)check()
     } catch(error) {
       if(token===revision)for(const preview of previews)preview.releaseRetired()
       throw error
     }
     const draw=()=>submit(frame,camera,!!panels?.capture,true)
-    return panels ? panels.present(draw) : draw()
+    const result=panels ? panels.present(draw) : draw()
+    trace?.presented()
+    return result
   })
   worlds.set(viewport,{scene,leases:new Set(),reflection})
   surfaces.set(viewport,renderer)
@@ -391,9 +414,9 @@ export * from './contact-timeline.js'
  * Without parallel shader compilation, the driver can block during linking.
  */
 export async function prepareFrameAsync(view:Viewport3D,frame:Frame3D,
-  {signal}:{signal?:AbortSignal}={}):Promise<Stats>{
+  {signal,measure}:{signal?:AbortSignal;measure?:PreparationMeasure3D}={}):Promise<Stats>{
   checkAbort(signal)
   const start=initializers.get(view)
   if(!start||view.status!=='ready')throw Error('Viewport unavailable during preparation: '+view.status)
-  return start(frame,signal)
+  return start(frame,signal,undefined,measure)
 }

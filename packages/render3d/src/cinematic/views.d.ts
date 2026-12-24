@@ -1,4 +1,4 @@
-import type {Frame3D,createViewport} from '../index.js'
+import type {Frame3D,createViewport,PreparationMeasure3D} from '../index.js'
 type Viewport=ReturnType<typeof createViewport>
 export type Settings={
   look?:'realistic'|'cel'|'anime'
@@ -22,6 +22,9 @@ export type Settings={
   outline?:number;rolloff?:number;rise?:number;focalLength?:number;sensorHeight?:number;sensorWidth?:number;fit?:"horizontal"|"vertical"
   detail?:boolean;cascades?:boolean;environment?:number;hour?:number;halation?:number;distortion?:number
   volume?:number;breathing?:number;squeeze?:number;lutMix?:number
+  /** One visible-surface bounce, in world units. Defaults to radius 2, strength 1, 24 samples, bias .02. */
+  indirect?:{radius?:number;strength?:number;samples?:number;bias?:number}
+  postShader?:import('../shader-graph.js').ShaderGraph3D
   lamp?:number;window?:number;fill?:number;key?:number;contacts?:number
 }
 export type Point=readonly number[]
@@ -67,7 +70,7 @@ export function createCameraBank(view:Viewport,renderer:unknown,beforeDraw?:(sce
  /** Compile the requested panels, then present one frame. Keep inputs
   * immutable until settlement. A newer draw or disposal cancels preparation.
   * The optional beforeDraw callback runs only on presentation. */
- prepareFrameAsync(data:Frame3D,panels:readonly Panel[],options?:Options & {signal?:AbortSignal}):Promise<ReturnType<Viewport['render']>>
+ prepareFrameAsync(data:Frame3D,panels:readonly Panel[],options?:Options & {signal?:AbortSignal;measure?:PreparationMeasure3D}):Promise<ReturnType<Viewport['render']>>
  render(data:Frame3D,panels:readonly Panel[],options?:Options):ReturnType<Viewport['render']>
  reference(data:Frame3D,panels:readonly Panel[],options?:Options):Map<string,unknown>
  capture(data:Frame3D,panels:readonly Panel[],pass?:Pass,options?:Options):Pixels & {pass:Pass;labels?:Record<number,string>}

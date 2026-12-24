@@ -1,3 +1,7 @@
+import {bindGraph} from './shader-binding.js'
+import {cacheSkinUpdates} from './skin-cache.js'
+import {validateLayers} from './clip-ownership.js'
+import { applyLayers, clipTime, forgetClips, registerClips } from './clip-layers.js'
 import { AnimatedBounds } from './animated-bounds.js'
 import { samplePose, sampleGeometry, type PoseSample3D, type GeometrySample3D } from './pose-output.js'
 import { bindActorMaterials, releasePool, type ActorMaterialPool } from './actor-materials.js'
@@ -14,6 +18,7 @@ export { AssetError } from './scene.js'
 
 /** Validate before mutating the renderer or committing a streamed variant. */
 export function validateActorPose(actor: Actor3D, info: AssetInfo) {
+  validateLayers(actor,info)
   if (actor.clipOrder !== undefined && (!Array.isArray(actor.clipOrder) ||
     new Set(actor.clipOrder).size !== actor.clipOrder.length ||
     actor.clipOrder.some(name => !info.clips.some(c => c.name === name))))
@@ -125,13 +130,15 @@ export function shareActorSkins(meshes:readonly Mesh[]){
   }
 }
 
-function instantiate(asset: Asset, scene: Scene, studio: boolean) {
+function instantiate(asset: Asset, scene: Scene, studio: boolean, cachePoses:boolean) {
   const root = asset.clone(asset.model.scene)
   const parent = new Group()
   parent.add(root)
   const mixer = new AnimationMixer(root)
   const actions = new Map<string, AnimationAction>()
   const { meshes, bones, skins } = resources(root,true)
+  if(cachePoses)for(const skin of skins)cacheSkinUpdates(skin)
+  let held:Motion|undefined
   const byName=new Map(bones.map(b=>[b.name,b]))
   const firstSkin=meshes.findIndex(m=>m instanceof SkinnedMesh)
   const morphs=meshes.filter(m=>m.morphTargetInfluences && m.morphTargetDictionary)
@@ -163,14 +170,12 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean) {
   }
   function apply(motion: Motion, weight: number) {
     const action = register(motion.clip)
-    const d = action.getClip().duration
-    action.time = motion.loop === false ? Math.min(d, Math.max(0, motion.seconds)) :
-      ((motion.seconds % d) + d) % d
+    action.time = clipTime(motion,action.getClip().duration)
     action.setEffectiveWeight(weight)
   }
   return {
     asset,
-    update(actor: Actor3D, revision?: number) {
+    update(actor: Actor3D, revision?: number, contributor=false) {
       parent.userData.actorId=actor.id
       parent.matrixAutoUpdate=true
       parent.position.set(...(actor.position ?? zero))
@@ -188,19 +193,28 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean) {
         mesh.castShadow = actor.castShadow ?? true
         mesh.receiveShadow = actor.receiveShadow ?? true
       }
-      materials.update(actor.colors)
+      materials.update(actor.colors,contributor)
       // Restore the previous sample before the mixer reads any properties.
       for(let i=restore.length-1;i>=0;i--)restore[i]()
       restore.length=0
       if (actor.clipOrder) configure(actor.clipOrder)
-      // Each sample is absolute. No accumulated mixer time or fade history.
-      for (const action of actions.values()) action.setEffectiveWeight(0)
-      if (actor.motions) for (const motion of actor.motions) apply(motion, motion.weight)
-      else {
-        if (actor.motion) apply(actor.motion, 1 - (actor.blend?.weight ?? 0))
-        if (actor.blend) apply(actor.blend, actor.blend.weight)
+      // Snapshot scalar inputs so in-place changes invalidate the sample. Layers,
+      // additive offsets, bindings and morph adjustments always use the full path.
+      const single=cachePoses&&!actor.clipOrder&&!actor.blend&&!actor.motions&&!actor.clipLayers&&
+        !actor.jointOffsets&&!actor.morphs&&!actor.morphOffsets&&!actor.localPose?actor.motion:undefined
+      if(!single||!held||single.clip!==held.clip||single.seconds!==held.seconds||single.loop!==held.loop){
+        held=undefined
+        // Each sample is absolute. No accumulated mixer time or fade history.
+        for (const action of actions.values()) action.setEffectiveWeight(0)
+        if (actor.motions) for (const motion of actor.motions) apply(motion, motion.weight)
+        else {
+          if (actor.motion) apply(actor.motion, 1 - (actor.blend?.weight ?? 0))
+          if (actor.blend) apply(actor.blend, actor.blend.weight)
+        }
+        mixer.update(0)
+        if(single)held={clip:single.clip,seconds:single.seconds,loop:single.loop}
       }
-      mixer.update(0)
+      if(actor.clipLayers?.length)applyLayers(actor,asset.info,byName,restore)
       const overrides=actor.morphs??{},offsets=actor.morphOffsets??{}
       for(const name of new Set([...Object.keys(overrides),...Object.keys(offsets)]))for(const mesh of morphs){
         const i=mesh.morphTargetDictionary![name]
@@ -228,8 +242,9 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean) {
       }
       if(actor.animatedBounds || bounds){
         bounds ??= new AnimatedBounds(parent)
-        bounds.update(actor.animatedBounds,revision)
+        bounds.update(actor.shader?.offset?undefined:actor.animatedBounds,revision)
       }
+      for(const mesh of meshes)bindGraph(scene,mesh,actor.shader)
     },
     joint(name:string) {
       const joint=byName.get(name)!
@@ -261,6 +276,7 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean) {
       parent.removeFromParent()
       mixer.stopAllAction()
       mixer.uncacheRoot(root)
+      for(const mesh of meshes)bindGraph(scene,mesh)
       materials.dispose()
       for (const s of skins) s.dispose()
     }
@@ -272,7 +288,7 @@ export class Cast {
   private readonly assets = new Map<string, Asset>()
   private readonly pending = new Map<string, AbortController>()
   private readonly actors = new Map<string, ReturnType<typeof instantiate>>()
-  constructor(private readonly scene: Scene, private readonly studio: boolean, private readonly shareMaterials=false) {}
+  constructor(private readonly scene: Scene, private readonly studio: boolean, private readonly shareMaterials=false, private readonly cachePoses=false) {}
 
   async load(id: string, bytes: ArrayBuffer, signal?: AbortSignal): Promise<AssetInfo> {
     if (!id || this.pending.has(id) || this.assets.has(id)) throw new AssetError(id, 'missing or duplicate ID')
@@ -314,6 +330,7 @@ export class Cast {
       })
       const animatedMaterial=parsed.animations.some(clip=>clip.tracks.some(t=>t.name.includes('.material')))
       const pool=this.shareMaterials&&!animatedMaterial?new Map():undefined
+      registerClips(info,parsed.animations,res.bones)
       this.assets.set(id, { model: parsed, info, clone, pool })
       return info
     } catch (error) {
@@ -339,10 +356,11 @@ export class Cast {
     }
     releasePool(asset.pool)
     release(asset.model, true)
+    forgetClips(asset.info)
     this.assets.delete(id)
   }
 
-  sync(list: readonly Actor3D[],revision?:number) {
+  sync(list: readonly Actor3D[],revision?:number,contributors?:ReadonlySet<string>) {
     const ids = new Map<string,Actor3D>()
     for (const actor of list) {
       const asset = this.assets.get(actor.asset)
@@ -367,12 +385,12 @@ export class Cast {
       const asset = this.assets.get(spec.asset)!
       let actor = this.actors.get(spec.id)
       if (actor?.asset !== asset) {
-        const next = instantiate(asset, this.scene, this.studio)
+        const next = instantiate(asset, this.scene, this.studio, this.cachePoses)
         actor?.dispose()
         this.actors.set(spec.id, next)
         actor = next
       }
-      actor.update(spec,revision)
+      actor.update(spec,revision,contributors?.has(spec.id))
     }
     for(const {id,attachedTo} of list)if(attachedTo){
       this.current(id).follow(this.current(attachedTo.actor).joint(attachedTo.joint))
@@ -392,6 +410,7 @@ export class Cast {
     this.actors.clear()
     for (const asset of this.assets.values()) {
       releasePool(asset.pool)
+      if(dispose)forgetClips(asset.info)
       release(asset.model, dispose)
     }
     if (dispose) this.assets.clear()

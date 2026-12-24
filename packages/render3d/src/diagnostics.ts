@@ -5,6 +5,7 @@ import { surfaces, worlds } from './passes.js'
 type Timer = {TIME_ELAPSED_EXT:number; GPU_DISJOINT_EXT:number}
 type Stage = 'animation'|'fit'|'physics'
 export interface FrameMeasurement3D extends Stats {
+  sequence?:number
   revision:number
   stale:boolean
   stages:Partial<Record<Stage,number>>
@@ -25,6 +26,7 @@ export class FrameProfiler3D {
   private readonly pending = new Map<WebGLQuery,FrameMeasurement3D>()
   private readonly history:FrameMeasurement3D[] = []
   private stages:FrameMeasurement3D['stages'] = {}
+  private sequence=0
   private disposed=false
   private readonly heat = new MeshBasicMaterial({color:0xff8020,blending:AdditiveBlending,
     opacity:.12,transparent:true,depthWrite:false,depthTest:false,toneMapped:false})
@@ -90,7 +92,7 @@ export class FrameProfiler3D {
       const stats=draw()
       const submitMs=performance.now()-start, programs=info.programs?.length??0
       if(!this.disposed&&stats.status==='ready'){
-        sample={...stats,draws:info.render.calls,triangles:info.render.triangles,revision,stale:revision!==expected,stages:this.stages,submitMs,gpuMs:null,
+        sample={...stats,sequence:++this.sequence,draws:info.render.calls,triangles:info.render.triangles,revision,stale:revision!==expected,stages:this.stages,submitMs,gpuMs:null,
           passes:info.render.frame-frame,programs,newPrograms:Math.max(0,programs-before)}
         this.history.push(sample)
         if(this.history.length>this.capacity)this.history.shift()
@@ -106,6 +108,12 @@ export class FrameProfiler3D {
         else gl.deleteQuery(query)
       }
     }
+  }
+
+  /** Borrow the last sample until copied. A pending GPU time can resolve on a later poll. */
+  latest(){
+    this.poll()
+    return this.history.at(-1) as Readonly<FrameMeasurement3D>|undefined
   }
 
   report(){

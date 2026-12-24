@@ -72,11 +72,16 @@ test('MAV-006: Game.mount registers touch listeners, scales coordinates, and cle
     assert.equal(game.Input.ActiveTouches[0].x, 200);
     assert.equal(game.Input.ActiveTouches[0].y, 100);
 
+    let attempts = 0;
+    game.Sounds.unlock = async () => { attempts++; };
     listeners.get('touchend')!({
+      type: 'touchend',
       preventDefault: () => {},
       changedTouches: [{ identifier: 7, clientX: 400, clientY: 200 }],
     });
     assert.equal(game.Input.ActiveTouches.length, 0);
+    listeners.get('touchcancel')!({ type: 'touchcancel', preventDefault: () => {}, changedTouches: [] });
+    assert.equal(attempts, 1);
   } finally {
     game.unmount();
     assert.equal(listeners.has('touchstart'), false);

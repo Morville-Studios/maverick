@@ -3,6 +3,8 @@ import type { Vec3 } from './scene.js'
 
 import type { JointOffsets3D } from './pose-binding.js'
 export * from './pose-binding.js'
+import type {PoseSample3D} from './pose-sample.js'
+export { bindLoadedMotion3D } from './clip-layers.js'
 
 function requireValid(ok: unknown, message: string): asserts ok {
   if (!ok) throw new RangeError(message)
@@ -95,4 +97,35 @@ export function solveLimb3D(input: {
   const local = (world: Quaternion, delta: Quaternion) => angles(world.clone().invert().multiply(delta).multiply(world))
   return { baseOffset: local(baseWorld, turn), middleOffset: local(middleWorld, flex),
     middle: elbow.toArray(), end: hand.toArray(), error: hand.distanceTo(target) }
+}
+
+/** Use a terrain contact under the animated ankle. Return additive local rotations.
+ * The sole normal defaults to local +Y. Replay the same pose with these offsets.
+ * Supply a world-space pole in front of the knee and an unmodified pose sample. */
+export function plantFoot3D(pose:PoseSample3D, options:{
+  hip:string; knee:string; ankle:string; pole:Vec3
+  contact:Vec3; normal:Vec3; soleAxis?:Vec3; clearance?:number
+  weight?:number; bend?:readonly [number,number]
+}):{ jointOffsets:JointOffsets3D; end:Vec3; error:number }{
+  const {hip,knee,ankle,contact,pole,bend,clearance=0}=options
+  const names=[hip,knee,ankle],ids=names.map(name=>pose.joints.indexOf(name))
+  requireValid(new Set(ids).size===3&&ids.every(i=>i>=0),'Invalid foot chain')
+  const up=vector(options.normal),sole=vector(options.soleAxis??[0,1,0])
+  requireValid(up.lengthSq()>0&&sole.lengthSq()>0&&Number.isFinite(clearance)&&clearance>=0,'Invalid foot contact')
+  const [base,middle,end]=ids.map(i=>vector(pose.worldMatrices.subarray(16*i+12,16*i+15)))
+  const [a,b,c]=ids.map(i=>rotation(pose.worldRotations.subarray(4*i,4*i+4)))
+  const mix=weight(options.weight??1)
+  if(!mix)return {jointOffsets:{},end:end.toArray(),error:0}
+  const target=end.clone().lerp(vector(contact).addScaledVector(up.normalize(),clearance),mix)
+  const limb=solveLimb3D({
+    base:base.toArray(),middle:middle.toArray(),end:end.toArray(),
+    target:target.toArray(),baseRotation:a.toArray(),middleRotation:b.toArray(),pole,bend
+  })
+  // Cancel both parent turns before aligning the sole. Preserve the original twist.
+  const turn=(world:Quaternion,local:Vec3)=>world.clone().multiply(new Quaternion().setFromEuler(new Euler(...local))).multiply(world.clone().invert())
+  const adjusted=turn(a,limb.baseOffset).multiply(turn(b,limb.middleOffset)).multiply(c)
+  const align=new Quaternion().setFromUnitVectors(sole.normalize().applyQuaternion(c),up)
+  const goal=new Quaternion().slerp(align,mix).multiply(c)
+  const foot=angles(adjusted.invert().multiply(goal))
+  return {jointOffsets:{[hip]:limb.baseOffset,[knee]:limb.middleOffset,[ankle]:foot},end:limb.end,error:limb.error}
 }

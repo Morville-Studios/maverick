@@ -16,6 +16,9 @@ export interface Node3D {
   rotation?: Vec3
   scale?: Vec3
   color?: number
+  /** sRGB self illumination for non-screen meshes. */
+  emissive?:number
+  materialProgram?: import('./material-program.js').MaterialProgram3D
   roughness?: number
   metalness?: number
   castShadow?: boolean
@@ -53,6 +56,7 @@ export interface AnimatedBounds3D {
   revision: number
 }
 export interface Actor3D {
+  shader?:import('./shader-graph.js').ShaderGraph3D
   /** Opt in to per-camera skinned mesh rejection for the matching frame revision. */
   animatedBounds?: AnimatedBounds3D
   id: string
@@ -78,6 +82,10 @@ export interface Actor3D {
    * on restoration after removal or asset replacement. */
   clipOrder?: readonly string[]
   showSkeleton?: boolean
+  /** Absolute GLB accents. Only listed non-root joints with authored tracks are replaced. */
+  clipLayers?: readonly (Motion & { mask: Readonly<Record<string,number>>; weight?: number })[]
+  /** Reserve joints for baked base playback. Conflicting live offsets and accents are rejected. */
+  bakedJoints?: readonly string[]
   motion?: Motion
   blend?: Motion & { weight: number }
   /** Explicit simultaneous clip weights, summing to one. Mutually exclusive with motion/blend. */
@@ -114,6 +122,8 @@ export interface LiveInstance {
   palette: Float32Array
 }
 export interface LiveSkin {
+  /** Immutable baked rows. Matching instances share one GPU animation texture. */
+  bakedMotion?: {clip:string; poses:import('./crowd.js').BakedCrowdPoses3D}
   animatedBounds?: AnimatedBounds3D
   /** Omit for one actor. An empty list hides the cast. */
   instances?: readonly LiveInstance[]
@@ -179,7 +189,7 @@ export interface ScreenPass {
   capture?: boolean
 }
 /** One world-space probe shared by live and loaded actors. World nodes
- * contribute even outside the view. Actor surfaces only receive the result. */
+ * contribute even outside the view. Opted-in guests contribute instead of receiving. */
 export interface ReflectionProbe3D {
   position: Vec3
   /** Reuse the previous capture when size and position are unchanged. */
@@ -190,6 +200,8 @@ export interface ReflectionProbe3D {
   intensity?: number
   /** Optional subset of supplied material roles. */
   surfaces?: readonly Surface[]
+  /** Loaded actor IDs and zero-based live group slots. Guests never sample this probe. */
+  contributors?: { actors?:readonly string[]; liveGroups?:readonly number[] }
 }
 export interface Frame3D {
   reflectionProbe?: ReflectionProbe3D
@@ -280,6 +292,15 @@ export function validateFrame(frame: Frame3D, textureLimit = Infinity): void {
     check(!!probe && Array.isArray(probe.position),'reflection probe')
     vector(probe.position)
     check(probe.refresh===undefined||typeof probe.refresh==='boolean','reflection refresh')
+    if(probe.contributors!==undefined){
+      const guests=probe.contributors
+      check(!!guests&&typeof guests==='object'&&!Array.isArray(guests),'probe contributors')
+      const {actors,liveGroups}=guests
+      if(actors!==undefined)check(Array.isArray(actors)&&actors.every(id=>typeof id==='string'&&id.length>0)&&
+        new Set(actors).size===actors.length,'probe actors')
+      if(liveGroups!==undefined)check(Array.isArray(liveGroups)&&liveGroups.every(i=>Number.isSafeInteger(i)&&i>=0)&&
+        new Set(liveGroups).size===liveGroups.length,'probe live groups')
+    }
     const size=probe.size??64, strength=probe.intensity??.35
     check([32,64,128,256].includes(size)&&size<=textureLimit,'reflection resolution')
     check(Number.isFinite(strength)&&strength>=0,'reflection intensity')
@@ -312,6 +333,7 @@ export function validateFrame(frame: Frame3D, textureLimit = Infinity): void {
       check(node.scale.every(n => n > 0), 'scale')
     }
     color(node.color ?? 0xffffff)
+    if(node.emissive!==undefined)check(Number.isInteger(node.emissive)&&node.emissive>=0&&node.emissive<=0xffffff,'emissive')
     for (const v of [node.roughness ?? 1, node.metalness ?? 0]) check(v >= 0 && v <= 1, 'material')
   }
   const assigned = new Set<string>()

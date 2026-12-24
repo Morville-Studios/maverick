@@ -1,6 +1,6 @@
 {
   "name": "@morvillestudios/maverick",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "description": "Maverick Game Engine — TypeScript browser engine for 2D, 2.5D and 3D games",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
@@ -67,7 +67,9 @@
     "dist/render3d",
     "dist/esm/package.json",
     "dist/esm/TimersAndTweens.js",
-    "dist/esm/TimersAndTweens.d.ts"
+    "dist/esm/TimersAndTweens.d.ts",
+    "tools/desktop/deliver.mjs",
+    "tools/desktop/launcher.go"
   ],
   "types": "dist/index.d.ts",
   "exports": {
@@ -168,5 +170,8 @@
   },
   "dependencies": {
     "three": "0.180.0"
+  },
+  "bin": {
+    "maverick-deliver": "tools/desktop/deliver.mjs"
   }
 }

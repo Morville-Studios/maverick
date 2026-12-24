@@ -1,0 +1,7 @@
+# MAV-149 navigation and movement
+
+Approved under 0.17.0. Reuse the swept CharacterController3D, TerrainGrid3D clearance and incremental search, CrowdPlanner3D scheduling and canSeeCharacter3D visibility. Existing grids accept pre-authored cells. They lack triangle traversal, mesh heights, steering, platform carry and NPC decisions. Extend /production with opt-in modules. No default movement or actor ownership changes.
+
+Check known paths, holes, slope and width limits, dynamic blockage and recovery, scheduler bounds, headroom, platform displacement, downward sliding, deterministic crowd crossings, priority interruption and lost-target memory. Match old terrain, character and navigation tests. Full pack and consumer work belongs to the integrating MAV-149 task.
+
+[Recast](https://github.com/recastnavigation/recastnavigation) provides mesh baking and Detour's tiled navigation and crowds under zlib. The [JavaScript port](https://github.com/isaac-mason/recast-navigation-js) adds MIT bindings and WebAssembly. Consider it for arbitrary scene baking, streamed tiles or native crowd simulation. For authored triangle surfaces and generated height fields reuse the existing bounded TypeScript search, obstacle checks and scheduling. No extra WASM transfer, worker setup, decoder dependency or game-side solver is necessary for those cases. Do not assume timing, path or serialization equivalence. Any future adoption requires a measured comparison and review of the exact bindings, licenses, transitive assets and migration.

@@ -287,6 +287,8 @@ export function bindCanvasEvents(game: Game, canvas: HTMLCanvasElement, pressedK
 
   const onTouchEnd = (e: TouchEvent) => {
     if (game.IsLoading) return;
+    // A completed tap grants activation on browsers that keep audio suspended at touchstart.
+    if (e.type === 'touchend') void game.Sounds.unlock();
     const captured = changedOwner(e) || game.Scenes.dispatchInput(e);
     e.preventDefault();
     for (let i = 0; i < e.changedTouches.length; i += 1) {

@@ -62,38 +62,47 @@ export class CharacterController3D {
     while (remaining > epsilon) {
       const step = Math.min(remaining, 1 / 120); remaining -= step
       state.velocityY -= this.gravity * step
-      let delta = [x * scale * speed * step, state.velocityY * step, z * scale * speed * step]
       state.grounded = false
-      for (let pass = 0; pass < 4 && delta.some(n => Math.abs(n) > epsilon); pass++) {
-        const point = [state.x, state.y, state.z]
-        let best = 1, normal = -1
-        for (const box of obstacles) {
-          const low = [box.min[0]-this.radius, box.min[1]-this.height, box.min[2]-this.radius]
-          const high = [box.max[0]+this.radius, box.max[1], box.max[2]+this.radius]
-          let enter = -Infinity, exit = Infinity, axis = -1
-          for (let i = 0; i < 3; i++) {
-            if (Math.abs(delta[i]) < epsilon) {
-              if (point[i] <= low[i]+epsilon || point[i] >= high[i]-epsilon) { enter = Infinity; break }
-              continue
-            }
-            const a = (low[i]-point[i])/delta[i], b = (high[i]-point[i])/delta[i]
-            const near = Math.min(a,b), far = Math.max(a,b)
-            if (near > enter) { enter = near; axis = i }
-            exit = Math.min(exit,far)
-          }
-          if (axis >= 0 && enter >= -epsilon && enter <= exit && exit >= 0 && enter < best) {
-            best = Math.max(0,enter); normal = axis
-          }
-        }
-        state.x += delta[0]*best; state.y += delta[1]*best; state.z += delta[2]*best
-        if (normal < 0) break
-        if (normal === 1) { if (delta[1] < 0) state.grounded = true; state.velocityY = 0 }
-        delta = delta.map((n,i) => i === normal ? 0 : n*(1-best))
-      }
+      this.integrate(step, x * scale * speed * step, z * scale * speed * step, obstacles)
     }
     const travelled = Math.hypot(state.x-oldX,state.z-oldZ)
     state.moving = travelled > epsilon; state.running = state.moving && Boolean(input.run); state.distance += travelled
     return state
+  }
+
+  protected integrate(step: number, x: number, z: number, obstacles: readonly CharacterObstacle3D[]): void {
+    this.sweep([x, this.state.velocityY * step, z], obstacles, this.height)
+  }
+
+  /** Resolve an upright displacement with the same wall sliding as normal walking. */
+  protected sweep(delta: number[], obstacles: readonly CharacterObstacle3D[], height: number): void {
+    const state = this.state
+    for (let pass = 0; pass < 4 && delta.some(n => Math.abs(n) > epsilon); pass++) {
+      const point = [state.x, state.y, state.z]
+      let best = 1, normal = -1
+      for (const box of obstacles) {
+        const low = [box.min[0]-this.radius, box.min[1]-height, box.min[2]-this.radius]
+        const high = [box.max[0]+this.radius, box.max[1], box.max[2]+this.radius]
+        let enter = -Infinity, exit = Infinity, axis = -1
+        for (let i = 0; i < 3; i++) {
+          if (Math.abs(delta[i]) < epsilon) {
+            if (point[i] <= low[i]+epsilon || point[i] >= high[i]-epsilon) { enter = Infinity; break }
+            continue
+          }
+          const a = (low[i]-point[i])/delta[i], b = (high[i]-point[i])/delta[i]
+          const near = Math.min(a,b), far = Math.max(a,b)
+          if (near > enter) { enter = near; axis = i }
+          exit = Math.min(exit,far)
+        }
+        if (axis >= 0 && enter >= -epsilon && enter <= exit && exit >= 0 && enter < best) {
+          best = Math.max(0,enter); normal = axis
+        }
+      }
+      state.x += delta[0]*best; state.y += delta[1]*best; state.z += delta[2]*best
+      if (normal < 0) break
+      if (normal === 1) { if (delta[1] < 0) state.grounded = true; state.velocityY = 0 }
+      delta = delta.map((n,i) => i === normal ? 0 : n*(1-best))
+    }
   }
 }
 

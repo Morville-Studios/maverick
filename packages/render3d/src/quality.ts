@@ -41,6 +41,7 @@ export class PreviewQuality3D {
   private readonly options:QualityOptions3D
   private slow=0
   private fast=0
+  private withinBudget=0
   private cooldown=0
   private reason:'manual'|'initial'|'overload'|'recovery'|'floor-miss'
   private current:Readonly<QualityBudget3D>
@@ -62,13 +63,17 @@ export class PreviewQuality3D {
   observe(ms:number,state:{hidden?:boolean;loading?:boolean;xrDisconnected?:boolean}={}):boolean{
     if(this.options.mode!=='auto')return false
     if(state.hidden||state.loading||state.xrDisconnected){
-      this.slow=this.fast=0
+      this.slow=this.fast=this.withinBudget=0
       return false
     }
     if(!Number.isFinite(ms)||ms<=0)throw RangeError('Invalid frame interval')
     this.cooldown=Math.max(0,this.cooldown-ms)
     this.slow=ms>this.budget*1.12?this.slow+1:0
     this.fast=ms<this.budget*.90?this.fast+1:0
+    this.withinBudget=ms<=this.budget?this.withinBudget+1:0
+    // At an explicit quality floor an upgrade may be impossible. Stop
+    // reporting a stale miss when a full recovery window meets the budget.
+    if(this.reason==='floor-miss'&&this.withinBudget>=90)this.reason='recovery'
     if(this.cooldown>0)return false
     if(this.slow>=12){
       if(this.index===this.floor){this.reason='floor-miss';return false}

@@ -55,6 +55,8 @@ function fitMaterial(material: MeshStandardMaterial | MeshDepthMaterial, weights
 // One row per actor. All parts, feathered edges and shadows read the same pose.
 class LiveDraw {
   readonly atlas = { value: null as DataTexture | null }
+  readonly poses = { value: null as DataTexture | null }
+  readonly baked = { value: false }
   readonly style = { value: 0 }
   readonly grayscale = { value: false }
 
@@ -65,12 +67,29 @@ class LiveDraw {
     if (!palette.length || palette.length % 16 || !palette.every(Number.isFinite))
       throw new RangeError('Invalid skin palette')
     if (instances) {
-      const stride = palette.length + 16
+      const rows=input.bakedMotion?.poses
+      const canShare=rows && rows.width===palette.length/4 && rows.width<=limit &&
+        Number.isInteger(rows.height) && rows.height>0 && rows.height<=limit &&
+        rows.data.length===palette.length*rows.height && instances.length>0 &&
+        instances.every(actor=>actor.palette.buffer===rows.data.buffer &&
+          actor.palette.byteOffset>=rows.data.byteOffset &&
+          (actor.palette.byteOffset-rows.data.byteOffset)%palette.byteLength===0 &&
+          actor.palette.byteOffset+palette.byteLength<=rows.data.byteOffset+rows.data.byteLength)
+      const stride = canShare ? 20 : palette.length + 16
       if (stride / 4 > limit || instances.length > limit) throw new RangeError('Live cast exceeds texture limit')
       for (const actor of instances) {
         if (actor.model.length !== 16 || actor.palette.length !== palette.length ||
             !actor.model.every(Number.isFinite) || !actor.palette.every(Number.isFinite))
           throw new RangeError('Invalid live actor matrix or palette')
+      }
+      this.baked.value=!!canShare
+      if(!canShare || this.poses.value?.image.data!==rows.data){
+        this.poses.value?.dispose()
+        this.poses.value=null
+        if(canShare){
+          this.poses.value=new DataTexture(rows.data,rows.width,rows.height,RGBAFormat,FloatType)
+          this.poses.value.needsUpdate=true
+        }
       }
       if (instances.length) {
         const width = stride / 4
@@ -83,7 +102,8 @@ class LiveDraw {
         const data = texture.image.data as unknown as Float32Array
         instances.forEach(({ model, palette }, i) => {
           data.set(model, i * stride)
-          data.set(palette, i * stride + 16)
+          if(canShare)data[i*stride+16]=(palette.byteOffset-rows.data.byteOffset)/palette.byteLength
+          else data.set(palette, i * stride + 16)
         })
         texture.needsUpdate = true
       }
@@ -100,6 +120,8 @@ class LiveDraw {
       compile(shader, renderer)
       if (crowd) {
         shader.uniforms.liveAtlas = this.atlas
+        shader.uniforms.liveAnimation = this.poses
+        shader.uniforms.liveBaked = this.baked
         shader.vertexShader = shader.vertexShader.replace('#include <skinning_pars_vertex>', `
           uniform mat4 bindMatrix, bindMatrixInverse;
           uniform highp sampler2D liveAtlas;
@@ -108,7 +130,15 @@ class LiveDraw {
             return mat4(texelFetch(liveAtlas,p,0),texelFetch(liveAtlas,p+ivec2(1,0),0),
               texelFetch(liveAtlas,p+ivec2(2,0),0),texelFetch(liveAtlas,p+ivec2(3,0),0));
           }
-          mat4 getBoneMatrix(float i) { return liveMatrix(0) * liveMatrix(4 + int(i)*4); }
+          uniform highp sampler2D liveAnimation;
+          uniform bool liveBaked;
+          mat4 getBoneMatrix(float i) {
+            if(!liveBaked)return liveMatrix(0) * liveMatrix(4 + int(i)*4);
+            int row=int(texelFetch(liveAtlas,ivec2(4,gl_InstanceID),0).x);
+            ivec2 p=ivec2(int(i)*4,row);
+            return liveMatrix(0)*mat4(texelFetch(liveAnimation,p,0),texelFetch(liveAnimation,p+ivec2(1,0),0),
+              texelFetch(liveAnimation,p+ivec2(2,0),0),texelFetch(liveAnimation,p+ivec2(3,0),0));
+          }
         `)
       }
       if (material instanceof MeshDepthMaterial) return
@@ -133,6 +163,8 @@ class LiveDraw {
   dispose() {
     this.atlas.value?.dispose()
     this.atlas.value = null
+    this.poses.value?.dispose()
+    this.poses.value=null
   }
 }
 
@@ -152,7 +184,10 @@ export class LivePreview {
   private readonly opacity: { value: number }[] = []
   private meshes: SkinnedMesh<BufferGeometry, MeshStandardMaterial>[] = []
 
-  constructor(scene: Scene, private readonly studio: boolean) { scene.add(this.group) }
+  constructor(scene: Scene, private readonly studio: boolean, slot=0) {
+    this.group.userData.liveSlot=slot
+    scene.add(this.group)
+  }
 
   private rebuild(parts: readonly SkinPart[], count: number, crowd: boolean) {
     if (!count || !Number.isInteger(count)) throw new RangeError('Invalid skin palette')

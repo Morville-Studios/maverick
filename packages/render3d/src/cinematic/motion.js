@@ -3,12 +3,13 @@ import * as T from 'three'
 // Explicit prior sample, never implicit frame history. Positions include morphs and bones.
 function positions(mesh){
   if(mesh.geometry.isInstancedBufferGeometry)throw Error('Live crowd capture supports beauty and alpha only')
+  const source=mesh.userData.particleReference?.()??mesh
   const count=mesh.geometry.attributes.position.count
   const instances=mesh.isInstancedMesh?mesh.count:1
   const data=new Float32Array(count*instances*3)
   const p=new T.Vector3(),matrix=new T.Matrix4()
   for(let j=0;j<instances;j++){
-    if(mesh.isInstancedMesh)mesh.getMatrixAt(j,matrix)
+    if(mesh.isInstancedMesh)source.getMatrixAt(j,matrix)
     for(let i=0;i<count;i++)
       mesh.getVertexPosition(i,p).applyMatrix4(matrix).applyMatrix4(mesh.matrixWorld).toArray(data,(j*count+i)*3)
   }

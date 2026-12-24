@@ -1,3 +1,4 @@
+import type { GameAccessibility } from './GameAccessibility';
 /** Display settings are independent of logical scene dimensions. */
 export interface GameGraphicsOptions {
   /** Expose preview quality choices. Selecting a scale directly switches to manual. */
@@ -8,13 +9,15 @@ export interface GameGraphicsOptions {
   brightness?: 85 | 100 | 115;
   filter?: 'auto' | 'pixelated';
 }
-export interface GameDisplaySettings extends GameGraphicsOptions {
+export interface GameDisplaySettings extends GameGraphicsOptions, Partial<GameAccessibility> {
   master: number;
   music: number;
   sfx: number;
   renderScale: number;
 }
 export interface GameShellOptions extends GameGraphicsOptions {
+  /** Supply {} to expose subtitles, text sizing and reduced motion in the options dialog. */
+  accessibility?: Partial<GameAccessibility>;
   /** Optional key for graphics preferences scoped to this game. */
   storageKey?: string;
   title?: string;
@@ -27,6 +30,8 @@ export interface GameShell {
   readonly surface: HTMLElement;
   readonly settings: Readonly<GameDisplaySettings>;
   readonly fullscreen: boolean;
+  /** Show plain text from a SubtitleTrack or cue provider. An empty string clears it. */
+  setSubtitle?(text: string): void;
   /** Advance the Graphics menu selection from an in-game control. */
   cycleShading(): void;
   setFullscreen(active: boolean): Promise<void>;
@@ -65,7 +70,14 @@ const styles = `
 [data-maverick-shell] dialog label {display:grid;grid-template-columns:1fr auto;align-items:center;gap:6px;margin:16px 0}
 [data-maverick-shell] dialog input {grid-column:1/-1;width:100%;accent-color:#75e2cf;margin:0}
 [data-maverick-shell] dialog output {color:#8af0db;font-variant-numeric:tabular-nums}
-[data-maverick-shell] dialog strong {font-size:18px}
+[data-maverick-shell] dialog strong {font-size:1.2857em}
+[data-maverick-shell] dialog[data-large] label{grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
+[data-maverick-shell] dialog[data-large] [data-row]{flex-wrap:wrap;overflow-wrap:anywhere}
+[data-maverick-shell] dialog select{min-width:0;max-width:100%}
+[data-maverick-shell] [data-subtitles]{position:absolute;z-index:10000;bottom:5%;left:50%;transform:translateX(-50%);
+  background:#000e;color:#fff;text-align:center;white-space:pre-line;overflow-wrap:anywhere;max-width:92%;
+  width:max-content;font-size:1.2em;line-height:1.35;padding:.2em .5em;border-radius:4px;pointer-events:none}
+[data-maverick-shell][data-reduced-motion] :is(button,select,dialog){transition:none;animation:none}
 [data-maverick-shell] [data-row]{display:flex;align-items:center;justify-content:space-between;gap:6px}
 `;
 
@@ -117,6 +129,20 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
     surface.style.width = 'min(100%, 100cqh * var(--maverick-aspect))';
     surface.style.height = 'min(100%, 100cqw / var(--maverick-aspect))';
   }
+  let subtitle = '';
+  const caption = options.accessibility ? add(root,'div') : undefined;
+  if (caption) {
+    caption.dataset.subtitles = '';
+    caption.setAttribute('aria-live','polite');
+    caption.setAttribute('aria-atomic','true');
+  }
+  function setSubtitle(text: string) {
+    subtitle = text;
+    if (!caption) return;
+    const visible = settings.subtitles ? text : '';
+    if (caption.textContent !== visible) caption.textContent = visible;
+    caption.hidden = !visible;
+  }
   const dialog = add(root,'dialog');
   dialog.setAttribute('aria-label','Maverick options');
   const heading = add(dialog,'div');
@@ -151,15 +177,25 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
   function applyGraphics(notify = true) {
     if (settings.brightness !== undefined) surface.style.filter = settings.brightness === 100 ? '' : 'brightness('+settings.brightness+'%)';
     if (settings.filter) surface.style.imageRendering = settings.filter;
+    if (options.accessibility) {
+      const scale = settings.uiScale ?? 1;
+      root.style.setProperty('--maverick-ui-scale',String(scale));
+      dialog.style.fontSize = 14 * scale + 'px';
+      if (caption) caption.style.fontSize = 17 * scale + 'px';
+      dialog.toggleAttribute('data-large',scale > 1.25);
+      root.toggleAttribute('data-reduced-motion',!!settings.reducedMotion);
+      setSubtitle(subtitle);
+    }
     if (!notify) return;
     if (store) {
       const {renderScale,profile,shading,brightness,shadows,filter} = settings;
-      try { doc.defaultView?.localStorage.setItem(store, JSON.stringify({scale:renderScale,profile,shading,brightness,shadows,filter})); }
+      try { doc.defaultView?.localStorage.setItem(store, JSON.stringify({scale:renderScale,profile,shading,brightness,shadows,filter,
+        subtitles:settings.subtitles,uiScale:settings.uiScale,reducedMotion:settings.reducedMotion})); }
       catch { /* Settings still work without storage. */ }
     }
     options.onSettings?.({...settings});
   }
-  function selector<K extends keyof GameGraphicsOptions | 'renderScale'>(key: K, label: string,
+  function selector<K extends keyof GameGraphicsOptions | keyof GameAccessibility | 'renderScale'>(key: K, label: string,
     initial: GameDisplaySettings[K], values: GameDisplaySettings[K][], labels: string[]) {
     const select = add(add(dialog,'label',label),'select');
     select.setAttribute('aria-label',label);
@@ -170,7 +206,7 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
     };
     const prior = key === 'renderScale' ? saved.scale : saved[key];
     set(values.find(value=>value===prior) ?? initial);
-    defaults.push(()=>set(initial));
+    if (key !== 'subtitles' && key !== 'reducedMotion' && key !== 'uiScale') defaults.push(()=>set(initial));
     select.onchange = () => {
       set(values[select.selectedIndex] ?? initial);
       if (key === 'renderScale' && profile) {
@@ -197,6 +233,14 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
     defaults.forEach(reset=>reset());
     applyGraphics();
   }).style.marginBottom='16px';
+  if (options.accessibility) {
+    const { subtitles = true, uiScale = 1, reducedMotion } = options.accessibility;
+    const reduced = reducedMotion ?? doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    add(dialog,'strong','Accessibility');
+    selector('subtitles','Subtitles',subtitles,[true,false],['On','Off']);
+    selector('uiScale','Interface size',uiScale,[1,1.25,1.5,2],['100%','125%','150%','200%']);
+    selector('reducedMotion','Reduced motion',reduced,[true,false],['On','Off']);
+  }
   applyGraphics(false);
   const row = add(dialog,'div');
   row.dataset.row = '';
@@ -257,7 +301,7 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
   host.appendChild(root);
   return {
     surface, get settings(){ return {...settings}; }, get fullscreen(){return full();},
-    setFullscreen,
+    setFullscreen, setSubtitle,
     cycleShading() {
       if (disposed || !shading) return;
       shading.selectedIndex = (shading.selectedIndex + 1) % shading.options.length;

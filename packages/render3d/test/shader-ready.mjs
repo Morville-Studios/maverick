@@ -14,13 +14,16 @@ export async function checkPreparation(){
   }
   async function interrupted(action){
     const controller=new AbortController()
-    const pending=prepareFrameAsync(view,frame,{signal:controller.signal})
+    const pending=prepareFrameAsync(view,frame,{signal:controller.signal,
+      measure:{report(){throw Error('Interrupted preparation reported a complete image')}}})
     action(controller)
     try{await pending}catch(error){if(error.name==='AbortError')return;throw error}
     throw Error('Interrupted frame submitted')
   }
   try{
-    const result=await prepareFrameAsync(view,frame)
+    let sample
+    const result=await prepareFrameAsync(view,frame,{measure:{report:t=>{sample=t}}})
+    if(!sample||sample.readbackMs!==null||sample.texturesVisited!==0)throw Error('Unexpected preparation stages')
     const prepared=pixel()
     view.render(frame)
     if(result.status!=='ready'||prepared!==pixel()||!prepared.startsWith('0,255,0,'))throw Error('Prepared frame differed: '+prepared)

@@ -4,6 +4,7 @@ import {
 } from 'three'
 import type {Node3D,Vec3} from './scene.js'
 import type {Viewport3D} from './index.js'
+import {particleKernel} from './particle-gpu.js'
 import {worlds} from './passes.js'
 
 export const particlePresets3D = ['fountain','ripple','rain','snow','wind','smoke','fire','magic','explosion','fireworks','sparks','petals'] as const
@@ -120,6 +121,15 @@ export abstract class WorldEffect3D {
 
 const tau=2*Math.PI
 export class ParticleEmitter3D extends WorldEffect3D {
+  #gpu?:ReturnType<typeof particleKernel>
+  #reference?:ParticleEmitter3D
+  get simulation(){return this.#gpu?'gpu':'cpu'}
+  #sample(){
+    const ref=this.#reference??=new ParticleEmitter3D(this.#config)
+    if(ref.#start!==this.#start)ref.restart(this.#start)
+    ref.update(this.#last,this.#origin)
+    return ref
+  }
   #batch:InstancedMesh
   #pose=new Object3D()
   #ages:Float64Array
@@ -131,7 +141,7 @@ export class ParticleEmitter3D extends WorldEffect3D {
   #to:Color
   #paint=new Color()
   /** Supply a stable unique capture ID to distinguish individual particles in object passes. */
-  constructor(input:ParticleOptions3D, captureId?:string){
+  constructor(input:ParticleOptions3D, captureId?:string, simulation:'gpu'|'cpu'='cpu'){
     super()
     const o=this.#config=particleSettings3D(input)
     const glow=['magic','explosion','fireworks','sparks','fire'].includes(o.preset)
@@ -150,6 +160,13 @@ export class ParticleEmitter3D extends WorldEffect3D {
     this.#from=new Color(o.color)
     this.#to=new Color(o.endColor)
     this.#random=Float32Array.from({length:o.count*4},randomStream(o.seed))
+    if(simulation==='gpu' && captureId===undefined)this.#gpu=particleKernel(mesh,material,o,this.#random)
+    // Non-beauty camera passes substitute materials, so provide the identical CPU transforms on demand.
+    if(this.#gpu)mesh.userData.particleReference=()=>{
+      const ref=this.#sample()
+      mesh.userData.particleCycle=ref.#batch.userData.particleCycle
+      return ref.#batch
+    }
     this.add(mesh)
     this.update(0)
   }
@@ -172,8 +189,9 @@ export class ParticleEmitter3D extends WorldEffect3D {
     this.#last=seconds
     const o=this.#config,p=o.preset,m=this.#batch,pose=this.#pose,random=this.#random
     const elapsed=seconds-this.#start
-    if(elapsed<0||(!o.loop&&elapsed>=o.lifetime)){m.count=0;m.computeBoundingSphere();return}
+    if(elapsed<0||(!o.loop&&elapsed>=o.lifetime)){m.count=0;if(!this.#gpu)m.computeBoundingSphere();return}
     m.count=o.count
+    if(this.#gpu)return this.#gpu(elapsed,origin)
     for(let i=0;i<o.count;i++){
       const a=random[4*i],b=random[4*i+1],c=random[4*i+2],d=random[4*i+3]
       const jet=i%o.jets,water=p==='fountain'||p==='ripple'
@@ -248,6 +266,7 @@ export class ParticleEmitter3D extends WorldEffect3D {
   nodes(prefix:string,seconds:number,origin?:Vec3):Node3D[]{
     if(!prefix.trim()||this.preset==='ripple')throw RangeError('Expected named solid particles')
     this.update(seconds,origin)
+    if(this.#gpu)return this.#sample().nodes(prefix,seconds,origin)
     const matrix=new Matrix4(),pose=this.#pose,color=this.#paint
     const nodes:Node3D[]=[]
     for(let i=0;i<this.activeCount;i++){
@@ -262,17 +281,21 @@ export class ParticleEmitter3D extends WorldEffect3D {
   }
   /** Active slot, elapsed seconds since birth and generation at the last sample.
    * A different start or cycle identifies a different particle in the same slot. */
-  sampleAt(index:number){
+  sampleAt(index:number):{position:Vec3;age:number;cycle:number;start:number}{
+    this.live()
+    if(this.#gpu)return this.#sample().sampleAt(index)
     const position=this.positionAt(index)
     return {position,age:this.#ages[index],cycle:this.#batch.userData.particleCycle[index] as number,start:this.#start}
   }
   positionAt(index:number):Vec3{
     this.live()
     bounded(index,0,this.activeCount-1,'active particle',true)
+    if(this.#gpu)return this.#sample().positionAt(index)
     const data=this.#batch.instanceMatrix.array,offset=index*16+12
     return [data[offset],data[offset+1],data[offset+2]]
   }
   protected release(){
+    this.#reference?.dispose()
     const mesh=this.#batch
     mesh.count=0
     mesh.dispose()

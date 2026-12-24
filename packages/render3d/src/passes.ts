@@ -1,3 +1,4 @@
+import {drawGraphs} from './shader-binding.js'
 import { ScreenEffectsPass } from './effects.js'
 import { drawLabel } from './screen-text.js'
 import { imageWidth, imageHeight, validateScreen } from './scene.js'
@@ -25,8 +26,9 @@ type WorldRenderer = WebGLRenderer & {
 export const worlds = new WeakMap<object,{scene:Scene,leases:Set<{dispose():void}>,reflection:import('./reflections.js').SceneReflection}>()
 export const surfaces = new WeakMap<object, WorldRenderer>()
 function drawWorld(renderer:WorldRenderer, scene:Scene, camera:Camera) {
-  if (renderer.present) renderer.present(scene,camera,(lens=camera,content=scene)=>renderer.render(content,lens))
-  else renderer.render(scene,camera)
+  const draw=(lens=camera,content=scene)=>drawGraphs(content,()=>renderer.render(content,lens))
+  if (renderer.present) renderer.present(scene,camera,draw)
+  else draw()
 }
 
 type ImageSource = NonNullable<ScreenItem['image']>
@@ -369,7 +371,7 @@ export class ScreenPasses {
         }
       }
       // Capture after updating world screens. Keep all six faces in the draw counts.
-      reflection?.capture(renderer,scene)
+      if(reflection)drawGraphs(scene,()=>reflection.capture(renderer,scene))
       drawWorld(renderer,scene,camera)
       renderer.autoClear = false
       if (frame.overlays?.length) renderer.clearDepth()

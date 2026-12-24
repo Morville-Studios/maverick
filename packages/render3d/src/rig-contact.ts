@@ -3,7 +3,7 @@ import type { BoundShape3D } from './physics.js'
 import { type Q, zero, add, sub, mul, dot, cross, length, clamp, inverse, rotate } from './rig-math.js'
 
 export interface Body extends BoundShape3D {
-  offset:Vec3; localRotation:Q
+  offset:Vec3; localRotation:Q; kinematic?:boolean
   velocity:Vec3; angular:Vec3; dynamic:boolean; inverseMass:number; friction:number; restitution:number; excludes:readonly string[]
 }
 
@@ -54,7 +54,7 @@ export function penetration(p:Vec3,r:number,b:Pick<BoundShape3D,'position'|'rota
 
 // Candidate separating axes for oriented boxes and rounded segments.
 // Include edge/edge, end-cap/face and closest vertex/segment axes.
-function features(b:BoundShape3D){
+export function features(b:BoundShape3D){
   const g=b.geometry
   if(g.kind==='sphere')return {radius:g.radius,axes:[],vertices:[b.position],edges:[]}
   if(g.kind==='capsule'){
@@ -75,7 +75,13 @@ export function separation(a:BoundShape3D,b:BoundShape3D):Vec3|undefined {
     const translation=penetration(b.position,b.geometry.radius,a)
     return translation&&mul(translation,-1)
   }
-  const left=features(a),right=features(b),offset=sub(a.position,b.position)
+  const result=projectedGap(features(a),features(b),sub(a.position,b.position),true)
+  if(result)return mul(result.normal,-result.gap)
+}
+
+/** The most separated candidate plane. Positive values certify disjoint shapes.
+ * Discrete contacts can return on the first separating axis. Sweeps need its gap. */
+export function projectedGap(left:ReturnType<typeof features>,right:ReturnType<typeof features>,offset:Vec3,discrete=false){
   const axes=[...left.axes,...right.axes]
   for(const u of left.axes)for(const v of right.axes)axes.push(cross(u,v))
   if(left.radius||right.radius){
@@ -85,6 +91,7 @@ export function separation(a:BoundShape3D,b:BoundShape3D):Vec3|undefined {
       for(const axis of [...left.axes,...right.axes])axes.push(sub(delta,mul(axis,dot(delta,axis))))
     }
   }
+  if(!left.axes.length&&!right.axes.length)axes.push([0,1,0])
   let depth=Infinity,normal=zero
   for(const axis of axes){
     const size=length(axis)
@@ -92,10 +99,10 @@ export function separation(a:BoundShape3D,b:BoundShape3D):Vec3|undefined {
     const n=mul(axis,1/size),distance=dot(n,offset)
     const reach=(f:typeof left)=>f.edges.reduce((sum,edge)=>sum+Math.abs(dot(n,edge)),f.radius)
     const overlap=reach(left)+reach(right)-Math.abs(distance)
-    if(overlap<=0)return
+    if(discrete&&overlap<=0)return
     if(overlap<depth){depth=overlap;normal=distance<0?mul(n,-1):n}
   }
-  return mul(normal,depth)
+  return {normal,gap:-depth}
 }
 
 export function movePair(a:Body,b:Body,push:Vec3,wa:number,wb:number){

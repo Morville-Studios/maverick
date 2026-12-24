@@ -1,0 +1,1 @@
+import{t as e}from"./CircusGame-DSE7dinl.js";var t=document.getElementById(`status`),n=new e(e=>{t&&(t.textContent=e)});(async()=>{try{let e=document.getElementById(`game-root`);e&&await n.launchCircus(e,e=>{e.focus()}).ready}catch(e){t&&(t.textContent=`Circus could not start: ${e instanceof Error?e.message:String(e)}`)}})();

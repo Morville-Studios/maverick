@@ -1,4 +1,5 @@
 import './ownership.test.mjs'
+import {requiredAPIs} from './check-npm-consumer.mjs'
 import {assertEngineOnly, inspectGraph} from './npm-boundary.mjs'
 import {advance,releaseDistance,stamp} from './npm-version.mjs'
 import assert from 'node:assert/strict'
@@ -38,8 +39,8 @@ test('consumer checker accepts pinned fixture metadata and rejects local paths a
       'export async function openPhysics(){return null}',
       'export class Game {launch(){}}',
       'export function frameSeconds(frame,rate){return frame/rate.numerator}',
-      ...['bindPoseBlend3D','createScreenViewport','cameraSegment3D','bindPose3D','TweenManager','kelvinSRGB','CrowdPlanner3D','GarmentLayer3D','SecondaryMesh3D','rigPlayback3D','layoutScreenText','ContactTimeline','cameraTrack3D','mediaClock','attachXRInput','AssetError','pickRaisedSurface','occupiedFootprintCells','LoadingScreen','PhysicsError','validatePhysics','CharacterPhysics3D','CastLibrary3D','performanceTrack','createRoomSimulation','prepareRoom','roomDisplay','ParticleEmitter3D','mountParticleEditor3D','WaterSurface3D','Breakable3D','mountGameShell','PhysicsContacts2D','LoadingSession','mountViewport','createViewport','prepareFrame','prepareGLB','createNative2D',
-        'createCameraBank','captureRange','playback','scopes','parseCube','createHeadset'].map(api=>'export function '+api+'(){}')
+      ...[...new Set(Object.values(requiredAPIs(name)).join(' ').split(' '))]
+        .filter(api=>!['openPhysics','Game','frameSeconds'].includes(api)).map(api=>'export function '+api+'(){}')
     ].join('\n'))
     devDependencies[name]=version
     packages.push({name,version,integrity:'fixture'})
@@ -55,6 +56,11 @@ test('consumer checker accepts pinned fixture metadata and rejects local paths a
     execFileSync(process.execPath,['check.mjs'],{cwd,env,stdio:'pipe'})
   }
   check()
+  const entry=path.join(cwd,'node_modules',candidates[0].name,'index.js')
+  const complete=fs.readFileSync(entry,'utf8')
+  fs.writeFileSync(entry,complete.replace('function PhysicsWorld3D()', 'function missingWorld()'))
+  assert.throws(check,/PhysicsWorld3D/)
+  fs.writeFileSync(entry,complete)
   write('package.json',{dependencies:devDependencies,description:'Migrated from @morvillestudios/maverick-render3d'})
   check()
   const old='@morvillestudios/maverick-render3d'

@@ -1,6 +1,16 @@
 # Changelog
 
-## 0.16.0 (candidate)
+## 0.17.0 (unreleased)
+
+- Add server-authoritative multiplayer, streaming mesh clusters, linked world cells, rotating sweeps and multi-impact physics.
+- Add optional indirect light, shader graphs, shared GPU animation rows, deterministic GPU particle previews and frame traces.
+- Ship the maverick-deliver command for Windows, Linux and mobile web builds. Steam preparation is optional.
+
+- Add [gameplay physics, cameras, navigation, character playback, material controls and asset decoding](docs/MAVERICK-017.md).
+- Extend reusable input, accessibility, audio, replay, diagnostics, world effects and streamed terrain.
+- Add optional actor reflections and camera preparation timings. Preserve defaults and existing imports.
+
+## 0.16.0
 
 - Generate, validate, test and build managed games without a visual editor. Existing engine imports and project data stay compatible.
 - Use the independent [Maverick IDE](https://github.com/Morville-Studios/maverick-ide) to open an existing game, edit it visually, debug and export it. The [migration guide](docs/MAVERICK-016.md) covers changed launch instructions and old projects.

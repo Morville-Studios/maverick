@@ -1,3 +1,5 @@
+import {safeShader} from '../shader-graph.js'
+import {indirectShader} from './indirect.js'
 import {createPaintMask,brushShader} from './paint.js'
 import {studio} from './lighting.js'
 import {kelvin,studioLights} from './finishing.js'
@@ -230,13 +232,21 @@ export function createOptics(renderer){
   }
   // Keep optional taps out of the default GPU program. Even an inactive
   // uniform branch can change sampling at the edges of existing shots.
-  function lensMaterial(protectedEdges){
-    const index=protectedEdges?1:0
-    return materials[index]??=new T.ShaderMaterial({
+  function lensMaterial(protectedEdges,indirect,post){
+    const index=(protectedEdges?1:0)+(indirect?2:0)+(post?4:0)
+    const cached=materials[index]
+    if(cached&&cached.userData.postKey===post?.key)return cached
+    cached?.dispose()
+    let shader=indirect?fragmentShader.replace('void main(){',indirectShader+'\nvoid main(){')
+      .replace(' color=mix(color,vec3(.32', ' color+=bounce(coord);\n color=mix(color,vec3(.32'):fragmentShader
+    if(post)shader=post.header+shader.replace(' gl_FragColor=vec4(max(color',' color='+post.rgb+';\n gl_FragColor=vec4(max(color')
+    const material=materials[index]=new T.ShaderMaterial({
       defines:protectedEdges?{DEPTH_AWARE_FOCUS:1}:{},
       vertexShader:'varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}',
-      fragmentShader,depthWrite:false,depthTest:false
+      fragmentShader:shader,depthWrite:false,depthTest:false
     })
+    material.userData.postKey=post?.key
+    return material
   }
   const group=new T.Group()
   function apply(scene,lens,view,width,height,paint,draw){
@@ -249,7 +259,9 @@ export function createOptics(renderer){
       lights.forEach((l,i)=>addLight(l,i,group))
       scene.add(group)
       if(!anime&&!view.settings&&!view.lut)return lighting.apply(scene,lens,view,paint)
-      const material=lensMaterial(s.depthAwareFocus)
+      const post=safeShader(s.postShader,true)
+      const material=lensMaterial(s.depthAwareFocus,s.indirect&&(s.indirect.strength??1)>0,post)
+      if(post)for(const [name,v] of Object.entries(post.values))(material.uniforms[name]??={}).value=v.value
       if(!buffer)allocate(material)
       quad.material=material
       buffer.setSize(width,height)
@@ -283,9 +295,15 @@ export function createOptics(renderer){
         exposure:s.exposure??0,temperature:((s.temperature??6500)-6500)/6000,tint:s.tint??0,
         contrast:s.contrast??1,saturation:s.saturation??1,bloom:s.bloom??0,contacts:s.contacts??0,
         vignette:s.vignette??0,grain:s.grain??0,fog:s.fog??0,rolloff:s.rolloff??0,seed:view.seed??0,outline:s.outline??0}
+      if(s.indirect)Object.assign(values,{
+        bounceInverse:lens.projectionMatrixInverse,bounceProjection:lens.projectionMatrix.elements[5]*.5,
+        bounceRadius:s.indirect.radius??2,bounceStrength:s.indirect.strength??1,
+        bounceSamples:s.indirect.samples??24,bounceBias:s.indirect.bias??.02})
       for(const [k,value] of Object.entries(values))(material.uniforms[k]??={}).value=value
       material.uniformsNeedUpdate=true
-      draw(screen,stage)
+      try{draw(screen,stage)}finally{
+        if(post)for(const name of Object.keys(post.values))material.uniforms[name].value=null
+      }
     }finally{
       renderer.setRenderTarget(old)
       group.removeFromParent();group.clear()

@@ -1,3 +1,5 @@
+export * from './locomotion.js'
+import {motionClock} from './motion-clock.js'
 import type { LocalPose3D, Vec3 } from './scene.js'
 import { add, clamp, compose, identity, inverse, mul, rotate, sub, zero, type Q } from './rig-math.js'
 
@@ -111,26 +113,7 @@ export function bindPose3D(clip: PoseClip3D, binding: PoseBinding3D) {
   })
   const motion = tracks.find(track => track.name === root)
   requireValid(root === undefined || motion, 'Root translation requires a bound joint')
-  const start = motion?.at(0).pos ?? zero
-  const displacement = motion ? sub(motion.at(duration).pos,start) : zero
-  const markers = (clip.events ?? []).map(({ time, name }) => {
-    requireValid(name && Number.isFinite(time) && time >= 0 && time <= duration, 'Invalid pose event')
-    return { time, name }
-  }).sort((a,b) => a.time - b.time)
-
-  function split(seconds: number) {
-    requireValid(Number.isFinite(seconds) && seconds >= 0, 'Invalid pose time')
-    const ratio = seconds / duration
-    const snapped = Math.abs(ratio - Math.round(ratio)) <= 4 * Number.EPSILON * ratio
-    const cycle = looping ? (snapped ? Math.round(ratio) : Math.floor(ratio)) : 0
-    requireValid(Number.isSafeInteger(cycle), 'Too many animation cycles')
-    return { cycle, local: looping ? (snapped ? 0 : seconds - cycle * duration) : Math.min(duration, seconds) }
-  }
-  function rootAt(seconds: number) {
-    const { cycle, local } = split(seconds)
-    return motion ? add(sub(motion.at(local).pos,start),mul(displacement,cycle)) : zero
-  }
-
+  const {split,cursor}=motionClock(duration,looping,clip.events,motion?t=>motion.at(t).pos:undefined)
   return {
     /** Rotation and translation offsets in target binding order. Extracted
      * root translation defaults to zero so a cursor can move the actor once.
@@ -154,30 +137,7 @@ export function bindPose3D(clip: PoseClip3D, binding: PoseBinding3D) {
       const { local } = split(seconds)
       return Object.fromEntries(tracks.map(track => [track.target, angles(track.at(local).rot)]))
     },
-    /** One cursor per actor. Seek resets the origin. Advance emits events in (previous, next]. */
-    cursor(initialSeconds = 0) {
-      split(initialSeconds)
-      let current = initialSeconds
-      return {
-        seek(seconds: number) { split(seconds); current = seconds },
-        advance(seconds: number): { delta: Vec3; events: { name: string; seconds: number }[] } {
-          requireValid(seconds >= current, 'Use seek to rewind a pose')
-          const first = split(current), last = split(seconds)
-          const events: { name: string; seconds: number }[] = []
-          if (markers.length) {
-            requireValid((last.cycle - first.cycle + 1) * markers.length <= 65536, 'Advance in smaller event batches')
-            for (let i = first.cycle; i <= last.cycle; i++) for (const marker of markers) {
-              const at = i * duration + marker.time
-              const after = at - current > 4 * Number.EPSILON * Math.max(current, at)
-              if (after && at - seconds <= 4 * Number.EPSILON * seconds) events.push({ name: marker.name, seconds: at })
-            }
-          }
-          const delta = sub(rootAt(seconds),rootAt(current))
-          current = seconds
-          return { delta, events }
-        }
-      }
-    }
+    cursor
   }
 }
 

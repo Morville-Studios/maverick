@@ -248,11 +248,13 @@ export class Scene {
     this.pruneObjectVisualBehaviors();
     for (const runner of Array.from(this._visualBehaviors.values())) {
       if (!this._visualBehaviorsActive) break;
-      runner.tick(deltaSeconds);
+      if (this._elements.diagnostics) this._elements.diagnostics.time('script',runner.Id,()=>runner.tick(deltaSeconds));
+      else runner.tick(deltaSeconds);
     }
     for (const owned of Array.from(this._objectVisualBehaviors.values())) for (const { runner } of Array.from(owned.values())) {
       if (!this._visualBehaviorsActive) return;
-      runner.tick(deltaSeconds);
+      if (this._elements.diagnostics) this._elements.diagnostics.time('script',runner.Id,()=>runner.tick(deltaSeconds));
+      else runner.tick(deltaSeconds);
     }
   }
 
@@ -398,7 +400,7 @@ export class Scene {
           ? map.groundAnchor(element.Config.gridPlacement.col, element.Config.gridPlacement.row).y
           : element.Config.pos?.y ?? 0,
           rank: 1 + (element.Config.zIndex ?? 0), id: element.Config.name,
-          draw: () => element.onDraw(game, timeDelta) });
+          draw: () => this._elements.drawElement(element,game,timeDelta) });
       }
       entries.sort((a, b) => a.y - b.y || a.rank - b.rank || a.id.localeCompare(b.id));
       for (const entry of entries) entry.draw();

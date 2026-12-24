@@ -1,0 +1,14 @@
+{
+  "name":"dawn-relay",
+  "version":"1.0.0",
+  "private":true,
+  "type":"module",
+  "scripts":{
+    "dev":"vite --host 127.0.0.1",
+    "build":"tsc --noEmit && vite build --base=./",
+    "test":"tsc && node tests/mission.mjs",
+    "test:browser":"npm run build && node tests/browser.mjs"
+  },
+  "dependencies":{"@morvillestudios/maverick":"0.17.0"},
+  "devDependencies":{"typescript":"5.8.3","vite":"8.4.4"}
+}

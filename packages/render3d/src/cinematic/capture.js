@@ -56,6 +56,7 @@ export function captureMaterials(renderer){
       if(!passes.includes(pass)||pass==='beauty')throw Error('Invalid data pass')
       const bg=scene.background,alpha=renderer.getClearAlpha(),color=renderer.getClearColor(new T.Color())
       const restored=[]
+      const matrices=new Map()
       const emitters=new Set()
       try{
         scene.background=null
@@ -64,6 +65,10 @@ export function captureMaterials(renderer){
           if(!o.isMesh)return
           // Live crowds decode transforms in their own vertex shader.
           if(o.geometry.isInstancedBufferGeometry)throw Error('Live crowd capture supports beauty and alpha only')
+          if(o.userData.particleReference){
+            matrices.set(o,o.instanceMatrix)
+            o.instanceMatrix=o.userData.particleReference().instanceMatrix
+          }
           restored.push([o,o.material,o.instanceColor])
           if(pass==='id'&&o.isInstancedMesh&&o.userData.particleId){
             const name=o.userData.particleId
@@ -82,6 +87,7 @@ export function captureMaterials(renderer){
         })
         draw(lens)
       }finally{
+        for(const [mesh,matrix] of matrices)mesh.instanceMatrix=matrix
         for(const [o,m,tint,colors] of restored){
           o.material=m
           if(colors){tint.array.set(colors);tint.needsUpdate=true}

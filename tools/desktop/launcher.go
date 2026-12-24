@@ -1,4 +1,4 @@
-// Build through package.mjs, which supplies a single reviewed game under public.
+// The delivery CLI supplies a single reviewed build under public.
 package main
 
 import (
@@ -12,10 +12,11 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"time"
 )
 
-//go:embed public
+//go:embed all:public
 var game embed.FS
 var title string
 var port string
@@ -43,11 +44,15 @@ func main() {
 		}
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Cache-Control", "no-store")
-		if filepath.Ext(r.URL.Path) == ".js" {
+		if ext := filepath.Ext(r.URL.Path); ext == ".js" || ext == ".mjs" {
 			w.Header().Set("Content-Type", "text/javascript")
 		}
 		files.ServeHTTP(w, r)
 	})}
+	if len(os.Args) == 2 && os.Args[1] == "--serve" {
+		fmt.Println(origin)
+		log.Fatal(server.Serve(listener))
+	}
 	go server.Serve(listener)
 	defer server.Close()
 	if probe {
@@ -88,19 +93,36 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	for _, key := range []string{"ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"} {
-		dir := os.Getenv(key)
-		if !filepath.IsAbs(dir) {
-			continue
-		}
-		edge := filepath.Join(dir, "Microsoft", "Edge", "Application", "msedge.exe")
-		if _, err := os.Stat(edge); err == nil {
-			cmd := exec.Command(edge, "--user-data-dir="+filepath.Join(profile, "Maverick", title), "--no-first-run", "--disable-background-mode", "--app="+origin+"/")
-			if err := cmd.Run(); err != nil {
-				log.Fatal(err)
-			}
-			return
+	launch := func(binary string) {
+		cmd := exec.Command(binary, "--user-data-dir="+filepath.Join(profile, "Maverick", title), "--no-first-run", "--disable-background-mode", "--disable-background-networking", "--app="+origin+"/")
+		if err := cmd.Run(); err != nil {
+			log.Fatal(err)
 		}
 	}
-	log.Fatal("Microsoft Edge is required")
+	if runtime.GOOS == "linux" {
+		for _, browser := range []string{"chromium", "chromium-browser", "google-chrome", "microsoft-edge"} {
+			if binary, err := exec.LookPath(browser); err == nil {
+				launch(binary)
+				return
+			}
+		}
+		log.Fatal("Install Chromium, Chrome or Edge with WebGL2 support")
+	}
+	for _, app := range []string{
+		filepath.Join("Chromium", "Application", "chrome.exe"),
+		filepath.Join("Microsoft", "Edge", "Application", "msedge.exe"),
+	} {
+		for _, key := range []string{"ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"} {
+			dir := os.Getenv(key)
+			if !filepath.IsAbs(dir) {
+				continue
+			}
+			binary := filepath.Join(dir, app)
+			if info, err := os.Stat(binary); err == nil && !info.IsDir() {
+				launch(binary)
+				return
+			}
+		}
+	}
+	log.Fatal("Install Chromium or Edge with WebGL2 support")
 }

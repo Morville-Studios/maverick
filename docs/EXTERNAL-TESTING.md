@@ -1,5 +1,16 @@
 # Maverick external acceptance
 
+## 0.18.0 planned external acceptance
+
+[P37](SPEC-018.md#production-workflow) carries forward the device checks below. Record device, OS, browser, driver, package integrity, input, expected outcome, actual result and evidence for every case. Keep Steam partner actions separate until authorized. No 0.18.0 operator results have been recorded.
+
+## 0.17.0 hardware and platform checks
+
+- [ ] AC12 and AC19. Record target device, driver, resolution, display refresh rate, quality settings and sustained frame timings for each gameplay profile.
+- [ ] AC17. Test packaged builds on Windows and Linux and mobile web on physical phones. Verify controls, audio, persistence and resume. Track Steam partner configuration and distribution separately.
+
+See [expanded scope](SPEC-017.md#expanded-0170-requirements). Hardware checks remain unverified. The [local checks](engineering/EXPANDED-017.md) cover the Ryzen desktop, Windows and WSL asset probes and mobile emulation. Keep physical phones, native Linux window behavior, display pacing, audible output, controllers, VR and Steam partner actions separate.
+
 ## 0.14.0 checks requiring an operator
 
 These checks are tracked separately from Maverick’s 0.14.0 code and isolated package tests. Report untested devices as unverified.

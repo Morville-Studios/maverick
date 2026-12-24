@@ -1,3 +1,11 @@
+export * from './RuntimeDiagnostics';
+export * from './RuntimeTrace';
+export * from './ComponentRegistry';
+export * from './ControlProfile';
+export * from './FixedReplay';
+export * from './Replication';
+export * from './GameAccessibility';
+export type { Listener3D, SpatialSound3D, SpatialSoundOptions3D, SoundPoint3D, AcousticZone } from './SpatialAudio';
 export * from './GameShell';
 export * from './Loading';
 export * from './LoadingScreen';
