@@ -9,6 +9,6 @@
     "test":"tsc && node tests/mission.mjs",
     "test:browser":"npm run build && node tests/browser.mjs"
   },
-  "dependencies":{"@morvillestudios/maverick":"0.18.0"},
+  "dependencies":{"@morvillestudios/maverick":"0.18.1"},
   "devDependencies":{"typescript":"5.8.3","vite":"8.4.4"}
 }

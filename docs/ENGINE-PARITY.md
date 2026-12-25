@@ -277,6 +277,8 @@ For every active row, use a clean installed package, freeze the inputs and expec
 
 ## Browser extensions for 0.19.0
 
+The [Cinemo roadmap addendum](ROADMAP.md#cinemo-requests-for-0190) tracks M01–M10 separately as planned work. Preserve the original register and count shared evidence once.
+
 [Scope and acceptance](SPEC-019.md) · [live ledger and results](engineering/tasks/MAV-151.md). The following stable references extend the register. F1 is the existing G051/P16. B2, B3, C2, D2 and G2 record evidence. No duplicate G passes or changes to exclusions.
 
 - [019-A1](engineering/tasks/MAV-151.md#019-a1) · G019–036, G050, G116

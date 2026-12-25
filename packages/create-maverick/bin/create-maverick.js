@@ -147,7 +147,7 @@ write('package.json', json({
     preview: options.basePath === './' ? 'vite preview' : `vite preview --base=${options.basePath}`,
   },
   devDependencies: {
-    '@morvillestudios/maverick': '0.19.0',
+    '@morvillestudios/maverick': '0.18.0',
     typescript: '^5.0.4', vite: '^8.4.4',
   },
 }));

@@ -1,8 +1,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {gzipSync} from 'node:zlib'
 import {prepareGLB,prepareFrame} from '../dist/index.js'
 
 const source = 'data:application/octet-stream;base64,AQID'
+test('static gzip GLBs decode exactly before registration and reject corrupt transfers',async()=>{
+  const data=gzipSync(Buffer.from([1,2,3]))
+  const url=b=>'data:application/gzip;base64,'+b.toString('base64')
+  let loads=0
+  const view={loadGLB:async(id,bytes)=>{
+    loads++
+    assert.deepEqual([...new Uint8Array(bytes)],[1,2,3])
+    return {id,clips:[]}
+  },unloadGLB(){}}
+  const lease=await prepareGLB(view,'actor',url(data),{progress(){}})
+  lease.release()
+  await assert.rejects(prepareGLB(view,'broken',url(data.subarray(0,-5))))
+  assert.equal(loads,1)
+})
 test('GLB registration signals real transfer progress and relinquishes its slot once',async()=>{
   let progress=0, dropped=[]
   const view={loadGLB:async(id,bytes)=>{

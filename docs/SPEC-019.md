@@ -4,6 +4,8 @@ Status: authorized for implementation against the frozen local 0.18.0 baseline. 
 
 ## Scope and baseline
 
+The [Cinemo planning addendum](ROADMAP.md#cinemo-requests-for-0190) records ten additional 0.19.0 requests with stable IDs and acceptance checks. Implementation remains paused. The original seven groups and their acceptance criteria remain intact.
+
 - [SPEC-018](SPEC-018.md), [ENGINE-PARITY](ENGINE-PARITY.md), [COMPETITOR-REVIEW-018](COMPETITOR-REVIEW-018.md), [MAV-150](engineering/tasks/MAV-150.md), [MAVERICK-018](MAVERICK-018.md) are the authoritative 0.18 records. The observed local candidate had 108 of 109 active browser G checks passing, G051 open; reconcile with the actually accepted 0.18 archive, not a stale count. Preserve every prior pass, API, asset, test and exclusion. Do not change 0.18 scope/version to satisfy this plan.
 - Maverick is an independent browser-first TypeScript game/rendering engine. No IDE, avatar editor, garment fitting/solving, or filmmaking logic in the engine. Maverick IDE, Avatarium, Cinemo and games are independent consumers. Existing compatibility APIs are retained; no unauthorized migration or host upgrade.
 - No new native platform/Steam/AR certification scope. The owner specifically requests original consumer Pico 4 standalone browser WebXR quality for 0.19, not a native Android port or PCVR substitution. Do not infer support for other devices.

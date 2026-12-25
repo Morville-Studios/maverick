@@ -1,12 +1,12 @@
 # Dawn Relay
 
-Carry the sun core through two floating gardens and relight the observatory. The game uses the public @morvillestudios/maverick 0.18.0 package. It needs Node 22.12 or newer and a WebGL2 browser. No IDE or other checkout is required.
+Carry the sun core through two floating gardens and relight the observatory. The game uses the public @morvillestudios/maverick 0.18.1 package. It needs Node 22.12 or newer and a WebGL2 browser. No IDE or other checkout is required.
 
 Play as Celia Leung, Avatarium’s v21 cinematic template (246,154 triangles). A robot keeps the game playable while the 29 MB public/celia.glb loads or if loading fails. Maverick plays the supplied idle, walk and run clips. The export credits grab3d.com for its CC0-1.0 base mesh.
 
 ## Run
 
-After 0.18.0 is published, run these commands in this directory.
+After 0.18.1 is published, run these commands in this directory.
 
 ```sh
 npm install

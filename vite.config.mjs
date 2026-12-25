@@ -19,7 +19,7 @@ function localExamples() {
     ['/three.core.js', [path.join(repo, 'node_modules/three/build/three.core.js'), 'text/javascript; charset=utf-8']],
   ]);
   for (const url of ['/celia.glb','/models/celia.glb'])
-    routes.set(url,[path.join(portal,'models/celia.glb'),'model/gltf-binary']);
+    routes.set(url,[path.join(repo,'examples/mission/public/celia.glb'),'model/gltf-binary']);
   for (const id of ['rowan', 'amara']) routes.set(`/${id}.glb`, [path.join(repo, `docs/tutorial/office/${id}.glb`), 'model/gltf-binary']);
   return {
     name: 'maverick-local-examples',

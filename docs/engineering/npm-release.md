@@ -56,7 +56,7 @@ npm install --no-save ./morvillestudios-maverick-0.18.0.tgz
 After publication install the exact registry version from the approved release manifest. For a bundled build use the following command for the baseline.
 
 ```sh
-npm install --save-dev --save-exact @morvillestudios/maverick@0.18.0
+npm install --save-dev --save-exact @morvillestudios/maverick@0.18.1
 ```
 
 Commit the consumer manifest and regenerated lockfile together after verifying the integration. For a coordinated baseline change, update the manifests, locks, and CLI pin together. Regenerate the headless validator with `node tools/qa/sync-headless.mjs --write`.
@@ -71,6 +71,6 @@ After CI passes, the prepare job checks the stamped package and builds demos usi
 
 ## Recovery and host acceptance
 
-A fresh push fails on a version collision. For an interrupted publication, compare the registry integrity from `npm view @morvillestudios/maverick@0.18.0 dist.integrity` with the manifest, substituting the run's actual version. Rerun the failed publish job with the original artifacts. A matching version can be verified again. Conflicting bytes block publication. Never overwrite or unpublish an existing release to retry.
+A fresh push fails on a version collision. For an interrupted publication, compare the registry integrity from `npm view @morvillestudios/maverick@0.18.1 dist.integrity` with the manifest, substituting the run's actual version. Rerun the failed publish job with the original artifacts. A matching version can be verified again. Conflicting bytes block publication. Never overwrite or unpublish an existing release to retry.
 
 Keep both original projects on their published stable dependency until approval and publication. Verify the candidate with Maverick’s clean package consumers. Avatarium and Cinemo own [adoption and product checks](../MAVERICK-016.md) after release.

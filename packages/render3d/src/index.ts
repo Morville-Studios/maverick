@@ -382,6 +382,14 @@ async function fetchGLB(id:string,url:string|URL,signal?:AbortSignal,progress?:(
     })
     bytes = await new Response(response.body.pipeThrough(report, {signal})).arrayBuffer()
   } else bytes = await response.arrayBuffer()
+  // Static hosts can serve a precompressed GLB without Content-Encoding.
+  // Check the bytes because fetch may have already decoded the HTTP body.
+  const header = new Uint8Array(bytes, 0, Math.min(2, bytes.byteLength))
+  if (header[0] === 0x1f && header[1] === 0x8b) {
+    checkAbort(signal)
+    const decoded = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'), {signal})
+    return new Response(decoded).arrayBuffer()
+  }
   return bytes
 }
 async function registerGLB(view:Viewport3D,id:string,bytes:ArrayBuffer,signal:AbortSignal|undefined,clips:readonly string[]){

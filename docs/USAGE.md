@@ -14,7 +14,7 @@ Before choosing a library or writing your own calculations, follow the [capabili
 
 ## Install one version
 
-The unified API begins at 0.11.0. This guide targets 0.18.0. From the app folder, check availability with `npm view @morvillestudios/maverick@0.18.0 version`. When it returns `0.18.0`, run `npm install --save-exact @morvillestudios/maverick@0.18.0`. For a later release use its verified version throughout. Commit the app manifest and updated lockfile together. Three.js is a dependency of Maverick.
+The unified API begins at 0.11.0. This guide targets 0.18.1. From the app folder, check availability with `npm view @morvillestudios/maverick@0.18.1 version`. When it returns `0.18.1`, run `npm install --save-exact @morvillestudios/maverick@0.18.1`. For a later release use its verified version throughout. Commit the app manifest and updated lockfile together. Three.js is a dependency of Maverick.
 
 ### Before publication
 

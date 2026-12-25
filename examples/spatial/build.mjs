@@ -33,7 +33,7 @@ export async function bundle(name = 'town', {development=false}={}) {
   const root = name==='office'?officeSource():path.join(dir,name)
   const outDir = path.join(output,name)
   const models=['rowan','amara','celia'].map(id=>[id+'.glb',
-    path.resolve(dir,'../../docs/tutorial',id==='celia'?'models':'office',id+'.glb')])
+    path.resolve(dir,id==='celia'?'../mission/public':'../../docs/tutorial/office',id+'.glb')])
   const result = await build({root, configFile:false, base:'./',publicDir:false,
     define:xr?{__TOWN_MODELS__:JSON.stringify(Object.fromEntries(models.map(([file,src])=>
       [file,createHash('sha256').update(fs.readFileSync(src)).digest('hex')])))}:{},

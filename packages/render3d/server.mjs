@@ -49,7 +49,7 @@ export async function serve(port=0){
     routes.set('/'+id+'.glb',new URL('docs/tutorial/office/'+id+'.glb',root))
     routes.set('/'+id+'.png',new URL('docs/benchmarks/3d-0/three-'+id+'.png',root))
   }
-  routes.set('/celia.glb',new URL('docs/tutorial/models/celia.glb',root))
+  routes.set('/celia.glb',new URL('examples/mission/public/celia.glb',root))
   routes.set('/actor-test.js','test/actors.js')
   routes.set('/poses.json','test/poses.json')
   const server=http.createServer(async(req,res)=>{

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import {createHash} from 'node:crypto'
+import {gzipSync} from 'node:zlib'
 import {output} from './build.mjs'
 
 // By default stage a separate overlay. Explicit sync copies only audited exports.
@@ -18,15 +19,16 @@ for(const name of ['cinema','town','office','circus','kungfu']){
     assert.equal(createHash('sha256').update(data).digest('hex'),sha256)
     // Standalone downloads include the model. All hosted games share one URL.
     if(file==='celia.glb'){
-      const shared=path.join(dest,'models',file)
+      const shared=path.join(dest,'models',file+'.gz')
       fs.mkdirSync(path.dirname(shared),{recursive:true})
-      fs.writeFileSync(shared,data)
+      if(name==='cinema')fs.writeFileSync(shared,gzipSync(data))
+      else assert.equal(sha256,inventory.cinema.files.find(f=>f.file===file).sha256)
       continue
     }
     const target=path.join(dest,['cinema','town','office'].includes(name)?'':'examples',name,file)
     fs.mkdirSync(path.dirname(target),{recursive:true})
     if(file==='index.html'&&requests.includes('celia.glb')){
-      const html=data.toString().replace(/<html\b/i,'<html data-celia="../models/celia.glb"')
+      const html=data.toString().replace(/<html\b/i,'<html data-celia="../models/celia.glb.gz"')
       assert.ok(html.includes('data-celia='))
       fs.writeFileSync(target,html)
     }else fs.writeFileSync(target,data)

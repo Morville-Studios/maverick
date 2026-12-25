@@ -9,7 +9,7 @@ import {encodeFixture} from '../../../tools/qa/glb-probe.mjs'
 // Keep the actual skin, joint weights and motion. Node has no bitmap decoder,
 // so strip texture assignments from this in-memory geometry test only.
 async function load(name){
-  const file=new URL('../../../docs/tutorial/'+(name==='celia'?'models':'town')+'/'+name+'.glb',import.meta.url)
+  const file=new URL((name==='celia'?'../../mission/public':'../../../docs/tutorial/town')+'/'+name+'.glb',import.meta.url)
   const bytes=readFileSync(file),length=bytes.readUInt32LE(12)
   const doc=JSON.parse(bytes.subarray(20,20+length))
   doc.materials=doc.materials.map(({name,doubleSided})=>({name,doubleSided}))

@@ -43,14 +43,14 @@ Import `Game` from `@morvillestudios/maverick` in your browser entry file. Keep 
 
 ### Start a new game
 
-Use Node.js 22.12 or later and a browser with WebGL2. See the [engine and IDE separation guide](https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-016.md). These examples target [0.18.0](https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-018.md). If that version is not yet available on npm, use the [local archive instructions](https://github.com/Morville-Studios/maverick/blob/master/docs/USAGE.md#before-publication) for the engine install.
+Use Node.js 22.12 or later and a browser with WebGL2. See the [engine and IDE separation guide](https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-016.md). These examples target [0.18.1](https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-018.md). If that version is not yet available on npm, use the [local archive instructions](https://github.com/Morville-Studios/maverick/blob/master/docs/USAGE.md#before-publication) for the engine install.
 
 ```sh
 mkdir hit-the-zone
 cd hit-the-zone
 npm init -y
 npm install --save-dev vite@8.4.4 typescript@5.8.3
-npm install --save-exact @morvillestudios/maverick@0.18.0
+npm install --save-exact @morvillestudios/maverick@0.18.1
 ```
 
 Create `index.html` in that folder.

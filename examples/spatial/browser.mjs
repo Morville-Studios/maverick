@@ -122,7 +122,7 @@ try {
     fs.writeFileSync(path.join(output,name+'.png'),Buffer.from(data,'base64'))
     assert.deepEqual(errors,[])
     if(['office','town','cinema'].includes(name)){
-      const url=origin+(portal?'/models/':'/'+name+'/')+'celia.glb'
+      const url=origin+(portal?'/models/celia.glb.gz':'/'+name+'/celia.glb')
       assert.equal(requests.filter(u=>u===url).length,1,name+' Celia download')
     }
     if(process.argv.includes('--exports')){

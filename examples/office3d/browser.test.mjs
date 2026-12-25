@@ -18,7 +18,7 @@ const routes = new Map([
   ['/office-simulation.mjs', path.join(here, 'simulation.mjs')], ['/engine.js', path.join(repo, 'dist/esm/index.js')],
   ['/three.module.js', path.join(repo, 'node_modules/three/build/three.module.js')],
   ['/three.core.js', path.join(repo, 'node_modules/three/build/three.core.js')],
-  ['/celia.glb',path.join(repo,'docs/tutorial/models/celia.glb')],
+  ['/celia.glb',path.join(repo,'examples/mission/public/celia.glb')],
   ...['rowan', 'amara'].map(name => [`/${name}.glb`, path.join(fixtures, `${name}.glb`)]),
 ]);
 let celiaRequests = 0;
