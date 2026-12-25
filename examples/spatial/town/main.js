@@ -1,4 +1,4 @@
-import {ParticleEmitter3D, WaterSurface3D, Breakable3D, mountParticleEditor3D} from '@morvillestudios/maverick/production'
+import {FrameProfiler3D,ParticleEmitter3D, WaterSurface3D, Breakable3D, mountParticleEditor3D} from '@morvillestudios/maverick/production'
 import * as T from 'three'
 import {mountGameShell} from '@morvillestudios/maverick'
 import {createCameraBank} from '@morvillestudios/maverick/cinematic'
@@ -34,7 +34,9 @@ const desktopTiming=timing(),sessions=[]
 let capture
 // Set context attributes before the viewport acquires this canvas.
 if(navigator.xr)canvas.getContext('webgl2',{xrCompatible:true,alpha:true,antialias:false})
-const view=createViewport(canvas)
+const view=createViewport(canvas,{authoredCel:true})
+const skinned=new Map()
+let profiler,trial
 const rig=new T.Group(),ray=new T.Raycaster()
 let bank=createCameraBank(view,beforeDraw),headsetView,xr
 const desktop={id:'mouse',inside:false},mouse=new T.Vector2()
@@ -63,6 +65,7 @@ function cycle(id){
   select.onchange?.()
 }
 function command(action){
+  if(trial&&!['close','exit','quality'].includes(action))return
   switch(action){
     case 'weather':cycle('weather');break
     case 'look':shell.cycleShading();break
@@ -180,6 +183,7 @@ function layout(){
 const observer=new ResizeObserver(layout)
 observer.observe(canvas)
 function turn(direction){
+  if(trial)return
   state.yaw+=direction*turns
   state.last='turn'
 }
@@ -212,13 +216,14 @@ function handTarget(pointer){
   return ray.ray.at(1.25,new T.Vector3()).toArray()
 }
 function grab(pointer){
-  if(hit(pointer)!=='ball')return false
+  if(trial||hit(pointer)!=='ball')return false
   return select(state,'ball',pointer,handTarget(pointer))
 }
 function press(pointer,kind) {
   const action=hit(pointer)
   if(board.menu.visible){command(action);return true}
   if(action==='board'){toggleBoard();return true}
+  if(trial)return false
   if(action==='ball'&&pointer!==desktop&&kind!=='pinch'){
     note.textContent='Grip to grab, swing and release to throw'
     toggleBoard()
@@ -259,6 +264,7 @@ function beforeDraw(scene,camera){
 }
 function frame(ms) {
   if(!ready)return
+  const started=performance.now()
   const elapsed=previous===undefined?0:ms-previous
   previous=ms
   const session=active
@@ -268,6 +274,12 @@ function frame(ms) {
   const [x,z]=pads[state.pad]
   rig.position.set(x,0,z);rig.rotation.y=state.yaw
   rig.updateMatrixWorld()
+  if(trial){
+    // Keep the rig at the start pad. The viewer always retains real head motion.
+    state.people=trial.people
+    state.clocks.fill((ms-(trial.start??=ms))/1000)
+    state.wave.fill(0)
+  }
   const current=Array.from({length:state.people},(_,i)=>actor(state,i))
   for(const [i,person] of town.people.entries())person.shadow.visible=i<state.people
   current.forEach((a,i)=>{
@@ -295,8 +307,10 @@ function frame(ms) {
   fireworks?.update(state.time)
   pool.setReflections(!session)
   pool.update(state.time)
-  effect.update(state.time)
-  if(effect.preset==='fountain')rings.update(state.time)
+  if(!hiddenEffect){
+    effect.update(state.time)
+    if(effect.preset==='fountain')rings.update(state.time)
+  }
   weather?.update(state.time)
   blast?.update(state.time)
   crate.update(state.time)
@@ -306,22 +320,30 @@ function frame(ms) {
   const position=[x,1.64,z]
   const target=[x-Math.sin(yaw)*Math.cos(pitch),1.64+Math.sin(pitch),z-Math.cos(yaw)*Math.cos(pitch)]
   const snapshot={camera:{kind:'perspective',position,target,fov:1.15,near:.04,far:80},
-    nodes:[],actors:current,sun:{position:[5,9,5],intensity:2.15,shadows:session?scale>=1:shell.settings.shadows},ambient:1.65,background:weather?0x879fbf:0x8dd8f5}
+    nodes:[],actors:current,sun:{position:[5,9,5],intensity:2.15,shadows:session?(trial?.shadows??scale>=1):shell.settings.shadows},ambient:1.65,background:weather?0x879fbf:0x8dd8f5}
   if(march&&!session)Object.assign(snapshot,march(paused?0:dt,state.time,snapshot.camera,canvas,shell.settings.shading))
   else delete canvas.dataset.marchers
-  const stats=session?view.render(snapshot):bank.render(snapshot,[
+  const stats=session?profiler.measure(capture.drawn,()=>view.render(snapshot)):bank.render(snapshot,[
     {...snapshot.camera,id:'desktop',rect:[0,0,1,1],look:shell.settings.shading}
   ])
   const moving=session && xr.turning
   if(session && !stats.draws)throw Error('Empty headset frame')
   if(session && capture){
     for(const source of live.values())capture.input.add(source.handedness+' '+(source.hand?'hand':'controller'))
+    const first=capture.checkFrame
     if(capture.checkFrame){
       const code=canvas.getContext('webgl2').getError()
       if(code)throw Error('WebGL error '+code)
       capture.checkFrame=false
     }
-    capture.sample(state.last==='walk'&&moving?'head':state.last,elapsed,session.frameRate??0)
+    capture.sample(state.last==='walk'&&moving?'head':state.last,elapsed,session.frameRate??0,{
+      cpuMs:performance.now()-started,profile:profiler.latest(),
+      settings:first?{eyes:headsetView.eyes,capabilities:profiler.capabilities,memory:profiler.memory(),
+        initialActors:current.length,submittedClips:current.length,
+        sourceSkinnedTriangles:current.every(a=>skinned.has(a.asset))?
+          current.reduce((n,a)=>n+skinned.get(a.asset),0):null,
+        comparison:trial?.people??null,shadows:snapshot.sun.shadows,look:shell.settings.shading,weather:$('weather').value,effect:hiddenEffect?'off':effect.preset}:undefined
+    })
   }else desktopTiming.add(state.last,elapsed,0)
   state.last='walk'
   canvas.dataset.draws=stats.draws
@@ -396,7 +418,7 @@ $('left').onclick=()=>turn(1)
 $('right').onclick=()=>turn(-1)
 $('report').onclick=()=>{
   const a=document.createElement('a')
-  a.href=URL.createObjectURL(new Blob([JSON.stringify({agent:navigator.userAgent,desktop:desktopTiming.report(),
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({agent:navigator.userAgent,headsetAndFirmware:$('firmware').value.trim()||null,assetSHA256:__TOWN_MODELS__,desktop:desktopTiming.report(),
     sessions:sessions.map(session=>session.report())},null,2)],{type:'application/json'}))
   a.download='town-timings.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)
 }
@@ -411,9 +433,15 @@ let active=null
 function resume(session){
   if(session!==active)return
   clearTimeout(capture?.timer)
+  profiler?.dispose()
+  profiler=undefined
   const reason=capture?.error
   releaseHeadset()
   bank=createCameraBank(view,beforeDraw)
+  if(trial){
+    Object.assign(state,trial.saved)
+    trial=undefined
+  }
   capture=null;active=null;previous=undefined
   scale=1;quality.disabled=false;enter.disabled=false;enter.textContent='Enter VR'
   note.textContent=reason?'VR stopped: '+reason:'Desktop preview'
@@ -440,6 +468,13 @@ enter.onclick=async()=>{
     session.addEventListener('end',()=>resume(session),{once:true})
     cancelAnimationFrame(raf);clearCursor();previous=undefined
     capture=attempt
+    if($('trial').value!==''){
+      const {people,pad,yaw,clocks,wave}=state
+      trial={people:Number($('trial').value),saved:{people,pad,yaw,clocks:[...clocks],wave:[...wave]},
+        shadows:$('trialShadows').value?$('trialShadows').value==='on':undefined}
+      state.pad=0;state.yaw=0
+    }
+    profiler=new FrameProfiler3D(view)
     const direct=attempt.preset==='direct'
     scale=attempt.scale
     // Reschedule only when the deadline expires. A session can stall after
@@ -502,8 +537,10 @@ enter.onclick=async()=>{
 }
 async function init(){
   layout()
-  for(const asset of ['rowan','amara']){
-    await prepareGLB(view,asset,'./'+asset+'.glb',{clips:['idle','walk']})
+  for(const asset of ['rowan','amara','celia']){
+    const {asset:info}=await prepareGLB(view,asset,asset==='celia'&&document.documentElement.dataset.celia || './'+asset+'.glb',{clips:['idle','walk']})
+    if(info.meshes?.every(m=>m.triangles!==undefined))
+      skinned.set(asset,info.meshes.reduce((n,m)=>n+(m.skinned?m.triangles:0),0))
   }
   if(disposed)return
   ready=true;raf=requestAnimationFrame(preview)

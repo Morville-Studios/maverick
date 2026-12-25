@@ -11,7 +11,10 @@ export async function serve(port=0){
     ['/office',new URL('examples/office3d/index.html',root)],
     ['/office.mjs',new URL('examples/office3d/office.mjs',root)],
     ['/office-simulation.mjs',new URL('examples/office3d/simulation.mjs',root)],
+    ['/browser.js',new URL('dist/browser/index.js',root)],
     ['/engine.js',new URL('dist/esm/index.js',root)],
+    ['/addons/libs/meshopt_decoder.module.js','node_modules/three/examples/jsm/libs/meshopt_decoder.module.js'],
+    ['/qa-rapier.js','node_modules/@dimforge/rapier3d-compat/rapier.es.js'],
     ['/three.module.js','node_modules/three/build/three.module.js'],
     ['/three.core.js','node_modules/three/build/three.core.js']
   ])
@@ -21,7 +24,13 @@ export async function serve(port=0){
     for(const file of await readdir(new URL(dir,dist)))
       if(file.endsWith('.js'))routes.set('/dist/'+dir+file,new URL(dir+file,dist))
   }
+  if(process.env.MAVERICK_MESHOPT_FIXTURE)routes.set('/encoded.glb',pathToFileURL(resolve(process.env.MAVERICK_MESHOPT_FIXTURE)))
+  if(process.env.MAVERICK_KTX_FIXTURES){
+    for(const id of ['etc','uastc'])routes.set('/'+id+'.ktx2',pathToFileURL(resolve(process.env.MAVERICK_KTX_FIXTURES,id+'.ktx2')))
+    for(const ext of ['js','wasm'])routes.set('/basis/basis_transcoder.'+ext,'node_modules/three/examples/jsm/libs/basis/basis_transcoder.'+ext)
+  }
   routes.set('/delivery','test/interchange.html')
+  routes.set('/morph-cost.js','test/render-morph-cost.mjs')
   routes.set('/delivery.js','test/delivery.js')
   if(process.env.MAVERICK_GLBS){
     routes.set('/interchange','test/interchange.html')
@@ -34,12 +43,13 @@ export async function serve(port=0){
   }
   routes.set('/packages/render3d/dist/character.js','dist/character.js')
   routes.set('/packages/render3d/dist/navigation.js','dist/navigation.js')
-  for(const file of ['libs/ktx-parse.module','csm/CSM','csm/CSMFrustum','csm/CSMShader','lights/RectAreaLightUniformsLib','lights/RectAreaLightTexturesLib','loaders/GLTFLoader','utils/BufferGeometryUtils','utils/SkeletonUtils','objects/Reflector'])
+  for(const file of ['geometries/ConvexGeometry','math/ConvexHull','shaders/FXAAShader','libs/ktx-parse.module','loaders/KTX2Loader','utils/WorkerPool','libs/zstddec.module','math/ColorSpaces','csm/CSM','csm/CSMFrustum','csm/CSMShader','lights/RectAreaLightUniformsLib','lights/RectAreaLightTexturesLib','loaders/GLTFLoader','utils/BufferGeometryUtils','utils/SkeletonUtils','objects/Reflector'])
     routes.set('/addons/'+file+'.js','node_modules/three/examples/jsm/'+file+'.js')
   for(const id of ['rowan','amara']){
     routes.set('/'+id+'.glb',new URL('docs/tutorial/office/'+id+'.glb',root))
     routes.set('/'+id+'.png',new URL('docs/benchmarks/3d-0/three-'+id+'.png',root))
   }
+  routes.set('/celia.glb',new URL('docs/tutorial/models/celia.glb',root))
   routes.set('/actor-test.js','test/actors.js')
   routes.set('/poses.json','test/poses.json')
   const server=http.createServer(async(req,res)=>{

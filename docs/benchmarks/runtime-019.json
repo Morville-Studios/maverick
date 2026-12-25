@@ -1,0 +1,1156 @@
+{
+  "phase": "interim",
+  "archive": "sha512-dk6qrSA9d4a3n4skRVyf79A5SkxJQga+aVifmQtLdBZCqlXC/9sM+hEqk3p9Nz3kEWx5AhYj8IhAVjiXTYfCtw==",
+  "adapter": {
+    "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+    "secure": true,
+    "vendor": "amd",
+    "architecture": "gcn-5",
+    "features": [
+      "depth32float-stencil8",
+      "rg11b10ufloat-renderable",
+      "bgra8unorm-storage",
+      "texture-formats-tier1",
+      "texture-compression-bc",
+      "dual-source-blending",
+      "core-features-and-limits",
+      "float32-filterable",
+      "indirect-first-instance",
+      "float32-blendable",
+      "atomic-vec2u-min-max",
+      "subgroup-size-control",
+      "texture-compression-unaligned",
+      "depth-clip-control",
+      "texture-compression-bc-sliced-3d",
+      "shader-f16",
+      "clip-distances",
+      "texture-formats-tier2",
+      "timestamp-query",
+      "primitive-index",
+      "texture-component-swizzle",
+      "subgroups"
+    ],
+    "storageBytes": 134217728
+  },
+  "physics": {
+    "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+    "loadMs": [
+      25.900000002235174,
+      93.69999999925494
+    ],
+    "timings": [
+      [
+        13.400000002235174,
+        12,
+        8.899999998509884,
+        7.5,
+        6.5,
+        7.600000001490116,
+        6.399999998509884,
+        6.300000000745058,
+        8.899999998509884,
+        6.699999999254942
+      ],
+      [
+        17.200000002980232,
+        15.399999998509884,
+        16.300000000745058,
+        10.699999999254942,
+        8.199999999254942,
+        7.5,
+        7.5,
+        7.800000000745058,
+        8,
+        8
+      ]
+    ]
+  },
+  "navigation": {
+    "agents": 30,
+    "draws": 31
+  },
+  "lighting": [
+    {
+      "t": 0,
+      "hash": "60235ecd68286bad8c73bcea96341f81e47fb2e59782102ae1f4b50f44b6230c",
+      "submitMs": 3673.099999997765,
+      "draws": 371,
+      "triangles": 3683146
+    },
+    {
+      "t": 0.25,
+      "hash": "87d1f31d8a471893f77bfee36fa40c9a19d673c4f81dfd9568515bdba5ad2f8b",
+      "submitMs": 156.39999999850988,
+      "draws": 373,
+      "triangles": 3686090
+    },
+    {
+      "t": 0.5,
+      "hash": "40cd0e8817daf6672e482c34504c3e14e22e94798c61e0ac20ef366ea7c11a1d",
+      "submitMs": 10.599999997764826,
+      "draws": 373,
+      "triangles": 3686090
+    },
+    {
+      "t": 0.75,
+      "hash": "5c60a948ed5dc23fc4fdb5ad105199055379a903d2f28174b5ef6e5ff0b6247c",
+      "submitMs": 9.100000001490116,
+      "draws": 373,
+      "triangles": 3686090
+    },
+    {
+      "t": 1,
+      "hash": "5bb9c8bf9d8f6a4e785acbf75f9f7b01d687fa47209ae94127f881f641ec5805",
+      "submitMs": 8.400000002235174,
+      "draws": 373,
+      "triangles": 3686090
+    },
+    {
+      "t": 0,
+      "hash": "60235ecd68286bad8c73bcea96341f81e47fb2e59782102ae1f4b50f44b6230c",
+      "submitMs": 7.700000002980232,
+      "draws": 371,
+      "triangles": 3683146
+    }
+  ],
+  "geometry": [
+    {
+      "width": 1920,
+      "height": 1080,
+      "file": "amara",
+      "cycle": 0,
+      "encoded": 18101052,
+      "fetchMs": 83,
+      "decodeMs": 0,
+      "loadMs": 196.19999999925494,
+      "resident": {
+        "geometryBytes": 3634024,
+        "textureBytesRGBA8": 160432128
+      },
+      "released": {
+        "geometryBytes": 0,
+        "textureBytesRGBA8": 0
+      },
+      "samples": [
+        {
+          "submitMs": 1164.699999999255,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 1.4000000022351742,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 1.199999999254942,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 1.5,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 1.0999999977648258,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 1.300000000745058,
+          "triangles": 48788
+        }
+      ]
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "file": "amara",
+      "cycle": 1,
+      "encoded": 18101052,
+      "fetchMs": null,
+      "decodeMs": null,
+      "loadMs": 144.80000000074506,
+      "resident": {
+        "geometryBytes": 3634024,
+        "textureBytesRGBA8": 160432128
+      },
+      "released": {
+        "geometryBytes": 0,
+        "textureBytesRGBA8": 0
+      },
+      "samples": [
+        {
+          "submitMs": 222.29999999701977,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 1.1000000014901161,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 1.1000000014901161,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.8999999985098839,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 1.1000000014901161,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.8000000007450581,
+          "triangles": 48788
+        }
+      ]
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "file": "encoded",
+      "cycle": 0,
+      "encoded": 16006344,
+      "fetchMs": 73.30000000074506,
+      "decodeMs": 57.29999999701977,
+      "loadMs": 145.40000000223517,
+      "resident": {
+        "geometryBytes": 3634024,
+        "textureBytesRGBA8": 160432128
+      },
+      "released": {
+        "geometryBytes": 0,
+        "textureBytesRGBA8": 0
+      },
+      "samples": [
+        {
+          "submitMs": 222.70000000298023,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.6999999992549419,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 1.1000000014901161,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 1.0999999977648258,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 1.199999999254942,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 1.1000000014901161,
+          "triangles": 48788
+        }
+      ]
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "file": "encoded",
+      "cycle": 1,
+      "encoded": 16006344,
+      "fetchMs": null,
+      "decodeMs": null,
+      "loadMs": 162.69999999925494,
+      "resident": {
+        "geometryBytes": 3634024,
+        "textureBytesRGBA8": 160432128
+      },
+      "released": {
+        "geometryBytes": 0,
+        "textureBytesRGBA8": 0
+      },
+      "samples": [
+        {
+          "submitMs": 221.80000000074506,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 1.5,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.8000000007450581,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 1.300000000745058,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 1,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.7000000029802322,
+          "triangles": 48788
+        }
+      ]
+    },
+    {
+      "width": 960,
+      "height": 540,
+      "file": "amara",
+      "cycle": 0,
+      "encoded": 18101052,
+      "fetchMs": 92.89999999850988,
+      "decodeMs": 0,
+      "loadMs": 127.19999999925494,
+      "resident": {
+        "geometryBytes": 3634024,
+        "textureBytesRGBA8": 160432128
+      },
+      "released": {
+        "geometryBytes": 0,
+        "textureBytesRGBA8": 0
+      },
+      "samples": [
+        {
+          "submitMs": 225.70000000298023,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.8999999985098839,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.6999999992549419,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.8999999985098839,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.6000000014901161,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.6999999992549419,
+          "triangles": 48788
+        }
+      ]
+    },
+    {
+      "width": 960,
+      "height": 540,
+      "file": "amara",
+      "cycle": 1,
+      "encoded": 18101052,
+      "fetchMs": null,
+      "decodeMs": null,
+      "loadMs": 132.19999999925494,
+      "resident": {
+        "geometryBytes": 3634024,
+        "textureBytesRGBA8": 160432128
+      },
+      "released": {
+        "geometryBytes": 0,
+        "textureBytesRGBA8": 0
+      },
+      "samples": [
+        {
+          "submitMs": 225,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.6999999992549419,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.8000000007450581,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.8000000007450581,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.6000000014901161,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.6000000014901161,
+          "triangles": 48788
+        }
+      ]
+    },
+    {
+      "width": 960,
+      "height": 540,
+      "file": "encoded",
+      "cycle": 0,
+      "encoded": 16006344,
+      "fetchMs": 78.60000000149012,
+      "decodeMs": 14.399999998509884,
+      "loadMs": 137.69999999925494,
+      "resident": {
+        "geometryBytes": 3634024,
+        "textureBytesRGBA8": 160432128
+      },
+      "released": {
+        "geometryBytes": 0,
+        "textureBytesRGBA8": 0
+      },
+      "samples": [
+        {
+          "submitMs": 244.80000000074506,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.8999999985098839,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 1.3999999985098839,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 1,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 1.300000000745058,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 1,
+          "triangles": 48788
+        }
+      ]
+    },
+    {
+      "width": 960,
+      "height": 540,
+      "file": "encoded",
+      "cycle": 1,
+      "encoded": 16006344,
+      "fetchMs": null,
+      "decodeMs": null,
+      "loadMs": 139.80000000074506,
+      "resident": {
+        "geometryBytes": 3634024,
+        "textureBytesRGBA8": 160432128
+      },
+      "released": {
+        "geometryBytes": 0,
+        "textureBytesRGBA8": 0
+      },
+      "samples": [
+        {
+          "submitMs": 219.19999999925494,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.8000000007450581,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.8000000007450581,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.6999999992549419,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.6000000014901161,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.6000000014901161,
+          "triangles": 48788
+        }
+      ]
+    }
+  ],
+  "textures": [
+    {
+      "id": "etc",
+      "error": 0.9696804682413737,
+      "encoded": 71716,
+      "transcodeMs": 275.69999999925494,
+      "rgbaMs": 100.19999999925494,
+      "rgbaBytes": 4194304,
+      "bytes": 1048576,
+      "format": 36492
+    },
+    {
+      "id": "uastc",
+      "error": 0.17074076334635416,
+      "encoded": 171119,
+      "transcodeMs": 88,
+      "rgbaMs": 76,
+      "rgbaBytes": 4194304,
+      "bytes": 1048576,
+      "format": 36492
+    }
+  ],
+  "simulation": [
+    {
+      "count": 1000,
+      "mode": "serial",
+      "p95": 0.10000000149011612,
+      "p99": 0.10000000149011612,
+      "launches": 0,
+      "storage": 16000,
+      "clonedBytesPerUpdate": 0
+    },
+    {
+      "count": 1000,
+      "mode": "queries",
+      "p95": 0.3999999985098839,
+      "p99": 0.5,
+      "launches": 0,
+      "storage": 16000,
+      "clonedBytesPerUpdate": 0
+    },
+    {
+      "count": 1000,
+      "mode": "jobs",
+      "p95": 0.19999999925494194,
+      "p99": 0.6000000014901161,
+      "launches": 0,
+      "storage": 16000,
+      "clonedBytesPerUpdate": 0
+    },
+    {
+      "count": 1000,
+      "mode": "workers",
+      "p95": 25.100000001490116,
+      "p99": 68.20000000298023,
+      "launches": 128,
+      "storage": 16000,
+      "clonedBytesPerUpdate": 32000
+    },
+    {
+      "count": 10000,
+      "mode": "serial",
+      "p95": 0.19999999925494194,
+      "p99": 0.20000000298023224,
+      "launches": 0,
+      "storage": 160000,
+      "clonedBytesPerUpdate": 0
+    },
+    {
+      "count": 10000,
+      "mode": "queries",
+      "p95": 1.4000000022351742,
+      "p99": 1.8999999985098839,
+      "launches": 0,
+      "storage": 160000,
+      "clonedBytesPerUpdate": 0
+    },
+    {
+      "count": 10000,
+      "mode": "jobs",
+      "p95": 0.6000000014901161,
+      "p99": 1.0999999977648258,
+      "launches": 0,
+      "storage": 160000,
+      "clonedBytesPerUpdate": 0
+    },
+    {
+      "count": 10000,
+      "mode": "workers",
+      "p95": 9.300000000745058,
+      "p99": 42.399999998509884,
+      "launches": 128,
+      "storage": 160000,
+      "clonedBytesPerUpdate": 320000
+    }
+  ],
+  "pages": [
+    {
+      "limit": 2,
+      "forceRGBA": false,
+      "loaded": 2,
+      "released": 2,
+      "peak": 2097152,
+      "samples": [
+        {
+          "loadMs": 265,
+          "drawReadMs": 157.5,
+          "live": 2097152
+        },
+        {
+          "loadMs": 0.10000000149011612,
+          "drawReadMs": 4,
+          "live": 2097152
+        },
+        {
+          "loadMs": 0.10000000149011612,
+          "drawReadMs": 5.5,
+          "live": 2097152
+        },
+        {
+          "loadMs": 0.10000000149011612,
+          "drawReadMs": 2.899999998509884,
+          "live": 2097152
+        },
+        {
+          "loadMs": 0.19999999925494194,
+          "drawReadMs": 2.800000000745058,
+          "live": 2097152
+        },
+        {
+          "loadMs": 0.10000000149011612,
+          "drawReadMs": 3.199999999254942,
+          "live": 2097152
+        },
+        {
+          "loadMs": 0.09999999776482582,
+          "drawReadMs": 2.900000002235174,
+          "live": 2097152
+        }
+      ]
+    },
+    {
+      "limit": 2,
+      "forceRGBA": true,
+      "loaded": 2,
+      "released": 2,
+      "peak": 8388608,
+      "samples": [
+        {
+          "loadMs": 168.39999999850988,
+          "drawReadMs": 12.399999998509884,
+          "live": 8388608
+        },
+        {
+          "loadMs": 0,
+          "drawReadMs": 3.300000000745058,
+          "live": 8388608
+        },
+        {
+          "loadMs": 0.09999999776482582,
+          "drawReadMs": 5.900000002235174,
+          "live": 8388608
+        },
+        {
+          "loadMs": 0,
+          "drawReadMs": 2.7000000029802322,
+          "live": 8388608
+        },
+        {
+          "loadMs": 0,
+          "drawReadMs": 2.800000000745058,
+          "live": 8388608
+        },
+        {
+          "loadMs": 0.10000000149011612,
+          "drawReadMs": 3,
+          "live": 8388608
+        },
+        {
+          "loadMs": 0.10000000149011612,
+          "drawReadMs": 3.099999997764826,
+          "live": 8388608
+        }
+      ]
+    },
+    {
+      "limit": 1,
+      "forceRGBA": false,
+      "loaded": 5,
+      "released": 5,
+      "peak": 2097152,
+      "samples": [
+        {
+          "loadMs": 73.80000000074506,
+          "drawReadMs": 5.800000000745058,
+          "live": 1048576
+        },
+        {
+          "loadMs": 0,
+          "drawReadMs": 2.699999999254942,
+          "live": 1048576
+        },
+        {
+          "loadMs": 97.30000000074506,
+          "drawReadMs": 5.600000001490116,
+          "live": 1048576
+        },
+        {
+          "loadMs": 0.10000000149011612,
+          "drawReadMs": 2.599999997764826,
+          "live": 1048576
+        },
+        {
+          "loadMs": 81.69999999925494,
+          "drawReadMs": 6.199999999254942,
+          "live": 1048576
+        },
+        {
+          "loadMs": 102.5,
+          "drawReadMs": 6.199999999254942,
+          "live": 1048576
+        },
+        {
+          "loadMs": 97.09999999776483,
+          "drawReadMs": 6.400000002235174,
+          "live": 1048576
+        }
+      ]
+    },
+    {
+      "limit": 1,
+      "forceRGBA": true,
+      "loaded": 5,
+      "released": 5,
+      "peak": 8388608,
+      "samples": [
+        {
+          "loadMs": 94.80000000074506,
+          "drawReadMs": 7.099999997764826,
+          "live": 4194304
+        },
+        {
+          "loadMs": 0,
+          "drawReadMs": 3.2000000029802322,
+          "live": 4194304
+        },
+        {
+          "loadMs": 153.90000000223517,
+          "drawReadMs": 7.699999999254942,
+          "live": 4194304
+        },
+        {
+          "loadMs": 0,
+          "drawReadMs": 3.2999999970197678,
+          "live": 4194304
+        },
+        {
+          "loadMs": 92.19999999925494,
+          "drawReadMs": 7.300000000745058,
+          "live": 4194304
+        },
+        {
+          "loadMs": 124.39999999850988,
+          "drawReadMs": 6,
+          "live": 4194304
+        },
+        {
+          "loadMs": 80.30000000074506,
+          "drawReadMs": 5.900000002235174,
+          "live": 4194304
+        }
+      ]
+    }
+  ],
+  "idle": {
+    "visibility": "visible",
+    "beforeImport": {
+      "p50": 16.699999999254942,
+      "p95": 16.899999998509884,
+      "p99": 54.100000001490116
+    },
+    "afterEmptyDraw": {
+      "p50": 16.699999999254942,
+      "p95": 16.800000000745058,
+      "p99": 17
+    }
+  },
+  "baselineLighting": [
+    {
+      "t": 0,
+      "hash": "60235ecd68286bad8c73bcea96341f81e47fb2e59782102ae1f4b50f44b6230c",
+      "submitMs": 4173.39999999851,
+      "draws": 371,
+      "triangles": 3683146
+    },
+    {
+      "t": 0.25,
+      "hash": "87d1f31d8a471893f77bfee36fa40c9a19d673c4f81dfd9568515bdba5ad2f8b",
+      "submitMs": 168.30000000074506,
+      "draws": 373,
+      "triangles": 3686090
+    },
+    {
+      "t": 0.5,
+      "hash": "40cd0e8817daf6672e482c34504c3e14e22e94798c61e0ac20ef366ea7c11a1d",
+      "submitMs": 10.299999997019768,
+      "draws": 373,
+      "triangles": 3686090
+    },
+    {
+      "t": 0.75,
+      "hash": "5c60a948ed5dc23fc4fdb5ad105199055379a903d2f28174b5ef6e5ff0b6247c",
+      "submitMs": 9.199999999254942,
+      "draws": 373,
+      "triangles": 3686090
+    },
+    {
+      "t": 1,
+      "hash": "5bb9c8bf9d8f6a4e785acbf75f9f7b01d687fa47209ae94127f881f641ec5805",
+      "submitMs": 7.699999999254942,
+      "draws": 373,
+      "triangles": 3686090
+    },
+    {
+      "t": 0,
+      "hash": "60235ecd68286bad8c73bcea96341f81e47fb2e59782102ae1f4b50f44b6230c",
+      "submitMs": 8.300000000745058,
+      "draws": 371,
+      "triangles": 3683146
+    }
+  ],
+  "variant": [
+    {
+      "width": 1920,
+      "height": 1080,
+      "file": "amara",
+      "cycle": 0,
+      "encoded": 18101052,
+      "fetchMs": 89.59999999776483,
+      "decodeMs": 13.900000002235174,
+      "loadMs": 211.69999999925494,
+      "resident": {
+        "geometryBytes": 3634024,
+        "textureBytesRGBA8": 160432128
+      },
+      "released": {
+        "geometryBytes": 0,
+        "textureBytesRGBA8": 0
+      },
+      "samples": [
+        {
+          "submitMs": 987.6000000014901,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 1.3999999985098839,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 1.300000000745058,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 1.300000000745058,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 1.199999999254942,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 1.199999999254942,
+          "triangles": 48788
+        }
+      ]
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "file": "amara",
+      "cycle": 1,
+      "encoded": 18101052,
+      "fetchMs": null,
+      "decodeMs": null,
+      "loadMs": 124.70000000298023,
+      "resident": {
+        "geometryBytes": 3634024,
+        "textureBytesRGBA8": 160432128
+      },
+      "released": {
+        "geometryBytes": 0,
+        "textureBytesRGBA8": 0
+      },
+      "samples": [
+        {
+          "submitMs": 210.5,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 1.300000000745058,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 1.199999999254942,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 1,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.8999999985098839,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.8999999985098839,
+          "triangles": 48788
+        }
+      ]
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "file": "encoded",
+      "cycle": 0,
+      "encoded": 16006344,
+      "fetchMs": 66.89999999850988,
+      "decodeMs": 33.600000001490116,
+      "loadMs": 115,
+      "resident": {
+        "geometryBytes": 3634024,
+        "textureBytesRGBA8": 160432128
+      },
+      "released": {
+        "geometryBytes": 0,
+        "textureBytesRGBA8": 0
+      },
+      "samples": [
+        {
+          "submitMs": 212,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.8999999985098839,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.8000000007450581,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.9000000022351742,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 1,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.8000000007450581,
+          "triangles": 48788
+        }
+      ]
+    },
+    {
+      "width": 1920,
+      "height": 1080,
+      "file": "encoded",
+      "cycle": 1,
+      "encoded": 16006344,
+      "fetchMs": null,
+      "decodeMs": null,
+      "loadMs": 128.89999999850988,
+      "resident": {
+        "geometryBytes": 3634024,
+        "textureBytesRGBA8": 160432128
+      },
+      "released": {
+        "geometryBytes": 0,
+        "textureBytesRGBA8": 0
+      },
+      "samples": [
+        {
+          "submitMs": 209.5,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 1.199999999254942,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.8000000007450581,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 1.300000000745058,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.8999999985098839,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.6000000014901161,
+          "triangles": 48788
+        }
+      ]
+    },
+    {
+      "width": 960,
+      "height": 540,
+      "file": "amara",
+      "cycle": 0,
+      "encoded": 18101052,
+      "fetchMs": 93.59999999776483,
+      "decodeMs": 4.600000001490116,
+      "loadMs": 133.69999999925494,
+      "resident": {
+        "geometryBytes": 3634024,
+        "textureBytesRGBA8": 160432128
+      },
+      "released": {
+        "geometryBytes": 0,
+        "textureBytesRGBA8": 0
+      },
+      "samples": [
+        {
+          "submitMs": 195.69999999925494,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.5999999977648258,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.6999999992549419,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.5999999977648258,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.6999999992549419,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.5999999977648258,
+          "triangles": 48788
+        }
+      ]
+    },
+    {
+      "width": 960,
+      "height": 540,
+      "file": "amara",
+      "cycle": 1,
+      "encoded": 18101052,
+      "fetchMs": null,
+      "decodeMs": null,
+      "loadMs": 122.19999999925494,
+      "resident": {
+        "geometryBytes": 3634024,
+        "textureBytesRGBA8": 160432128
+      },
+      "released": {
+        "geometryBytes": 0,
+        "textureBytesRGBA8": 0
+      },
+      "samples": [
+        {
+          "submitMs": 215.89999999850988,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.6999999992549419,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.3999999985098839,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.7000000029802322,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.5,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.6000000014901161,
+          "triangles": 48788
+        }
+      ]
+    },
+    {
+      "width": 960,
+      "height": 540,
+      "file": "encoded",
+      "cycle": 0,
+      "encoded": 16006344,
+      "fetchMs": 75.19999999925494,
+      "decodeMs": 34.5,
+      "loadMs": 144,
+      "resident": {
+        "geometryBytes": 3634024,
+        "textureBytesRGBA8": 160432128
+      },
+      "released": {
+        "geometryBytes": 0,
+        "textureBytesRGBA8": 0
+      },
+      "samples": [
+        {
+          "submitMs": 208,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.6000000014901161,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.5,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.3999999985098839,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.3999999985098839,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.4000000022351742,
+          "triangles": 48788
+        }
+      ]
+    },
+    {
+      "width": 960,
+      "height": 540,
+      "file": "encoded",
+      "cycle": 1,
+      "encoded": 16006344,
+      "fetchMs": null,
+      "decodeMs": null,
+      "loadMs": 117.89999999850988,
+      "resident": {
+        "geometryBytes": 3634024,
+        "textureBytesRGBA8": 160432128
+      },
+      "released": {
+        "geometryBytes": 0,
+        "textureBytesRGBA8": 0
+      },
+      "samples": [
+        {
+          "submitMs": 204.80000000074506,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.6000000014901161,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.6000000014901161,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.29999999701976776,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.30000000074505806,
+          "triangles": 48788
+        },
+        {
+          "submitMs": 0.30000000074505806,
+          "triangles": 48788
+        }
+      ]
+    }
+  ],
+  "variantArchive": "sha512-5+DK5K0eXNaJkCsoRTm2qD3FX5XFAZfq/+5RVohhoMbkVuQKXWep7bTD7tw0ncNGU/fSg6zC6PE/nramOdK9Eg=="
+}

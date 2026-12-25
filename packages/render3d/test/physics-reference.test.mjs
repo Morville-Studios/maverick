@@ -218,3 +218,26 @@ test('fast box stops against a thin wall',()=>{
   assert.ok(speed(end[0])<=.025)
   assert.ok(samples.every(series=>series.every(s=>s.position[0]<=-.25)))
 })
+
+test('oblique frictionless billiards preserve vector momentum, energy and normal restitution',()=>{
+  // Contact normal (0.6,0.8). Equal masses exchange normal components and retain tangent speeds.
+  const surface={friction:0,restitution:1}
+  const bodies=[{...ball([-.31,-.4,0],[1.2,0,0]),surface},
+    {...ball(zero),id:'other',surface}]
+  const sequence=()=>run({bodies,g:zero,ticks:30},state=>[state('ball').velocity,state('other').velocity])
+  const frames=sequence()
+  assert.deepEqual(sequence(),frames)
+  const result=last(frames)
+  for(const axis of [0,1,2])compare('momentum '+axis,axis===0?1.2:0,bounds.impulse,
+    result.map(([a,b])=>a[axis]+b[axis]))
+  compare('kinetic energy',.72,.001,result.map(([a,b])=>(Math.hypot(...a)**2+Math.hypot(...b)**2)/2))
+  compare('normal separation',.72,.025,result.map(([a,b])=>.6*(b[0]-a[0])+.8*(b[1]-a[1])))
+  compare('deflection',.576,.025,result.map(([,b])=>b[1]))
+})
+
+test('mixed stack retains all three levels over five seconds',()=>{
+  const bodies=[ground,...[box,box,sphere].map((geometry,i)=>({
+    ...ball([0,.25+.5*i,0]),id:String(i),geometry}))]
+  const result=last(run({bodies,ticks:600},state=>[0,1,2].map(i=>state(String(i)).position[1])))
+  for(let i=0;i<3;i++) compare('mixed level '+i,.25+.5*i,bounds.stack,result.map(level=>level[i]))
+})

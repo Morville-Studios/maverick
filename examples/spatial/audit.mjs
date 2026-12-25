@@ -15,9 +15,9 @@ export function check(name,paths,text,modules=[]) {
   const sources=[text,...modules,...paths].join('\n')
   assert.equal(xr.test(sources),vr,name+' XR inclusion')
   assert.ok(three.test(sources),name+' missing Three.js')
-  assert.deepEqual(paths.filter(f=>/\.(glb|gltf)$/i.test(f)).sort(),spatial?['amara.glb','rowan.glb']:[])
+  assert.deepEqual(paths.filter(f=>/\.(glb|gltf)$/i.test(f)).sort(),spatial?['amara.glb','celia.glb','rowan.glb']:[])
   for(const file of paths){
-    if(['index.html','LICENSE.txt','rowan.glb','amara.glb'].includes(file))continue
+    if(['index.html','LICENSE.txt','rowan.glb','amara.glb','celia.glb'].includes(file))continue
     if(name==='circus' && file==='test/stage-smoke.html')continue
     assert.ok(text.includes(path.basename(file)),name+' unreferenced file '+file)
     if(!vr)assert.doesNotMatch(file,/(^|[\W_])(vr|xr|town|headset|teleport)([\W_]|$)/i)

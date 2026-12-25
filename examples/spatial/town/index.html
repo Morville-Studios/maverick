@@ -36,5 +36,10 @@ button[aria-pressed=true]:enabled:hover{background:#ffd99d}
 <p>Full smooths edges. Sharp renders extra detail at a higher GPU cost. Use Compatibility for direct rendering or try Balanced and Light for performance.</p>
 <p>Stand in a clear area. Center the headset, tighten the straps gently and adjust lens spacing using the headset controls. IPD means the distance between your pupils. Align the lenses for a clear, comfortable view.</p>
 <p>Point either controller and press the trigger, or pinch with tracked hands when available. Aim at the gold ball and hold the grip to catch it. Swing and release to throw. Flick the stick to turn. Press A or X or select the Town Hall sign for weather, style, effects, walkers and quality. Press M on desktop. Face forward and use your headset’s recenter command to reset your view. Select Exit VR in Town Hall or use the headset menu to leave VR.</p>
+<p>Comparison runs keep you on the start pad with free head movement. Choose Normal play to restore interaction. Use the same weather and effect each time.</p>
+<label>VR comparison
+<select id="trial"><option value="">Normal play</option><option value="0">No walkers</option><option value="1">Celia only</option><option value="3">Original three</option><option value="9">Maximum nine</option></select></label>
+<label>Comparison shadows <select id="trialShadows"><option value="">Match quality</option><option value="on">On</option><option value="off">Off</option></select></label>
+<label>Headset and firmware <input id="firmware" placeholder="Enter from device settings"></label>
 <button id="report">Save frame timings</button></details></footer></main>
 <script type="module" src="./main.js"></script></body></html>

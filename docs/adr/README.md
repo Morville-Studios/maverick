@@ -26,3 +26,7 @@ Add accepted cross cutting decisions here as `NNNN-short-title.md`. Each record 
 - [0058 Runtime extensions](0058-runtime-017.md)
 
 - [0059 Expanded 0.17 runtime](0059-expanded-runtime.md)
+
+- [0060 Browser runtime](0060-browser-runtime.md)
+
+- [0061 · Crowd visibility experiment and single-pass revision](0061-actor-visibility.md)

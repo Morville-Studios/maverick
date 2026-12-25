@@ -72,7 +72,7 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
   let precompile=false,compiled=false
   const materials=captureMaterials(renderer)
   const optics=createOptics(renderer)
-  const cel=createCelPass()
+  const cel=createCelPass(viewport.authoredCel)
   const lens=new T.PerspectiveCamera()
   let reference,previous,attachment,active,cached,disposed=false, evaluations=0
   let checkPresentation
@@ -276,7 +276,7 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
   return bank
 }
 
-export function createCelPass(){
+export function createCelPass(authored=false){
   const toon=new Map()
   const gradient=new T.DataTexture(new Uint8Array([60,145,218,255]),4,1,T.RedFormat)
   gradient.needsUpdate=true
@@ -309,12 +309,17 @@ export function createCelPass(){
           }
           toon.set(source,{target,release})
         }
-        if(target.transparent!==source.transparent){
+        // Vertex paint and opacity carry authored color and coverage even
+        // without a texture (for example hair strands and clear lenses).
+        const painted=authored&&source.vertexColors
+        if(target.transparent!==source.transparent||target.vertexColors!==painted){
+          target.vertexColors=painted
           target.transparent=source.transparent
           target.needsUpdate=true
         }
         inheritReflection(source,target)
-        if(source.userData.liveAlpha)target.depthWrite=source.depthWrite
+        if(authored)target.opacity=source.opacity
+        if(authored||source.userData.liveAlpha)target.depthWrite=source.depthWrite
         target.color.copy(source.color)
         restore.push([obj,source]);obj.material=target
       })

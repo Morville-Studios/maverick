@@ -6,6 +6,8 @@ type Timer = {TIME_ELAPSED_EXT:number; GPU_DISJOINT_EXT:number}
 type Stage = 'animation'|'fit'|'physics'
 export interface FrameMeasurement3D extends Stats {
   sequence?:number
+  startMs?:number
+  cause?:string
   revision:number
   stale:boolean
   stages:Partial<Record<Stage,number>>
@@ -74,7 +76,7 @@ export class FrameProfiler3D {
     }
   }
 
-  measure(revision:number,draw:()=>Stats,expected=revision):Stats {
+  measure(revision:number,draw:()=>Stats,expected=revision,cause?:string):Stats {
     if(this.disposed||this.view.status!=='ready'||active.has(this.view))throw Error('Profiler unavailable')
     if(![revision,expected].every(Number.isSafeInteger))throw RangeError('Invalid pose revision')
     this.poll()
@@ -92,7 +94,7 @@ export class FrameProfiler3D {
       const stats=draw()
       const submitMs=performance.now()-start, programs=info.programs?.length??0
       if(!this.disposed&&stats.status==='ready'){
-        sample={...stats,sequence:++this.sequence,draws:info.render.calls,triangles:info.render.triangles,revision,stale:revision!==expected,stages:this.stages,submitMs,gpuMs:null,
+        sample={...stats,startMs:performance.now()-submitMs,...(cause?{cause}:{}),sequence:++this.sequence,draws:info.render.calls,triangles:info.render.triangles,revision,stale:revision!==expected,stages:this.stages,submitMs,gpuMs:null,
           passes:info.render.frame-frame,programs,newPrograms:Math.max(0,programs-before)}
         this.history.push(sample)
         if(this.history.length>this.capacity)this.history.shift()

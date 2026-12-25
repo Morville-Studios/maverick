@@ -1,29 +1,52 @@
 # Maverick product roadmap
 
+[Additional browser requirements G112–G116 and reopened defects](COMPETITOR-REVIEW-018.md) extend the original 104 browser requirements to 109. The seven excluded platform items stay separate.
+
 [Using Maverick](USAGE.md) · [AI integration guide](AI-GUIDE.md) · [All package imports](USAGE.md#choose-an-import)
 
 This is the current cross-product delivery plan for Maverick. It replaces the old version-based modernization backlog, retained as [historical context](ROADMAP-modernization-history.md). The historical document is not a work queue or evidence of current status. Detailed contracts and task records remain authoritative for their own acceptance criteria; this roadmap coordinates their order and dependencies.
 
 ## Current priorities
 
-0.18.0 is the next proposed milestone. The 0.16.0 separation and 0.17.0 local results remain the baseline.
+### 0.19.0 · Browser capabilities and XR quality
+
+Follow [SPEC-019](SPEC-019.md) and [MAV-151](engineering/tasks/MAV-151.md) in order. A covers shared graphics and compute, B physics and navigation, C lighting, D scheduled simulation, E streaming, F the existing G051 and original PICO 4, and G independent package and comparison evidence. Carry every prior acceptance check forward.
+
+0.18.0 passed 104/104 original browser requirements and all five additions locally. [G051 full-detail rendering](benchmarks/full-detail-018.md#local-shape-cache) met all four timing and image criteria. The seven exclusions and deferred matched competitor comparison remain separate. See the [candidate API guide](MAVERICK-018.md). The 0.16.0 separation and 0.17.0 local results remain the baseline.
 
 ### 0.18.0 — Production quality and competitive verification
 
-**Planning only.** [Permanent checklist](ENGINE-PARITY.md) · [Measurable acceptance criteria](SPEC-018.md) · [Work order and evidence](engineering/tasks/MAV-150.md)
+**Browser games only · [local baseline frozen](benchmarks/frozen-018.json).** All [111 audit findings](ENGINE-GAPS-018.md) are accounted for in the [permanent G checklist](ENGINE-PARITY.md#browser-game-acceptance-checklist). The owner excluded section 12, G097–G103. With G112–G116 this gives 109 browser targets, including [four approved choices and five exclusions](SPEC-018.md#nine-owner-decisions). [ADR-0060](adr/0060-browser-runtime.md) records approval.
 
-Keep P01–P12 passing. Carry every open item P13–P37 into this milestone. The owner must approve any change to an agreed goal. Implementation has not started.
+**In progress.** [Permanent checklist](ENGINE-PARITY.md) · [Measurable acceptance criteria](SPEC-018.md) · [Work order and evidence](engineering/tasks/MAV-150.md)
 
-| Order | Scope | Required result |
-|---|---|---|
-| 1 | P01–P12 | Reproduce and retain the 0.17.0 acceptance cases. |
-| 2 | [P13–P15](SPEC-018.md#measurement-and-release) | Matched Unity, Unreal and Godot comparisons, automatic regression detection and profiler accuracy. |
-| 3 | [P16–P25](SPEC-018.md#rendering-and-scale) | 200 full-detail actors, skinning, illumination, reflections, geometry, shaders, decals, crowd capture, particles and authored visuals. |
-| 4 | [P26–P33](SPEC-018.md#worlds-simulation-and-recovery) | Platforms, route recovery, large worlds, assets, draw recovery, multiplayer and physics stress. |
-| 5 | [P34–P36](SPEC-018.md#production-workflow) | Headless debugging, delivery, upgrades, public extensions and documentation. |
-| External | [P37](EXTERNAL-TESTING.md) | Physical, operator and Steam checks tracked separately. |
+Preserve P01–P12 for browser use, including P09 browser startup and offline play. Retain P14–P34 and P36. [P13 matched runs](engineering/REFERENCE-018.md) are parked by owner direction. P35 and P37 are excluded with platform support. Maintain the P07 tiered gameplay pass separately from P16, the approved 16.67 ms p95 full-detail stress target.
 
-The proposed full-detail goal is 16.67 ms p95 at 1080p. The verified tiered gameplay test remains a separate regression.
+**Review first** · [D1–D4](SPEC-018.md#nine-owner-decisions) cover selective shading, gameplay ray effects, GPU calculations and glTF extensions. D5–D9 need no further answer.
+
+### 0.18.0 work by section
+
+Every linked range is part of this roadmap. The [permanent checklist](ENGINE-PARITY.md#browser-game-acceptance-checklist) holds the individual tests and results. Section 12 is listed solely to prevent accidental reassignment.
+
+| Section | Permanent IDs | Browser game outcome | Lead |
+|---|---|---|---|
+| 1 | [G001–G008](ENGINE-PARITY.md#g001-2d-and-tile-games) | 2D physics, sprite rigs, lighting, grid layouts, terrain tiles and navigation | 2D runtime |
+| 2 | [G009–G018](ENGINE-PARITY.md#g009-3d-physics) | Shapes, queries, joint drives, vehicles, forces, destruction, water, platforms and endurance | Physics |
+| 3 | [G019–G036](ENGINE-PARITY.md#g019-rendering) | Light, reflections, occlusion, temporal reconstruction, texture paging, decals, deformation, compute and recovery | Rendering |
+| 4 | [G037–G044](ENGINE-PARITY.md#g037-worlds) | Geometry, streaming, terrain, vegetation, water, splines and modular grids | World runtime |
+| 5 | [G045–G051](ENGINE-PARITY.md#g045-animation-and-crowds) | Matching, warping, IK, graphs, GPU poses, batching and full-detail timing | Animation |
+| 6 | [G052–G057](ENGINE-PARITY.md#g052-particles) | Kernels, contacts, fields, children, trails and effect modules | Rendering |
+| 7 | [G058–G067](ENGINE-PARITY.md#g058-ai-and-gameplay) | Navigation, tactics, senses, interactions, tags, abilities, entity processing and workers | Gameplay |
+| 8 | [G068–G073](ENGINE-PARITY.md#g068-networking) | Browser transport, authority, permissions, relevance, recovery and endurance | Simulation |
+| 9 | [G074–G080](ENGINE-PARITY.md#g074-audio) | Mixing, acoustics, routing and permission-aware input for games | Audio |
+| 10 | [G081–G090](ENGINE-PARITY.md#g081-input-and-ui) | Controls, sensors, text, widgets, drag and drop and localization | Input and UI |
+| 11 | [G091–G096](ENGINE-PARITY.md#g091-game-assets) | glTF, textures, trusted handlers, catalogs, web builds and optional content | Asset pipeline |
+| 12 | [G097–G103](ENGINE-PARITY.md#g097-platform-support) | Excluded in full, including AR, hardware certification and platform lifecycle | Excluded |
+| 13 | [G104–G108](ENGINE-PARITY.md#g104-profiling-and-tooling) | Allocation, frame and worker diagnostics, extension lifetime and game iteration | Tooling |
+| 14 | [G109–G111](ENGINE-PARITY.md#g109-cameras-and-prefabs) | Group framing, camera priority and prefab inheritance | Scene runtime |
+| 15 | [G112–G116](ENGINE-PARITY.md#g112-additional-browser-requirements) | Shape sweeps, game speed, local multiplayer, input contexts and projection | Runtime |
+
+Use P14–P15 measurement controls. Use [MAV-150](engineering/tasks/MAV-150.md) for dependencies, regression and package review. No separate native, Steam, AR, XR or hardware program is scheduled.
 
 ### 0.16.0 — Engine and IDE separation
 

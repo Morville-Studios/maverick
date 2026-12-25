@@ -1,4 +1,5 @@
 import {Game,SaveManager,captureInputFrame} from '@morvillestudios/maverick'
+import {prepareGLB} from '@morvillestudios/maverick/render3d'
 import {Mission,type Stage} from './mission.js'
 import {configure,Showcase} from './controls.js'
 import {Crossing} from './area.js'
@@ -30,7 +31,33 @@ class DawnRelay extends Game {
     this.hud.append(this.title,this.hint)
     this.Shell!.surface.append(this.hud)
   }
-  onDisengaged(){this.crossing.dispose();this.hud.remove()}
+  private loading?:AbortController
+  private releaseAvatar?:()=>void
+  private loadAvatar(){
+    const view=this.Viewport.Three
+    if(!view||this.loading)return
+    this.loading=new AbortController()
+    const {signal}=this.loading
+    this.hud.dataset.avatar='loading'
+    void prepareGLB(view,'celia',new URL('celia.glb',document.baseURI),{signal,clips:['idle','walk','run']})
+      .then(({release})=>{
+        if(signal.aborted)return release()
+        this.releaseAvatar=release
+        this.hud.dataset.avatar='celia'
+      }).catch(error=>{
+        if(signal.aborted)return
+        this.hud.dataset.avatar='robot'
+        console.warn('Celia unavailable, keeping the robot',error)
+      })
+  }
+  onDisengaged(){
+    this.loading?.abort()
+    this.loading=undefined
+    this.releaseAvatar?.()
+    this.releaseAvatar=undefined
+    this.crossing.dispose()
+    this.hud.remove()
+  }
   private restore(){
     const area=this.crossing.area
     try{
@@ -76,7 +103,8 @@ class DawnRelay extends Game {
   onDraw(){
     const game=this.mission
     this.Viewport.clear()
-    this.Viewport.draw3D(this.view.frame(game,!!this.Shell?.settings.reducedMotion))
+    this.loadAvatar()
+    this.Viewport.draw3D(this.view.frame(game,!!this.Shell?.settings.reducedMotion,!!this.releaseAvatar))
     const stage=game.stage
     this.hud.dataset.missionStage=stage
     this.hud.dataset.events=game.events.join(',')

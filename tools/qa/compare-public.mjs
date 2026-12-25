@@ -5,10 +5,16 @@ import assert from 'node:assert/strict'
 function inventory(cwd){
   return JSON.parse(execFileSync(process.execPath,['--input-type=module','-e',`
     import {readFileSync} from 'node:fs'
+    import {resolve,sep} from 'node:path'
+    import {fileURLToPath} from 'node:url'
     const {name,version,exports}=JSON.parse(readFileSync('node_modules/@morvillestudios/maverick/package.json'))
     const api={}
     for(const entry of Object.keys(exports)){
-      const mod=await import(name+entry.slice(1))
+      const specifier=name+entry.slice(1)
+      const url=import.meta.resolve(specifier)
+      if(!fileURLToPath(url).startsWith(resolve('node_modules',name,'dist')+sep))
+        throw Error('Expected the installed consumer for '+specifier+' in '+process.cwd())
+      const mod=await import(url)
       for(const [key,value] of Object.entries(mod)){
         const path=entry+'#'+key
         api[path]=typeof value

@@ -49,6 +49,7 @@ export interface NativeSurface2D {
   readonly view?: Viewport3D;
   draw3D?(frame: Frame3D): void;
   readonly context: CanvasRenderingContext2D;
+  discard?():void;
   resize(width: number, height: number, ratio: number): void;
   lighting?(ambient: string, darkness: number, lights: {x:number; y:number; radius:number; intensity:number; color:string}[]): void;
   flush(config: Required<PostProcessConfig>): void;
@@ -64,6 +65,7 @@ function canvasTextureSurface(canvas: HTMLCanvasElement): NativeSurface2D {
   let width = 1, height = 1, world: Frame3D | undefined;
   return {
     view, context,
+    discard(){world=undefined;image.width=image.width;context.setTransform(image.width/width,0,0,image.height/height,0,0);},
     resize(w,h,ratio) {
       width=w; height=h;
       image.width=Math.round(w*ratio); image.height=Math.round(h*ratio);

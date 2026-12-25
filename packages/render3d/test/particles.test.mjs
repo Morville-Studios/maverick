@@ -107,7 +107,7 @@ test('GPU previews preserve CPU sampling, motion data, restarts and fallback',()
     const gpu=new ParticleEmitter3D(opts,undefined,'gpu').attach(v)
     const ids=new ParticleEmitter3D(opts,'pick','gpu')
     assert.equal(ids.simulation,'cpu')
-    assert.equal(gpu.simulation,['snow','magic','fireworks','sparks','explosion'].includes(preset)?'gpu':'cpu')
+    assert.equal(gpu.simulation,'gpu')
     for(const emitter of [cpu,gpu]){
       emitter.restart(2)
       emitter.update(2.27,[2,3,4])

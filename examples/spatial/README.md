@@ -1,6 +1,10 @@
 # Town Square and synchronized cameras
 
-Use Node 22.12 or later and the repository root. The examples share @morvillestudios/maverick and Three.js. Local Vite can use the root build linked by npm ci. The release audit requires an installed archive or registry version. The demos use the two existing models under docs/tutorial/office. No other checkout is needed.
+Use Node 22.12 or later and the repository root. The examples share @morvillestudios/maverick and Three.js. Local Vite can use the root build linked by npm ci. The release audit requires an installed archive or registry version. The demos use Rowan and Amara from docs/tutorial/office and Celia Leung from docs/tutorial/models.
+
+Avatarium’s **Celia Leung v21 cinematic** export has 246,154 triangles and weighs 29,014,940 bytes. Find her under the gold ! in Office, select the first walker in Town Square to see her wave, or change **Listener** between Celia and Amara in Camera Study at the same frame. Compare close-ups under Graphics → Shading. The three demos enable authoredCel on the viewport so painted colors and transparency survive cel shading. The hosted demos share one model URL. Each independent export contains its own copy.
+
+The GLB identifies the grab3d.com base mesh as CC0-1.0. SHA-256 is 1b5025406521112875666417610d4d9ee315b28a08c56a509e2f1340ad587522. Keep the independent Dawn Relay copy in sync when replacing this asset. The engine package contains no demo models. No other checkout is needed.
 
 Use the candidate archive before the unified release is available on npm. The build checks installed versions and integrity against the release manifest.
 

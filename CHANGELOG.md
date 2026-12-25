@@ -1,6 +1,13 @@
 # Changelog
 
-## 0.17.0 (unreleased)
+## 0.18.0 (candidate)
+
+- Add opt-in skinned batches, crowd pose interpolation, material deformation, lighting, particle and streaming controls.
+- Extend fixed-step physics, navigation, animation playback, input, UI, sound and browser multiplayer.
+- Add frame inspection, resource attribution, content checks and incremental builds.
+- See the [public examples](docs/MAVERICK-018.md) and [measured limits](docs/engineering/tasks/MAV-150.md).
+
+## 0.17.0
 
 - Add server-authoritative multiplayer, streaming mesh clusters, linked world cells, rotating sweeps and multi-impact physics.
 - Add optional indirect light, shader graphs, shared GPU animation rows, deterministic GPU particle previews and frame traces.

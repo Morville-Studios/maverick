@@ -1,4 +1,4 @@
-import {CompressedTexture,LinearFilter,LinearMipmapLinearFilter,RGBA_ASTC_4x4_Format,
+import {type Texture,CompressedTexture,LinearFilter,LinearMipmapLinearFilter,RGBA_ASTC_4x4_Format,
   RGBA_S3TC_DXT5_Format,RGBA_ETC2_EAC_Format,SRGBColorSpace} from 'three'
 import {surfaces,worlds} from './passes.js'
 import {textureHandles,type TextureHandle3D} from './material-program.js'
@@ -52,7 +52,13 @@ export async function loadKTX2Texture3D(view:Viewport3D,bytes:Uint8Array,options
   if(srgb)map.colorSpace=SRGBColorSpace
   map.minFilter=mipmaps?LinearMipmapLinearFilter:LinearFilter
   map.needsUpdate=true
-  const handle:TextureHandle3D={width,height,bytes:layout.bytes,dispose(){
+  return retainTexture(view,map,width,height,layout.bytes)
+}
+
+function retainTexture(view:Viewport3D,map:Texture,width:number,height:number,bytes:number){
+  const world=worlds.get(view)
+  if(!world){map.dispose();throw Error('Viewport disposed')}
+  const handle:TextureHandle3D={width,height,bytes,dispose(){
     if(!textureHandles.delete(handle))return
     world.leases.delete(handle)
     map.dispose()
@@ -60,4 +66,43 @@ export async function loadKTX2Texture3D(view:Viewport3D,bytes:Uint8Array,options
   world.leases.add(handle)
   textureHandles.set(handle,map)
   return handle
+}
+
+/** Optional Basis support. The host supplies a trusted directory containing Three's decoder pair. */
+export async function loadBasisTexture3D(view:Viewport3D,bytes:Uint8Array,options:{
+  availableBytes:number;decoderPath:string;signal?:AbortSignal;forceRGBA?:boolean
+}){
+  const {signal,availableBytes,decoderPath,forceRGBA}=options
+  signal?.throwIfAborted()
+  const renderer=surfaces.get(view),world=worlds.get(view)
+  if(!renderer||!world||!decoderPath?.endsWith('/'))throw Error('Expected live viewport and decoder directory')
+  // @ts-expect-error Three r180 ships the reader without type declarations.
+  const k=await import('three/addons/libs/ktx-parse.module.js')
+  const c:Container&{dataFormatDescriptor:{colorModel:number}[]}=k.read(bytes)
+  const {pixelWidth:width,pixelHeight:height}=c
+  const model=c.dataFormatDescriptor[0]?.colorModel
+  const encoding=model===163&&c.supercompressionScheme===1?'etc1s':
+    model===166&&[0,2].includes(c.supercompressionScheme)?'uastc':undefined
+  if(!encoding||c.vkFormat||c.layerCount||c.faceCount!==1||c.pixelDepth||!width||!height||
+    Math.max(width,height)>renderer.capabilities.maxTextureSize||!c.levels.length||
+    c.levels.length>1+Math.floor(Math.log2(Math.max(width,height))))throw Error('Invalid 2D Basis texture')
+  const budget=c.levels.reduce((n,_,i)=>n+4*Math.max(1,width>>i)*Math.max(1,height>>i),0)
+  if(!Number.isSafeInteger(availableBytes)||budget>availableBytes)throw RangeError('Basis decode budget exceeded')
+  const {KTX2Loader}=await import('three/addons/loaders/KTX2Loader.js')
+  signal?.throwIfAborted()
+  const loader=new KTX2Loader().setTranscoderPath(decoderPath).setWorkerLimit(1).detectSupport(renderer)
+  if(forceRGBA)for(const key of Object.keys(loader.workerConfig))
+    loader.workerConfig[key as keyof typeof loader.workerConfig]=false
+  try{
+    await loader.init()
+    signal?.throwIfAborted()
+    const map=await new Promise<CompressedTexture>((ok,fail)=>loader.parse(new Uint8Array(bytes).buffer,ok,fail))
+    try{
+      signal?.throwIfAborted()
+      if(worlds.get(view)!==world||map.image.width!==width||map.image.height!==height)throw Error('Invalid Basis result')
+      const actual=map.mipmaps.reduce((total,level)=>total+level.data.byteLength,0)
+      if(actual>availableBytes)throw Error('Texture exceeds budget')
+      return Object.assign(retainTexture(view,map,width,height,actual),{encoding,format:Number(map.format)})
+    }catch(error){map.dispose();throw error}
+  }finally{loader.dispose()}
 }

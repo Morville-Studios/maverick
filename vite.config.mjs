@@ -18,6 +18,8 @@ function localExamples() {
     ['/three.module.js', [path.join(repo, 'node_modules/three/build/three.module.js'), 'text/javascript; charset=utf-8']],
     ['/three.core.js', [path.join(repo, 'node_modules/three/build/three.core.js'), 'text/javascript; charset=utf-8']],
   ]);
+  for (const url of ['/celia.glb','/models/celia.glb'])
+    routes.set(url,[path.join(portal,'models/celia.glb'),'model/gltf-binary']);
   for (const id of ['rowan', 'amara']) routes.set(`/${id}.glb`, [path.join(repo, `docs/tutorial/office/${id}.glb`), 'model/gltf-binary']);
   return {
     name: 'maverick-local-examples',
@@ -40,7 +42,7 @@ function localExamples() {
         if (spatial && pathname === '/'+demo) { response.writeHead(302, {Location:'/'+demo+'/'}); response.end(); return; }
         if (spatial) {
           const file = pathname.slice(demo.length+2) || 'index.html';
-          if (!/^(index\.html|(?:amara|rowan)\.glb|assets\/[\w.-]+\.js|LICENSE\.txt)$/.test(file)) return next();
+          if (!/^(index\.html|(?:amara|celia|rowan)\.glb|assets\/[\w.-]+\.js|LICENSE\.txt)$/.test(file)) return next();
           try {
             const {bundle,output} = await import('./examples/spatial/build.mjs');
             if(!building.has(demo)) building.set(demo,bundle(demo,{development:true}).catch(error=>{building.delete(demo);throw error}));
@@ -66,7 +68,7 @@ function localExamples() {
         } catch (error) {
           if (error.code !== 'ENOENT') return next(error);
           response.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8' });
-          response.end('This local 3D asset is missing. Follow examples/office3d/README.md to build the renderer and generate character fixtures.');
+          response.end('This local 3D asset is missing. Follow examples/office3d/README.md to build the renderer and check bundled character assets.');
         }
       });
     },

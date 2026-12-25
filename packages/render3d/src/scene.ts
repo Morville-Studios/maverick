@@ -33,7 +33,7 @@ export interface AssetInfo {
   readonly morphs?: readonly string[]
   readonly textures: number
   /** Indexed by readPose/readGeometry. Names describe meshes after loading. */
-  readonly meshes?: readonly {name:string; skinned:boolean; vertices:number; morphs:readonly string[]}[]
+  readonly meshes?: readonly {name:string; skinned:boolean; vertices:number; triangles?:number; morphs:readonly string[]}[]
 }
 
 export interface Motion {
@@ -201,10 +201,21 @@ export interface ReflectionProbe3D {
   /** Optional subset of supplied material roles. */
   surfaces?: readonly Surface[]
   /** Loaded actor IDs and zero-based live group slots. Guests never sample this probe. */
-  contributors?: { actors?:readonly string[]; liveGroups?:readonly number[] }
+  /** Prefilter reflections by the receiving material roughness. */
+  blur?:boolean
+  /** Local probes bind only the named frame nodes. */
+  receivers?:readonly string[]
+  contributors?: {
+    actors?:readonly string[]
+    liveGroups?:readonly number[]
+    /** Selected rows per live group. */
+    instances?:readonly {group:number,indices:readonly number[]}[]
+    nodes?:readonly string[]
+  }
 }
 export interface Frame3D {
   reflectionProbe?: ReflectionProbe3D
+  reflectionProbes?:readonly ReflectionProbe3D[]
   /** Nonnegative safe integer. Change for each new pose/transform sample.
    * Missing, invalid or mismatched bounds leave animated meshes uncullable. */
   boundsRevision?: number
@@ -287,15 +298,36 @@ export function validateFrame(frame: Frame3D, textureLimit = Infinity): void {
   check(near > 0 && far > near && Number.isFinite(far), 'clip range')
   check(c.kind === 'perspective' ? c.fov > 0 && c.fov < Math.PI :
     c.kind === 'orthographic' && c.height > 0 && Number.isFinite(c.height), 'projection')
-  if (frame.reflectionProbe !== undefined) {
-    const probe=frame.reflectionProbe
+  const probes=frame.reflectionProbes??(frame.reflectionProbe===undefined?[]:[frame.reflectionProbe])
+  check(Array.isArray(probes)&&probes.length<=4&&!(frame.reflectionProbe&&frame.reflectionProbes),'reflection probe count')
+  const bound=new Set<string>()
+  for (const probe of probes) {
+    if(frame.reflectionProbes)check(Array.isArray(probe?.receivers)&&!!probe.receivers.length,'local probe receivers')
+    if(probe?.receivers){
+      check(Array.isArray(probe.receivers),'probe receivers')
+      for(const id of probe.receivers){
+        check(!bound.has(id)&&frame.nodes.some(n=>n.id===id&&n.shape!=='group'),'probe receiver')
+        bound.add(id)
+      }
+    }
+    check(probe?.blur===undefined||typeof probe.blur==='boolean','probe blur')
     check(!!probe && Array.isArray(probe.position),'reflection probe')
     vector(probe.position)
     check(probe.refresh===undefined||typeof probe.refresh==='boolean','reflection refresh')
     if(probe.contributors!==undefined){
       const guests=probe.contributors
       check(!!guests&&typeof guests==='object'&&!Array.isArray(guests),'probe contributors')
-      const {actors,liveGroups}=guests
+      const {actors,liveGroups,instances}=guests
+      if(guests.nodes)check(Array.isArray(guests.nodes)&&guests.nodes.every((id:string)=>typeof id==='string'&&!!id),'probe nodes')
+      if(instances!==undefined){
+        const groups=frame.liveGroups??(frame.live?[frame.live]:[])
+        check(Array.isArray(instances)&&new Set(instances.map(x=>x.group)).size===instances.length,'probe instance groups')
+        for(const {group,indices} of instances){
+          const count=groups[group]?.instances?.length
+          check(Number.isSafeInteger(group)&&count!==undefined&&!liveGroups?.includes(group)&&Array.isArray(indices)&&
+            new Set(indices).size===indices.length&&indices.every((i:number)=>Number.isSafeInteger(i)&&i>=0&&i<count),'probe instances')
+        }
+      }
       if(actors!==undefined)check(Array.isArray(actors)&&actors.every(id=>typeof id==='string'&&id.length>0)&&
         new Set(actors).size===actors.length,'probe actors')
       if(liveGroups!==undefined)check(Array.isArray(liveGroups)&&liveGroups.every(i=>Number.isSafeInteger(i)&&i>=0)&&

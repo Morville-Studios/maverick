@@ -24,6 +24,8 @@ export interface FrameDiagnostics {
 }
 
 export interface RuntimeLease {
+  tick?:number;
+  estimated?:boolean;
   id: number;
   kind: string;
   name: string;
@@ -47,6 +49,18 @@ export class RuntimeDiagnostics {
   private readonly live = new Map<number, RuntimeLease>();
   private untrackedCalls = 0;
   private nextId = 0;
+  private tick?:number;
+  private details?: (owner:string,start:number,end:number,tick:number)=>void;
+  /** Tag subsequent measurements and tickets with the current simulation tick. */
+  beginTick(tick:number){
+    if(!Number.isSafeInteger(tick)||tick<0)throw RangeError('Invalid tick');
+    this.tick=tick;
+  }
+  observeCosts(report:(owner:string,start:number,end:number,tick:number)=>void){
+    if(this.details)throw Error('Cost observer already attached');
+    this.details=report;
+    return ()=>{if(this.details===report)this.details=undefined;};
+  }
   private acquired = 0;
   private released = 0;
 
@@ -58,8 +72,10 @@ export class RuntimeDiagnostics {
     if (!Number.isSafeInteger(capacity) || capacity < 1) throw new RangeError('Invalid diagnostics capacity');
   }
 
-  private observe(kind: DiagnosticKind, name: string, start: number, failed: boolean) {
-    const duration = Math.max(0, this.now() - start);
+  private observe(kind: DiagnosticKind, name: string, start: number, failed: boolean,tick?:number) {
+    const end=this.now();
+    const duration = Math.max(0, end - start);
+    if(tick!==undefined)this.details?.(name,start,end,tick);
     const key = kind + '/' + name;
     let row = this.costs.get(key);
     if (!row) {
@@ -75,25 +91,25 @@ export class RuntimeDiagnostics {
 
   /** Measure synchronous work. Use FrameProfiler3D for GPU duration. */
   time<T>(kind: DiagnosticKind, name: string, operation: () => T): T {
-    const start = this.now();
+    const start = this.now(),tick=this.tick;
     let failed = true;
     try { const value = operation(); failed = false; return value; }
-    finally { this.observe(kind,name,start,failed); }
+    finally { this.observe(kind,name,start,failed,tick); }
   }
 
   /** Measure wall time through async completion, including waits. */
   async timeAsync<T>(kind: DiagnosticKind, name: string, operation: () => Promise<T>): Promise<T> {
-    const start = this.now();
+    const start = this.now(),tick=this.tick;
     let failed = true;
     try { const value = await operation(); failed = false; return value; }
-    finally { this.observe(kind,name,start,failed); }
+    finally { this.observe(kind,name,start,failed,tick); }
   }
 
   /** Release the returned ticket after the corresponding actual disposal succeeds. */
-  acquire(kind: string, name: string, bytes = 0): () => void {
+  acquire(kind: string, name: string, bytes = 0,estimated=false): () => void {
     if (!name || !kind || !Number.isSafeInteger(bytes) || bytes < 0) throw new RangeError('Invalid resource ticket');
     const id = ++this.nextId;
-    this.live.set(id,{id,kind,name,bytes});
+    this.live.set(id,{id,kind,name,bytes,...(this.tick===undefined?{}:{tick:this.tick}),...(estimated?{estimated}: {})});
     this.acquired += bytes;
     return () => { if (this.live.delete(id)) this.released += bytes; };
   }

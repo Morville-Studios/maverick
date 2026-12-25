@@ -1,3 +1,4 @@
+import {drawActors} from './actor-batches.js'
 import {drawGraphs} from './shader-binding.js'
 import { ScreenEffectsPass } from './effects.js'
 import { drawLabel } from './screen-text.js'
@@ -25,8 +26,8 @@ type WorldRenderer = WebGLRenderer & {
 // Optional world effects share the viewport lifecycle without owning a frame loop.
 export const worlds = new WeakMap<object,{scene:Scene,leases:Set<{dispose():void}>,reflection:import('./reflections.js').SceneReflection}>()
 export const surfaces = new WeakMap<object, WorldRenderer>()
-function drawWorld(renderer:WorldRenderer, scene:Scene, camera:Camera) {
-  const draw=(lens=camera,content=scene)=>drawGraphs(content,()=>renderer.render(content,lens))
+function drawWorld(renderer:WorldRenderer, scene:Scene, camera:Camera,compact=false) {
+  const draw=(lens=camera,content=scene)=>drawGraphs(content,()=>drawActors(content,lens,renderer,()=>renderer.render(content,lens),compact&&!renderer.present))
   if (renderer.present) renderer.present(scene,camera,draw)
   else draw()
 }
@@ -351,7 +352,7 @@ export class ScreenPasses {
     const renderer = this.renderer
     if (!reflection && !frame.overlays?.length && !frame.screens?.length) {
       this.dispose()
-      drawWorld(renderer,scene,camera)
+      drawWorld(renderer,scene,camera,!capture&&!frame.actors?.some(a=>a.attachedTo))
       return
     }
     const autoClear = renderer.autoClear

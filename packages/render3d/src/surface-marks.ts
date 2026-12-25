@@ -3,6 +3,7 @@ import {
   InstancedMesh, Mesh, MeshBasicMaterial, MeshStandardMaterial, Object3D, PlaneGeometry,
   SRGBColorSpace, Texture, Vector3
 } from 'three'
+import {projectedMeshes,type MarkReceiver3D,type ProjectedMark3D} from './projected-marks.js'
 import type {Vec3} from './scene.js'
 import {bounded,point,WorldEffect3D} from './particles.js'
 import {NavigationMesh3D,type NavigationMeshOptions3D} from './navigation-mesh.js'
@@ -45,11 +46,12 @@ export interface SurfaceMarkOptions3D {
 }
 
 /** Tangent decals for footprints, impact marks and trails. Keep each mark
- * smaller than the receiving patch. Marks do not wrap around corners.
+ * smaller than the receiving patch or use project() to wrap across surfaces.
  */
 export class SurfaceMarks3D extends WorldEffect3D {
   #batch:InstancedMesh<BufferGeometry,MeshBasicMaterial>
   #marks:SurfaceMark3D[]=[]
+  #projected:{start:number,end:number,meshes:ReturnType<typeof projectedMeshes>}[]=[]
   #capacity:number
   #next=0
   #pose=new Object3D()
@@ -72,8 +74,39 @@ export class SurfaceMarks3D extends WorldEffect3D {
     this.add(this.#batch)
   }
 
-  get activeCount(){return this.#batch.count}
-  clear(){this.live();this.#marks=[];this.#next=this.#batch.count=0}
+  get activeCount(){return this.#batch.count+this.#projected.filter(p=>p.meshes[0]?.visible).length}
+  clear(){this.live();this.#marks=[];this.#next=this.#batch.count=0;this.#purge(Infinity)}
+  #purge(seconds:number){
+    this.#projected=this.#projected.filter(p=>{
+      if(p.end>seconds)return true
+      for(const mesh of p.meshes){
+        mesh.removeFromParent()
+        mesh.geometry.dispose()
+        mesh.material.dispose()
+      }
+      return false
+    })
+  }
+  /** Release projected geometry that cannot be reached by later rewinds. */
+  discardBefore(seconds:number){this.live();this.#purge(bounded(seconds,0,2e9,'mark history'))}
+  project(mark:ProjectedMark3D,receivers:readonly MarkReceiver3D[]){
+    this.live()
+    const start=bounded(mark.start,0,1e9,'mark start')
+    const end=start+bounded(mark.lifetime,1e-6,1e9,'mark lifetime')
+    const meshes=projectedMeshes(mark,receivers,this.#batch.material.opacity)
+    if(!meshes.length)return false
+    if(this.#projected.length===this.#capacity){
+      const old=this.#projected[0]
+      for(const mesh of old.meshes){mesh.removeFromParent();mesh.geometry.dispose();mesh.material.dispose()}
+      this.#projected.shift()
+    }
+    for(const mesh of meshes){
+      mesh.material.map=this.#batch.material.map
+      this.add(mesh)
+    }
+    this.#projected.push({start,end,meshes})
+    return true
+  }
 
   /** At capacity the oldest insertion is replaced, including during replay. */
   stamp({position,normal,size,angle=0,color=0x543b28,start,lifetime}:SurfaceMark3D){
@@ -100,6 +133,8 @@ export class SurfaceMarks3D extends WorldEffect3D {
   update(seconds:number){
     this.live()
     bounded(seconds,0,1e9,'mark time')
+    for(const entry of this.#projected)for(const mesh of entry.meshes)
+      mesh.visible=seconds>=entry.start&&seconds<entry.end
     const batch=this.#batch,pose=this.#pose
     batch.count=0
     for(let i=0;i<this.#marks.length;i++){
@@ -119,6 +154,7 @@ export class SurfaceMarks3D extends WorldEffect3D {
     batch.computeBoundingSphere()
   }
   protected release(){
+    this.#purge(Infinity)
     this.#marks=[]
     this.#batch.count=0
     this.#batch.geometry.dispose()

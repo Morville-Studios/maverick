@@ -1,4 +1,5 @@
 import {MeshDepthMaterial,MeshDistanceMaterial,RGBADepthPacking,type Material,type Mesh,type Scene} from 'three'
+import {updateShape} from './visual-deformation.js'
 import {safeShader,type ShaderGraph3D} from './shader-graph.js'
 
 type Plan=NonNullable<ReturnType<typeof safeShader>>
@@ -65,8 +66,11 @@ const scenes=new WeakMap<Scene,Map<Mesh,ReturnType<typeof binding>>>()
 export function bindGraph(scene:Scene,mesh:Mesh,graph?:ShaderGraph3D){
   let list=scenes.get(scene)
   const active=list?.get(mesh)
-  if(!active&&!graph)return
-  const next=safeShader(graph)
+  let next=safeShader(graph)
+  const evaluate=next&&graph?.deformation==='geometry'
+  updateShape(mesh,evaluate?graph:undefined)
+  if(evaluate&&next)next=next.rgb?{...next,offset:'',key:next.key+'|geometry'}:undefined
+  if(!active&&!next)return
   if(active){
     if(next?.key===active.plan.key){
       for(const [name,v] of Object.entries(next.values))active.plan.values[name].value=v.value

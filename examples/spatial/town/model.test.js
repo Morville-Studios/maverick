@@ -44,6 +44,7 @@ test('headset setup and first tracked draw have independent diagnostics',()=>{
 
 test('three walkers, one timed wave and an independent destination',()=>{
   const s=createTown()
+  assert.equal(actor(s,0).asset,'celia')
   const positions=[0,1,2].map(i=>actor(s,i).position)
   assert.ok(select(s,0,'left'))
   const initial=actor(s,0).jointOffsets.forearm_r
@@ -108,4 +109,23 @@ test('a hand swing scores once, a wide throw misses and stopping before release 
       assert.equal(world.score,expected,JSON.stringify({hz,x,stop}))
     }
   }
+})
+
+test('session retains delayed GPU samples and distinguishes absent refresh and timers',()=>{
+  const session=townSession('1')
+  session.change('1',{scale:1})
+  session.sample('walk',0,72,{settings:{eyes:[{width:1920}]}})
+  const profile={draws:31,triangles:512,gpuMs:null}
+  session.sample('walk',2000/72,72,{cpuMs:4,profile})
+  session.sample('head',12,0,{cpuMs:3})
+  const read=()=>session.report().changes[0]
+  assert.equal(read().metrics.gpuMs.count,0)
+  profile.gpuMs=3
+  const {metrics,eyes}=read()
+  assert.equal(metrics.gpuMs.p95,3)
+  assert.equal(metrics.cpuMs.p95,4)
+  assert.equal(metrics.estimatedMissed,1)
+  assert.equal(metrics.estimatedMissRate,.5)
+  assert.equal(metrics.unknownRate,1)
+  assert.equal(eyes[0].width,1920)
 })

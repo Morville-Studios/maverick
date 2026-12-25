@@ -145,11 +145,12 @@ export class Constraint {
   private readonly spinB:Vec3
   private readonly mass:number
   private impulse=0
-  constructor(private a:Motion, private b:Motion|undefined, private n:Vec3,
+  get applied(){return this.impulse}
+  constructor(readonly a:Motion, readonly b:Motion|undefined, private n:Vec3,
     private ta:Vec3, private tb:Vec3, private target:number, private lo=-Infinity,
     private normal?:Constraint, private friction=0){
-    this.spinA=angularChange(a.body,ta)
-    this.spinB=b?angularChange(b.body,tb):zero
+    this.spinA=ta===zero?zero:angularChange(a.body,ta)
+    this.spinB=b&&tb!==zero?angularChange(b.body,tb):zero
     const denom=dot(n,n)*(a.im+(b?.im??0))+dot(ta,this.spinA)+dot(tb,this.spinB)
     this.mass=denom>1e-12?1/denom:0
   }

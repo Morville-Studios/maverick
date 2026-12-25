@@ -1,0 +1,64 @@
+{
+  "integrity": "sha512-qRIt8xqM3FX9bA1jbx/oNNSGMAlAoaUuchSEFMj5vsn1rihCyu18j4GNIIyovAyokWCH42V/giU90qDmV8YSaA==",
+  "rows": [
+    {
+      "materials": "isolated",
+      "group": "mixed",
+      "draws": 106,
+      "p50": 15.199999995529652,
+      "p95": 34.19999999552965,
+      "p99": 49.400000005960464,
+      "max": 65.10000000149012,
+      "missed": 287,
+      "cpu95": 8.699999995529652,
+      "gpuSamples": 899,
+      "gpu95": 32.08616
+    },
+    {
+      "materials": "isolated",
+      "group": "repeated",
+      "draws": 53,
+      "p50": 14.200000002980232,
+      "p95": 16.600000001490116,
+      "p99": 18.100000001490116,
+      "max": 19.600000001490116,
+      "missed": 39,
+      "cpu95": 6.100000001490116,
+      "gpuSamples": 900,
+      "gpu95": 14.55984
+    },
+    {
+      "materials": "shared",
+      "group": "mixed",
+      "draws": 106,
+      "p50": 14.200000002980232,
+      "p95": 16.200000002980232,
+      "p99": 17.399999998509884,
+      "max": 28.5,
+      "missed": 28,
+      "cpu95": 7.4000000059604645,
+      "gpuSamples": 898,
+      "gpu95": 14.37692
+    },
+    {
+      "materials": "shared",
+      "group": "repeated",
+      "draws": 53,
+      "p50": 14.600000001490116,
+      "p95": 15.899999998509884,
+      "p99": 17.100000001490116,
+      "max": 19.299999997019768,
+      "missed": 14,
+      "cpu95": 4.600000001490116,
+      "gpuSamples": 900,
+      "gpu95": 14.58864
+    }
+  ],
+  "failures": [
+    [
+      "isolated",
+      "mixed",
+      "time"
+    ]
+  ]
+}

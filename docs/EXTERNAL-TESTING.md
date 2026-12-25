@@ -1,8 +1,8 @@
 # Maverick external acceptance
 
-## 0.18.0 planned external acceptance
+## 0.18.0 scope exclusion
 
-[P37](SPEC-018.md#production-workflow) carries forward the device checks below. Record device, OS, browser, driver, package integrity, input, expected outcome, actual result and evidence for every case. Keep Steam partner actions separate until authorized. No 0.18.0 operator results have been recorded.
+The owner excluded section 12, G097–G103, including P35 and P37. No native, headset, device, Steam or operator qualification is required for the [browser-only plan](SPEC-018.md). Existing records below remain historical.
 
 ## 0.17.0 hardware and platform checks
 

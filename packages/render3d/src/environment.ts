@@ -14,6 +14,8 @@ export interface WaterOptions3D {
   wavelength?:number
   speed?:number
   /** Off by default. Each reflecting surface adds a camera draw. */
+  /** Share a world-space wave origin across adjoining surfaces. */
+  waveOrigin?:readonly [number,number]
   reflection?:false|128|256|512|1024
 }
 const waterShader={
@@ -50,10 +52,13 @@ export class WaterSurface3D extends WorldEffect3D {
   #center:Vec3
   #amplitude:number
   #frequency:number
+  #offset:readonly [number,number]
   #speed:number
   constructor(input:WaterOptions3D={}){
     super()
     this.#center=point(input.position??[0,0,0])
+    this.#offset=input.waveOrigin?[this.#center[0]-input.waveOrigin[0],this.#center[2]-input.waveOrigin[1]]:[0,0]
+    if(!this.#offset.every(Number.isFinite))throw RangeError("Invalid wave origin")
     this.#amplitude=bounded(input.amplitude??.07,0,100,'wave amplitude')
     this.#frequency=2*Math.PI/bounded(input.wavelength??1.8,.01,1000,'wavelength')
     this.#speed=bounded(input.speed??1,-100,100,'wave speed')
@@ -99,6 +104,7 @@ export class WaterSurface3D extends WorldEffect3D {
     this.#mesh.visible=!this.#mirror||!enabled
   }
   #wave(x:number,z:number,time:number){
+    x+=this.#offset[0];z+=this.#offset[1]
     const k=this.#frequency,t=time*this.#speed
     return this.#amplitude*(.67*Math.sin(k*(x+.36*z-t))+.33*Math.cos(k*(1.4*z-.3*x+t*.7)))
   }

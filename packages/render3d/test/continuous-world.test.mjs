@@ -12,16 +12,23 @@ const wall=x=>({id:'wall'+x,position:[x,0,0],geometry:{kind:'box',halfExtents:[.
 const room={gravity:zero,bodies:[mover,wall(1),wall(-1)]}
 const close=(actual,target,e=1e-5)=>assert.ok(Math.abs(actual-target)<=e,actual+' vs '+target)
 
-function playback(config){
+function playback(config,frames=[1]){
   const w=new PhysicsWorld3D(config)
-  return Array.from({length:120},(_,i)=>{
-    if(i===60)w.setKinematicVelocity('wall1',[-.03,0,0])
-    w.step()
-    return [w.state('m'),w.state('wall1'),w.lastSweep]
-  })
+  const trace=[]
+  // Render intervals expressed in fixed ticks. Observe the world between batches.
+  for(let frame=0;trace.length<120;frame++){
+    const steps=frames[frame%frames.length]
+    for(let k=0;k<steps&&trace.length<120;k++){
+      if(trace.length===60)w.setKinematicVelocity('wall1',[-.03,0,0])
+      w.step()
+      trace.push([w.state('m'),w.state('wall1'),w.lastSweep])
+    }
+    w.colliders()
+  }
+  return trace
 }
 
-if(!isMainThread&&workerData?.replay)parentPort.postMessage(playback(workerData.replay))
+if(!isMainThread&&workerData?.replay)parentPort.postMessage(playback(workerData.replay,[3,1,0,4]))
 else {
   for(const geometry of [sphere,cube,{kind:'capsule',height:.6,radius:.1,axis:[0,1,0]}]){
     test(geometry.kind+' resolves three elastic bounces in one tick',()=>{
@@ -135,6 +142,7 @@ else {
     const expected=playback(replay)
     assert.ok(expected.every(([, ,s])=>s.remaining===0))
     assert.deepEqual(playback(replay),expected)
+    for(const batches of [[2],[4],[0,3,2,1,4]])assert.deepEqual(playback(replay,batches),expected)
     const worker=new Worker(new URL(import.meta.url),{workerData:{replay}})
     const actual=await new Promise((resolve,reject)=>{
       worker.once('error',reject)

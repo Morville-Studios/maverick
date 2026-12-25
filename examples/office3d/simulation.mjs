@@ -6,7 +6,7 @@ export const DESKS = Object.freeze([
   { x: -2.6, z: -1.6 }, { x: 2.6, z: -1.6 },
   { x: -2.6, z: 1.6 }, { x: 2.6, z: 1.6 },
 ]);
-export const GUIDE = Object.freeze({id:'guide',name:'Eli',x:-1.25,y:0,z:1,heading:.5});
+export const GUIDE = Object.freeze({id:'guide',name:'Celia Leung',x:-1.25,y:0,z:1,heading:.5});
 const talkRange=1.5;
 const talkAngle=Math.PI/2;
 
@@ -77,7 +77,7 @@ export function officeRoster(random=Math.random) {
       outfit('rowan','Ben',.91,0x51833b,0x805336,0xe7d5aa,0xe0b75e,0xf4ebe4),
       outfit('rowan','Noah',.97,0x4b86cf,0xeac099,0x152952,0x1f162a,0x213353)]
   };
-  const styles={guide:outfit('rowan','Eli',1,0x138a80,0x283347,0x113f4d,0xada89d,0x35291e)};
+  const styles={guide:{name:GUIDE.name,scale:1,hair:0x283347,colors:{top:0x138a80}}};
   for(const [i,key] of ['amara','rowan','amara','rowan'].entries()){
     const pool=profiles[key];
     styles['colleague-'+(i+1)]=pool.splice(Math.floor(random()*pool.length),1)[0];

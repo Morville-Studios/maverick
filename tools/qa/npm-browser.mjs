@@ -1,3 +1,4 @@
+import {RuntimeDiagnostics,RuntimeTrace} from '@morvillestudios/maverick'
 import {checkClusters} from './cluster-probe.js'
 import {MeshClusters3D,WorldCells3D,TerrainSurface3D,generateTerrain3D} from '@morvillestudios/maverick/production'
 import {PhysicsWorld3D} from '@morvillestudios/maverick/runtime-physics'
@@ -226,6 +227,16 @@ async function probe() {
   await checkAnimatedBounds({createViewport,createCameraBank},testGLB)
   await checkRenderParity({createViewport,createCameraBank,ParticleEmitter3D,shutterSamples},testGLB)
   await checkMaterials({createViewport,loadKTX2Texture3D})
+  const ledger=new RuntimeDiagnostics()
+  const trace=new RuntimeTrace(ledger)
+  ledger.beginTick(1)
+  const release=ledger.acquire('texture','fixture',4096)
+  trace.record(1,10)
+  release()
+  trace.record(2,10)
+  const evidence=trace.report({device:navigator.userAgent,workload:'packed browser',minFrames:2,frameMs:16.67,maxRetainedBytes:0})
+  if(evidence.failures.length||evidence.frames[0].allocatedBytes!==4096||evidence.frames[1].releasedBytes!==4096)
+    throw Error('Packed trace regression')
   document.body.textContent='render-ok'
 }
 probe().catch(error=>{document.body.textContent=error.stack+' '+(error.reason?.stack ?? '')})

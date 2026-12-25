@@ -22,9 +22,10 @@ export function createHeadset(viewport,rig,beforeDraw){
   const slots=[new WebXRController(),new WebXRController()]
   const sources=new Map(), head={quaternion:new Quaternion(),height:1.55,x:0,z:0}
   let target,layer,views,events,pass,cel,optics
+  const eyes=[]
   let look='realistic',quality
   function paint(scene,render,w,h){
-    if(look==='cel')return (cel??=createCelPass()).draw(scene,eye,render)
+    if(look==='cel')return (cel??=createCelPass(viewport.authoredCel)).draw(scene,eye,render)
     if(look==='anime')return (optics??=createOptics(renderer)).apply(scene,eye,{look,lights:[]},w,h,()=>render(eye),render)
     return render(eye)
   }
@@ -113,6 +114,7 @@ export function createHeadset(viewport,rig,beforeDraw){
   const headset={
     getController:i=>slots[i].getTargetRaySpace(),
     getGrip:i=>slots[i].getGripSpace(),
+    get eyes(){return eyes.map(v=>({...v}))},
     get quality(){return quality&&{...quality}},
     setLook(value){
       if(!['realistic','cel','anime'].includes(value))throw RangeError('Invalid headset look')
@@ -169,9 +171,18 @@ export function createHeadset(viewport,rig,beforeDraw){
       if(!layer.framebuffer)throw Error('No headset framebuffer')
       renderer.setRenderTargetFramebuffer(target,layer.framebuffer)
       try{
+        let index=0
+        eyes.length=views.length
         for(const view of views){
           const v=layer.getViewport(view)
           if(!v?.width||!v.height)throw Error('No headset viewport')
+          const dims=eyes[index]??={}
+          index++
+          dims.eye=view.eye
+          dims.width=v.width
+          dims.height=v.height
+          dims.renderWidth=Math.max(1,Math.round(v.width*quality.scale))
+          dims.renderHeight=Math.max(1,Math.round(v.height*quality.scale))
           target.viewport.set(v.x,v.y,v.width,v.height)
           target.scissor.copy(target.viewport)
           eye.matrix.fromArray(view.transform.matrix)
@@ -194,6 +205,7 @@ export function createHeadset(viewport,rig,beforeDraw){
     stop(){
       events?.abort()
       pass?.dispose()
+      eyes.length=0
       pass=quality=undefined
       cel?.dispose();optics?.dispose()
       cel=optics=undefined

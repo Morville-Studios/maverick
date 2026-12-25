@@ -1,4 +1,4 @@
-import { PreviewQuality3D, Wearable3D, swapWardrobe3D } from '@morvillestudios/maverick/production';
+import { screenProjection3D, PreviewQuality3D, Wearable3D, swapWardrobe3D } from '@morvillestudios/maverick/production';
 import { createCameraBank } from '@morvillestudios/maverick/cinematic';
 import { Game, Scene, gamepadStick, LoadingSession, mountGameShell } from '/engine.js';
 import { prepareGLB, prepareFrame, createViewport } from '@morvillestudios/maverick/render3d';
@@ -112,20 +112,24 @@ function actor(person, asset, id) {
   const talking = world.conversation?.includes(person);
   const voice = state.speaker ?? world.conversation?.[world.chatEnds-world.time>1?0:1]?.id;
   const body = { id, asset, position: [person.x, person.y ?? 0, person.z], rotation: [0, conversationHeading(world,person), 0],
-    colors: style?.colors ?? {top:0xffb236}, scale:style?.scale ?? 1,
+    colors: asset==='celia'?undefined:style?.colors ?? {top:0xffb236}, scale:style?.scale ?? 1,
     ...(voice===id ? {morphs:{smile:.55,jawOpen:.1+.09*Math.sin((state.speaker?state.dialogue:world.time)*17)}} : {}),
     ...(id==='guide'||(talking && state.speaker)
       ? {motions:[{clip:'idle',seconds:world.time+state.dialogue,weight:1}]}
       : id==='player' ? world.playerMotion : person.motion) };
   return id==='player'&&source ? swapWardrobe3D(body,source,{...source,colors:{top:outfits[outfit].top}}) : body;
 }
-function frame() {
+function officeCamera() {
   const horizontal = Math.cos(camera.pitch) * camera.distance;
   const {x,y,z} = world.player;
   const target = [x, y + .98, z];
   const position = [x + Math.sin(camera.yaw) * horizontal,
     target[1] + Math.sin(camera.pitch) * camera.distance,
     z + Math.cos(camera.yaw) * horizontal];
+  return {kind:'perspective',position,target,fov:.72};
+}
+function frame() {
+  const lens=officeCamera(),{position}=lens;
   // Cut away the near wall and its decorations when orbiting behind it.
   const visibleRoom = room.filter(({id}) => {
     if (id === 'left-wall') return position[0] > -6.5;
@@ -134,11 +138,11 @@ function frame() {
       return position[2] > -4.3;
     return true;
   });
-  return { camera: { kind: 'perspective', position, target, fov: .72 },
+  return { camera:lens,
     background: 0x47395d, ambient: 1.28, sun: { position: [3.3, 8, 4], intensity: 2, shadows: quality.shadows },
     nodes: [...visibleRoom, ...(wearable?.nodes()??[]), { id: 'player-marker', shape: 'sphere', position: [world.player.x, world.player.y + 2.05, world.player.z], scale: [.18, .18, .18], color: 0xffd26a, castShadow: false }],
     actors: [actor(world.player, 'rowan', 'player'), ...world.people.map(person => actor(person, person.asset, person.id)),
-      actor(GUIDE,'rowan','guide')] };
+      actor(GUIDE,'celia','guide')] };
 }
 function resize() {
   const rect = worldCanvas.getBoundingClientRect();
@@ -227,16 +231,8 @@ function menu(settings) {
     text(377,364,206,25,settings?'Back  /  Esc':'Resume  /  Esc')]);
 }
 
-// Project Eli's marker and touch area using the orbit camera's right and up axes.
 function workerPoint(person,height) {
-  const dx=person.x-world.player.x, dz=person.z-world.player.z;
-  const dy=height-world.player.y-.98;
-  const along=dx*Math.sin(camera.yaw)+dz*Math.cos(camera.yaw);
-  const depth=camera.distance-along*Math.cos(camera.pitch)-dy*Math.sin(camera.pitch);
-  if(depth<=0) return null;
-  const scale=320/(depth*Math.tan(.72/2));
-  return {x:480+scale*(dx*Math.cos(camera.yaw)-dz*Math.sin(camera.yaw)),
-    y:320-scale*(dy*Math.cos(camera.pitch)-along*Math.sin(camera.pitch)),scale};
+  return screenProjection3D({camera:officeCamera(),width:960,height:640}).project([person.x,height,person.z]);
 }
 function guideItems() {
   if(flat) return [];
@@ -495,11 +491,11 @@ loading.subscribe(({phase}) => {
   if (phase === 'active' && !game) launch();
 });
 loading.run('boot',batch=>{
-  viewport ??= createViewport(worldCanvas, {studio:true});
+  viewport ??= createViewport(worldCanvas, {studio:true,authoredCel:true});
   status.textContent = 'Loading Avatarium characters...';
-  for (const id of flat ? [] : ['rowan','amara']) {
+  for (const id of flat ? [] : ['rowan','amara','celia']) {
     batch.task(id,async (signal,progress)=>{
-      const lease=await prepareGLB(viewport,id,`./${id}.glb`,{
+      const lease=await prepareGLB(viewport,id,id==='celia'&&document.documentElement.dataset.celia || `./${id}.glb`,{
       signal,progress,clips:id==='rowan'?['idle','walk','run','jump']:['idle','walk']
       });
       if(id==='rowan')source={binding:'office-player',info:lease.asset};

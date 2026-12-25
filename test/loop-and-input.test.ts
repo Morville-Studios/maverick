@@ -160,3 +160,26 @@ test('Game scales CSS mouse coordinates to logical viewport coordinates and trac
     (globalThis as any).HTMLCanvasElement = prevCanvas;
   }
 });
+
+test('G113 simulation scale preserves fixed dt, display time and paused inspection',()=>{
+  for(const rate of [0,.5,1,2]){
+    const game=new StepGame({name:'clock',viewport:{fps:60},timeScale:rate});
+    let display=0;
+    game.onDraw=dt=>{display+=dt;};
+    game.start();
+    try{
+      for(let i=0;i<120;i++)game.step(1/60);
+      assert.equal(game.updates.length,120*rate);
+      assert.ok(game.updates.every(dt=>dt===1/60));
+      assert.ok(Math.abs(display-2)<1e-8);
+      game.pause();
+      assert.equal(game.step(.1),0);
+      assert.equal(game.stepOnce(1/60),1);
+      assert.ok(game.IsPaused);
+      game.pause();
+      game.timeScale=20;
+      assert.equal(game.step(1),5);
+      for(const value of [NaN,-1,Infinity])assert.throws(()=>{game.timeScale=value;},RangeError);
+    }finally{game.terminate();}
+  }
+});

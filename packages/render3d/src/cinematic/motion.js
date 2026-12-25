@@ -1,8 +1,10 @@
+import {crowdPositions,requireCrowdData} from './crowd.js'
 import * as T from 'three'
 
 // Explicit prior sample, never implicit frame history. Positions include morphs and bones.
 function positions(mesh){
-  if(mesh.geometry.isInstancedBufferGeometry)throw Error('Live crowd capture supports beauty and alpha only')
+  requireCrowdData(mesh,'liveInstances')
+  if(mesh.userData.liveInstances)return crowdPositions(mesh)
   const source=mesh.userData.particleReference?.()??mesh
   const count=mesh.geometry.attributes.position.count
   const instances=mesh.isInstancedMesh?mesh.count:1
@@ -50,7 +52,7 @@ export function vectors(renderer,scene,lens,previous,draw){
     scene.updateMatrixWorld(true)
     scene.traverseVisible(obj=>{
       if(!obj.isMesh)return
-      if(obj.geometry.isInstancedBufferGeometry)throw Error('Live crowd capture supports beauty and alpha only')
+      requireCrowdData(obj,'liveInstances')
       const old=previous.meshes.get(obj.uuid)
       if(!old||old.geometry!==obj.geometry.uuid)return
       const points=positions(obj)
@@ -69,10 +71,11 @@ export function vectors(renderer,scene,lens,previous,draw){
       geometry.setAttribute('previousPosition',new T.BufferAttribute(prior,3))
       if(obj.geometry.index){
         const index=obj.geometry.index
-        if(obj.isInstancedMesh){
-          const ids=new Uint32Array(index.count*obj.count)
+        if(obj.isInstancedMesh||obj.userData.liveInstances){
+          const instances=obj.userData.liveInstances?.length??obj.count
+          const ids=new Uint32Array(index.count*instances)
           const count=obj.geometry.attributes.position.count
-          for(let j=0;j<obj.count;j++)for(let i=0;i<index.count;i++)
+          for(let j=0;j<instances;j++)for(let i=0;i<index.count;i++)
             ids[j*index.count+i]=j*count+index.getX(i)
           geometry.setIndex(new T.BufferAttribute(ids,1))
         }else geometry.setIndex(index.clone())

@@ -40,7 +40,8 @@ export interface PhysicsWorldOptions3D {
   maxImpacts?:number
 }
 
-function body(spec:RigidBody3D):Body {
+/** @internal */
+export function worldBody(spec:RigidBody3D):Body {
   const {id,mass=0,geometry,group=1,accepts=-1,surface={},velocity=zero,angular=zero}=spec
   const {friction=.5,restitution=0}=surface
   validateColliderGeometry(geometry)
@@ -79,13 +80,13 @@ function distanceRow(link:DistanceLink,a:Motion,b:Motion,h:number){
 
 /** Shares contact, inertia and joint solving with CharacterPhysics3D. One step is one fixed tick. */
 export class PhysicsWorld3D {
-  private readonly bodies=new Map<string,Body & {queryRole?:string}>()
+  protected readonly bodies=new Map<string,Body & {queryRole?:string}>()
   private readonly surfaces=new Map<string,Surface3D>()
   private readonly continuous=new Set<string>()
   private readonly hinges:Joint[]=[]
   private readonly links:DistanceLink[]=[]
   private readonly config=new Articulation({descriptor:{shapes:[],constraints:[]}}, {})
-  private readonly gravity:Vec3
+  protected readonly gravity:Vec3
   private floor:number
   private moving=false
   private readonly limit:number
@@ -107,7 +108,7 @@ export class PhysicsWorld3D {
     this.iterations=iterations
     for(const spec of bodies){
       if(this.bodies.has(spec.id))throw RangeError('Duplicate body '+spec.id)
-      this.bodies.set(spec.id,{...body(spec),queryRole:spec.role})
+      this.bodies.set(spec.id,{...worldBody(spec),queryRole:spec.role})
       this.surfaces.set(spec.id,{...spec.surface})
       if(spec.kinematic)this.moving=true
       if(spec.continuous)this.continuous.add(spec.id)
@@ -170,10 +171,13 @@ export class PhysicsWorld3D {
     const hit=firstImpact(all.find(m=>m.body===body)!,all,this.floor,seconds)
     if(hit)return {seconds:hit.seconds,point:vector(hit.point),normal:vector(hit.normal),obstacle:hit.obstacle}
   }
+  /** @internal */
+  protected constrain(_motions:ReadonlyMap<string,Motion>,_rows:Constraint[],_dt:number){}
   step(){
     const h=this.secondsPerTick
     for(const b of this.bodies.values())if(b.dynamic)b.velocity=add(b.velocity,mul(this.gravity,h))
     const contacts=stepFall(this.bodies,this.hinges,this.config,[],this.floor,h,this.iterations,(motions,rows)=>{
+      this.constrain(motions,rows,h)
       for(const link of this.links)rows.push(distanceRow(link,motions.get(link.a)!,motions.get(link.b)!,h))
     },this.moving||this.continuous.size?{ids:this.continuous,advance:all=>{
       this.last=advanceContinuous(all,this.continuous,this.floor,h,this.iterations,this.limit)

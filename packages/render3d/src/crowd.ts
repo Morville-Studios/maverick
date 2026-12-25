@@ -192,7 +192,8 @@ export class CrowdDirector3D {
         const seconds=tier==='reduced' && !action ? Math.floor(motion.seconds*reducedFps)/reducedFps : motion.seconds
         const key=JSON.stringify([skin,tier,variant,action,motion.clip,seconds,motion.loop!==false])
         const baked=!variant && !action && rig.bakedMotion?.clip===motion.clip
-          ? rig.bakedMotion.poses.at(seconds,motion.loop!==false) : undefined
+          ? rig.bakedMotion.poses.at(seconds,motion.loop!==false)
+          : undefined
         let palette=baked ?? poses.get(key) ?? this.cache.get(key)
         if (palette) shared++
         else if (samples<poseBudget) {

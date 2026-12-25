@@ -1,4 +1,5 @@
 import './ownership.test.mjs'
+import './comparison.test.mjs'
 import {requiredAPIs} from './check-npm-consumer.mjs'
 import {assertEngineOnly, inspectGraph} from './npm-boundary.mjs'
 import {advance,releaseDistance,stamp} from './npm-version.mjs'

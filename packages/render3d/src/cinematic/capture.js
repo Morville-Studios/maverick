@@ -1,3 +1,4 @@
+import {crowdPass,requireCrowdData} from './crowd.js'
 import * as T from 'three'
 
 export const passes=['beauty','alpha','depth','normal','id','shadow','motion']
@@ -56,6 +57,7 @@ export function captureMaterials(renderer){
       if(!passes.includes(pass)||pass==='beauty')throw Error('Invalid data pass')
       const bg=scene.background,alpha=renderer.getClearAlpha(),color=renderer.getClearColor(new T.Color())
       const restored=[]
+      const temporary=[]
       const matrices=new Map()
       const emitters=new Set()
       try{
@@ -63,8 +65,15 @@ export function captureMaterials(renderer){
         renderer.setClearColor(pass==='depth'?0xffffff:0,pass==='alpha'||pass==='shadow'?0:1)
         if(pass!=='alpha')scene.traverseVisible(o=>{
           if(!o.isMesh)return
+          requireCrowdData(o,'bindDataPass')
           // Live crowds decode transforms in their own vertex shader.
-          if(o.geometry.isInstancedBufferGeometry)throw Error('Live crowd capture supports beauty and alpha only')
+          if(o.geometry.isInstancedBufferGeometry&&o.userData.bindDataPass){
+            restored.push([o,o.material])
+            const base=pass==='shadow'?shadow:pass==='normal'?normal:pass==='depth'?depth:particleMaterial
+            o.material=crowdPass(o,pass,base,label)
+            temporary.push(o.material)
+            return
+          }
           if(o.userData.particleReference){
             matrices.set(o,o.instanceMatrix)
             o.instanceMatrix=o.userData.particleReference().instanceMatrix
@@ -87,6 +96,7 @@ export function captureMaterials(renderer){
         })
         draw(lens)
       }finally{
+        for(const material of temporary)material.dispose()
         for(const [mesh,matrix] of matrices)mesh.instanceMatrix=matrix
         for(const [o,m,tint,colors] of restored){
           o.material=m

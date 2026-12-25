@@ -27,6 +27,7 @@ export interface SpatialSound3D {
   readonly active: boolean;
   move(position: SoundPoint3D): void;
   setEnvironment(zone: AcousticZone): void;
+  setDoppler?(source:number,listener:number,teleport?:boolean):void;
   stop(): void;
 }
 
@@ -103,6 +104,9 @@ export function spatialVoice(ctx: AudioContext, buffer: AudioBuffer, destination
       if (pan.positionX) write(pan.positionX, pan.positionY, pan.positionZ, point);
       else pan.setPosition(...point);
     },
+    setDoppler(sourceVelocity,listenerVelocity,teleport){
+      if(active)source.playbackRate.value=rate*dopplerRate(sourceVelocity,listenerVelocity,teleport);
+    },
     setEnvironment(zone) {
       if (!active) return;
       checkZone(zone);
@@ -133,4 +137,27 @@ export function spatialVoice(ctx: AudioContext, buffer: AudioBuffer, destination
     throw error;
   }
   return voice;
+}
+
+/** Positive radial velocity points from listener to source. Discontinuities reset pitch. */
+export function dopplerRate(source:number,listener:number,teleport=false,speed=343){
+  if(teleport)return 1;
+  if(![source,listener,speed].every(Number.isFinite)||speed<=0)throw RangeError('Invalid velocity');
+  return Math.max(.125,Math.min(8,(speed+Math.max(-.99*speed,listener))/(speed+Math.max(-.99*speed,source))));
+}
+
+export interface AcousticRoom extends AcousticZone {
+  min:SoundPoint3D; max:SoundPoint3D; reverbBus:string;
+}
+/** Supply obstruction hits from the game's physics query. First authored room wins overlaps. */
+export function acousticPath(position:SoundPoint3D,rooms:readonly AcousticRoom[],hits:readonly AcousticZone[]){
+  checkPoint(position);
+  const room=rooms.find(r=>position.every((v,i)=>v>=r.min[i]&&v<r.max[i]));
+  let gain=1,lowpassHz=20000;
+  for(const zone of room?[room,...hits]:hits){
+    checkZone(zone);
+    gain*=zone.gain??1;
+    lowpassHz=Math.min(lowpassHz,zone.lowpassHz??20000);
+  }
+  return {gain,lowpassHz,reverbBus:room?.reverbBus};
 }

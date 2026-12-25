@@ -1,3 +1,4 @@
+import {createMixerGraph, type MixerRoute} from './MixerGraph';
 import { setListener, spatialVoice, type Listener3D, type SoundPoint3D, type SpatialSound3D, type SpatialSoundOptions3D } from './SpatialAudio';
 import { appendCacheBust } from './CacheBust';
 import { GameLog } from './GameLog';
@@ -612,7 +613,35 @@ export class SoundMixer {
   }
 
   /** Stops all audio and closes the underlying Web Audio `AudioContext`, if open. */
+  private removeGraph?:()=>void;
+  /** Process named buses between their user volume and master. */
+  routeEffects(routes:readonly MixerRoute[]){
+    const ctx=this.audioCtx,master=this.buses.master.gainNode;
+    if(!ctx||!master||this.removeGraph)throw Error('Mixer unavailable or graph already connected');
+    if(routes.some(r=>r.id==='master'||r.id in Object.prototype))throw Error('Reserved mixer bus');
+    const graph=createMixerGraph(ctx,routes,master);
+    const sources:GainNode[]=[];
+    const dispose=()=>{
+      if(this.removeGraph!==dispose)return;
+      this.removeGraph=undefined;
+      sources.forEach(source=>{source.disconnect();source.connect(master);});
+      graph.dispose();
+    };
+    this.removeGraph=dispose;
+    try{
+      for(const {id} of routes){
+        if(!this.buses[id])this.initBus(id,1);
+        const source=this.buses[id].gainNode!;
+        sources.push(source);
+        source.disconnect();
+        source.connect(graph.input(id));
+      }
+      return {...graph,dispose};
+    }catch(error){dispose();throw error;}
+  }
+
   dispose() {
+    this.removeGraph?.();
     this.stopAll();
     if (this.audioCtx && typeof this.audioCtx.close === 'function' && this.audioCtx.state !== 'closed') {
       void this.audioCtx.close().catch(() => {});

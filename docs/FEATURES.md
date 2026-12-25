@@ -1,6 +1,16 @@
 # Feature inventory
 
-[Permanent comparison checklist](ENGINE-PARITY.md) · [Proposed 0.18.0 tests](SPEC-018.md). Proposed targets are separate from this inventory of existing behavior.
+[Permanent comparison checklist](ENGINE-PARITY.md) · [0.18.0 acceptance tests](SPEC-018.md) · [Measured results and limits](engineering/tasks/MAV-150.md)
+
+## 0.19.0 in progress
+
+[Typed examples](MAVERICK-019.md) cover optional stacked navigation levels, per-eye render dimensions and mesh triangle counts. [Evidence](benchmarks/evidence-019.md) separates local results, pending work and physical tests.
+
+## 0.18.0 browser candidate
+
+The [gameplay controls](MAVERICK-018.md#gameplay-and-camera-controls) cover 2D sweeps, game speed, [local controller assignment and layered controls](LOCAL-INPUT.md), screen markers and picking rays. See the [competitor review](COMPETITOR-REVIEW-018.md) for scope and test cases.
+
+See the [runtime guide](MAVERICK-018.md) for physics, gameplay queries, camera playback, animation, rendering, transport, input, audio, content loading, UI and diagnostics. Check [individual acceptance results](ENGINE-PARITY.md) separately before choosing performance settings.
 
 ## 0.17.0 runtime
 
@@ -66,13 +76,13 @@ Town Hall uses the [game shell](GAME-DISPLAY.md) method `cycleShading()` to keep
 
 The [physics contract v1](../packages/physics-contract/README.md) ships through `@morvillestudios/maverick/physics` in 0.10.0 and validates optional sprite and rig descriptors, channel ownership, masks and named profiles without starting a simulation. P2 and P3 cover the runtime adapters. [MAV-133](engineering/tasks/MAV-133.md) also covers loading screen controls, elevated map helpers, GLB errors and headset input.
 
-[MAV-111](engineering/tasks/MAV-111.md) adds opt-in SceneManager layers, per-scene timers and tweens, nested suspension, ordered input dispatch and capture filtering. [Office](../examples/office3d/README.md) uses one external WebGL2 surface for its world, interactive monitor and menu layers. Face a nearby coworker with a clear line of sight to talk. Characters turn toward their conversation partners, including when two coworkers stop to chat. Eli under the gold ! offers the monitor game. See [character sight and facing](../packages/render3d/README.md#character-sight-and-facing). The renderer accepts ordered logical-pixel quads, atlas crops, clips and text via `render2D` and `Frame3D.overlays`. The wizard and CLI use [native Three.js batches and effects](../packages/render3d/README.md#native-2d) by default. Submit a 3D world using game.Viewport.draw3D(frame) and access the mounted shared view through game.Viewport.Three. Hosts can submit a detached compatibility canvas with `present2D`. Existing Canvas and WebGL2 settings select compatibility adapters on the same Three.js renderer. [Measurements and limits](benchmarks/mav111/README.md) apply to the tested workloads.
+[MAV-111](engineering/tasks/MAV-111.md) adds opt-in SceneManager layers, per-scene timers and tweens, nested suspension, ordered input dispatch and capture filtering. [Office](../examples/office3d/README.md) uses one external WebGL2 surface for its world, interactive monitor and menu layers. Face a nearby coworker with a clear line of sight to talk. Characters turn toward their conversation partners, including when two coworkers stop to chat. Celia Leung under the gold ! offers the monitor game. The [v21 demo guide](MAVERICK-018.md#try-a-detailed-animated-model) covers Town Square, Camera Study and Dawn Relay as well. See [character sight and facing](../packages/render3d/README.md#character-sight-and-facing). The renderer accepts ordered logical-pixel quads, atlas crops, clips and text via `render2D` and `Frame3D.overlays`. The wizard and CLI use [native Three.js batches and effects](../packages/render3d/README.md#native-2d) by default. Submit a 3D world using game.Viewport.draw3D(frame) and access the mounted shared view through game.Viewport.Three. Hosts can submit a detached compatibility canvas with `present2D`. Existing Canvas and WebGL2 settings select compatibility adapters on the same Three.js renderer. [Measurements and limits](benchmarks/mav111/README.md) apply to the tested workloads.
 
 The /render3d entry also provides an upright swept-box `CharacterController3D` with gravity, ground contact, jumping and wall sliding, and `CharacterAnimator3D` with interruptible weighted idle/walk/run/jump transitions. Maverick Office uses both against room, furniture and character boxes. This controller does not provide slopes, step climbing, initial-overlap recovery, pushing, rotating colliders or general rigid-body simulation; its obstacles are supplied by the host each update.
 
 `NavigationGrid3D` and `NavigationAgent3D` provide clearance-aware flat-ground grid paths and fixed-step goal following with temporary-obstacle replanning. The office colleagues use them to navigate around furnishings, the player and each other. This is not a navmesh, slope or moving-platform solution.
 
-The core APIs are reexported by src/index.ts. The [package guide](engineering/npm-release.md) lists each public entry for the 0.17.0 candidate. Earlier task records describe the versions originally tested.
+The core APIs are reexported by src/index.ts. The [package guide](engineering/npm-release.md) lists each public entry for the 0.18.0 candidate. Earlier task records describe the versions originally tested.
 
 | Area | Status | Current behavior and limits |
 | --- | --- | --- |

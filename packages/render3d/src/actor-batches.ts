@@ -1,0 +1,148 @@
+import {Matrix4,MeshStandardMaterial,SkinnedMesh,type Group,type Camera,type Object3D,type Scene} from 'three'
+import type {Actor3D} from './scene.js'
+import {submitTransparent} from './actor-transparent.js'
+import {CastBatch,compatible,type Part,type Entry} from './actor-cast-batch.js'
+
+const cache=new WeakMap<Scene,ActorBatches>()
+const identity=new Matrix4()
+
+/** Opt-in, plain repeated GLBs only. Keep original meshes for inspection and
+ * passes that replace materials, including exact ID, depth and motion capture. */
+export class ActorBatches {
+  #active=new Map<string,CastBatch>()
+  #entries=new Map<string,Entry[]>()
+  #parts=new WeakMap<Object3D,Part[]>()
+  constructor(private scene:Scene){cache.set(scene,this)}
+  sync(list:readonly Actor3D[]){
+    this.#entries.clear()
+    const byId=new Map(list.map(a=>[a.id,a]))
+    for(const root of this.scene.children){
+      const spec=byId.get(root.userData.actorId)
+      if(!spec||spec.attachedTo||spec.animatedBounds||spec.showSkeleton||spec.localPose||spec.shader||spec.morphs||
+        spec.morphOffsets||spec.motions||spec.blend||spec.jointOffsets||spec.clipLayers||spec.clipOrder)continue
+      let parts=this.#parts.get(root)
+      if(!parts){
+        const found:Part[]=[]
+        let valid=true
+        root.traverse(o=>{
+          if(o instanceof SkinnedMesh){
+            // WebGL2 guarantees sixteen vertex inputs. Reserve ten for the
+            // per-instance tint and transforms, falling back for wider layouts.
+            if(Object.keys(o.geometry.attributes).length>6)valid=false
+            found.push(o)
+          }
+          else if('isMesh' in o)valid=false
+        })
+        this.#parts.set(root,parts=valid?found:[])
+      }
+      if(!parts.length)continue
+      const entries=this.#entries.get(spec.asset)??[]
+      entries.push({root,spec,parts})
+      this.#entries.set(spec.asset,entries)
+    }
+    for(const [key,batch] of this.#active){
+      const entries=this.#entries.get(key)
+      if(!entries||entries.length!==batch.count||entries.some((e,i)=>e.parts!==batch.originals[i])){
+        batch.dispose()
+        this.#active.delete(key)
+      }
+    }
+  }
+  private compactDraw(camera:Camera,draw:()=>void,renderer?:import('three').WebGLRenderer){
+    if(!this.#entries.size||this.scene.overrideMaterial||!this.scene.matrixWorld.equals(identity))return false
+    const omitted=new Set<Object3D>()
+    for(const [id,entries] of this.#entries){
+      const batch=this.#active.get(id)
+      if(!batch?.ready)return false
+      const positions=new Set<string>()
+      for(const {root,parts,spec} of entries){
+        if(!root.visible||!root.matrixAutoUpdate||spec.colors||!spec.motion||
+          root.parent!==this.scene||parts.some(p=>!p.visible||!(p.material instanceof MeshStandardMaterial)))return false
+        const position=root.position.toArray().join('/')
+        if(positions.has(position))return false
+        positions.add(position)
+        omitted.add(root)
+      }
+    }
+    const original=this.scene.children,automatic=this.scene.matrixWorldAutoUpdate
+    const undo:(()=>void)[]=[]
+    try{
+      // Draw the original scene with the crowd replaced only during submission.
+      // The source rigs stay parented, with their local animation intact for reads.
+      const objects=this.scene.children=original.filter(o=>!omitted.has(o))
+      camera.updateMatrixWorld()
+      this.scene.updateMatrixWorld()
+      this.scene.matrixWorldAutoUpdate=false
+      const actorsOnly=objects.every(o=>o.children.length===0&&!('material' in o))
+      const groups:CastBatch[]=[]
+      for(const [id,entries] of this.#entries){
+        const batch=this.#active.get(id)!
+        if(!batch.prepare(entries,camera,true,renderer)){
+          batch.ready=false
+          return false
+        }
+        objects.push(batch.group)
+        if(batch.alpha.length)groups.push(batch)
+      }
+      if(groups.length&&(!actorsOnly||!submitTransparent(groups,camera,objects))){
+        for(const [id,entries] of this.#entries)this.#active.get(id)!.submitAlpha(entries,objects,undo)
+      }
+      draw()
+      return true
+    }finally{
+      this.scene.matrixWorldAutoUpdate=automatic
+      this.scene.children=original
+      for(const restore of undo)restore()
+    }
+  }
+  draw(camera:Camera,draw:()=>void,compact=false,renderer?:import('three').WebGLRenderer){
+    if(compact&&this.compactDraw(camera,draw,renderer))return
+    // Capture materials and coincident roots require the original traversal including
+    // Three's matrix propagation, sorting and state updates.
+    if(!Array.from(this.#entries.values()).some(entries=>entries.length>=2&&entries.length<=1024&&
+      entries.every(e=>e.parts.every(p=>p.material instanceof MeshStandardMaterial))&&
+      new Set(entries.map(e=>e.root.position.toArray().join('/'))).size===entries.length))return draw()
+    const hidden:(()=>void)[]=[],added:Group[]=[]
+    const automatic=this.scene.matrixWorldAutoUpdate
+    try{
+      camera.updateMatrixWorld()
+      this.scene.updateMatrixWorld()
+      this.scene.matrixWorldAutoUpdate=false
+      for(const [id,entries] of this.#entries){
+        if(entries.length<2||entries.length>1024||!entries.every(e=>e.root.visible&&compatible(e.parts)))continue
+        // Coincident submissions must retain original per-actor depth tie order.
+        const positions=new Set(entries.map(e=>e.root.position.toArray().join('/')))
+        if(positions.size!==entries.length)continue
+        let batch=this.#active.get(id)
+        if(!batch)this.#active.set(id,batch=new CastBatch(entries.length,entries))
+        batch.ready=false
+        batch.prepare(entries,camera)
+        batch.hideSources(entries,hidden)
+        batch.ready=batch.compact&&entries.every(e=>!e.spec.colors&&e.spec.motion)
+        this.scene.add(batch.group)
+        added.push(batch.group)
+      }
+      return draw()
+    }finally{
+      this.scene.matrixWorldAutoUpdate=automatic
+      for(const restore of hidden)restore()
+      for(const group of added)group.removeFromParent()
+    }
+  }
+  dispose(){
+    for(const batch of this.#active.values())batch.dispose()
+    this.#active.clear()
+    this.#entries.clear()
+  }
+}
+
+export function drawActors(scene:Scene,camera:Camera,renderer:import('three').WebGLRenderer,draw:()=>void,compact=false){
+  const batches=!renderer.shadowMap.enabled&&cache.get(scene)
+  if(!batches)return draw()
+  if(!compact||!renderer.info.autoReset)return batches.draw(camera,draw,compact,renderer)
+  // Account for the shape pass and main draw together even without a profiler.
+  renderer.info.reset()
+  renderer.info.autoReset=false
+  try{return batches.draw(camera,draw,compact,renderer)}
+  finally{renderer.info.autoReset=true}
+}

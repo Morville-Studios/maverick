@@ -1,3 +1,5 @@
+import { DrawRecovery, type DrawIssue } from './DrawRecovery';
+export type { DrawIssue } from './DrawRecovery';
 import { bindCanvasEvents, type GameKeyEvent, type GameMouseEvent } from './CanvasInput';
 export { GameMouseButtons, type GameKeyEvent, type GameMouseEvent } from './CanvasInput';
 import { LoadingSession, LoadingOptions, LoadingBatch, LoadRequest } from './Loading';
@@ -19,6 +21,8 @@ import { UIManager } from './UI';
 export interface GameConfig {
   /** Human-readable game title; also used as default canvas ID prefix. */
   name: string;
+  /** Simulation speed. Draw timing and FPS stay on the unscaled clock. */
+  timeScale?: number;
   /** Optional viewport dimensions, FPS target, DPR, and debug overlay flags. */
   viewport?: ViewPortConfig;
   /** Minimum log verbosity level (defaults to `GameLogLevels.info`). */
@@ -27,6 +31,9 @@ export interface GameConfig {
   autoResumeOnFocus?: boolean;
   /** Optional container for native accessible controls of managed visual scenes. */
   accessibilityHost?: HTMLElement;
+  /** Mounted Three.js views retry transient draws. Set false to propagate errors immediately. */
+  recoverDraws?:boolean;
+  onDrawIssue?:(issue:DrawIssue)=>void;
 }
 
 /** Options when mounting a `Game` into a container element. */
@@ -80,6 +87,24 @@ export abstract class Game {
   private _ownsCanvas: boolean;
   private shell?: GameShell;
   private optionsOpen = false;
+  private recovery?:DrawRecovery;
+  get DrawIssue(){return this.recovery?.diagnostic;}
+  retryDraw(){this.recovery?.retry();}
+  /** Repaint the mounted game for capture without advancing the simulation. */
+  async captureFrame(signal?:AbortSignal):Promise<Blob>{
+    const canvas=this._mountedCanvas;
+    if(!canvas||!this._isRunning||this.IsLoading)throw Error('Capture requires an active mounted game');
+    const draw=()=>this.repaint();
+    if(this.recovery)await this.recovery.submit(draw,signal);
+    else draw();
+    signal?.throwIfAborted();
+    return new Promise((resolve,reject)=>canvas.toBlob(
+      blob=>blob?resolve(blob):reject(Error('Frame encoding failed')),'image/png'));
+  }
+  private repaint(){
+    const fps=this.Viewport.Config.fps??60;
+    this.paintFrame(0,{frameCurrent:1,frameMax:fps,fps});
+  }
   get Shell() { return this.shell; }
   private _cleanupListeners: Array<() => void>;
   private _cleanupVisibility: (() => void) | null;
@@ -103,6 +128,7 @@ export abstract class Game {
    */
   constructor(config: GameConfig = DEFAULT_CONFIG, state: { [key: string]: any } = {}) {
     this._config = { ...DEFAULT_CONFIG, ...config };
+    this.timeScale = config.timeScale ?? 1;
     this.instanceID = Math.round(Math.random() * 1000);
     this._logger = new GameLog(this.instanceID.toString(), this._config.logLevel ?? GameLogLevels.info);
     this._logger.info('Initializing game instance...');
@@ -142,6 +168,13 @@ export abstract class Game {
   /** Returns true when a loop timer/animation frame is active. */
   get IsLoopActive(): boolean {
     return this._isRunning && (this._rafId !== null || this._timeoutId !== null);
+  }
+
+  private _timeScale = 1;
+  get timeScale(): number { return this._timeScale; }
+  set timeScale(rate: number) {
+    if (!Number.isFinite(rate) || rate < 0) throw new RangeError('Invalid simulation speed');
+    this._timeScale = rate;
   }
 
   /** Whether simulation updates are currently paused. */
@@ -224,6 +257,11 @@ export abstract class Game {
     this._mountedCanvas = canvas;
     try {
       this._viewport.attachCanvas(canvas);
+      if(this._viewport.Three&&this._config.recoverDraws!==false){
+        const recovery=this.recovery=new DrawRecovery(canvas,
+          ()=>this.Viewport.NativeSurface?.discard?.(),this._config.onDrawIssue);
+        this._cleanupListeners.push(()=>{recovery.dispose();this.recovery=undefined;});
+      }
       if (this.shell) this.Viewport.setRenderScale(this.shell.settings.renderScale);
       const input = bindCanvasEvents(this, canvas, this._pressedKeys, focused => { this._isFocused = focused; });
       this.clearCaptured = input.clearCaptured;
@@ -366,9 +404,11 @@ export abstract class Game {
             this.Scenes.advanceTransition(Math.max(0,now-previous)/1000,true)
             previous = now
           }
-          draw()
+          if(this.recovery)await this.recovery.submit(draw,signal)
+          else draw()
         }
-      } else draw()
+      } else if(this.recovery)await this.recovery.submit(draw,signal)
+      else draw()
     },boot ? batch=>this.onPreload?.(batch) : undefined)
     let off: (()=>void) | undefined
     off = session.subscribe(state=>{
@@ -439,6 +479,7 @@ export abstract class Game {
 
   /** Terminate the game and stop the game loop */
   terminate() {
+    this.recovery?.cancel();
     let teardownError:unknown;
     if (this.managed) {
       const session = this.managed;
@@ -488,6 +529,10 @@ export abstract class Game {
    * @returns Number of fixed simulation substeps executed.
    */
   step(deltaSeconds: number): number {
+    return this.advanceClock(deltaSeconds, this.timeScale);
+  }
+  private advanceClock(deltaSeconds: number, rate: number): number {
+    if(this.recovery?.resume(()=>this.repaint()))return 0;
     if (this.optionsOpen || this._isPaused || this.IsLoading || this.detached) {
       return 0;
     }
@@ -496,7 +541,7 @@ export abstract class Game {
     const fixedStep = 1 / targetFps;
     const clampedDelta = Math.min(Math.max(0, deltaSeconds), MAX_FRAME_DELTA_SECONDS);
 
-    this._accumulator += clampedDelta;
+    this._accumulator += clampedDelta * rate;
     let steps = 0;
     while (this._accumulator >= fixedStep && steps < MAX_SUBSTEPS_PER_FRAME) {
       this._accumulator -= fixedStep;
@@ -552,6 +597,11 @@ export abstract class Game {
   }
 
   private drawFrame(deltaSeconds: number, perf: SystemPerformance) {
+    if(this.recovery)this.recovery.draw(()=>this.paintFrame(deltaSeconds,perf));
+    else this.paintFrame(deltaSeconds,perf);
+  }
+
+  private paintFrame(deltaSeconds:number,perf:SystemPerformance) {
     this.onDraw(deltaSeconds, perf);
 
     if ((this._viewport.ActiveRenderer !== 'external' || this._viewport.Config.present2D || this._viewport.NativeSurface) && this._viewport.Config.showPerfStats && this._viewport.Canvas) {
@@ -575,7 +625,7 @@ export abstract class Game {
     if (!this._isRunning || !this._isPaused) throw new Error('Single-step requires a running, paused game.');
     const generation = this._loopGeneration;
     this._isPaused = false;
-    try { return this.step(deltaSeconds); }
+    try { return this.advanceClock(deltaSeconds, 1); }
     finally { if (this._isRunning && this._loopGeneration === generation) this._isPaused = true; }
   }
 

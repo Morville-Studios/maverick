@@ -1,0 +1,214 @@
+{
+  "integrity": "sha512-D0iDNywjxfi0PoIEbXbpbDczvYDFEdFBMSQFmBjeoBILwD6nP0/DeTzlPPnbwg3Ujyb7HIns5ACIDOGpE3JtNQ==",
+  "rows": [
+    {
+      "materials": "isolated",
+      "group": "mixed",
+      "draws": 104,
+      "p50": 15.299999997019768,
+      "p95": 16.299999997019768,
+      "p99": 17,
+      "max": 28.299999997019768,
+      "missed": 20,
+      "cpu95": 4.800000004470348,
+      "gpuSamples": 899,
+      "gpu95": 15.31488
+    },
+    {
+      "materials": "isolated",
+      "group": "repeated",
+      "draws": 52,
+      "p50": 15.299999997019768,
+      "p95": 18.100000001490116,
+      "p99": 20.299999997019768,
+      "max": 22.600000001490116,
+      "missed": 167,
+      "cpu95": 5.100000001490116,
+      "gpuSamples": 900,
+      "gpu95": 16.54848
+    },
+    {
+      "materials": "shared",
+      "group": "mixed",
+      "draws": 104,
+      "p50": 15.899999998509884,
+      "p95": 20.600000001490116,
+      "p99": 23.099999994039536,
+      "max": 32.69999999552965,
+      "missed": 242,
+      "cpu95": 6.5,
+      "gpuSamples": 896,
+      "gpu95": 17.7838
+    },
+    {
+      "materials": "shared",
+      "group": "repeated",
+      "draws": 52,
+      "p50": 16,
+      "p95": 17,
+      "p99": 19,
+      "max": 26,
+      "missed": 107,
+      "cpu95": 4.199999995529652,
+      "gpuSamples": 900,
+      "gpu95": 15.66088
+    }
+  ],
+  "failures": [
+    [
+      "isolated",
+      "repeated",
+      "time"
+    ],
+    [
+      "shared",
+      "mixed",
+      "time"
+    ],
+    [
+      "shared",
+      "repeated",
+      "time"
+    ]
+  ],
+  "launches": [
+    {
+      "mat": "isolated",
+      "trial": 1,
+      "idle": 8.300000004470348,
+      "casts": [
+        {
+          "repeated": false,
+          "p95": 16.3,
+          "p99": 17,
+          "draws": 104,
+          "triangles": 10794800,
+          "hash": "23a5b8f5fff66411795c8147e4acf528594cf597b6205cc0a07350aa7d5061a0"
+        },
+        {
+          "repeated": true,
+          "p95": 19.5,
+          "p99": 22.1,
+          "draws": 52,
+          "triangles": 11355200,
+          "hash": "f098de7253503e4ad893719a2eccd47518ef5c728ec2d98b3e9e4c6c466cd48a"
+        }
+      ]
+    },
+    {
+      "mat": "isolated",
+      "trial": 2,
+      "idle": 8.299999997019768,
+      "casts": [
+        {
+          "repeated": false,
+          "p95": 16.3,
+          "p99": 17.4,
+          "draws": 104,
+          "triangles": 10794800,
+          "hash": "23a5b8f5fff66411795c8147e4acf528594cf597b6205cc0a07350aa7d5061a0"
+        },
+        {
+          "repeated": true,
+          "p95": 18.2,
+          "p99": 18.7,
+          "draws": 52,
+          "triangles": 11355200,
+          "hash": "f098de7253503e4ad893719a2eccd47518ef5c728ec2d98b3e9e4c6c466cd48a"
+        }
+      ]
+    },
+    {
+      "mat": "isolated",
+      "trial": 3,
+      "idle": 8.300000004470348,
+      "casts": [
+        {
+          "repeated": false,
+          "p95": 16.2,
+          "p99": 16.5,
+          "draws": 104,
+          "triangles": 10794800,
+          "hash": "23a5b8f5fff66411795c8147e4acf528594cf597b6205cc0a07350aa7d5061a0"
+        },
+        {
+          "repeated": true,
+          "p95": 16.5,
+          "p99": 16.8,
+          "draws": 52,
+          "triangles": 11355200,
+          "hash": "f098de7253503e4ad893719a2eccd47518ef5c728ec2d98b3e9e4c6c466cd48a"
+        }
+      ]
+    },
+    {
+      "mat": "shared",
+      "trial": 1,
+      "idle": 8.300000004470348,
+      "casts": [
+        {
+          "repeated": false,
+          "p95": 20.9,
+          "p99": 23.3,
+          "draws": 104,
+          "triangles": 10794800,
+          "hash": "23a5b8f5fff66411795c8147e4acf528594cf597b6205cc0a07350aa7d5061a0"
+        },
+        {
+          "repeated": true,
+          "p95": 17.8,
+          "p99": 20.2,
+          "draws": 52,
+          "triangles": 11355200,
+          "hash": "f098de7253503e4ad893719a2eccd47518ef5c728ec2d98b3e9e4c6c466cd48a"
+        }
+      ]
+    },
+    {
+      "mat": "shared",
+      "trial": 2,
+      "idle": 8.300000004470348,
+      "casts": [
+        {
+          "repeated": false,
+          "p95": 18.2,
+          "p99": 22.1,
+          "draws": 104,
+          "triangles": 10794800,
+          "hash": "23a5b8f5fff66411795c8147e4acf528594cf597b6205cc0a07350aa7d5061a0"
+        },
+        {
+          "repeated": true,
+          "p95": 16.8,
+          "p99": 17.3,
+          "draws": 52,
+          "triangles": 11355200,
+          "hash": "f098de7253503e4ad893719a2eccd47518ef5c728ec2d98b3e9e4c6c466cd48a"
+        }
+      ]
+    },
+    {
+      "mat": "shared",
+      "trial": 3,
+      "idle": 8.300000004470348,
+      "casts": [
+        {
+          "repeated": false,
+          "p95": 21.7,
+          "p99": 23.3,
+          "draws": 104,
+          "triangles": 10794800,
+          "hash": "23a5b8f5fff66411795c8147e4acf528594cf597b6205cc0a07350aa7d5061a0"
+        },
+        {
+          "repeated": true,
+          "p95": 16.8,
+          "p99": 18,
+          "draws": 52,
+          "triangles": 11355200,
+          "hash": "f098de7253503e4ad893719a2eccd47518ef5c728ec2d98b3e9e4c6c466cd48a"
+        }
+      ]
+    }
+  ]
+}

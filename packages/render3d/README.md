@@ -8,6 +8,10 @@ Use AssetError from /render3d to identify GLB failures by assetId. For optional 
 
 Import attachXRInput from /xr to combine pinch, select and squeeze, handle tracking loss and turn once per stick deflection. Attach before starting the headset, call update() after tracking each frame and dispose before closing the session.
 
+## Cel shading for painted models
+
+For cinematic and headset cel views, use `createViewport(canvas, { authoredCel: true })` from `@morvillestudios/maverick/render3d`. The toon pass keeps the original mesh vertex colors, opacity and depth-write settings. Omit the option to reproduce earlier projects. In [Camera Study](../../examples/spatial/README.md), choose Celia Leung and inspect the hair and eyes with Cel reaction enabled. This option does not change the animation or asset.
+
 ## Anime scenes
 
 Pass a perspective camera with `look: 'anime'` to the cinematic camera bank in games or film previews. The shader paints scene geometry and actors together. Changes stay local to each camera.

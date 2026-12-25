@@ -15,8 +15,10 @@ export interface GroundOptions3D extends CharacterControllerOptions3D {
 }
 export interface GroundInput3D extends CharacterInput3D { crouch?: boolean }
 export interface GroundObstacle3D extends CharacterObstacle3D {
-  /** Stable unique ID for a translating, nonrotating platform. Supply its current bounds. */
+  /** Stable unique ID. Supply current world bounds. */
   platform?: string
+  /** Absolute rotation in radians about the top centre (+Y). Enables release momentum. */
+  platformYaw?: number
 }
 
 const tolerance=1e-6
@@ -31,7 +33,10 @@ export class GroundController3D extends CharacterController3D {
   readonly crouchSpeed: number
   readonly slideSpeed: number
   readonly surface?: NavigationMesh3D
-  private support?: {id:string;origin:Vec3}
+  private support?: {id:string;origin:Vec3;yaw:number;velocity:Vec3}
+  private momentum:Vec3=[0,0,0]
+  /** Platform contribution to takeoff velocity in metres per second. */
+  get platformVelocity():Vec3{return this.support?.velocity??this.momentum}
   private low=false
   private slipping=false
   private trapped=false
@@ -64,21 +69,35 @@ export class GroundController3D extends CharacterController3D {
     const standing=expand(obstacles,this.radius,this.height)
     const platforms=new Map<string,GroundObstacle3D>()
     for(const obstacle of obstacles)if(obstacle.platform!==undefined){
-      if(typeof obstacle.platform!=='string'||!obstacle.platform||platforms.has(obstacle.platform))
+      if(typeof obstacle.platform!=='string'||!obstacle.platform||platforms.has(obstacle.platform)||!Number.isFinite(obstacle.platformYaw??0))
         throw new RangeError('Invalid platform ID')
       platforms.set(obstacle.platform,obstacle)
     }
     if(dt===0)return state
     this.trapped=false
+    let carry:Vec3=[0,0,0]
+    const centre=(b:GroundObstacle3D):Vec3=>b.platformYaw===undefined?b.min:
+      [(b.min[0]+b.max[0])/2,b.max[1],(b.min[2]+b.max[2])/2]
     if(this.support&&state.grounded){
+      carry=this.support.velocity
       const platform=platforms.get(this.support.id)
       if(platform){
         const old=this.support.origin
-        const delta=platform.min.map((v,i)=>v-old[i])
+        const next=centre(platform),delta=next.map((v,i)=>v-old[i])
+        if(platform.platformYaw!==undefined){
+          const turn=platform.platformYaw-this.support.yaw
+          const yaw=Math.atan2(Math.sin(turn),Math.cos(turn)),omega=yaw/dt
+          const x=state.x-old[0],z=state.z-old[2],s=Math.sin(yaw),c=Math.cos(yaw)
+          const rx=x*c+z*s,rz=z*c-x*s
+          carry=[delta[0]/dt+omega*rz,delta[1]/dt,delta[2]/dt-omega*rx]
+          delta[0]+=rx-x;delta[2]+=rz-z
+          state.heading+=yaw
+        }
         this.sweep(delta,obstacles.filter(box=>box!==platform),this.activeHeight)
         this.trapped=!clear(state,state,expand(obstacles,this.radius,this.activeHeight))
       }
     }
+    const previous=this.support?.id
     this.support=undefined
     this.low=!!input.crouch || this.low&&!clear(state,state,standing)
     const scale=this.crouchSpeed/this.walkSpeed/Math.max(1,Math.hypot(input.x??0,input.z??0))
@@ -86,9 +105,14 @@ export class GroundController3D extends CharacterController3D {
     super.step(dt,intent,obstacles)
     if(state.grounded)for(const [id,box] of platforms){
       if(Math.abs(state.y-box.max[1])<=tolerance&&this.over(box,state.x,state.z)){
-        this.support={id,origin:[...box.min]}
+        this.support={id,origin:[...centre(box)],yaw:box.platformYaw??0,velocity:id===previous?carry:[0,0,0]}
         break
       }
+    }
+    if(state.grounded)this.momentum=[0,0,0]
+    else if(previous){
+      this.momentum=carry
+      state.velocityY+=carry[1]
     }
     return state
   }
@@ -100,6 +124,8 @@ export class GroundController3D extends CharacterController3D {
 
   protected override integrate(dt:number,dx:number,dz:number,boxes:readonly GroundObstacle3D[]){
     const s=this.state,h=this.activeHeight
+    dx+=this.momentum[0]*dt
+    dz+=this.momentum[2]*dt
     const below=this.surface?.surfaceAt(s.x,s.z,s.y+tolerance)
     const onMesh=below&&Math.abs(s.y-below.y)<=tolerance
     const supported=s.velocityY<=0&&(onMesh||boxes.some(b=>this.over(b,s.x,s.z)&&Math.abs(b.max[1]-s.y)<=tolerance))

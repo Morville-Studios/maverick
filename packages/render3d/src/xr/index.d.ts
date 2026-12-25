@@ -34,6 +34,7 @@ export function createHeadset<Group extends {isGroup:boolean}>(
   getGrip(index:0|1):Group
   setQuality(scale:number,direct?:boolean):void
   setLook(look:'realistic'|'cel'|'anime'):void
+  readonly eyes:ReadonlyArray<{eye:string;width:number;height:number;renderWidth:number;renderHeight:number}>
   readonly quality:undefined|{scale:number;direct:boolean;samples:number;antialias:'none'|'fxaa';width:number;height:number}
   /** Latest viewer pose in local-floor meters before application locomotion. */
   getCamera():{x:number;z:number;height:number;quaternion:{x:number;y:number;z:number;w:number}}

@@ -15,7 +15,7 @@ export interface DetailLimits3D {
 }
 
 /** Upright camera matching the renderer's default world-up convention. */
-export function projection({camera,width,height}: DetailView3D) {
+export function cameraSpace({camera,width,height}: DetailView3D) {
   const {position:p,target:t,near=.05,far=500} = camera
   const perspective = camera.kind==='perspective'
   const vertical = perspective ? Math.tan(camera.fov/2) : camera.height/2
@@ -25,6 +25,12 @@ export function projection({camera,width,height}: DetailView3D) {
     throw new RangeError('Invalid crowd view')
   const {forward,right,up} = uprightBasis(sub(t,p))
   const horizontal = vertical*width/height
+  return {p,perspective,forward,right,up,vertical,horizontal,near,far}
+}
+
+export function projection(view:DetailView3D){
+  const {width,height}=view
+  const {p,perspective,forward,right,up,vertical,horizontal,near,far}=cameraSpace(view)
   const edgeX = perspective ? Math.hypot(1,horizontal) : 1
   const edgeY = perspective ? Math.hypot(1,vertical) : 1
   return (center:Vec3,radius:number) => {

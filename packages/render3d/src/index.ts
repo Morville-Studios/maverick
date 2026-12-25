@@ -30,6 +30,7 @@ export interface Stats {
   textures: number
 }
 export interface Viewport3D {
+  readonly authoredCel?: boolean
   loadGLB(id: string, bytes: ArrayBuffer, signal?: AbortSignal): Promise<AssetInfo>
   unloadGLB(id: string): void
   joints(id: string): Record<string, Vec3>
@@ -66,10 +67,14 @@ const mountedHosts = new WeakSet<HTMLElement>()
 
 export interface ActorRenderOptions3D {
   studio?: boolean
+  /** Keep authored vertex colors and opacity in cinematic and XR cel views. */
+  authoredCel?: boolean
   /** Share opaque GLB materials between actors. May change ordering at equal depth. */
   shareActorMaterials?: boolean
   /** Reuse unchanged absolute motion and bone palettes across repeated views. */
   cacheActorPoses?: boolean
+  /** Batch compatible repeated GLB skins. Original meshes remain available for capture. */
+  batchActorSkins?: boolean
 }
 
 /** Append one engine-owned surface. The host drives subsequent resize and sampling. */
@@ -113,7 +118,7 @@ export function mountViewport(host: HTMLElement, options: ActorRenderOptions3D =
 }
 
 /** One host-owned canvas. No clock, resize observer, Game, or UI dependencies. */
-export function createViewport(canvas: HTMLCanvasElement, { studio = false, retain2D = false, shareActorMaterials = false, cacheActorPoses = false }: ActorRenderOptions3D & { retain2D?: boolean } = {}): SamplingViewport3D {
+export function createViewport(canvas: HTMLCanvasElement, { studio = false, authoredCel = false, retain2D = false, shareActorMaterials = false, cacheActorPoses = false, batchActorSkins = false }: ActorRenderOptions3D & { retain2D?: boolean } = {}): SamplingViewport3D {
   const surface=openSurface(canvas,retain2D,releaseScene)
   const {renderer,status,ensureLive}=surface
   if (shareActorMaterials) renderer.setOpaqueSort(actorOpaqueSort)
@@ -121,7 +126,7 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false, reta
   const scene = new Scene()
   const passes = new ScreenPasses(renderer)
   const reflection = new SceneReflection()
-  const cast = new Cast(scene,studio,shareActorMaterials,cacheActorPoses)
+  const cast = new Cast(scene,studio,shareActorMaterials,cacheActorPoses,batchActorSkins)
   const previews: LivePreview[] = []
   const background = new Color()
   scene.background = retain2D ? null : background
@@ -220,7 +225,7 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false, reta
     }
     // Preparation can replace the scene before a draw, even if later aborted.
     surfaces.get(viewport)?.releaseBank?.(false)
-    const contributors=frame.reflectionProbe?.contributors?.actors
+    const contributors=frame.reflectionProbes?.flatMap(p=>p.contributors?.actors??[])??frame.reflectionProbe?.contributors?.actors
     cast.sync(frame.actors ?? [], frame.boundsRevision,contributors?new Set(contributors):undefined)
     const groups = frame.liveGroups ?? (frame.live ? [frame.live] : [])
     while (previews.length > groups.length) previews.pop()!.dispose()
@@ -229,7 +234,7 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false, reta
       preview.sync(input, renderer.capabilities.maxTextureSize, frame.boundsRevision)
     })
     sync(frame.nodes, frame.screens)
-    reflection.setup(scene,frame.reflectionProbe)
+    reflection.setup(scene,frame.reflectionProbes??frame.reflectionProbe)
     background.setHex(frame.background ?? 0x151a26)
     if (retain2D) scene.background = frame.background === undefined ? null : background
     ambient.intensity = frame.ambient ?? 1
@@ -269,7 +274,7 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false, reta
     try {
       if (retain2D) renderer.autoClear = clear
       passes.render(scene,camera,frame,id => objects.get(id)!.object as Mesh,capture,
-        frame.reflectionProbe ? reflection : undefined)
+        frame.reflectionProbe||frame.reflectionProbes?.length ? reflection : undefined)
     } finally {
       for (const preview of previews) preview.releaseRetired()
     }
@@ -285,6 +290,7 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false, reta
     joints(id) { ensureLive(); return cast.current(id).joints() },
     readPose(id,mesh,into) { ensureLive(); return cast.current(id).readPose(mesh,into) },
     readGeometry(id,mesh,into) { ensureLive(); return cast.current(id).readGeometry(mesh,into) },
+    authoredCel,
     get status() { return status() },
     resize(w,h,ratio){ if(surface.resize(w,h,ratio))revision++ },
     render,

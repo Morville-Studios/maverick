@@ -17,6 +17,11 @@ export interface TraceBudget {
 export interface TraceStreaming {
   bytes: number; resident: number; loading: number; queued: number;
 }
+export interface TraceSpan {
+  id:string; parent?:string; tick:number; owner:string;
+  lane:'worker'|'load'|'render'|'script';
+  start:number; end:number; gpuMs?:number|null;
+}
 interface Entry {
   tick: number;
   intervalMs: number;
@@ -38,6 +43,28 @@ export class RuntimeTrace {
   private lastSequence?: number;
   private rows: Entry[] = [];
   private written = 0;
+  private spans:TraceSpan[]=[];
+  private recorded=0;
+  /** Times are milliseconds in the caller's common time origin. */
+  span(sample:TraceSpan,clockOffset=0){
+    const {tick,start,end,id,owner,gpuMs}=sample;
+    if(!id||!owner||!Number.isSafeInteger(tick)||tick<0||end<start||
+      !Number.isFinite(start+clockOffset)||!Number.isFinite(end+clockOffset)||
+      (gpuMs!=null&&(!Number.isFinite(gpuMs)||gpuMs<0)))throw Error('Invalid trace span');
+    this.spans[this.recorded++%this.capacity]={...sample,start:start+clockOffset,end:end+clockOffset,gpuMs:gpuMs??null};
+  }
+  /** Subscribe only for the measured interval. Call the returned function at teardown. */
+  observeStalls(minMs:number){
+    if(!Number.isFinite(minMs)||minMs<=0)throw RangeError('Invalid threshold');
+    return this.diagnostics.observeCosts((owner,start,end,tick)=>{
+      if(end-start>=minMs)this.span({id:'cost-'+this.recorded,lane:'script',owner,start,end,tick});
+    });
+  }
+  timeline(){
+    const offset=this.recorded%this.capacity;
+    const spans=this.recorded>this.capacity?this.spans.slice(offset).concat(this.spans.slice(0,offset)):this.spans;
+    return {spans:spans.map(s=>({...s})),dropped:this.recorded-spans.length};
+  }
   constructor(private readonly diagnostics: RuntimeDiagnostics, private readonly meter?: Meter,
       private readonly capacity = 3600, private readonly memoryEvery = 60) {
     if (![capacity,memoryEvery].every(n=>Number.isSafeInteger(n)&&n>0) || capacity>100000)
@@ -93,7 +120,7 @@ export class RuntimeTrace {
     check('gpu',timings.gpu,gpuMs);
     check('stream',peak,maxResidentBytes);
     check('retained',retained.bytes,maxRetainedBytes);
-    return {version:1,profile:{...profile},frames,dropped:this.written-frames.length,
+    return {version:1,timeline:this.timeline(),coverage:{driverBytes:null,untrackedBytes:null,rendererMemory:'estimate'},profile:{...profile},frames,dropped:this.written-frames.length,
       p95Ms:timings,gpuSamples:gpu.length,peakResidentBytes:peak,retained,failures,
       stalls:frames.filter(f=>f.intervalMs>frameMs).map(f=>f.tick)};
   }

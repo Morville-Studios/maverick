@@ -38,7 +38,7 @@ export async function repeatedCast(veil,reverse=false,noReadback=false){
             motion:{clip:'walk',seconds:t+i*.08,loop:true}
           })),...(overlay?[{id:'layer',asset:'veil',position:[-.6,.3,1.1]}]:[])]})
         let upload=0
-        for(const key of ['texSubImage2D','texImage2D']){
+        for(const key of ['texSubImage2D','texImage2D','texSubImage3D','texImage3D']){
           const fn=gl[key]
           gl[key]=function(...args){
             for(const arg of args)if(arg instanceof Float32Array)upload+=arg.byteLength

@@ -99,10 +99,19 @@ function trace(a:Motion,b:Motion|undefined,floor:number,h:number,includeTouch:bo
 }
 
 /** Return the first hit in insertion order for ties. */
-export function firstImpact(a:Motion,all:readonly Motion[],floor:number,h:number,includeTouch=true){
+export function firstImpact(a:Motion,all:readonly Motion[],floor:number,h:number,includeTouch=true,radii?:Float64Array){
   let best=!includeTouch&&!a.im?undefined:trace(a,undefined,floor,h,includeTouch)
-  for(const b of all){
+  const r=reach(a.body)+skin
+  const pa=a.body.position
+  for(let index=0;index<all.length;index++){
+    const b=all[index]
     if(a===b||!includeTouch&&!a.im&&!b.im||!(a.body.group&b.body.accepts)||!(a.body.accepts&b.body.group))continue
+    // A rotating shape stays inside its circumsphere. Reject separated
+    // intervals without allocating feature or velocity vectors.
+    const pb=b.body.position,extent=r+(radii?.[index]??reach(b.body))
+    if(Math.abs(pa[0]-pb[0])>extent+Math.abs(a.v[0]-b.v[0])*h||
+      Math.abs(pa[2]-pb[2])>extent+Math.abs(a.v[2]-b.v[2])*h||
+      Math.abs(pa[1]-pb[1])>extent+Math.abs(a.v[1]-b.v[1])*h)continue
     const hit=trace(a,b,floor,best?.seconds??h,includeTouch)
     if(hit&&(!best||hit.seconds<best.seconds))best=hit
   }
@@ -120,11 +129,12 @@ function travel(all:readonly Motion[],seconds:number){
 export function advanceContinuous(all:readonly Motion[],ids:ReadonlySet<string>,floor:number,h:number,
   iterations:number,limit:number){
   const movers=all.filter(a=>ids.has(a.body.id)&&(a.im||a.body.kinematic))
+  const radii=movers.length>1?Float64Array.from(all,m=>reach(m.body)):undefined
   let remaining=h,impacts=0
   while(remaining>0){
     let best:Impact|undefined
     for(const a of movers){
-      const hit=firstImpact(a,all,floor,best?.seconds??remaining,false)
+      const hit=firstImpact(a,all,floor,best?.seconds??remaining,false,radii)
       if(hit&&(!best||hit.seconds<best.seconds))best=hit
     }
     if(!best){travel(all,remaining);remaining=0;break}

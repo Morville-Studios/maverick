@@ -1,5 +1,7 @@
 # Maverick Game Engine project primer
 
+[0.19.0 implementation ledger](engineering/tasks/MAV-151.md)
+
 [Using Maverick](USAGE.md) · [AI integration guide](AI-GUIDE.md) · [All package imports](USAGE.md#choose-an-import)
 
 Maverick owns generic runtime physics, animation playback, material rendering and scene performance. Avatarium creates models and animations, constructs and fits garments, corrects garment collisions, defines cloth behavior and bakes animations. Cinemo directs shots and produces films. Follow the [ownership decision and architecture review scale](adr/0043-product-ownership.md) for every task.
@@ -12,7 +14,7 @@ The [product roadmap](ROADMAP.md) coordinates game creation and shared engine wo
 
 ## Observed repository state
 
-- Package: `@morvillestudios/maverick` in development for [0.17.0](SPEC-017.md) with [expanded runtime checks](engineering/EXPANDED-017.md) (renamed from `game-reactor`; React and Storybook removed per [ADR-0001](adr/0001-remove-react-and-storybook.md)).
+- Package: `@morvillestudios/maverick` in development for [0.18.0](SPEC-018.md) with [browser checks](ENGINE-PARITY.md) (renamed from `game-reactor`; React and Storybook removed per [ADR-0001](adr/0001-remove-react-and-storybook.md)).
 - Language and runtime: TypeScript, Three.js on WebGL2 for 2D, isometric and 3D scenes, zero runtime UI framework dependencies (React and Storybook removed per ADR-0001).
 - Build: Rollup creates CommonJS and ESM outputs and bundles declarations. See [all public entry points](engineering/npm-release.md).
 - Runtime: one `Game` owns the viewport, element manager, sprite manager, font manager, sound mixer, logger, mutable state, and DOM canvas mounting (`mount`/`unmount`).

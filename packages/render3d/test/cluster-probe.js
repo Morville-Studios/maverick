@@ -95,6 +95,43 @@ export async function checkClusters({createViewport,MeshClusters3D,WorldCells3D,
     surface.dispose()
   }
   cells.dispose()
+  await rapidCuts(MeshClusters3D,view,render)
   view.dispose()
   return {frames,loads,peak,reserved,max,mean:sum/samples}
+}
+
+// A late decoder may ignore abort. Keep rendering the old camera until its
+// replacement is complete, including when a superseded request settles last.
+async function rapidCuts(MeshClusters3D,view,render){
+  let hold,started,late,live=0
+  const waiting=new Promise(resolve=>{started=resolve})
+  const gate=new Promise(resolve=>{hold=resolve})
+  const drained=new Promise(resolve=>{late=resolve})
+  const surface=new MeshClusters3D({clusters:patches,budgetBytes:504,concurrency:1,
+    async load(cluster,level,signal){
+      const delayed=cluster.center[0]>50
+      if(delayed){started(signal);await gate}
+      live+=level.bytes
+      return {value:patch(level),release(){live-=level.bytes;if(delayed)late()}}
+    }}).attach(view)
+  const image=x=>render(shot(x).views[0].camera)
+  const same=(a,b)=>a.every((v,i)=>v===b[i])
+  try{
+    await surface.update(shot(4))
+    const first=image(4)
+    const stale=surface.update(shot(120)).then(()=>false,e=>e.name==='AbortError')
+    const signal=await waiting
+    check(same(first,image(4)),'previous camera during load')
+    const next=surface.update(shot(10))
+    check(signal.aborted&&await stale,'superseded cut')
+    check(same(first,image(4)),'previous camera during cancellation')
+    hold()
+    await Promise.all([next,drained])
+    const current=image(10)
+    check(!same(first,current)&&current[64*128*4]>25,'new camera coverage')
+    check(live===surface.stats.bytes&&live<=504&&surface.stats.peakReservedBytes<=1008,'cut budget')
+    await surface.update(shot(4))
+    check(same(first,image(4)),'return after stale decode')
+  }finally{hold();surface.dispose()}
+  check(live===0,'cut lease leak')
 }

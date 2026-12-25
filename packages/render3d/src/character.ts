@@ -163,7 +163,18 @@ export function canSeeCharacter3D(
   if (planar <= epsilon || Math.hypot(planar, delta[1]) > range) return false
   const forward = delta[0] * Math.sin(from.heading) + delta[2] * Math.cos(from.heading)
   if (forward / planar < Math.cos(fieldOfView / 2) - Number.EPSILON * 4) return false
-  return !obstacles.some(({min, max}) => {
+  return !blockedSegment(origin,delta,obstacles)
+}
+
+export function obstructed3D(from:CharacterPosition3D,to:CharacterPosition3D,obstacles:readonly CharacterObstacle3D[]){
+  const origin=[from.x,from.y??0,from.z]
+  const delta=[to.x-from.x,(to.y??0)-origin[1],to.z-from.z]
+  if(![...origin,...delta].every(Number.isFinite))throw RangeError('Invalid obstruction query')
+  return blockedSegment(origin,delta,obstacles)
+}
+
+function blockedSegment(origin:number[],delta:number[],obstacles:readonly CharacterObstacle3D[]){
+  return obstacles.some(({min, max}) => {
     let near = 0, far = 1
     for (let axis = 0; axis < 3; axis++) {
       const d = delta[axis], start = origin[axis]

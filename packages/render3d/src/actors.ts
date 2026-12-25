@@ -1,3 +1,4 @@
+import {ActorBatches} from './actor-batches.js'
 import {bindGraph} from './shader-binding.js'
 import {cacheSkinUpdates} from './skin-cache.js'
 import {validateLayers} from './clip-ownership.js'
@@ -107,6 +108,7 @@ function parseModel(start: () => Promise<GLTF>, signal: AbortSignal) {
 }
 
 interface Asset {
+  animatedMaterial?:boolean
   pool?: ActorMaterialPool
   model: GLTF
   info: AssetInfo
@@ -130,15 +132,33 @@ export function shareActorSkins(meshes:readonly Mesh[]){
   }
 }
 
-function instantiate(asset: Asset, scene: Scene, studio: boolean, cachePoses:boolean) {
+// A cached batch can draw a previously sampled pose without evaluating
+// every copy of the same clip. Traversals, new samples and public reads
+// always resolve the current action before inspecting the rig.
+class ActorRoot extends Group {
+  pending?:AnimationMixer
+  resolvePose(){
+    if(this.pending){
+      this.pending.update(0)
+      this.pending=undefined
+    }
+  }
+  override updateMatrixWorld(force?:boolean){
+    this.resolvePose()
+    super.updateMatrixWorld(force)
+  }
+}
+
+function instantiate(asset: Asset, scene: Scene, studio: boolean, cachePoses:boolean,batch:boolean) {
   const root = asset.clone(asset.model.scene)
-  const parent = new Group()
+  const parent = new ActorRoot()
   parent.add(root)
   const mixer = new AnimationMixer(root)
   const actions = new Map<string, AnimationAction>()
   const { meshes, bones, skins } = resources(root,true)
   if(cachePoses)for(const skin of skins)cacheSkinUpdates(skin)
   let held:Motion|undefined
+  let simpleClip:string|undefined
   const byName=new Map(bones.map(b=>[b.name,b]))
   const firstSkin=meshes.findIndex(m=>m instanceof SkinnedMesh)
   const morphs=meshes.filter(m=>m.morphTargetInfluences && m.morphTargetDictionary)
@@ -181,6 +201,18 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean, cachePoses:boo
       parent.position.set(...(actor.position ?? zero))
       parent.rotation.set(...(actor.rotation ?? zero))
       parent.scale.setScalar(actor.scale ?? 1)
+      const simple=batch&&actor.motion&&!actor.clipOrder&&!actor.blend&&!actor.motions&&!actor.clipLayers&&
+        !actor.jointOffsets&&!actor.morphs&&!actor.morphOffsets&&!actor.localPose&&!actor.colors&&
+        !actor.shader&&!actor.showSkeleton&&!actor.animatedBounds&&!bounds&&!actor.attachedTo&&
+        !asset.animatedMaterial&&!contributor&&actor.castShadow===undefined&&actor.receiveShadow===undefined
+      if(simple&&simpleClip===actor.motion!.clip&&!cachePoses){
+        const action=actions.get(simpleClip)!
+        action.time=clipTime(actor.motion!,action.getClip().duration)
+        parent.pending=mixer
+        return
+      }
+      parent.resolvePose()
+      simpleClip=undefined
       if (actor.showSkeleton && !helper) {
         helper = new SkeletonHelper(root)
         helper.setColors(new Color(0x61ffdf), new Color(0xffc468))
@@ -245,8 +277,10 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean, cachePoses:boo
         bounds.update(actor.shader?.offset?undefined:actor.animatedBounds,revision)
       }
       for(const mesh of meshes)bindGraph(scene,mesh,actor.shader)
+      if(simple)simpleClip=actor.motion!.clip
     },
     joint(name:string) {
+      parent.resolvePose()
       const joint=byName.get(name)!
       joint.updateWorldMatrix(true,false)
       return joint
@@ -288,7 +322,11 @@ export class Cast {
   private readonly assets = new Map<string, Asset>()
   private readonly pending = new Map<string, AbortController>()
   private readonly actors = new Map<string, ReturnType<typeof instantiate>>()
-  constructor(private readonly scene: Scene, private readonly studio: boolean, private readonly shareMaterials=false, private readonly cachePoses=false) {}
+  private readonly batches?:ActorBatches
+  constructor(private readonly scene: Scene, private readonly studio: boolean, private readonly shareMaterials=false,
+      private readonly cachePoses=false,batch=false) {
+    if(batch)this.batches=new ActorBatches(scene)
+  }
 
   async load(id: string, bytes: ArrayBuffer, signal?: AbortSignal): Promise<AssetInfo> {
     if (!id || this.pending.has(id) || this.assets.has(id)) throw new AssetError(id, 'missing or duplicate ID')
@@ -324,14 +362,16 @@ export class Cast {
         id, clips: Object.freeze(clips), textures: res.textures.size,
         morphs: Object.freeze([...new Set(res.meshes.flatMap(m=>Object.keys(m.morphTargetDictionary??{})))]),
         meshes: Object.freeze(res.meshes.map(m=>Object.freeze({name:m.name,skinned:m instanceof SkinnedMesh,
-          vertices:m.geometry.getAttribute('position').count,morphs:Object.freeze(Object.keys(m.morphTargetDictionary??{}))}))),
+          vertices:m.geometry.getAttribute('position').count,
+          triangles:Math.floor((m.geometry.index?.count??m.geometry.getAttribute('position').count)/3),
+          morphs:Object.freeze(Object.keys(m.morphTargetDictionary??{}))}))),
         joints: Object.freeze(res.bones.map(b => b.name)),
         materials: Object.freeze(Array.from(res.materials, m => m.name))
       })
       const animatedMaterial=parsed.animations.some(clip=>clip.tracks.some(t=>t.name.includes('.material')))
       const pool=this.shareMaterials&&!animatedMaterial?new Map():undefined
       registerClips(info,parsed.animations,res.bones)
-      this.assets.set(id, { model: parsed, info, clone, pool })
+      this.assets.set(id, { model: parsed, info, clone, pool, animatedMaterial:animatedMaterial })
       return info
     } catch (error) {
       if (parsed) release(parsed, true)
@@ -344,6 +384,7 @@ export class Cast {
   }
 
   unload(id: string) {
+    this.batches?.dispose()
     this.pending.get(id)?.abort()
     this.pending.delete(id)
     const asset = this.assets.get(id)
@@ -385,13 +426,14 @@ export class Cast {
       const asset = this.assets.get(spec.asset)!
       let actor = this.actors.get(spec.id)
       if (actor?.asset !== asset) {
-        const next = instantiate(asset, this.scene, this.studio, this.cachePoses)
+        const next = instantiate(asset, this.scene, this.studio, this.cachePoses,!!this.batches)
         actor?.dispose()
         this.actors.set(spec.id, next)
         actor = next
       }
       actor.update(spec,revision,contributors?.has(spec.id))
     }
+    this.batches?.sync(contributors?[]:list.filter(a=>!this.assets.get(a.asset)!.animatedMaterial))
     for(const {id,attachedTo} of list)if(attachedTo){
       this.current(id).follow(this.current(attachedTo.actor).joint(attachedTo.joint))
     }
@@ -404,6 +446,7 @@ export class Cast {
   }
 
   reset(dispose: boolean) {
+    this.batches?.dispose()
     for (const controller of this.pending.values()) controller.abort()
     this.pending.clear()
     for (const actor of this.actors.values()) actor.dispose()

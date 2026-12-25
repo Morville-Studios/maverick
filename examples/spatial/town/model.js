@@ -73,13 +73,13 @@ export function actor(world,i) {
   const [px,pz]=pads[world.pad]
   const heading=angle+Math.PI/2
   const wave=Math.sin(world.time*12)
-  return {id:'local'+i, asset:i===1?'amara':'rowan', position:[x,0,z],
+  return {id:'local'+i, asset:i===0?'celia':i===1?'amara':'rowan', position:[x,0,z],
     rotation:[0,left?headingTo3D({x,z,heading},{x:px,z:pz}):heading,0],
     jointOffsets:left?{
       upper_arm_r:[0,.025,-1.73],
       forearm_r:[-.85-.32*wave,-.26+.24*wave,-1.2-.34*wave]
     }:undefined,
-    colors:{top:[0xe98834,0x238b86,0x7354bb][i%3]},
+    colors:i===0?{}:{top:[0xe98834,0x238b86,0x7354bb][i%3]},
     motion:{clip:left?'idle':'walk',seconds:world.clocks[i]*.88+i}}
 }
 export function timing() {

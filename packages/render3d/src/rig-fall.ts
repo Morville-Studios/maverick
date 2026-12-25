@@ -189,21 +189,66 @@ function collide(rows:Constraint[],a:Motion,b:Motion|undefined,x:BoundShape3D,y:
   if(world&&b&&faceContacts(rows,a,b,x,y,n,h,depth-margin))return depth>margin?1:0
   const px=support(x,mul(n,-1),y.position), py=support(y,n,px)
   const point=mul(add(support(x,mul(n,-1),py),py),.5)
-  contact(rows,a,b,point,n,depth-margin,h)
+  // Subtracting the speculative margin can make exact contact slightly negative.
+  // A speculative constraint would then erase the normal rebound velocity.
+  const gap = depth-margin
+  contact(rows,a,b,point,n,Math.abs(gap)<=Number.EPSILON*Math.max(1,max)*8?0:gap,h)
   return depth>margin?1:0
+}
+
+// Sort only large worlds. Restore insertion order before generating constraint
+// rows so the iterative solver and worker replays agree with the small-world path.
+function broadPhase(shapes:BoundShape3D[][]){
+  const pairs=shapes.map(()=>[] as number[])
+  const bounds=shapes.map((parts,index)=>{
+    const [x,y,z]=parts[0].position
+    let radius=reach(parts[0])+.00005
+    for(let i=1;i<parts.length;i++)radius=Math.max(radius,
+      length(sub(parts[i].position,parts[0].position))+reach(parts[i])+.00005)
+    return {index,lo:x-radius,hi:x+radius,radius,y,z}
+  }).sort((a,b)=>a.lo-b.lo)
+  for(let i=0;i<bounds.length;i++){
+    const a=bounds[i]
+    for(let j=i+1;j<bounds.length&&bounds[j].lo<=a.hi;j++){
+      const b=bounds[j],r=a.radius+b.radius
+      if(Math.abs(a.y-b.y)>r||Math.abs(a.z-b.z)>r)continue
+      pairs[a.index].push(b.index)
+      pairs[b.index].push(a.index)
+    }
+  }
+  for(const list of pairs)if(list.length>1)list.sort((a,b)=>a-b)
+  return pairs
 }
 
 function contacts(rows:Constraint[],all:Motion[],config:Articulation,obstacles:readonly BoundShape3D[],floor:number,h:number,finish?:FinishImpact[],continuous?:ReadonlySet<string>){
   let count=0
   const shapes=all.map(a=>proxies(a.body,config))
+  const pairs=all.length>32?broadPhase(shapes):undefined
+  const linked=new Set<Motion>()
+  if(pairs&&finish)for(const row of rows){
+    linked.add(row.a)
+    if(row.b)linked.add(row.b)
+  }
   for(let i=0;i<all.length;i++){
     const a=all[i], x=a.body
     if(!a.im||!solid(x))continue
+    // A motionless isolated sphere resting exactly on the plane needs
+    // only its vertical impulse. Keep all linked or sliding bodies on the
+    // normal solver path. Sweeps still see and can wake this body.
+    if(finish&&pairs&&!pairs[i].length&&!linked.has(a)&&!obstacles.length&&
+      shapes[i].length===1&&x.geometry.kind==='sphere'&&x.position[1]===floor+x.geometry.radius&&
+      !a.v[0]&&!a.v[2]&&a.v[1]<=0&&(a.v[1]>=-.5||!x.restitution)&&
+      !a.w[0]&&!a.w[1]&&!a.w[2]){
+      a.v[1]=0
+      continue
+    }
     for(const p of shapes[i]){
       ground(rows,a,p,floor,h,finish,continuous?.has(x.id))
       for(const obstacle of obstacles)if((x.group&obstacle.accepts)&&(obstacle.group&x.accepts))
         count+=collide(rows,a,undefined,p,obstacle,h)
-      for(let j=0;j<all.length;j++){
+      const list=pairs?.[i]
+      for(let k=0;k<(list?.length??all.length);k++){
+        const j=list?list[k]:k
         const b=all[j],y=b.body
         if(i===j||(b.im&&j<i)||!(x.group&y.accepts)||!(y.group&x.accepts)||
           x.excludes.includes(y.id)||y.excludes.includes(x.id)||!solid(y))continue

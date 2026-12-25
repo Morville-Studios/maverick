@@ -15,7 +15,7 @@ import {gameplay} from './gameplay-017.mjs'
 const simulation=process.argv.includes('--simulation')
 const uncapped=process.argv.includes('--uncapped')
 const expanded=simulation||process.argv.includes('--gameplay')
-const flags=new Set(['--simulation','--gameplay','--uncapped','--gpu-profile','--tiers','--diagnostics','--sustained','--baseline','--walkers','--pacing-only','--include-repeated','--shared-materials','--software'])
+const flags=new Set(['--simulation','--gameplay','--uncapped','--gpu-profile','--tiers','--diagnostics','--sustained','--baseline','--walkers','--pacing-only','--include-repeated','--shared-materials','--software','--batch-skins'])
 for(const arg of process.argv.slice(2))assert(flags.has(arg),'Unknown benchmark option '+arg)
 const baseline=process.argv.includes('--baseline'),walkers=process.argv.includes('--walkers')
 const base=baseline?resolve(process.env.MAVERICK_REFERENCE_DIR??'.artifacts/m147/baseline')+'/':'.artifacts/npm/'
@@ -47,7 +47,7 @@ const repeated=process.argv.includes('--include-repeated')
 if(repeated&&!pacing)throw Error('--include-repeated requires --pacing-only')
 const sharing=expanded||process.argv.includes('--shared-materials')
 const entry=expanded?'('+gameplay.toString()+')('+simulation+','+uncapped+')':process.argv.includes('--tiers')?'('+tierTrial.toString()+')()':diagnostic?'('+checkCelDiagnostics.toString()+")({...(await import('@morvillestudios/maverick/render3d')),...(await import('@morvillestudios/maverick/cinematic'))},'/rowan.glb')":
-  '('+trial.toString()+')('+[pacing,sharing,repeated,walkers,sustained,profileGPU].join(',')+')'
+  '('+trial.toString()+')('+[pacing,sharing,repeated,walkers,sustained,profileGPU,process.argv.includes('--batch-skins')].join(',')+')'
 const page='<canvas></canvas><script type="importmap">'+JSON.stringify({imports})+'</script>'+
   '<script type="module">'+entry+'.then(result=>fetch("/result",{method:"POST",body:JSON.stringify(result)}),error=>fetch("/result",{method:"POST",body:JSON.stringify({error:error.stack})}))</script>'
 const {promise,resolve:done,reject}=Promise.withResolvers()
@@ -75,7 +75,7 @@ const profile=mkdtempSync(resolve(process.env.MAVERICK_QA_DIR??'.artifacts','pro
 const binary=process.env.CHROME_BIN??(process.platform==='win32'?'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe':'google-chrome')
 const child=spawn(binary,['--headless',...(process.platform==='win32'?['--edge-skip-compat-layer-relaunch']:[]),'--enable-gpu','--disable-background-timer-throttling','--disable-renderer-backgrounding','--remote-debugging-port=0','--disable-background-networking','--no-first-run',
   ...(uncapped?['--disable-frame-rate-limit','--disable-gpu-vsync']:[]),
-  ...(profileGPU?['--enable-webgl-developer-extensions']:[]),
+  ...(profileGPU||process.argv.includes('--batch-skins')?['--enable-webgl-developer-extensions']:[]),
   ...(software?['--use-angle=swiftshader','--enable-unsafe-swiftshader']:[]),
   '--user-data-dir='+profile,'http://127.0.0.1:'+server.address().port+'/'],{stdio:['ignore','ignore','inherit'],windowsHide:true})
 child.on('error',reject)
@@ -87,6 +87,7 @@ try{
   if(result.error)throw Error(result.error)
   const {preview,...report}=result
   if(report.trace){
+    report.trace.integrity=pkg.integrity
     const location=resolve(profile,'trace.json')
     writeFileSync(location,JSON.stringify(report.trace))
     const {frames,stalls,...metrics}=report.trace
@@ -107,15 +108,15 @@ try{
   server.close()
 }
 
-async function trial(pacing,shareActorMaterials,repeated,walkers,sustained,profileGPU){
+async function trial(pacing,shareActorMaterials,repeated,walkers,sustained,profileGPU,batchActorSkins){
   const {createViewport}=await import('@morvillestudios/maverick/render3d')
   const {FrameProfiler3D,CrowdDirector3D}=await import('@morvillestudios/maverick/production')
   const {createCameraBank,captureTake}=await import('@morvillestudios/maverick/cinematic')
   const warmup=5,samples=walkers?20:30,captureFrames=240,canvas=document.querySelector('canvas')
-  const view=createViewport(canvas,{studio:true,shareActorMaterials})
-  const meter=new FrameProfiler3D(view),gl=canvas.getContext('webgl2')
+  const view=createViewport(canvas,{studio:true,shareActorMaterials,batchActorSkins})
+  const meter=new FrameProfiler3D(view,batchActorSkins?360:120),gl=canvas.getContext('webgl2')
   const identity=gl.getExtension('WEBGL_debug_renderer_info')
-  const result={browser:navigator.userAgent,renderer:identity?gl.getParameter(identity.UNMASKED_RENDERER_WEBGL):null,
+  const result={batchActorSkins,browser:navigator.userAgent,renderer:identity?gl.getParameter(identity.UNMASKED_RENDERER_WEBGL):null,
     warmup,samples,capabilities:meter.capabilities,assets:[],loads:[],crowds:[],captures:[]}
   const round=v=>Math.round(v*100)/100
   const now=()=>performance.now()
@@ -168,6 +169,18 @@ async function trial(pacing,shareActorMaterials,repeated,walkers,sustained,profi
     cancelled.abort()
     await pending.then(()=>{throw Error('Cancelled model resolved')},err=>{if(err.name!=='AbortError')throw err})
     await load()
+    if(batchActorSkins&&pacing){
+      const tick=()=>new Promise(resolve=>requestAnimationFrame(()=>resolve(now())))
+      let last=await tick()
+      result.idle=[]
+      for(let i=0;i<60;i++){
+        const end=await tick()
+        result.idle.push(end-last)
+        last=end
+      }
+      result.width=canvas.width
+      result.height=canvas.height
+    }
     // Dedicated asynchronous trial. A synchronous loop fills the four pending
     // timer slots during warm-up. Never count those samples as measured frames.
     if(profileGPU){
@@ -231,29 +244,32 @@ async function trial(pacing,shareActorMaterials,repeated,walkers,sustained,profi
         const intervals=[],cpu=[]
         let start=await next()
         const duration=sustained&&[1,12,50,200].includes(count)&&(!single||count!==1)?60000:0
+        // Preserve the frozen synchronous hash frame. Extend only the paced P16 trial.
+        const fullStress=batchActorSkins&&count===200
+        const settle=fullStress?60:warmup,measured=fullStress?300:samples
         let measuredStart
-        for(let i=0;i<heads.length||start-measuredStart<duration;i++){
-          if(i===warmup)measuredStart=start
+        for(let i=0;i<settle+measured||start-measuredStart<duration;i++){
+          if(i===settle)measuredStart=start
           const before=now()
-          const stats=view.render(frame(count,i,single))
-          if(i>=warmup)cpu.push(now()-before)
+          const stats=fullStress?meter.measure(i,()=>view.render(frame(count,i,single))):view.render(frame(count,i,single))
+          if(i>=settle)cpu.push(now()-before)
           if(stats.draws!==draws||stats.triangles!==triangles||stats.geometries!==geometries||
             stats.textures!==textures||i<heads.length&&JSON.stringify(view.joints('person'+(count-1)).head)!==heads[i])
             throw Error('Paced draw differs at '+count+' actors, frame '+i)
           const end=await next()
-          if(i>=warmup)intervals.push(end-start)
+          if(i>=settle)intervals.push(end-start)
           start=end
         }
         flush()
-        if(intervals.length<samples||cpu.length!==intervals.length||start-measuredStart<duration)throw Error('Incomplete callback trial')
+        if(intervals.length<measured||cpu.length!==intervals.length||start-measuredStart<duration)throw Error('Incomplete callback trial')
         // The synchronous loop cannot collect delayed GPU queries. Poll after
         // yielding to the browser, without introducing waits into the paced run.
-        const resolved=meter.report().samples.slice(-samples)
+        const resolved=meter.report().samples.slice(-measured)
         const gpu=resolved.flatMap(s=>s.gpuMs===null?[]:[s.gpuMs])
         result.crowds.at(-1).gpuSamples=gpu.length
         result.crowds.at(-1).gpuMs=gpu.length?summary(gpu):null
         result.crowds.at(-1).raw={intervals,cpu,waits,history:resolved}
-        result.crowds.at(-1).paced={measuredMs:round(start-measuredStart),frames:intervals.length,callbackMs:summary(intervals),submitMs:summary(cpu),
+        result.crowds.at(-1).paced={warmup:settle,measuredMs:round(start-measuredStart),frames:intervals.length,callbackMs:summary(intervals),submitMs:summary(cpu),
           callbacksPerSecond:round(1000*intervals.length/intervals.reduce((a,b)=>a+b,0))}
       }
     }

@@ -1,3 +1,4 @@
+import {receipt} from './receipt.js'
 import {timing} from './model.js'
 
 // A Town Square report includes failed attempts and in-world preset changes.
@@ -15,10 +16,12 @@ export function townSession(preset){
         readyMs=performance.now()-started
         this.phase='first-frame'
       }
-      current={frame:this.drawn,preset:request,...quality,shadows:quality.scale>=1,drawn:0,timing:timing()}
+      current={frame:this.drawn,preset:request,...quality,shadows:quality.scale>=1,drawn:0,timing:timing(),metrics:receipt()}
       changes.push(current)
     },
-    sample(action,elapsed,hz){
+    sample(action,elapsed,hz,work){
+      if(!current.drawn&&work)Object.assign(current,work.settings)
+      if(current.drawn)current.metrics.add(elapsed,hz,work)
       if(!this.drawn){
         firstDrawMs=performance.now()-started
         this.phase='drawing'
@@ -35,8 +38,8 @@ export function townSession(preset){
         preset:this.preset,scale:this.scale,size:this.size,error:this.error,
         readyMs,firstDrawMs,failedPhase:this.error?this.phase:undefined,
         failedPreset:this.error?(this.failedPreset??current?.preset??this.preset):undefined,
-        shadows:this.scale>=1,input:[...this.input],drawn:this.drawn,frames:total.report(),
-        changes:changes.map(({timing,...settings})=>({...settings,frames:timing.report()}))
+        shadows:current?.shadows??this.scale>=1,input:[...this.input],drawn:this.drawn,frames:total.report(),
+        changes:changes.map(({timing,metrics,...settings})=>({...settings,metrics:metrics.report(),frames:timing.report()}))
       }
     }
   }

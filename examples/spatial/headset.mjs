@@ -10,15 +10,42 @@ export function emulateHeadset(){
   let gl,layer
   delete window.XRWebGLBinding
   WebGL2RenderingContext.prototype.makeXRCompatible=async()=>{}
+  const fxaaShaders=new WeakSet(),resolved=new WeakSet()
   const shader=WebGL2RenderingContext.prototype.shaderSource
   WebGL2RenderingContext.prototype.shaderSource=function(program,source){
-    if(source.includes('ApplyFXAA('))result.fxaa=true
+    if(source.includes('ApplyFXAA('))fxaaShaders.add(program)
     return shader.call(this,program,source)
   }
   const storage=WebGL2RenderingContext.prototype.renderbufferStorageMultisample
   WebGL2RenderingContext.prototype.renderbufferStorageMultisample=function(type,samples,...args){
-    result.samples=Math.max(result.samples||0,samples)
+    result.maxAllocatedSamples=Math.max(result.maxAllocatedSamples||0,samples)
     return storage.call(this,type,samples,...args)
+  }
+  // Three also allocates a multisample refraction texture for Celia's
+  // corneas. Trace resolves to the texture sampled by the FXAA eye quad.
+  const api=WebGL2RenderingContext.prototype
+  const blit=api.blitFramebuffer,draw=api.drawElements
+  api.blitFramebuffer=function(...args){
+    if(layer && this===gl && (args[8]&gl.COLOR_BUFFER_BIT) && gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING)){
+      const attachment=gl.getFramebufferAttachmentParameter(gl.DRAW_FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.FRAMEBUFFER_ATTACHMENT_OBJECT_NAME)
+      if(attachment instanceof WebGLTexture)resolved.add(attachment)
+    }
+    return blit.apply(this,args)
+  }
+  api.drawElements=function(...args){
+    if(this===gl && layer && args[1]===6 && result.frames<=3 && gl.getParameter(gl.DRAW_FRAMEBUFFER_BINDING)===layer.framebuffer){
+      const program=gl.getParameter(gl.CURRENT_PROGRAM)
+      if(gl.getAttachedShaders(program).some(shader=>fxaaShaders.has(shader))){
+        const unit=gl.getUniform(program,gl.getUniformLocation(program,'tDiffuse'))
+        const previous=gl.getParameter(gl.ACTIVE_TEXTURE)
+        gl.activeTexture(gl.TEXTURE0+unit)
+        const input=gl.getParameter(gl.TEXTURE_BINDING_2D)
+        gl.activeTexture(previous)
+        if(input)result.fxaaEyes++
+        if(resolved.has(input))result.resolvedEye=true
+      }
+    }
+    return draw.apply(this,args)
   }
   const viewport=WebGL2RenderingContext.prototype.viewport
   WebGL2RenderingContext.prototype.viewport=function(x,y,w,h){
@@ -28,16 +55,24 @@ export function emulateHeadset(){
   window.XRWebGLLayer=class {
     constructor(session,context,options){
       if(options.framebufferScaleFactor!==1)throw Error('Unsupported XR layer scale')
-      result.samples=0
+      result.maxAllocatedSamples=0
+      result.fxaaEyes=0
+      result.resolvedEye=false
       result.frames=0
       result.widths=[]
       delete result.eyes
       layer=this;gl=context
+      this.buffers=[]
+      session.addEventListener('end',()=>{
+        context.deleteFramebuffer(this.framebuffer)
+        for(const buffer of this.buffers)context.deleteRenderbuffer(buffer)
+      },{once:true})
       this.framebufferWidth=512;this.framebufferHeight=256
       this.framebuffer=gl.createFramebuffer()
       gl.bindFramebuffer(gl.FRAMEBUFFER,this.framebuffer)
       for(const [type,attachment] of [[gl.RGBA8,gl.COLOR_ATTACHMENT0],[gl.DEPTH_COMPONENT16,gl.DEPTH_ATTACHMENT]]){
         const buffer=gl.createRenderbuffer()
+        this.buffers.push(buffer)
         gl.bindRenderbuffer(gl.RENDERBUFFER,buffer)
         gl.renderbufferStorage(gl.RENDERBUFFER,type,512,256)
         gl.framebufferRenderbuffer(gl.FRAMEBUFFER,attachment,gl.RENDERBUFFER,buffer)
@@ -80,10 +115,13 @@ export function emulateHeadset(){
       if(result.holdSpace)await new Promise(resolve=>{window.resumeSpace=resolve})
       return {}
     }
-    cancelAnimationFrame(id){cancelAnimationFrame(id)}
+    cancelAnimationFrame(id){clearTimeout(id)}
     requestAnimationFrame(callback){
       if(result.stall)return 0
-      return requestAnimationFrame(ms=>{
+      // XR presentation has its own clock. A queued desktop canvas swap
+      // must not prevent the next session from receiving tracking callbacks.
+      return setTimeout(()=>{
+        const ms=performance.now()
         if(this.ended)return
         result.frames++
         callback(ms,{session:this,getPose:()=>this.inputSources[0]?.hand?null:views[0],
@@ -104,7 +142,7 @@ export function emulateHeadset(){
           return new Set(new Uint32Array(data.buffer)).size
         })
         result.error=gl.getError()
-      })
+      },1000/this.frameRate)
     }
     async end(){this.ended=true;this.dispatchEvent(new Event('end'))}
   }

@@ -356,6 +356,15 @@ export function createNative2D(canvas:HTMLCanvasElement){
   }
   return {
     context,view,
+    discard(){
+      release()
+      clear=true
+      stack.length=matrices.length=0
+      clip={};matrix=identity
+      rect=circle=undefined;rounding=0;points=[]
+      scratch.width=1
+      used.clear();labels.clear()
+    },
     draw3D(frame:Frame3D){
       // A world replaces the default clear color. Subsequent screen commands
       // are composed in order after any overlays supplied by the frame.

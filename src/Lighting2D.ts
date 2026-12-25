@@ -1,3 +1,5 @@
+import { lightAt2D, type ShadowMap2D } from './ShadowMap2D';
+import { parseCssColorRgba } from './WebGL2Renderer';
 import { Camera2D } from './Camera2D';
 import { GameViewport } from './GameViewport';
 
@@ -11,6 +13,7 @@ export interface PointLight2D {
   y: number;
   /** Outer light radius in logical pixels. */
   radius: number;
+  height?: number;
   /** Optional CSS color for colored additive glow (default `'#ffaa44'`). */
   color?: string;
   /** Light intensity in `0..1` (default `1`). */
@@ -25,6 +28,7 @@ export interface Lighting2DConfig {
   ambientColor?: string;
   /** Ambient darkness opacity in `0..1` (`0` = daylight, `0.85` = dark dungeon; default `0.7`). */
   ambientAlpha?: number;
+  shadows?: ShadowMap2D;
 }
 
 /**
@@ -33,10 +37,12 @@ export interface Lighting2DConfig {
 export class Lighting2D {
   ambientColor: string;
   ambientAlpha: number;
+  shadows?: ShadowMap2D;
   private _lights: Map<string, PointLight2D> = new Map();
   private _lightmap: HTMLCanvasElement | null = null;
 
   constructor(config: Lighting2DConfig = {}) {
+    this.shadows=config.shadows;
     this.ambientColor = config.ambientColor ?? '#050814';
     this.ambientAlpha = Math.min(1, Math.max(0, config.ambientAlpha ?? 0.7));
   }
@@ -80,7 +86,7 @@ export class Lighting2D {
   draw(viewport: GameViewport, camera?: Camera2D) {
     const width = viewport.Config.width ?? 360;
     const height = viewport.Config.height ?? 270;
-    if (viewport.NativeSurface?.lighting) {
+    if (!this.shadows && viewport.NativeSurface?.lighting) {
       const lights = Array.from(this._lights.values())
         .filter(light => light.enabled !== false && light.radius > 0)
         .map(light => {
@@ -102,6 +108,29 @@ export class Lighting2D {
 
       const lctx = this._lightmap.getContext('2d');
       if (lctx) {
+        if(this.shadows){
+          const image=lctx.createImageData(width,height),data=image.data;
+          const ambient=parseCssColorRgba(this.ambientColor);
+          const lights=this.Lights.map(light=>({light,color:parseCssColorRgba(light.color??'#fff')}));
+          for(let y=0,i=0;y<height;y++)for(let x=0;x<width;x++,i+=4){
+            const centre={x:x+.5,y:y+.5},p=camera?camera.screenToWorld(centre):centre;
+            let dark=this.ambientAlpha;
+            let r=0,g=0,b=0;
+            for(const {light,color} of lights){
+              const f=lightAt2D(light,p,this.shadows);
+              dark*=1-f;r+=color[0]*f;g+=color[1]*f;b+=color[2]*f;
+            }
+            const alpha=Math.min(1,dark+.22*Math.max(r,g,b));
+            const scale=255/(alpha||1);
+            data[i]=scale*(ambient[0]*dark+.22*r);
+            data[i+1]=scale*(ambient[1]*dark+.22*g);
+            data[i+2]=scale*(ambient[2]*dark+.22*b);
+            data[i+3]=255*alpha;
+          }
+          lctx.putImageData(image,0,0);
+          ctx.drawImage(this._lightmap,0,0,width,height);
+          return;
+        }
         lctx.clearRect(0, 0, width, height);
         lctx.globalCompositeOperation = 'source-over';
         lctx.globalAlpha = this.ambientAlpha;

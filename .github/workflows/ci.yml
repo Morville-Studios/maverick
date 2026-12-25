@@ -25,7 +25,7 @@ jobs:
       - run: node tools/qa/sync-headless.mjs --check
       - run: npm run typecheck
       - run: npm test
-      - run: node --test tools/qa/cinemo-packets.test.mjs
+      - run: node --test tools/qa/cinemo-packets.test.mjs tools/qa/gameplay-gate.test.mjs
       - run: npm test --prefix packages/physics-contract
       - run: npm run test:consumer --prefix packages/physics-contract
       - run: npm run build
@@ -93,6 +93,9 @@ jobs:
           npm test
           npm run build
       - run: npm --prefix examples/spatial run install:candidates
+      - name: Compile guides and run examples with the installed candidate
+        run: node tools/qa/integrations018.mjs "$GITHUB_WORKSPACE/examples/spatial/node_modules/@morvillestudios/maverick"
+      - run: node --test tools/qa/crowd-series018.test.mjs
       - run: node --test examples/spatial/town/xr.test.js examples/spatial/town/picking.test.js
   dependency-review:
     runs-on: ubuntu-latest

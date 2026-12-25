@@ -1,5 +1,7 @@
 # Task ledger
 
+[0.19.0 implementation ledger](MAV-151.md)
+
 The [product roadmap](../../ROADMAP.md) is the current cross-product sequence and supersedes historical ordering or stale status notes in older task records. Task evidence and detailed acceptance criteria remain in those records.
 
 Use existing issue tracking if it already provides durable IDs and equivalent state; otherwise copy the task template into this folder as `MAV-<id>.md`. Do not maintain two competing status sources. Record approved spec and dependencies before scheduling. The lead owns status changes. Do not create fake tasks or mark work complete without evidence. See ../WORKFLOW.md.
@@ -8,7 +10,7 @@ The historical Circus delegation order and worker boundaries are in [the 2026-11
 
 ## Current records
 
-- [MAV-150 – 0.18.0 competitive verification and production quality, planning only](MAV-150.md)
+- [MAV-150 – 0.18.0 competitive verification and production quality, implementation and verification](MAV-150.md)
 
 - [MAV-148 – 0.16.0, engine and IDE separation, verified locally](MAV-148.md)
 - [MAV-149 – 0.17.0, runtime completion, performance and reliability, AC1–AC19 verified locally](MAV-149.md)

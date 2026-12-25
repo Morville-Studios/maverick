@@ -15,7 +15,9 @@ if(interchange&&!process.env.MAVERICK_GLBS)throw Error('Set MAVERICK_GLBS to the
 const delivery=process.argv.includes('--delivery')
 const repeated=process.argv.includes('--repeated-actors')
 const lightGraph=process.argv.includes('--light-graph')
-const worker=lightGraph?'light-graph':repeated?'repeated':delivery?'delivery':interchange?'interchange':process.argv.find(arg=>arg.startsWith('--actor-worker='))?.split('=')[1]
+const suite=process.argv.find(arg=>arg.startsWith('--render-suite='))?.split('=')[1]
+if(suite&&!/^[a-z0-9-]+$/.test(suite))throw Error('Unknown render suite')
+const worker=suite?'render':lightGraph?'light-graph':repeated?'repeated':delivery?'delivery':interchange?'interchange':process.argv.find(arg=>arg.startsWith('--actor-worker='))?.split('=')[1]
 if(process.argv.includes('--actors') && !worker){
   // Each mode owns a fresh browser and GPU context. Reusing a restored context
   // across page navigations can stall some headless browser/driver combinations.
@@ -30,14 +32,14 @@ if(process.argv.includes('--actors') && !worker){
 const {server,url:base}=await serve()
 const profile=resolve('.artifacts','edge-'+Date.now())
 let phase='browser startup'
-const timeout=setTimeout(()=>{console.error('Browser regression timed out during: '+phase);edge.kill();process.exit(2)},600000)
+const timeout=setTimeout(()=>{console.error('Browser regression timed out during: '+phase);edge.kill();process.exit(2)},suite==='crowd'?1800000:600000)
 // Forced context restoration of skinned models can stall on some hardware drivers.
 // Run the extended actor suite on SwiftShader by default; set MAVERICK_TEST_GPU=hardware
 // to exercise the actual GPU. The ordinary browser suite still uses the actual GPU.
 const software=delivery||interchange||process.argv.includes('--actors') && process.env.MAVERICK_TEST_GPU!=='hardware'
 const edge=spawn(process.env.EDGE||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
  ['--headless',...(process.platform==='win32'?['--edge-skip-compat-layer-relaunch']:[]),'--no-first-run','--disable-background-timer-throttling','--disable-renderer-backgrounding',
- '--enable-gpu',...(repeated||lightGraph?['--enable-webgl-developer-extensions']:[]),...(software?['--use-angle=swiftshader','--enable-unsafe-swiftshader']:[]),
+ '--enable-gpu',...(suite||repeated||lightGraph?['--enable-webgl-developer-extensions']:[]),...(software?['--use-angle=swiftshader','--enable-unsafe-swiftshader']:[]),
  '--window-size=900,850','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],
  {windowsHide:true,stdio:'ignore'})
 let ws
@@ -52,6 +54,7 @@ try{
     const msg=JSON.parse(event.data)
     if(msg.method!=='Runtime.consoleAPICalled') return
     const message=msg.params.args[0]?.value
+    if(suite&&msg.params.type==='error')console.error(msg.params.args.map(a=>a.value).join(' '))
     if(typeof message==='string' && message.startsWith('[actor-test] ')) {
       phase=message.slice('[actor-test] '.length)
       console.log('  '+phase)
@@ -83,6 +86,28 @@ try{
       if(await evaluate('location.href==='+JSON.stringify(url)+'&&document.readyState==="complete"'))break
     }
 
+  }
+  if(suite){
+    phase=suite
+    const {check}=await import('./render-'+suite+'.mjs')
+    await page('delivery')
+    const input=(suite==='morph-cost'||suite==='shape-cache')&&process.argv.includes('--all-frames')?true:suite==='deformation'?Buffer.from(testGLB(.2,1)).toString('base64'):suite==='skins'?Buffer.from(testGLB(0,0,{name:'veil',alphaMode:'BLEND',
+      pbrMetallicRoughness:{baseColorFactor:[.3,.5,1,.25]}})).toString('base64'):undefined
+    const cpu=process.env.MAVERICK_CPU_PROFILE
+    if(cpu){
+      await send('Profiler.enable')
+      await send('Profiler.start')
+    }
+    const shapes=fs.existsSync(resolve(process.env.MAVERICK_RENDERER_DIST??'dist/render3d','actor-shape-pass.js'))
+    const args=suite==='morph-cost'?[!!input,null,shapes]:
+      suite==='parts'||suite==='local-poses'?[shapes]:input===undefined?[]:[input]
+    const report=await evaluate('('+check.toString()+')(...'+JSON.stringify(args)+')')
+    if(cpu){
+      const {profile}=await send('Profiler.stop')
+      fs.writeFileSync(cpu,JSON.stringify(profile),{flag:'wx'})
+      await send('Profiler.disable')
+    }
+    console.log(JSON.stringify(report))
   }
   if(lightGraph){
     const {checkLightGraph}=await import('./light-graph.mjs')

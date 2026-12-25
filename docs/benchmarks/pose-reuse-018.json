@@ -1,0 +1,24 @@
+[
+  {
+    "repeated": false,
+    "vertices": 6971100,
+    "requests": 60000,
+    "poseHits": 59400,
+    "exactHits": 0,
+    "unique": 72000,
+    "bytes": 60230304000,
+    "changed": 98,
+    "maxError": 42
+  },
+  {
+    "repeated": true,
+    "vertices": 7065400,
+    "requests": 60000,
+    "poseHits": 59700,
+    "exactHits": 0,
+    "unique": 72000,
+    "bytes": 61045056000,
+    "changed": 93,
+    "maxError": 23
+  }
+]

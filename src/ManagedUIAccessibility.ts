@@ -1,3 +1,4 @@
+import { bindComposedText } from './ComposedText';
 import type { Game } from './Game';
 import type { ManagedUILayoutData } from './ManagedUILayout';
 import { UIButton, UICheckbox, UIDialogBox, UILabel, UIProgressBar, UIScrollView, UISlider, UITextInput, type UINode } from './UI';
@@ -50,6 +51,7 @@ export function mountManagedUIAccessibility(game: Game, layout: ManagedUILayoutD
   const root = document.createElement('section');
   root.setAttribute('aria-label', layout.id);
   if (layout.modal) { root.tabIndex = -1; root.setAttribute('role', 'dialog'); root.setAttribute('aria-modal', 'true'); }
+  const fields = new Map<string,ReturnType<typeof bindComposedText>>();
   const elements = new Map<string, HTMLElement>();
   const previouslyFocused = document.activeElement instanceof (document.defaultView?.HTMLElement ?? HTMLElement) ? document.activeElement as HTMLElement : null;
   const entry: ModalEntry = { root, previous: previouslyFocused };
@@ -77,7 +79,13 @@ export function mountManagedUIAccessibility(game: Game, layout: ManagedUILayoutD
       input.addEventListener('input', () => { if (acceptsInput()) node.Value = Number(input.value); }); element = input;
     } else if (node instanceof UITextInput) {
       const input = document.createElement('input'); input.type = 'text';
-      input.addEventListener('input', () => { if (acceptsInput() && node.value !== input.value) { node.value = input.value.slice(0, node.maxLength); node.onChange?.(node.value); } }); element = input;
+      fields.set(id, bindComposedText(input, value=>{
+        if(acceptsInput() && node.value!==value){
+          node.value=value.slice(0,node.maxLength);
+          node.onChange?.(node.value);
+        }
+      }));
+      element = input;
     } else if (node instanceof UIProgressBar) element = document.createElement('progress');
     else if (node instanceof UIDialogBox) {
       const dialog = document.createElement('div'); dialog.setAttribute('role', 'group');
@@ -148,7 +156,7 @@ export function mountManagedUIAccessibility(game: Game, layout: ManagedUILayoutD
       }
       else if (node instanceof UICheckbox) (element as HTMLInputElement).checked = node.checked;
       else if (node instanceof UISlider) { const input = element as HTMLInputElement; input.min = String(node.min); input.max = String(node.max); input.step = node.step ? String(node.step) : 'any'; input.value = String(node.Value); }
-      else if (node instanceof UITextInput) { const input = element as HTMLInputElement; input.maxLength = node.maxLength; input.placeholder = node.placeholder; if (input.value !== node.value) input.value = node.value; }
+      else if (node instanceof UITextInput) { const input = element as HTMLInputElement; input.maxLength = node.maxLength; input.placeholder = node.placeholder; fields.get(item.id)?.sync(node.value); }
       else if (node instanceof UIProgressBar) { const progress = element as HTMLProgressElement; progress.max = 1; progress.value = node.Value; }
       else if (node instanceof UIDialogBox) {
         const text = element.querySelector('[data-dialog-text]'); if (text) text.textContent = [node.speaker, node.VisibleText].filter(Boolean).join(': ');
@@ -186,7 +194,7 @@ export function mountManagedUIAccessibility(game: Game, layout: ManagedUILayoutD
   };
   const dispose = () => {
     if (disposed) return;
-    disposed = true;
+    disposed = true; fields.forEach(field=>field.dispose()); fields.clear();
     root.removeEventListener('keydown', trapFocus);
     roots.delete(root);
     root.remove();

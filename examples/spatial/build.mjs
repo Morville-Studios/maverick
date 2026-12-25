@@ -1,4 +1,5 @@
 import {build,normalizePath} from 'vite'
+import {createHash} from 'node:crypto'
 import path from 'node:path'
 import fs from 'node:fs'
 import {fileURLToPath} from 'node:url'
@@ -31,7 +32,11 @@ export async function bundle(name = 'town', {development=false}={}) {
   const xr = name==='town'
   const root = name==='office'?officeSource():path.join(dir,name)
   const outDir = path.join(output,name)
+  const models=['rowan','amara','celia'].map(id=>[id+'.glb',
+    path.resolve(dir,'../../docs/tutorial',id==='celia'?'models':'office',id+'.glb')])
   const result = await build({root, configFile:false, base:'./',publicDir:false,
+    define:xr?{__TOWN_MODELS__:JSON.stringify(Object.fromEntries(models.map(([file,src])=>
+      [file,createHash('sha256').update(fs.readFileSync(src)).digest('hex')])))}:{},
     plugins:[{
       name:'viewport-surface',
       enforce:'pre',
@@ -44,9 +49,7 @@ export async function bundle(name = 'town', {development=false}={}) {
     }],
     build:{outDir,emptyOutDir:true,target:'es2022',chunkSizeWarningLimit:1000}
   })
-  for(const id of ['rowan','amara']) {
-    const asset = id+'.glb'
-    const src = path.resolve(dir,'../../docs/tutorial/office',asset)
+  for(const [asset,src] of models) {
     if(!fs.existsSync(src)) throw Error('Missing bundled Office model: '+src)
     fs.copyFileSync(src,path.join(outDir,asset))
   }

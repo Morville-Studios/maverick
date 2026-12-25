@@ -16,9 +16,20 @@ for(const name of ['cinema','town','office','circus','kungfu']){
     assert.ok(file.split('/').every(part=>/^[\w.-]+$/.test(part)&&!part.startsWith('.')))
     const data=fs.readFileSync(path.join(output,name,file))
     assert.equal(createHash('sha256').update(data).digest('hex'),sha256)
+    // Standalone downloads include the model. All hosted games share one URL.
+    if(file==='celia.glb'){
+      const shared=path.join(dest,'models',file)
+      fs.mkdirSync(path.dirname(shared),{recursive:true})
+      fs.writeFileSync(shared,data)
+      continue
+    }
     const target=path.join(dest,['cinema','town','office'].includes(name)?'':'examples',name,file)
     fs.mkdirSync(path.dirname(target),{recursive:true})
-    fs.writeFileSync(target,data)
+    if(file==='index.html'&&requests.includes('celia.glb')){
+      const html=data.toString().replace(/<html\b/i,'<html data-celia="../models/celia.glb"')
+      assert.ok(html.includes('data-celia='))
+      fs.writeFileSync(target,html)
+    }else fs.writeFileSync(target,data)
   }
 }
 if(sync)console.log('Updated portal demos',dest)

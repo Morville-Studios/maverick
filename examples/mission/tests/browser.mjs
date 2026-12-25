@@ -59,18 +59,31 @@ try{
         stage=next
         console.log(route,stage)
       }
-      if(stage==='relay'&&!shot){
+      if(!shot&&stage&&await evalPage('document.querySelector(".hud")?.dataset.avatar==="celia"')){
+        await delay(300)
         console.log(await evalPage('document.querySelector(".hud").getBoundingClientRect().toJSON()'))
         writeFileSync('.artifacts/mission.png',Buffer.from((await send('Page.captureScreenshot')).data,'base64'))
         shot=true
       }
       if(stage==='won'&&await evalPage('location.search')===route)break
     }
+    assert.ok(shot,'Celia appeared during gameplay')
     assert.equal(stage,'won')
+    assert.equal(await evalPage('document.querySelector(".hud").dataset.avatar'),'celia')
     assert.equal(await evalPage('getComputedStyle(document.querySelector(".hud")).display'),'flex')
     assert.equal(await evalPage('document.querySelectorAll("canvas").length'),1)
     assert.equal(await evalPage('document.querySelector(".hud").dataset.events'),'core,relay,detour,portal,cross,intro,west,east,summit')
   }
+  assert.ok(urls.some(url=>url.endsWith('/celia.glb')))
+  await send('Network.setCacheDisabled',{cacheDisabled:true})
+  await send('Network.setBlockedURLs',{urls:['*celia.glb*']})
+  await send('Page.navigate',{url:origin+'/?missing-model'})
+  for(let i=0;i<100;i++){
+    await delay(100)
+    if(await evalPage('document.querySelector(".hud")?.dataset.avatar==="robot"'))break
+  }
+  assert.equal(await evalPage('document.querySelector(".hud")?.dataset.avatar'),'robot')
+  assert.equal(await evalPage('document.querySelector(".hud")?.dataset.missionStage'),'core')
   assert.ok(urls.some(url=>url.endsWith('/observatory.json')))
   assert.deepEqual(errors,[])
   for(const url of urls){

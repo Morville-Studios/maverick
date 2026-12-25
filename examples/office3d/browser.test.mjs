@@ -18,11 +18,14 @@ const routes = new Map([
   ['/office-simulation.mjs', path.join(here, 'simulation.mjs')], ['/engine.js', path.join(repo, 'dist/esm/index.js')],
   ['/three.module.js', path.join(repo, 'node_modules/three/build/three.module.js')],
   ['/three.core.js', path.join(repo, 'node_modules/three/build/three.core.js')],
+  ['/celia.glb',path.join(repo,'docs/tutorial/models/celia.glb')],
   ...['rowan', 'amara'].map(name => [`/${name}.glb`, path.join(fixtures, `${name}.glb`)]),
 ]);
+let celiaRequests = 0;
 let failAmara = false, amaraRequests = 0, rowanRequests = 0;
 const server = http.createServer((request, response) => {
   const pathname = new URL(request.url, 'http://localhost').pathname, file = routes.get(pathname) ?? officeModule(pathname,renderer,repo);
+  if(pathname==='/celia.glb') celiaRequests++;
   if(pathname==='/rowan.glb') rowanRequests++;
   if(pathname==='/amara.glb'){
     amaraRequests++;
@@ -83,6 +86,7 @@ try {
   assert.equal(await evaluate('!!window.__officeTest'), true, await evaluate('document.getElementById("status").textContent'));
   assert.equal(await evaluate('document.querySelector("[data-maverick-loading]") === null'),true);
   assert.equal(await evaluate('__officeTest.phases.includes("loading") && __officeTest.phases.includes("active") && __officeTest.activated >= 5000'),true);
+  assert.equal(celiaRequests,1);
   assert.deepEqual([rowanRequests,amaraRequests],[1,2]);
   assert.ok(await evaluate('__officeTest.phases.includes("failed")'));
   const outfit = await evaluate(`(()=>{
@@ -222,4 +226,9 @@ try {
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({ before, after, screenshot: screenshotPath }));
   }
-} finally { socket.close(); browser.kill(); server.closeAllConnections(); server.close(); }
+} finally {
+  // Edge can relaunch under a different PID. Close the actual test browser.
+  if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({id:2147483647,method:'Browser.close'}));
+  else browser?.kill();
+  server.closeAllConnections(); server.close();
+}

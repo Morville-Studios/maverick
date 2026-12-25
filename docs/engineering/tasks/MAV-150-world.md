@@ -1,0 +1,3 @@
+# MAV-150 world and gameplay implementation
+
+Track G037–G048, G058–G067 and G109–G111 under [the roadmap](../../SPEC-018.md), including P20, P27 and P28. Reuse MeshClusters3D, WorldCells3D, existing scene and navigation types, component validation, gameplay cameras and playback data. Add opt-in helpers to the existing package. Keep game rules, asset authoring and film direction outside. Preserve defaults and existing assets. Roll back by removing opt-in calls. Verification requires the checklist counts, independent references, browser jobs and packed public imports. See the [integration results](MAV-150.md#evidence-by-requirement) for verification.

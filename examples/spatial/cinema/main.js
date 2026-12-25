@@ -33,7 +33,7 @@ const shell=mountGameShell($('display'),{
 })
 shell.surface.append(canvas)
 function layout(){viewport.resize(1200,600,shell.settings.renderScale)}
-const viewport=createViewport(canvas,{studio:true})
+const viewport=createViewport(canvas,{studio:true,authoredCel:true})
 const profiler=new FrameProfiler3D(viewport)
 const sky=skyline()
 const blossoms=new ParticleEmitter3D({preset:'petals',seed:51,count:52,position:[0,3.5,-1.15],
@@ -83,7 +83,8 @@ for(let j=0;j<4;j++){
       [0x8c3531,0xc89557,0x315c65,0x927651,0x465071][(i+j*2)%5]))
   }
 }
-let listenerReaction,gradeLut,sample,count=0,playing=false,start=0,request
+const reactions={}
+let gradeLut,sample,count=0,playing=false,start=0,request
 function performanceAt(frame,seconds=frameSeconds(frame,rate)){
   count++
   const walk=approach(seconds)
@@ -91,7 +92,7 @@ function performanceAt(frame,seconds=frameSeconds(frame,rate)){
     camera:{...cameras.wide,kind:'perspective'},actors:[
       {id:'speaker',asset:'rowan',colors:{top:0xa13f27,Hood:0xa13f27},position:walk.position,rotation:[0,1,0],
         motion:{clip:seconds<2?'walk':'idle',seconds:seconds<2?walk.cycles:seconds}},
-      listenerReaction({id:'listener',asset:'amara',position:[.76,0,0],rotation:[0,-1,0],motion:{clip:'idle',seconds:seconds+.43}},seconds*24)
+      reactions[$('listenerModel').value]({id:'listener',asset:$('listenerModel').value,position:[.76,0,0],rotation:[0,-1,0],motion:{clip:'idle',seconds:seconds+.43}},seconds*24)
     ]}
 }
 function present(index,choice=$('shot').value,reverse=false,cel=$('cel').checked){
@@ -203,9 +204,9 @@ function setupTest(){
 }
 async function init(){
   layout()
-  for(const id of ['rowan','amara']){
-    const {asset:info}=await prepareGLB(viewport,id,'./'+id+'.glb',{clips:['idle','walk']})
-    if(id==='amara')listenerReaction=facialTrack3D(info,[{
+  for(const id of ['rowan','amara','celia']){
+    const {asset:info}=await prepareGLB(viewport,id,id==='celia'&&document.documentElement.dataset.celia || './'+id+'.glb',{clips:['idle','walk']})
+    if(id!=='rowan')reactions[id]=facialTrack3D(info,[{
       name:'answer',joints:{head:[.26,-.09,.06]},
       keys:[{frame:86,weight:0},{frame:96,weight:1},{frame:104,weight:-.25},{frame:114,weight:0}]
     }])
@@ -226,7 +227,7 @@ async function init(){
     const a=document.createElement('a')
     a.download='maverick-'+sample.index+'.png';a.href=canvas.toDataURL();a.click()
   }
-  $('set').onchange=()=>{
+  $('listenerModel').onchange=$('set').onchange=()=>{
     const index=sample.index
     sample=undefined
     present(index)

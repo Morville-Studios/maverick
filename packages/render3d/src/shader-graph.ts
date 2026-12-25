@@ -8,6 +8,8 @@ export type ShaderVector3D=readonly [ShaderScalar3D,ShaderScalar3D,ShaderScalar3
 export interface ShaderGraph3D {
   parameters?:Readonly<Record<string,number>>
   textures?:Readonly<Record<string,TextureHandle3D>>
+  /** 'geometry' shares evaluated positions with motion and visual picking. Numeric and UV inputs only. */
+  deformation?:'shader'|'geometry'
   /** Local offset before morph targets and skinning. */
   offset?:ShaderVector3D
   /** Linear RGB, after base layers or at the end of a camera panel. */
@@ -19,6 +21,7 @@ const binary=new Set(['+','-','*','min','max'])
 const names=['r','g','b']
 /** @internal */
 export function shaderPlan(graph:ShaderGraph3D,post=false){
+  if(graph.deformation!==undefined&&!['shader','geometry'].includes(graph.deformation))throw RangeError('Invalid deformation mode')
   const slots=new Map<string,string>(), values:Record<string,{value:unknown}>={}
   const declarations:string[]=[]
   const parameter=(n:number)=>{
@@ -64,6 +67,7 @@ export function shaderPlan(graph:ShaderGraph3D,post=false){
         if(id)return id
       }
       if('texture' in e&&typeof e.texture==='string'&&['r','g','b','a'].includes(e.channel)){
+        if(vertex&&graph.deformation==='geometry')throw RangeError('Geometry deformation cannot sample GPU-only textures')
         const id=slots.get('t'+e.texture)
         if(id)return 'textureLod('+id+','+uv+',0.).'+e.channel
       }

@@ -1,0 +1,53 @@
+{
+  "revision": 1,
+  "license": "MIT",
+  "licenseFile": "LICENSE",
+  "template": {
+    "id": "maverick.starter.v1",
+    "path": "packages/create-maverick/template",
+    "version": "0.8.0"
+  },
+  "sources": {
+    "LICENSE": "2d8efacb8f05a9431abca56b272840a2dbf4a0533aaac7e9c37134c4e039b473",
+    "packages/create-maverick/package.json": "d302cff430a21d647ad70543fd1f518f9e6a075497ae6216c7dfad3bf12bce75",
+    "packages/create-maverick/template/index.html": "720451b2b8d0d1e705f468cd39bfac327d98e8f2d55feba099491cc6c54152fe",
+    "packages/create-maverick/template/src/content/objects/Marker.ts": "23f0a0f550ea78d92c1c03afedbbe7ac59430498d2a02e6e908764d5d46d197b",
+    "packages/create-maverick/template/src/content/scenes/StarterScene.ts": "d399479d7355e521bce3dd09d106f74e497eb76f97fd1340582b9146f60efba7",
+    "packages/create-maverick/template/src/content/scenes/starter.scene.json": "903a5474de83050d3b97fdd92635e12306807666253fe596654950bb15bcd758",
+    "packages/create-maverick/template/src/content/spritesheets/marker.json": "bd5683a45950673e4c0a0fa2ce105664b1fc0d7f826f5bf7270e12507bcc87df",
+    "packages/create-maverick/template/src/game/InputPreset.ts": "06c261b27721c7a3c3b8f6824e1306302e84269e26294a9a200458bf2ecdc054",
+    "packages/create-maverick/template/src/game/MyGame.ts": "384f799a27db00959394ff7096e3685ebc0f1462bb2ea69fb481a718603a307d",
+    "packages/create-maverick/template/src/game/RoomBehavior.ts": "029c2bce3e46750d052c1e454c2b3aa2aee6ceb32e3f4692eeaf8af7446e26ea",
+    "packages/create-maverick/template/src/main.ts": "ad808c71b65b15726b9ef81d3098fe24e65e1127cfb969e627b8f41ddcc0d5c2",
+    "packages/create-maverick/template/src/vite-env.d.ts": "40ca1301791f72cc25fe61811e45295e435e6f2a2ce084d0b13cc421bab76c5a",
+    "packages/create-maverick/template/tests/unit/startup.test.mjs": "1d86227001f7463916c9052d4c4317f56a511034a1427c6ce5e196441b917f3a",
+    "packages/create-maverick/template/tools/room-entry.js": "b4d0c475ff0a4c63d55e5e3798ff8ed4b0d1424c63ecef1faf17448959852d9c",
+    "packages/create-maverick/template/tools/room-files.cjs": "29fa0c52625465c8ee8bb4085b232dc3ff5dafc10890d4ecb36aed08acbc4ee6",
+    "packages/create-maverick/template/tsconfig.json": "113c922dab21049573262af2369b7e9711fd69fce0cf26759f18144edcf3e9b0",
+    "packages/create-maverick/template/vite.config.cjs": "8157c16eaf7acf3378a0ba209abb581c890c87b749ee1fadb1dc1db2fc316ae1",
+    "packages/render3d/test/glb-fixture.js": "86ff007adbe9f031958ff30c9ee60b9d862efe349d77a1f6f9b570b7bdf94794"
+  },
+  "models": [
+    {
+      "id": "maverick.triangle.v1",
+      "source": "packages/render3d/test/glb-fixture.js",
+      "generate": "testGLB",
+      "args": [],
+      "clips": [],
+      "sha256": "7f3afeacef5b2409b374dcfe959c28000f969cebf1787f0abdd60f6d6dd4bb18"
+    },
+    {
+      "id": "maverick.fin.v1",
+      "source": "packages/render3d/test/glb-fixture.js",
+      "generate": "testGLB",
+      "args": [
+        1,
+        1
+      ],
+      "clips": [
+        "walk"
+      ],
+      "sha256": "5d385afffd0a8f61df3dd233244126913cd7e12145aba11793bba359894cfaa3"
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 export * from './rig-runtime.js'
 export {raycast3D,castShape3D,overlapShape3D,type Collider3D,type QueryFilter3D,type SweepVolume3D,type WorldHit3D} from './world-query.js'
-export * from './physics-world.js'
+export {PhysicsWorld3D,type PhysicsWorldOptions3D,type Link3D,type RigidBody3D,type Surface3D,type WorldImpact3D} from './physics-world.js'
 export * from './rig-hits.js'
 export {cameraSegment3D,type RigSegmentFilter3D,type RigSegmentHit3D} from './rig-query.js'
 export * from './secondary-mesh.js'

@@ -1,3 +1,5 @@
+import {catalogKey} from './LocaleCatalog';
+
 /** Nested or flat locale message dictionary. */
 export type LocaleDictionary = { [key: string]: string | LocaleDictionary };
 
@@ -59,6 +61,19 @@ export class LocalizationManager {
     return template.replace(/\{(\w+)\}/g, (_match, name: string) =>
       params[name] !== undefined ? String(params[name]) : `{${name}}`
     );
+  }
+
+  /** Context and plural lookup for importGettext dictionaries. */
+  plural(id:string,count:number,context='',params:Record<string,string|number>={}) {
+    for(const locale of [this._currentLocale,this._fallbackLocale]){
+      const category=new Intl.PluralRules(locale).select(count);
+      const template=this.resolve(locale,catalogKey(id,context,category))??this.resolve(locale,catalogKey(id,context,'other'));
+      if(template!==null){
+        const values:Record<string,string|number>={...params,count};
+        return template.replace(/\{(\w+)\}/g,(match,key:string)=>Object.prototype.hasOwnProperty.call(values,key)?String(values[key]):match);
+      }
+    }
+    return this.t(id,{...params,count});
   }
 
   private resolve(locale: string, key: string): string | null {

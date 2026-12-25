@@ -1,3 +1,4 @@
+import {interpolateGLSL,motionRows} from './crowd-interpolation.js'
 import { AnimatedBounds } from './animated-bounds.js'
 import { applyStudio, feather, inferSurface } from './studio.js'
 import {
@@ -68,13 +69,16 @@ class LiveDraw {
       throw new RangeError('Invalid skin palette')
     if (instances) {
       const rows=input.bakedMotion?.poses
+      const first=instances.length?motionRows(instances[0].palette):undefined
+      const packed=first&&first.source===rows?.data&&instances.every(actor=>motionRows(actor.palette)?.table===first.table)?first.table:undefined
+      const source=packed??rows?.data
       const canShare=rows && rows.width===palette.length/4 && rows.width<=limit &&
         Number.isInteger(rows.height) && rows.height>0 && rows.height<=limit &&
         rows.data.length===palette.length*rows.height && instances.length>0 &&
-        instances.every(actor=>actor.palette.buffer===rows.data.buffer &&
+        (packed?.length===rows.data.length||instances.every(actor=>actor.palette.buffer===rows.data.buffer &&
           actor.palette.byteOffset>=rows.data.byteOffset &&
           (actor.palette.byteOffset-rows.data.byteOffset)%palette.byteLength===0 &&
-          actor.palette.byteOffset+palette.byteLength<=rows.data.byteOffset+rows.data.byteLength)
+          actor.palette.byteOffset+palette.byteLength<=rows.data.byteOffset+rows.data.byteLength))
       const stride = canShare ? 20 : palette.length + 16
       if (stride / 4 > limit || instances.length > limit) throw new RangeError('Live cast exceeds texture limit')
       for (const actor of instances) {
@@ -83,11 +87,11 @@ class LiveDraw {
           throw new RangeError('Invalid live actor matrix or palette')
       }
       this.baked.value=!!canShare
-      if(!canShare || this.poses.value?.image.data!==rows.data){
+      if(!canShare || this.poses.value?.image.data!==source){
         this.poses.value?.dispose()
         this.poses.value=null
         if(canShare){
-          this.poses.value=new DataTexture(rows.data,rows.width,rows.height,RGBAFormat,FloatType)
+          this.poses.value=new DataTexture(source!,rows.width,rows.height,RGBAFormat,FloatType)
           this.poses.value.needsUpdate=true
         }
       }
@@ -102,7 +106,10 @@ class LiveDraw {
         const data = texture.image.data as unknown as Float32Array
         instances.forEach(({ model, palette }, i) => {
           data.set(model, i * stride)
-          if(canShare)data[i*stride+16]=(palette.byteOffset-rows.data.byteOffset)/palette.byteLength
+          if(canShare&&packed){
+            const {a,b,mix}=motionRows(palette)!
+            data.set([a,b,mix,1],i*stride+16)
+          }else if(canShare)data.set([(palette.byteOffset-rows.data.byteOffset)/palette.byteLength,0,0,0],i*stride+16)
           else data.set(palette, i * stride + 16)
         })
         texture.needsUpdate = true
@@ -132,16 +139,19 @@ class LiveDraw {
           }
           uniform highp sampler2D liveAnimation;
           uniform bool liveBaked;
+          ${interpolateGLSL}
           mat4 getBoneMatrix(float i) {
             if(!liveBaked)return liveMatrix(0) * liveMatrix(4 + int(i)*4);
-            int row=int(texelFetch(liveAtlas,ivec2(4,gl_InstanceID),0).x);
+            vec4 pair=texelFetch(liveAtlas,ivec2(4,gl_InstanceID),0);
+            if(pair.w>0.)return liveMatrix(0)*liveTRS(int(i)*4,pair.xyz);
+            int row=int(pair.x);
             ivec2 p=ivec2(int(i)*4,row);
             return liveMatrix(0)*mat4(texelFetch(liveAnimation,p,0),texelFetch(liveAnimation,p+ivec2(1,0),0),
               texelFetch(liveAnimation,p+ivec2(2,0),0),texelFetch(liveAnimation,p+ivec2(3,0),0));
           }
         `)
       }
-      if (material instanceof MeshDepthMaterial) return
+      if (!(material instanceof MeshStandardMaterial)) return
       shader.uniforms.liveAlpha = alpha!
       shader.uniforms.liveStyle = this.style
       shader.uniforms.liveGray = this.grayscale
@@ -254,6 +264,10 @@ export class LivePreview {
       this.opacity.push(alpha)
       material.userData.liveAlpha = alpha
       if (tips) tips.userData.liveAlpha = alpha
+      if(crowd)mesh.userData.bindDataPass=(target:MeshDepthMaterial)=>{
+        if(p.fitField)fitMaterial(target,this.fit)
+        this.draw.bind(target,true)
+      }
       this.draw.bind(material,crowd,alpha)
       if (tips) this.draw.bind(tips,crowd,alpha)
       if (crowd || p.fitField) {
@@ -286,6 +300,14 @@ export class LivePreview {
         throw new RangeError('Invalid fit weights')
       this.fit.set(input.fitWeights)
     } else this.fit.fill(0)
+    this.group.userData.selectInstances=input.instances?(indices:readonly number[])=>{
+      const select=(data:LiveSkin)=>{
+        this.draw.update(data,limit)
+        for(const mesh of this.meshes)(mesh.geometry as InstancedBufferGeometry).instanceCount=data.instances!.length
+      }
+      select({...input,instances:indices.map(i=>input.instances![i])})
+      return ()=>select(input)
+    }:undefined
     const count = palette.length / 16
     if (this.parts !== parts || this.skeleton?.bones.length !== count || this.crowd !== crowd) this.rebuild(parts,count,crowd)
     this.skeleton!.bones.forEach((bone,i) => bone.matrixWorld.fromArray(palette,i*16))
@@ -300,7 +322,10 @@ export class LivePreview {
         mesh.material.depthWrite = alpha === 1
         mesh.material.needsUpdate = true
       }
-      if (mesh.geometry instanceof InstancedBufferGeometry) mesh.geometry.instanceCount = input.instances!.length
+      if (mesh.geometry instanceof InstancedBufferGeometry) {
+        mesh.geometry.instanceCount=input.instances!.length
+        mesh.userData.liveInstances=input.instances
+      }
       mesh.material.wireframe = !!input.wireframe
       if (changed && !dirty?.has(i)) return
       mesh.geometry.attributes.position.needsUpdate = true

@@ -1,5 +1,14 @@
 import { controlProfile, type ControlProfile, type InputDevice } from './ControlProfile';
+import { InputContexts, containsTouch, type InputLayer } from './InputContexts';
 import type { GameMouseButtons } from './CanvasInput';
+
+export interface CompositeControl {
+  /** Base action names required together, e.g. ['sprint','forward']. */
+  all?:readonly string[];
+  /** Digital directions or a signed gamepad axis. Opposite keys cancel. */
+  axis?:{positive?:string;negative?:string;stick?:number;gamepadIndex?:number};
+  holdTicks?:number;
+}
 
 /** Active touch point in logical canvas coordinates. */
 export interface TouchPoint {
@@ -22,6 +31,83 @@ export type InputBinding =
  * and `isActionJustReleased` per fixed simulation step across keyboard, mouse, gamepad, and touch.
  */
 export class InputManager {
+  private layers: InputLayer[] = [];
+  private contexts?: InputContexts;
+  private get activeBindings() { return this.contexts?.actions ?? this._bindings; }
+
+  /**
+   * Route shared controls to the highest priority context, newest first on ties.
+   * The saved profile is the fallback. Call the returned remover when leaving the mode.
+   * Changes take effect on the next fixed input update.
+   */
+  pushContext(actions: ControlProfile['actions'], priority = 0): () => void {
+    if (!Number.isFinite(priority)) throw new RangeError('Invalid input context priority');
+    const layer = {priority, actions:controlProfile({actions}).actions};
+    for (const name of Object.keys(layer.actions)) {
+      if (this.composites.has(name)) throw new RangeError('Context shadows composite ' + name);
+    }
+    this.layers.push(layer);
+    this.refreshContexts();
+    return () => {
+      const index = this.layers.indexOf(layer);
+      if (index < 0) return;
+      this.layers.splice(index, 1);
+      this.refreshContexts();
+    };
+  }
+
+  private refreshContexts() {
+    if (!this.contexts && !this.layers.length) return;
+    const before = this.contexts ?? new InputContexts(this._bindings, []);
+    const next = new InputContexts(this._bindings, this.layers);
+    // Only block controls whose owner changed. Unrelated held inputs keep their edges.
+    this._keysDown.forEach(key => {
+      if (before.keys.get(key) !== next.keys.get(key)) {
+        this._blockedKeys.add(key);
+        this._keysDown.delete(key);
+      }
+    });
+    this._mouseDown.forEach(button => {
+      if (before.buttons.get(button) !== next.buttons.get(button)) {
+        this._blockedMouse.add(button);
+        this._mouseDown.delete(button);
+      }
+    });
+    this._gamepadDown.forEach((buttons, index) => buttons.forEach(button => {
+      const key = index + ':' + button;
+      if (before.gamepads.get(key) !== next.gamepads.get(key)) this.captureGamepadButton(button, index);
+    }));
+    this._touches.forEach(({x,y}, id) => {
+      if (before.touchOwner(x,y) !== next.touchOwner(x,y)) {
+        this._blockedTouches.add(id);
+        this._touches.delete(id);
+      }
+    });
+    this.contexts = this.layers.length ? next : undefined;
+  }
+
+  private composites=new Map<string,{spec:CompositeControl;ticks:number;value:number}>();
+  private resetComposites(){
+    this.composites.forEach((state,name)=>{
+      state.ticks=state.value=0;
+      this._currActions.delete(name);this._prevActions.delete(name);
+    });
+  }
+
+  /** Composites reference ordinary actions. Their hold clock advances once per fixed tick. */
+  bindComposite(name:string,spec:CompositeControl){
+    const {holdTicks=1,all=[],axis}=spec;
+    const inputs=[...all,axis?.positive,axis?.negative].filter((s):s is string=>s!==undefined);
+    if(!name||this.activeBindings.has(name)||!Number.isInteger(holdTicks)||holdTicks<1||
+       !inputs.length&&axis?.stick===undefined||inputs.some(s=>!this.activeBindings.has(s))||
+       axis?.stick!==undefined&&(!Number.isInteger(axis.stick)||axis.stick<0))
+      throw RangeError('Invalid composite control '+name);
+    this._prevActions.delete(name);this._currActions.delete(name);
+    this.composites.set(name,{spec:structuredClone(spec),ticks:0,value:0});
+  }
+
+  actionValue(name:string){return this.composites.get(name)?.value??Number(this.isActionPressed(name));}
+
   private _bindings: Map<string, InputBinding[]> = new Map();
   private _currentDevice: InputDevice | null = null;
   private _activeAxes = new Set<string>();
@@ -37,7 +123,11 @@ export class InputManager {
     const profile = controlProfile(value);
     if (!this._suppressed) { this.setSuppressed(true); this.setSuppressed(false); }
     this._bindings.clear();
-    for (const name of Object.keys(profile.actions)) this.bindAction(name, [...profile.actions[name]]);
+    for (const name of Object.keys(profile.actions)) {
+      this.composites.delete(name);
+      this._bindings.set(name, [...profile.actions[name]]);
+    }
+    this.refreshContexts();
     this._sensitivity = profile.sensitivity!;
     this._deadzone = profile.deadzone!;
     // A lower dead zone can expose a held stick that was previously treated as neutral.
@@ -81,7 +171,7 @@ export class InputManager {
       for (const id of Array.from(this._touches.keys())) this._blockedTouches.add(id);
       this._activeAxes.forEach(key => this._blockedAxes.add(key));
       this._keysDown.clear(); this._mouseDown.clear(); this._gamepadDown.clear(); this._touches.clear();
-      this._prevActions.clear(); this._currActions.clear();
+      this._prevActions.clear(); this._currActions.clear();this.resetComposites();
     }
     this._suppressed = suppressed;
   }
@@ -92,15 +182,21 @@ export class InputManager {
    * @param bindings - Array of keyboard key strings or `{ mouseButton }` descriptors.
    */
   bindAction(action: string, bindings: InputBinding[]) {
+    if(this._bindings.has(action))this.resetComposites();
+    this.composites.delete(action);
     this._bindings.set(action, [...bindings]);
+    this.refreshContexts();
   }
 
   /** Returns whether a named action has been bound before gameplay starts. */
-  hasAction(action: string): boolean { return this._bindings.has(action); }
+  hasAction(action: string): boolean { return this.activeBindings.has(action)||this.composites.has(action); }
 
   /** Removes all bindings for `action`. */
   unbindAction(action: string) {
+    this.resetComposites();
+    this.composites.delete(action);
     this._bindings.delete(action);
+    this.refreshContexts();
   }
 
   /** Updates raw keyboard state (called automatically by `Game`). */
@@ -276,13 +372,14 @@ export class InputManager {
     this._touches.clear();
     this._prevActions.clear();
     this._currActions.clear();
+    this.resetComposites();
     this._pads = [];
     this._currentDevice = null; this._activeAxes.clear();
     this._blockedKeys.clear(); this._blockedMouse.clear(); this._blockedGamepad.clear(); this._blockedAxes.clear(); this._blockedTouches.clear();
   }
 
   private evaluateAction(action: string): boolean {
-    const bindings = this._bindings.get(action);
+    const bindings = this.activeBindings.get(action);
     if (!bindings) return false;
     for (let i = 0; i < bindings.length; i += 1) {
       const b = bindings[i];
@@ -294,11 +391,10 @@ export class InputManager {
         const padIndex = b.gamepadIndex ?? 0;
         if (this._gamepadDown.get(padIndex)?.has(b.gamepadButton)) return true;
       } else {
-        const { x, y, width, height } = b.touchRect;
         const touches = Array.from(this._touches.values());
         for (let tIdx = 0; tIdx < touches.length; tIdx += 1) {
           const t = touches[tIdx];
-          if (t.x >= x && t.x <= x + width && t.y >= y && t.y <= y + height) {
+          if (containsTouch(b.touchRect, t.x, t.y) && (!this.contexts || this.contexts.acceptsTouch(action, t.x, t.y))) {
             return true;
           }
         }
@@ -315,12 +411,24 @@ export class InputManager {
     if (this._suppressed) { this._prevActions.clear(); this._currActions.clear(); return; }
     this._prevActions = new Set(this._currActions);
     this._currActions.clear();
-    const actions = Array.from(this._bindings.keys());
+    const actions = Array.from(this.activeBindings.keys());
     for (let i = 0; i < actions.length; i += 1) {
       if (this.evaluateAction(actions[i])) {
         this._currActions.add(actions[i]);
       }
     }
+    this.composites.forEach((state,name)=>{
+      const {all=[],axis,holdTicks=1}=state.spec;
+      const held=(key?:string)=>key!==undefined&&this.activeBindings.has(key)&&this._currActions.has(key);
+      let value=1;
+      if(axis){
+        const digital=Number(held(axis.positive))-Number(held(axis.negative));
+        value=digital||(axis.stick===undefined?0:this.getGamepadAxis(axis.stick,axis.gamepadIndex));
+      }
+      state.ticks=value&&all.every(held)?state.ticks+1:0;
+      state.value=state.ticks>=holdTicks?value:0;
+      if(state.value)this._currActions.add(name);
+    });
   }
 
   /** Returns `true` while any binding for `action` is held down. */
@@ -340,7 +448,7 @@ export class InputManager {
 
   /** Read-only state of every bound action after the latest fixed simulation step. */
   getActionStates(): ReadonlyArray<{ action: string; pressed: boolean; justPressed: boolean; justReleased: boolean }> {
-    return Array.from(this._bindings.keys(), action => ({
+    return [...Array.from(this.activeBindings.keys()),...Array.from(this.composites.keys())].map(action => ({
       action,
       pressed: this.isActionPressed(action),
       justPressed: this.isActionJustPressed(action),

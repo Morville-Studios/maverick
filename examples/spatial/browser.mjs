@@ -17,7 +17,7 @@ const server=await preview({configFile:false,root:path.dirname(output),build:{ou
 const origin=(tls?'https':'http')+'://127.0.0.1:'+server.httpServer.address().port
 const profile=fs.mkdtempSync(path.join(os.tmpdir(),'square-'))
 const browser=spawn(process.env.EDGE||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-  ['--headless=new',...(process.platform==='win32'?['--edge-skip-compat-layer-relaunch']:[]),'--no-first-run','--no-proxy-server','--disable-background-networking',...(process.env.MAVERICK_TEST_GPU==='1'?[]:['--use-angle=swiftshader','--enable-unsafe-swiftshader']),'--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore',windowsHide:true})
+  ['--headless=new',...(process.platform==='win32'?['--edge-skip-compat-layer-relaunch']:[]),'--no-first-run','--no-proxy-server','--disable-background-networking',...(['1','hardware'].includes(process.env.MAVERICK_TEST_GPU)?[]:['--use-angle=swiftshader','--enable-unsafe-swiftshader']),'--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore',windowsHide:true})
 let ws
 try {
   const file=path.join(profile,'DevToolsActivePort')
@@ -56,7 +56,17 @@ try {
     throw Error(condition+' '+await run("document.body.innerText.slice(0,300)"))
   }
   for(const domain of ['Page','Network','Runtime'])await send(domain+'.enable')
-  const stereo=process.argv.includes('--stereo')
+  const trials=process.argv.includes('--town-trials')
+  const stereo=trials||process.argv.includes('--stereo')
+  const captureReport=async()=>{
+      const anchor=HTMLAnchorElement.prototype,click=anchor.click
+      let url
+      try{
+        anchor.click=function(){url=this.href}
+        document.getElementById('report').click()
+      }finally{anchor.click=click}
+      return (await fetch(url)).json()
+  }
   if(stereo)await send('Page.addScriptToEvaluateOnNewDocument',{source:'('+emulateHeadset.toString()+')()'})
   if(tls)await send('Security.setIgnoreCertificateErrors',{ignore:true})
   console.log((await send('Browser.getVersion')).product,origin)
@@ -111,6 +121,10 @@ try {
     const {data}=await send('Page.captureScreenshot')
     fs.writeFileSync(path.join(output,name+'.png'),Buffer.from(data,'base64'))
     assert.deepEqual(errors,[])
+    if(['office','town','cinema'].includes(name)){
+      const url=origin+(portal?'/models/':'/'+name+'/')+'celia.glb'
+      assert.equal(requests.filter(u=>u===url).length,1,name+' Celia download')
+    }
     if(process.argv.includes('--exports')){
       const report=path.join(output,'inventory.json')
       const inventory=JSON.parse(fs.readFileSync(report))
@@ -123,7 +137,7 @@ try {
         assert.ok(files.includes(file),file)
         return file
       })
-      if(['office','town','cinema'].includes(name))for(const f of ['amara.glb','rowan.glb'])assert.ok(assets.includes(f),name+' '+f)
+      if(['office','town','cinema'].includes(name))for(const f of ['amara.glb','celia.glb','rowan.glb'])assert.ok(assets.includes(f),name+' '+f)
       inventory[name].requests=[...new Set(assets)]
       fs.writeFileSync(report,JSON.stringify(inventory,null,2))
     }
@@ -162,12 +176,36 @@ try {
     const bounds=await run("document.querySelector('canvas').getBoundingClientRect().toJSON()")
     const card=await send('Page.captureScreenshot',{clip:{x:bounds.x,y:bounds.y,width:bounds.width,height:bounds.height,scale:.72}})
     fs.writeFileSync(path.join(output,'cinema-preview.png'),Buffer.from(card.data,'base64'))
+    assert.equal(await run("document.getElementById('listenerModel').value"),'celia')
+    for(const id of ['amara','celia']){
+      await run(`(()=>{const menu=document.getElementById('listenerModel');menu.value='${id}';menu.dispatchEvent(new Event('change'))})()`)
+      assert.deepEqual(errors,[])
+    }
     assert.deepEqual(result,{order:true,look:true,seek:true,same:true,cut:'close',override:'reaction'})
     }
   }
   if(!process.argv.includes('--cinema')&&!process.argv.includes('--loading')){
   await visit('town',"Number(document.querySelector('canvas')?.dataset.draws)>0")
   assert(await run('isSecureContext'))
+  if(trials){
+    await wait("!document.getElementById('enter').disabled")
+    const counts=[0,1,3,9]
+    for(const count of counts){
+      await run("delete stereo.eyes;document.getElementById('trial').value='"+count+"';document.getElementById('enter').click()")
+      await wait('!!stereo.eyes&&stereo.frames>=8')
+      await run("document.getElementById('enter').click()")
+      await wait("document.getElementById('enter').textContent==='Enter VR'")
+    }
+    const result=await run('('+captureReport+')()')
+    const settings=result.sessions.map(s=>s.changes[0])
+    assert.deepEqual(settings.map(c=>c.initialActors),counts)
+    assert.deepEqual(settings.map(c=>c.submittedClips),counts)
+    assert.equal(settings[0].sourceSkinnedTriangles,0)
+    assert.ok(settings.every((c,i)=>!i||c.sourceSkinnedTriangles>settings[i-1].sourceSkinnedTriangles))
+    assert.ok(settings.every(c=>c.metrics.cpuMs.count>=6&&c.eyes.length===2))
+    assert.deepEqual(errors,[])
+    console.log('Town comparison',settings.map(c=>[c.initialActors,c.sourceSkinnedTriangles]))
+  }else{
   if(stereo){
     await wait("!document.getElementById('enter').disabled")
     assert.equal(await run("document.getElementById('quality').value"),'1')
@@ -180,8 +218,8 @@ try {
       assert.ok(result.eyes.every(colors=>colors>100))
       assert.ok(result.widths.includes(Math.round(256*(Number(value)||1))))
       if(Number(value)>=1){
-        assert.equal(result.fxaa,true)
-        assert.equal(result.samples,0,'No multisample eye target')
+        assert.ok(result.fxaaEyes>=2,'FXAA presented both eyes')
+        assert.equal(result.resolvedEye,false,'No multisample eye target')
         assert.equal(await run("document.querySelector('canvas').dataset.aa"),'fxaa')
       }
       if(value==='1'){
@@ -292,14 +330,19 @@ try {
       const button=document.getElementById('enter')
       navigator.xr.requestSession=async()=>{throw Error('Permission declined')}
       await button.onclick()
-      const anchor=HTMLAnchorElement.prototype,click=anchor.click
-      let url
-      try{
-        anchor.click=function(){url=this.href}
-        document.getElementById('report').click()
-      }finally{anchor.click=click}
-      return (await fetch(url)).json()
+      return (${captureReport})()
     })()`)
+    if(!portal||report.assetSHA256){
+      assert.deepEqual(Object.keys(report.assetSHA256).sort(),['amara.glb','celia.glb','rowan.glb'])
+      for(const hash of Object.values(report.assetSHA256))assert.match(hash,/^[0-9a-f]{64}$/)
+      for(const session of report.sessions.slice(0,5))for(const segment of session.changes){
+        assert.equal(segment.capabilities.backend,'webgl2')
+        assert.deepEqual(segment.eyes.map(v=>v.eye),['left','right'])
+        assert.ok(segment.eyes.every(v=>v.width===256&&v.renderWidth===Math.round(256*segment.scale)))
+        assert.ok(segment.sourceSkinnedTriangles>0)
+        assert.equal(segment.metrics.cpuMs.count,segment.drawn-1)
+      }
+    }
     assert.equal(report.sessions.length,9)
     const [full,balanced,light,sharp,direct,interrupted,stalled,setup,denied]=report.sessions
     assert.deepEqual(full.changes.map(c=>c.preset),['1','1.25','direct'])
@@ -329,6 +372,7 @@ try {
     assert.deepEqual(denied.changes,[])
     assert(await run("!document.getElementById('quality').disabled && !document.getElementById('enter').disabled"))
     console.log('Town timing download separated five settings, live changes, stalls and rejected entry')
+  }
   }
   }
 }finally{if(ws?.readyState===1)ws.send(JSON.stringify({id:2147483647,method:'Browser.close'}));

@@ -1,19 +1,9 @@
-import {preflight,readGLBContainer,type GLBDocument3D} from './preflight.js'
+import {align,encodeContainer} from './glb-container.js'
+import {preflight,readGLBContainer} from './preflight.js'
 
 const key='EXT_meshopt_compression'
 type Encoded={buffer:number;byteOffset?:number;byteLength:number;count:number;byteStride:number;mode:string;filter?:string}
 
-function container(doc:GLBDocument3D,parts:Uint8Array[],size:number){
-  const json=new TextEncoder().encode(JSON.stringify(doc)),padded=Math.ceil(json.length/4)*4
-  const bytes=new Uint8Array(28+padded+size),data=new DataView(bytes.buffer)
-  for(const [offset,value] of [[0,0x46546c67],[4,2],[8,bytes.length],[12,padded],
-    [16,0x4e4f534a],[20+padded,size],[24+padded,0x004e4942]])data.setUint32(offset,value,true)
-  bytes.fill(32,20,20+padded)
-  bytes.set(json,20)
-  parts.forEach((part,i)=>bytes.set(part,28+padded+doc.bufferViews[i].byteOffset!))
-  preflight(bytes.buffer)
-  return bytes.buffer
-}
 
 /** Decode embedded EXT_meshopt_compression views before ordinary validated GLB loading.
  * Never fetch URIs or silently report uncompressed fallback bytes as a decode. */
@@ -36,7 +26,7 @@ export async function decodeMeshoptGLB3D(bytes:ArrayBuffer,{signal,maxBytes=128*
     if(![offset,n,view.byteLength].every(Number.isSafeInteger)||offset<0||n<1||view.byteLength<1||
       source.buffer!==0||offset+n>buffer.byteLength)throw RangeError('Invalid meshopt input range')
     const start=size
-    size+=Math.ceil(view.byteLength/4)*4
+    size+=align(view.byteLength)
     if(size>maxBytes)throw RangeError('Meshopt output exceeds budget')
     const input=new Uint8Array(bytes,bin+offset,n)
     if(ext){
@@ -65,5 +55,31 @@ export async function decodeMeshoptGLB3D(bytes:ArrayBuffer,{signal,maxBytes=128*
   doc.buffers=[{byteLength:size}]
   doc.extensionsUsed=doc.extensionsUsed?.filter(name=>name!==key)
   doc.extensionsRequired=doc.extensionsRequired?.filter(name=>name!==key)
-  return container(doc,parts,size)
+  return encodeContainer(doc,size,parts.map((bytes,i)=>({offset:doc.bufferViews[i].byteOffset!,bytes})))
+}
+
+/** Resolve one stable model ID. Only missing codec support selects the ordinary file.
+ * Invalid assets, over-budget loads and cancellation propagate to the caller. */
+export async function resolveGLBVariant3D(id:string,ordinary:(signal?:AbortSignal)=>Promise<ArrayBuffer>,
+  options:{meshopt?:(signal?:AbortSignal)=>Promise<ArrayBuffer>;signal?:AbortSignal;maxBytes?:number}={}){
+  const {signal,maxBytes=128*1024*1024,meshopt}=options
+  signal?.throwIfAborted()
+  if(!id||!Number.isSafeInteger(maxBytes)||maxBytes<1)throw RangeError('Invalid GLB request')
+  if(meshopt){
+    const decoder=await import('three/addons/libs/meshopt_decoder.module.js').catch(()=>undefined)
+    signal?.throwIfAborted()
+    const supported=decoder?.MeshoptDecoder.supported&&
+      await decoder.MeshoptDecoder.ready.then(()=>true,()=>false)
+    signal?.throwIfAborted()
+    if(supported){
+      const encoded=await meshopt(signal)
+      const bytes=await decodeMeshoptGLB3D(encoded,{signal,maxBytes})
+      return {id,bytes,codec:'meshopt' as const}
+    }
+  }
+  const bytes=await ordinary(signal)
+  signal?.throwIfAborted()
+  const {metadata}=preflight(bytes,{metadata:true})
+  if(metadata!.binary.length>maxBytes)throw RangeError('GLB output exceeds budget')
+  return {id,bytes,codec:'ordinary' as const}
 }

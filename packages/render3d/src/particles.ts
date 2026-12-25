@@ -5,7 +5,7 @@ import {
 import type {Node3D,Vec3} from './scene.js'
 import type {Viewport3D} from './index.js'
 import {particleKernel} from './particle-gpu.js'
-import {worlds} from './passes.js'
+import {surfaces,worlds} from './passes.js'
 
 export const particlePresets3D = ['fountain','ripple','rain','snow','wind','smoke','fire','magic','explosion','fireworks','sparks','petals'] as const
 export type ParticlePreset3D = typeof particlePresets3D[number]
@@ -89,6 +89,12 @@ export abstract class WorldEffect3D {
   #root=new Object3D()
   #view?:Viewport3D
   #disposed=false
+  // Detached effects may be pooled across a context loss. Release GPU handles
+  // while the old context is lost, retaining transforms, seeds and clock state.
+  #canvas?:WeakRef<HTMLCanvasElement>
+  #invalidate=WorldEffect3D.#listener(new WeakRef(this))
+  static #listener(effect:WeakRef<WorldEffect3D>){return ()=>effect.deref()?.invalidate()}
+  protected invalidate(){}
   protected add(child:unknown){
     if(!(child instanceof Object3D))throw TypeError('Expected scene object')
     this.#root.add(child)
@@ -100,6 +106,15 @@ export abstract class WorldEffect3D {
     const world=worlds.get(view)
     if(!world)throw Error('Expected a live Maverick viewport')
     this.detach()
+    const canvas=surfaces.get(view)?.domElement
+    if(canvas&&canvas!==this.#canvas?.deref()){
+      if(this.#canvas){
+        this.#canvas.deref()?.removeEventListener('webglcontextlost',this.#invalidate)
+        this.invalidate()
+      }
+      this.#canvas=new WeakRef(canvas)
+      canvas.addEventListener('webglcontextlost',this.#invalidate)
+    }
     world.scene.add(this.#root)
     world.leases.add(this)
     this.#view=view
@@ -114,6 +129,7 @@ export abstract class WorldEffect3D {
     if(this.#disposed)return
     this.#disposed=true
     this.detach()
+    this.#canvas?.deref()?.removeEventListener('webglcontextlost',this.#invalidate)
     this.release()
     this.#root.clear()
   }
@@ -296,8 +312,12 @@ export class ParticleEmitter3D extends WorldEffect3D {
   }
   protected release(){
     this.#reference?.dispose()
+    this.#batch.count=0
+    this.invalidate()
+  }
+  protected invalidate(){
+    this.#reference?.invalidate()
     const mesh=this.#batch
-    mesh.count=0
     mesh.dispose()
     mesh.geometry.dispose()
     if(!Array.isArray(mesh.material))mesh.material.dispose()

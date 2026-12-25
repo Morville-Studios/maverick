@@ -77,7 +77,7 @@ export class Presentation {
   private camera=new GameCamera3D()
   private environment:Node3D[]=[]
   private loaded=''
-  frame(game:Mission,reduce:boolean):Frame3D{
+  frame(game:Mission,reduce:boolean,celia=false):Frame3D{
     if(this.loaded!==game.area.id){
       this.environment=district(game)
       this.loaded=game.area.id
@@ -88,7 +88,7 @@ export class Presentation {
     const pulse:MaterialProgram3D={enabled:game.pulse,layers:[{op:'add',pattern:'pulse',color:0xe4ffff,amount:.42,phase:t*4}]}
     validateMaterial3D(pulse)
     const actors=new Models('actor')
-    actors.robot('hero',[hero.x,hero.y,hero.z],hero.heading+Math.PI,0xf25d3e,hero.moving&&!reduce?Math.sin(hero.distance*6):0)
+    if(!celia)actors.robot('hero',[hero.x,hero.y,hero.z],hero.heading+Math.PI,0xf25d3e,hero.moving&&!reduce?Math.sin(hero.distance*6):0)
     if(!game.night){
       actors.robot('carrier',[drone.x,0,drone.z],drone.heading+Math.PI,0x2386b9,drone.moving&&!reduce?Math.sin(drone.distance*6):0)
       actors.piece('sphere',game.core,[.8,.8,.8],brass,undefined,pulse)
@@ -107,7 +107,9 @@ export class Presentation {
     const intro=game.stage==='intro'&&!reduce
     const camera=this.camera.step(dt,{view:'third-person',focus:intro?[0,.5,-2]:[hero.x,hero.y+1.05,hero.z-.8],
       distance:intro?10:5.8,pitch:intro?.64:.4,yaw:intro?.65-game.intro*.13:game.yaw,fov:.97})
-    return {camera,nodes:[...this.environment,...actors.nodes],background:game.area.palette.sky,ambient:1.75,
+    return {camera,actors:celia?[{id:'hero',asset:'celia',position:[hero.x,hero.y,hero.z],
+      rotation:[0,hero.heading,0],motion:{clip:reduce||!hero.moving?'idle':hero.running?'run':'walk',seconds:t}}]:[],
+      nodes:[...this.environment,...actors.nodes],background:game.area.palette.sky,ambient:1.75,
       sun:{position:[6,9,5],intensity:2.6}}
   }
 }

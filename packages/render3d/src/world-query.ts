@@ -32,7 +32,8 @@ export function validateColliderGeometry(g:PhysicsGeometry3D) {
   throw RangeError('Invalid collider dimensions or capsule axis')
 }
 
-function selected(b:Collider3D,f:QueryFilter3D){
+/** @internal */
+export function selected(b:Collider3D,f:QueryFilter3D){
   // Bound rig sensors carry a role, standalone colliders may set an explicit flag.
   const trigger=b.trigger??(b.role==='trigger')
   return (!trigger||f.triggers)&&!f.exclude?.includes(b.id)&&(!f.ids||f.ids.includes(b.id))&&
@@ -53,7 +54,8 @@ function delta(p:Vec3,g:PhysicsGeometry3D):Vec3 {
 
 // Squared distance to a convex set has a monotone derivative along a segment.
 // Its zero gives the nearest point on the moving capsule's spine.
-function closest(p:Vec3,edge:Vec3,g:PhysicsGeometry3D){
+/** @internal */
+export function closestSpine<T>(p:Vec3,edge:Vec3,g:T,delta:(p:Vec3,target:T)=>Vec3){
   let spine=p,diff=delta(p,g)
   if(edge!==zero){
     let lo=-1,hi=1
@@ -75,7 +77,7 @@ function sweep(p:Vec3,d:Vec3,max:number,edge:Vec3,radius:number,g:PhysicsGeometr
   let distance=0
   // Advance to the separating plane. Never step over a thin obstacle.
   for(let i=0;i<64;i++){
-    const {spine,diff}=closest(add(p,mul(d,distance)),edge,g)
+    const {spine,diff}=closestSpine(add(p,mul(d,distance)),edge,g,delta)
     const size=length(diff)
     const normal=size?mul(diff,1/size):max?mul(d,-1):[0,1,0] as Vec3
     const gap=size-reach
