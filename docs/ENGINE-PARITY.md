@@ -1,8 +1,16 @@
 # Permanent engine comparison checklist
 
+**1.0.0 performance review deferred by owner** · Recheck quality and performance on a quiet machine. The 1080p moving tabletop exceeded the frame budget. Keep the original 16.67/25 ms limits. [SDLC-018 evidence and next test](benchmarks/evidence-019.md#stable-release-candidate).
+
+[1.0.0 package verification](benchmarks/evidence-019.md#stable-release-candidate) · SPEC-019 and all requirement IDs remain unchanged.
+
+**G117–G124 passed 8/8 local checks** in the [expanded candidate](benchmarks/evidence-019.md#expanded-0190-candidate). Timings, operator review and peer comparisons are tracked separately.
+
+[Owner-approved ten-engine extension G117–G124](COMPETITOR-REVIEW-019.md) adds eight browser outcomes to 1.0.0. Keep the original denominators and exclusions unchanged.
+
 [Additional browser requirements G112–G116 and reopened defects](COMPETITOR-REVIEW-018.md) extend the original 104 browser requirements to 109. The seven excluded platform items stay separate.
 
-**Browser games only · implementation in progress.** All [111 audit findings](ENGINE-GAPS-018.md) are accounted for in the [permanent G checklist](#browser-game-acceptance-checklist). The owner excluded section 12, G097–G103. With G112–G116 this gives 109 browser targets, including [four approved choices and five exclusions](SPEC-018.md#nine-owner-decisions). [ADR-0060](adr/0060-browser-runtime.md) records approval.
+**Browser games only · 109/109 retained local passes for 0.18.0.** All [111 audit findings](ENGINE-GAPS-018.md) are accounted for in the [permanent G checklist](#browser-game-acceptance-checklist). The owner excluded section 12, G097–G103. With G112–G116 this gives 109 browser targets, including [four approved choices and five exclusions](SPEC-018.md#nine-owner-decisions). [ADR-0060](adr/0060-browser-runtime.md) records approval.
 
 [0.18.0 work and thresholds](SPEC-018.md) · [Roadmap](ROADMAP.md) · [Evidence ledger](engineering/tasks/MAV-150.md) · [0.17.0 local results](engineering/EXPANDED-017.md)
 
@@ -49,7 +57,7 @@ The IDs link to the measurable targets. P35 and P37 are excluded by owner direct
 | ID | Local state and evidence | Unity | Unreal | Godot |
 |---|---|---|---|---|
 | [P13](SPEC-018.md#measurement-and-release) | [Matched runs parked](engineering/REFERENCE-018.md) | ? | ? | ? |
-| [P14](SPEC-018.md#measurement-and-release) | [Regression checks](engineering/tasks/MAV-150.md#evidence-by-requirement) · 0.17 baseline missing automatic [performance regression checks](../.github/workflows/ci.yml) | Internal | Internal | Internal |
+| [P14](SPEC-018.md#measurement-and-release) | [Local pass](engineering/tasks/MAV-150.md#evidence-by-requirement) · 0.17 baseline missing automatic [performance regression checks](../.github/workflows/ci.yml) | Internal | Internal | Internal |
 | [P15](SPEC-018.md#measurement-and-release) | [Local pass](engineering/tasks/MAV-150.md#evidence-by-requirement) · 0.17 baseline partial [allocation and memory attribution](GPU-017.md) | ? | ? | ? |
 | [P16](SPEC-018.md#rendering-and-scale) | [Local pass](benchmarks/full-detail-018.md#local-shape-cache) · 0.17 baseline partial [200 full-detail GLBs](benchmarks/expanded-017.md), 76.70–133.10 ms p95 | ? | ? | ? |
 | [P17](SPEC-018.md#rendering-and-scale) | [Local pass](engineering/tasks/MAV-150.md#evidence-by-requirement) · 0.17 baseline partial [repeated skinned batching, pose uploads and draw ordering](REPEATED-ACTORS-017.md) | ? | ? | ? |
@@ -275,9 +283,9 @@ For every active row, use a clean installed package, freeze the inputs and expec
 | G115 | Input contexts | Layer menu and vehicle controls over gameplay. Verify priority, shared controls, unaffected actions, held keys and out-of-order removal. | [Local pass](COMPETITOR-REVIEW-018.md#verification-results) | ? | ? | ? |
 | G116 | Screen projection | Public perspective and orthographic projections and picking rays agree within 1e-6 across view offsets, zoom, rotation and vertical views. Reject points behind the camera. Use in Office. | [Local pass](COMPETITOR-REVIEW-018.md#verification-results) | ? | ? | ? |
 
-## Browser extensions for 0.19.0
+## Browser extensions for 1.0.0
 
-The [Cinemo roadmap addendum](ROADMAP.md#cinemo-requests-for-0190) tracks M01–M10 separately as planned work. Preserve the original register and count shared evidence once.
+See the [combined verification record](benchmarks/evidence-019.md) for the current state of each group. The [Cinemo roadmap addendum](ROADMAP.md#cinemo-requests-for-100) tracks M01–M10 separately alongside the original scope. Preserve the original register and count shared evidence once.
 
 [Scope and acceptance](SPEC-019.md) · [live ledger and results](engineering/tasks/MAV-151.md). The following stable references extend the register. F1 is the existing G051/P16. B2, B3, C2, D2 and G2 record evidence. No duplicate G passes or changes to exclusions.
 
@@ -286,16 +294,25 @@ The [Cinemo roadmap addendum](ROADMAP.md#cinemo-requests-for-0190) tracks M01–
 - [019-A3](engineering/tasks/MAV-151.md#019-a3) · G036, G083, G095
 - [019-A4](engineering/tasks/MAV-151.md#019-a4) · G019–036, G049–050, G116, P25
 - [019-A5](engineering/tasks/MAV-151.md#019-a5) · G034, G067
+- [019-A6](engineering/tasks/MAV-151.md#019-a6) · M03 · Independent actors · A4, F1
+- [019-A7](engineering/tasks/MAV-151.md#019-a7) · M06 · Resolved camera queries · A4
+- [019-A8](engineering/tasks/MAV-151.md#019-a8) · M05 · Render pass definitions · A4, G1
+- [019-A9](engineering/tasks/MAV-151.md#019-a9) · M10 · Frame determinism · A4, C2
 - [019-B1](engineering/tasks/MAV-151.md#019-b1) · G001–018, G112, P26, P33
 - [019-B2](engineering/tasks/MAV-151.md#019-b2) · P26, P33
 - [019-B3](engineering/tasks/MAV-151.md#019-b3) · G009–018, P26, P33
 - [019-B4](engineering/tasks/MAV-151.md#019-b4) · G059–060, G063, P03, P27
+- [019-B5](engineering/tasks/MAV-151.md#019-b5) · M07 · Animated contacts · B1
+- [019-B6](engineering/tasks/MAV-151.md#019-b6) · M08 · Runtime constraints · B1
+- [019-B7](engineering/tasks/MAV-151.md#019-b7) · M09 · Animation diagnostics · B6
 - [019-C1](engineering/tasks/MAV-151.md#019-c1) · G019–028, G030–033, P18–19
 - [019-C2](engineering/tasks/MAV-151.md#019-c2) · G035–036, P21, P25
+- [019-C3](engineering/tasks/MAV-151.md#019-c3) · M01 · Indirect light · C1, C2
 - [019-D1](engineering/tasks/MAV-151.md#019-d1) · G064–067, G107, P01
 - [019-D2](engineering/tasks/MAV-151.md#019-d2) · G104, G106, P34, P36
 - [019-E1](engineering/tasks/MAV-151.md#019-e1) · G029, G037–039, P06–07, P20, P28
 - [019-E2](engineering/tasks/MAV-151.md#019-e2) · G091–096, P09, P29, P34
+- [019-E3](engineering/tasks/MAV-151.md#019-e3) · M02 · First complete frame · E1, E2, A4
 - [019-F1](engineering/tasks/MAV-151.md#019-f1) · G051 / P16
 - [019-F2](engineering/tasks/MAV-151.md#019-f2) · G104–106, P15
 - [019-F3](engineering/tasks/MAV-151.md#019-f3) · G049–051, P07
@@ -303,6 +320,22 @@ The [Cinemo roadmap addendum](ROADMAP.md#cinemo-requests-for-0190) tracks M01–
 - [019-G1](engineering/tasks/MAV-151.md#019-g1) · G095, G108, P04, P36
 - [019-G2](engineering/tasks/MAV-151.md#019-g2) · P13
 - [019-G3](engineering/tasks/MAV-151.md#019-g3) · G094, G096, G108, P36
+- [019-G4](engineering/tasks/MAV-151.md#019-g4) · M04 · Spatial audio routing · G1
+
+## 1.0.0 browser extension
+
+The [ten-engine review](COMPETITOR-REVIEW-019.md) defines the acceptance cases. These IDs extend the register without reopening the prior passes. Keep the evidence and comparison status separate.
+
+| ID | Browser outcome | Local evidence | Matched rival run |
+|---|---|---|---|
+| [G117](COMPETITOR-REVIEW-019.md) | Hex and staggered Tiled imports | [Tile cases](../test/tile-import019.test.ts) | ? |
+| [G118](COMPETITOR-REVIEW-019.md) | Timed tile animations | [Tile cases](../test/tile-import019.test.ts) | ? |
+| [G119](COMPETITOR-REVIEW-019.md) | Alpha image masks | [Mask checks](../packages/render3d/test/render-masks19.mjs) | ? |
+| [G120](COMPETITOR-REVIEW-019.md) | Inverted nested clipping | [Mask checks](../packages/render3d/test/render-masks19.mjs) | ? |
+| [G121](COMPETITOR-REVIEW-019.md) | Static runtime lightmaps | [Lighting checks](../packages/render3d/test/render-bake19.mjs) | ? |
+| [G122](COMPETITOR-REVIEW-019.md) | Game video playback | [Playback checks](../packages/render3d/test/render-video19.mjs) | ? |
+| [G123](COMPETITOR-REVIEW-019.md) | Precomputed visibility cells | [Cell checks](../packages/render3d/test/visibility-cells.test.mjs) | ? |
+| [G124](COMPETITOR-REVIEW-019.md) | Asynchronous visibility queries | [Depth checks](../packages/render3d/test/render-visibility19.mjs) | ? |
 
 ## Reference manuals
 

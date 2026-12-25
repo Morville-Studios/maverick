@@ -106,3 +106,40 @@ test('SoundMixer dispose and reopen close audio contexts without losing registra
     (globalThis as any).window = previousWindow;
   }
 });
+
+test('stereo outputs preserve playback, disconnect independently and expire on disposal', () => {
+  const previous = (globalThis as any).window;
+  class Context {
+    state='running';
+    destination={context:this,numberOfInputs:1};
+    nodes: Set<unknown>[]=[];
+    createGain(){
+      const links=new Set<unknown>();
+      this.nodes.push(links);
+      return {gain:{value:1},connect:(target:unknown)=>links.add(target),
+        disconnect:(target?:unknown)=>target ? links.delete(target) : links.clear()};
+    }
+    async close(){this.state='closed';}
+  }
+  (globalThis as any).window={AudioContext:Context};
+  try {
+    const mixer=new SoundMixer(new GameLog('routing',GameLogLevels.warn),0);
+    const ctx=mixer.outputContext!;
+    const master=(ctx as unknown as Context).nodes[0];
+    const out={context:ctx,numberOfInputs:1} as unknown as AudioNode;
+    const release=mixer.connectOutput(out);
+    assert.equal(mixer.connectOutput(out),release);
+    assert.throws(()=>mixer.connectOutput(ctx.destination));
+    assert.equal(master.size,2);
+    release();
+    mixer.connectOutput(out);
+    release();
+    assert.equal(master.size,2);
+    mixer.dispose();
+    assert.deepEqual([...master],[ctx.destination]);
+    assert.equal(mixer.outputContext,null);
+    mixer.reopen();
+    assert.throws(()=>mixer.connectOutput(out));
+    mixer.dispose();
+  } finally { (globalThis as any).window=previous; }
+});

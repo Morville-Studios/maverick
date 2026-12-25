@@ -52,3 +52,45 @@ test('a floor miss clears at the same profile without changing manual overrides'
   assert.equal(q.settings.level,'quality')
   assert.equal(q.settings.scale,.9)
 })
+
+test('menu profiles bound startup work and keep the original GLB available',()=>{
+  for(const manual of [undefined,'manual'])assert.equal(PreviewQuality3D.fromProfile(manual),undefined)
+  for(const [profile,limit] of Object.entries({performance:1,balanced:2,quality:3,auto:3})){
+    const q=PreviewQuality3D.fromProfile(profile)
+    assert.deepEqual(q.loading,{concurrency:limit})
+    assert.equal(q.glbSource('a.glb'),'a.glb')
+    assert.equal(q.glbSource('a.glb','a.glb.gz'),limit===3?'a.glb':'a.glb.gz')
+  }
+  const q=PreviewQuality3D.fromProfile('auto'),boot=q.loading
+  for(let i=0;i<12;i++)q.observe(25)
+  assert.equal(boot.concurrency,3)
+  assert.equal(q.loading.concurrency,2)
+  const decoder=globalThis.DecompressionStream
+  try{
+    globalThis.DecompressionStream=undefined
+    assert.equal(q.glbSource('a.glb','a.glb.gz'),'a.glb')
+  }finally{globalThis.DecompressionStream=decoder}
+})
+
+test('both delivery paths register the same bytes and release the same asset',async()=>{
+  const {prepareGLB}=await import('../dist/index.js')
+  const {gzipSync}=await import('node:zlib')
+  const bytes=Buffer.from('lossless payload')
+  const url=b=>'data:application/octet-stream;base64,'+b.toString('base64')
+  const ordinary=url(bytes),gzip=url(gzipSync(bytes))
+  const released=[]
+  const view={
+    async loadGLB(id,data){
+      assert.equal(id,'actor')
+      assert.deepEqual(Buffer.from(data),bytes)
+      return {clips:[]}
+    },
+    unloadGLB(id){released.push(id)}
+  }
+  for(const mode of ['performance','balanced','quality','auto']){
+    const source=PreviewQuality3D.fromProfile(mode).glbSource(ordinary,gzip)
+    const lease=await prepareGLB(view,'actor',source)
+    lease.release()
+  }
+  assert.deepEqual(released,Array(4).fill('actor'))
+})

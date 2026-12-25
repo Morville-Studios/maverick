@@ -1,3 +1,5 @@
+import {maskDepth} from './screen-masks.js'
+
 /** Right-handed metres, +Y up. Angles are radians. Colors are sRGB hex integers. */
 export type Vec3 = readonly [number, number, number]
 export type Camera = {
@@ -153,7 +155,24 @@ export interface ScreenEffects {
   glow?: number
 }
 
+/** Clip in logical pass coordinates, independent of the item's local transform.
+ * The whole source image is mapped to the rectangle. Only alpha contributes. */
+export interface ScreenMask {
+  x:number
+  y:number
+  width:number
+  height:number
+  shape?:'rectangle'|'ellipse'
+  image?:ScreenItem['image']
+  smoothing?:boolean
+  dynamic?:boolean
+  /** Complement the resulting coverage, including the area outside the rectangle. */
+  inverted?:boolean
+}
+
 export interface ScreenItem {
+  /** Up to eight nested masks. Share the same array across adjacent siblings to batch them. */
+  masks?:readonly ScreenMask[]
   /** Circular coverage in local pixels. A negative radius cuts out the centre. */
   circle?: readonly [number,number,number,number]
   /** Four convex clip vertices in logical screen coordinates. */
@@ -229,7 +248,7 @@ export interface Frame3D {
   nodes: readonly Node3D[]
   background?: number
   ambient?: number
-  sun?: { position: Vec3, intensity: number, shadows?: boolean }
+  sun?: { position: Vec3, intensity: number, shadows?: boolean, shadowSize?: 256|512|1024|2048 }
 }
 export type Sample = (seconds: number) => Frame3D
 
@@ -265,6 +284,21 @@ export function validateScreen(pass: ScreenPass, limit: number): void {
     }
   }
   for (const item of pass.items) {
+    if(item.masks!==undefined){
+      check(Array.isArray(item.masks)&&item.masks.length<=maskDepth,'mask stack')
+      for(const m of item.masks){
+        check(!!m&&Number.isFinite(m.x)&&Number.isFinite(m.y)&&
+          Number.isFinite(m.width)&&m.width>0&&Number.isFinite(m.height)&&m.height>0,'mask bounds')
+        check(m.shape===undefined||m.shape==='rectangle'||m.shape==='ellipse','mask shape')
+        for(const flag of [m.inverted,m.smoothing,m.dynamic])
+          check(flag===undefined||typeof flag==='boolean','mask flag')
+        if(m.image!==undefined){
+          check(!!m.image&&typeof m.image==='object','mask image')
+          const w=imageWidth(m.image),h=imageHeight(m.image)
+          check(Number.isInteger(w)&&Number.isInteger(h)&&w>0&&h>0&&w<=limit&&h<=limit,'mask dimensions')
+        }
+      }
+    }
     if (item.circle) check(item.circle.length === 4 && item.circle.every(Number.isFinite),'circle')
     if (item.polygon) {
       check(item.polygon.length === 8,'polygon')
@@ -343,6 +377,7 @@ export function validateFrame(frame: Frame3D, textureLimit = Infinity): void {
   const ambient = frame.ambient ?? 1
   check(Number.isFinite(ambient) && ambient >= 0, 'ambient')
   if (frame.sun) {
+    check([256,512,1024,2048].includes(frame.sun.shadowSize??1024),'shadow size')
     vector(frame.sun.position)
     check(frame.sun.position.some(v => v !== 0) && frame.sun.intensity >= 0 &&
       Number.isFinite(frame.sun.intensity), 'sun')

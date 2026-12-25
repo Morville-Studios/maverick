@@ -1,9 +1,13 @@
 import { Camera2D } from './Camera2D';
 import { DrawPositions, GameViewport, isoToWorld, worldToIso } from './GameViewport';
 import { SpriteManager } from './SpriteManager';
+import { TileLayout2D, TileStagger2D } from './TileLayout2D';
+import { TileAnimations } from './TileAnimations';
 
-/** Supported tilemap grid projections. */
+/** Original projections shared with managed maps. */
 export type TileMapOrientation = 'orthogonal' | 'isometric';
+/** TileMap also supports Tiled offset grids. */
+export type TileMapProjection = TileMapOrientation | 'hexagonal' | 'staggered';
 
 /** Single 2D grid layer inside a `TileMap`. */
 export interface TileLayer {
@@ -18,7 +22,7 @@ export interface TileLayer {
 }
 
 /** Configuration for constructing a `TileMap`. */
-export interface TileMapConfig {
+export interface TileMapConfig extends TileStagger2D {
   /** Number of columns in the tile grid. */
   columns: number;
   /** Number of rows in the tile grid. */
@@ -28,12 +32,12 @@ export interface TileMapConfig {
   /** Height of one tile in logical pixels. */
   tileHeight: number;
   /** Grid projection mode (default `'orthogonal'`). */
-  orientation?: TileMapOrientation;
+  orientation?: TileMapProjection;
   /** Chunk width/height in tiles for offscreen caching (default `16`). */
   chunkSize?: number;
   /** Mapping from numeric/string tile IDs in layer data to registered sprite/source IDs in `SpriteManager`. */
   tilePalette?: Record<string, string>;
-  /** World-pixel anchor of cell (0,0); orthogonal top-left or isometric top vertex. */
+  /** World anchor. Top-left before staggering, or top vertex for isometric. */
   origin?: DrawPositions;
 }
 
@@ -46,12 +50,21 @@ export class TileMap {
   private _layers: Map<string, TileLayer> = new Map();
   private _dirtyChunks: Set<string> = new Set();
   private _chunkCache: Map<string, HTMLCanvasElement> = new Map();
+  /** Offset grid for hexagonal and staggered maps. Its centers are relative to the first unshifted cell. */
+  readonly layout?: TileLayout2D;
+  private animations?: TileAnimations;
+  private readonly animatedChunks = new Map<string, Set<number>>();
 
   /**
    * Creates a `TileMap`.
    * @param config - Grid dimensions, tile pixel size, orientation, and tile palette.
    */
   constructor(config: TileMapConfig) {
+    if (config.orientation === 'hexagonal' || config.orientation === 'staggered') {
+      const kind = config.orientation === 'staggered' ? 'staggered' :
+        config.staggerAxis === 'x' ? 'flat-hex' : 'pointy-hex';
+      this.layout = new TileLayout2D(kind, config.tileWidth, config.tileHeight, config);
+    }
     this._config = {
       columns: config.columns,
       rows: config.rows,
@@ -121,10 +134,30 @@ export class TileMap {
     return layer.data[row * this._config.columns + col] ?? null;
   }
 
+  /** Select the image at an absolute game time in milliseconds. Seeking backward repeats the same frame. */
+  setAnimationTime(ms: number): void {
+    if (!Number.isFinite(ms) || ms < 0) throw RangeError('Invalid tile animation time');
+    const changed = this.animations?.seek(ms);
+    if (changed?.size) this.animatedChunks.forEach((ids, key) => {
+      ids.forEach(id => { if (changed.has(id)) this._dirtyChunks.add(key); });
+    });
+  }
+
+  /** Current display GID. Use getTile for collision and gameplay. */
+  getDisplayTile(layerName: string, col: number, row: number): number | string | null {
+    const id = this.getTile(layerName, col, row);
+    return typeof id === 'number' && this.animations ? this.animations.display(id) : id;
+  }
+
   /**
-   * Converts a tile grid `(col, row)` into world pixel coordinates.
+   * Returns top left for orthogonal, top vertex for isometric and center for offset grids.
    */
   tileToWorld(col: number, row: number): DrawPositions {
+    if (this.layout) {
+      const { x, y } = this.layout.centre(col, row);
+      return { x: x + this._config.origin.x + this._config.tileWidth / 2,
+        y: y + this._config.origin.y + this._config.tileHeight / 2 };
+    }
     if (this._config.orientation === 'isometric') {
       const projected = worldToIso(col, row, 0, {
         tileWidth: this._config.tileWidth,
@@ -142,6 +175,10 @@ export class TileMap {
    * Converts world pixel coordinates into integer tile grid `(x: col, y: row)`.
    */
   worldToTile(worldX: number, worldY: number): DrawPositions {
+    if (this.layout) {
+      return this.layout.cell(worldX - this._config.origin.x - this._config.tileWidth / 2,
+        worldY - this._config.origin.y - this._config.tileHeight / 2);
+    }
     if (this._config.orientation === 'isometric') {
       const w = isoToWorld(worldX - this._config.origin.x, worldY - this._config.origin.y, {
         tileWidth: this._config.tileWidth,
@@ -159,6 +196,7 @@ export class TileMap {
   invalidateAllChunks() {
     this._chunkCache.clear();
     this._dirtyChunks.clear();
+    this.animatedChunks.clear();
   }
 
   /**
@@ -193,11 +231,13 @@ export class TileMap {
     tileId: number | string | null,
     dx: number,
     dy: number,
-    sprites: SpriteManager
+    sprites: SpriteManager,
+    dependencies?: Set<number>
   ): boolean {
     if (tileId === null || tileId === 0 || tileId === '') {
       return true;
     }
+    if (typeof tileId === 'number' && this.animations) tileId = this.animations.display(tileId, dependencies);
     const spriteKey = this._config.tilePalette[String(tileId)] ?? String(tileId);
     if (sprites.hasSprite(spriteKey)) {
       const sprite = sprites.getSprite(spriteKey);
@@ -224,26 +264,32 @@ export class TileMap {
     sprites: SpriteManager,
     camera?: Camera2D
   ) {
-    for (let row = 0; row < this._config.rows; row += 1) {
-      for (let col = 0; col < this._config.columns; col += 1) {
+    // Shifted columns sit half a row lower, so paint each row in two depth bands.
+    const shiftedColumns = this.layout?.staggerAxis === 'x';
+    const first = this.layout?.staggerIndex === 'even' ? 1 : 0;
+    const bands = shiftedColumns ? 2 : 1;
+    for (let band = 0; band < this._config.rows * bands; band += 1) {
+      const row = Math.floor(band / bands);
+      for (let col = shiftedColumns ? (band + first) % 2 : 0; col < this._config.columns; col += bands) {
         const tileId = layer.data[row * this._config.columns + col];
         if (tileId === null || tileId === 0 || tileId === '') {
           continue;
         }
         const pos = this.tileToWorld(col, row);
-        const drawX = this._config.orientation === 'isometric' ? pos.x - this._config.tileWidth / 2 : pos.x;
+        const drawX = this._config.orientation === 'orthogonal' ? pos.x : pos.x - this._config.tileWidth / 2;
+        const drawY = this.layout ? pos.y - this._config.tileHeight / 2 : pos.y;
         if (
           camera &&
           !camera.isVisible({
             x: drawX,
-            y: pos.y,
+            y: drawY,
             width: this._config.tileWidth,
             height: this._config.tileHeight,
           })
         ) {
           continue;
         }
-        this.drawTileToContext(ctx, tileId, drawX, pos.y, sprites);
+        this.drawTileToContext(ctx, tileId, drawX, drawY, sprites);
       }
     }
   }
@@ -278,6 +324,7 @@ export class TileMap {
           chunkCanvas.width = chunkPixelW;
           chunkCanvas.height = chunkPixelH;
           const chunkCtx = chunkCanvas.getContext('2d');
+          const dependencies = this.animations ? new Set<number>() : undefined;
           let allSpritesReady = true;
           if (chunkCtx) {
             chunkCtx.clearRect(0, 0, chunkPixelW, chunkPixelH);
@@ -293,13 +340,16 @@ export class TileMap {
                   tileId,
                   (c - startCol) * this._config.tileWidth,
                   (r - startRow) * this._config.tileHeight,
-                  sprites
+                  sprites,
+                  dependencies
                 );
                 if (!drawn) allSpritesReady = false;
               }
             }
           }
           if (allSpritesReady) {
+            if (dependencies?.size) this.animatedChunks.set(key, dependencies);
+            else this.animatedChunks.delete(key);
             this._chunkCache.set(key, chunkCanvas);
             this._dirtyChunks.delete(key);
           }
@@ -329,11 +379,16 @@ export class TileMap {
     const rows = Number(tiledJson.height ?? 0);
     const tileWidth = Number(tiledJson.tilewidth ?? 32);
     const tileHeight = Number(tiledJson.tileheight ?? 32);
-    if (columns <= 0 || rows <= 0 || tileWidth <= 0 || tileHeight <= 0) {
+    if (![columns, rows, tileWidth, tileHeight].every(n => Number.isSafeInteger(n) && n > 0)) {
       throw new Error('Invalid Tiled JSON: positive width, height, tilewidth, and tileheight are required.');
     }
-    const orientation: TileMapOrientation = tiledJson.orientation === 'isometric' ? 'isometric' : 'orthogonal';
-    const map = new TileMap({ columns, rows, tileWidth, tileHeight, orientation, tilePalette });
+    const orientation = tiledJson.orientation ?? 'orthogonal';
+    if (!['orthogonal', 'isometric', 'hexagonal', 'staggered'].includes(orientation))
+      throw RangeError('Unsupported Tiled orientation');
+    const map = new TileMap({ columns, rows, tileWidth, tileHeight, orientation, tilePalette,
+      staggerAxis: tiledJson.staggeraxis, staggerIndex: tiledJson.staggerindex,
+      hexSideLength: orientation === 'hexagonal' ? tiledJson.hexsidelength : undefined });
+    if (tiledJson.tilesets !== undefined) map.animations = new TileAnimations(tiledJson.tilesets);
 
     const layers = Array.isArray(tiledJson.layers) ? tiledJson.layers : [];
     for (let i = 0; i < layers.length; i += 1) {

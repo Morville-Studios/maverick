@@ -9,25 +9,72 @@ export interface JobOptions {
   signal?:AbortSignal;
 }
 
+/** Dedicated channels for one graph at a time. Reuse only pure workers that
+ * send exactly one response per task. An abort or failure discards all workers. */
+export class BrowserJobPool {
+  private workers:Worker[]=[];
+  private active?:AbortController;
+  private closed=false;
+  constructor(private readonly create:()=>Worker, private readonly count=2){
+    if(!Number.isSafeInteger(count)||count<1)throw RangeError('Invalid worker count');
+  }
+  get size(){return this.workers.length;}
+  private clear(){
+    this.workers.forEach(worker=>worker.terminate());
+    this.workers.length=0;
+  }
+  dispose(){
+    this.closed=true;
+    this.active?.abort();
+    this.clear();
+  }
+  async run<T,R>(tasks:readonly BrowserJob<T>[],serial:(message:JobMessage<T,R>)=>R|Promise<R>,
+    signal?:AbortSignal,transfer?:(input:T)=>Transferable[]){
+    if(this.closed||this.active)throw Error('Worker pool unavailable');
+    const active=this.active=new AbortController();
+    const abort=()=>active.abort(signal?.reason);
+    signal?.addEventListener('abort',abort,{once:true});
+    try{
+      signal?.throwIfAborted();
+      return await execute(tasks,serial,active.signal,()=>{
+        if(typeof Worker!=='undefined'){
+          try{
+            while(this.size<Math.min(this.count,tasks.length))this.workers.push(this.create());
+          }catch{
+            this.clear();
+          }
+        }
+        return this.workers;
+      },transfer);
+    }catch(error){
+      this.clear();
+      throw error;
+    }finally{
+      signal?.removeEventListener('abort',abort);
+      this.active=undefined;
+    }
+  }
+}
+
 /** Pure tasks only. Inputs and results must support structured cloning. */
 export async function runBrowserJobs<T,R>(
   tasks:readonly BrowserJob<T>[], serial:(message:JobMessage<T,R>)=>R|Promise<R>,
   {worker,count=2,signal}:JobOptions={}
 ):Promise<Map<string,R>> {
+  if(!Number.isSafeInteger(count)||count<1)throw RangeError('Invalid worker count');
+  if(!worker)return execute(tasks,serial,signal,()=>[]);
+  const pool=new BrowserJobPool(worker,count);
+  try{return await pool.run(tasks,serial,signal);}finally{pool.dispose();}
+}
+
+async function execute<T,R>(tasks:readonly BrowserJob<T>[],serial:(message:JobMessage<T,R>)=>R|Promise<R>,
+  signal:AbortSignal|undefined,acquire:()=>Worker[],transfer?:(input:T)=>Transferable[]):Promise<Map<string,R>> {
   const deps=(job:BrowserJob<T>)=>job.dependsOn??[];
   const {order,followers} = dependencyOrder(tasks,t=>t.id,deps);
-  if(!Number.isSafeInteger(count)||count<1) throw RangeError('Invalid worker count');
   const abort = ()=>signal?.reason??new DOMException('Job cancelled','AbortError');
   if(signal?.aborted) throw abort();
-  const pool:Worker[]=[];
-  if(worker && typeof Worker!=='undefined') {
-    try {
-      while(pool.length<Math.min(count,tasks.length)) pool.push(worker());
-    } catch {
-      pool.forEach(w=>w.terminate());
-      pool.length=0;
-    }
-  }
+  // Reject invalid dependency graphs before starting any workers.
+  const pool=acquire();
   let cancel:()=>void = ()=>{};
   try {
     const results=new Map<string,R>();
@@ -61,7 +108,7 @@ export async function runBrowserJobs<T,R>(
             slot.onerror=e=>fail(e.error??Error(e.message));
             slot.onmessageerror=fail;
             slot.onmessage=e=>done(e.data);
-            try { slot.postMessage(message); } catch(e) { fail(e); return; }
+            try { slot.postMessage(message,transfer?.(message.input)??[]); } catch(e) { fail(e); return; }
           } else {
             Promise.resolve().then(()=>serial(structuredClone(message))).then(value=>structuredClone(value)).then(done,fail);
           }
@@ -72,6 +119,6 @@ export async function runBrowserJobs<T,R>(
     return new Map(tasks.map(t=>[t.id,results.get(t.id)!]));
   } finally {
     signal?.removeEventListener('abort',cancel);
-    pool.forEach(w=>w.terminate());
+    pool.forEach(w=>{w.onerror=null; w.onmessageerror=null; w.onmessage=null;});
   }
 }

@@ -1,29 +1,59 @@
 import type { GridCoord } from './Pathfinding';
 export type GridLayout2D='flat-hex'|'pointy-hex'|'staggered'|'half-offset';
-/** Odd columns shift down in flat hex. Other layouts shift odd rows right. Cell (0,0) is centred at zero. */
+export interface TileStagger2D {
+  /** Stagger columns (x) or rows (y). Hex orientation fixes this axis. */
+  staggerAxis?:'x'|'y';
+  staggerIndex?:'odd'|'even';
+  /** Length of the parallel edges, in pixels. Defaults to half of the axial extent. */
+  hexSideLength?:number;
+}
+/** Odd columns shift down in flat hex. Other defaults shift odd rows right. */
 export class TileLayout2D {
-  constructor(readonly layout:GridLayout2D,readonly width:number,readonly height:number){
+  readonly staggerAxis:'x'|'y';
+  readonly staggerIndex:'odd'|'even';
+  private readonly stride:number;
+  private readonly side:number;
+  constructor(readonly layout:GridLayout2D,readonly width:number,readonly height:number,options:TileStagger2D={}){
     if(!(width>0&&height>0&&Number.isFinite(width+height)))throw RangeError('Invalid tile dimensions');
+    const defaultAxis=layout==='flat-hex'?'x':'y';
+    this.staggerAxis=options.staggerAxis??defaultAxis;
+    this.staggerIndex=options.staggerIndex??'odd';
+    if(!['x','y'].includes(this.staggerAxis)||!['even','odd'].includes(this.staggerIndex)||
+      (layout!=='staggered'&&this.staggerAxis!==defaultAxis))throw RangeError('Invalid tile stagger');
+    const size=this.staggerAxis==='x'?width:height;
+    const hex=layout==='flat-hex'||layout==='pointy-hex';
+    this.side=hex?(options.hexSideLength??size/2):layout==='staggered'?0:size;
+    if(!Number.isFinite(this.side)||this.side<0||this.side>size||(!hex&&options.hexSideLength!==undefined))
+      throw RangeError('Invalid hex side length');
+    this.stride=(size+this.side)/2;
+  }
+  private shifted(index:number){
+    return (index&1)===(this.staggerIndex==='odd'?1:0);
   }
   centre(x:number,y:number){
-    if(this.layout==='flat-hex')return {x:x*this.width*.75,y:(y+(x&1)/2)*this.height};
-    const stride=this.layout==='pointy-hex'?.75:this.layout==='staggered'?.5:1;
-    return {x:(x+(y&1)/2)*this.width,y:y*stride*this.height};
+    if(this.staggerAxis==='x')return {x:x*this.stride,y:(y+(this.shifted(x) ? .5 : 0))*this.height};
+    return {x:(x+(this.shifted(y) ? .5 : 0))*this.width,y:y*this.stride};
   }
   cell(x:number,y:number):GridCoord{
-    const flat=this.layout==='flat-hex',hex=flat||this.layout==='pointy-hex';
-    const row=Math.round(y/this.centre(0,1).y),col=Math.round(x/this.centre(1,0).x);
-    let result={x:col,y:row},score=Infinity;
-    for(let i=row-1;i<=row+1;i++)for(let j=col-1;j<=col+1;j++){
-      const p=this.centre(j,i),dx=Math.abs(x-p.x)/this.width,dy=Math.abs(y-p.y)/this.height;
-      const cost=hex?(flat?4:3)*dx*dx+(flat?3:4)*dy*dy:
-        this.layout==='staggered'?dx+dy:Math.max(dx,dy);
-      if(cost<score){score=cost;result={x:j,y:i};}
+    const flat=this.staggerAxis==='x';
+    const row=Math.round(y/(flat?this.height:this.stride)),col=Math.round(x/(flat?this.stride:this.width));
+    // Leave room for both neighbors. Beyond this range adding one can stall.
+    if(!Number.isSafeInteger(row)||!Number.isSafeInteger(col)||
+      Math.abs(row)>=Number.MAX_SAFE_INTEGER||Math.abs(col)>=Number.MAX_SAFE_INTEGER)
+      throw RangeError('Invalid tile coordinate');
+    const size=flat?this.width:this.height;
+    // Test the actual sloping edges. Nearest center fails with custom hex side lengths.
+    // Row-major traversal gives shared boundaries a deterministic owner.
+    for(let r=-1;r<=1;r++)for(let c=-1;c<=1;c++){
+      const i=row+r,j=col+c;
+      const p=this.centre(j,i),dx=Math.abs(x-p.x),dy=Math.abs(y-p.y);
+      const across=flat?dy/this.height:dx/this.width;
+      if(across<=.5&&(flat?dx:dy)+across*(size-this.side)<=size/2)return {x:j,y:i};
     }
-    return result;
+    return {x:col,y:row};
   }
   neighbors(x:number,y:number){
-    const flat=this.layout==='flat-hex',extra=((flat?x:y)&1)*2-1;
+    const flat=this.staggerAxis==='x',extra=this.shifted(flat?x:y)?1:-1;
     const cells:GridCoord[]=[];
     for(const d of [-1,1]){
       if(this.layout!=='staggered')cells.push(flat?{x,y:y+d}:{x:x+d,y});

@@ -27,7 +27,7 @@ export function captureMaterials(renderer){
   const shadow=new T.ShadowMaterial()
   const normal=new T.MeshNormalMaterial()
   const depth=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking})
-  const ids=new Map(),labels=new Map()
+  const ids=new Map(),labels=new Map(),objects=new Map()
   const particleMaterial=new T.MeshBasicMaterial({toneMapped:false})
   function label(key){
     let id=2166136261
@@ -42,17 +42,33 @@ export function captureMaterials(renderer){
   }
   function objectMaterial(obj){
     const parts=[]
-    for(let o=obj;o.parent;o=o.parent)parts.push(o.name||String(o.parent.children.indexOf(o)))
-    const key=parts.reverse().join('/')
-    let material=ids.get(key)
-    if(!material){
-      material=new T.MeshBasicMaterial({color:label(key),toneMapped:false})
-      ids.set(key,material)
+    let owner
+    for(let o=obj;o.parent;o=o.parent){
+      parts.push(o.name||String(o.parent.children.indexOf(o)))
+      if(!owner&&o.userData.frameNodeId)owner={kind:'node',id:o.userData.frameNodeId}
+      if(!owner&&o.userData.actorId)owner={kind:'actor',id:o.userData.actorId}
     }
-    return material
+    // Retain existing label bytes. Two identically named subtrees may share
+    // a path, so disambiguate different authored owners within this capture.
+    const path=parts.reverse().join('/')
+    let key=path
+    for(let suffix=1;;suffix++){
+      let entry=ids.get(key)
+      if(!entry){
+        const id=label(key)
+        entry={id,material:new T.MeshBasicMaterial({color:id,toneMapped:false})}
+        ids.set(key,entry)
+      }
+      const other=objects.get(entry.id)
+      if(!owner||!other||other.kind===owner.kind&&other.id===owner.id){
+        if(owner)objects.set(entry.id,owner)
+        return entry.material
+      }
+      key=path+'#'+suffix
+    }
   }
   return {
-    labels,
+    labels,objects,
     draw(pass,scene,lens,draw){
       if(!passes.includes(pass)||pass==='beauty')throw Error('Invalid data pass')
       const bg=scene.background,alpha=renderer.getClearAlpha(),color=renderer.getClearColor(new T.Color())
@@ -108,8 +124,8 @@ export function captureMaterials(renderer){
     },
     dispose(){
       shadow.dispose();normal.dispose();depth.dispose();particleMaterial.dispose()
-      for(const m of ids.values())m.dispose()
-      ids.clear();labels.clear()
+      for(const entry of ids.values())entry.material.dispose()
+      ids.clear();labels.clear();objects.clear()
     }
   }
 }

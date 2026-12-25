@@ -4,6 +4,7 @@ import path from 'node:path'
 import {createHash} from 'node:crypto'
 import {gzipSync} from 'node:zlib'
 import {output} from './build.mjs'
+import {buildLessons} from './lessons.mjs'
 
 // By default stage a separate overlay. Explicit sync copies only audited exports.
 const sync=process.argv.includes('--sync-portal')
@@ -34,17 +35,19 @@ for(const name of ['cinema','town','office','circus','kungfu']){
     }else fs.writeFileSync(target,data)
   }
 }
+await buildLessons(dest)
 if(sync)console.log('Updated portal demos',dest)
 else {
-  for(const file of ['cinema-preview.png','town-preview.png','office3d/preview.png','basic/preview.png','basic/index.html','basic/maverick.esm.js']){
+  for(const file of ['mission-preview.webp','market-preview.webp','islands-preview.webp','beacon-preview.webp','cinema-preview.png','town-preview.png','office3d/preview.png','basic/preview.png','basic/index.html','basic/maverick.esm.js']){
     const target=path.join(dest,'examples',file)
     fs.mkdirSync(path.dirname(target),{recursive:true})
     fs.copyFileSync(path.join(portal,'examples',file),target)
   }
+  fs.cpSync(path.join(portal,'islands'),path.join(dest,'islands'),{recursive:true})
   fs.cpSync(path.join(portal,'controller'),path.join(dest,'controller'),{recursive:true})
   fs.copyFileSync(path.join(portal,'maverick.esm.js'),path.join(dest,'maverick.esm.js'))
   const page=fs.readFileSync(path.join(portal,'examples.html'),'utf8')
-  assert.equal(page.match(/<article class="showcase-card"/g)?.length,7)
+  assert.equal(page.match(/<article class="showcase-card"/g)?.length,11)
   fs.writeFileSync(path.join(dest,'examples.html'),page)
   console.log('Portal overlay',dest)
 }

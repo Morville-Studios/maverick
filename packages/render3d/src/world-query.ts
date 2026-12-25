@@ -1,10 +1,11 @@
+import type {SolidGeometry3D} from './solid-types.js'
 import type {Vec3} from './scene.js'
 import type {BoundShape3D, PhysicsGeometry3D} from './rig-runtime.js'
 import {intersect,type RigSegmentFilter3D} from './rig-query.js'
 import {add,sub,mul,length,dot,rotate,inverse,quat,vector,zero,clamp} from './rig-math.js'
 
 /** Snapshot in metres, xyzw rotation. Bound rig shapes may be passed directly. */
-export type Collider3D = Pick<BoundShape3D,'id'|'position'|'rotation'|'geometry'> &
+export type Collider3D = Pick<BoundShape3D,'id'|'position'|'rotation'> & { geometry:PhysicsGeometry3D|SolidGeometry3D } &
   Partial<Pick<BoundShape3D,'role'|'group'|'accepts'>> & {trigger?:boolean}
 export type QueryFilter3D = Omit<RigSegmentFilter3D,'probes'> & {
   exclude?:readonly string[]
@@ -22,7 +23,12 @@ export interface WorldHit3D {
 }
 export type SweepVolume3D = Exclude<PhysicsGeometry3D,{kind:'box'}>
 
-export function validateColliderGeometry(g:PhysicsGeometry3D) {
+export function prepared(g:Collider3D['geometry']):g is SolidGeometry3D {return g.kind==='convex'||g.kind==='compound'}
+export function validateColliderGeometry(g:Collider3D['geometry']) {
+  if(prepared(g)){
+    if(Number.isFinite(g.radius)&&g.radius>0&&typeof g.part==='function')return
+    throw RangeError('Invalid prepared collider')
+  }
   if(g.kind==='box'){
     if(vector(g.halfExtents).every(v=>v>0))return
   }else if(Number.isFinite(g.radius)&&g.radius>0){
@@ -42,7 +48,8 @@ export function selected(b:Collider3D,f:QueryFilter3D){
 }
 
 // Project onto the solid box or the centre segment of a rounded target.
-function delta(p:Vec3,g:PhysicsGeometry3D):Vec3 {
+/** @internal */
+export function primitiveOffset(p:Vec3,g:PhysicsGeometry3D):Vec3 {
   if(g.kind==='sphere')return p
   if(g.kind==='capsule'){
     const half=g.height/2-g.radius
@@ -77,7 +84,7 @@ function sweep(p:Vec3,d:Vec3,max:number,edge:Vec3,radius:number,g:PhysicsGeometr
   let distance=0
   // Advance to the separating plane. Never step over a thin obstacle.
   for(let i=0;i<64;i++){
-    const {spine,diff}=closestSpine(add(p,mul(d,distance)),edge,g,delta)
+    const {spine,diff}=closestSpine(add(p,mul(d,distance)),edge,g,primitiveOffset)
     const size=length(diff)
     const normal=size?mul(diff,1/size):max?mul(d,-1):[0,1,0] as Vec3
     const gap=size-reach
@@ -104,6 +111,15 @@ function query(bodies:Iterable<Collider3D>,from:Vec3,to:Vec3,volume:SweepVolume3
     if(!selected(body,filter))continue
     validateColliderGeometry(body.geometry)
     const q=inverse(quat(body.rotation)),origin=rotate(q,sub(from,vector(body.position)))
+    if(prepared(body.geometry)){
+      const result=body.geometry.cast(body.position,body.rotation,from,to,volume)
+      if(result&&result.distance<=limit){
+        const hit={...result,id:body.id}
+        if(all)hits.push(hit)
+        else if(!hits.length||hit.distance<limit){hits[0]=hit;limit=hit.distance}
+      }
+      continue
+    }
     const d=rotate(q,direction)
     const edge=volume?.kind==='capsule'?mul(rotate(q,volume.axis),volume.height/2-volume.radius):zero
     const hit=volume?sweep(origin,d,limit,edge,volume.radius,body.geometry):intersect(origin,d,body.geometry)

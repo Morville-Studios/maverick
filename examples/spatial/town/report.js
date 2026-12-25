@@ -4,13 +4,17 @@ import {timing} from './model.js'
 // A Town Square report includes failed attempts and in-world preset changes.
 // Use the actual headset settings even when they differ from the menu request.
 export function townSession(preset){
-  const total=timing(),changes=[]
+  const total=timing(),aggregate=receipt(),changes=[]
+  const actions=new Set()
+  let interrupted=false
   let current
   const started=performance.now()
   let readyMs,firstDrawMs
   return {
-    preset,scale:preset==='direct'?1:Number(preset),input:new Set(),drawn:0,
+    preset,scale:preset==='direct'||preset==='auto'?1:Number(preset),input:new Set(),drawn:0,
     phase:'request',
+    interrupt(){interrupted=true},
+    action(name){actions.add(name)},
     change(request,quality){
       if(!current){
         readyMs=performance.now()-started
@@ -20,8 +24,18 @@ export function townSession(preset){
       changes.push(current)
     },
     sample(action,elapsed,hz,work){
+      if(this.drawn)aggregate.add(elapsed,hz,work)
+      actions.add(action)
       if(!current.drawn&&work)Object.assign(current,work.settings)
       if(current.drawn)current.metrics.add(elapsed,hz,work)
+      if(work?.floorMiss)current.floorMissFrames=(current.floorMissFrames??0)+1
+      if(work?.updates!==undefined){
+        const actors=work.updates+work.reused
+        current.minActors=Math.min(current.minActors??actors,actors)
+        current.maxActors=Math.max(current.maxActors??actors,actors)
+        current.motionSamples=(current.motionSamples??0)+work.updates
+        current.reusedSamples=(current.reusedSamples??0)+work.reused
+      }
       if(!this.drawn){
         firstDrawMs=performance.now()-started
         this.phase='drawing'
@@ -35,6 +49,7 @@ export function townSession(preset){
     },
     report(){
       return {
+        aggregate:aggregate.report(),interrupted,actions:[...actions],completed:!!this.completed,
         preset:this.preset,scale:this.scale,size:this.size,error:this.error,
         readyMs,firstDrawMs,failedPhase:this.error?this.phase:undefined,
         failedPreset:this.error?(this.failedPreset??current?.preset??this.preset):undefined,

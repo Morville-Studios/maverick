@@ -1,5 +1,5 @@
 import {ParticleEmitter3D,particleSettings3D,type ParticleOptions3D} from './particles.js'
-import {Box3, Euler, Matrix4, Quaternion, Vector3} from 'three'
+import {nodeBounds3D} from './node-bounds.js'
 import {validateFrame,type Actor3D,type AssetInfo,type Frame3D,type Node3D,type Vec3} from './scene.js'
 import {CharacterController3D,type CharacterInput3D,type CharacterObstacle3D} from './character.js'
 import {NavigationGrid3D,NavigationAgent3D} from './navigation.js'
@@ -104,13 +104,7 @@ export function roomColliders(room:Room3D):CharacterObstacle3D[]{
   const boxes:CharacterObstacle3D[]=[]
   for(const n of room.nodes){
     if(!n.solid)continue
-    const transform=new Matrix4()
-    for(let p:typeof n|undefined=n;p;p=p.parent?byId.get(p.parent):undefined){
-      const local=new Matrix4().compose(new Vector3(...p.position??[0,0,0]),
-        new Quaternion().setFromEuler(new Euler(...p.rotation??[0,0,0])),new Vector3(...p.scale??[1,1,1]))
-      transform.premultiply(local)
-    }
-    const box=new Box3(new Vector3(-.5,-.5,-.5),new Vector3(.5,.5,.5)).applyMatrix4(transform)
+    const box=nodeBounds3D(n,byId)
     boxes.push({min:box.min.toArray(),max:box.max.toArray()})
   }
   return boxes

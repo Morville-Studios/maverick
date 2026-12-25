@@ -46,6 +46,23 @@ export class PreviewQuality3D {
   private reason:'manual'|'initial'|'overload'|'recovery'|'floor-miss'
   private current:Readonly<QualityBudget3D>
 
+  /** Restore a GameShell profile at boot and when the player changes it. */
+  static fromProfile(profile?:QualityMode3D|'manual'){
+    return !profile||profile==='manual'?undefined:new PreviewQuality3D({mode:profile})
+  }
+
+  /** Snapshot for the next LoadingSession. Limit simultaneous fetches and decoded
+   * working sets without changing model detail, maps, clips or display scale. */
+  get loading(){
+    return {concurrency:this.index+1}
+  }
+
+  /** Optional gzip must wrap the same GLB bytes. prepareGLB handles decoding.
+   * Prefer smaller transfers on constrained profiles and skip inflate on Quality. */
+  glbSource(original:string,gzip?:string){
+    return this.index<2 && gzip && typeof DecompressionStream==='function'?gzip:original
+  }
+
   constructor(options:QualityOptions3D){
     this.options={...options,overrides:{...options.overrides}}
     this.floor=levels.indexOf(options.minimum??'performance')
@@ -60,7 +77,7 @@ export class PreviewQuality3D {
   }
 
   /** Returns true only on a tier transition. Excluded intervals reset streaks. */
-  observe(ms:number,state:{hidden?:boolean;loading?:boolean;xrDisconnected?:boolean}={}):boolean{
+  observe(ms:number,state:{hidden?:boolean;loading?:boolean;xrDisconnected?:boolean;synchronized?:boolean}={}):boolean{
     if(this.options.mode!=='auto')return false
     if(state.hidden||state.loading||state.xrDisconnected){
       this.slow=this.fast=this.withinBudget=0
@@ -69,7 +86,9 @@ export class PreviewQuality3D {
     if(!Number.isFinite(ms)||ms<=0)throw RangeError('Invalid frame interval')
     this.cooldown=Math.max(0,this.cooldown-ms)
     this.slow=ms>this.budget*1.12?this.slow+1:0
-    this.fast=ms<this.budget*.90?this.fast+1:0
+    // XR frame delivery is synchronized to the display. Recovery needs a sustained
+    // run at that cadence, since frames cannot arrive faster than vsync.
+    this.fast=(state.synchronized?ms<=this.budget*1.03:ms<this.budget*.90)?this.fast+1:0
     this.withinBudget=ms<=this.budget?this.withinBudget+1:0
     // At an explicit quality floor an upgrade may be impossible. Stop
     // reporting a stale miss when a full recovery window meets the budget.
@@ -79,7 +98,7 @@ export class PreviewQuality3D {
       if(this.index===this.floor){this.reason='floor-miss';return false}
       this.index--
       this.reason='overload'
-    }else if(this.fast>=90 && this.index<2){
+    }else if(this.fast>=(state.synchronized?180:90) && this.index<2){
       this.index++
       this.reason='recovery'
     }else return false
@@ -120,3 +139,15 @@ export class PreviewQuality3D {
   }
 }
 export type OptionalEffect3D='bloom'|'halation'|'grain'|'volume'|'vignette'
+
+/** Native eye resolution is fixed. Adapt optional work to the actual headset cadence. */
+export function headsetQuality3D(refreshHz=72,mode:QualityMode3D='auto'){
+  const controller=new PreviewQuality3D({mode,targetHz:refreshHz,overrides:{scale:1}})
+  return {
+    observe:(ms:number,hidden=false)=>controller.observe(ms,{hidden,synchronized:true}),
+    get settings(){
+      const budget=controller.settings
+      return {...budget,direct:true,shadows:budget.level!=='performance'}
+    }
+  }
+}

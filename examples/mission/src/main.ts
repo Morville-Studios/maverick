@@ -39,7 +39,7 @@ class DawnRelay extends Game {
     this.loading=new AbortController()
     const {signal}=this.loading
     this.hud.dataset.avatar='loading'
-    void prepareGLB(view,'celia',new URL('celia.glb',document.baseURI),{signal,clips:['idle','walk','run']})
+    void prepareGLB(view,'celia',new URL(document.documentElement.dataset.celia || 'celia.glb',document.baseURI),{signal,clips:['idle','walk','run']})
       .then(({release})=>{
         if(signal.aborted)return release()
         this.releaseAvatar=release

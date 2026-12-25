@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Beacon Reach · Maverick</title>
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<main>
+  <header><div><small>MAVERICK &nbsp; / &nbsp; ISLAND PUZZLE</small><h1>Beacon Reach</h1></div>
+    <label>Graphics <select id="choice" disabled><option value="auto">Auto</option><option value="webgpu">WebGPU</option><option value="webgl2">WebGL2</option></select></label>
+  </header>
+  <div id="instrument"><strong id="stage"></strong><span id="score" aria-live="polite"></span></div>
+  <div id="sea" role="group" tabindex="0" aria-label="Signal towers, numbered one to nine from top left. Press a number to toggle." aria-describedby="rule"></div>
+  <div id="controls"><span id="message" role="status">Opening the channel…</span>
+    <button id="undo" disabled>Undo</button><button id="restart" disabled>Reset</button><button id="hint" disabled>Hint</button>
+    <button id="next" hidden>Next island</button>
+  </div>
+  <p id="rule">Light every tower. Tap a number or press 1–9 to flip its light and its neighbors above, below, left and right. A full bar means lit.</p>
+  <footer><div><span id="backend" role="status">Starting graphics…</span><span id="reason"></span></div>
+    <button id="retry" disabled>Rebuild view</button><button id="save" disabled>Save frame</button>
+  </footer>
+
+<details id="engine-guide" style="box-sizing:border-box;width:min(94%,54rem);max-width:100%;text-align:left;margin:1rem auto;padding:.8rem 1rem;background:#122133;color:#edf4fa;border-radius:.75rem;font:15px/1.5 system-ui;overflow-wrap:anywhere">
+  <summary style="cursor:pointer;color:#a2f6e6;font-weight:700">How Maverick powers this game</summary>
+  <p>Try these actions in Beacon Reach. Select a feature for the wiki or open its source file.</p>
+  <ul style="padding-left:1.2em">
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/examples.html#graphics">Graphics selection</a> — Change Auto, WebGPU and WebGL2 while solving the puzzle. createGraphicsSession3D reports the active backend. Check that the panel state survives a view change. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/spatial/beacon/main.js">View main.js</a></li>
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/08-input-controls.html">3D picking</a> — Choose a lighthouse panel with the pointer or number keys. Compare a direct pick with the matching key. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/spatial/beacon/main.js">View main.js</a></li>
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/examples.html#capture">Frame capture</a> — Save a picture when the island lights up. The session captures the current view. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/spatial/beacon/main.js">View main.js</a></li>
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/examples.html#lighting">Light panels</a> — Press 5 on the first board. Watch the center and its four neighbors glow. Emissive materials mark the active towers. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/spatial/beacon/scene.js">View scene.js</a></li>
+  </ul>
+  <a style="color:#8befe1" href="https://maverick.morvillestudios.com/examples.html">All playable examples</a>
+</details>
+</main>
+<script type="module" src="./main.js"></script>
+</body></html>

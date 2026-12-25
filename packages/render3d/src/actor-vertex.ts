@@ -95,3 +95,18 @@ export class InstanceTransforms {
   shape(index:number,slot:number){this.translations.array[index*8+4]=slot}
   commit(shift=false){(shift?this.translations:this.buffer).needsUpdate=true}
 }
+
+// Affine matrices have a constant last row. Use the spare components
+// for translation so each joint costs three texture reads.
+export function writeAffinePalette(data:Float32Array,offset:number,palette:Float32Array,bones:number){
+  for(let base=0;base<bones*16;base+=16){
+    for(let axis=0;axis<3;axis++){
+      const i=base+axis*4
+      data[offset++]=palette[i]
+      data[offset++]=palette[i+1]
+      data[offset++]=palette[i+2]
+      data[offset++]=palette[base+12+axis]
+    }
+  }
+  return offset
+}

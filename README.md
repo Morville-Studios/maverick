@@ -8,10 +8,13 @@ Maverick owns generic runtime physics, animation playback, material rendering an
 
 **Before writing code or asking an AI to build a feature**, check [what Maverick already provides](https://github.com/Morville-Studios/maverick/blob/master/docs/AI-GUIDE.md#first-step-for-every-task). Use those APIs for engine behavior. New Maverick projects include `AGENTS.md`. For an existing project, merge the [project instructions](https://github.com/Morville-Studios/maverick/blob/master/packages/create-maverick/template/AGENTS.md) into the rules your assistant reads. The installed guide is at `node_modules/@morvillestudios/maverick/docs/AI-GUIDE.md`.
 
-[Morville Studios](https://morvillestudios.com) builds Maverick for 2D, isometric 2.5D and 3D browser games. **Install one package, `@morvillestudios/maverick`.** It brings Three.js with it. All three kinds of drawing share one visible canvas and one WebGL2 context.
+[Morville Studios](https://morvillestudios.com) builds Maverick for 2D, isometric 2.5D and 3D browser games. **Install one package, `@morvillestudios/maverick`.** It brings Three.js with it. All three kinds of drawing share one visible canvas. The default Game and synchronous viewports require WebGL2. Eligible scenes can use Auto or explicit WebGPU through createGraphicsSession3D. XR and camera banks use WebGL2. See [graphics selection](https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-019.md#select-graphics-and-preserve-the-game).
+
+The first stable release is **1.0.0**. Upgrade directly from 0.18.x using the install command below. During 1.x, patches deliver compatible fixes and minor versions can add compatible features. Breaking public API changes require a new major version.
 
 | I want to… | Start here |
 | --- | --- |
+| Choose a feature for a game | [Match a gameplay goal to an engine feature and test it](https://github.com/Morville-Studios/maverick/blob/master/docs/AI-GUIDE.md#choose-a-feature-for-your-game) · [Lesson plans for instructors and Cinemo](https://github.com/Morville-Studios/maverick/blob/master/docs/TRAINING.md) |
 | Play an authored character | [Inspect a GLB, bind a cast and sample poses](https://github.com/Morville-Studios/maverick/blob/master/packages/render3d/INTERCHANGE.md) · [Impacts and clothing](https://github.com/Morville-Studios/maverick/blob/master/docs/MAV-145-PHYSICS.md) |
 | Render a shot | [Animate the camera, light a scene and add captions](https://github.com/Morville-Studios/maverick/blob/master/docs/CAMERA-PLAYBACK.md) · [Try the camera study](https://maverick.morvillestudios.com/cinema/) |
 | Load just the tools I need | [Small imports for tweening, color, cast and crowd tools](https://github.com/Morville-Studios/maverick/blob/master/docs/LEAN-IMPORTS.md) |
@@ -29,6 +32,8 @@ Maverick owns generic runtime physics, animation playback, material rendering an
 
 ## First game
 
+Using an AI coding assistant? Point it to the [quick start and reusable prompt](https://github.com/Morville-Studios/maverick/blob/master/docs/AI-GUIDE.md#first-step-for-every-task) in the installed package. The [demo gallery](https://maverick.morvillestudios.com/examples.html) links visible game actions to their engine features and source.
+
 [Play Hit the Zone](https://maverick.morvillestudios.com/01-quick-start.html#play) or build it below. Press **Hit!** when the blue bar crosses the gold zone. Three consecutive hits win.
 
 ### Add Maverick to an existing project
@@ -43,14 +48,16 @@ Import `Game` from `@morvillestudios/maverick` in your browser entry file. Keep 
 
 ### Start a new game
 
-Use Node.js 22.12 or later and a browser with WebGL2. See the [engine and IDE separation guide](https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-016.md). These examples target [0.18.1](https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-018.md). If that version is not yet available on npm, use the [local archive instructions](https://github.com/Morville-Studios/maverick/blob/master/docs/USAGE.md#before-publication) for the engine install.
+Import hexagonal and staggered Tiled maps with timed tile animations. Compose nested masks and in-game video on the existing canvas. Bake static lighting and skip occluded objects using visibility cells or WebGL2 depth queries. See the [browser feature guide](https://github.com/Morville-Studios/maverick/blob/master/docs/COMPETITOR-REVIEW-019.md).
+
+Use Node.js 22.12 or later and a browser with WebGL2. See the [engine and IDE separation guide](https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-016.md). These examples target [1.0.0](https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-019.md). If that version is not yet available on npm, use the [local archive instructions](https://github.com/Morville-Studios/maverick/blob/master/docs/USAGE.md#before-publication) for the engine install.
 
 ```sh
 mkdir hit-the-zone
 cd hit-the-zone
 npm init -y
 npm install --save-dev vite@8.4.4 typescript@5.8.3
-npm install --save-exact @morvillestudios/maverick@0.18.1
+npm install --save-exact @morvillestudios/maverick@1.0.0
 ```
 
 Create `index.html` in that folder.

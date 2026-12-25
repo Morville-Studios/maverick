@@ -1,7 +1,7 @@
 import {DataArrayTexture,DataTexture,FloatType,Group,InstancedBufferAttribute,InstancedBufferGeometry,Matrix3,Matrix4,
   MeshStandardMaterial,RGBAFormat,SkinnedMesh,type Camera,type Object3D} from 'three'
 import type {Actor3D} from './scene.js'
-import {InstanceTransforms,morphMask,weightLanes,writeJointTranslation,rigidWeights,translationOnly} from './actor-vertex.js'
+import {InstanceTransforms,morphMask,weightLanes,writeAffinePalette,writeJointTranslation,rigidWeights,translationOnly} from './actor-vertex.js'
 import {TransparentPart} from './actor-transparent.js'
 import {ActorMotionRow} from './actor-motion-row.js'
 import {ActorShapeCache} from './actor-shape-cache.js'
@@ -10,7 +10,12 @@ import {batchShader} from './actor-batch-shader.js'
 export type Part=SkinnedMesh<import('three').BufferGeometry,MeshStandardMaterial>
 export interface Entry {root:Object3D;parts:Part[];spec:Actor3D}
 const identity=new Matrix4(),modelView=new Matrix4(),normal=new Matrix3()
-const signature=(spec:Actor3D)=>JSON.stringify([spec.rotation??null,spec.scale??1,
+// Layer and expression overrides affect the palette even at identical clip times.
+const signature=(spec:Actor3D)=>spec.clipLayers||spec.clipOrder||spec.jointOffsets||spec.morphs||
+  spec.morphOffsets||spec.motions||spec.blend
+  ? JSON.stringify(['layers',spec.rotation,spec.scale,spec.motion,spec.clipOrder,spec.clipLayers,
+    spec.jointOffsets,spec.morphs,spec.morphOffsets,spec.motions,spec.blend])
+  : JSON.stringify([spec.rotation??null,spec.scale??1,
   spec.motion?.clip,spec.motion?.seconds,spec.motion?.loop!==false])
 
 function texture(width:number,height:number){
@@ -36,6 +41,7 @@ export class CastBatch {
   readonly setTranslation:((enabled:boolean)=>void)[]=[]
   readonly capacity:number
   readonly compact:boolean
+  readonly packed:boolean
   private readonly shapes=new ActorShapeCache()
   private submitEarly=false
   readonly layers=new Map<number,TransparentPart>()
@@ -56,7 +62,10 @@ export class CastBatch {
     })
     this.bones=template[0].skeleton.bones.length
     // WebGL2 guarantees 256 layers. Upload only layers with new samples.
-    this.layerHeight=count<=256?2:count<=512?4:8
+    // Layered actors usually have independent poses. Pack full affine
+    // matrices for small casts. Large crowds keep sharing basis rows.
+    this.packed=count<64&&entries.some(({spec})=>spec.clipLayers?.length||spec.jointOffsets||spec.blend)
+    this.layerHeight=this.packed?1:count<=256?2:count<=512?4:8
     this.capacity=256*this.layerHeight
     const stride=template.reduce((n,p)=>n+(p.morphTargetInfluences?.length??0),12*this.bones)
     const width=Math.ceil(stride/4)
@@ -64,7 +73,7 @@ export class CastBatch {
     const map=new DataArrayTexture(data,width,this.layerHeight,256)
     map.type=FloatType
     this.poses={data,map}
-    this.instances=texture(5+this.bones,count)
+    this.instances=texture(this.packed?5:5+this.bones,count)
     this.transforms=new InstanceTransforms(count)
     let offset=12*this.bones
     for(const source of template){
@@ -88,7 +97,7 @@ export class CastBatch {
       geometry.setAttribute('batchTint',new InstancedBufferAttribute(new Float32Array(3*count),3))
       const material=source.material.clone()
       material.color.setHex(0xffffff)
-      this.setTranslation.push(batchShader(source.material,material,this.poses.map,this.instances.map,offset,weightLanes(geometry),source.morphTargetInfluences?.length??0,undefined,!!mask,rigidWeights(geometry)))
+      this.setTranslation.push(batchShader(source.material,material,this.poses.map,this.instances.map,offset,weightLanes(geometry),source.morphTargetInfluences?.length??0,undefined,!!mask,rigidWeights(geometry),this.packed))
       const mesh=new SkinnedMesh(geometry,material)
       mesh.frustumCulled=false
       mesh.bind(source.skeleton,source.bindMatrix)
@@ -111,7 +120,8 @@ export class CastBatch {
   }
 
   prepare(entries:Entry[],camera:Camera,fast=false,renderer?:import('three').WebGLRenderer){
-    const keys=entries.map(e=>signature(e.spec))
+    // Packed translations are world-space. Moving a root invalidates its row.
+    const keys=entries.map(e=>this.packed?signature(e.spec)+'@'+e.root.matrixWorld.elements.join(','):signature(e.spec))
     const pinned=new Set(keys),rows=this.rows
     const instanceWidth=this.instances.data.length/entries.length
     const poseWidth=this.poses.data.length/this.capacity
@@ -151,10 +161,11 @@ export class CastBatch {
         }
         rows.set(key,row)
         changed.add(row)
-        if(this.compact)this.placements[row]=new ActorMotionRow(entries[j].root,mesh)
+        if(this.compact&&!this.packed)this.placements[row]=new ActorMotionRow(entries[j].root,mesh)
         const data=this.poses.data
         let offset=row*poseWidth
-        for(let k=0;k<this.bones;k++){
+        if(this.packed)offset=writeAffinePalette(data,offset,palette,this.bones)
+        else for(let k=0;k<this.bones;k++){
           for(let x=0;x<12;x++)data[offset++]=palette[k*16+x]
         }
         for(const p of parts)if(p.morphTargetInfluences){
@@ -166,7 +177,7 @@ export class CastBatch {
       mesh.matrixWorld.toArray(data,start)
       data[start+16]=row
       if(fast&&reuse)continue
-      for(let k=0;k<this.bones;k++){
+      if(!this.packed)for(let k=0;k<this.bones;k++){
         const i=start+20+4*k
         if(reuse){
           writeJointTranslation(data,i,skeleton.bones[k].matrixWorld,skeleton.boneInverses[k])
@@ -208,7 +219,7 @@ export class CastBatch {
     this.shapes.update(this,renderer)
     this.submitEarly=fast
     this.transforms.commit(translate)
-    this.instances.map.needsUpdate=true
+    if(!this.packed||!translate||this.alpha.length)this.instances.map.needsUpdate=true
     return true
   }
   hideSources(entries:Entry[],undo:(()=>void)[]){
@@ -227,7 +238,7 @@ export class CastBatch {
         let m=this.transparent.get(p)
         if(!m){
           m=old.clone()
-          batchShader(old,m,this.poses.map,this.instances.map,this.offsets[k],weightLanes(p.geometry),p.morphTargetInfluences?.length??0,j)
+          batchShader(old,m,this.poses.map,this.instances.map,this.offsets[k],weightLanes(p.geometry),p.morphTargetInfluences?.length??0,j,false,false,this.packed)
           this.transparent.set(p,m)
         }
         m.color.copy(old.color)

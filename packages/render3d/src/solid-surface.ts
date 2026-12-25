@@ -34,7 +34,8 @@ export type SurfaceShape3D=
   | {kind:'hull';points:readonly Vec3[]}
   | {kind:'triangles';points:readonly Vec3[];indices:readonly number[]}
   | {kind:'heightfield';origin:Vec3;spacing:number;columns:number;heights:readonly number[];holes?:readonly number[]}
-function triangles(shape:SurfaceShape3D){
+/** @internal */
+export function triangles(shape:SurfaceShape3D){
   const faces:Triangle[]=[]
   if(shape.kind==='hull'){
     const geometry=new ConvexGeometry(shape.points.map(p=>new Vector3(...vector(p))))

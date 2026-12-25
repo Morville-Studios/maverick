@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {BufferGeometry,Float32BufferAttribute,Matrix3,Matrix4} from 'three'
+import {CastBatch} from '../dist/actor-cast-batch.js'
+import {Bone,Group,MeshStandardMaterial,PerspectiveCamera,Skeleton,SkinnedMesh,BufferGeometry,Float32BufferAttribute,Matrix3,Matrix4} from 'three'
 import {morphReads} from '../dist/actor-batch-shader.js'
-import {InstanceTransforms,weightLanes,morphMask,writeJointTranslation} from '../dist/actor-vertex.js'
+import {InstanceTransforms,weightLanes,morphMask,writeAffinePalette,writeJointTranslation} from '../dist/actor-vertex.js'
 
 test('weight pruning scans every vertex and keeps tiny or sparse influences',()=>{
   const geometry=new BufferGeometry()
@@ -83,4 +84,44 @@ test('shared poses write each translated joint exactly as Three does',()=>{
     assert.equal(data[3],-1)
     assert.equal(data[7],-1)
   }
+})
+
+test('affine joint packing preserves exact basis and translation without overwriting morphs',()=>{
+  const palette=new Float32Array(32)
+  new Matrix4().makeRotationY(.7).setPosition(2,3,4).toArray(palette)
+  new Matrix4().makeScale(-.5,1.2,3).setPosition(-10000.1,-0,.03).toArray(palette,16)
+  const data=new Float32Array(32).fill(42)
+  assert.equal(writeAffinePalette(data,4,palette,2),28)
+  for(let i=0;i<2;i++){
+    const [a,b,c,x,d,e,f,y,g,h,j,z]=data.subarray(4+i*12)
+    assert.deepEqual([a,b,c,0,d,e,f,0,g,h,j,0,x,y,z,1],Array.from(palette.subarray(i*16,i*16+16)))
+  }
+  assert.equal(data[3],42)
+  assert.equal(data[28],42)
+})
+
+test('moving an actor with a shared clip refreshes its packed translation across cameras',()=>{
+  const entries=[1,3].map(x=>{
+    const root=new Group(),bone=new Bone(),mesh=new SkinnedMesh(new BufferGeometry(),new MeshStandardMaterial())
+    mesh.add(bone)
+    mesh.bind(new Skeleton([bone]))
+    root.add(mesh)
+    root.position.x=x
+    root.updateMatrixWorld(true)
+    return {root,parts:[mesh],spec:{clipLayers:[{clip:'wave',seconds:1}]}}
+  })
+  const batch=new CastBatch(2,entries)
+  try{
+    assert.equal(batch.packed,true)
+    const readX=j=>batch.poses.data[batch.instances.data[j*20+16]*12+3]
+    batch.prepare(entries,new PerspectiveCamera())
+    assert.deepEqual([readX(0),readX(1)],[1,3])
+    const version=batch.poses.map.version
+    batch.prepare(entries,new PerspectiveCamera())
+    assert.equal(batch.poses.map.version,version)
+    entries[0].root.position.x=-2
+    entries[0].root.updateMatrixWorld(true)
+    batch.prepare(entries,new PerspectiveCamera())
+    assert.deepEqual([readX(0),readX(1)],[-2,3])
+  }finally{batch.dispose()}
 })

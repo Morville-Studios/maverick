@@ -1,10 +1,12 @@
 # Build with Maverick
 
+[Choose a feature by gameplay goal](AI-GUIDE.md#choose-a-feature-for-your-game) · [Practice with guided lessons](TRAINING.md)
+
 Maverick owns generic runtime physics, animation playback, material rendering and scene performance. Avatarium creates models and animations, constructs and fits garments, corrects garment collisions, defines cloth behavior and bakes animations. Cinemo directs shots and produces films. Follow the [ownership decision and architecture review scale](adr/0043-product-ownership.md) for every task.
 
 Start with the [first game](../README.md#first-game). It supplies a working HTML page, TypeScript file and development server. For a managed project use the [headless generator](../packages/create-maverick/README.md). For an existing app keep its own build tools. The [AI guide](AI-GUIDE.md) gives coding assistants a checklist for the same workflow.
 
-See [0.18.0 browser APIs](MAVERICK-018.md), [0.17.0 runtime additions](MAVERICK-017.md), [0.16.0 project migration](MAVERICK-016.md) and [0.15.0 runtime changes](MAVERICK-015.md). For 0.13.0, see [character playback](../packages/render3d/INTERCHANGE.md), [physics](MAV-145-PHYSICS.md), [shots](CAMERA-PLAYBACK.md) and [smaller imports](LEAN-IMPORTS.md). See [Using Maverick 0.12.0](MAVERICK-012.md) for the room, character, profiling, debugging and recording examples.
+See [1.0.0 graphics and runtime](MAVERICK-019.md), [0.18.0 browser APIs](MAVERICK-018.md), [0.17.0 runtime additions](MAVERICK-017.md), [0.16.0 project migration](MAVERICK-016.md) and [0.15.0 runtime changes](MAVERICK-015.md). For 0.13.0, see [character playback](../packages/render3d/INTERCHANGE.md), [physics](MAV-145-PHYSICS.md), [shots](CAMERA-PLAYBACK.md) and [smaller imports](LEAN-IMPORTS.md). See [Using Maverick 0.12.0](MAVERICK-012.md) for the room, character, profiling, debugging and recording examples.
 
 For a complete 3D game with movement, object interaction, NPC replanning, streaming, save recovery and replay, run [Dawn Relay](../examples/mission/README.md).
 
@@ -14,12 +16,12 @@ Before choosing a library or writing your own calculations, follow the [capabili
 
 ## Install one version
 
-The unified API begins at 0.11.0. This guide targets 0.18.1. From the app folder, check availability with `npm view @morvillestudios/maverick@0.18.1 version`. When it returns `0.18.1`, run `npm install --save-exact @morvillestudios/maverick@0.18.1`. For a later release use its verified version throughout. Commit the app manifest and updated lockfile together. Three.js is a dependency of Maverick.
+The unified API begins at 0.11.0. This guide targets 1.0.0. From the app folder, check availability with `npm view @morvillestudios/maverick@1.0.0 version`. When it returns `1.0.0`, run `npm install --save-exact @morvillestudios/maverick@1.0.0`. For a later release use its verified version throughout. Commit the app manifest and updated lockfile together. Three.js is a dependency of Maverick.
 
 ### Before publication
 
 1. In the engine checkout, follow [Prepare and inspect](engineering/npm-release.md#prepare-and-inspect). Use `npm run verify:npm -- --local-only` to skip the registry dry run. Installing dependencies may still require network access.
-2. Find the exact filename and integrity in `.artifacts/npm/release.json`. Place the corresponding archive in a disposable app folder. For 0.18.0, run `npm install --no-save ./morvillestudios-maverick-0.18.0.tgz` there in place of the registry install. For a fresh generated game, use this as the first install. It also installs the declared build tools. A separate install can replace the temporary package.
+2. Find the exact filename and integrity in `.artifacts/npm/release.json`. Place the corresponding archive in a disposable app folder. For 1.0.0, run `npm install --no-save ./morvillestudios-maverick-1.0.0.tgz` there in place of the registry install. For a fresh generated game, use this as the first install. It also installs the declared build tools. A separate install can replace the temporary package.
 3. Run the same browser and build checks as for a registry install. Keep local file paths out of the app's committed dependencies. Repeat with the published version before reporting registry success.
 
 ## Choose an import
@@ -28,9 +30,11 @@ Each path below belongs to the same npm package. Use the exact spelling in TypeS
 
 | Task | Import from | Start with |
 | --- | --- | --- |
-| Run a game, draw sprites, map a tile or show loading progress | `@morvillestudios/maverick` | `Game`, `worldToIso`, `LoadingScreen`, [interactive lessons](https://maverick.morvillestudios.com/) |
+| Run a game, draw sprites, map a tile or show loading progress | `@morvillestudios/maverick` | `Game`, [`TileMap.fromTiled`](engineering/TILES-019.md), `worldToIso`, `LoadingScreen`, [interactive lessons](https://maverick.morvillestudios.com/) |
 | Draw 2D or isometric screens without model loading | `@morvillestudios/maverick/screen` | `createScreenViewport`, `worldToIso`, `isoToWorld` |
 | Query 3D colliders, simulate bodies or connect joints | `@morvillestudios/maverick/runtime-physics` | `PhysicsWorld3D`, `castShape3D`, [gameplay](MAVERICK-017.md) |
+| Play video, bake static lighting or query visibility | `@morvillestudios/maverick/production` | [GameVideo, VisibilityCells3D and OcclusionQueries3D](COMPETITOR-REVIEW-019.md#using-the-installed-package), [StaticLightmap3D](engineering/BAKE-019.md) |
+| Clip a screen item | `@morvillestudios/maverick/render3d` | [ScreenItem.masks](engineering/MASKS-019.md) |
 | Stream terrain and navigate | `@morvillestudios/maverick/production` | `WorldStream3D`, `NavigationMesh3D`, [navigation](NAVIGATION-017.md) |
 | Simulate a character in a worker | `@morvillestudios/maverick/runtime-physics` | `CharacterPhysics3D`, `cameraSegment3D`, [runtime guide](MAVERICK-015.md) |
 | Validate character or sprite data | `@morvillestudios/maverick/physics` | `validatePhysics` for edits, `openPhysics` for file bytes, [contract](../packages/physics-contract/README.md) |

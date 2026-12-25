@@ -19,7 +19,7 @@ button[aria-pressed=true]:enabled:hover{background:#ffd99d}
 @media(max-width:680px){header,footer{padding:6px;gap:5px}footer span{display:none}button,select{padding:5px}#support{font-size:11px}}
 </style></head>
 <body><main><header><h1>VR Town Square</h1><small id="support">Desktop preview</small>
-<select id="quality" aria-label="VR quality"><option value=".8">Balanced · 80%</option><option value=".65">Light · 65%</option><option value="1" selected>Full · 100% + AA</option><option value="1.25">Sharp · 125% + AA</option><option value="direct">Compatibility · 100%</option></select>
+<select id="quality" aria-label="VR quality"><option value=".8">Balanced · 80%</option><option value=".65">Light · 65%</option><option value="1">Full · 100% + AA</option><option value="1.25">Sharp · 125% + AA</option><option value="direct">Compatibility · 100%</option><option value="auto" selected>Auto · Native 100%</option></select>
 <button id="board">Town Hall (M)</button>
 <select hidden id="weather" aria-label="Weather"><option value="">Clear sky</option><option value="rain">Rain</option><option value="snow">Snow</option><option value="wind">Wind</option><option value="petals">Cherry blossoms</option></select>
 <button id="enter" disabled>Enter VR</button></header>
@@ -36,10 +36,23 @@ button[aria-pressed=true]:enabled:hover{background:#ffd99d}
 <p>Full smooths edges. Sharp renders extra detail at a higher GPU cost. Use Compatibility for direct rendering or try Balanced and Light for performance.</p>
 <p>Stand in a clear area. Center the headset, tighten the straps gently and adjust lens spacing using the headset controls. IPD means the distance between your pupils. Align the lenses for a clear, comfortable view.</p>
 <p>Point either controller and press the trigger, or pinch with tracked hands when available. Aim at the gold ball and hold the grip to catch it. Swing and release to throw. Flick the stick to turn. Press A or X or select the Town Hall sign for weather, style, effects, walkers and quality. Press M on desktop. Face forward and use your headset’s recenter command to reset your view. Select Exit VR in Town Hall or use the headset menu to leave VR.</p>
-<p>Comparison runs keep you on the start pad with free head movement. Choose Normal play to restore interaction. Use the same weather and effect each time.</p>
+<p>Comparison locks the start pad and walker paths. Head and hand tracking stay live. Choose the same settings for each group. For the five-minute test use Auto, Normal play and 72 Hz on the original PICO 4.</p>
 <label>VR comparison
 <select id="trial"><option value="">Normal play</option><option value="0">No walkers</option><option value="1">Celia only</option><option value="3">Original three</option><option value="9">Maximum nine</option></select></label>
+<label>Comparison particles and weather <select id="trialEffects"><option value="on">Selected</option><option value="off">Off</option></select></label>
 <label>Comparison shadows <select id="trialShadows"><option value="">Match quality</option><option value="on">On</option><option value="off">Off</option></select></label>
 <label>Headset and firmware <input id="firmware" placeholder="Enter from device settings"></label>
 <button id="report">Save frame timings</button></details></footer></main>
+<details id="engine-guide" style="position:static;max-height:none;box-sizing:border-box;width:min(94%,54rem);max-width:100%;text-align:left;margin:1rem auto;padding:.8rem 1rem;background:#122133;color:#edf4fa;border-radius:.75rem;font:15px/1.5 system-ui;overflow-wrap:anywhere">
+  <summary style="cursor:pointer;color:#a2f6e6;font-weight:700">How Maverick powers this game</summary>
+  <p>Try these actions in Town Square. Select a feature for the wiki or open its source file.</p>
+  <ul style="padding-left:1.2em">
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/13-lighting-and-particles.html">Weather and water</a> — Use the board to change weather or launch fireworks. ParticleEmitter3D draws moving effects. Look for WaterSurface3D on the fountain. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/spatial/town/main.js">View main.js</a></li>
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/09-collisions-and-physics.html">Picking and throwing</a> — Point at the gold ball, pick it up and let go. ThrowableSphere3D advances the ball after release. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/spatial/town/model.js">View model.js</a></li>
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/08-input-controls.html">XR input</a> — In a supported headset use the controller ray to point and teleport. attachXRInput connects the controller. The desktop preview uses mouse controls. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/spatial/town/xr.js">View xr.js</a></li>
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/examples.html#crowd">Lantern parade</a> — Start the parade on the board and follow the walkers. CrowdDirector3D organizes the group and TerrainWalker3D follows the ground. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/spatial/town/parade.js">View parade.js</a></li>
+  </ul>
+  <a style="color:#8befe1" href="https://maverick.morvillestudios.com/examples.html">All playable examples</a>
+</details>
+
 <script type="module" src="./main.js"></script></body></html>

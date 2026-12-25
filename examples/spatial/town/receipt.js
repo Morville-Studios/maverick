@@ -1,6 +1,6 @@
 // Keep at most six minutes at 90 Hz per continuous setting. Retain delayed GPU query results.
 export function receipt(){
-  const intervals=[],cpu=[],samples=[]
+  const intervals=[],cpu=[],samples=[],rates=new Set()
   let elapsedMs=0,missed=0,known=0,dropped=0
   function distribution(list){
     const values=list.filter(Number.isFinite).sort((a,b)=>a-b)
@@ -11,7 +11,8 @@ export function receipt(){
     add(dt,hz,work){
       if(!(dt>0))return
       elapsedMs+=dt
-      if(hz>0){
+      if(Number.isFinite(hz)&&hz>0){
+        rates.add(hz)
         known++
         missed+=Math.max(0,Math.round(dt*hz/1000)-1)
       }
@@ -21,7 +22,7 @@ export function receipt(){
       samples.push(work?.profile)
     },
     report(){
-      return {elapsedMs,dropped,intervalMs:distribution(intervals),cpuMs:distribution(cpu),
+      return {elapsedMs,dropped,ratesHz:[...rates],intervalMs:distribution(intervals),cpuMs:distribution(cpu),
         gpuMs:distribution(samples.map(s=>s?.gpuMs)),draws:distribution(samples.map(s=>s?.draws)),
         triangles:distribution(samples.map(s=>s?.triangles)),
         estimatedMissed:known?missed:null,estimatedMissRate:known?missed/(known+missed):null,

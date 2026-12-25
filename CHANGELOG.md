@@ -1,6 +1,16 @@
 # Changelog
 
-## 0.18.0 (candidate)
+## 1.0.0 (first stable release candidate)
+
+The work tracked as SPEC-019 ships as 1.0.0. Upgrade directly from 0.18.1. Existing imports remain supported.
+
+- Import hexagonal and staggered Tiled maps with timed tile animations. Compose nested masks and in-game video on the existing canvas. Bake static lighting and skip occluded objects using visibility cells or WebGL2 depth queries.
+
+- Add opt-in WebGPU graphics and compute, WebGL2 compatibility, separate quality and resolution controls and native-resolution Town XR Auto.
+- Extend rigid body contacts, animation sampling, lighting, camera inspection, stereo routing, component updates and scene streaming.
+- See the [migration guide](docs/MAVERICK-019.md) and [measured limits](docs/benchmarks/evidence-019.md).
+
+## 0.18.0
 
 - Add opt-in skinned batches, crowd pose interpolation, material deformation, lighting, particle and streaming controls.
 - Extend fixed-step physics, navigation, animation playback, input, UI, sound and browser multiplayer.

@@ -33,7 +33,7 @@
   <div class="shell">
     <header><h1>Maverick Office</h1><button id="wardrobe" type="button" hidden>Outfit · Coral scarf (V)</button><span>Graphics → Shading · Anime / Cel / Realistic</span></header>
     <main>
-      <canvas id="hud" tabindex="0" aria-label="Office controls. Use the D-pad to walk or tilt the left stick farther to run. Move the right stick left or right to orbit the moving hero, up to zoom in and down to zoom out. Stand close, face a coworker and press A / Cross to talk. Find the exclamation mark to play. B / Circle goes back. X / Square jumps and Menu / Options pauses. Enter talks to the nearest coworker, Escape pauses. Use arrow keys or WASD to move, Shift to run, Space to jump, mouse wheel to zoom and right mouse drag to rotate the camera."></canvas>
+      <canvas id="hud" tabindex="0" aria-label="Office controls. Use the D-pad to walk or tilt the left stick farther to run. Move the right stick left or right to orbit the moving hero, up to zoom in and down to zoom out. Stand close, face a coworker and press A / Cross to talk. Find the exclamation mark to play. B / Circle goes back. X / Square jumps and Menu / Options pauses. Face a nearby coworker and press Enter to talk, Escape pauses. Use arrow keys or WASD to move, Shift to run, Space to jump, mouse wheel to zoom and right mouse drag to rotate the camera."></canvas>
       <div data-maverick-loading role="status">
         <img src="./logo.png" alt="Maverick" width="1024" height="341">
         Loading
@@ -54,6 +54,19 @@
         <button data-direction="right" aria-label="Move right">→</button>
       </div>
     </footer>
+<details id="engine-guide" style="box-sizing:border-box;width:min(94%,54rem);max-width:100%;text-align:left;margin:1rem auto;padding:.8rem 1rem;background:#122133;color:#edf4fa;border-radius:.75rem;font:15px/1.5 system-ui;overflow-wrap:anywhere">
+  <summary style="cursor:pointer;color:#a2f6e6;font-weight:700">How Maverick powers this game</summary>
+  <p>Try these actions in Maverick Office. Select a feature for the wiki or open its source file.</p>
+  <ul style="padding-left:1.2em">
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/05-camera2d.html">Follow camera</a> — Orbit with the right stick or drag with the right mouse button. Zoom toward the hero and walk. The gold marker tracks the player through screenProjection3D. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/office3d/office.mjs">View office.mjs</a></li>
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/08-input-controls.html">Analog input</a> — Tilt the left stick gently and then fully. gamepadStick preserves the difference between walking and running. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/office3d/office.mjs">View office.mjs</a></li>
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/11-dialog-and-i18n.html">Sight and dialogue</a> — Face Celia under the exclamation mark and press A or Enter. Turn away and try again. canSeeCharacter3D checks range, direction and obstructions. headingTo3D turns the speakers toward each other. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/office3d/simulation.mjs">View simulation.mjs</a></li>
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/07-isometric-and-pathfinding.html">NPC routes</a> — Watch coworkers move between desks. NavigationAgent3D follows the walkable route while CharacterAnimator3D plays each walk. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/office3d/simulation.mjs">View simulation.mjs</a></li>
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/examples.html#lighting">Material styles</a> — Switch Graphics between Realistic, Cel and Anime. Compare shirt shadows and outlines at two zoom levels. Press V to swap the hero’s accessory with swapWardrobe3D. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/office3d/office.mjs">View office.mjs</a></li>
+  </ul>
+  <a style="color:#8befe1" href="https://maverick.morvillestudios.com/examples.html">All playable examples</a>
+</details>
+
   </div>
   <script type="importmap">{"imports":{"/render3d/index.js":"/dist/index.js","three/addons/":"/addons/","three":"/three.module.js","@morvillestudios/maverick/production":"/dist/production.js","@morvillestudios/maverick/cinematic":"/dist/cinematic/index.js","@morvillestudios/maverick/render3d":"/dist/index.js"}}</script>
   <script type="module" src="/office.mjs"></script>

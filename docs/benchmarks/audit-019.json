@@ -1,0 +1,87 @@
+{
+  "candidate": {
+    "filename": "morvillestudios-maverick-0.19.0.tgz",
+    "integrity": "sha512-71y2iDGx4YJD4d8dqihfQBzwo5UJ524/rMZj3oNsnuaBzQ3poSN6mEsaHnbXt6AFs0hDXBMxV9psghRwKEIR7w==",
+    "size": 791036,
+    "files": 351
+  },
+  "checks": {
+    "recovery": {
+      "inputs": 4,
+      "actor": "kept",
+      "recovered": true,
+      "quality": "balanced",
+      "score": 19
+    },
+    "parity": {
+      "gpuTime": {
+        "submitP95": 4,
+        "submitP99": 4.5,
+        "samples": 120
+      },
+      "glTime": {
+        "submitP95": 2.300000011920929,
+        "submitP99": 2.4000000059604645,
+        "samples": 120
+      },
+      "mean": 0.06344827031893004,
+      "fraction": 0.0005787037037037037,
+      "peak": 76,
+      "gpu": {
+        "status": "ready",
+        "draws": 55,
+        "triangles": 106554,
+        "textures": 30,
+        "geometries": 26
+      },
+      "gl": {
+        "status": "ready",
+        "draws": 55,
+        "triangles": 106554,
+        "textures": 18,
+        "geometries": 26
+      },
+      "bytes": 18621812
+    },
+    "masks": {
+      "checks": 23,
+      "textures": [
+        0,
+        1,
+        0
+      ]
+    },
+    "lightmap": {
+      "lit": 146,
+      "shadow": 0,
+      "baseline": 0,
+      "active": 1,
+      "released": 0
+    },
+    "video": {
+      "red": [
+        254,
+        0,
+        0,
+        255
+      ],
+      "blue": [
+        0,
+        0,
+        255,
+        255
+      ]
+    },
+    "queries": {
+      "open": [
+        true,
+        true
+      ],
+      "closed": [
+        false,
+        true
+      ],
+      "released": true
+    }
+  }
+}

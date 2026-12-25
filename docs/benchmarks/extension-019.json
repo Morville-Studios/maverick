@@ -1,0 +1,2119 @@
+{
+  "candidate": {
+    "filename": "morvillestudios-maverick-0.19.0.tgz",
+    "integrity": "sha512-YpyVBJoFKJWnC5zdGb05w3w/6g+llUW+F/Klu6CYwRN4c6JpxLIM19jRMbGYEgOLRaDUUeJNYWQmmcb+7EZydA==",
+    "size": 790792,
+    "files": 351
+  },
+  "checks": {
+    "masks": {
+      "checks": 23,
+      "textures": [
+        0,
+        1,
+        0
+      ]
+    },
+    "bake": {
+      "lit": 146,
+      "shadow": 0,
+      "baseline": 0,
+      "active": 1,
+      "released": 0
+    },
+    "video": {
+      "red": [
+        254,
+        0,
+        0,
+        255
+      ],
+      "blue": [
+        0,
+        0,
+        255,
+        255
+      ]
+    },
+    "queries": {
+      "open": [
+        true,
+        true
+      ],
+      "closed": [
+        false,
+        true
+      ],
+      "released": true
+    },
+    "parity": {
+      "gpuTime": {
+        "submitP95": 7.60000001,
+        "submitP99": 8.39999999,
+        "samples": 120
+      },
+      "glTime": {
+        "submitP95": 3.09999999,
+        "submitP99": 3.2,
+        "samples": 120
+      },
+      "mean": 0.06344827,
+      "fraction": 0.0005787,
+      "peak": 76,
+      "gpu": {
+        "status": "ready",
+        "draws": 55,
+        "triangles": 106554,
+        "textures": 30,
+        "geometries": 26
+      },
+      "gl": {
+        "status": "ready",
+        "draws": 55,
+        "triangles": 106554,
+        "textures": 18,
+        "geometries": 26
+      },
+      "bytes": 18621812
+    },
+    "recovery": {
+      "inputs": 4,
+      "actor": "kept",
+      "recovered": true,
+      "quality": "balanced",
+      "score": 19
+    }
+  },
+  "combined": {
+    "startup": [
+      {
+        "shadows": true,
+        "summary": [
+          {
+            "cold": {
+              "median": 2592.7,
+              "p95": 3372
+            },
+            "warm": {
+              "median": 34.40000001,
+              "p95": 34.59999999
+            }
+          },
+          {
+            "cold": {
+              "median": 1504,
+              "p95": 1750.8
+            },
+            "warm": {
+              "median": 23.2,
+              "p95": 26.8
+            }
+          }
+        ],
+        "samples": [
+          [
+            {
+              "baseline": true,
+              "shadows": true,
+              "max": 0,
+              "draws": [
+                384,
+                384
+              ],
+              "hash": "c81b9f9a4509595bbaa4eb4240f4a5ee9bf85f84a7cb6dc7e1e082c4a5579dc9",
+              "gpuMs": [
+                [
+                  16.14424,
+                  4.83472,
+                  5.25854,
+                  4.09201
+                ],
+                [
+                  7.78742,
+                  3.8934,
+                  14.49482,
+                  4.05256
+                ]
+              ],
+              "ms": [
+                [
+                  33.90000001,
+                  19.2,
+                  20.90000001,
+                  19.09999999
+                ],
+                [
+                  20.2,
+                  15.7,
+                  27.59999999,
+                  18.59999999
+                ]
+              ],
+              "isolated": {
+                "cold": {
+                  "setupMs": 21.09999999,
+                  "compileMs": 126.40000001,
+                  "linkWaitMs": 137.3,
+                  "textureUploadMs": 1282.8,
+                  "texturesVisited": 15,
+                  "presentationMs": 1685.2,
+                  "readbackMs": 119.2,
+                  "totalMs": 3372,
+                  "newPrograms": 17
+                },
+                "warm": {
+                  "setupMs": 1.60000001,
+                  "compileMs": 5.2,
+                  "linkWaitMs": 9.3,
+                  "textureUploadMs": 1.09999999,
+                  "texturesVisited": 15,
+                  "presentationMs": 17.2,
+                  "readbackMs": null,
+                  "totalMs": 34.40000001,
+                  "newPrograms": 0
+                }
+              },
+              "cold": {
+                "setupMs": 12.7,
+                "compileMs": 40.3,
+                "linkWaitMs": 35.59999999,
+                "textureUploadMs": 1050.5,
+                "texturesVisited": 15,
+                "presentationMs": 1240.2,
+                "readbackMs": 11.10000001,
+                "totalMs": 2390.40000001,
+                "newPrograms": 17
+              },
+              "warm": {
+                "setupMs": 0.8,
+                "compileMs": 3.5,
+                "linkWaitMs": 8.60000001,
+                "textureUploadMs": 0.5,
+                "texturesVisited": 15,
+                "presentationMs": 13.39999999,
+                "readbackMs": null,
+                "totalMs": 26.8,
+                "newPrograms": 0
+              }
+            },
+            {
+              "baseline": true,
+              "shadows": true,
+              "max": 0,
+              "draws": [
+                384,
+                384
+              ],
+              "hash": "c81b9f9a4509595bbaa4eb4240f4a5ee9bf85f84a7cb6dc7e1e082c4a5579dc9",
+              "gpuMs": [
+                [
+                  5.04008,
+                  3.89548,
+                  4.47424,
+                  5.19997
+                ],
+                [
+                  3.13798,
+                  3.20636,
+                  3.67754,
+                  3.89763
+                ]
+              ],
+              "ms": [
+                [
+                  21.09999999,
+                  17.90000001,
+                  20.59999999,
+                  19.90000001
+                ],
+                [
+                  12.39999999,
+                  12,
+                  12.09999999,
+                  11.7
+                ]
+              ],
+              "isolated": {
+                "cold": {
+                  "setupMs": 25.2,
+                  "compileMs": 40.40000001,
+                  "linkWaitMs": 175.8,
+                  "textureUploadMs": 494.3,
+                  "texturesVisited": 15,
+                  "presentationMs": 1752.60000001,
+                  "readbackMs": 104.39999999,
+                  "totalMs": 2592.7,
+                  "newPrograms": 17
+                },
+                "warm": {
+                  "setupMs": 1.7,
+                  "compileMs": 7.09999999,
+                  "linkWaitMs": 8.40000001,
+                  "textureUploadMs": 1.09999999,
+                  "texturesVisited": 15,
+                  "presentationMs": 16.3,
+                  "readbackMs": null,
+                  "totalMs": 34.59999999,
+                  "newPrograms": 0
+                }
+              },
+              "cold": {
+                "setupMs": 8.3,
+                "compileMs": 26.09999999,
+                "linkWaitMs": 35.10000001,
+                "textureUploadMs": 302.09999999,
+                "texturesVisited": 15,
+                "presentationMs": 95.3,
+                "readbackMs": 4.10000001,
+                "totalMs": 471,
+                "newPrograms": 17
+              },
+              "warm": {
+                "setupMs": 0.5,
+                "compileMs": 2.2,
+                "linkWaitMs": 8.2,
+                "textureUploadMs": 0.39999999,
+                "texturesVisited": 15,
+                "presentationMs": 7.8,
+                "readbackMs": null,
+                "totalMs": 19.09999999,
+                "newPrograms": 0
+              }
+            },
+            {
+              "baseline": true,
+              "shadows": true,
+              "max": 0,
+              "draws": [
+                384,
+                384
+              ],
+              "hash": "c81b9f9a4509595bbaa4eb4240f4a5ee9bf85f84a7cb6dc7e1e082c4a5579dc9",
+              "gpuMs": [
+                [
+                  3.72724,
+                  3.66169,
+                  3.55989,
+                  3.40813
+                ],
+                [
+                  4.46532,
+                  3.85842,
+                  3.89712,
+                  3.94392
+                ]
+              ],
+              "ms": [
+                [
+                  16.5,
+                  13.2,
+                  13.19999999,
+                  11.2
+                ],
+                [
+                  17,
+                  15.60000001,
+                  13.39999999,
+                  14.80000001
+                ]
+              ],
+              "isolated": {
+                "cold": {
+                  "setupMs": 22.3,
+                  "compileMs": 42.90000001,
+                  "linkWaitMs": 162.2,
+                  "textureUploadMs": 432.59999999,
+                  "texturesVisited": 15,
+                  "presentationMs": 1515.5,
+                  "readbackMs": 86.59999999,
+                  "totalMs": 2262.09999999,
+                  "newPrograms": 17
+                },
+                "warm": {
+                  "setupMs": 1.3,
+                  "compileMs": 3.90000001,
+                  "linkWaitMs": 8.8,
+                  "textureUploadMs": 1.2,
+                  "texturesVisited": 15,
+                  "presentationMs": 13.90000001,
+                  "readbackMs": null,
+                  "totalMs": 29.10000001,
+                  "newPrograms": 0
+                }
+              },
+              "cold": {
+                "setupMs": 10.3,
+                "compileMs": 29.2,
+                "linkWaitMs": 36.5,
+                "textureUploadMs": 382.59999999,
+                "texturesVisited": 15,
+                "presentationMs": 194.10000001,
+                "readbackMs": 5.19999999,
+                "totalMs": 657.89999999,
+                "newPrograms": 17
+              },
+              "warm": {
+                "setupMs": 0.59999999,
+                "compileMs": 4,
+                "linkWaitMs": 8.90000001,
+                "textureUploadMs": 0.3,
+                "texturesVisited": 15,
+                "presentationMs": 10,
+                "readbackMs": null,
+                "totalMs": 23.8,
+                "newPrograms": 0
+              }
+            }
+          ],
+          [
+            {
+              "baseline": false,
+              "shadows": true,
+              "max": 0,
+              "draws": [
+                384,
+                384
+              ],
+              "hash": "c81b9f9a4509595bbaa4eb4240f4a5ee9bf85f84a7cb6dc7e1e082c4a5579dc9",
+              "gpuMs": [
+                [
+                  3.14392,
+                  3.46556,
+                  2.83488,
+                  6.27626
+                ],
+                [
+                  5.6974,
+                  16.49676,
+                  12.10695,
+                  12.44267
+                ]
+              ],
+              "ms": [
+                [
+                  18.90000001,
+                  16.59999999,
+                  14.2,
+                  17.89999999
+                ],
+                [
+                  24.19999999,
+                  32.5,
+                  29.7,
+                  25.09999999
+                ]
+              ],
+              "isolated": {
+                "cold": {
+                  "setupMs": 30.5,
+                  "compileMs": 40.5,
+                  "linkWaitMs": 100.5,
+                  "textureUploadMs": 505.40000001,
+                  "texturesVisited": 15,
+                  "uploadSubmitMs": 446.00000003,
+                  "uploadYields": 11,
+                  "presentationMs": 578.09999999,
+                  "readbackMs": 85.60000001,
+                  "totalMs": 1340.60000001,
+                  "newPrograms": 6
+                },
+                "warm": {
+                  "setupMs": 1.5,
+                  "compileMs": 5.7,
+                  "linkWaitMs": 0.10000001,
+                  "textureUploadMs": 0.89999999,
+                  "texturesVisited": 15,
+                  "uploadSubmitMs": 0,
+                  "uploadYields": 0,
+                  "presentationMs": 15,
+                  "readbackMs": null,
+                  "totalMs": 23.2,
+                  "newPrograms": 0
+                }
+              },
+              "cold": {
+                "setupMs": 8.90000001,
+                "compileMs": 38.59999999,
+                "linkWaitMs": 179,
+                "textureUploadMs": 297,
+                "texturesVisited": 15,
+                "uploadSubmitMs": 246.70000003,
+                "uploadYields": 11,
+                "presentationMs": 1565.80000001,
+                "readbackMs": 68.8,
+                "totalMs": 2158.10000001,
+                "newPrograms": 17
+              },
+              "warm": {
+                "setupMs": 1,
+                "compileMs": 7.40000001,
+                "linkWaitMs": 0.09999999,
+                "textureUploadMs": 0.5,
+                "texturesVisited": 15,
+                "uploadSubmitMs": 0.09999999,
+                "uploadYields": 0,
+                "presentationMs": 12.40000001,
+                "readbackMs": null,
+                "totalMs": 21.40000001,
+                "newPrograms": 0
+              }
+            },
+            {
+              "baseline": false,
+              "shadows": true,
+              "max": 0,
+              "draws": [
+                384,
+                384
+              ],
+              "hash": "c81b9f9a4509595bbaa4eb4240f4a5ee9bf85f84a7cb6dc7e1e082c4a5579dc9",
+              "gpuMs": [
+                [
+                  3.55665,
+                  3.01288,
+                  2.66892,
+                  3.39964
+                ],
+                [
+                  8.39588,
+                  4.81746,
+                  4.05432,
+                  4.59825
+                ]
+              ],
+              "ms": [
+                [
+                  23.3,
+                  17,
+                  24.30000001,
+                  20.3
+                ],
+                [
+                  21,
+                  19.90000001,
+                  19.8,
+                  19.5
+                ]
+              ],
+              "isolated": {
+                "cold": {
+                  "setupMs": 38.7,
+                  "compileMs": 36.39999999,
+                  "linkWaitMs": 296.10000001,
+                  "textureUploadMs": 656.39999999,
+                  "texturesVisited": 15,
+                  "uploadSubmitMs": 596.69999997,
+                  "uploadYields": 12,
+                  "presentationMs": 623,
+                  "readbackMs": 100.2,
+                  "totalMs": 1750.8,
+                  "newPrograms": 6
+                },
+                "warm": {
+                  "setupMs": 2,
+                  "compileMs": 6.5,
+                  "linkWaitMs": 0.09999999,
+                  "textureUploadMs": 1,
+                  "texturesVisited": 15,
+                  "uploadSubmitMs": 0.09999999,
+                  "uploadYields": 0,
+                  "presentationMs": 17.2,
+                  "readbackMs": null,
+                  "totalMs": 26.8,
+                  "newPrograms": 0
+                }
+              },
+              "cold": {
+                "setupMs": 10.39999999,
+                "compileMs": 126.3,
+                "linkWaitMs": 106.10000001,
+                "textureUploadMs": 608.39999999,
+                "texturesVisited": 15,
+                "uploadSubmitMs": 547.19999999,
+                "uploadYields": 12,
+                "presentationMs": 1512.80000001,
+                "readbackMs": 69.39999999,
+                "totalMs": 2433.39999999,
+                "newPrograms": 17
+              },
+              "warm": {
+                "setupMs": 1.09999999,
+                "compileMs": 4.59999999,
+                "linkWaitMs": 0,
+                "textureUploadMs": 0.60000001,
+                "texturesVisited": 15,
+                "uploadSubmitMs": 0,
+                "uploadYields": 0,
+                "presentationMs": 16.5,
+                "readbackMs": null,
+                "totalMs": 22.8,
+                "newPrograms": 0
+              }
+            },
+            {
+              "baseline": false,
+              "shadows": true,
+              "max": 0,
+              "draws": [
+                384,
+                384
+              ],
+              "hash": "c81b9f9a4509595bbaa4eb4240f4a5ee9bf85f84a7cb6dc7e1e082c4a5579dc9",
+              "gpuMs": [
+                [
+                  4.66008,
+                  2.518,
+                  2.8183,
+                  3.21685
+                ],
+                [
+                  3.4914,
+                  4.88405,
+                  8.30184,
+                  4.77048
+                ]
+              ],
+              "ms": [
+                [
+                  19,
+                  11.40000001,
+                  11.39999999,
+                  11
+                ],
+                [
+                  14.3,
+                  18.3,
+                  20,
+                  14.30000001
+                ]
+              ],
+              "isolated": {
+                "cold": {
+                  "setupMs": 33.40000001,
+                  "compileMs": 33.3,
+                  "linkWaitMs": 387,
+                  "textureUploadMs": 436.5,
+                  "texturesVisited": 15,
+                  "uploadSubmitMs": 378.99999997,
+                  "uploadYields": 11,
+                  "presentationMs": 484.3,
+                  "readbackMs": 129.5,
+                  "totalMs": 1504,
+                  "newPrograms": 6
+                },
+                "warm": {
+                  "setupMs": 1.8,
+                  "compileMs": 6.60000001,
+                  "linkWaitMs": 0.09999999,
+                  "textureUploadMs": 0.8,
+                  "texturesVisited": 15,
+                  "uploadSubmitMs": 0.09999999,
+                  "uploadYields": 0,
+                  "presentationMs": 13.3,
+                  "readbackMs": null,
+                  "totalMs": 22.59999999,
+                  "newPrograms": 0
+                }
+              },
+              "cold": {
+                "setupMs": 9,
+                "compileMs": 48.3,
+                "linkWaitMs": 152,
+                "textureUploadMs": 336.80000001,
+                "texturesVisited": 15,
+                "uploadSubmitMs": 283.50000001,
+                "uploadYields": 11,
+                "presentationMs": 1366.69999999,
+                "readbackMs": 76.2,
+                "totalMs": 1989,
+                "newPrograms": 17
+              },
+              "warm": {
+                "setupMs": 0.69999999,
+                "compileMs": 3.60000001,
+                "linkWaitMs": 0.09999999,
+                "textureUploadMs": 0.40000001,
+                "texturesVisited": 15,
+                "uploadSubmitMs": 0.10000001,
+                "uploadYields": 0,
+                "presentationMs": 9.2,
+                "readbackMs": null,
+                "totalMs": 14,
+                "newPrograms": 0
+              }
+            }
+          ]
+        ]
+      },
+      {
+        "shadows": false,
+        "summary": [
+          {
+            "cold": {
+              "median": 1300.90000001,
+              "p95": 1657.2
+            },
+            "warm": {
+              "median": 25.3,
+              "p95": 29.39999999
+            }
+          },
+          {
+            "cold": {
+              "median": 1063.5,
+              "p95": 1224.10000001
+            },
+            "warm": {
+              "median": 17.2,
+              "p95": 22.2
+            }
+          }
+        ],
+        "samples": [
+          [
+            {
+              "baseline": true,
+              "shadows": false,
+              "max": 0,
+              "draws": [
+                192,
+                192
+              ],
+              "hash": "0be1bee898ae53c4253ad5d95910ca9cbfc65b5dfac9cd47b3f0a3602e55ba83",
+              "gpuMs": [
+                [
+                  2.53162,
+                  1.6678,
+                  1.75556,
+                  1.96108
+                ],
+                [
+                  1.79592,
+                  2.02064,
+                  2.12013,
+                  2.2251
+                ]
+              ],
+              "ms": [
+                [
+                  14.40000001,
+                  10.5,
+                  9.3,
+                  11.3
+                ],
+                [
+                  13.7,
+                  11.3,
+                  10.5,
+                  12.89999999
+                ]
+              ],
+              "isolated": {
+                "cold": {
+                  "setupMs": 22.80000001,
+                  "compileMs": 39,
+                  "linkWaitMs": 126,
+                  "textureUploadMs": 732.8,
+                  "texturesVisited": 15,
+                  "presentationMs": 652.8,
+                  "readbackMs": 83.8,
+                  "totalMs": 1657.2,
+                  "newPrograms": 9
+                },
+                "warm": {
+                  "setupMs": 1.59999999,
+                  "compileMs": 5.3,
+                  "linkWaitMs": 9.60000001,
+                  "textureUploadMs": 1.2,
+                  "texturesVisited": 15,
+                  "presentationMs": 7.59999999,
+                  "readbackMs": null,
+                  "totalMs": 25.3,
+                  "newPrograms": 0
+                }
+              },
+              "cold": {
+                "setupMs": 8.5,
+                "compileMs": 26.59999999,
+                "linkWaitMs": 26.59999999,
+                "textureUploadMs": 322,
+                "texturesVisited": 15,
+                "presentationMs": 178.10000001,
+                "readbackMs": 9.8,
+                "totalMs": 571.59999999,
+                "newPrograms": 9
+              },
+              "warm": {
+                "setupMs": 0.80000001,
+                "compileMs": 3.69999999,
+                "linkWaitMs": 8.60000001,
+                "textureUploadMs": 0.39999999,
+                "texturesVisited": 15,
+                "presentationMs": 5.60000001,
+                "readbackMs": null,
+                "totalMs": 19.10000001,
+                "newPrograms": 0
+              }
+            },
+            {
+              "baseline": true,
+              "shadows": false,
+              "max": 0,
+              "draws": [
+                192,
+                192
+              ],
+              "hash": "0be1bee898ae53c4253ad5d95910ca9cbfc65b5dfac9cd47b3f0a3602e55ba83",
+              "gpuMs": [
+                [
+                  1.44948,
+                  2.31609,
+                  2.30012,
+                  1.99044
+                ],
+                [
+                  2.12713,
+                  2.19122,
+                  2.54044,
+                  1.85528
+                ]
+              ],
+              "ms": [
+                [
+                  12.59999999,
+                  9.69999999,
+                  8.80000001,
+                  8.8
+                ],
+                [
+                  9.3,
+                  10,
+                  11.7,
+                  11.19999999
+                ]
+              ],
+              "isolated": {
+                "cold": {
+                  "setupMs": 22.2,
+                  "compileMs": 41.89999999,
+                  "linkWaitMs": 97.40000001,
+                  "textureUploadMs": 341,
+                  "texturesVisited": 15,
+                  "presentationMs": 589.09999999,
+                  "readbackMs": 85.5,
+                  "totalMs": 1177.09999999,
+                  "newPrograms": 9
+                },
+                "warm": {
+                  "setupMs": 1.2,
+                  "compileMs": 3.5,
+                  "linkWaitMs": 8.8,
+                  "textureUploadMs": 0.90000001,
+                  "texturesVisited": 15,
+                  "presentationMs": 7.3,
+                  "readbackMs": null,
+                  "totalMs": 21.7,
+                  "newPrograms": 0
+                }
+              },
+              "cold": {
+                "setupMs": 8.89999999,
+                "compileMs": 27.5,
+                "linkWaitMs": 25.90000001,
+                "textureUploadMs": 338.5,
+                "texturesVisited": 15,
+                "presentationMs": 106.59999999,
+                "readbackMs": 7.5,
+                "totalMs": 514.89999999,
+                "newPrograms": 9
+              },
+              "warm": {
+                "setupMs": 0.89999999,
+                "compileMs": 3.2,
+                "linkWaitMs": 8.2,
+                "textureUploadMs": 0.5,
+                "texturesVisited": 15,
+                "presentationMs": 5.09999999,
+                "readbackMs": null,
+                "totalMs": 17.89999999,
+                "newPrograms": 0
+              }
+            },
+            {
+              "baseline": true,
+              "shadows": false,
+              "max": 0,
+              "draws": [
+                192,
+                192
+              ],
+              "hash": "0be1bee898ae53c4253ad5d95910ca9cbfc65b5dfac9cd47b3f0a3602e55ba83",
+              "gpuMs": [
+                [
+                  1.94432,
+                  2.59055,
+                  2.25725,
+                  2.4767
+                ],
+                [
+                  2.06088,
+                  2.2118,
+                  2.36478,
+                  1.99488
+                ]
+              ],
+              "ms": [
+                [
+                  15.7,
+                  11.39999999,
+                  14.90000001,
+                  12.7
+                ],
+                [
+                  12.8,
+                  15.5,
+                  16.2,
+                  16.90000001
+                ]
+              ],
+              "isolated": {
+                "cold": {
+                  "setupMs": 27.90000001,
+                  "compileMs": 54.3,
+                  "linkWaitMs": 99.90000001,
+                  "textureUploadMs": 351.09999999,
+                  "texturesVisited": 15,
+                  "presentationMs": 664.09999999,
+                  "readbackMs": 103.60000001,
+                  "totalMs": 1300.90000001,
+                  "newPrograms": 9
+                },
+                "warm": {
+                  "setupMs": 1.3,
+                  "compileMs": 4.89999999,
+                  "linkWaitMs": 8.40000001,
+                  "textureUploadMs": 1,
+                  "texturesVisited": 15,
+                  "presentationMs": 13.8,
+                  "readbackMs": null,
+                  "totalMs": 29.39999999,
+                  "newPrograms": 0
+                }
+              },
+              "cold": {
+                "setupMs": 14.7,
+                "compileMs": 44.09999999,
+                "linkWaitMs": 19.60000001,
+                "textureUploadMs": 389.09999999,
+                "texturesVisited": 15,
+                "presentationMs": 232.8,
+                "readbackMs": 10.10000001,
+                "totalMs": 710.40000001,
+                "newPrograms": 9
+              },
+              "warm": {
+                "setupMs": 7,
+                "compileMs": 6.5,
+                "linkWaitMs": 8.40000001,
+                "textureUploadMs": 0.5,
+                "texturesVisited": 15,
+                "presentationMs": 6.09999999,
+                "readbackMs": null,
+                "totalMs": 28.5,
+                "newPrograms": 0
+              }
+            }
+          ],
+          [
+            {
+              "baseline": false,
+              "shadows": false,
+              "max": 0,
+              "draws": [
+                192,
+                48
+              ],
+              "hash": "0be1bee898ae53c4253ad5d95910ca9cbfc65b5dfac9cd47b3f0a3602e55ba83",
+              "gpuMs": [
+                [
+                  1.3114,
+                  1.41589,
+                  1.22836,
+                  1.24812
+                ],
+                [
+                  4.57,
+                  2.61896,
+                  5.97146,
+                  3.95232
+                ]
+              ],
+              "ms": [
+                [
+                  14.59999999,
+                  8.5,
+                  8.90000001,
+                  8.8
+                ],
+                [
+                  10.40000001,
+                  8.59999999,
+                  11.3,
+                  9.2
+                ]
+              ],
+              "isolated": {
+                "cold": {
+                  "setupMs": 25.5,
+                  "compileMs": 32,
+                  "linkWaitMs": 288.2,
+                  "textureUploadMs": 447.40000001,
+                  "texturesVisited": 15,
+                  "uploadSubmitMs": 391.99999999,
+                  "uploadYields": 11,
+                  "presentationMs": 341,
+                  "readbackMs": 90,
+                  "totalMs": 1224.10000001,
+                  "newPrograms": 4
+                },
+                "warm": {
+                  "setupMs": 1.3,
+                  "compileMs": 4.90000001,
+                  "linkWaitMs": 0.09999999,
+                  "textureUploadMs": 0.8,
+                  "texturesVisited": 15,
+                  "uploadSubmitMs": 0,
+                  "uploadYields": 0,
+                  "presentationMs": 6.2,
+                  "readbackMs": null,
+                  "totalMs": 13.3,
+                  "newPrograms": 0
+                }
+              },
+              "cold": {
+                "setupMs": 7.3,
+                "compileMs": 119.7,
+                "linkWaitMs": 221,
+                "textureUploadMs": 451.09999999,
+                "texturesVisited": 15,
+                "uploadSubmitMs": 382.5,
+                "uploadYields": 13,
+                "presentationMs": 2032.3,
+                "readbackMs": 71.7,
+                "totalMs": 2903.09999999,
+                "newPrograms": 26
+              },
+              "warm": {
+                "setupMs": 0.8,
+                "compileMs": 6.8,
+                "linkWaitMs": 0,
+                "textureUploadMs": 0.5,
+                "texturesVisited": 15,
+                "uploadSubmitMs": 0,
+                "uploadYields": 0,
+                "presentationMs": 3.10000001,
+                "readbackMs": null,
+                "totalMs": 11.2,
+                "newPrograms": 0
+              }
+            },
+            {
+              "baseline": false,
+              "shadows": false,
+              "max": 0,
+              "draws": [
+                192,
+                48
+              ],
+              "hash": "0be1bee898ae53c4253ad5d95910ca9cbfc65b5dfac9cd47b3f0a3602e55ba83",
+              "gpuMs": [
+                [
+                  1.75684,
+                  1.48248,
+                  1.94967,
+                  1.42084
+                ],
+                [
+                  2.97236,
+                  5.17658,
+                  3.37872,
+                  2.87262
+                ]
+              ],
+              "ms": [
+                [
+                  17.39999999,
+                  11.39999999,
+                  10.10000001,
+                  11.89999999
+                ],
+                [
+                  8.8,
+                  10.09999999,
+                  7.5,
+                  7
+                ]
+              ],
+              "isolated": {
+                "cold": {
+                  "setupMs": 32.5,
+                  "compileMs": 31.7,
+                  "linkWaitMs": 74.09999999,
+                  "textureUploadMs": 445.5,
+                  "texturesVisited": 15,
+                  "uploadSubmitMs": 393,
+                  "uploadYields": 11,
+                  "presentationMs": 285.90000001,
+                  "readbackMs": 98.5,
+                  "totalMs": 968.2,
+                  "newPrograms": 4
+                },
+                "warm": {
+                  "setupMs": 1.59999999,
+                  "compileMs": 5.40000001,
+                  "linkWaitMs": 0.09999999,
+                  "textureUploadMs": 0.8,
+                  "texturesVisited": 15,
+                  "uploadSubmitMs": 0.09999999,
+                  "uploadYields": 0,
+                  "presentationMs": 9.30000001,
+                  "readbackMs": null,
+                  "totalMs": 17.2,
+                  "newPrograms": 0
+                }
+              },
+              "cold": {
+                "setupMs": 9.2,
+                "compileMs": 204.3,
+                "linkWaitMs": 146.09999999,
+                "textureUploadMs": 360.2,
+                "texturesVisited": 15,
+                "uploadSubmitMs": 305.40000001,
+                "uploadYields": 11,
+                "presentationMs": 1097.90000001,
+                "readbackMs": 66.59999999,
+                "totalMs": 1884.3,
+                "newPrograms": 26
+              },
+              "warm": {
+                "setupMs": 0.69999999,
+                "compileMs": 4.7,
+                "linkWaitMs": 0.2,
+                "textureUploadMs": 0.2,
+                "texturesVisited": 15,
+                "uploadSubmitMs": 0,
+                "uploadYields": 0,
+                "presentationMs": 2.2,
+                "readbackMs": null,
+                "totalMs": 8,
+                "newPrograms": 0
+              }
+            },
+            {
+              "baseline": false,
+              "shadows": false,
+              "max": 0,
+              "draws": [
+                192,
+                48
+              ],
+              "hash": "0be1bee898ae53c4253ad5d95910ca9cbfc65b5dfac9cd47b3f0a3602e55ba83",
+              "gpuMs": [
+                [
+                  1.7122,
+                  1.68572,
+                  1.57516,
+                  1.6018
+                ],
+                [
+                  5.91648,
+                  4.86272,
+                  4.20948,
+                  5.9026
+                ]
+              ],
+              "ms": [
+                [
+                  23.90000001,
+                  12.90000001,
+                  16.19999999,
+                  12.80000001
+                ],
+                [
+                  13.5,
+                  18.3,
+                  13.40000001,
+                  16.89999999
+                ]
+              ],
+              "isolated": {
+                "cold": {
+                  "setupMs": 30.2,
+                  "compileMs": 32.7,
+                  "linkWaitMs": 79.09999999,
+                  "textureUploadMs": 441.8,
+                  "texturesVisited": 15,
+                  "uploadSubmitMs": 390.2,
+                  "uploadYields": 11,
+                  "presentationMs": 328.2,
+                  "readbackMs": 151.5,
+                  "totalMs": 1063.5,
+                  "newPrograms": 4
+                },
+                "warm": {
+                  "setupMs": 1.89999999,
+                  "compileMs": 6.10000001,
+                  "linkWaitMs": 0.2,
+                  "textureUploadMs": 1.09999999,
+                  "texturesVisited": 15,
+                  "uploadSubmitMs": 0.09999999,
+                  "uploadYields": 0,
+                  "presentationMs": 12.90000001,
+                  "readbackMs": null,
+                  "totalMs": 22.2,
+                  "newPrograms": 0
+                }
+              },
+              "cold": {
+                "setupMs": 13.5,
+                "compileMs": 304.10000001,
+                "linkWaitMs": 210.2,
+                "textureUploadMs": 642.3,
+                "texturesVisited": 15,
+                "uploadSubmitMs": 571.30000001,
+                "uploadYields": 12,
+                "presentationMs": 1305.59999999,
+                "readbackMs": 109.10000001,
+                "totalMs": 2584.80000001,
+                "newPrograms": 26
+              },
+              "warm": {
+                "setupMs": 1.7,
+                "compileMs": 6.8,
+                "linkWaitMs": 0.2,
+                "textureUploadMs": 0.5,
+                "texturesVisited": 15,
+                "uploadSubmitMs": 0.10000001,
+                "uploadYields": 0,
+                "presentationMs": 3.59999999,
+                "readbackMs": null,
+                "totalMs": 12.8,
+                "newPrograms": 0
+              }
+            }
+          ]
+        ]
+      }
+    ],
+    "orders": [
+      0,
+      1,
+      1,
+      0,
+      0,
+      1
+    ],
+    "failures": [
+      "1080p frame intervals"
+    ],
+    "batch": {
+      "orders": [
+        {
+          "order": [
+            0,
+            1
+          ],
+          "isolated": {
+            "cpu": 26.39999999,
+            "gpu": 20.62864,
+            "queries": 47,
+            "draws": 1152,
+            "batches": {
+              "submissions": 0,
+              "instances": 0,
+              "fallbacks": {
+                "disabled": 2
+              }
+            }
+          },
+          "batched": {
+            "cpu": 9.7,
+            "gpu": 8.22872,
+            "queries": 47,
+            "draws": 48,
+            "batches": {
+              "submissions": 2,
+              "instances": 48,
+              "fallbacks": {}
+            }
+          }
+        },
+        {
+          "order": [
+            1,
+            0
+          ],
+          "isolated": {
+            "cpu": 21.5,
+            "gpu": 17.87083,
+            "queries": 47,
+            "draws": 1152,
+            "batches": {
+              "submissions": 0,
+              "instances": 0,
+              "fallbacks": {
+                "disabled": 2
+              }
+            }
+          },
+          "batched": {
+            "cpu": 11.60000001,
+            "gpu": 9.1904,
+            "queries": 47,
+            "draws": 48,
+            "batches": {
+              "submissions": 2,
+              "instances": 48,
+              "fallbacks": {}
+            }
+          }
+        }
+      ],
+      "shadow": {
+        "submissions": 0,
+        "instances": 0,
+        "fallbacks": {
+          "shadows": 2
+        }
+      }
+    },
+    "table": {
+      "direct": "4dd25babd2ae4ddf7f91f8fdc0aa52832b42f143ae130c43c64f08ef6a580373",
+      "tour": {
+        "ms": 436.8,
+        "mean": 23.43782246,
+        "warm": 23.04650837,
+        "p99": 1.25,
+        "peak": 2.5
+      },
+      "dense": {
+        "ms": 22.89999999,
+        "mean": 23.40278957,
+        "warm": 23.01182535,
+        "p99": 1,
+        "peak": 1.75
+      },
+      "soft": {
+        "ms": 22.7,
+        "mean": 6.3061016,
+        "warm": 6.23490227,
+        "p99": 0.75,
+        "peak": 1.5
+      },
+      "flicker": 0.24241732,
+      "changedPanelChannels": 1228755,
+      "idle": {
+        "n": 120,
+        "p95": 8.59999999,
+        "p99": 9
+      },
+      "intervals": {
+        "n": 120,
+        "p95": 18.89999999,
+        "p99": 20.8
+      },
+      "submit": {
+        "n": 120,
+        "p95": 1.69999999,
+        "p99": 2
+      },
+      "gpu": {
+        "n": 120,
+        "p95": 9.32984,
+        "p99": 10.06276
+      },
+      "textures": 3,
+      "timingPassed": false
+    },
+    "transitions": [
+      {
+        "t": 0,
+        "hash": "60235ecd68286bad8c73bcea96341f81e47fb2e59782102ae1f4b50f44b6230c",
+        "submitMs": 5165.90000001,
+        "draws": 371,
+        "triangles": 3683146
+      },
+      {
+        "t": 0.25,
+        "hash": "87d1f31d8a471893f77bfee36fa40c9a19d673c4f81dfd9568515bdba5ad2f8b",
+        "submitMs": 189.10000001,
+        "draws": 373,
+        "triangles": 3686090
+      },
+      {
+        "t": 0.5,
+        "hash": "40cd0e8817daf6672e482c34504c3e14e22e94798c61e0ac20ef366ea7c11a1d",
+        "submitMs": 13.5,
+        "draws": 373,
+        "triangles": 3686090
+      },
+      {
+        "t": 0.75,
+        "hash": "5c60a948ed5dc23fc4fdb5ad105199055379a903d2f28174b5ef6e5ff0b6247c",
+        "submitMs": 12.89999999,
+        "draws": 373,
+        "triangles": 3686090
+      },
+      {
+        "t": 1,
+        "hash": "5bb9c8bf9d8f6a4e785acbf75f9f7b01d687fa47209ae94127f881f641ec5805",
+        "submitMs": 8.89999999,
+        "draws": 373,
+        "triangles": 3686090
+      },
+      {
+        "t": 0,
+        "hash": "60235ecd68286bad8c73bcea96341f81e47fb2e59782102ae1f4b50f44b6230c",
+        "submitMs": 9,
+        "draws": 371,
+        "triangles": 3683146
+      }
+    ]
+  },
+  "simulation": {
+    "agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+    "warmup": 4,
+    "measured": 60,
+    "results": [
+      {
+        "count": 1000,
+        "mode": "baseline",
+        "system": "movement",
+        "startup": 0.3,
+        "p95": 0.10000001,
+        "p99": 0.3,
+        "launches": 0,
+        "peak": 16000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 1000,
+        "mode": "serial",
+        "system": "movement",
+        "startup": 0.59999999,
+        "p95": 0.2,
+        "p99": 0.2,
+        "launches": 0,
+        "peak": 48000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 1000,
+        "mode": "worker",
+        "system": "movement",
+        "startup": 17.2,
+        "p95": 2,
+        "p99": 2.5,
+        "launches": 2,
+        "peak": 48000,
+        "transferBytes": 32000,
+        "pass": true
+      },
+      {
+        "count": 1000,
+        "mode": "baseline",
+        "system": "projectile",
+        "startup": 0.09999999,
+        "p95": 0.10000001,
+        "p99": 0.2,
+        "launches": 0,
+        "peak": 16000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 1000,
+        "mode": "serial",
+        "system": "projectile",
+        "startup": 0.39999999,
+        "p95": 0.2,
+        "p99": 0.2,
+        "launches": 0,
+        "peak": 48000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 1000,
+        "mode": "worker",
+        "system": "projectile",
+        "startup": 15.59999999,
+        "p95": 1.2,
+        "p99": 2,
+        "launches": 2,
+        "peak": 48000,
+        "transferBytes": 32000,
+        "pass": true
+      },
+      {
+        "count": 1000,
+        "mode": "baseline",
+        "system": "gameplay",
+        "startup": 0.19999999,
+        "p95": 0.10000001,
+        "p99": 0.10000001,
+        "launches": 0,
+        "peak": 16000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 1000,
+        "mode": "serial",
+        "system": "gameplay",
+        "startup": 0.10000001,
+        "p95": 0.2,
+        "p99": 0.2,
+        "launches": 0,
+        "peak": 48000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 1000,
+        "mode": "worker",
+        "system": "gameplay",
+        "startup": 38.8,
+        "p95": 2.09999999,
+        "p99": 6.7,
+        "launches": 2,
+        "peak": 48000,
+        "transferBytes": 32000,
+        "pass": false
+      },
+      {
+        "count": 1000,
+        "mode": "baseline",
+        "system": "all",
+        "startup": 0.09999999,
+        "p95": 0.10000001,
+        "p99": 0.10000001,
+        "launches": 0,
+        "peak": 16000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 1000,
+        "mode": "serial",
+        "system": "all",
+        "startup": 0.10000001,
+        "p95": 0.2,
+        "p99": 0.2,
+        "launches": 0,
+        "peak": 48000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 1000,
+        "mode": "worker",
+        "system": "all",
+        "startup": 11.5,
+        "p95": 1.39999999,
+        "p99": 1.60000001,
+        "launches": 2,
+        "peak": 48000,
+        "transferBytes": 32000,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "baseline",
+        "system": "movement",
+        "startup": 0.09999999,
+        "p95": 0.10000001,
+        "p99": 0.10000001,
+        "launches": 0,
+        "peak": 160000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "serial",
+        "system": "movement",
+        "startup": 0.3,
+        "p95": 0.5,
+        "p99": 0.60000001,
+        "launches": 0,
+        "peak": 480000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "worker",
+        "system": "movement",
+        "startup": 17.40000001,
+        "p95": 1.8,
+        "p99": 2.59999999,
+        "launches": 2,
+        "peak": 480000,
+        "transferBytes": 320000,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "baseline",
+        "system": "projectile",
+        "startup": 0.2,
+        "p95": 0.2,
+        "p99": 0.3,
+        "launches": 0,
+        "peak": 160000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "serial",
+        "system": "projectile",
+        "startup": 0.3,
+        "p95": 0.7,
+        "p99": 0.8,
+        "launches": 0,
+        "peak": 480000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "worker",
+        "system": "projectile",
+        "startup": 14.89999999,
+        "p95": 1.3,
+        "p99": 1.90000001,
+        "launches": 2,
+        "peak": 480000,
+        "transferBytes": 320000,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "baseline",
+        "system": "gameplay",
+        "startup": 0.2,
+        "p95": 0.2,
+        "p99": 0.30000001,
+        "launches": 0,
+        "peak": 160000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "serial",
+        "system": "gameplay",
+        "startup": 0.39999999,
+        "p95": 0.5,
+        "p99": 0.60000001,
+        "launches": 0,
+        "peak": 480000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "worker",
+        "system": "gameplay",
+        "startup": 10.3,
+        "p95": 1.5,
+        "p99": 2.10000001,
+        "launches": 2,
+        "peak": 480000,
+        "transferBytes": 320000,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "baseline",
+        "system": "all",
+        "startup": 0.5,
+        "p95": 0.5,
+        "p99": 0.59999999,
+        "launches": 0,
+        "peak": 160000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "serial",
+        "system": "all",
+        "startup": 0.5,
+        "p95": 1,
+        "p99": 1.39999999,
+        "launches": 0,
+        "peak": 480000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "worker",
+        "system": "all",
+        "startup": 13.2,
+        "p95": 1.7,
+        "p99": 2.2,
+        "launches": 2,
+        "peak": 480000,
+        "transferBytes": 320000,
+        "pass": true
+      }
+    ]
+  },
+  "isolatedFrames": [
+    {
+      "direct": "4dd25babd2ae4ddf7f91f8fdc0aa52832b42f143ae130c43c64f08ef6a580373",
+      "tour": {
+        "ms": 513.59999999,
+        "mean": 23.43782246,
+        "warm": 23.04650837,
+        "p99": 1.25,
+        "peak": 2.5
+      },
+      "dense": {
+        "ms": 19.90000001,
+        "mean": 23.40278957,
+        "warm": 23.01182535,
+        "p99": 1,
+        "peak": 1.75
+      },
+      "soft": {
+        "ms": 18.40000001,
+        "mean": 6.3061016,
+        "warm": 6.23490227,
+        "p99": 0.75,
+        "peak": 1.5
+      },
+      "flicker": 0.24241732,
+      "changedPanelChannels": 1228755,
+      "idle": {
+        "n": 120,
+        "p95": 8.5,
+        "p99": 9.09999999
+      },
+      "intervals": {
+        "n": 120,
+        "p95": 8.7,
+        "p99": 9.5
+      },
+      "submit": {
+        "n": 120,
+        "p95": 1.7,
+        "p99": 1.89999999
+      },
+      "gpu": {
+        "n": 120,
+        "p95": 7.87184,
+        "p99": 8.31476
+      },
+      "textures": 3,
+      "timingPassed": true
+    },
+    {
+      "direct": "4dd25babd2ae4ddf7f91f8fdc0aa52832b42f143ae130c43c64f08ef6a580373",
+      "tour": {
+        "ms": 335.39999999,
+        "mean": 23.43782246,
+        "warm": 23.04650837,
+        "p99": 1.25,
+        "peak": 2.5
+      },
+      "dense": {
+        "ms": 17.89999999,
+        "mean": 23.40278957,
+        "warm": 23.01182535,
+        "p99": 1,
+        "peak": 1.75
+      },
+      "soft": {
+        "ms": 18.8,
+        "mean": 6.3061016,
+        "warm": 6.23490227,
+        "p99": 0.75,
+        "peak": 1.5
+      },
+      "flicker": 0.24241732,
+      "changedPanelChannels": 1228755,
+      "idle": {
+        "n": 120,
+        "p95": 8.5,
+        "p99": 8.59999999
+      },
+      "intervals": {
+        "n": 120,
+        "p95": 8.5,
+        "p99": 8.60000001
+      },
+      "submit": {
+        "n": 120,
+        "p95": 0.90000001,
+        "p99": 1.09999999
+      },
+      "gpu": {
+        "n": 120,
+        "p95": 7.02852,
+        "p99": 7.2384
+      },
+      "textures": 3,
+      "timingPassed": true
+    },
+    {
+      "direct": "4dd25babd2ae4ddf7f91f8fdc0aa52832b42f143ae130c43c64f08ef6a580373",
+      "tour": {
+        "ms": 509.2,
+        "mean": 23.43782246,
+        "warm": 23.04650837,
+        "p99": 1.25,
+        "peak": 2.5
+      },
+      "dense": {
+        "ms": 19.69999999,
+        "mean": 23.40278957,
+        "warm": 23.01182535,
+        "p99": 1,
+        "peak": 1.75
+      },
+      "soft": {
+        "ms": 20.8,
+        "mean": 6.3061016,
+        "warm": 6.23490227,
+        "p99": 0.75,
+        "peak": 1.5
+      },
+      "flicker": 0.24241732,
+      "changedPanelChannels": 1228755,
+      "idle": {
+        "n": 120,
+        "p95": 8.5,
+        "p99": 8.59999999
+      },
+      "intervals": {
+        "n": 120,
+        "p95": 10.59999999,
+        "p99": 13.8
+      },
+      "submit": {
+        "n": 120,
+        "p95": 1.59999999,
+        "p99": 1.8
+      },
+      "gpu": {
+        "n": 120,
+        "p95": 9.24016,
+        "p99": 10.21256
+      },
+      "textures": 3,
+      "timingPassed": true
+    }
+  ],
+  "isolatedSimulation": {
+    "agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+    "warmup": 4,
+    "measured": 60,
+    "results": [
+      {
+        "count": 1000,
+        "mode": "baseline",
+        "system": "movement",
+        "startup": 0.3,
+        "p95": 0.09999999,
+        "p99": 0.10000001,
+        "launches": 0,
+        "peak": 16000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 1000,
+        "mode": "serial",
+        "system": "movement",
+        "startup": 0.5,
+        "p95": 0.2,
+        "p99": 0.2,
+        "launches": 0,
+        "peak": 48000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 1000,
+        "mode": "worker",
+        "system": "movement",
+        "startup": 89.80000001,
+        "p95": 1.2,
+        "p99": 1.40000001,
+        "launches": 2,
+        "peak": 48000,
+        "transferBytes": 32000,
+        "pass": true
+      },
+      {
+        "count": 1000,
+        "mode": "baseline",
+        "system": "projectile",
+        "startup": 0.2,
+        "p95": 0.09999999,
+        "p99": 0.10000001,
+        "launches": 0,
+        "peak": 16000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 1000,
+        "mode": "serial",
+        "system": "projectile",
+        "startup": 0.2,
+        "p95": 0.19999999,
+        "p99": 0.2,
+        "launches": 0,
+        "peak": 48000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 1000,
+        "mode": "worker",
+        "system": "projectile",
+        "startup": 19.3,
+        "p95": 1.2,
+        "p99": 1.3,
+        "launches": 2,
+        "peak": 48000,
+        "transferBytes": 32000,
+        "pass": true
+      },
+      {
+        "count": 1000,
+        "mode": "baseline",
+        "system": "gameplay",
+        "startup": 0.09999999,
+        "p95": 0.09999999,
+        "p99": 0.10000001,
+        "launches": 0,
+        "peak": 16000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 1000,
+        "mode": "serial",
+        "system": "gameplay",
+        "startup": 0.09999999,
+        "p95": 0.10000001,
+        "p99": 0.2,
+        "launches": 0,
+        "peak": 48000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 1000,
+        "mode": "worker",
+        "system": "gameplay",
+        "startup": 242.7,
+        "p95": 1.3,
+        "p99": 1.40000001,
+        "launches": 2,
+        "peak": 48000,
+        "transferBytes": 32000,
+        "pass": true
+      },
+      {
+        "count": 1000,
+        "mode": "baseline",
+        "system": "all",
+        "startup": 0.10000001,
+        "p95": 0.10000001,
+        "p99": 0.2,
+        "launches": 0,
+        "peak": 16000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 1000,
+        "mode": "serial",
+        "system": "all",
+        "startup": 0.2,
+        "p95": 0.2,
+        "p99": 0.2,
+        "launches": 0,
+        "peak": 48000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 1000,
+        "mode": "worker",
+        "system": "all",
+        "startup": 11.40000001,
+        "p95": 1.90000001,
+        "p99": 9.90000001,
+        "launches": 2,
+        "peak": 48000,
+        "transferBytes": 32000,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "baseline",
+        "system": "movement",
+        "startup": 0.19999999,
+        "p95": 0.2,
+        "p99": 0.2,
+        "launches": 0,
+        "peak": 160000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "serial",
+        "system": "movement",
+        "startup": 0.40000001,
+        "p95": 0.5,
+        "p99": 4.2,
+        "launches": 0,
+        "peak": 480000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "worker",
+        "system": "movement",
+        "startup": 22.09999999,
+        "p95": 1.7,
+        "p99": 2.2,
+        "launches": 2,
+        "peak": 480000,
+        "transferBytes": 320000,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "baseline",
+        "system": "projectile",
+        "startup": 0.2,
+        "p95": 0.3,
+        "p99": 0.3,
+        "launches": 0,
+        "peak": 160000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "serial",
+        "system": "projectile",
+        "startup": 0.40000001,
+        "p95": 0.59999999,
+        "p99": 0.8,
+        "launches": 0,
+        "peak": 480000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "worker",
+        "system": "projectile",
+        "startup": 16.7,
+        "p95": 1.5,
+        "p99": 1.8,
+        "launches": 2,
+        "peak": 480000,
+        "transferBytes": 320000,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "baseline",
+        "system": "gameplay",
+        "startup": 0.09999999,
+        "p95": 0.30000001,
+        "p99": 0.40000001,
+        "launches": 0,
+        "peak": 160000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "serial",
+        "system": "gameplay",
+        "startup": 0.59999999,
+        "p95": 0.60000001,
+        "p99": 0.7,
+        "launches": 0,
+        "peak": 480000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "worker",
+        "system": "gameplay",
+        "startup": 19.3,
+        "p95": 1.5,
+        "p99": 1.60000001,
+        "launches": 2,
+        "peak": 480000,
+        "transferBytes": 320000,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "baseline",
+        "system": "all",
+        "startup": 0.40000001,
+        "p95": 0.40000001,
+        "p99": 0.59999999,
+        "launches": 0,
+        "peak": 160000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "serial",
+        "system": "all",
+        "startup": 0.7,
+        "p95": 0.90000001,
+        "p99": 1.09999999,
+        "launches": 0,
+        "peak": 480000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "worker",
+        "system": "all",
+        "startup": 19.2,
+        "p95": 1.30000001,
+        "p99": 1.5,
+        "launches": 2,
+        "peak": 480000,
+        "transferBytes": 320000,
+        "pass": true
+      }
+    ]
+  }
+}

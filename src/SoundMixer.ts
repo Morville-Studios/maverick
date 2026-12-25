@@ -612,7 +612,35 @@ export class SoundMixer {
     }
   }
 
-  /** Stops all audio and closes the underlying Web Audio `AudioContext`, if open. */
+  private outputs = new Map<AudioNode, () => void>();
+
+  /** Create destinations on this context. Reacquire after reopen(). */
+  get outputContext(): AudioContext | null { return this.audioCtx; }
+
+  /** Tap stereo Web Audio after master volume while retaining speaker playback. */
+  connectOutput(destination: AudioNode): () => void {
+    const ctx = this.audioCtx, master = this.buses.master?.gainNode;
+    if (!ctx || !master || ctx.state === 'closed') throw Error('Mixer unavailable');
+    if (destination.context !== ctx || destination === ctx.destination || !destination.numberOfInputs)
+      throw TypeError('Expected a separate destination on the mixer context');
+    const connected = this.outputs.get(destination);
+    if (connected) return connected;
+    const tap = ctx.createGain();
+    tap.channelCount = 2;
+    tap.channelCountMode = 'explicit';
+    tap.connect(destination);
+    try { master.connect(tap); }
+    catch (error) { tap.disconnect(); throw error; }
+    const release = () => {
+      if (this.outputs.get(destination) !== release) return;
+      this.outputs.delete(destination);
+      master.disconnect(tap);
+      tap.disconnect();
+    };
+    this.outputs.set(destination, release);
+    return release;
+  }
+
   private removeGraph?:()=>void;
   /** Process named buses between their user volume and master. */
   routeEffects(routes:readonly MixerRoute[]){
@@ -641,6 +669,7 @@ export class SoundMixer {
   }
 
   dispose() {
+    this.outputs.forEach(disconnect => disconnect());
     this.removeGraph?.();
     this.stopAll();
     if (this.audioCtx && typeof this.audioCtx.close === 'function' && this.audioCtx.state !== 'closed') {

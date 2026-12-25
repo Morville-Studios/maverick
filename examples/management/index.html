@@ -1,4 +1,16 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>management — Maverick</title>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Maverick Market</title>
 <style>body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #070b12; color: #f8fafc; } #game-root { width: min(642px, 100vw); height: min(404px, calc(56.25vw + 44px)); } #maverick-accessibility { max-width: min(640px, 100vw); }</style></head>
-<body><div id="game-root"></div><div id="maverick-accessibility" aria-label="Game controls"></div><script type="module" src="/src/main.ts"></script></body></html>
+<body><div id="game-root"></div><div id="maverick-accessibility" aria-label="Game controls"></div>
+<details id="engine-guide" style="box-sizing:border-box;width:min(94%,54rem);max-width:100%;text-align:left;margin:1rem auto;padding:.8rem 1rem;background:#122133;color:#edf4fa;border-radius:.75rem;font:15px/1.5 system-ui;overflow-wrap:anywhere">
+  <summary style="cursor:pointer;color:#a2f6e6;font-weight:700">How Maverick powers this game</summary>
+  <p>Try these actions in Maverick Market. Select a feature for the wiki or open its source file.</p>
+  <ul style="padding-left:1.2em">
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/07-isometric-and-pathfinding.html">Isometric pathfinding</a> — Choose Start, then Walk to store. GridPathfinder routes the player to a free tile beside the shop. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/management/src/game/World.ts">View World.ts</a></li>
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/10-canvas-ui.html">Interactive menus</a> — Collect supplies, travel to Market, walk to the store and deliver. mountManagedUI updates objectives and inventory. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/management/src/game/MyGame.ts">View MyGame.ts</a></li>
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/13-lighting-and-particles.html">Night lighting</a> — Switch on night lighting in Settings and compare the lanterns. createManagedLighting reads the scene lights. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/management/src/content/scenes/StarterScene.ts">View StarterScene.ts</a></li>
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/14-save-system.html">Save slots</a> — Save before delivery, deliver and load the earlier slot. SaveManager restores the saved district and supplies. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/management/src/game/World.ts">View World.ts</a></li>
+  </ul>
+  <a style="color:#8befe1" href="https://maverick.morvillestudios.com/examples.html">All playable examples</a>
+</details>
+<script type="module" src="./src/main.ts"></script></body></html>

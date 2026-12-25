@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Lantern Isles · Maverick Game Engine™</title>
+  <meta name="description" content="Sail a hex map, light three island beacons and reach the harbor in twelve moves. A playable Maverick Game Engine example.">
+  <link rel="canonical" href="https://maverick.morvillestudios.com/islands/">
+  <link rel="icon" href="../favicon.png">
+  <link rel="stylesheet" href="./islands.css">
+</head>
+<body>
+  <main>
+    <header>
+      <a href="../examples.html">← Maverick demos</a>
+      <span>Hex map puzzle</span>
+    </header>
+    <h1>Lantern Isles</h1>
+    <p>Light all three beacons, then sail to the striped lighthouse in 12 moves. Steer around the rocks.</p>
+    <section aria-label="Voyage">
+      <div class="meters">
+        <strong id="lights">0 / 3 lit</strong>
+        <span id="moves">12 moves left</span>
+        <button id="undo" disabled>Undo</button>
+        <button id="reset">Reset</button>
+      </div>
+      <div id="game"></div>
+      <p id="message" role="status">Preparing the chart…</p>
+    </section>
+    <p id="help">Tap a highlighted neighbor or focus the chart and press <kbd>Q</kbd> <kbd>W</kbd> for the upper diagonals,
+      <kbd>A</kbd> <kbd>D</kbd> for left and right, or <kbd>Z</kbd> <kbd>X</kbd> for the lower diagonals.</p>
+    <footer><a href="../06-tilemaps.html">Learn tile maps</a> · <a href="https://morvillestudios.com/">Morville Studios</a></footer>
+  
+<details id="engine-guide" style="box-sizing:border-box;width:min(94%,54rem);max-width:100%;text-align:left;margin:1rem auto;padding:.8rem 1rem;background:#122133;color:#edf4fa;border-radius:.75rem;font:15px/1.5 system-ui;overflow-wrap:anywhere">
+  <summary style="cursor:pointer;color:#a2f6e6;font-weight:700">How Maverick powers this game</summary>
+  <p>Try these actions in Lantern Isles. Select a feature for the wiki or open its source file.</p>
+  <ul style="padding-left:1.2em">
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/06-tilemaps.html">Hexagonal terrain</a> — Move across staggered rows. TileMap.fromTiled imports the map. The layout supplies the six neighboring cells. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/docs/tutorial/islands/game.js">View game.js</a></li>
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/02-elements-and-sprites.html">Animated water</a> — Watch the waves between moves. setAnimationTime advances the display frame without changing which cells the boat can enter. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/docs/tutorial/islands/game.js">View game.js</a></li>
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/08-input-controls.html">Picking</a> — Tap a nearby cell. clientToLogical and worldToTile identify the hexagon. Compare two sides of a shared edge. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/docs/tutorial/islands/game.js">View game.js</a></li>
+  </ul>
+  <a style="color:#8befe1" href="https://maverick.morvillestudios.com/examples.html">All playable examples</a>
+</details>
+</main>
+  <script type="module" src="./game.js"></script>
+</body>
+</html>

@@ -137,17 +137,17 @@ test('master version changes reset the patch, unrelated manifest edits and rerun
   const history = {
     'rev-parse --is-shallow-repository':'false',
     'log --first-parent --format=%H HEAD -- package.json':'baseline\nprevious',
-    'show HEAD:package.json':'{"version":"0.13.0"}',
-    'show baseline:package.json':'{"version":"0.13.0"}',
-    'show previous:package.json':'{"version":"0.12.0"}',
+    'show HEAD:package.json':'{"version":"1.0.0"}',
+    'show baseline:package.json':'{"version":"1.0.0"}',
+    'show previous:package.json':'{"version":"0.18.0"}',
     'rev-list --first-parent --count baseline..HEAD':'0'
   }
   const run=(...args)=>history[args.join(' ')]
-  assert.equal(advance('0.13.0',releaseDistance(run)),'0.13.0')
+  assert.equal(advance('1.0.0',releaseDistance(run)),'1.0.0')
   history['log --first-parent --format=%H HEAD -- package.json']='edit\nbaseline\nprevious'
-  history['show edit:package.json']='{"name":"engine","version":"0.13.0"}'
+  history['show edit:package.json']='{"name":"engine","version":"1.0.0"}'
   history['rev-list --first-parent --count baseline..HEAD']='2'
-  assert.equal(advance('0.13.0',releaseDistance(run)),'0.13.2')
+  assert.equal(advance('1.0.0',releaseDistance(run)),'1.0.2')
   history['rev-parse --is-shallow-repository']='true'
   assert.throws(()=>releaseDistance(run),/full history/)
   assert.throws(()=>advance('0.9.0',-1))

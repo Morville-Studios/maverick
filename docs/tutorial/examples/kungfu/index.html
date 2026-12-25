@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Yie Ar Kung-Fu — Maverick Engine Showcase</title>
   <style>*{box-sizing:border-box}body{color:#f8fafc;background:radial-gradient(circle at top,#1f1215,#070b12 65%);place-items:center;min-height:100vh;margin:0;padding:24px;font-family:system-ui,-apple-system,sans-serif;display:grid}.cabinet{background:#0f172a;border:2px solid #334155;border-radius:14px;width:100%;max-width:560px;padding:16px;box-shadow:0 20px 60px #0000008c;container-type:inline-size}#game-root{width:100%;height:calc(93.75cqw + 44px);position:relative}#game-root canvas{display:block;width:100%!important;height:100%!important}.status{color:#94a3b8;background:#070b12;border:1px solid #1e293b;border-radius:8px;margin-top:10px;padding:8px 10px;font-family:monospace;font-size:12px}.legend{color:#cbd5e1;flex-wrap:wrap;justify-content:space-between;gap:8px;margin-top:10px;font-size:12px;display:flex}.tribute{color:#94a3b8;text-align:center;border-top:1px solid #1e293b;margin-top:10px;padding-top:10px;font-size:11px;line-height:1.45}.tribute strong{color:#fde047}code{color:#38bdf8;background:#1e293b;border-radius:4px;padding:1px 5px}</style>
-  <script type="module" crossorigin src="./assets/index-DqBfeb53.js"></script>
+  <script type="module" crossorigin src="./assets/index-Cjl_Qyls.js"></script>
 </head>
 <body>
   <div class="cabinet">
@@ -25,6 +25,18 @@
     <div class="tribute">
       An original six-fighter martial-arts game built with <strong>Maverick Game Engine</strong> and TypeScript.
     </div>
+<details id="engine-guide" style="box-sizing:border-box;width:min(94%,54rem);max-width:100%;text-align:left;margin:1rem auto;padding:.8rem 1rem;background:#122133;color:#edf4fa;border-radius:.75rem;font:15px/1.5 system-ui;overflow-wrap:anywhere">
+  <summary style="cursor:pointer;color:#a2f6e6;font-weight:700">How Maverick powers this game</summary>
+  <p>Try these actions in Kung Fu. Select a feature for the wiki or open its source file.</p>
+  <ul style="padding-left:1.2em">
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/08-input-controls.html">Action bindings</a> — Press Z or K to kick and X or J to punch. Input.bindAction maps multiple keys to each move. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/kungfu/src/game/KungFuGame.ts">View KungFuGame.ts</a></li>
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/09-collisions-and-physics.html">Strike regions</a> — Punch from far away, then up close. frameRegionToWorldAt mirrors attack regions and boundsOverlap2D checks whether the strike connects. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/kungfu/src/content/systems/CombatRules.ts">View CombatRules.ts</a></li>
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/12-web-audio.html">Impact sounds</a> — Compare a missed strike with a hit. Sounds.play gives contact an audible cue. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/kungfu/src/content/scenes/FightScene.ts">View FightScene.ts</a></li>
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/14-save-system.html">High scores</a> — Finish a round and reload. SaveManager keeps the best scores in this browser. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/kungfu/src/game/KungFuGame.ts">View KungFuGame.ts</a></li>
+  </ul>
+  <a style="color:#8befe1" href="https://maverick.morvillestudios.com/examples.html">All playable examples</a>
+</details>
+
   </div>
 
 </body>

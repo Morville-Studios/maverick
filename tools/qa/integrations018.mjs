@@ -67,11 +67,28 @@ player.reset()
 }
 
 try {
+  if(process.argv.includes('--019')){
+    const cells=join(root,'visibility-cells.test.mjs')
+    const source=readFileSync('packages/render3d/test/visibility-cells.test.mjs','utf8')
+    const specifier='../dist/production.js'
+    assert.ok(source.includes(specifier))
+    writeFileSync(cells,source.replace(specifier,metadata.name+'/production'))
+    execFileSync(process.execPath,['--test',cells],{cwd:root,stdio:'inherit'})
+    const tiles=readFileSync('docs/engineering/TILES-019.md','utf8').replaceAll('\r','')
+    examples.tiles=tiles.split('\x60\x60\x60ts\n')[1].split('\x60\x60\x60')[0]+`
+if(cell.x!==1||cell.y!==0||center.x!==44||center.y!==24||
+   level.getDisplayTile('ground',1,0)!==6||level.getTile('ground',1,0)!==5)
+  throw Error('Projected tile or animation mismatch')
+level.setAnimationTime(200)
+if(level.getDisplayTile('ground',1,0)!==5)throw Error('Tile loop mismatch')
+`
+  }
   const snippets=[]
   // Compile additions automatically. One guide cannot mask a missing example in another.
   for(const [file,minimum] of [
     ['docs/MAVERICK-018.md',5],
-    ...(process.argv.includes('--019')?[['docs/MAVERICK-019.md',3]]:[]),
+    ...(process.argv.includes('--019')?[['docs/MAVERICK-019.md',3],['docs/COMPETITOR-REVIEW-019.md',2],
+      ['docs/engineering/TILES-019.md',1],['docs/engineering/BAKE-019.md',1],['docs/engineering/MASKS-019.md',1]]:[]),
     ['docs/engineering/PHYSICS-018.md',4],
     ['docs/benchmarks/renderer-018.md',3]
   ]){

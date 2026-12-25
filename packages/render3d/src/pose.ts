@@ -99,6 +99,47 @@ export function solveLimb3D(input: {
     middle: elbow.toArray(), end: hand.toArray(), error: hand.distanceTo(target) }
 }
 
+function turnedEnd(a:Quaternion,b:Quaternion,c:Quaternion,base:Vec3,middle:Vec3){
+  const turn=(world:Quaternion,local:Vec3)=>world.clone().multiply(new Quaternion().setFromEuler(new Euler(...local))).multiply(world.clone().invert())
+  return turn(a,base).multiply(turn(b,middle)).multiply(c)
+}
+
+/** Solve one rigid two-bone chain against an already evaluated pose. The pole
+ * is world-space. Position and optional XYZW orientation are relative to a
+ * rigid reference when supplied. Offsets post-multiply the sampled rotations. */
+export function constrainLimb3D(pose:PoseSample3D,input:{
+  base:string; middle:string; end:string; pole:Vec3; target:Vec3
+  orientation?:readonly number[]
+  reference?:{position:Vec3;rotation:readonly number[]}
+  bend?:readonly [number,number]
+  weight?:number
+}):JointOffsets3D {
+  const ids=[input.base,input.middle,input.end].map(name=>pose.joints.indexOf(name))
+  requireValid(new Set(ids).size===3&&ids.every(i=>i>=0),'Invalid limb joints')
+  const [base,middle,end]=ids.map(i=>vector(pose.worldMatrices.subarray(16*i+12,16*i+15)))
+  const [a,b,c]=ids.map(i=>rotation(pose.worldRotations.subarray(4*i,4*i+4)))
+  const amount=weight(input.weight??1)
+  const target=vector(input.target)
+  const orientation=input.orientation&&rotation(input.orientation)
+  if(input.reference){
+    const parent=rotation(input.reference.rotation)
+    target.applyQuaternion(parent).add(vector(input.reference.position))
+    orientation?.premultiply(parent)
+  }
+  if(!amount)return {}
+  const limb=solveLimb3D({base:base.toArray(),middle:middle.toArray(),end:end.toArray(),
+    target:target.toArray(),pole:input.pole,bend:input.bend,
+    baseRotation:a.toArray(),middleRotation:b.toArray()})
+  const blend=(offset:Vec3)=>amount===1?offset:angles(new Quaternion().slerp(new Quaternion().setFromEuler(new Euler(...offset)),amount))
+  const first=blend(limb.baseOffset),second=blend(limb.middleOffset)
+  const result:Record<string,Vec3>={[input.base]:first,[input.middle]:second}
+  if(orientation){
+    const actual=turnedEnd(a,b,c,first,second)
+    result[input.end]=angles(actual.invert().multiply(c.slerp(orientation,amount)))
+  }
+  return result
+}
+
 /** Use a terrain contact under the animated ankle. Return additive local rotations.
  * The sole normal defaults to local +Y. Replay the same pose with these offsets.
  * Supply a world-space pole in front of the knee and an unmodified pose sample. */
@@ -122,8 +163,7 @@ export function plantFoot3D(pose:PoseSample3D, options:{
     target:target.toArray(),baseRotation:a.toArray(),middleRotation:b.toArray(),pole,bend
   })
   // Cancel both parent turns before aligning the sole. Preserve the original twist.
-  const turn=(world:Quaternion,local:Vec3)=>world.clone().multiply(new Quaternion().setFromEuler(new Euler(...local))).multiply(world.clone().invert())
-  const adjusted=turn(a,limb.baseOffset).multiply(turn(b,limb.middleOffset)).multiply(c)
+  const adjusted=turnedEnd(a,b,c,limb.baseOffset,limb.middleOffset)
   const align=new Quaternion().setFromUnitVectors(sole.normalize().applyQuaternion(c),up)
   const goal=new Quaternion().slerp(align,mix).multiply(c)
   const foot=angles(adjusted.invert().multiply(goal))

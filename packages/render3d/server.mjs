@@ -16,6 +16,7 @@ export async function serve(port=0){
     ['/addons/libs/meshopt_decoder.module.js','node_modules/three/examples/jsm/libs/meshopt_decoder.module.js'],
     ['/qa-rapier.js','node_modules/@dimforge/rapier3d-compat/rapier.es.js'],
     ['/three.module.js','node_modules/three/build/three.module.js'],
+    ['/three.webgpu.js','node_modules/three/build/three.webgpu.js'],
     ['/three.core.js','node_modules/three/build/three.core.js']
   ])
   const dist=process.env.MAVERICK_RENDERER_DIST

@@ -1,3 +1,4 @@
+import {SmallMorphs} from './small-morphs.js'
 import {ActorBatches} from './actor-batches.js'
 import {bindGraph} from './shader-binding.js'
 import {cacheSkinUpdates} from './skin-cache.js'
@@ -194,7 +195,7 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean, cachePoses:boo
     action.setEffectiveWeight(weight)
   }
   return {
-    asset,
+    asset,morphs,
     update(actor: Actor3D, revision?: number, contributor=false) {
       parent.userData.actorId=actor.id
       parent.matrixAutoUpdate=true
@@ -322,10 +323,12 @@ export class Cast {
   private readonly assets = new Map<string, Asset>()
   private readonly pending = new Map<string, AbortController>()
   private readonly actors = new Map<string, ReturnType<typeof instantiate>>()
+  private readonly shapes?:SmallMorphs
   private readonly batches?:ActorBatches
   constructor(private readonly scene: Scene, private readonly studio: boolean, private readonly shareMaterials=false,
-      private readonly cachePoses=false,batch=false) {
+      private readonly cachePoses=false,batch=false,webgl=false) {
     if(batch)this.batches=new ActorBatches(scene)
+    else if(webgl&&!studio)this.shapes=new SmallMorphs(scene)
   }
 
   async load(id: string, bytes: ArrayBuffer, signal?: AbortSignal): Promise<AssetInfo> {
@@ -384,6 +387,7 @@ export class Cast {
   }
 
   unload(id: string) {
+    this.shapes?.dispose()
     this.batches?.dispose()
     this.pending.get(id)?.abort()
     this.pending.delete(id)
@@ -433,6 +437,12 @@ export class Cast {
       }
       actor.update(spec,revision,contributors?.has(spec.id))
     }
+    if(this.shapes){
+      // A reflection probe also draws outside drawActors. Its contributors
+      // must use the same native shape arithmetic in both passes.
+      const small=!contributors&&list.length<=4&&!list.some(a=>a.shader)
+      this.shapes.sync(small?list.flatMap(a=>this.current(a.id).morphs.filter(m=>m instanceof SkinnedMesh)):[])
+    }
     this.batches?.sync(contributors?[]:list.filter(a=>!this.assets.get(a.asset)!.animatedMaterial))
     for(const {id,attachedTo} of list)if(attachedTo){
       this.current(id).follow(this.current(attachedTo.actor).joint(attachedTo.joint))
@@ -446,6 +456,7 @@ export class Cast {
   }
 
   reset(dispose: boolean) {
+    this.shapes?.dispose()
     this.batches?.dispose()
     for (const controller of this.pending.values()) controller.abort()
     this.pending.clear()

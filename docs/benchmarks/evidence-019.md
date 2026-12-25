@@ -1,6 +1,102 @@
-# Maverick 0.19.0 evidence
+# Maverick 1.0.0 evidence
 
-[Ledger](../engineering/tasks/MAV-151.md) · [0.18 local baseline](frozen-018.json). Incremental checks below precede combined acceptance. [G051 and F1 passed in the revised 0.18 archive](full-detail-018.md#local-shape-cache). The earlier trials below are historical.
+[Ledger](../engineering/tasks/MAV-151.md) · [Use the package](../MAVERICK-019.md) · [Consumer prompts](../HANDOFF-019.md) · [0.18 baseline](frozen-018.json)
+
+## Stable release candidate
+
+SPEC-019 is the scope of 1.0.0. The installed 1.0.0 candidate is `.artifacts/release100/morvillestudios-maverick-1.0.0.tgz` (795,212 bytes). The install matched all 351 files and the SHA-512 from npm pack. Compared with the final development archive below, 347 files matched byte for byte. The four changes are package.json, README.md, docs/AI-GUIDE.md and dist/render3d/passes.js. The last file fixes inverted offscreen content on WebGPU. Public declarations stayed identical.
+
+The Beacon Reach challenge exposed the orientation defect. A new asymmetric panel regression checks that the sampled colors and picks agree on both backends. The installed comparison measured mean RGB error 0.06367/255 and 0.058% of pixels above 12/255. Both backends submitted 106,556 triangles. The public API comparison against 0.18.1 retained all 14 entry points and 1,979 runtime names and prototype methods.
+
+The final package passed type checking, build, 321 root tests, 425 renderer tests, 45 physics contract tests, 26 release and ledger checks, 32 spatial checks, 5 Market tests, 2 Beacon Reach tests and 2 release baseline tests. The installed package compiled 21 guide examples. A fresh project using the exact two files in the packaged README compiled in strict mode, built with Vite and responded to a click in Edge. Dawn Relay completed its scripted route and replay. The existing G051 archive, dependencies, fixture and six reference series were verified. No fresh G051 timing is inferred.
+
+See the [feature lessons](../TRAINING.md) and [consumer prompts](../HANDOFF-019.md). Physical PICO 4 acceptance, owner visual approval and matched competitor measurements remain separate. No downstream application was upgraded.
+
+**870 checks passed in the listed automated suites**, including the 12 gallery tests in addition to the counts above. All 11 hosted demos link to the relevant wiki topics and source. Edge passed the four new gallery entries, the five audited exports, the tutorial smoke test and the portal including simulated XR. The browser and measurement runs are tracked separately from those 870 checks.
+
+**Owner-deferred performance check — 019-C3 / M01 moving tabletop.** See the [archive hash, browser results and measured runs](release-100.json). In the combined test, all eight startup comparisons improved over 0.18.1, both batch orders improved CPU and GPU time, and six reflection frames matched. All 24 simulation cases passed with worst p95 of 1.3 ms for 1,000 entities and 2 ms for 10,000. The 1080p moving scene measured 17.6/23.5 ms p95/p99 against 16.67/25 ms. Three isolated repeats measured 20.7/24.6, 20.0/23.8 and 20.1/22.8 ms.
+
+Six alternating launches included three runs per version in the order 0.19, 1.0, 1.0, 0.19, 0.19, 1.0. Both builds missed p95 on all three runs. A temporary high-performance preference did not resolve the timing issue and was discarded. The cause is unconfirmed. Retest on the reference desktop without concurrent graphics work. Keep the same 120 intervals, 48 samples, same assets and original limits. Do not use an earlier measurement or a simulation pass to clear this gate.
+
+**Reduced-load playback check.** With other applications running, the owner requested Performance and Low for demo playback only. In an isolated Edge session the hosted Camera Study build used 65% resolution (780 × 390) and reached frame 144/144 without a browser exception. The defaults are unchanged. Revisit full quality and frame pacing when resources are available.
+
+[Release audit](../audits/SDLC.md) · [Package guide](../MAVERICK-019.md) · [Publishing procedure](../engineering/npm-release.md)
+
+## Final SDLC audit
+
+This section and the earlier measurements below describe the 0.19.0 development builds retained for comparison.
+
+The reviewed package is `.artifacts/release019/morvillestudios-maverick-0.19.0.tgz` (791,036 bytes). The SHA-512 in the clean install matched the [archive and browser results](audit-019.json). All 351 installed files matched their build inputs byte for byte. Compared with 0.18.1, the package retained all 14 entry points and 1,979 exported names and prototype methods including aliases.
+
+The [shipment review](../audits/SDLC.md) covers the tile lookup and graphics recovery fixes. The installed browser checks passed for recovery, masks, baked lighting, video and visibility. WebGPU and WebGL2 differed by a mean of 0.06345/255 with 0.058% of pixels above 12/255. The full performance measurements below belong to earlier builds. Physical PICO 4 acceptance, owner visual approval and matched competitor measurements remain separate.
+
+## Expanded 0.19.0 candidate
+
+[Ten-engine review](../COMPETITOR-REVIEW-019.md) · [Archive integrity, browser results and timings](extension-019.json)
+
+**8/8 additional local outcomes passed.** Retain the earlier 109/109 G passes, 16/16 original functional checks and ten Cinemo fixtures separately. No new matched competitor result, owner image approval or physical headset receipt. The previous package below is historical. The archive measured in this section is `.artifacts/release019/pre-final-audit/morvillestudios-maverick-0.19.0.tgz`, 790,792 bytes. The installed lock matches its SHA-512. All 351 installed files match their package inputs. No new runtime dependencies.
+
+- Type checking, build, 320 root tests, 425 renderer tests, 45 physics tests, 26 release and ledger checks, 32 spatial and integration tests, offline consumer installs, 21 compiled examples, the frozen G051 verifier and tutorial bundle parity passed. Public compatibility retained 14 entries and 1,979 names and methods against 0.18.1. The first install detected an accidental external type requirement. The corrected package exposes BakedLightmap3D without requiring Three.js development types in the consumer.
+- Installed G117–118 reproduced projected picking, logical tile identity and loop boundaries. G119–120 passed 23 masks and texture checks. G121 lit and shadow samples measured 146 and 0, and the texture count returned to baseline. G122 produced red 254/0/0 then blue 0/0/255, preserved the HUD and rewound exactly. G123 retained visible objects at 120 viewpoints. G124 hid only the occluded bound and returned both when the door opened. The visibility queries released with the view.
+- The moving 1080p tabletop missed 16.67 ms p95 once at 18.9 ms with p99 at 20.8 ms. Three isolated repeats measured 8.7/9.5, 8.5/8.6 and 10.6/13.8 ms against 16.67/25. D2 had one gameplay worker miss at 2.1 ms for 1,000 entities. On isolated repeat 24/24 passed at worst p95 1.9 and 1.7 ms against 2 and 8. Timing remains sensitive to load. All eight startup comparisons improved, both batch orders improved CPU and GPU, six reflection hashes matched, and the backend parity image error stayed at 0.06345/255. No thresholds changed.
+- All five exported games, 18 website JavaScript asset hashes, Camera Study HDR and UHD, six simulated headset settings, desktop recovery, homepage and six tutorial pages passed. The headset emulator cannot establish physical device acceptance.
+- Reproduce with tools/qa/integrations018.mjs and the absolute installed package directory plus --019. Set MAVERICK_RENDERER_DIST to its dist/render3d directory. Run packages/render3d/test/browser.mjs with --render-suite=masks19, bake19, video19 or visibility19 in separate processes. Use tools/qa/performance019.mjs with both installed directories for the combined measurement, table-bounce for isolated pacing and tools/qa/simulation019.mjs with the candidate directory for simulation.
+
+## Combined verification before the extension
+
+**16/16 original local functional checks passed. All ten Cinemo requests have engine fixtures.** See the [updated 0.18.1 comparison](cinemo-019.md) for the final M02 startup and M03 GPU comparisons. These counts describe the tested APIs and workflows. They do not establish faster startup for every scene, human visual approval, product acceptance, physical headset performance or parity with another engine.
+
+The 32 IDs comprise 16 original functional outcomes, ten additional Cinemo outcomes, and six evaluation or measurement records. Physical and human approval are separate gates. Preserve [G051 and F1](full-detail-018.md#local-shape-cache) including the 48 MiB cap, four full-detail cases, reference images and original thresholds. The frozen verifier confirmed archive, dependency, launcher and fixture hashes and six retained series. No new G051 timing claim.
+
+### Pre-extension candidate
+
+[Earlier measurements and archive integrity](performance-019.json). The earlier file is .artifacts/release019/pre-extension/morvillestudios-maverick-0.19.0.tgz, 778,709 bytes and 343 files. The installed spatial consumer lock matches the SHA-512. All 343 installed files matched the package inputs. The [previous candidate](candidate-019.json) remains available as a historical record and image reference.
+
+- The [performance follow-up](cinemo-019.md) passed all eight default startup comparisons, CPU and GPU in both actor orders, 120 moving frame intervals against 16.67/25 ms and six exact Celia reflection hashes. The measured 1080p p95/p99 was 15.1/19.0 ms. A previous run missed p95. The display was set to 120 Hz. These measurements cover the reference desktop only.
+- D2 passed 24/24 at 1.2 and 1.5 ms worst p95 for 1,000 and 10,000 entities. The earlier combined worker trial reached 3.2 ms for 1,000. No scheduler or budget changes between runs. The physics replay matched all 36,000 ticks with zero penetration, gap or withheld time and 5.69 ms p95. All 1,000 high-speed trials passed.
+- Animated WebGPU and WebGL2 images retained the recorded error of 0.06345/255 and 0.05787% of pixels above 12/255. Both drew 106,554 triangles. Resolving position shapes before skinning brought the WebGL2 texture count from 30 to 18. All 840 seven-pass comparisons passed on the unchanged studio path. [Saved profile loading](../engineering/QUALITY-019.md) preserves the supplied model bytes.
+- The final change scoped the optimization away from explicit reflection contributors after a visual mismatch. Rebuilt and repacked, then repeated root and renderer tests, package consumers, public compatibility, the performance suite, animated parity, actor and camera tests and all five exported games. Retained independent physics, runtime, studio and streaming checks from the same verification cycle.
+
+The regenerated website passed the local portal check, including recovery, stereo simulation, six headset settings, missing frames and desktop re-entry. The homepage and six tutorial pages passed browser smoke checks. No physical headset result is inferred. Tutorial bundle parity and the release ledger passed after regeneration.
+
+### Verification history and coverage
+
+- Root checks passed in groups of 232, 42 and 40. Renderer 419, physics contract 45, Town and export checks 32, release and ledger checks 25. Isolated imports, declaration checks, dependency licenses and the frozen crowd verifier passed.
+- The first packed trial exposed a stale headset module. Rebuilt from the integrated source and verified native Auto recovery. A separate regression started workers for invalid graphs. The repaired job test completed 1,000 tasks with the original eight worker starts. Installed runtime checks covered cancellation, sound, network, UI and clusters. Dawn Relay completed both the normal and cancelled-transition routes, with the missing-model path tested separately. Node checks also passed in the isolated game. Dawn Relay browser results were printed to the console.
+- D2 passed all 24 cases. Worst p95 was 1.3 ms for 1,000 entities and 1.7 ms for 10,000 against 2/8 ms. Peak numeric payloads of 48,000 and 480,000 bytes remain below 8/32 MiB. Reported storage excludes browser runtime overhead.
+- M04/G4. At 48 kHz a routed voice measured 0.3500 on the intended side and effectively zero on the other. Listener rotation reversed the result. Both attenuation and master control measured a ratio of 0.5. Reconnection and disconnection passed with an existing audio fixture.
+
+### Earlier browser observations
+
+Windows, Edge 159, AMD integrated graphics, Ryzen 7 5700G, Node 22.12.0, Three.js 0.180.0. All scenarios used Maverick-owned fixtures. Timings are local observations. No Avatarium preview or Cinemo production run was attempted.
+
+- A1–4. The shared 1080p overlay scene matched exactly. First draw with readback took 156.8 ms WebGPU and 28.9 ms WebGL2. [Animated Rowan](../../packages/render3d/test/render-parity19.mjs) included a shadow, a translucent surface, a render texture and center picking. Matching joints, 55 draws, 106,554 triangles, 30 textures and 26 geometries per backend. Shared asset copy 18,621,812 bytes, zero on unload. Mean absolute RGB error 0.06345/255. 0.05787% of pixels exceeded 12/255, peak 76. Mean and fraction limits are 2/255 and 1%. Over 120 submissions after 30 warmups, CPU p95/p99 were 3.3/3.6 ms WebGPU and 2.2/2.4 ms WebGL2. These timings exclude display cadence. Device destruction, failed forced switch, stored preference, input, actor state, CPU fallback and recovery passed. Explicitly require WebGL2 effects before opening a view.
+- A5. 65,536 particles over 120 steps, maximum error 3.19 × 10⁻⁸ against 0.0001. Independent gameplay data, dispatch order, cancellation, invalid graphs, quotas, fallback and device restoration exercised by compute19, runtime019 and recovery19.
+- B1–4. 200 contact cases include all 25 ordered combinations of sphere, box, capsule, convex and compound, swapped insertion, filtering and continuous motion. Preserve the solver measurements, control tests and navigation reports below. The installed G018 endurance replay matched the worker over 36,000 ticks. All 1,000 high-speed trials passed. Tick p95 3.42 ms against 8 ms. Rest penetration, joint gap and withheld time measured zero. Exact trajectory digest changed since 0.18.0. Use matching engine versions for deterministic replays. No dynamic concave mesh guarantee.
+- C1, C2 and M01/C3. [Lighting](../engineering/LIGHTING-019.md) and [control images and metrics](lighting-019.json). Six transition samples returned to the original hash. Auto selected WebGL2 for probes and cinematic passes. All 12 1080p realistic, cel and anime captures matched their explicit WebGL2 controls byte for byte. These advanced effects run on the compatibility backend. Indirect peak fell from 36.25 to 2.5 at 48 samples and 37.25 to 1.75 at 128. Direct output retained its hash. For 120 tabletop frames, browser interval p95/p99 was 8.7/9.0 ms, GPU 8.08/9.44 ms. That run met the 16.67/25 ms limits. A follow-up missed p95 at 16.8 ms. Owner image review remains open.
+- D1–2. [Typed updates and worker transfer](../engineering/SIMULATION-019.md). Worker startup is measured separately. The installed 0.18 regression caught eager allocation on invalid graphs. Validation now precedes worker creation.
+- E1–2. Desktop and constrained streaming reserved at most 130,024,116 and 62,914,980 bytes against 256 and 96 MiB. Both returned to 65,536 bytes. Preserve the codec, page and rapid travel results below. These are managed allocation counters, not whole-process memory.
+- F2–4. [Standalone verification procedure](../../examples/spatial/town/PICO-4.md). Town exercised simulated left and right eyes, six profiles, controls and re-entry. The six trials used 0, 1, 3 and 9 actors then 3 without effects and 3 without shadows. The 21,600 interval test uses synthetic cadence. **No physical pass** until the original device supplies five minutes at 72 Hz, at most 1% missed, native or higher Auto scale, session receipts and operator inspection.
+- G1–3. All 14 public subpaths retained. The runtime comparison retained 1,978 names and methods against 0.18.0 and 1,979 against 0.18.1 including aliases. The typed starter, negative content validation, mixed game, isometric consumer, room, gameplay, preview, camera and 16 guide examples passed. Reference inventory and five documentation comparisons below. **Zero matched competitor runs**.
+
+### Cinemo runtime checks
+
+- M02/E3. [Two-panel fixture](../../packages/render3d/test/render-independent19.mjs), four Rowan actors, 640×360, 15 textures, two cameras, matching lights, poses and shadows. Fresh Edge profiles, version order 0.18.1, 0.19, 0.19, 0.18.1, 0.18.1, 0.19. With shadows the first complete frame including readback took a median 1,532.3 → 1,493.1 ms. Warm preparation without readback was 22.9 → 19.9 ms. Median remaining shader wait fell from 212.6 to 4.9 ms as uploads overlapped linking. Texture stage elapsed time grew from 237.0 to 381.2 ms including yields. The cold range overlaps and the slowest candidate took 1,877.4 ms. Every cold frame equaled its warm image and all six first images shared the same SHA-256. Shadow rendering correctly retained 384 draws in either mode. The [separate readiness fixture](../../packages/render3d/test/bank-ready.mjs) covered delayed visibility, cancellation, retries and stable resources.
+- Earlier M02 limit. The unshadowed isolated control without readback regressed from a cold median 807.9 to 1,072.4 ms, warm 18.3 to 13.0 ms. Opting into new layered batches on the second view cost 1,132.9 ms cold versus 316.0 ms with the old isolated fallback. Warm medians were 11.0 and 15.6 ms respectively. The driver compiled additional variants. Keep batching off for short small casts unless measurements justify it. GPU queries in the JSON measure following draws, not total display latency. These tests cannot establish an improvement over Cinemo's own upload or end-to-end times.
+- M03/A6. Four layered actors with tints and joint offsets across two cameras reduced 192 draws to 48 with zero byte difference. The separate skin fixture checked 120 samples × seven passes, including coincident placements, transparent attachments and previous motion. All 840 comparisons passed. At 200 actors the two panels retained 22,710,400 triangles and reduced 10,400 draws to 848. No inference about the production speed of an arbitrary shot.
+- M05/A8. [Seven pass formats](../engineering/CAPTURE-019.md) verified with a known plane, moving surface, transparency, labels and clear pixels.
+- M06/A7, M08/B6, M09/B7 and M10/A9. [Camera, pose and history](../engineering/ACTORS-019.md) cover 12 panels, six joint projections, eight reordered frame pairs and overlapping layers. Largest extent error 1.677 px. End position error 1.057 × 10⁻⁷ m, orientation error 6.477 × 10⁻⁸ rad.
+- M07/B5. [Mesh and proxy contact tests](../../packages/render3d/test/animated-contact.test.mjs) check signed gap, direction, penetration, exclusions, swept samples and seek order. No garment processing.
+
+### Reproduce and roll back
+
+Build and verify the local archive with npm run verify:npm -- --local-only, then npm --prefix examples/spatial run install:candidates. Set MAVERICK_RENDERER_DIST to the installed package's dist/render3d and MAVERICK_TEST_GPU to hardware. Run node packages/render3d/test/browser.mjs --render-suite=NAME for backends, recovery19, parity19, compute19, independent19, panel-query, pass-values, transition19, table-bounce, stream19 and skins. Add --shadows for the first-frame comparison and --baseline018 only with the isolated 0.18.1 installation. Use node tools/qa/integrations018.mjs PATH --019, node tools/qa/simulation019.mjs PATH and node tools/qa/browser-output019.mjs PATH with the absolute installed package directory. Keep performance runs isolated. No registry action is needed.
+
+Keep synchronous WebGL2, per-actor drawing, fixed profile, serial updates and ordinary assets as fallbacks. Restore the prior package and lockfile together for an application rollback. Never replay a simulation across changed solver versions by assuming bit-identical state.
+
+## Historical checkpoints
+
+The following notes describe the builds tested at each checkpoint. The combined results above supersede earlier open items.
 
 ## A · Device preflight
 
@@ -65,7 +161,7 @@ The [updated model variant loader](../MAVERICK-019.md#load-one-model-id-with-a-c
 
 The newer standalone **interim** archive is `.artifacts/review19/morvillestudios-maverick-0.19.0.tgz`, 739,105 bytes. SHA-512 verified against variantArchive. Clean install under `.artifacts/review19/standalone` added Maverick and Three.js. The public production import decoded the compressed fixture under the same ID. All 15 typed examples and three integration scenarios passed. Full regression ran before the variant loader change. Repeat the combined regression once the pending design work is finished.
 
-## Remaining sign-offs
+## Historical sign-offs before G051 closed
 
 Owner decisions are in the [ledger](../engineering/tasks/MAV-151.md#checkpoint-and-decisions). The active display reported 120 Hz at 1920 × 1080, but normal browser p95 was 16.9 ms before import and 16.8 ms after an empty frame. G051 was still open at that point. No matched competitor result, physical PICO 4 receipt or human visual approval.
 

@@ -1,0 +1,385 @@
+{
+  "candidate": {
+    "filename": "morvillestudios-maverick-0.19.0.tgz",
+    "integrity": "sha512-gGVd2hiIqCTdbjGPj6wVvbHmgKsS3qWKtqRFJ24BRk22G2iuqshqUPREcJVMsyNcrK+BYiFirsATmz7yRpJGng==",
+    "size": 776840,
+    "files": 341
+  },
+  "reference": "0.18.1",
+  "lighting": {
+    "reference": {
+      "direct": "4dd25babd2ae4ddf7f91f8fdc0aa52832b42f143ae130c43c64f08ef6a580373",
+      "tour": {
+        "ms": 360.90000000596046,
+        "mean": 23.567756682371602,
+        "warm": 23.166226617530437,
+        "p99": 5.25,
+        "peak": 36.25
+      },
+      "dense": {
+        "ms": 83.10000000149012,
+        "mean": 24.84815039417829,
+        "warm": 24.280906843308298,
+        "p99": 3.25,
+        "peak": 37.25
+      },
+      "soft": {
+        "ms": 37.100000001490116,
+        "mean": 6.798427951672342,
+        "warm": 6.668307132527873,
+        "p99": 1.25,
+        "peak": 25
+      },
+      "flicker": 0.357200167933946,
+      "intervals": {
+        "n": 120,
+        "p95": 17,
+        "p99": 17.299999997019768
+      },
+      "submit": {
+        "n": 120,
+        "p95": 0.6999999955296516,
+        "p99": 1.1000000014901161
+      },
+      "gpu": {
+        "n": 120,
+        "p95": 12.2286,
+        "p99": 17.95692
+      },
+      "textures": 2,
+      "timingPassed": false
+    },
+    "firstCandidate": {
+      "direct": "4dd25babd2ae4ddf7f91f8fdc0aa52832b42f143ae130c43c64f08ef6a580373",
+      "tour": {
+        "ms": 289.6000000014901,
+        "mean": 23.43782245650044,
+        "warm": 23.04650837337314,
+        "p99": 1.25,
+        "peak": 2.5
+      },
+      "dense": {
+        "ms": 17.100000001490116,
+        "mean": 23.40278956943602,
+        "warm": 23.01182534869618,
+        "p99": 1,
+        "peak": 1.75
+      },
+      "soft": {
+        "ms": 17.19999999552965,
+        "mean": 6.3061016000373185,
+        "warm": 6.234902271773103,
+        "p99": 0.75,
+        "peak": 1.5
+      },
+      "flicker": 0.2424173158557634,
+      "intervals": {
+        "n": 120,
+        "p95": 16.80000000447035,
+        "p99": 17.19999999552965
+      },
+      "submit": {
+        "n": 120,
+        "p95": 0.7000000029802322,
+        "p99": 0.7000000029802322
+      },
+      "gpu": {
+        "n": 120,
+        "p95": 6.95206,
+        "p99": 7.70144
+      },
+      "textures": 3,
+      "timingPassed": false
+    },
+    "installed": {
+      "direct": "4dd25babd2ae4ddf7f91f8fdc0aa52832b42f143ae130c43c64f08ef6a580373",
+      "tour": {
+        "ms": 444,
+        "mean": 23.43782245650044,
+        "warm": 23.04650837337314,
+        "p99": 1.25,
+        "peak": 2.5
+      },
+      "dense": {
+        "ms": 18.5,
+        "mean": 23.40278956943602,
+        "warm": 23.01182534869618,
+        "p99": 1,
+        "peak": 1.75
+      },
+      "soft": {
+        "ms": 21.399999998509884,
+        "mean": 6.3061016000373185,
+        "warm": 6.234902271773103,
+        "p99": 0.75,
+        "peak": 1.5
+      },
+      "flicker": 0.2424173158557634,
+      "changedPanelChannels": 1228755,
+      "intervals": {
+        "n": 120,
+        "p95": 17,
+        "p99": 17.100000001490116
+      },
+      "submit": {
+        "n": 120,
+        "p95": 1.2000000029802322,
+        "p99": 1.6000000014901161
+      },
+      "gpu": {
+        "n": 120,
+        "p95": 9.18284,
+        "p99": 9.4174
+      },
+      "textures": 3,
+      "timingPassed": false
+    },
+    "cadenceControl": {
+      "direct": "4dd25babd2ae4ddf7f91f8fdc0aa52832b42f143ae130c43c64f08ef6a580373",
+      "tour": {
+        "ms": 395.59999999403954,
+        "mean": 23.43782245650044,
+        "warm": 23.04650837337314,
+        "p99": 1.25,
+        "peak": 2.5
+      },
+      "dense": {
+        "ms": 219,
+        "mean": 23.40278956943602,
+        "warm": 23.01182534869618,
+        "p99": 1,
+        "peak": 1.75
+      },
+      "soft": {
+        "ms": 18.19999999552965,
+        "mean": 6.3061016000373185,
+        "warm": 6.234902271773103,
+        "p99": 0.75,
+        "peak": 1.5
+      },
+      "flicker": 0.2424173158557634,
+      "changedPanelChannels": 1228755,
+      "idle": {
+        "n": 120,
+        "p95": 17.099999994039536,
+        "p99": 17.700000002980232
+      },
+      "intervals": {
+        "n": 120,
+        "p95": 16.80000000447035,
+        "p99": 17
+      },
+      "submit": {
+        "n": 120,
+        "p95": 0.7000000029802322,
+        "p99": 0.8000000044703484
+      },
+      "gpu": {
+        "n": 120,
+        "p95": 7.40896,
+        "p99": 8.12172
+      },
+      "textures": 3,
+      "timingPassed": false
+    }
+  },
+  "batch": {
+    "orders": [
+      {
+        "order": [
+          0,
+          1
+        ],
+        "isolated": {
+          "cpu": 18.700000002980232,
+          "gpu": 16.10741,
+          "queries": 47,
+          "draws": 1152,
+          "batches": {
+            "submissions": 0,
+            "instances": 0,
+            "fallbacks": {
+              "disabled": 2
+            }
+          }
+        },
+        "batched": {
+          "cpu": 6.100000001490116,
+          "gpu": 15.05946,
+          "queries": 47,
+          "draws": 48,
+          "batches": {
+            "submissions": 2,
+            "instances": 48,
+            "fallbacks": {}
+          }
+        }
+      },
+      {
+        "order": [
+          1,
+          0
+        ],
+        "isolated": {
+          "cpu": 17,
+          "gpu": 15.06331,
+          "queries": 47,
+          "draws": 1152,
+          "batches": {
+            "submissions": 0,
+            "instances": 0,
+            "fallbacks": {
+              "disabled": 2
+            }
+          }
+        },
+        "batched": {
+          "cpu": 6.200000002980232,
+          "gpu": 15.32422,
+          "queries": 47,
+          "draws": 48,
+          "batches": {
+            "submissions": 2,
+            "instances": 48,
+            "fallbacks": {}
+          }
+        }
+      }
+    ],
+    "shadow": {
+      "submissions": 0,
+      "instances": 0,
+      "fallbacks": {
+        "shadows": 2
+      }
+    }
+  },
+  "independent": {
+    "baseline": false,
+    "shadows": false,
+    "max": 0,
+    "draws": [
+      192,
+      48
+    ],
+    "hash": "0be1bee898ae53c4253ad5d95910ca9cbfc65b5dfac9cd47b3f0a3602e55ba83",
+    "gpuMs": [
+      [
+        1.86568,
+        1.64032,
+        1.74462,
+        1.86224
+      ],
+      [
+        3.49564,
+        2.71384,
+        4.37203,
+        3.54846
+      ]
+    ],
+    "ms": [
+      [
+        9,
+        6.4000000059604645,
+        5.800000004470348,
+        7.299999997019768
+      ],
+      [
+        8.899999998509884,
+        6.700000002980232,
+        9.299999997019768,
+        8.100000001490116
+      ]
+    ],
+    "isolated": {
+      "cold": {
+        "setupMs": 13.300000004470348,
+        "compileMs": 27,
+        "linkWaitMs": 4.5,
+        "textureUploadMs": 312.79999999701977,
+        "texturesVisited": 15,
+        "uploadSubmitMs": 279.3999999910593,
+        "uploadYields": 11,
+        "presentationMs": 417.70000000298023,
+        "readbackMs": 58.099999994039536,
+        "totalMs": 833.3999999985099,
+        "newPrograms": 9
+      },
+      "warm": {
+        "setupMs": 0.8000000044703484,
+        "compileMs": 2.5999999940395355,
+        "linkWaitMs": 4.199999995529652,
+        "textureUploadMs": 0.8000000044703484,
+        "texturesVisited": 15,
+        "uploadSubmitMs": 0,
+        "uploadYields": 0,
+        "presentationMs": 5.100000001490116,
+        "readbackMs": null,
+        "totalMs": 13.5,
+        "newPrograms": 0
+      }
+    },
+    "cold": {
+      "setupMs": 4.600000001490116,
+      "compileMs": 68.39999999850988,
+      "linkWaitMs": 4.299999997019768,
+      "textureUploadMs": 338.30000000447035,
+      "texturesVisited": 15,
+      "uploadSubmitMs": 305.1999999806285,
+      "uploadYields": 12,
+      "presentationMs": 918,
+      "readbackMs": 48,
+      "totalMs": 1381.6000000014901,
+      "newPrograms": 26
+    },
+    "warm": {
+      "setupMs": 0.7999999970197678,
+      "compileMs": 6.9000000059604645,
+      "linkWaitMs": 4.399999998509884,
+      "textureUploadMs": 0.29999999701976776,
+      "texturesVisited": 15,
+      "uploadSubmitMs": 0,
+      "uploadYields": 0,
+      "presentationMs": 2.100000001490116,
+      "readbackMs": null,
+      "totalMs": 14.5,
+      "newPrograms": 0
+    }
+  },
+  "projectionAndSkin": {
+    "panels": 12,
+    "frames": 8,
+    "joints": 6,
+    "markPixels": 0.11836853936377148,
+    "worstPixelError": 1.6767607258365729,
+    "skin": {
+      "triangles": 15584,
+      "penetration": 0.02,
+      "movedGap": -0.01922876888379019
+    },
+    "positionMetres": 1.056836953887609e-7,
+    "angleRadians": 6.476384128035152e-8
+  },
+  "stereo": {
+    "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+    "rate": 48000,
+    "left": [
+      0.3500248193740845,
+      0
+    ],
+    "center": [
+      0.24750491976737976,
+      0.24750491976737976
+    ],
+    "right": [
+      2.1432838623845085e-17,
+      0.3500248193740845
+    ],
+    "turned": [
+      0.3500248193740845,
+      0
+    ],
+    "attenuation": 0.5,
+    "master": 0.5
+  }
+}

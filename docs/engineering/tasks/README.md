@@ -1,6 +1,6 @@
 # Task ledger
 
-[0.19.0 implementation ledger](MAV-151.md)
+[1.0.0 implementation ledger](MAV-151.md)
 
 The [product roadmap](../../ROADMAP.md) is the current cross-product sequence and supersedes historical ordering or stale status notes in older task records. Task evidence and detailed acceptance criteria remain in those records.
 

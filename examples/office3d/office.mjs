@@ -139,14 +139,14 @@ function frame() {
     return true;
   });
   return { camera:lens,
-    background: 0x47395d, ambient: 1.28, sun: { position: [3.3, 8, 4], intensity: 2, shadows: quality.shadows },
+    background: 0x47395d, ambient: 1.28, sun: { position: [3.3, 8, 4], intensity: 2, shadows: quality.shadows, shadowSize:preview?.settings.shadowSize },
     nodes: [...visibleRoom, ...(wearable?.nodes()??[]), { id: 'player-marker', shape: 'sphere', position: [world.player.x, world.player.y + 2.05, world.player.z], scale: [.18, .18, .18], color: 0xffd26a, castShadow: false }],
     actors: [actor(world.player, 'rowan', 'player'), ...world.people.map(person => actor(person, person.asset, person.id)),
       actor(GUIDE,'celia','guide')] };
 }
 function resize() {
   const rect = worldCanvas.getBoundingClientRect();
-  viewport.resize(rect.width, rect.height, Math.min(devicePixelRatio || 1, 2)*(preview?.settings.scale ?? quality.renderScale));
+  viewport.resize(rect.width, rect.height, Math.min(devicePixelRatio || 1, 2)*quality.renderScale);
 }
 
 const instruction = 'Press A when the gold square crosses the white line.';
@@ -362,7 +362,7 @@ class OfficeGame extends Game {
       return viewport.render2D(pass([...items,...overlays.flatMap(layer=>layer.items)]),0x20354b);
     }
     const now=performance.now();
-    if(preview && lastDraw && now>lastDraw && preview.observe(now-lastDraw,{hidden:document.hidden,loading:this.IsPaused}))resize();
+    if(preview && lastDraw && now>lastDraw && preview.observe(now-lastDraw,{hidden:document.hidden,synchronized:true,loading:this.IsPaused}))resize();
     lastDraw=now;
     const scene={...frame(),screens:[monitor()],overlays};
     if(quality.shading==='realistic')return viewport.render(scene);
@@ -380,10 +380,10 @@ const host=hud.parentElement;
 let resume=false;
 const shell=mountGameShell(host,{
   title:'Maverick Office',storageKey:flat?'office-flat':'office',aspectRatio:3/2,
-  profile:flat?undefined:'manual',shading:flat?undefined:'anime',brightness:100,shadows:true,
+  independentResolution:true,profile:flat?undefined:'manual',shading:flat?undefined:'anime',brightness:100,shadows:true,
   onSettings(settings){
     if(quality.profile!==settings.profile){
-      preview=controller(settings);
+      preview=PreviewQuality3D.fromProfile(settings.profile);
       lastDraw=0;
     }
     quality=settings;
@@ -405,13 +405,10 @@ const shell=mountGameShell(host,{
     }
   }
 });
-function controller({profile}){
-  return profile && profile!=='manual'?new PreviewQuality3D({mode:profile}):undefined;
-}
-let quality=shell.settings, preview=controller(quality), lastDraw=0;
+let quality=shell.settings, preview=PreviewQuality3D.fromProfile(quality.profile), lastDraw=0;
 listen(document,'visibilitychange',()=>{lastDraw=0;});
 shell.surface.append(hud,host.querySelector('[data-maverick-loading]'));
-const loading = new LoadingSession({target:shell.surface});
+const loading = new LoadingSession({target:shell.surface,...preview?.loading});
 const testing = new URLSearchParams(location.search).has('test');
 const phases = [];
 function cleanup() {

@@ -26,4 +26,16 @@
 <div class="row"><span id="combo">0 held together</span><button id="reset">Clear checks</button><button id="save">Save report</button></div>
 </section>
 </main>
+<details id="engine-guide" style="box-sizing:border-box;width:min(94%,54rem);max-width:100%;text-align:left;margin:1rem auto;padding:.8rem 1rem;background:#122133;color:#edf4fa;border-radius:.75rem;font:15px/1.5 system-ui;overflow-wrap:anywhere">
+  <summary style="cursor:pointer;color:#a2f6e6;font-weight:700">How Maverick powers this game</summary>
+  <p>Try these actions in Sky Runner. Select a feature for the wiki or open its source file.</p>
+  <ul style="padding-left:1.2em">
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/08-input-controls.html">Two-stick control</a> — Move with the left stick and aim with the right. gamepadStick reads both axes. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/controller/main.mjs">View main.mjs</a></li>
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/09-collisions-and-physics.html">One-way platforms</a> — Jump up through a ledge and land on it. KinematicBody.step and CollisionSystem use a one-way BoxCollider2D. Hold jump to distinguish a single press from a second jump. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/controller/game.mjs">View game.mjs</a></li>
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/17-gameplay-primitives.html">Pickup range</a> — Hold X or Square near a coin. The game increases the pickup distance checked by withinRadius2D. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/controller/game.mjs">View game.mjs</a></li>
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/08-input-controls.html">Controller report</a> — Hold and release buttons to fill the GamepadCheck report. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/controller/main.mjs">View main.mjs</a></li>
+  </ul>
+  <a style="color:#8befe1" href="https://maverick.morvillestudios.com/examples.html">All playable examples</a>
+</details>
+
 </html>

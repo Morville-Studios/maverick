@@ -99,7 +99,8 @@ class Missing extends Error{
   constructor(readonly id:string,readonly reason:unknown){super('Mesh refinement unavailable '+id)}
 }
 
-async function acquire(request:Request,load:MeshClusterOptions3D['load'],signal:AbortSignal){
+/** @internal */
+export async function acquireCluster(request:Request,load:MeshClusterOptions3D['load'],signal:AbortSignal){
   const {cluster,level}=request
   let lease:WorldLease3D<ClusterGeometry3D>
   try{lease=await load(cluster,level,signal)}
@@ -143,7 +144,7 @@ export class MeshClusters3D extends WorldEffect3D {
     const chunks=clusters.flatMap(cluster=>cluster.levels.map(level=>({
       cluster,level,id:level.id,bytes:level.bytes,min:cluster.center,max:cluster.center
     })))
-    this.#stream=new WorldStream3D({chunks,budgetBytes,concurrency,load:(item,signal)=>acquire(item,load,signal)})
+    this.#stream=new WorldStream3D({chunks,budgetBytes,concurrency,load:(item,signal)=>acquireCluster(item,load,signal)})
   }
   get stats(){return {...this.#stream.stats,peakReservedBytes:this.#stream.peakReservedBytes}}
   current(){return this.#selection.map(s=>({...s}))}

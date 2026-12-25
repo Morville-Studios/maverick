@@ -24,6 +24,12 @@ export function registerClips(info:AssetInfo,clips:AnimationClip[],bones:readonl
   sources.set(info,clips)
   roots.set(info,new Set(bones.filter(b=>!(b.parent && 'isBone' in b.parent)).map(b=>b.name)))
 }
+/** @internal Inspect only the bound source, without resampling the clip. */
+export function clipChannels(info:AssetInfo,name:string){
+  const clip=sources.get(info)?.find(c=>c.name===name)
+  if(!clip)throw new AssetError(info.id,'Missing loaded clip '+name)
+  return clip.tracks.map(t=>t.name)
+}
 export function forgetClips(info:AssetInfo){sources.delete(info);roots.delete(info)}
 
 export function clipTime(motion:Motion,duration:number){

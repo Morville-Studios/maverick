@@ -1,15 +1,17 @@
 # Maverick npm release guide
 
-The [0.18.0 milestone](../SPEC-018.md) is under verification. A master push still triggers automated publication after CI. Keep unreleased work off master until ready. Ship reusable runtime features in one MIT-licensed package. The root declares Three.js 0.180.0. Keep applicable license notices when bundling. The private compiler workspace under packages/render3d supplies the implementation. Only the engine is published. The archive excludes demos, character models, authoring tools and test data.
+The [1.0.0 milestone](../SPEC-019.md) targets the first stable release. A master push still triggers automated publication after CI. Keep unreleased work off master until ready. Ship reusable runtime features in one MIT-licensed package. The root declares Three.js 0.180.0. Keep applicable license notices when bundling. The private compiler workspace under packages/render3d supplies the implementation. Only the engine is published. The archive excludes demos, character models, authoring tools and test data.
+
+The source version for this release is 1.0.0. CI checks that both standalone examples, install commands and tutorial pages use that baseline before assigning a patch. The prepare job records the tested version, filename, size and integrity in the run summary. The publish job verifies the archive against the same commit. A following master commit on this baseline becomes 1.0.1. Change the baseline explicitly for a new minor or major release.
 
 | Entry under @morvillestudios/maverick | Modules | Purpose |
 | --- | --- | --- |
-| Root and /dist | ESM and CommonJS | Games, unified rendering, sprites, isometric worlds, UI and sound |
+| Root and /dist | ESM and CommonJS | Games, unified rendering, sprites, TileMap.fromTiled, isometric worlds, UI and sound |
 | /screen | ESM and CommonJS | Screen-only Three.js surface and isometric coordinates |
 | /runtime-physics | ESM and CommonJS | Character, contact and secondary physics without Three.js |
 | /physics | ESM and CommonJS | Asset validation and schemas |
 | /render3d | ESM and CommonJS | Standalone viewports, characters, GLB loading and scene drawing |
-| /production | ESM and CommonJS | Room simulation, assets, terrain, character physics, particles and crowds |
+| /production | ESM and CommonJS | Room simulation, assets, terrain, character physics, particles, crowds, GameVideo, StaticLightmap3D, VisibilityCells3D and OcclusionQueries3D |
 | /cinematic | ESM and CommonJS | Camera controls and capture |
 | /xr | ESM and CommonJS | Headsets and hand input |
 | /pose | ESM and CommonJS | Bind and sample existing skeletal clips |
@@ -50,27 +52,44 @@ For mixed scenes let Game mount the shared viewport. Load assets through game.Vi
 Before publication install the workflow archive for local testing in a clean consumer. Keep the temporary file pin out of the final lockfile.
 
 ```sh
-npm install --no-save ./morvillestudios-maverick-0.18.0.tgz
+npm install --no-save ./morvillestudios-maverick-1.0.0.tgz
 ```
 
 After publication install the exact registry version from the approved release manifest. For a bundled build use the following command for the baseline.
 
 ```sh
-npm install --save-dev --save-exact @morvillestudios/maverick@0.18.1
+npm install --save-dev --save-exact @morvillestudios/maverick@1.0.0
 ```
 
 Commit the consumer manifest and regenerated lockfile together after verifying the integration. For a coordinated baseline change, update the manifests, locks, and CLI pin together. Regenerate the headless validator with `node tools/qa/sync-headless.mjs --write`.
 
 ## Automatic publication
 
-Each [master push](../../.github/workflows/publish-npm.yml) queues the entire CI and release sequence. Pull requests run CI only. GitHub's maximum concurrency queue holds up to 100 pending runs. The npm-production environment restricts deployments to master with no reviewer. Keep the engine npm trusted publisher bound to Morville-Studios/maverick, publish-npm.yml and npm-production. Only the publish job receives OIDC permission.
+Each [master push](../../.github/workflows/publish-npm.yml) queues the entire CI and release sequence. Pull requests run CI only. GitHub's maximum concurrency queue holds up to 100 pending runs. Configure npm-production to restrict deployments to master with no reviewers. Local checks cannot verify hosted settings. Keep the engine npm trusted publisher bound to Morville-Studios/maverick, publish-npm.yml and npm-production. Only the publish job receives OIDC permission.
 
-[Run 11](https://github.com/Morville-Studios/maverick/actions/runs/50743017228) published the previous 0.10.0 engine and separate renderer. The independent IDE consumes a published engine and is outside the engine release workflow. The commit that changes the root version to 0.18.0 publishes 0.18.0 when pushed as the master tip. Each subsequent first-parent commit adds one patch until the next version change. Both jobs use full Git history so reruns select the same version. Pushing multiple commits together publishes only the tip and may leave gaps. The runner stamps the manifest, lock and scaffold in its checkout without committing.
+[Run 11](https://github.com/Morville-Studios/maverick/actions/runs/50743017228) published the historical 0.10.0 engine and separate renderer. The independent IDE consumes a published engine and is outside the engine release workflow. The commit that changes the root version to 1.0.0 publishes 1.0.0 when pushed as the master tip. Each subsequent first-parent commit adds one patch until the next version change. Both jobs use full Git history so reruns select the same version. Pushing multiple commits together publishes only the tip and may leave gaps. The runner stamps the manifest, lock and scaffold in its checkout without committing.
 
 After CI passes, the prepare job checks the stamped package and builds demos using the archive. It uploads the archive and release.json for 14 days. The publication job verifies manifest and archive hashes, publishes to latest, waits for matching registry metadata and installs the exact version with a fresh cache. Both local archive checks and registry checks use [the same required API list](../../tools/qa/check-npm-consumer.mjs) for all 14 public imports. Retain workflow and registry evidence before declaring success.
 
+## Rebuild and review the playable gallery
+
+After generating the candidate, run these from the repository root. The gallery shares one compressed Celia model. The lesson build shares runtime chunks among Beacon Reach, Dawn Relay and Maverick Market. Keep the earlier examples independent of those chunks.
+
+```sh
+npm --prefix examples/spatial run install:candidates
+node examples/controller/build.mjs
+node examples/spatial/audit.mjs --build-audit
+node examples/spatial/browser.mjs --exports
+node examples/spatial/gallery.mjs --sync-portal
+node examples/spatial/browser.mjs --portal --lessons
+node --test tools/qa/demo-guides.test.mjs
+node examples/spatial/browser.mjs --portal --stereo
+```
+
+Use a browser with working graphics. Add --previews to the lessons run to refresh the four gameplay thumbnails. Review changes to generated files and keep only assets referenced by the new exports. Each demo needs player instructions, a link to a relevant wiki topic and the source location for each technique. The [lesson inventory](../TRAINING.md) provides a starting point for teaching and filming.
+
 ## Recovery and host acceptance
 
-A fresh push fails on a version collision. For an interrupted publication, compare the registry integrity from `npm view @morvillestudios/maverick@0.18.1 dist.integrity` with the manifest, substituting the run's actual version. Rerun the failed publish job with the original artifacts. A matching version can be verified again. Conflicting bytes block publication. Never overwrite or unpublish an existing release to retry.
+A fresh push fails on a version collision. For an interrupted publication, compare the registry integrity from `npm view @morvillestudios/maverick@1.0.0 dist.integrity` with the manifest, substituting the run's actual version. Rerun the failed publish job with the original artifacts. A matching version can be verified again. Conflicting bytes block publication. Never overwrite or unpublish an existing release to retry.
 
 Keep both original projects on their published stable dependency until approval and publication. Verify the candidate with Maverick’s clean package consumers. Avatarium and Cinemo own [adoption and product checks](../MAVERICK-016.md) after release.

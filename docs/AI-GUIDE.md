@@ -2,6 +2,27 @@
 
 ## First step for every task
 
+Maverick uses ordinary TypeScript or JavaScript. No new language, editor project or code generator is required.
+
+**Start here when the user says “make a game.”**
+
+1. In an existing app, inspect its package version, entry file and controls. Keep its build system. In an empty folder, start from [Hit the Zone](https://github.com/Morville-Studios/maverick#start-a-new-game). The installed package also includes this two-file starter in `README.md`. Copy only the example markup and game logic. Keep imports pointed at the npm package.
+2. Express the first playable objective in one sentence. For example, “Jump between platforms, take a coin and restart after falling.” Put game facts such as score and checkpoint in your game object. Choose the [engine feature](#choose-a-feature-for-your-game) that supplies each mechanic.
+3. Use one `Game` instance. Initialize in `onReady`, update rules in `onUpdate(seconds)`, draw in `onDraw` and release listeners and resources in `onDisengaged`. Keep movement and scoring out of drawing. Use the existing loop, input actions, collision queries and viewport. Embedded previews can use a standalone view instead.
+4. Run the smallest playable scene. Show one success, one failure and a clean restart. Run type checking and the production build. Confirm the browser displays the game and responds to input. Report untested devices separately.
+
+**Prompt to reuse**
+
+> Build a small browser game with the installed @morvillestudios/maverick package. First read its docs/AI-GUIDE.md and find the relevant exported types. Start with a working game loop, one controllable character, one objective and restart. Reuse the engine's drawing, input, physics and asset loading. Keep the rules in TypeScript. Test the game in a browser and tell me what to press and what I should see.
+
+**Find a working pattern** in the [playable gallery](https://maverick.morvillestudios.com/examples.html). Open “How Maverick powers this game” below a demo to match the visible effect to its implementation. Try Sky Runner for jumping, Maverick Market for tile movement and saves, Lantern Isles for hex maps, Office for conversations, Dawn Relay for a 3D quest and Beacon Reach for switching graphics devices. Use these examples as references. The installed package is the runtime dependency.
+
+Start with [the game decision guide](#choose-a-feature-for-your-game) and [the ownership table](#where-to-look-first).
+
+Use TileMap.fromTiled and setAnimationTime for inline animations and projected grids, ScreenItem.masks for nested HUD clipping, and the /production exports GameVideo, VisibilityCells3D, OcclusionQueries3D and StaticLightmap3D before adding game-specific implementations. See the [1.0 usage examples](https://github.com/Morville-Studios/maverick/blob/master/docs/COMPETITOR-REVIEW-019.md).
+
+For [1.0.0](https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-019.md), declare required effects before backend selection. Keep XR and cinematic passes on WebGL2. Use the package's graphics, compute, streaming, pose, camera and audio APIs before adding equivalent host code. Keep model creation and baking in Avatarium and direction and production in Cinemo.
+
 For [0.18.0](https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-018.md), check the [physics and content APIs](https://github.com/Morville-Studios/maverick/blob/master/docs/engineering/PHYSICS-018.md), [world, UI and gameplay examples](https://github.com/Morville-Studios/maverick/blob/master/docs/engineering/WORLD-018.md) and [rendering examples](https://github.com/Morville-Studios/maverick/blob/master/docs/benchmarks/renderer-018.md) before adding game code. Preserve user volume, server authority and existing camera ownership. Keep performance assumptions tied to the tested scene and hardware.
 
 For [0.17.0](https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-017.md), use PhysicsWorld3D and castShape3D from /runtime-physics, GameCamera3D, GroundController3D, NavigationMesh3D, BehaviorTree3D, WorldStream3D and SurfaceMarks3D from /production. Check the root ControlProfile types, FixedReplay, ComponentRegistry and RuntimeDiagnostics before implementing game-side systems.
@@ -19,6 +40,57 @@ Check what Maverick already provides **before proposing a design, writing code o
 3. Reuse and configure the existing API. Do not add parallel renderers, model loaders, animation clocks, physics calculations, input polling loops, caches or equivalent libraries for capabilities Maverick provides. Import from `@morvillestudios/maverick` and its documented subpaths. A copied demo or engine file is never a runtime dependency.
 4. If the API seems insufficient, check configuration, version and supported extensions. Reproduce the missing behavior with the public API. When authorized, implement reusable support in Maverick, export it, test the packed package and use it in the host. Otherwise record the gap and continue independent work. Do not hide it behind a second implementation.
 5. Review the diff for duplicated behavior. Exercise the actual engine path in a test. Check that the result still works using the installed package alone.
+
+## Choose a feature for your game
+
+Start with what a player should see or do. Choose the smallest engine feature that delivers it. Decide which rule belongs to the game, where to update it and what observation would prove the choice works. The [import table](https://github.com/Morville-Studios/maverick/blob/master/docs/USAGE.md#choose-an-import) gives exact package paths. In the tables below, a slash extends `@morvillestudios/maverick`.
+
+### Choose the world and the view
+
+| Player experience | What to use and where | How to tell it fits |
+| --- | --- | --- |
+| A side-scroller with platforms | Start with `Game` and sprites. Use `/screen` when an existing host only needs a drawing surface. Keep platforms in world coordinates and the score in screen coordinates. | Pan the camera. The platforms move across the screen while the score stays put. |
+| A farm viewed from an angle | Use `worldToIso` to draw a grid as diamonds and `isoToWorld` for picking. Keep paths and occupancy in the original grid. | Select the same plot before and after panning. Use a 3D world if two floors share a footprint and the camera must move under a bridge. |
+| A hex strategy map or animated water | Import the map with `TileMap.fromTiled`. Drive `setAnimationTime` from the game clock. Projected tile layouts need their own cell lookup. | Pick both sides of a sloping tile edge. Pause and rewind the animation without changing which cells block movement. |
+| A 3D room with a flat inventory | Put models and screen items in one `/render3d` view. Declare `screenEffects` for WebGL2 and use `ScreenItem.masks` for content clipped inside a scrolling panel. | Orbit the room. The panel stays anchored and its contents stay inside the frame. Test input bounds separately. |
+| A new scene on mixed hardware | Use `createGraphicsSession3D` from `/production` with Auto and declare required effects before creating the view. Choose WebGL2 for XR, camera banks and incompatible effects. | Inspect requested and actual backend and the reason. On a failed forced WebGPU choice, offer WebGL2. Recover the view, rebind canvas input and verify the score survives. |
+
+### Decide who moves an object
+
+| Situation | Choose this behavior | Test the boundary |
+| --- | --- | --- |
+| A platform runner needs a precise jump | Use `KinematicBody.step` for controlled movement and `CollisionSystem` for contacts. The game decides jump height, extra jumps and scoring. | Walk off a ledge, jump into a ceiling and land on a platform. A single pickup should award one coin. |
+| A character walks while a ball bounces | Use a character controller for player intent and `PhysicsWorld3D` from `/runtime-physics` for bodies driven by forces and contacts. Use `castShape3D` to check the space a moving shape would sweep through. | Throw the ball against a wall. Check that the wall blocks its path and that releasing the controls stops intentional walking. |
+| A guard must reach another floor | Use grid paths for contiguous tiles. For walkable 3D surfaces, use `NavigationMesh3D` and explicit links between levels. Let the controller follow the route. | Block the stairs. A route must use another connection or report no path. Two stacked positions alone do not create a connection. |
+| Talk to the coworker in front of you | Use `headingTo3D` and `canSeeCharacter3D` in the interaction check. The game sets range, facing tolerance, target priority and the dialogue. | Try a nearby coworker behind the player, one behind a wall and one directly ahead. Only the visible intended target should respond. |
+| An imported actor needs motion | Validate asset metadata through `/physics` before play. Load the model once, use independent actor state for each instance and play authored clips through `CharacterAnimator3D`. Use `/pose` when sampling or blending is necessary. | Play different clips on two instances. Seeking one must leave the other alone. A baked joint must have only one writer. |
+
+### Choose where to spend frame time
+
+First reproduce a slow spot with the same camera, models and resolution. Time loading, game updates and drawing separately. Change one setting, then compare both the frame and the time.
+
+| Symptom | First choice | Tradeoff or failure to check |
+| --- | --- | --- |
+| Slow first entry | Use `LoadingSession` for progress and failures. Prepare shared GLB data once. Offer a compatible alternative when a compressed model cannot load. | More simultaneous work may exhaust memory. Test a cold start, a repeat visit and retry after a missing file. |
+| Smooth simulation but slow drawing | Start with Balanced and High. Performance reduces optional effects and shadow cost. Quality favors detail. Low, Medium and High select 65%, 80% and 100% resolution independently. | Lowering resolution softens fine lines and text. Keep the profile fixed when comparing resolution. The loading limits of one (Performance), two (Balanced) or three (Quality) simultaneous tasks affect subsequent model loads. |
+| Large areas are out of sight | Use `SceneStream3D` to load nearby detail, `VisibilityCells3D` for known room relationships and WebGL2 `OcclusionQueries3D` when geometry can hide costly objects. | Streaming controls residency. Visibility controls drawing. Keep a coarse fallback, cancel pending work on camera cuts and verify a newly opened doorway immediately reveals its contents. |
+| Lighting is expensive | For fixed surfaces and fixed lights, bake illumination with `StaticLightmap3D`. Keep moving lights and actors dynamic. Choose realistic, cel or anime shading for the intended art. | Move the light to reveal stale baked shadows. Compare small props at near and far distances for lost outline detail. |
+| Hundreds of repeated actors or effects | Reuse prepared assets. Use crowd support for groups and `ParticleEmitter3D` for decorative rain or sparks. Use a simulated object for a projectile that must hit something. | Track draw submissions and visible detail. A player's hit result should remain identical with decorative effects disabled. |
+| Update work grows with entity count | Begin with serial updates. Measure before moving independent work to a worker. Use `createCompute3D` for data processed in parallel, with equivalent CPU callbacks for fallback. | Include data transfer time. Replay identical inputs through each path and compare state. Rendering can be fast while the game update is slow. |
+
+### Connect controls, sound and playback
+
+- Map keyboard, gamepad and touch to the same game action. Let menus consume input while open. Test a held stick when opening a dialog, then disconnect and reconnect the controller. See the [controller playground](https://maverick.morvillestudios.com/controller/).
+- Route music, effects and dialogue through separate mixer channels when players need independent levels. Start audio after user interaction. Mute effects while speech plays, then leave the scene and check that looping sounds stop.
+- Use a following camera when the player controls the view. Use `/cinematic` camera banks for several repeatable views of the same scene. For an already produced clip on a screen, use `GameVideo` instead. Replay a cut twice and compare the first frame after the cut. Cinemo owns timing, edits and film output.
+- Use `/xr` for immersive headset entry and controller input. Keep a desktop exit and recover from lost frames. A stereo preview exercises the two eye views. Physical comfort and text clarity require a real headset.
+- Save durable game facts such as unlocked rooms and inventory. Rebuild views and input bindings on restore. For shared play, let the authoritative simulation decide disputed actions. Test reconnecting after two players try to collect the same item. See [replication and recovery](https://github.com/Morville-Studios/maverick/blob/master/docs/REPLICATION-017.md).
+
+### Example decision for an AI coding agent
+
+> In Office, the player wants to speak to a coworker. Reuse the engine's heading and visibility queries. Keep the interaction distance and joke selection in the game. Run the check on the Talk action. Show the result for a visible coworker, a coworker behind the player and one behind a divider. Record the installed version, public imports and observed results.
+
+Use this pattern for new work. When two options seem suitable, name the observation that would change the choice. For teaching examples, use the [lesson plans and demonstrations](https://github.com/Morville-Studios/maverick/blob/master/docs/TRAINING.md).
 
 ## Runtime choices from 0.14.0
 

@@ -142,10 +142,46 @@
       <span class="hero-eyebrow">Maverick Game Engine</span>
       <h1>Play the demos</h1>
       <p>
-        Watch an anime sunset, launch fireworks over a lake or walk through a 3D town. Every demo uses one Three.js canvas for 2D and 3D drawing.
+        Open “How Maverick powers this game” on any demo for things to try, wiki lessons and source code. Every demo uses one Three.js canvas for 2D and 3D drawing.
       </p>
     </section>
 
+    <article class="showcase-card" id="islands">
+      <a class="showcase-thumb" href="./islands/"><img loading="lazy" src="./examples/islands-preview.webp" alt="Lantern Isles gameplay"></a>
+      <div class="showcase-body">
+        <h2>Lantern Isles <span class="demo-badge">Hex map puzzle</span></h2>
+        <p class="demo-desc">Plot a twelve-move voyage. Light three beacons and reach the harbor. Watch the waves change without changing your route.</p>
+        <p>Hex picking · Animated tiles · Undo</p>
+        <div class="demo-actions"><a class="btn btn-primary" href="./islands/">Play →</a><a class="btn btn-secondary" href="./islands/#engine-guide">How it works</a></div>
+      </div>
+    </article>
+    <article class="showcase-card" id="beacon">
+      <a class="showcase-thumb" href="./beacon/"><img loading="lazy" src="./examples/beacon-preview.webp" alt="Beacon Reach gameplay"></a>
+      <div class="showcase-body">
+        <h2>Beacon Reach <span class="demo-badge">WebGPU + WebGL2</span></h2>
+        <p class="demo-desc">Light nine signals on each of four islands. Switch graphics after a move, rebuild the view or save your victory frame.</p>
+        <p>Device recovery · 3D picking · Materials</p>
+        <div class="demo-actions"><a class="btn btn-primary" href="./beacon/">Play →</a><a class="btn btn-secondary" href="./beacon/#engine-guide">How it works</a></div>
+      </div>
+    </article>
+    <article class="showcase-card" id="mission">
+      <a class="showcase-thumb" href="./mission/"><img loading="lazy" src="./examples/mission-preview.webp" alt="Dawn Relay gameplay"></a>
+      <div class="showcase-body">
+        <h2>Dawn Relay <span class="demo-badge">3D exploration</span></h2>
+        <p class="demo-desc">Carry the sun core across two floating gardens. Help a courier reach the gate and restore the observatory.</p>
+        <p>Physics · Navigation · Asset streaming</p>
+        <div class="demo-actions"><a class="btn btn-primary" href="./mission/">Play →</a><a class="btn btn-secondary" href="./mission/#engine-guide">How it works</a></div>
+      </div>
+    </article>
+    <article class="showcase-card" id="market">
+      <a class="showcase-thumb" href="./market/"><img loading="lazy" src="./examples/market-preview.webp" alt="Maverick Market gameplay"></a>
+      <div class="showcase-body">
+        <h2>Maverick Market <span class="demo-badge">Isometric strategy</span></h2>
+        <p class="demo-desc">Walk to the farm store, collect supplies and deliver them in Market. Save before a delivery and try a different route.</p>
+        <p>Pathfinding · Inventory · Save slots</p>
+        <div class="demo-actions"><a class="btn btn-primary" href="./market/">Play →</a><a class="btn btn-secondary" href="./market/#engine-guide">How it works</a></div>
+      </div>
+    </article>
     <article class="showcase-card" id="cinema-study">
       <a class="showcase-thumb" href="./cinema/" aria-label="Try the cinematic camera study">
         <img src="./examples/cinema-preview.png" alt="Two people on a rooftop at sunset with an anime wide shot and two portraits" />
@@ -229,6 +265,12 @@
         </div>
       </div>
     </article>
+    <h2>How the demos work</h2>
+    <section id="graphics"><h3>Choosing a graphics backend</h3><p>Auto tries WebGPU for compatible scenes. Request WebGL2 for headset sessions and camera banks. In Beacon Reach, make a move and switch graphics. The board belongs to the game, so it survives a new view.</p><p><a href="./beacon/#engine-guide">Beacon Reach · Graphics selection</a> · <a href="https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-019.md#select-graphics-and-preserve-the-game">Implementation guide</a></p></section>
+    <section id="lighting"><h3>Lighting and style</h3><p>A light changes how a surface looks. A material determines how the surface responds. Hold the camera still in Office and compare the same sleeve in three styles. In Beacon Reach, glowing surfaces show which switches are active.</p><p><a href="./office/#engine-guide">Maverick Office · Material styles</a> · <a href="./cinema/#engine-guide">After School · Lighting and color</a> · <a href="./examples/basic/#engine-guide">Lantern Lake · Mixed layers</a> · <a href="./beacon/#engine-guide">Beacon Reach · Light panels</a> · <a href="https://github.com/Morville-Studios/maverick/blob/master/docs/engineering/LIGHTING-019.md">Implementation guide</a></p></section>
+    <section id="video"><h3>Playing video inside a scene</h3><p>GameVideo brings a recorded clip into the live view. In After School, choose a local video and compare its motion with the actors. Remove the reference and check the scene continues.</p><p><a href="./cinema/#engine-guide">After School · Reference playback</a> · <a href="https://github.com/Morville-Studios/maverick/blob/master/docs/COMPETITOR-REVIEW-019.md#using-the-installed-package">Implementation guide</a></p></section>
+    <section id="capture"><h3>Live cameras and frame capture</h3><p>A saved image records a single view. A camera bank can render multiple angles at the same game time. Compare Save frame in Beacon Reach with Test render in After School. Cinemo handles editing and final video production.</p><p><a href="./cinema/#engine-guide">After School · Capture</a> · <a href="./beacon/#engine-guide">Beacon Reach · Frame capture</a> · <a href="https://github.com/Morville-Studios/maverick/blob/master/docs/CINEMATIC-SEQUENCES.md">Implementation guide</a></p></section>
+    <section id="crowd"><h3>Many characters in one world</h3><p>Watch the lantern parade in Town Square. A crowd director coordinates a group. Individual walkers still follow the ground. Compare movement at the front and rear.</p><p><a href="./town/#engine-guide">Town Square · Lantern parade</a> · <a href="https://github.com/Morville-Studios/maverick/blob/master/docs/WORLD-EFFECTS.md">Implementation guide</a></p></section>
   </main>
 
   <footer class="site-footer">

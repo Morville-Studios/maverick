@@ -80,3 +80,5 @@ export * from './DirectionalUI';
 export * from './RuntimeExtensions';
 export * from './ContentCatalog';
 export * from './BrowserAssets';
+
+export * from './ComponentTable';

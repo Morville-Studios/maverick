@@ -1,5 +1,5 @@
 import {safeShader} from '../shader-graph.js'
-import {indirectShader} from './indirect.js'
+import {gatherShader,indirectShader} from './indirect.js'
 import {createPaintMask,brushShader} from './paint.js'
 import {studio} from './lighting.js'
 import {kelvin,studioLights} from './finishing.js'
@@ -183,7 +183,7 @@ export function projection(lens,view,width,height){
 }
 
 export function createOptics(renderer){
-  let buffer,quad
+  let buffer,quad,irradiance,gather
   const materials=[]
   const stage=new T.Scene(),screen=new T.OrthographicCamera(-1,1,1,-1,0,1)
   const hdr=!!renderer.extensions.has('EXT_color_buffer_float')
@@ -241,7 +241,7 @@ export function createOptics(renderer){
       .replace(' color=mix(color,vec3(.32', ' color+=bounce(coord);\n color=mix(color,vec3(.32'):fragmentShader
     if(post)shader=post.header+shader.replace(' gl_FragColor=vec4(max(color',' color='+post.rgb+';\n gl_FragColor=vec4(max(color')
     const material=materials[index]=new T.ShaderMaterial({
-      defines:protectedEdges?{DEPTH_AWARE_FOCUS:1}:{},
+      defines:{...(protectedEdges&&{DEPTH_AWARE_FOCUS:1}),...(indirect&&hdr&&{BOUNCE_VIEW_DEPTH:1})},
       vertexShader:'varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}',
       fragmentShader:shader,depthWrite:false,depthTest:false
     })
@@ -295,10 +295,28 @@ export function createOptics(renderer){
         exposure:s.exposure??0,temperature:((s.temperature??6500)-6500)/6000,tint:s.tint??0,
         contrast:s.contrast??1,saturation:s.saturation??1,bloom:s.bloom??0,contacts:s.contacts??0,
         vignette:s.vignette??0,grain:s.grain??0,fog:s.fog??0,rolloff:s.rolloff??0,seed:view.seed??0,outline:s.outline??0}
-      if(s.indirect)Object.assign(values,{
-        bounceInverse:lens.projectionMatrixInverse,bounceProjection:lens.projectionMatrix.elements[5]*.5,
-        bounceRadius:s.indirect.radius??2,bounceStrength:s.indirect.strength??1,
-        bounceSamples:s.indirect.samples??24,bounceBias:s.indirect.bias??.02})
+      if(s.indirect&&(s.indirect.strength??1)>0){
+        // Only diffuse irradiance is low frequency. Preserve full-resolution
+        // MSAA color and depth through every direct, material and lens pass.
+        irradiance??=new T.WebGLRenderTarget(1,1,{type:hdr?T.HalfFloatType:T.UnsignedByteType,depthBuffer:false})
+        irradiance.setSize(Math.ceil(width/6),Math.ceil(height/6))
+        gather??=new T.ShaderMaterial({
+          defines:hdr?{BOUNCE_VIEW_DEPTH:1}:{},vertexShader:material.vertexShader,
+          fragmentShader:gatherShader,depthWrite:false,depthTest:false
+        })
+        const gatherValues={image:values.image,depth:values.depth,clip:values.clip,pixel:values.pixel,
+          bounceInverse:lens.projectionMatrixInverse,bounceProjection:lens.projectionMatrix.elements[5]*.5,
+          bounceRadius:s.indirect.radius??2,bounceSamples:s.indirect.samples??24,bounceBias:s.indirect.bias??.02}
+        for(const [k,value] of Object.entries(gatherValues))(gather.uniforms[k]??={}).value=value
+        gather.uniformsNeedUpdate=true
+        quad.material=gather
+        renderer.setRenderTarget(irradiance)
+        draw(screen,stage)
+        renderer.setRenderTarget(old)
+        quad.material=material
+        Object.assign(values,{irradiance:irradiance.texture,bounceStrength:s.indirect.strength??1,
+          bounceBias:gatherValues.bounceBias})
+      }
       for(const [k,value] of Object.entries(values))(material.uniforms[k]??={}).value=value
       material.uniformsNeedUpdate=true
       try{draw(screen,stage)}finally{
@@ -312,6 +330,7 @@ export function createOptics(renderer){
   return {apply,hdr,dispose(){
     for(const l of lamps.values())l.shadow?.dispose()
     for(const material of materials)material?.dispose()
+    irradiance?.dispose();gather?.dispose()
     masks.dispose();lighting.dispose();lamps.clear();quad?.geometry.dispose();buffer?.dispose()
   }}
 }

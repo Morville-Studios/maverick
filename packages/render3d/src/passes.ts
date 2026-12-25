@@ -1,6 +1,7 @@
 import {drawActors} from './actor-batches.js'
 import {drawGraphs} from './shader-binding.js'
 import { ScreenEffectsPass } from './effects.js'
+import { ScreenMaskStack, maskDeclarations, maskCoverage } from './screen-masks.js'
 import { drawLabel } from './screen-text.js'
 import { imageWidth, imageHeight, validateScreen } from './scene.js'
 import {
@@ -14,7 +15,7 @@ import type { Frame3D, ScreenItem, ScreenPass } from './scene.js'
 // Return a fresh snapshot even when multiple panels reuse an evaluated scene.
 export function frameStats(renderer: WebGLRenderer, status: import('./index.js').Status, drawn: boolean) {
   const { render, memory } = renderer.info
-  return { status, draws: drawn ? render.calls : 0, triangles: drawn ? render.triangles : 0,
+  return { status, draws: drawn ? ('drawCalls' in render ? Number(render.drawCalls) : render.calls) : 0, triangles: drawn ? render.triangles : 0,
     textures: memory.textures, geometries: memory.geometries }
 }
 
@@ -26,10 +27,15 @@ type WorldRenderer = WebGLRenderer & {
 // Optional world effects share the viewport lifecycle without owning a frame loop.
 export const worlds = new WeakMap<object,{scene:Scene,leases:Set<{dispose():void}>,reflection:import('./reflections.js').SceneReflection}>()
 export const surfaces = new WeakMap<object, WorldRenderer>()
+// Optional depth probes use the same camera before any overlay clears depth.
+export const afterWorld = new WeakMap<WebGLRenderer,(camera:Camera)=>void>()
 function drawWorld(renderer:WorldRenderer, scene:Scene, camera:Camera,compact=false) {
   const draw=(lens=camera,content=scene)=>drawGraphs(content,()=>drawActors(content,lens,renderer,()=>renderer.render(content,lens),compact&&!renderer.present))
   if (renderer.present) renderer.present(scene,camera,draw)
-  else draw()
+  else {
+    draw()
+    afterWorld.get(renderer)?.(camera)
+  }
 }
 
 type ImageSource = NonNullable<ScreenItem['image']>
@@ -45,13 +51,18 @@ class Batch {
   private capacity = 0
   private count = 0
   private readonly tint = new Color()
+  private masks?:ScreenMaskStack
 
   constructor() {
     this.mesh.frustumCulled = false
     this.mesh.material.onBeforeCompile = shader => {
       shader.vertexShader = 'attribute vec4 coverage, clipA, clipB; flat out vec4 boundsA, boundsB; varying vec4 mask; varying vec2 point;\n' +
         shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nmask=coverage; boundsA=clipA; boundsB=clipB; point=position.xy;')
-      shader.fragmentShader = 'flat in vec4 boundsA, boundsB; varying vec2 point; varying vec4 mask;\n' +
+      // A retained material may revisit an earlier shader variant.
+      if(this.masks)Object.assign(shader.uniforms,this.masks.uniforms)
+      const masked=!!shader.defines?.SCREEN_MASKS
+      shader.fragmentShader = (masked?maskDeclarations:'')+
+        'flat in vec4 boundsA, boundsB; varying vec2 point; varying vec4 mask;\n' +
         shader.fragmentShader.replace('#include <map_fragment>', `
           #ifdef CANVAS_UPLOAD
             vec4 texel = texture2D(map, vMapUv);
@@ -75,19 +86,33 @@ class Batch {
             pos=pos||crossZ>0.; neg=neg||crossZ<0.;
           }
           if(pos&&neg) discard;
+          ${masked?maskCoverage:''}
           #include <opaque_fragment>
         `)
     }
   }
 
   blend: ScreenItem['blend']
-  begin(map: Texture | null, order: number, blend: ScreenItem['blend']) {
+  begin(map: Texture | null, order: number, blend: ScreenItem['blend'],
+    masks:ScreenItem['masks'],texture:(item:ScreenItem)=>Texture|null) {
     this.blend = blend
     this.count = 0
     this.mesh.renderOrder = order
     const material = this.mesh.material as MeshBasicMaterial & { defines?: Record<string, number> }
     if (!!material.map !== !!map) material.needsUpdate = true
     material.defines ??= {}
+    if(masks?.length){
+      this.masks??=new ScreenMaskStack()
+      this.masks.set(masks,texture)
+      if(!material.defines.SCREEN_MASKS){
+        material.defines.SCREEN_MASKS=1
+        material.needsUpdate=true
+      }
+    }else if(material.defines.SCREEN_MASKS){
+      delete material.defines.SCREEN_MASKS
+      this.masks!.uniforms.maskImages.value.fill(null)
+      material.needsUpdate=true
+    }
     const upload = map?.colorSpace === NoColorSpace
     if (upload !== !!material.defines.CANVAS_UPLOAD) {
       if (upload) material.defines.CANVAS_UPLOAD = 1
@@ -209,7 +234,7 @@ export class ScreenPasses {
     this.camera.position.z = 1
   }
 
-  private texture(item: ScreenItem): Texture | null {
+  private readonly texture=(item: ScreenItem): Texture | null => {
     if (!item.image && item.text === undefined) return null
     let key: string | object = item.image ?? JSON.stringify([item.text,item.font,item.width,item.height,item.smoothing,item.textStyle])
     // One atlas may be drawn with both sampling modes in the same frame.
@@ -293,22 +318,25 @@ export class ScreenPasses {
     }
   }
 
-  private draw(pass: ScreenPass, plate?:Texture) {
+  private draw(pass: ScreenPass, plate?:Texture, flipTarget = false) {
     const start = this.cursor
     let batch: Batch | undefined
+    let masks:ScreenItem['masks']
     for (const item of pass.items) {
       if (!item.width || !item.height || item.opacity === 0) continue
       const map = plate ?? this.texture(item)
-      if (!batch || batch.mesh.material.map !== map || batch.blend !== (item.blend ?? 'normal')) {
+      if (!batch || batch.mesh.material.map !== map || batch.blend !== (item.blend ?? 'normal') || masks!==item.masks) {
         batch = this.batches[this.cursor] ??= new Batch()
-        batch.begin(map,this.cursor++,item.blend ?? 'normal')
+        masks=item.masks
+        batch.begin(map,this.cursor++,item.blend ?? 'normal',masks,this.texture)
         this.scene.add(batch.mesh)
       }
       batch.append(item)
     }
     for (let i=start;i<this.cursor;i++) this.batches[i].finish()
     this.camera.right = pass.width
-    this.camera.bottom = pass.height
+    this.camera.top = flipTarget ? pass.height : 0
+    this.camera.bottom = flipTarget ? 0 : pass.height
     this.camera.updateProjectionMatrix()
     try { this.renderer.render(this.scene,this.camera) }
     finally { this.scene.clear() }
@@ -336,7 +364,10 @@ export class ScreenPasses {
     target.setSize(pass.width,pass.height)
     this.surfaces.set(mesh,pass.node)
     this.renderer.setRenderTarget(target)
-    this.draw(pass)
+    // WebGPU samples the first row of a render target at v=0. The top of
+    // the mesh is v=1 on both backends. Reverse only the offscreen draw so
+    // labels line up with pickScreen and leave the on-screen HUD upright.
+    this.draw(pass, undefined, 'isWebGPURenderer' in this.renderer)
     this.renderer.setRenderTarget(null)
     const material = mesh.material as MeshStandardMaterial
     if (!material.emissiveMap) material.needsUpdate = true

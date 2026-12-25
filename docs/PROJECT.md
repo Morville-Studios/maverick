@@ -1,6 +1,6 @@
 # Maverick Game Engine project primer
 
-[0.19.0 implementation ledger](engineering/tasks/MAV-151.md)
+[1.0.0 implementation ledger](engineering/tasks/MAV-151.md)
 
 [Using Maverick](USAGE.md) · [AI integration guide](AI-GUIDE.md) · [All package imports](USAGE.md#choose-an-import)
 
@@ -10,12 +10,12 @@ Maverick owns generic runtime physics, animation playback, material rendering an
 
 Maverick is an AI-first engine for 2D, isometric 2.5D and 3D browser games. Use [structured project files and CLI commands](MAVERICK-016.md) or import public APIs in your own project. [Maverick IDE](https://github.com/Morville-Studios/maverick-ide) provides optional human-facing editing and debugging in a separate repository. Keep game code and engine releases independent of the IDE.
 
-The [product roadmap](ROADMAP.md) coordinates game creation and shared engine work for Avatarium and Cinemo. The [Three.js viewport](../packages/render3d/README.md) shares the [engine package](engineering/npm-release.md) in 0.11.0. The rendering source under packages/render3d is a private compiler workspace under [ADR-0041](adr/0041-unified-renderer.md). Existing 2D projects can use compatibility settings. All browser games require WebGL2.
+The [product roadmap](ROADMAP.md) coordinates game creation and shared engine work for Avatarium and Cinemo. The [Three.js viewport](../packages/render3d/README.md) shares the [engine package](engineering/npm-release.md) in 0.11.0. The rendering source under packages/render3d is a private compiler workspace under [ADR-0041](adr/0041-unified-renderer.md). Existing 2D projects can use compatibility settings. The default Game and synchronous viewports require WebGL2. Eligible scenes can use Auto or explicit WebGPU through createGraphicsSession3D. XR and camera banks use WebGL2. See [backend selection](MAVERICK-019.md#select-graphics-and-preserve-the-game).
 
 ## Observed repository state
 
-- Package: `@morvillestudios/maverick` in development for [0.18.0](SPEC-018.md) with [browser checks](ENGINE-PARITY.md) (renamed from `game-reactor`; React and Storybook removed per [ADR-0001](adr/0001-remove-react-and-storybook.md)).
-- Language and runtime: TypeScript, Three.js on WebGL2 for 2D, isometric and 3D scenes, zero runtime UI framework dependencies (React and Storybook removed per ADR-0001).
+- Package: `@morvillestudios/maverick` in development for [1.0.0](SPEC-019.md) with [browser checks](ENGINE-PARITY.md) (renamed from `game-reactor`; React and Storybook removed per [ADR-0001](adr/0001-remove-react-and-storybook.md)).
+- Language and runtime: TypeScript, Three.js for 2D, isometric and 3D scenes, zero runtime UI framework dependencies (React and Storybook removed per ADR-0001).
 - Build: Rollup creates CommonJS and ESM outputs and bundles declarations. See [all public entry points](engineering/npm-release.md).
 - Runtime: one `Game` owns the viewport, element manager, sprite manager, font manager, sound mixer, logger, mutable state, and DOM canvas mounting (`mount`/`unmount`).
 - Test state: `npm test` runs engine, example and headless scaffold tests.

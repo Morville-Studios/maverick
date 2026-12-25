@@ -1,14 +1,18 @@
-import {mountGameShell} from '@morvillestudios/maverick'
-import {createViewport,prepareGLB} from '@morvillestudios/maverick/render3d'
+import {LoadingSession,mountGameShell} from '@morvillestudios/maverick'
+import {models,loadModels} from '../models.js'
+import {createViewport} from '@morvillestudios/maverick/render3d'
 import {cameraTrack3D,timedTravel3D,temperatureFromWarmth,createCameraBank,frameSeconds,parseCube,scopes,captureRange,captureTake} from '@morvillestudios/maverick/cinematic'
-import {ParticleEmitter3D,FrameProfiler3D,facialTrack3D} from '@morvillestudios/maverick/production'
+import {PreviewQuality3D,ParticleEmitter3D,FrameProfiler3D,facialTrack3D} from '@morvillestudios/maverick/production'
 import {skyline,rooftop} from './sunset.js'
+import {referenceVideo} from './reference.js'
 const $=id=>document.getElementById(id)
 const canvas=document.querySelector('canvas')
-let pausedAt
+let pausedAt,budget,lastPreview,reference
 const shell=mountGameShell($('display'),{
-  title:'Camera study',aspectRatio:2,shading:'original',brightness:100,shadows:true,
+  title:'Camera study',profile:'manual',independentResolution:true,storageKey:'camera-study',aspectRatio:2,shading:'original',brightness:100,shadows:true,
   onSettings(settings){
+    budget=PreviewQuality3D.fromProfile(settings.profile)
+    lastPreview=undefined
 
     layout()
     $('cel').disabled=settings.shading!=='original'
@@ -22,15 +26,20 @@ const shell=mountGameShell($('display'),{
   onMenuChange(open){
     if(!playing)return
     if(open){
+      reference?.pause()
+      lastPreview=undefined
       pausedAt=performance.now()
       cancelAnimationFrame(request)
     }else if(pausedAt!==undefined){
+      reference?.play()
       start+=performance.now()-pausedAt
       pausedAt=undefined
       request=requestAnimationFrame(tick)
     }
   }
 })
+budget=PreviewQuality3D.fromProfile(shell.settings.profile)
+const loading=new LoadingSession(budget?.loading??{concurrency:1})
 shell.surface.append(canvas)
 function layout(){viewport.resize(1200,600,shell.settings.renderScale)}
 const viewport=createViewport(canvas,{studio:true,authoredCel:true})
@@ -95,7 +104,7 @@ function performanceAt(frame,seconds=frameSeconds(frame,rate)){
       reactions[$('listenerModel').value]({id:'listener',asset:$('listenerModel').value,position:[.76,0,0],rotation:[0,-1,0],motion:{clip:'idle',seconds:seconds+.43}},seconds*24)
     ]}
 }
-function present(index,choice=$('shot').value,reverse=false,cel=$('cel').checked){
+function present(index,choice=$('shot').value,reverse=false,cel=$('cel').checked,preview=true){
   if(sample?.index!==index) sample={index,frame:profiler.time('animation',()=>performanceAt(index))}
   const shot=choice==='auto'?(index<48?'wide':index<90?'close':'reaction'):choice
   const views=(shot==='split'?['wide','close','reaction']:[shot]).map((id,i)=>({
@@ -125,7 +134,12 @@ function present(index,choice=$('shot').value,reverse=false,cel=$('cel').checked
     panel.lut=gradeLut
   }
   if(reverse)views.reverse()
-  const result=profiler.measure(sample.index,()=>bank.render(sample.frame,views),index)
+  const shadowSize=budget?.settings.shadowSize
+  if(sample.frame.sun.shadowSize!==shadowSize){
+    sample.frame={...sample.frame,sun:{...sample.frame.sun,shadowSize}}
+  }
+  const frame=preview&&!capture&&reference?.loaded?reference.preview(sample.frame):sample.frame
+  const result=profiler.measure(sample.index,()=>bank.render(frame,views),index)
   const report=profiler.report(),last=report.samples.at(-1)
   const gpu=report.samples.findLast(s=>s.gpuMs!==null)
   $('timing').textContent=views.length+' view'+(views.length===1?'':'s')+' · '+last.draws+' draws · '+last.submitMs.toFixed(1)+' ms CPU · p95 '+report.p95Ms.toFixed(1)+' ms · '+(gpu?gpu.gpuMs.toFixed(1)+' ms GPU':'GPU n/a')
@@ -135,9 +149,16 @@ function present(index,choice=$('shot').value,reverse=false,cel=$('cel').checked
   return {shot,views,count,evaluations:bank.evaluations,pose:JSON.stringify([viewport.joints('speaker'),viewport.joints('listener')])}
 }
 function stop(){
+  reference?.pause()
+  lastPreview=undefined
+  pausedAt=undefined
   cancelAnimationFrame(request);playing=false;$('play').textContent='Play'
 }
 function tick(ms){
+  // The film advances at 24 fps. Measure display cadence even between film samples.
+  if(lastPreview!==undefined&&ms>lastPreview)
+    budget?.observe(ms-lastPreview,{hidden:document.hidden,synchronized:true})
+  lastPreview=ms
   const frame=Math.min(144,Math.max(0,Math.floor((ms-start)*24/1000)))
   if(frame!==sample.index)present(frame)
   if(frame===144)stop()
@@ -204,8 +225,10 @@ function setupTest(){
 }
 async function init(){
   layout()
-  for(const id of ['rowan','amara','celia']){
-    const {asset:info}=await prepareGLB(viewport,id,id==='celia'&&document.documentElement.dataset.celia || './'+id+'.glb',{clips:['idle','walk']})
+  await loadModels(loading,viewport)
+  if(closed)return
+  for(const id of models){
+    const {asset:info}=loading.get(id)
     if(id!=='rowan')reactions[id]=facialTrack3D(info,[{
       name:'answer',joints:{head:[.26,-.09,.06]},
       keys:[{frame:86,weight:0},{frame:96,weight:1},{frame:104,weight:-.25},{frame:114,weight:0}]
@@ -223,9 +246,10 @@ async function init(){
   }
   $('clear').onclick=()=>{gradeLut?.dispose();gradeLut=undefined;$('lut').value='';present(sample.index)}
   $('still').onclick=()=>{
-    stop();present(sample.index)
+    stop();present(sample.index,undefined,false,undefined,false)
     const a=document.createElement('a')
     a.download='maverick-'+sample.index+'.png';a.href=canvas.toDataURL();a.click()
+    if(reference.loaded)present(sample.index)
   }
   $('listenerModel').onchange=$('set').onchange=()=>{
     const index=sample.index
@@ -237,11 +261,15 @@ async function init(){
   $('restart').onclick=()=>{stop();present(0)}
   $('play').onclick=()=>{
     if(playing)return stop()
+    reference.play()
     playing=true;$('play').textContent='Pause'
     start=performance.now()-(sample.index===144?0:sample.index)*1000/24
     request=requestAnimationFrame(tick)
   }
   present(84)
+  reference=referenceVideo($('check').parentElement,()=>{
+    if(!capture&&!closed){stop();present(sample.index)}
+  })
   if(location.search==='?qa')window.probe=()=>{
     const digest=()=>{
       const gl=canvas.getContext('webgl2')
@@ -363,5 +391,5 @@ async function init(){
   $('check').disabled=false
   canvas.dataset.ready='yes'
 }
-window.addEventListener('pagehide',e=>{if(!e.persisted){closed=true;capture?.abort();stop();gradeLut?.dispose();bank.dispose();sky.dispose();blossoms.dispose();viewport.dispose();shell.dispose()}})
+window.addEventListener('pagehide',e=>{if(!e.persisted){closed=true;capture?.abort();stop();reference?.dispose();gradeLut?.dispose();bank.dispose();sky.dispose();blossoms.dispose();loading.dispose();viewport.dispose();shell.dispose()}})
 init().catch(e=>{$('status').textContent=e.message;console.error(e)})

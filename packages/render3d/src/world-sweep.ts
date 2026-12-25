@@ -51,14 +51,27 @@ function trace(a:Motion,b:Motion|undefined,floor:number,h:number,includeTouch:bo
     const d=sub(a.body.position,b.body.position)
     if(dot(d,d)>radius*radius)return
   }else if(!Number.isFinite(floor)||a.body.position[1]-reach(a.body)-Math.abs(a.v[1])*h>floor+skin)return
+  const na=a.body.solid?.count??1,nb=b?.body.solid?.count??1
+  let best:Impact|undefined
+  for(let i=0;i<na;i++)for(let j=0;j<nb;j++){
+    const hit=tracePart(a,b,floor,best?.seconds??h,includeTouch,i,j)
+    if(hit&&(!best||hit.seconds<best.seconds))best=hit
+  }
+  return best
+}
+
+function tracePart(a:Motion,b:Motion|undefined,floor:number,h:number,includeTouch:boolean,ia:number,ib:number):Impact|undefined{
+  const dv=b?sub(a.v,b.v):a.v
   let time=0
   for(let i=0;i<96;i++){
-    const x=pose(a,time),y=b&&pose(b,time)
+    const root=pose(a,time),other=b&&pose(b,time)
+    const x=a.body.solid?.part(root,ia)??root
+    const y=other&&(b?.body.solid?.part(other,ib)??other)
     const left=features(x)
     const right=y?features(y):{radius:0,axes:[],vertices:[[0,floor,0] as Vec3],edges:[]}
     const normal=y?projectedGap(left,right,sub(x.position,y.position))!.normal:up
-    const va=vertices(left,x,a.w,normal)
-    const vb=y&&b?vertices(right,y,b.w,normal):[{point:right.vertices[0],spin:0,accel:0}]
+    const va=vertices(left,root,a.w,normal)
+    const vb=other&&b?vertices(right,other,b.w,normal):[{point:right.vertices[0],spin:0,accel:0}]
     const linear=dot(normal,dv)
     let harmless=!includeTouch&&i===0,step=Infinity,hit=false,fastest=1e-7,edge:Vec3|undefined
     for(const p of va)for(const q of vb){
@@ -85,8 +98,8 @@ function trace(a:Motion,b:Motion|undefined,floor:number,h:number,includeTouch:bo
       const p=support(x,toward,x.position)
       const q=y?support(y,normal,p):p
       let point=mul(add(support(x,toward,q),q),.5)
-      const spinA=dot(a.w,cross(sub(point,x.position),normal))
-      const spinB=b&&y?dot(b.w,cross(sub(point,y.position),normal)):0
+      const spinA=dot(a.w,cross(sub(point,root.position),normal))
+      const spinB=b&&other?dot(b.w,cross(sub(point,other.position),normal)):0
       if(edge&&linear+spinA-spinB>=-1e-7)point=edge
       return {a,b,seconds:time,normal,point,obstacle:b?.body.id}
     }

@@ -1,0 +1,21 @@
+* { box-sizing: border-box }
+body { margin: 0; background: radial-gradient(ellipse at top, #143b4c, #061322 76%); color: #e9faf5; font: 16px/1.5 system-ui, sans-serif; min-height: 100vh }
+main { width: min(804px, 96vw); margin: auto; padding: 16px 0 }
+header, .meters { display: flex; align-items: center; gap: .6em }
+header { justify-content: space-between; color: #90bfc7; font-size: .9rem }
+a { color: #71ead6; text-underline-offset: 4px }
+h1 { margin: .45em 0 0; font: bold clamp(2.2rem, 6vw, 3.5rem)/1.1 Georgia, serif; color: #ffe2a1 }
+p { margin: .6em 0 1em }
+section { border: 1px solid #305565; background: #0c2536; border-radius: 14px; padding: 0 8px }
+.meters { padding: 10px 4px; font-size: clamp(.8rem, 3.6vw, 1rem); flex-wrap: wrap; font-variant-numeric: tabular-nums }
+strong { color: #ffd276 }
+#moves { margin-right: auto }
+button, kbd { border: 1px solid #477486; border-radius: 6px; background: #183f50; color: #eefaff; font: inherit; padding: .3em .65em }
+button { min-height: 38px; cursor: pointer }
+button:disabled { opacity: .5; cursor: default }
+button:enabled:hover, button:focus-visible { background: #23667a }
+#game { height: calc(min(786px, 96vw - 18px) * .597333 + 44px) }
+#game canvas { touch-action: manipulation; cursor: pointer }
+#message { margin: .65em 0; text-align: center; color: #ffde90 }
+#help, footer { color: #add0d7; font-size: .92rem; line-height: 1.9 }
+kbd { padding: .1em .35em; font: bold .85rem monospace }

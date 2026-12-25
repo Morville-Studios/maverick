@@ -96,6 +96,7 @@ try {
           const profile=d.querySelector('select[aria-label="Preview quality"]')
           profile.focus()
           for(const [mode,scale] of [['performance',.65],['balanced',.8],['quality',1],['auto',1]]){
+            change('Render scale',String(scale))
             change('Preview quality',mode)
             const rect=canvas.getBoundingClientRect()
             if(Math.abs(canvas.width-original.width*Math.min(2,devicePixelRatio)*scale)>1||
@@ -113,7 +114,7 @@ try {
         const reset=JSON.parse(localStorage.getItem(storage))
         d.close()
         return result&&saved.brightness===115&&reset.brightness===100&&saved.scale===.65&&reset.scale===1&&
-          (office?saved.profile==='manual'&&reset.profile==='manual'&&saved.shading==='realistic'&&!saved.shadows&&reset.shadows&&reset.shading==='anime':
+          (office?saved.profile==='auto'&&reset.profile==='manual'&&saved.shading==='realistic'&&!saved.shadows&&reset.shadows&&reset.shading==='anime':
           saved.filter==='auto'&&reset.filter==='pixelated')
       })()`)
       assert.equal(applied,true)
@@ -143,6 +144,11 @@ try {
     }
     console.log(name,requests.filter(s=>s.startsWith(origin)).length,'requests')
   }
+  if(process.argv.includes('--lessons')){
+    assert.ok(portal,'Use --portal --lessons')
+    const {checkLessons}=await import('./lesson-browser.mjs')
+    await checkLessons({visit,send,run,wait,errors})
+  }else {
   if(process.argv.includes('--exports')){
     for(const name of ['circus','kungfu'])await visit(name,"document.querySelector('#game-root canvas')?.getContext('webgl2')?.drawingBufferWidth>0 && !document.querySelector('[data-maverick-loading]')")
     await send('Page.navigate',{url:origin+'/circus/test/stage-smoke.html?stage=2'})
@@ -152,7 +158,7 @@ try {
   }
   if(portal){
     await send('Page.navigate',{url:origin+'/examples'})
-    await wait("document.querySelectorAll('article.showcase-card').length===7")
+    await wait("document.querySelectorAll('article.showcase-card').length===11")
     console.log('Managed launch and scene recovery',await run('('+loadingProbe.toString()+')()'))
     assert.deepEqual(errors,[])
   }
@@ -166,6 +172,17 @@ try {
   if(!process.argv.includes('--loading')&&(process.argv.includes('--cinema')||portal||process.argv.includes('--exports'))){
     await visit('cinema',"document.querySelector('canvas')?.dataset.ready==='yes'")
     if(!process.argv.includes('--exports')){
+    // A non-manual profile must still share one evaluated frame across panels and captures.
+    await run(`(()=>{
+      const shell=document.querySelector('[data-maverick-shell]')
+      shell.querySelector('[aria-label="Graphics settings"]').click()
+      const dialog=shell.querySelector('dialog')
+      const profile=dialog.querySelector('select[aria-label="Preview quality"]')
+      profile.value='auto'
+      profile.dispatchEvent(new Event('change'))
+      if(profile.value!=='auto')throw Error('Auto profile unavailable')
+      dialog.close()
+    })()`)
     const result=await run('probe()')
     console.log(result)
     console.log(await run('finishProbe()'))
@@ -189,8 +206,9 @@ try {
   assert(await run('isSecureContext'))
   if(trials){
     await wait("!document.getElementById('enter').disabled")
-    const counts=[0,1,3,9]
-    for(const count of counts){
+    const counts=[0,1,3,9,3,3]
+    for(const [i,count] of counts.entries()){
+      await run("document.getElementById('quality').value='direct';document.getElementById('trialEffects').value='"+(i===4?'off':'on')+"';document.getElementById('trialShadows').value='"+(i===5?'off':'on')+"'")
       await run("delete stereo.eyes;document.getElementById('trial').value='"+count+"';document.getElementById('enter').click()")
       await wait('!!stereo.eyes&&stereo.frames>=8')
       await run("document.getElementById('enter').click()")
@@ -201,15 +219,25 @@ try {
     assert.deepEqual(settings.map(c=>c.initialActors),counts)
     assert.deepEqual(settings.map(c=>c.submittedClips),counts)
     assert.equal(settings[0].sourceSkinnedTriangles,0)
-    assert.ok(settings.every((c,i)=>!i||c.sourceSkinnedTriangles>settings[i-1].sourceSkinnedTriangles))
+    assert.ok(settings.slice(0,4).every((c,i)=>!i||c.sourceSkinnedTriangles>settings[i-1].sourceSkinnedTriangles))
     assert.ok(settings.every(c=>c.metrics.cpuMs.count>=6&&c.eyes.length===2))
     assert.deepEqual(errors,[])
+    assert.deepEqual(settings.map(c=>c.trialEffects),[true,true,true,true,false,true])
+    assert.deepEqual(settings.map(c=>c.shadows),[true,true,true,true,true,false])
+    assert.equal(settings[4].effect,'off')
+    for(const session of result.sessions){
+      const segment=session.changes[0]
+      assert.equal(segment.motionSamples+segment.reusedSamples,session.drawn*segment.initialActors)
+      assert.equal(segment.headMotion,'live')
+      assert.equal(session.aggregate.intervalMs.count,session.drawn-1)
+      assert.equal(session.completed,true)
+    }
     console.log('Town comparison',settings.map(c=>[c.initialActors,c.sourceSkinnedTriangles]))
   }else{
   if(stereo){
     await wait("!document.getElementById('enter').disabled")
-    assert.equal(await run("document.getElementById('quality').value"),'1')
-    for(const value of ['1','.8','.65','1.25','direct']){
+    assert.equal(await run("document.getElementById('quality').value"),'auto')
+    for(const value of ['1','.8','.65','1.25','direct','auto']){
       await run("delete stereo.eyes; document.getElementById('quality').value='"+value+"'; document.getElementById('enter').click()")
       await wait('!!window.stereo?.eyes')
       const result=await run('stereo')
@@ -343,8 +371,12 @@ try {
         assert.equal(segment.metrics.cpuMs.count,segment.drawn-1)
       }
     }
-    assert.equal(report.sessions.length,9)
-    const [full,balanced,light,sharp,direct,interrupted,stalled,setup,denied]=report.sessions
+    assert.equal(report.sessions.length,10)
+    const [full,balanced,light,sharp,direct,automatic,interrupted,stalled,setup,denied]=report.sessions
+    assert.ok(automatic.drawn>0&&automatic.changes.length&&automatic.changes.every(c=>c.direct&&c.scale===1&&c.level))
+    assert.equal(full.aggregate.intervalMs.count,full.drawn-1)
+    assert.ok(automatic.changes.every(c=>c.targetMs===1000/90&&c.reason&&c.eyes.length===2))
+    assert.equal(automatic.completed,true)
     assert.deepEqual(full.changes.map(c=>c.preset),['1','1.25','direct'])
     assert.deepEqual([full,balanced,light,sharp,direct].map(s=>s.changes[0].scale),[1,.8,.65,1.25,1])
     for(const session of report.sessions.slice(0,5)){
@@ -371,7 +403,8 @@ try {
     assert.equal(denied.drawn,0)
     assert.deepEqual(denied.changes,[])
     assert(await run("!document.getElementById('quality').disabled && !document.getElementById('enter').disabled"))
-    console.log('Town timing download separated five settings, live changes, stalls and rejected entry')
+    console.log('Town timing download separated six settings, live changes, stalls and rejected entry')
+  }
   }
   }
   }

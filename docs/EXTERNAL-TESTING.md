@@ -1,5 +1,9 @@
 # Maverick external acceptance
 
+## 1.0.0 original PICO 4
+
+Follow the [standalone protocol](../examples/spatial/town/PICO-4.md). Record browser and firmware, both eyes, all comparison runs, entry cycles and interaction checks. Verify the receipt using the supplied command. Owner review of clarity and comfort remains required. Simulated stereo does not qualify. Separate outstanding evidence includes owner image review and matched P13 competitor runs.
+
 ## 0.18.0 scope exclusion
 
 The owner excluded section 12, G097–G103, including P35 and P37. No native, headset, device, Steam or operator qualification is required for the [browser-only plan](SPEC-018.md). Existing records below remain historical.

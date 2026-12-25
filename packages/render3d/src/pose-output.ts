@@ -46,14 +46,20 @@ export function samplePose(asset:string, mesh:number, object:Mesh, into?:PoseSam
 export function sampleGeometry(asset:string, mesh:number, object:Mesh, into?:GeometrySample3D):GeometrySample3D {
   if(!object)throw RangeError('Missing mesh '+mesh+' on '+asset)
   const count=object.geometry.getAttribute('position').count
+  const index=object.geometry.getIndex()
   const morphs=object.morphTargetDictionary??{}
   const weights=object.morphTargetInfluences??[]
   const result=into??{
+    ...(index?{indices:new Uint32Array(index.count)}:{}),
     asset, mesh, positions:new Float32Array(count*3), normals:new Float32Array(count*3),
     morphs:Object.freeze({...morphs}), weights:new Float32Array(weights.length)
   }
   if(result.asset!==asset||result.mesh!==mesh||Object.keys(morphs).some(key=>morphs[key]!==result.morphs[key]))
     throw Error('Stale geometry sample binding on '+asset)
+  if(result.indices){
+    if(!index||index.count!==result.indices.length)throw Error('Stale geometry topology on '+asset)
+    result.indices.set(index.array)
+  }
   check(result.positions,count*3)
   check(result.normals,count*3)
   check(result.weights,weights.length)
@@ -63,7 +69,7 @@ export function sampleGeometry(asset:string, mesh:number, object:Mesh, into?:Geo
     object.getVertexPosition(i,position).applyMatrix4(object.matrixWorld).toArray(result.positions,i*3)
   // Temporary CPU view of caller storage. Do not mutate the shared render mesh.
   const geometry=new BufferGeometry()
-  geometry.setIndex(object.geometry.getIndex())
+  geometry.setIndex(index)
   geometry.setAttribute('position',new BufferAttribute(result.positions,3))
   geometry.setAttribute('normal',new BufferAttribute(result.normals,3))
   geometry.computeVertexNormals()

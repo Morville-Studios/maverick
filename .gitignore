@@ -8,11 +8,9 @@
 /coverage
 /demo
 /.tmp-test
-/.artifacts
+.artifacts
+/debug.log
 
 # production
 /dist
 /storybook-static
-
-# ChatGPT Artifacts
-.artifacts

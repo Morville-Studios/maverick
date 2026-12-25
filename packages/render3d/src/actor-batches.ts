@@ -1,3 +1,5 @@
+import {drawSmallCast} from './small-morphs.js'
+import type {ActorBatchStats3D} from './diagnostics.js'
 import {Matrix4,MeshStandardMaterial,SkinnedMesh,type Group,type Camera,type Object3D,type Scene} from 'three'
 import type {Actor3D} from './scene.js'
 import {submitTransparent} from './actor-transparent.js'
@@ -5,6 +7,15 @@ import {CastBatch,compatible,type Part,type Entry} from './actor-cast-batch.js'
 
 const cache=new WeakMap<Scene,ActorBatches>()
 const identity=new Matrix4()
+
+const observations=new WeakMap<Scene,ActorBatchStats3D>()
+export function observeBatches(scene:Scene,stats?:ActorBatchStats3D){
+  if(stats)observations.set(scene,stats)
+  else observations.delete(scene)
+}
+function fallback(stats:ActorBatchStats3D,reason:keyof ActorBatchStats3D['fallbacks']){
+  stats.fallbacks[reason]=(stats.fallbacks[reason]??0)+1
+}
 
 /** Opt-in, plain repeated GLBs only. Keep original meshes for inspection and
  * passes that replace materials, including exact ID, depth and motion capture. */
@@ -18,8 +29,7 @@ export class ActorBatches {
     const byId=new Map(list.map(a=>[a.id,a]))
     for(const root of this.scene.children){
       const spec=byId.get(root.userData.actorId)
-      if(!spec||spec.attachedTo||spec.animatedBounds||spec.showSkeleton||spec.localPose||spec.shader||spec.morphs||
-        spec.morphOffsets||spec.motions||spec.blend||spec.jointOffsets||spec.clipLayers||spec.clipOrder)continue
+      if(!spec||spec.attachedTo||spec.animatedBounds||spec.showSkeleton||spec.localPose||spec.shader)continue
       let parts=this.#parts.get(root)
       if(!parts){
         const found:Part[]=[]
@@ -56,7 +66,8 @@ export class ActorBatches {
       if(!batch?.ready)return false
       const positions=new Set<string>()
       for(const {root,parts,spec} of entries){
-        if(!root.visible||!root.matrixAutoUpdate||spec.colors||!spec.motion||
+        if(!root.visible||!root.matrixAutoUpdate||spec.colors||!spec.motion||spec.clipOrder||spec.clipLayers||spec.blend||
+          spec.morphs||spec.morphOffsets||spec.jointOffsets||
           root.parent!==this.scene||parts.some(p=>!p.visible||!(p.material instanceof MeshStandardMaterial)))return false
         const position=root.position.toArray().join('/')
         if(positions.has(position))return false
@@ -87,6 +98,11 @@ export class ActorBatches {
       if(groups.length&&(!actorsOnly||!submitTransparent(groups,camera,objects))){
         for(const [id,entries] of this.#entries)this.#active.get(id)!.submitAlpha(entries,objects,undo)
       }
+      const stats=observations.get(this.scene)
+      if(stats)for(const entries of this.#entries.values()){
+        stats.submissions++
+        stats.instances+=entries.length
+      }
       draw()
       return true
     }finally{
@@ -99,9 +115,17 @@ export class ActorBatches {
     if(compact&&this.compactDraw(camera,draw,renderer))return
     // Capture materials and coincident roots require the original traversal including
     // Three's matrix propagation, sorting and state updates.
+    const stats=observations.get(this.scene)
+    if(stats&&!this.#entries.size)fallback(stats,'unsupported')
     if(!Array.from(this.#entries.values()).some(entries=>entries.length>=2&&entries.length<=1024&&
       entries.every(e=>e.parts.every(p=>p.material instanceof MeshStandardMaterial))&&
-      new Set(entries.map(e=>e.root.position.toArray().join('/'))).size===entries.length))return draw()
+      new Set(entries.map(e=>e.root.position.toArray().join('/'))).size===entries.length)){
+      if(stats)for(const entries of this.#entries.values()){
+        fallback(stats,entries.length<2||entries.length>1024?'count':
+          entries.some(e=>e.parts.some(p=>!(p.material instanceof MeshStandardMaterial)))?'materialOrRig':'coincident')
+      }
+      return draw()
+    }
     const hidden:(()=>void)[]=[],added:Group[]=[]
     const automatic=this.scene.matrixWorldAutoUpdate
     try{
@@ -109,18 +133,21 @@ export class ActorBatches {
       this.scene.updateMatrixWorld()
       this.scene.matrixWorldAutoUpdate=false
       for(const [id,entries] of this.#entries){
-        if(entries.length<2||entries.length>1024||!entries.every(e=>e.root.visible&&compatible(e.parts)))continue
+        if(entries.length<2||entries.length>1024){if(stats)fallback(stats,'count');continue}
+        if(!entries.every(e=>e.root.visible&&compatible(e.parts))){if(stats)fallback(stats,'materialOrRig');continue}
         // Coincident submissions must retain original per-actor depth tie order.
         const positions=new Set(entries.map(e=>e.root.position.toArray().join('/')))
-        if(positions.size!==entries.length)continue
+        if(positions.size!==entries.length){if(stats)fallback(stats,'coincident');continue}
         let batch=this.#active.get(id)
         if(!batch)this.#active.set(id,batch=new CastBatch(entries.length,entries))
         batch.ready=false
         batch.prepare(entries,camera)
         batch.hideSources(entries,hidden)
-        batch.ready=batch.compact&&entries.every(e=>!e.spec.colors&&e.spec.motion)
+        batch.ready=batch.compact&&!batch.packed&&entries.every(({spec:s})=>!s.colors&&s.motion&&!s.morphs&&!s.morphOffsets&&
+          !s.clipLayers&&!s.clipOrder&&!s.jointOffsets&&!s.blend)
         this.scene.add(batch.group)
         added.push(batch.group)
+        if(stats){stats.submissions++;stats.instances+=entries.length}
       }
       return draw()
     }finally{
@@ -138,7 +165,11 @@ export class ActorBatches {
 
 export function drawActors(scene:Scene,camera:Camera,renderer:import('three').WebGLRenderer,draw:()=>void,compact=false){
   const batches=!renderer.shadowMap.enabled&&cache.get(scene)
-  if(!batches)return draw()
+  if(!batches){
+    const stats=observations.get(scene)
+    if(stats)fallback(stats,cache.has(scene)?'shadows':'disabled')
+    return drawSmallCast(scene,draw)
+  }
   if(!compact||!renderer.info.autoReset)return batches.draw(camera,draw,compact,renderer)
   // Account for the shape pass and main draw together even without a profiler.
   renderer.info.reset()

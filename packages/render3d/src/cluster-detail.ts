@@ -59,7 +59,8 @@ export function validateClusters(clusters:readonly MeshCluster3D[]){
 /** Spend on the largest visible errors first. Reserve every visible patch's
  * coarse level before admitting finer tiers. No partially loaded surface. */
 export function selectClusters(clusters:readonly MeshCluster3D[],{views,maxErrorPixels}:ClusterDetail3D,
-  budget:number,missing:ReadonlySet<string>){
+  budget:number,missing:ReadonlySet<string>,
+  reserve?:(level:ClusterLevel3D,previous?:ClusterLevel3D)=>boolean){
   if(!views.length||!Number.isFinite(maxErrorPixels)||maxErrorPixels<0)
     throw RangeError('Invalid mesh cluster view or error')
   const cameras=views.map(v=>({project:projection(v),view:v}))
@@ -84,7 +85,7 @@ export function selectClusters(clusters:readonly MeshCluster3D[],{views,maxError
     const entry={cluster,index:0,scale}
     visible.push(entry)
     budget-=levels[0].bytes
-    if(budget<0)throw RangeError('Visible coarse geometry exceeds world budget')
+    if(reserve?!reserve(levels[0]):budget<0)throw RangeError('Visible coarse geometry exceeds world budget')
     for(let i=1;i<levels.length;i++){
       const priority=levels[i-1].error*scale
       if(priority<=maxErrorPixels||missing.has(levels[i].id))break
@@ -96,7 +97,7 @@ export function selectClusters(clusters:readonly MeshCluster3D[],{views,maxError
     const levels=entry.cluster.levels
     if(index!==entry.index+1)continue
     const cost=levels[index].bytes-levels[index-1].bytes
-    if(cost<=budget){
+    if(reserve?reserve(levels[index],levels[index-1]):cost<=budget){
       budget-=cost
       entry.index=index
     }

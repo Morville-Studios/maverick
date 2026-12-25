@@ -21,6 +21,8 @@ export interface GeometrySample3D {
   readonly asset: string
   readonly mesh: number
   readonly positions: Float32Array
+  /** Copied triangle topology for indexed meshes. Omitted for triangle lists. */
+  readonly indices?: Uint32Array
   readonly normals: Float32Array
   readonly morphs: Readonly<Record<string,number>>
   readonly weights: Float32Array

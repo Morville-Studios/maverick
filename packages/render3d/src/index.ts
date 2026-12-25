@@ -1,3 +1,4 @@
+import {uploadTextures} from './preparation-timing.js'
 import {bindGraph} from './shader-binding.js'
 import {applyMaterial3D,validateMaterial3D} from './material-program.js'
 import {startPreparationTrace, type PreparationMeasure3D} from './preparation-timing.js'
@@ -9,7 +10,7 @@ import { LivePreview } from './live.js'
 import { actorOpaqueSort } from './actor-materials.js'
 import { Cast } from './actors.js'
 import {
-  AmbientLight, BoxGeometry, Color, DirectionalLight, Group, Mesh, MeshStandardMaterial,
+  WebGPUCoordinateSystem, AmbientLight, BoxGeometry, Color, DirectionalLight, Group, Mesh, MeshStandardMaterial,
   OrthographicCamera, PCFSoftShadowMap, PerspectiveCamera, Scene, SphereGeometry
 } from 'three'
 import { validateFrame, type ScreenPass, type Frame3D, type Node3D, type Sample, type AssetInfo, type Vec3 } from './scene.js'
@@ -118,20 +119,31 @@ export function mountViewport(host: HTMLElement, options: ActorRenderOptions3D =
 }
 
 /** One host-owned canvas. No clock, resize observer, Game, or UI dependencies. */
-export function createViewport(canvas: HTMLCanvasElement, { studio = false, authoredCel = false, retain2D = false, shareActorMaterials = false, cacheActorPoses = false, batchActorSkins = false }: ActorRenderOptions3D & { retain2D?: boolean } = {}): SamplingViewport3D {
-  const surface=openSurface(canvas,retain2D,releaseScene)
+type ViewOptions=ActorRenderOptions3D & { retain2D?: boolean }
+export function createViewport(canvas: HTMLCanvasElement, options: ViewOptions = {}): SamplingViewport3D {
+  return createSceneViewport(canvas,options,openSurface)
+}
+
+/** @internal Shared scene ownership for both Three.js backends. */
+export function createSceneViewport(canvas:HTMLCanvasElement,{ studio = false, authoredCel = false, retain2D = false, shareActorMaterials = false, cacheActorPoses = false, batchActorSkins = false }:ViewOptions,open:typeof openSurface,
+  gpu?:{check:(frame:Frame3D)=>void,compile:(scene:Scene,camera:PerspectiveCamera|OrthographicCamera)=>Promise<void>}):SamplingViewport3D {
+  const surface=open(canvas,retain2D,releaseScene)
   const {renderer,status,ensureLive}=surface
   if (shareActorMaterials) renderer.setOpaqueSort(actorOpaqueSort)
-  renderer.shadowMap.type = PCFSoftShadowMap
+  if(!gpu)renderer.shadowMap.type = PCFSoftShadowMap
   const scene = new Scene()
   const passes = new ScreenPasses(renderer)
   const reflection = new SceneReflection()
-  const cast = new Cast(scene,studio,shareActorMaterials,cacheActorPoses,batchActorSkins)
+  const cast = new Cast(scene,studio,shareActorMaterials,cacheActorPoses,batchActorSkins,!gpu)
   const previews: LivePreview[] = []
   const background = new Color()
   scene.background = retain2D ? null : background
   if (retain2D) renderer.setClearColor(0,0)
   const sun = new DirectionalLight()
+  if(gpu){
+    sun.shadow.camera.coordinateSystem=WebGPUCoordinateSystem
+    sun.shadow.camera.updateProjectionMatrix()
+  }
   sun.shadow.mapSize.set(1024, 1024)
   sun.shadow.normalBias = 0.015
   if (studio) {
@@ -158,6 +170,8 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false, auth
   function releaseScene() {
     revision++
     surfaces.get(viewport)?.releaseBank?.(surface.disposed)
+    sun.shadow.dispose()
+    sun.shadow.map=null
     reflection.dispose()
     passes.dispose()
     for (const preview of previews) preview.dispose()
@@ -218,6 +232,7 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false, auth
     }
   }
   function setup(frame: Frame3D) {
+    gpu?.check(frame)
     validateFrame(frame, renderer.capabilities.maxTextureSize)
     for(const node of frame.nodes)if(node.materialProgram){
       if(node.shape==='group')throw Error('Groups cannot carry materials')
@@ -236,11 +251,18 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false, auth
     sync(frame.nodes, frame.screens)
     reflection.setup(scene,frame.reflectionProbes??frame.reflectionProbe)
     background.setHex(frame.background ?? 0x151a26)
+    if(gpu)background.convertLinearToSRGB()
     if (retain2D) scene.background = frame.background === undefined ? null : background
     ambient.intensity = frame.ambient ?? 1
     sun.visible = !!frame.sun
     sun.castShadow = renderer.shadowMap.enabled = !!frame.sun?.shadows
     if (frame.sun) {
+      const size=frame.sun.shadowSize??1024
+      if(size!==sun.shadow.mapSize.x){
+        sun.shadow.map?.dispose()
+        sun.shadow.map=null
+        sun.shadow.mapSize.set(size,size)
+      }
       sun.position.set(...frame.sun.position)
       sun.intensity = frame.sun.intensity
     }
@@ -322,6 +344,7 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false, auth
   initializers.set(viewport,async (frame,signal,panels,measure)=>{
     checkAbort(signal)
     const token=++revision
+    if(gpu && (panels || measure))throw Error("WebGL2 required for panel preparation or WebGL profiling")
     const trace=measure?startPreparationTrace(renderer,measure):undefined
     const camera=setup(frame)
     trace?.setup()
@@ -331,10 +354,10 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false, auth
       if(token!==revision||status()!=='ready')throw new DOMException('Viewport preparation superseded','AbortError')
     }
     try {
-      await preparePrograms(renderer,scene,camera,check,panels,trace)
+      if(gpu)await gpu.compile(scene,camera)
+      else await preparePrograms(renderer,scene,camera,check,panels,trace,()=>uploadTextures(renderer,scene,check,trace))
+      // Uploads can yield to cancellation even after shader linking.
       check()
-      trace?.linked(scene)
-      if(trace)check()
     } catch(error) {
       if(token===revision)for(const preview of previews)preview.releaseRetired()
       throw error
@@ -345,7 +368,7 @@ export function createViewport(canvas: HTMLCanvasElement, { studio = false, auth
     return result
   })
   worlds.set(viewport,{scene,leases:new Set(),reflection})
-  surfaces.set(viewport,renderer)
+  if(!gpu)surfaces.set(viewport,renderer)
   return viewport
 }
 

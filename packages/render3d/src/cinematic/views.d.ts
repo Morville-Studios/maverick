@@ -62,6 +62,21 @@ export type Options={
   /** Immutable root node bindings with world offsets in metres. Replace the list to change a binding. */
   attachments?:readonly {node:string;actor:string;joint:string;offset?:Point}[]
 }
+export interface PanelPoint {
+  x:number; y:number; depth:number; inside:boolean
+}
+/** Coordinates use top-left drawing-buffer pixels. Queries expire at callback return. */
+export interface PanelQuery {
+  readonly id:string
+  readonly left:number; readonly top:number; readonly width:number; readonly height:number
+  project(point:Point):PanelPoint|null
+  joint(actor:string,joint:string):PanelPoint|null
+  ray(x:number,y:number):{origin:Point;direction:Point}
+  /** Null for a clear ray or a point outside this panel. Distances start at the near plane. */
+  occluder(point:Point):import('../visual-deformation.js').VisualHit3D|null
+  /** Projected triangle extents before material tests and occlusion. Rectilinear panels only. */
+  bounds(id:string):{left:number;top:number;width:number;height:number;clipped:boolean}|null
+}
 export type Pixels={width:number;height:number;rgba:Uint8Array|Uint8ClampedArray}
 export type ExposureSample={frame:Frame3D;views:readonly Panel[];options?:Options}
 export function createCameraBank(view:Viewport,renderer:unknown,beforeDraw?:(scene:unknown,camera:unknown)=>void|(()=>void)):{
@@ -72,8 +87,12 @@ export function createCameraBank(view:Viewport,renderer:unknown,beforeDraw?:(sce
   * The optional beforeDraw callback runs only on presentation. */
  prepareFrameAsync(data:Frame3D,panels:readonly Panel[],options?:Options & {signal?:AbortSignal;measure?:PreparationMeasure3D}):Promise<ReturnType<Viewport['render']>>
  render(data:Frame3D,panels:readonly Panel[],options?:Options):ReturnType<Viewport['render']>
+ /** Present the frame and visit each resolved camera synchronously before drawing its panel. */
+ inspect(data:Frame3D,panels:readonly Panel[],visit:(query:PanelQuery)=>void,options?:Options):ReturnType<Viewport['render']>
+ /** Invalidate the evaluated frame and remove one or all entries from a caller-owned motion reference. */
+ resetHistory(history?:Map<string,unknown>,panelId?:string):void
  reference(data:Frame3D,panels:readonly Panel[],options?:Options):Map<string,unknown>
- capture(data:Frame3D,panels:readonly Panel[],pass?:Pass,options?:Options):Pixels & {pass:Pass;labels?:Record<number,string>}
+ capture(data:Frame3D,panels:readonly Panel[],pass?:Pass,options?:Options):Pixels & {pass:Pass;labels?:Record<number,string>;objects?:Record<number,{kind:'node'|'actor';id:string}>}
  expose(params:{frame:number;rate:import('./capture.js').FrameRate;start?:number;end?:number;count?:number;seed?:number;angle?:number;screenTiming?:'final'|'sample';finalScreen?:import('../index.js').ScreenPass|readonly import('../index.js').ScreenPass[];signal?:AbortSignal;target?:Pixels},
    sample:(time:number)=>ExposureSample|Promise<ExposureSample>):Promise<Pixels>
  dispose():void

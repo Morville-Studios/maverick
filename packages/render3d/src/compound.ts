@@ -3,7 +3,7 @@ import {add,mul,sub,cross,compose,rotate,spun,zero,identity,inverse,vector,type 
 import {worldBody,type RigidBody3D} from './physics-world.js'
 import {angularChange} from './rig-impulse.js'
 import type {Vec3} from './scene.js'
-import type {Collider3D} from './world-query.js'
+import {prepared,type Collider3D} from './world-query.js'
 
 export interface CompoundPart3D extends Collider3D { mass:number }
 
@@ -33,7 +33,7 @@ export class CompoundBody3D {
       const length2=r[0]**2+r[1]**2+r[2]**2
       for(let j=0;j<3;j++)for(let k=0;k<3;k++)
         tensor.elements[3*j+k]+=m.elements[3*j+k]+p.mass*((j===k?length2:0)-r[j]*r[k])
-      return {...structuredClone(p),position:r}
+      return {...p,geometry:prepared(p.geometry)?p.geometry:structuredClone(p.geometry),rotation:[...p.rotation] as Q,position:r}
     })
     this.inertia=tensor.elements.slice()
     this.inverseTensor=tensor.invert()
@@ -61,6 +61,13 @@ export interface FractureNode3D {
   children?:readonly FractureNode3D[]
 }
 
+function cloneBody({geometry,...body}:RigidBody3D):RigidBody3D {
+  return {...structuredClone(body),geometry:prepared(geometry)?geometry:structuredClone(geometry)}
+}
+function cloneNode(node:FractureNode3D):FractureNode3D{
+  return {...node,body:cloneBody(node.body) as FractureNode3D['body'],children:node.children?.map(cloneNode)}
+}
+
 /** Children are supplied relative to the parent centre. Released bodies inherit point velocity. */
 export class FractureTree3D {
   private readonly nodes=new Map<string,FractureNode3D>()
@@ -79,10 +86,10 @@ export class FractureTree3D {
         children.forEach(visit)
       }
     }
-    this.root=structuredClone(tree);visit(this.root);this.reset()
+    this.root=cloneNode(tree);visit(this.root);this.reset()
   }
   reset(){this.active.clear();this.active.set(this.root.body.id,this.root.body)}
-  bodies(){return structuredClone([...this.active.values()])}
+  bodies(){return Array.from(this.active.values(),cloneBody)}
   impact(id:string,impulse:number,current?:Pick<RigidBody3D,'position'|'rotation'|'velocity'|'angular'>){
     if(!(impulse>=0&&Number.isFinite(impulse)))throw RangeError('Invalid impact')
     const node=this.nodes.get(id),body=this.active.get(id)
@@ -94,7 +101,7 @@ export class FractureTree3D {
       const child={...part,position:add(position,r),rotation:compose(rotation,part.rotation??identity),
         velocity:add(velocity,cross(angular,r)),angular}
       this.active.set(part.id,child)
-      return structuredClone(child)
+      return cloneBody(child)
     })
   }
 }

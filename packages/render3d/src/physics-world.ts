@@ -5,7 +5,7 @@ import {stepFall} from './rig-fall.js'
 import {angularChange,Articulation,Constraint,Motion,type Joint} from './rig-impulse.js'
 import {advanceContinuous,firstImpact,type WorldImpact3D} from './world-sweep.js'
 export type {WorldImpact3D} from './world-sweep.js'
-import {validateColliderGeometry,type Collider3D} from './world-query.js'
+import {prepared,validateColliderGeometry,type Collider3D} from './world-query.js'
 
 export interface Surface3D {
   friction?:number
@@ -49,7 +49,8 @@ export function worldBody(spec:RigidBody3D):Body {
     restitution<0||restitution>1||![group,accepts].every(Number.isInteger)||
     spec.kinematic&&mass>0||!mass&&!spec.kinematic&&(length(velocity)||length(angular)))
     throw RangeError('Invalid rigid body '+id)
-  return {id,anchor:id,role:'solid',group,accepts,authority:'live',geometry:structuredClone(geometry),
+  return {id,anchor:id,role:'solid',group,accepts,authority:'live',
+    ...(prepared(geometry)?{solid:geometry,geometry:{kind:'sphere' as const,radius:geometry.radius}}:{geometry:structuredClone(geometry)}),
     offset:zero,localRotation:identity,rotation:quat(spec.rotation??identity),position:vector(spec.position),
     velocity:vector(velocity),angular:vector(angular),kinematic:spec.kinematic,dynamic:mass>0,inverseMass:mass?1/mass:0,
     friction,restitution,excludes:[]}
@@ -138,8 +139,8 @@ export class PhysicsWorld3D {
     return {id,position:vector(b.position),rotation:quat(b.rotation),velocity:vector(b.velocity),angular:vector(b.angular)}
   }
   colliders():Collider3D[]{
-    return Array.from(this.bodies.values(),({id,position,rotation,group,accepts,geometry,queryRole})=>
-      ({id,role:queryRole??'solid',position:vector(position),rotation:quat(rotation),group,accepts,geometry:structuredClone(geometry)}))
+    return Array.from(this.bodies.values(),({id,position,rotation,group,accepts,geometry,solid,queryRole})=>
+      ({id,role:queryRole??'solid',position:vector(position),rotation:quat(rotation),group,accepts,geometry:solid??structuredClone(geometry)}))
   }
   impulse(id:string,value:Vec3,point?:Vec3){
     const b=this.require(id),j=vector(value)

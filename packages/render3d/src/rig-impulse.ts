@@ -74,6 +74,7 @@ export class Articulation {
 export function angularChange(b:Body, torque:Vec3):Vec3 {
   if(!b.dynamic)return zero
   const g=b.geometry, im=b.inverseMass
+  if(b.solid)return mul(b.solid.response(b.rotation,torque),im)
   if(g.kind==='sphere')return mul(torque,2.5*im/(g.radius*g.radius))
   if(g.kind==='box'){
     const [x,y,z]=g.halfExtents,[i,j,k]=rotate(inverse(b.rotation),torque)

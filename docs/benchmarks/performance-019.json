@@ -1,0 +1,1696 @@
+{
+  "candidate": {
+    "filename": "morvillestudios-maverick-0.19.0.tgz",
+    "integrity": "sha512-J971Nx2KmrajbK3elROzPIM7pdUGIKB7eFJAeiov3Uq1zqwDnewe1p22hd7OlO7HJNmZrZyAvhUTAhKS6Ory4Q==",
+    "size": 778709,
+    "files": 343
+  },
+  "startup": [
+    {
+      "shadows": true,
+      "summary": [
+        {
+          "cold": {
+            "median": 1946.60000001,
+            "p95": 1961.60000001
+          },
+          "warm": {
+            "median": 21.69999999,
+            "p95": 27.40000001
+          }
+        },
+        {
+          "cold": {
+            "median": 876.2,
+            "p95": 931.7
+          },
+          "warm": {
+            "median": 13.40000001,
+            "p95": 20.90000001
+          }
+        }
+      ],
+      "samples": [
+        [
+          {
+            "baseline": true,
+            "shadows": true,
+            "max": 0,
+            "draws": [
+              384,
+              384
+            ],
+            "hash": "c81b9f9a4509595bbaa4eb4240f4a5ee9bf85f84a7cb6dc7e1e082c4a5579dc9",
+            "gpuMs": [
+              [
+                3.15668,
+                3.53951,
+                2.71452,
+                3.26258
+              ],
+              [
+                3.60126,
+                3.50934,
+                3.17121,
+                2.82192
+              ]
+            ],
+            "ms": [
+              [
+                9.5,
+                9.10000001,
+                8.5,
+                8.39999999
+              ],
+              [
+                9.7,
+                8.5,
+                8.40000001,
+                8.40000001
+              ]
+            ],
+            "isolated": {
+              "cold": {
+                "setupMs": 14.3,
+                "compileMs": 27.5,
+                "linkWaitMs": 267,
+                "textureUploadMs": 221.2,
+                "texturesVisited": 15,
+                "presentationMs": 929.3,
+                "readbackMs": 62,
+                "totalMs": 1521.3,
+                "newPrograms": 17
+              },
+              "warm": {
+                "setupMs": 0.89999999,
+                "compileMs": 2.8,
+                "linkWaitMs": 8.30000001,
+                "textureUploadMs": 0.59999999,
+                "texturesVisited": 15,
+                "presentationMs": 7.8,
+                "readbackMs": null,
+                "totalMs": 20.39999999,
+                "newPrograms": 0
+              }
+            },
+            "cold": {
+              "setupMs": 4.7,
+              "compileMs": 18.5,
+              "linkWaitMs": 17.8,
+              "textureUploadMs": 221.7,
+              "texturesVisited": 15,
+              "presentationMs": 70.40000001,
+              "readbackMs": 3.3,
+              "totalMs": 336.40000001,
+              "newPrograms": 17
+            },
+            "warm": {
+              "setupMs": 0.5,
+              "compileMs": 2.2,
+              "linkWaitMs": 8.89999999,
+              "textureUploadMs": 0.2,
+              "texturesVisited": 15,
+              "presentationMs": 4.90000001,
+              "readbackMs": null,
+              "totalMs": 16.7,
+              "newPrograms": 0
+            }
+          },
+          {
+            "baseline": true,
+            "shadows": true,
+            "max": 0,
+            "draws": [
+              384,
+              384
+            ],
+            "hash": "c81b9f9a4509595bbaa4eb4240f4a5ee9bf85f84a7cb6dc7e1e082c4a5579dc9",
+            "gpuMs": [
+              [
+                3.76792,
+                3.3652,
+                3.17768,
+                3.61824
+              ],
+              [
+                3.57555,
+                3.49296,
+                3.47609,
+                3.63963
+              ]
+            ],
+            "ms": [
+              [
+                14.7,
+                11.19999999,
+                9.40000001,
+                11.3
+              ],
+              [
+                10.19999999,
+                9,
+                9.09999999,
+                9
+              ]
+            ],
+            "isolated": {
+              "cold": {
+                "setupMs": 13.2,
+                "compileMs": 28.90000001,
+                "linkWaitMs": 179.59999999,
+                "textureUploadMs": 246.09999999,
+                "texturesVisited": 15,
+                "presentationMs": 1404.30000001,
+                "readbackMs": 89.5,
+                "totalMs": 1961.60000001,
+                "newPrograms": 17
+              },
+              "warm": {
+                "setupMs": 1.59999999,
+                "compileMs": 2.80000001,
+                "linkWaitMs": 9,
+                "textureUploadMs": 0.69999999,
+                "texturesVisited": 15,
+                "presentationMs": 13.30000001,
+                "readbackMs": null,
+                "totalMs": 27.40000001,
+                "newPrograms": 0
+              }
+            },
+            "cold": {
+              "setupMs": 5.8,
+              "compileMs": 29.7,
+              "linkWaitMs": 26.89999999,
+              "textureUploadMs": 291.30000001,
+              "texturesVisited": 15,
+              "presentationMs": 79.19999999,
+              "readbackMs": 4.5,
+              "totalMs": 437.39999999,
+              "newPrograms": 17
+            },
+            "warm": {
+              "setupMs": 0.5,
+              "compileMs": 2.5,
+              "linkWaitMs": 8.2,
+              "textureUploadMs": 0.3,
+              "texturesVisited": 15,
+              "presentationMs": 6,
+              "readbackMs": null,
+              "totalMs": 17.5,
+              "newPrograms": 0
+            }
+          },
+          {
+            "baseline": true,
+            "shadows": true,
+            "max": 0,
+            "draws": [
+              384,
+              384
+            ],
+            "hash": "c81b9f9a4509595bbaa4eb4240f4a5ee9bf85f84a7cb6dc7e1e082c4a5579dc9",
+            "gpuMs": [
+              [
+                3.1109,
+                3.0804,
+                2.81436,
+                2.68236
+              ],
+              [
+                3.0698,
+                2.80396,
+                2.773,
+                2.99764
+              ]
+            ],
+            "ms": [
+              [
+                12.3,
+                9.8,
+                10.2,
+                9.8
+              ],
+              [
+                8.7,
+                8.40000001,
+                8.39999999,
+                8.30000001
+              ]
+            ],
+            "isolated": {
+              "cold": {
+                "setupMs": 22,
+                "compileMs": 35.30000001,
+                "linkWaitMs": 334.19999999,
+                "textureUploadMs": 326.80000001,
+                "texturesVisited": 15,
+                "presentationMs": 1141,
+                "readbackMs": 87.3,
+                "totalMs": 1946.60000001,
+                "newPrograms": 17
+              },
+              "warm": {
+                "setupMs": 1.19999999,
+                "compileMs": 3.60000001,
+                "linkWaitMs": 8.89999999,
+                "textureUploadMs": 0.7,
+                "texturesVisited": 15,
+                "presentationMs": 7.3,
+                "readbackMs": null,
+                "totalMs": 21.69999999,
+                "newPrograms": 0
+              }
+            },
+            "cold": {
+              "setupMs": 6.39999999,
+              "compileMs": 23.7,
+              "linkWaitMs": 35.7,
+              "textureUploadMs": 238.2,
+              "texturesVisited": 15,
+              "presentationMs": 140.8,
+              "readbackMs": 3.8,
+              "totalMs": 448.59999999,
+              "newPrograms": 17
+            },
+            "warm": {
+              "setupMs": 0.60000001,
+              "compileMs": 2.39999999,
+              "linkWaitMs": 8.40000001,
+              "textureUploadMs": 0.3,
+              "texturesVisited": 15,
+              "presentationMs": 5,
+              "readbackMs": null,
+              "totalMs": 16.7,
+              "newPrograms": 0
+            }
+          }
+        ],
+        [
+          {
+            "baseline": false,
+            "shadows": true,
+            "max": 0,
+            "draws": [
+              384,
+              384
+            ],
+            "hash": "c81b9f9a4509595bbaa4eb4240f4a5ee9bf85f84a7cb6dc7e1e082c4a5579dc9",
+            "gpuMs": [
+              [
+                2.52337,
+                2.63372,
+                2.56421,
+                2.76216
+              ],
+              [
+                3.13842,
+                3.43704,
+                3.45616,
+                3.2969
+              ]
+            ],
+            "ms": [
+              [
+                10.89999999,
+                7.7,
+                8,
+                7.7
+              ],
+              [
+                9.10000001,
+                9.09999999,
+                8.90000001,
+                8.2
+              ]
+            ],
+            "isolated": {
+              "cold": {
+                "setupMs": 26.5,
+                "compileMs": 33.3,
+                "linkWaitMs": 151,
+                "textureUploadMs": 292.2,
+                "texturesVisited": 15,
+                "uploadSubmitMs": 234.3,
+                "uploadYields": 11,
+                "presentationMs": 289.89999999,
+                "readbackMs": 51.30000001,
+                "totalMs": 844.2,
+                "newPrograms": 6
+              },
+              "warm": {
+                "setupMs": 0.80000001,
+                "compileMs": 2.89999999,
+                "linkWaitMs": 0.10000001,
+                "textureUploadMs": 0.5,
+                "texturesVisited": 15,
+                "uploadSubmitMs": 0,
+                "uploadYields": 0,
+                "presentationMs": 7.59999999,
+                "readbackMs": null,
+                "totalMs": 11.90000001,
+                "newPrograms": 0
+              }
+            },
+            "cold": {
+              "setupMs": 4.59999999,
+              "compileMs": 20.60000001,
+              "linkWaitMs": 162.09999999,
+              "textureUploadMs": 268.5,
+              "texturesVisited": 15,
+              "uploadSubmitMs": 215.90000001,
+              "uploadYields": 11,
+              "presentationMs": 882.8,
+              "readbackMs": 43.90000001,
+              "totalMs": 1382.5,
+              "newPrograms": 17
+            },
+            "warm": {
+              "setupMs": 0.39999999,
+              "compileMs": 2.2,
+              "linkWaitMs": 0,
+              "textureUploadMs": 0.2,
+              "texturesVisited": 15,
+              "uploadSubmitMs": 0,
+              "uploadYields": 0,
+              "presentationMs": 4.2,
+              "readbackMs": null,
+              "totalMs": 7,
+              "newPrograms": 0
+            }
+          },
+          {
+            "baseline": false,
+            "shadows": true,
+            "max": 0,
+            "draws": [
+              384,
+              384
+            ],
+            "hash": "c81b9f9a4509595bbaa4eb4240f4a5ee9bf85f84a7cb6dc7e1e082c4a5579dc9",
+            "gpuMs": [
+              [
+                2.57229,
+                2.19676,
+                3.08139,
+                2.30684
+              ],
+              [
+                3.55438,
+                3.16772,
+                2.828,
+                3.36727
+              ]
+            ],
+            "ms": [
+              [
+                10.5,
+                7.60000001,
+                8.90000001,
+                7.59999999
+              ],
+              [
+                14.30000001,
+                10.69999999,
+                9.2,
+                9.3
+              ]
+            ],
+            "isolated": {
+              "cold": {
+                "setupMs": 28.90000001,
+                "compileMs": 31.90000001,
+                "linkWaitMs": 141.39999999,
+                "textureUploadMs": 289.3,
+                "texturesVisited": 15,
+                "uploadSubmitMs": 232.49999999,
+                "uploadYields": 11,
+                "presentationMs": 321.7,
+                "readbackMs": 63,
+                "totalMs": 876.2,
+                "newPrograms": 6
+              },
+              "warm": {
+                "setupMs": 1.40000001,
+                "compileMs": 4.89999999,
+                "linkWaitMs": 0,
+                "textureUploadMs": 0.7,
+                "texturesVisited": 15,
+                "uploadSubmitMs": 0,
+                "uploadYields": 0,
+                "presentationMs": 6.40000001,
+                "readbackMs": null,
+                "totalMs": 13.40000001,
+                "newPrograms": 0
+              }
+            },
+            "cold": {
+              "setupMs": 5.80000001,
+              "compileMs": 25.8,
+              "linkWaitMs": 152.89999999,
+              "textureUploadMs": 302,
+              "texturesVisited": 15,
+              "uploadSubmitMs": 240.00000001,
+              "uploadYields": 12,
+              "presentationMs": 1064.60000001,
+              "readbackMs": 74.2,
+              "totalMs": 1625.30000001,
+              "newPrograms": 17
+            },
+            "warm": {
+              "setupMs": 0.90000001,
+              "compileMs": 4.5,
+              "linkWaitMs": 0.19999999,
+              "textureUploadMs": 0.5,
+              "texturesVisited": 15,
+              "uploadSubmitMs": 0.09999999,
+              "uploadYields": 0,
+              "presentationMs": 9.80000001,
+              "readbackMs": null,
+              "totalMs": 15.90000001,
+              "newPrograms": 0
+            }
+          },
+          {
+            "baseline": false,
+            "shadows": true,
+            "max": 0,
+            "draws": [
+              384,
+              384
+            ],
+            "hash": "c81b9f9a4509595bbaa4eb4240f4a5ee9bf85f84a7cb6dc7e1e082c4a5579dc9",
+            "gpuMs": [
+              [
+                2.95142,
+                2.98617,
+                2.85707,
+                2.47757
+              ],
+              [
+                3.66682,
+                3.30858,
+                3.02681,
+                3.4065
+              ]
+            ],
+            "ms": [
+              [
+                12.2,
+                8.59999999,
+                8.90000001,
+                8.39999999
+              ],
+              [
+                11.3,
+                11.09999999,
+                9.2,
+                9.09999999
+              ]
+            ],
+            "isolated": {
+              "cold": {
+                "setupMs": 19.2,
+                "compileMs": 29.60000001,
+                "linkWaitMs": 163,
+                "textureUploadMs": 294.8,
+                "texturesVisited": 15,
+                "uploadSubmitMs": 240.2,
+                "uploadYields": 11,
+                "presentationMs": 349.09999999,
+                "readbackMs": 76,
+                "totalMs": 931.7,
+                "newPrograms": 6
+              },
+              "warm": {
+                "setupMs": 1,
+                "compileMs": 4.5,
+                "linkWaitMs": 0,
+                "textureUploadMs": 0.90000001,
+                "texturesVisited": 15,
+                "uploadSubmitMs": 0,
+                "uploadYields": 0,
+                "presentationMs": 14.5,
+                "readbackMs": null,
+                "totalMs": 20.90000001,
+                "newPrograms": 0
+              }
+            },
+            "cold": {
+              "setupMs": 5,
+              "compileMs": 23.3,
+              "linkWaitMs": 158.2,
+              "textureUploadMs": 288,
+              "texturesVisited": 15,
+              "uploadSubmitMs": 235.19999997,
+              "uploadYields": 11,
+              "presentationMs": 955.5,
+              "readbackMs": 54.8,
+              "totalMs": 1484.8,
+              "newPrograms": 17
+            },
+            "warm": {
+              "setupMs": 0.59999999,
+              "compileMs": 4.7,
+              "linkWaitMs": 0.09999999,
+              "textureUploadMs": 0.40000001,
+              "texturesVisited": 15,
+              "uploadSubmitMs": 0.09999999,
+              "uploadYields": 0,
+              "presentationMs": 6.5,
+              "readbackMs": null,
+              "totalMs": 12.3,
+              "newPrograms": 0
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "shadows": false,
+      "summary": [
+        {
+          "cold": {
+            "median": 959.10000001,
+            "p95": 1247
+          },
+          "warm": {
+            "median": 19.10000001,
+            "p95": 19.69999999
+          }
+        },
+        {
+          "cold": {
+            "median": 781.5,
+            "p95": 960.30000001
+          },
+          "warm": {
+            "median": 12,
+            "p95": 16.40000001
+          }
+        }
+      ],
+      "samples": [
+        [
+          {
+            "baseline": true,
+            "shadows": false,
+            "max": 0,
+            "draws": [
+              192,
+              192
+            ],
+            "hash": "0be1bee898ae53c4253ad5d95910ca9cbfc65b5dfac9cd47b3f0a3602e55ba83",
+            "gpuMs": [
+              [
+                1.85382,
+                2.14817,
+                2.00878,
+                2.37059
+              ],
+              [
+                2.15422,
+                2.20932,
+                2.34821,
+                1.7134
+              ]
+            ],
+            "ms": [
+              [
+                9.10000001,
+                6.7,
+                6.5,
+                6.39999999
+              ],
+              [
+                6.59999999,
+                6.7,
+                6.3,
+                6.2
+              ]
+            ],
+            "isolated": {
+              "cold": {
+                "setupMs": 13.40000001,
+                "compileMs": 24.2,
+                "linkWaitMs": 161.8,
+                "textureUploadMs": 228.8,
+                "texturesVisited": 15,
+                "presentationMs": 455.3,
+                "readbackMs": 56,
+                "totalMs": 939.5,
+                "newPrograms": 9
+              },
+              "warm": {
+                "setupMs": 1.3,
+                "compileMs": 3.7,
+                "linkWaitMs": 8.7,
+                "textureUploadMs": 0.59999999,
+                "texturesVisited": 15,
+                "presentationMs": 4.80000001,
+                "readbackMs": null,
+                "totalMs": 19.10000001,
+                "newPrograms": 0
+              }
+            },
+            "cold": {
+              "setupMs": 5.39999999,
+              "compileMs": 16.8,
+              "linkWaitMs": 20,
+              "textureUploadMs": 226.80000001,
+              "texturesVisited": 15,
+              "presentationMs": 46,
+              "readbackMs": 4.09999999,
+              "totalMs": 319.09999999,
+              "newPrograms": 9
+            },
+            "warm": {
+              "setupMs": 0.40000001,
+              "compileMs": 2.09999999,
+              "linkWaitMs": 9.5,
+              "textureUploadMs": 0.30000001,
+              "texturesVisited": 15,
+              "presentationMs": 2.5,
+              "readbackMs": null,
+              "totalMs": 14.80000001,
+              "newPrograms": 0
+            }
+          },
+          {
+            "baseline": true,
+            "shadows": false,
+            "max": 0,
+            "draws": [
+              192,
+              192
+            ],
+            "hash": "0be1bee898ae53c4253ad5d95910ca9cbfc65b5dfac9cd47b3f0a3602e55ba83",
+            "gpuMs": [
+              [
+                1.87414,
+                1.99328,
+                2.04984,
+                1.46812
+              ],
+              [
+                1.81442,
+                1.84308,
+                2.03436,
+                1.86729
+              ]
+            ],
+            "ms": [
+              [
+                13,
+                7.89999999,
+                8.5,
+                6.8
+              ],
+              [
+                8,
+                6.7,
+                6.90000001,
+                7.39999999
+              ]
+            ],
+            "isolated": {
+              "cold": {
+                "setupMs": 17.2,
+                "compileMs": 27.90000001,
+                "linkWaitMs": 120,
+                "textureUploadMs": 246.89999999,
+                "texturesVisited": 15,
+                "presentationMs": 477.10000001,
+                "readbackMs": 70,
+                "totalMs": 959.10000001,
+                "newPrograms": 9
+              },
+              "warm": {
+                "setupMs": 1,
+                "compileMs": 3,
+                "linkWaitMs": 9.3,
+                "textureUploadMs": 0.5,
+                "texturesVisited": 15,
+                "presentationMs": 5.89999999,
+                "readbackMs": null,
+                "totalMs": 19.69999999,
+                "newPrograms": 0
+              }
+            },
+            "cold": {
+              "setupMs": 6.8,
+              "compileMs": 21.30000001,
+              "linkWaitMs": 17.09999999,
+              "textureUploadMs": 243.59999999,
+              "texturesVisited": 15,
+              "presentationMs": 49.2,
+              "readbackMs": 4.10000001,
+              "totalMs": 342.10000001,
+              "newPrograms": 9
+            },
+            "warm": {
+              "setupMs": 0.5,
+              "compileMs": 2.2,
+              "linkWaitMs": 8.7,
+              "textureUploadMs": 0.19999999,
+              "texturesVisited": 15,
+              "presentationMs": 4.40000001,
+              "readbackMs": null,
+              "totalMs": 16,
+              "newPrograms": 0
+            }
+          },
+          {
+            "baseline": true,
+            "shadows": false,
+            "max": 0,
+            "draws": [
+              192,
+              192
+            ],
+            "hash": "0be1bee898ae53c4253ad5d95910ca9cbfc65b5dfac9cd47b3f0a3602e55ba83",
+            "gpuMs": [
+              [
+                1.9165,
+                1.5136,
+                1.77818,
+                1.80754
+              ],
+              [
+                4.34847,
+                2.01221,
+                1.71282,
+                1.49628
+              ]
+            ],
+            "ms": [
+              [
+                12.89999999,
+                9.30000001,
+                7.40000001,
+                6.5
+              ],
+              [
+                18.3,
+                6.60000001,
+                6.3,
+                6.2
+              ]
+            ],
+            "isolated": {
+              "cold": {
+                "setupMs": 19.7,
+                "compileMs": 34.89999999,
+                "linkWaitMs": 103.10000001,
+                "textureUploadMs": 391.8,
+                "texturesVisited": 15,
+                "presentationMs": 623.39999999,
+                "readbackMs": 74.10000001,
+                "totalMs": 1247,
+                "newPrograms": 9
+              },
+              "warm": {
+                "setupMs": 0.90000001,
+                "compileMs": 3,
+                "linkWaitMs": 8.39999999,
+                "textureUploadMs": 0.60000001,
+                "texturesVisited": 15,
+                "presentationMs": 4.59999999,
+                "readbackMs": null,
+                "totalMs": 17.5,
+                "newPrograms": 0
+              }
+            },
+            "cold": {
+              "setupMs": 4.7,
+              "compileMs": 22.10000001,
+              "linkWaitMs": 17.89999999,
+              "textureUploadMs": 260.60000001,
+              "texturesVisited": 15,
+              "presentationMs": 51.59999999,
+              "readbackMs": 4,
+              "totalMs": 360.90000001,
+              "newPrograms": 9
+            },
+            "warm": {
+              "setupMs": 0.40000001,
+              "compileMs": 2.2,
+              "linkWaitMs": 9,
+              "textureUploadMs": 0.39999999,
+              "texturesVisited": 15,
+              "presentationMs": 3.80000001,
+              "readbackMs": null,
+              "totalMs": 15.80000001,
+              "newPrograms": 0
+            }
+          }
+        ],
+        [
+          {
+            "baseline": false,
+            "shadows": false,
+            "max": 0,
+            "draws": [
+              192,
+              48
+            ],
+            "hash": "0be1bee898ae53c4253ad5d95910ca9cbfc65b5dfac9cd47b3f0a3602e55ba83",
+            "gpuMs": [
+              [
+                1.30796,
+                1.49141,
+                1.64077,
+                1.30408
+              ],
+              [
+                1.96792,
+                2.68386,
+                3.01957,
+                2.45756
+              ]
+            ],
+            "ms": [
+              [
+                9.89999999,
+                7.39999999,
+                8.10000001,
+                6.59999999
+              ],
+              [
+                5.7,
+                5.40000001,
+                6,
+                5.3
+              ]
+            ],
+            "isolated": {
+              "cold": {
+                "setupMs": 17.3,
+                "compileMs": 21,
+                "linkWaitMs": 67.7,
+                "textureUploadMs": 293.59999999,
+                "texturesVisited": 15,
+                "uploadSubmitMs": 238.09999998,
+                "uploadYields": 11,
+                "presentationMs": 246.2,
+                "readbackMs": 80.8,
+                "totalMs": 726.59999999,
+                "newPrograms": 4
+              },
+              "warm": {
+                "setupMs": 1.09999999,
+                "compileMs": 3.10000001,
+                "linkWaitMs": 0.09999999,
+                "textureUploadMs": 0.7,
+                "texturesVisited": 15,
+                "uploadSubmitMs": 0.10000001,
+                "uploadYields": 0,
+                "presentationMs": 7,
+                "readbackMs": null,
+                "totalMs": 12,
+                "newPrograms": 0
+              }
+            },
+            "cold": {
+              "setupMs": 4.90000001,
+              "compileMs": 90.8,
+              "linkWaitMs": 221.89999999,
+              "textureUploadMs": 215.90000001,
+              "texturesVisited": 15,
+              "uploadSubmitMs": 166.09999999,
+              "uploadYields": 11,
+              "presentationMs": 774.09999999,
+              "readbackMs": 42.30000001,
+              "totalMs": 1349.90000001,
+              "newPrograms": 26
+            },
+            "warm": {
+              "setupMs": 0.5,
+              "compileMs": 3.39999999,
+              "linkWaitMs": 0.10000001,
+              "textureUploadMs": 0.19999999,
+              "texturesVisited": 15,
+              "uploadSubmitMs": 0,
+              "uploadYields": 0,
+              "presentationMs": 1.30000001,
+              "readbackMs": null,
+              "totalMs": 5.5,
+              "newPrograms": 0
+            }
+          },
+          {
+            "baseline": false,
+            "shadows": false,
+            "max": 0,
+            "draws": [
+              192,
+              48
+            ],
+            "hash": "0be1bee898ae53c4253ad5d95910ca9cbfc65b5dfac9cd47b3f0a3602e55ba83",
+            "gpuMs": [
+              [
+                2.19193,
+                1.71209,
+                1.5136,
+                1.41692
+              ],
+              [
+                2.61832,
+                2.6418,
+                2.96744,
+                3.32641
+              ]
+            ],
+            "ms": [
+              [
+                17.80000001,
+                12,
+                11.90000001,
+                10.60000001
+              ],
+              [
+                9,
+                6.5,
+                7,
+                9.40000001
+              ]
+            ],
+            "isolated": {
+              "cold": {
+                "setupMs": 23,
+                "compileMs": 33.90000001,
+                "linkWaitMs": 145.7,
+                "textureUploadMs": 376,
+                "texturesVisited": 15,
+                "uploadSubmitMs": 319.5,
+                "uploadYields": 11,
+                "presentationMs": 296.09999999,
+                "readbackMs": 85.60000001,
+                "totalMs": 960.30000001,
+                "newPrograms": 4
+              },
+              "warm": {
+                "setupMs": 1.40000001,
+                "compileMs": 5.59999999,
+                "linkWaitMs": 0.10000001,
+                "textureUploadMs": 0.59999999,
+                "texturesVisited": 15,
+                "uploadSubmitMs": 0.10000001,
+                "uploadYields": 0,
+                "presentationMs": 8.7,
+                "readbackMs": null,
+                "totalMs": 16.40000001,
+                "newPrograms": 0
+              }
+            },
+            "cold": {
+              "setupMs": 4.90000001,
+              "compileMs": 104.89999999,
+              "linkWaitMs": 220.40000001,
+              "textureUploadMs": 307.09999999,
+              "texturesVisited": 15,
+              "uploadSubmitMs": 251.09999999,
+              "uploadYields": 11,
+              "presentationMs": 840.40000001,
+              "readbackMs": 44.7,
+              "totalMs": 1522.40000001,
+              "newPrograms": 26
+            },
+            "warm": {
+              "setupMs": 0.90000001,
+              "compileMs": 4.5,
+              "linkWaitMs": 0,
+              "textureUploadMs": 0.2,
+              "texturesVisited": 15,
+              "uploadSubmitMs": 0,
+              "uploadYields": 0,
+              "presentationMs": 2.5,
+              "readbackMs": null,
+              "totalMs": 8.10000001,
+              "newPrograms": 0
+            }
+          },
+          {
+            "baseline": false,
+            "shadows": false,
+            "max": 0,
+            "draws": [
+              192,
+              48
+            ],
+            "hash": "0be1bee898ae53c4253ad5d95910ca9cbfc65b5dfac9cd47b3f0a3602e55ba83",
+            "gpuMs": [
+              [
+                1.28712,
+                1.19652,
+                1.49272,
+                1.74673
+              ],
+              [
+                4.83236,
+                3.57602,
+                5.27829,
+                3.79582
+              ]
+            ],
+            "ms": [
+              [
+                10.3,
+                6.5,
+                7.89999999,
+                7.90000001
+              ],
+              [
+                12.8,
+                12.59999999,
+                11.40000001,
+                9.09999999
+              ]
+            ],
+            "isolated": {
+              "cold": {
+                "setupMs": 16,
+                "compileMs": 18.7,
+                "linkWaitMs": 70.09999999,
+                "textureUploadMs": 401,
+                "texturesVisited": 15,
+                "uploadSubmitMs": 345.69999997,
+                "uploadYields": 11,
+                "presentationMs": 206.3,
+                "readbackMs": 69.40000001,
+                "totalMs": 781.5,
+                "newPrograms": 4
+              },
+              "warm": {
+                "setupMs": 1.3,
+                "compileMs": 3.09999999,
+                "linkWaitMs": 0,
+                "textureUploadMs": 0.7,
+                "texturesVisited": 15,
+                "uploadSubmitMs": 0,
+                "uploadYields": 0,
+                "presentationMs": 5.7,
+                "readbackMs": null,
+                "totalMs": 10.8,
+                "newPrograms": 0
+              }
+            },
+            "cold": {
+              "setupMs": 4.40000001,
+              "compileMs": 104,
+              "linkWaitMs": 211.19999999,
+              "textureUploadMs": 334,
+              "texturesVisited": 15,
+              "uploadSubmitMs": 277.40000001,
+              "uploadYields": 12,
+              "presentationMs": 1180.60000001,
+              "readbackMs": 69.59999999,
+              "totalMs": 1903.8,
+              "newPrograms": 26
+            },
+            "warm": {
+              "setupMs": 0.89999999,
+              "compileMs": 7.10000001,
+              "linkWaitMs": 0.19999999,
+              "textureUploadMs": 0.30000001,
+              "texturesVisited": 15,
+              "uploadSubmitMs": 0,
+              "uploadYields": 0,
+              "presentationMs": 4.39999999,
+              "readbackMs": null,
+              "totalMs": 12.89999999,
+              "newPrograms": 0
+            }
+          }
+        ]
+      ]
+    }
+  ],
+  "orders": [
+    0,
+    1,
+    1,
+    0,
+    0,
+    1
+  ],
+  "failures": [],
+  "batch": {
+    "orders": [
+      {
+        "order": [
+          0,
+          1
+        ],
+        "isolated": {
+          "cpu": 27.2,
+          "gpu": 21.50371,
+          "queries": 47,
+          "draws": 1152,
+          "batches": {
+            "submissions": 0,
+            "instances": 0,
+            "fallbacks": {
+              "disabled": 2
+            }
+          }
+        },
+        "batched": {
+          "cpu": 10.80000001,
+          "gpu": 8.47066,
+          "queries": 47,
+          "draws": 48,
+          "batches": {
+            "submissions": 2,
+            "instances": 48,
+            "fallbacks": {}
+          }
+        }
+      },
+      {
+        "order": [
+          1,
+          0
+        ],
+        "isolated": {
+          "cpu": 25,
+          "gpu": 20.03144,
+          "queries": 47,
+          "draws": 1152,
+          "batches": {
+            "submissions": 0,
+            "instances": 0,
+            "fallbacks": {
+              "disabled": 2
+            }
+          }
+        },
+        "batched": {
+          "cpu": 10.3,
+          "gpu": 8.80519,
+          "queries": 47,
+          "draws": 48,
+          "batches": {
+            "submissions": 2,
+            "instances": 48,
+            "fallbacks": {}
+          }
+        }
+      }
+    ],
+    "shadow": {
+      "submissions": 0,
+      "instances": 0,
+      "fallbacks": {
+        "shadows": 2
+      }
+    }
+  },
+  "table": {
+    "direct": "4dd25babd2ae4ddf7f91f8fdc0aa52832b42f143ae130c43c64f08ef6a580373",
+    "tour": {
+      "ms": 533.7,
+      "mean": 23.43782246,
+      "warm": 23.04650837,
+      "p99": 1.25,
+      "peak": 2.5
+    },
+    "dense": {
+      "ms": 25.60000001,
+      "mean": 23.40278957,
+      "warm": 23.01182535,
+      "p99": 1,
+      "peak": 1.75
+    },
+    "soft": {
+      "ms": 27.30000001,
+      "mean": 6.3061016,
+      "warm": 6.23490227,
+      "p99": 0.75,
+      "peak": 1.5
+    },
+    "flicker": 0.24241732,
+    "changedPanelChannels": 1228755,
+    "idle": {
+      "n": 120,
+      "p95": 9.3,
+      "p99": 9.5
+    },
+    "intervals": {
+      "n": 120,
+      "p95": 15.09999999,
+      "p99": 19
+    },
+    "submit": {
+      "n": 120,
+      "p95": 2,
+      "p99": 2.30000001
+    },
+    "gpu": {
+      "n": 120,
+      "p95": 10.71272,
+      "p99": 11.33632
+    },
+    "textures": 3,
+    "timingPassed": true
+  },
+  "transitions": [
+    {
+      "t": 0,
+      "hash": "60235ecd68286bad8c73bcea96341f81e47fb2e59782102ae1f4b50f44b6230c",
+      "submitMs": 4333.90000001,
+      "draws": 371,
+      "triangles": 3683146
+    },
+    {
+      "t": 0.25,
+      "hash": "87d1f31d8a471893f77bfee36fa40c9a19d673c4f81dfd9568515bdba5ad2f8b",
+      "submitMs": 136.2,
+      "draws": 373,
+      "triangles": 3686090
+    },
+    {
+      "t": 0.5,
+      "hash": "40cd0e8817daf6672e482c34504c3e14e22e94798c61e0ac20ef366ea7c11a1d",
+      "submitMs": 9.8,
+      "draws": 373,
+      "triangles": 3686090
+    },
+    {
+      "t": 0.75,
+      "hash": "5c60a948ed5dc23fc4fdb5ad105199055379a903d2f28174b5ef6e5ff0b6247c",
+      "submitMs": 8.5,
+      "draws": 373,
+      "triangles": 3686090
+    },
+    {
+      "t": 1,
+      "hash": "5bb9c8bf9d8f6a4e785acbf75f9f7b01d687fa47209ae94127f881f641ec5805",
+      "submitMs": 9.59999999,
+      "draws": 373,
+      "triangles": 3686090
+    },
+    {
+      "t": 0,
+      "hash": "60235ecd68286bad8c73bcea96341f81e47fb2e59782102ae1f4b50f44b6230c",
+      "submitMs": 11,
+      "draws": 371,
+      "triangles": 3683146
+    }
+  ],
+  "components": {
+    "agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+    "warmup": 4,
+    "measured": 60,
+    "results": [
+      {
+        "count": 1000,
+        "mode": "baseline",
+        "system": "movement",
+        "startup": 0.10000001,
+        "p95": 0.09999999,
+        "p99": 0.10000001,
+        "launches": 0,
+        "peak": 16000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 1000,
+        "mode": "serial",
+        "system": "movement",
+        "startup": 0.59999999,
+        "p95": 0.10000001,
+        "p99": 0.2,
+        "launches": 0,
+        "peak": 48000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 1000,
+        "mode": "worker",
+        "system": "movement",
+        "startup": 8,
+        "p95": 0.8,
+        "p99": 0.8,
+        "launches": 2,
+        "peak": 48000,
+        "transferBytes": 32000,
+        "pass": true
+      },
+      {
+        "count": 1000,
+        "mode": "baseline",
+        "system": "projectile",
+        "startup": 0.2,
+        "p95": 0.09999999,
+        "p99": 0.10000001,
+        "launches": 0,
+        "peak": 16000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 1000,
+        "mode": "serial",
+        "system": "projectile",
+        "startup": 0.09999999,
+        "p95": 0.10000001,
+        "p99": 0.2,
+        "launches": 0,
+        "peak": 48000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 1000,
+        "mode": "worker",
+        "system": "projectile",
+        "startup": 44.40000001,
+        "p95": 1.2,
+        "p99": 1.3,
+        "launches": 2,
+        "peak": 48000,
+        "transferBytes": 32000,
+        "pass": true
+      },
+      {
+        "count": 1000,
+        "mode": "baseline",
+        "system": "gameplay",
+        "startup": 0.19999999,
+        "p95": 0.09999999,
+        "p99": 0.10000001,
+        "launches": 0,
+        "peak": 16000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 1000,
+        "mode": "serial",
+        "system": "gameplay",
+        "startup": 0,
+        "p95": 0.10000001,
+        "p99": 0.2,
+        "launches": 0,
+        "peak": 48000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 1000,
+        "mode": "worker",
+        "system": "gameplay",
+        "startup": 41.2,
+        "p95": 1.10000001,
+        "p99": 1.19999999,
+        "launches": 2,
+        "peak": 48000,
+        "transferBytes": 32000,
+        "pass": true
+      },
+      {
+        "count": 1000,
+        "mode": "baseline",
+        "system": "all",
+        "startup": 0.09999999,
+        "p95": 0.10000001,
+        "p99": 0.10000001,
+        "launches": 0,
+        "peak": 16000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 1000,
+        "mode": "serial",
+        "system": "all",
+        "startup": 0,
+        "p95": 0.2,
+        "p99": 0.3,
+        "launches": 0,
+        "peak": 48000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 1000,
+        "mode": "worker",
+        "system": "all",
+        "startup": 7.8,
+        "p95": 0.89999999,
+        "p99": 1.10000001,
+        "launches": 2,
+        "peak": 48000,
+        "transferBytes": 32000,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "baseline",
+        "system": "movement",
+        "startup": 0.2,
+        "p95": 0.2,
+        "p99": 0.30000001,
+        "launches": 0,
+        "peak": 160000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "serial",
+        "system": "movement",
+        "startup": 0.40000001,
+        "p95": 0.5,
+        "p99": 0.5,
+        "launches": 0,
+        "peak": 480000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "worker",
+        "system": "movement",
+        "startup": 12.60000001,
+        "p95": 1.5,
+        "p99": 1.7,
+        "launches": 2,
+        "peak": 480000,
+        "transferBytes": 320000,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "baseline",
+        "system": "projectile",
+        "startup": 0.10000001,
+        "p95": 0.2,
+        "p99": 0.2,
+        "launches": 0,
+        "peak": 160000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "serial",
+        "system": "projectile",
+        "startup": 0.10000001,
+        "p95": 0.40000001,
+        "p99": 0.60000001,
+        "launches": 0,
+        "peak": 480000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "worker",
+        "system": "projectile",
+        "startup": 9.69999999,
+        "p95": 0.90000001,
+        "p99": 1,
+        "launches": 2,
+        "peak": 480000,
+        "transferBytes": 320000,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "baseline",
+        "system": "gameplay",
+        "startup": 0.19999999,
+        "p95": 0.2,
+        "p99": 0.30000001,
+        "launches": 0,
+        "peak": 160000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "serial",
+        "system": "gameplay",
+        "startup": 0.30000001,
+        "p95": 0.5,
+        "p99": 0.60000001,
+        "launches": 0,
+        "peak": 480000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "worker",
+        "system": "gameplay",
+        "startup": 6.3,
+        "p95": 0.90000001,
+        "p99": 1.10000001,
+        "launches": 2,
+        "peak": 480000,
+        "transferBytes": 320000,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "baseline",
+        "system": "all",
+        "startup": 0.59999999,
+        "p95": 0.59999999,
+        "p99": 0.59999999,
+        "launches": 0,
+        "peak": 160000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "serial",
+        "system": "all",
+        "startup": 1.10000001,
+        "p95": 0.90000001,
+        "p99": 1.10000001,
+        "launches": 0,
+        "peak": 480000,
+        "transferBytes": 0,
+        "pass": true
+      },
+      {
+        "count": 10000,
+        "mode": "worker",
+        "system": "all",
+        "startup": 8.8,
+        "p95": 0.90000001,
+        "p99": 0.90000001,
+        "launches": 2,
+        "peak": 480000,
+        "transferBytes": 320000,
+        "pass": true
+      }
+    ]
+  },
+  "parity": {
+    "gpuTime": {
+      "submitP95": 3.8,
+      "submitP99": 4.09999999,
+      "samples": 120
+    },
+    "glTime": {
+      "submitP95": 3.89999999,
+      "submitP99": 4.5,
+      "samples": 120
+    },
+    "mean": 0.06344827,
+    "fraction": 0.0005787,
+    "peak": 76,
+    "gpu": {
+      "status": "ready",
+      "draws": 55,
+      "triangles": 106554,
+      "textures": 30,
+      "geometries": 26
+    },
+    "gl": {
+      "status": "ready",
+      "draws": 55,
+      "triangles": 106554,
+      "textures": 18,
+      "geometries": 26
+    },
+    "bytes": 18621812
+  },
+  "priorTrial": {
+    "candidate": {
+      "filename": "morvillestudios-maverick-0.19.0.tgz",
+      "integrity": "sha512-ZL6AVY6hbgrSs+gjFzBMZgWH9b/pdbBdpW6rWJMrMSnF+FkpEJsL4ht/7x0eEAr/Z8b9L78P7QaNv9uuZXTvVw==",
+      "size": 778704,
+      "files": 343
+    },
+    "table": {
+      "direct": "4dd25babd2ae4ddf7f91f8fdc0aa52832b42f143ae130c43c64f08ef6a580373",
+      "tour": {
+        "ms": 571,
+        "mean": 23.437822,
+        "warm": 23.046508,
+        "p99": 1.25,
+        "peak": 2.5
+      },
+      "dense": {
+        "ms": 28.8,
+        "mean": 23.40279,
+        "warm": 23.011825,
+        "p99": 1,
+        "peak": 1.75
+      },
+      "soft": {
+        "ms": 30.3,
+        "mean": 6.306102,
+        "warm": 6.234902,
+        "p99": 0.75,
+        "peak": 1.5
+      },
+      "flicker": 0.242417,
+      "changedPanelChannels": 1228755,
+      "idle": {
+        "n": 120,
+        "p95": 16.6,
+        "p99": 16.9
+      },
+      "intervals": {
+        "n": 120,
+        "p95": 21.2,
+        "p99": 24.6
+      },
+      "submit": {
+        "n": 120,
+        "p95": 3.5,
+        "p99": 11.3
+      },
+      "gpu": {
+        "n": 120,
+        "p95": 9.64432,
+        "p99": 16.16782
+      },
+      "textures": 3,
+      "timingPassed": false
+    },
+    "workerMiss": [
+      {
+        "count": 1000,
+        "mode": "worker",
+        "system": "all",
+        "startup": 11.5,
+        "p95": 3.2,
+        "p99": 6.7,
+        "launches": 2,
+        "peak": 48000,
+        "transferBytes": 32000,
+        "pass": false
+      }
+    ],
+    "reflections": "Five distinct images differed. Restored native morph arithmetic for reflection contributors and rechecked all six samples."
+  }
+}

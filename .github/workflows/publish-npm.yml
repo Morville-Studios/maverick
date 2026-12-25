@@ -52,7 +52,13 @@ jobs:
       - id: checksum
         run: |
           echo "manifest=$(sha256sum .artifacts/npm/release.json | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
-          cat .artifacts/npm/release.json >> "$GITHUB_STEP_SUMMARY"
+          node -e "
+            const [pkg] = require('./.artifacts/npm/release.json').packages
+            require('node:assert/strict').equal(pkg.version, require('./package.json').version)
+            console.log('### Tested package ' + pkg.name + '@' + pkg.version)
+            console.log(pkg.filename + ' (' + pkg.size + ' bytes)')
+            console.log(pkg.integrity)
+          " >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: npm-${{ github.run_id }}

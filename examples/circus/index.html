@@ -60,6 +60,18 @@
     <div class="tribute">
       A browser-based tribute to <strong>Circus Charlie</strong> (original game by <strong>Konami</strong>), built to showcase <strong>Maverick Game Engine™</strong>'s capability to create classic arcade games.
     </div>
+<details id="engine-guide" style="box-sizing:border-box;width:min(94%,54rem);max-width:100%;text-align:left;margin:1rem auto;padding:.8rem 1rem;background:#122133;color:#edf4fa;border-radius:.75rem;font:15px/1.5 system-ui;overflow-wrap:anywhere">
+  <summary style="cursor:pointer;color:#a2f6e6;font-weight:700">How Maverick powers this game</summary>
+  <p>Try these actions in Circus. Select a feature for the wiki or open its source file.</p>
+  <ul style="padding-left:1.2em">
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/05-camera2d.html">Scrolling scenery</a> — Run right. Camera2D follows the player while ParallaxLayer shifts the audience at a different speed. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/circus/src/content/systems/BaseStageScene.js">View BaseStageScene.js</a></li>
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/02-elements-and-sprites.html">Animated states</a> — Compare running, jumping and taking a hit. StateMachine selects the action and AnimationPlayer advances the pose. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/circus/src/content/systems/BaseStageScene.js">View BaseStageScene.js</a></li>
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/09-collisions-and-physics.html">Landings</a> — Jump over a hazard. KinematicBody.step and CollisionSystem resolve the landing. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/circus/src/content/systems/BaseStageScene.js">View BaseStageScene.js</a></li>
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/17-gameplay-primitives.html">Object reuse</a> — Keep moving. ObjectPool returns offscreen hazards for reuse. Inspect the release call in the stage code. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/circus/src/content/systems/BaseStageScene.js">View BaseStageScene.js</a></li>
+  </ul>
+  <a style="color:#8befe1" href="https://maverick.morvillestudios.com/examples.html">All playable examples</a>
+</details>
+
   </div>
 
   <script type="module" src="/src/main.ts"></script>

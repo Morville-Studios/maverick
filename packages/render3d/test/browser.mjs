@@ -91,7 +91,8 @@ try{
     phase=suite
     const {check}=await import('./render-'+suite+'.mjs')
     await page('delivery')
-    const input=(suite==='morph-cost'||suite==='shape-cache')&&process.argv.includes('--all-frames')?true:suite==='deformation'?Buffer.from(testGLB(.2,1)).toString('base64'):suite==='skins'?Buffer.from(testGLB(0,0,{name:'veil',alphaMode:'BLEND',
+    const input=suite==='video19'?fs.readFileSync(new URL('./frames019.webm',import.meta.url)).toString('base64'):
+      (suite==='morph-cost'||suite==='shape-cache')&&process.argv.includes('--all-frames')?true:suite==='deformation'?Buffer.from(testGLB(.2,1)).toString('base64'):suite==='skins'?Buffer.from(testGLB(0,0,{name:'veil',alphaMode:'BLEND',
       pbrMetallicRoughness:{baseColorFactor:[.3,.5,1,.25]}})).toString('base64'):undefined
     const cpu=process.env.MAVERICK_CPU_PROFILE
     if(cpu){
@@ -99,13 +100,21 @@ try{
       await send('Profiler.start')
     }
     const shapes=fs.existsSync(resolve(process.env.MAVERICK_RENDERER_DIST??'dist/render3d','actor-shape-pass.js'))
-    const args=suite==='morph-cost'?[!!input,null,shapes]:
+    const args=suite==='table-bounce'?[process.argv.includes('--baseline018'),process.argv.includes('--pictures')]:
+      suite==='independent19'?[process.argv.includes('--baseline018'),process.argv.includes('--shadows')]:suite==='morph-cost'?[!!input,null,shapes]:
       suite==='parts'||suite==='local-poses'?[shapes]:input===undefined?[]:[input]
     const report=await evaluate('('+check.toString()+')(...'+JSON.stringify(args)+')')
     if(cpu){
       const {profile}=await send('Profiler.stop')
       fs.writeFileSync(cpu,JSON.stringify(profile),{flag:'wx'})
       await send('Profiler.disable')
+    }
+    if(suite==='table-bounce'&&report.pictures){
+      for(const name of ['off','tour','dense','soft']){
+        const png=report.pictures[name].split(',')[1]
+        fs.writeFileSync(resolve('.artifacts','bounce-'+(args[0]?'0181':'019')+'-'+name+'.png'),Buffer.from(png,'base64'))
+      }
+      delete report.pictures
     }
     console.log(JSON.stringify(report))
   }

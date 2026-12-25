@@ -24,11 +24,11 @@ export function morphReads(offset:number,count:number){
 
 /** Keep Three's normal, morph and skin operations intact. Per-actor matrices
  * are evaluated on CPU in double precision before one Float32 conversion. */
-export function batchShader(source:Material,target:Material,poses:DataArrayTexture,instances:DataTexture,offset:number,lanes:number,count:number,slot?:number|Int32Array,sparse=false,rigid=false){
+export function batchShader(source:Material,target:Material,poses:DataArrayTexture,instances:DataTexture,offset:number,lanes:number,count:number,slot?:number|Int32Array,sparse=false,rigid=false,packed=false){
   const ordered=slot instanceof Int32Array
   let shifted=ordered
   const layout=count&&count<=16?count+'-'+offset%4:'generic'
-  const key=poses.image.height+'-'+source.customProgramCacheKey()+'-'+layout+(sparse?'-sparse':'')
+  const key=poses.image.height+'-'+source.customProgramCacheKey()+'-'+layout+(sparse?'-sparse':'')+(packed?'-affine':'')
   target.customProgramCacheKey=()=>key+'-actor-batch-'+(cachedShapes(target)?.start??(cachedShapes(target)?'s':'n'))+'-'+Number(shifted)+Number(rigid)+'-'+lanes+'-'+(ordered?'ordered':slot===undefined?'solid':'single')
   target.onBeforeCompile=(shader,renderer)=>{
     source.onBeforeCompile.call(source,shader,renderer)
@@ -64,10 +64,15 @@ export function batchShader(source:Material,target:Material,poses:DataArrayTextu
         mat4 actorMatrix(int x){return mat4(actorVec(x),actorVec(x+1),actorVec(x+2),actorVec(x+3));}
         mat4 getBoneMatrix(float joint){
           int start=int(joint)*3;
+          ${packed?`
+          vec4 a=texelFetch(poseTable,poseCoord(start,poseRow),0);
+          vec4 b=texelFetch(poseTable,poseCoord(start+1,poseRow),0);
+          vec4 c=texelFetch(poseTable,poseCoord(start+2,poseRow),0);
+          return mat4(vec4(a.xyz,0.),vec4(b.xyz,0.),vec4(c.xyz,0.),vec4(a.w,b.w,c.w,1.));`:`
           vec3 translation=actorVec(5+int(joint)).xyz;
           return mat4(texelFetch(poseTable,poseCoord(start,poseRow),0),
               texelFetch(poseTable,poseCoord(start+1,poseRow),0),
-              texelFetch(poseTable,poseCoord(start+2,poseRow),0),vec4(translation,1.));
+              texelFetch(poseTable,poseCoord(start+2,poseRow),0),vec4(translation,1.));`}
         }
       `)
       .replace('void main() {',`void main() {

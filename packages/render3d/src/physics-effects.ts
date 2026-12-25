@@ -84,6 +84,8 @@ export class PhysicsEffects3D extends PhysicsWorld3D {
   private readonly field:ForceField3D
   constructor(private readonly options:PhysicsEffectsOptions3D){
     super(options)
+    if(options.surfaces?.length&&Array.from(this.bodies.values()).some(body=>body.dynamic&&body.solid))
+      throw RangeError('Static triangle sweeps require a sphere, box or capsule mover. Use fixed world bodies for solids.')
     this.field=options.field??new ForceField3D([])
     for(const joint of options.drives??[]){
       if(this.drives.has(joint.id)||joint.a===joint.b||!this.bodies.has(joint.a)||!this.bodies.has(joint.b)

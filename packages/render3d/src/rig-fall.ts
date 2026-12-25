@@ -1,6 +1,7 @@
+import type {SolidPart} from './solid-types.js'
 import type {Vec3} from './scene.js'
 import type {BoundShape3D} from './physics.js'
-import {type Body, bottom, movePair, separation} from './rig-contact.js'
+import {type Body, bottom, movePair, separation, features, projectedGap} from './rig-contact.js'
 import {type Joint, type RigLimit3D, Articulation, Motion, Constraint} from './rig-impulse.js'
 import {type Q, zero, add, sub, mul, dot, cross, length, clamp, vector, compose, inverse, rotate, spun} from './rig-math.js'
 
@@ -96,7 +97,8 @@ export function contact(rows:Constraint[],a:Motion,b:Motion|undefined,point:Vec3
     rows.push(new Constraint(a,b,axis,cross(ra,axis),cross(rb,axis),0,0,normal,friction))
 }
 
-export function support(shape:BoundShape3D,n:Vec3,other:Vec3):Vec3 {
+export function support(shape:SolidPart,n:Vec3,other:Vec3):Vec3 {
+  if(shape.hull)return shape.hull.support(n,other)
   const g=shape.geometry, p=shape.position
   if(g.kind==='sphere')return add(p,mul(n,g.radius))
   const local=rotate(inverse(shape.rotation),n), delta=rotate(inverse(shape.rotation),sub(other,p))
@@ -107,7 +109,7 @@ export function support(shape:BoundShape3D,n:Vec3,other:Vec3):Vec3 {
   return add(p,rotate(shape.rotation,[extent(axes[0],x),extent(axes[1],y),extent(axes[2],z)]))
 }
 
-function ground(rows:Constraint[],a:Motion,shape:BoundShape3D,floor:number,h:number,finish?:FinishImpact[],sweep=false){
+function ground(rows:Constraint[],a:Motion,shape:SolidPart,floor:number,h:number,finish?:FinishImpact[],sweep=false){
   const g=shape.geometry, p=shape.position
   function at(center:Vec3,r=0){
     const depth=floor-center[1]+r
@@ -115,7 +117,8 @@ function ground(rows:Constraint[],a:Motion,shape:BoundShape3D,floor:number,h:num
     if(sweep&&depth<0&&(depth<-.0001||normalSpeed*h<-.0001))return
     if(depth>=Math.min(-.002,normalSpeed*h-.0001))contact(rows,a,undefined,[center[0],center[1]-r,center[2]],up,depth,h,finish)
   }
-  if(g.kind==='sphere')at(p,g.radius)
+  if(shape.hull)for(const vertex of shape.hull.vertices)at(vertex)
+  else if(g.kind==='sphere')at(p,g.radius)
   else if(g.kind==='capsule'){
     const offset=mul(rotate(shape.rotation,g.axis),g.height/2-g.radius)
     at(add(p,offset),g.radius)
@@ -132,6 +135,7 @@ export const reach=(b:BoundShape3D)=>b.geometry.kind==='sphere'?b.geometry.radiu
 const solid=(b:BoundShape3D)=>!['trigger','hitbox','hurtbox'].includes(b.role)
 
 export function proxies(body:Body,config:Articulation):BoundShape3D[]{
+  if(body.solid)return Array.from({length:body.solid.count},(_,i)=>body.solid!.part(body,i))
   const extras=config.probes.get(body.id)
   return extras?[body,...extras.map(({offset,radius})=>({...body,
     position:add(body.position,rotate(body.rotation,offset)), geometry:{kind:'sphere' as const,radius}}))]:[body]
@@ -179,11 +183,12 @@ function faceContacts(rows:Constraint[],a:Motion,b:Motion,x:BoundShape3D,y:Bound
   return true
 }
 
-function collide(rows:Constraint[],a:Motion,b:Motion|undefined,x:BoundShape3D,y:BoundShape3D,h:number,world=false){
+function collide(rows:Constraint[],a:Motion,b:Motion|undefined,x:SolidPart,y:SolidPart,h:number,world=false){
   const d=sub(x.position,y.position), max=reach(x)+reach(y)
   const margin=b&&!world?0:.00005
   if(dot(d,d)>=(max+margin)*(max+margin))return 0
-  const push=separation(x,margin?marginShape(y,margin):y)
+  const plane=x.hull||y.hull?projectedGap(features(x),features(y),d):undefined
+  const push=plane?(plane.gap<margin?mul(plane.normal,margin-plane.gap):undefined):separation(x,margin?marginShape(y,margin):y)
   if(!push)return 0
   const depth=length(push), n=mul(push,1/depth)
   if(world&&b&&faceContacts(rows,a,b,x,y,n,h,depth-margin))return depth>margin?1:0
@@ -236,7 +241,7 @@ function contacts(rows:Constraint[],all:Motion[],config:Articulation,obstacles:r
     // only its vertical impulse. Keep all linked or sliding bodies on the
     // normal solver path. Sweeps still see and can wake this body.
     if(finish&&pairs&&!pairs[i].length&&!linked.has(a)&&!obstacles.length&&
-      shapes[i].length===1&&x.geometry.kind==='sphere'&&x.position[1]===floor+x.geometry.radius&&
+      !x.solid&&shapes[i].length===1&&x.geometry.kind==='sphere'&&x.position[1]===floor+x.geometry.radius&&
       !a.v[0]&&!a.v[2]&&a.v[1]<=0&&(a.v[1]>=-.5||!x.restitution)&&
       !a.w[0]&&!a.w[1]&&!a.w[2]){
       a.v[1]=0

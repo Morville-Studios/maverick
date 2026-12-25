@@ -94,8 +94,10 @@ jobs:
           npm run build
       - run: npm --prefix examples/spatial run install:candidates
       - name: Compile guides and run examples with the installed candidate
-        run: node tools/qa/integrations018.mjs "$GITHUB_WORKSPACE/examples/spatial/node_modules/@morvillestudios/maverick"
-      - run: node --test tools/qa/crowd-series018.test.mjs
+        run: node tools/qa/integrations018.mjs "$GITHUB_WORKSPACE/examples/spatial/node_modules/@morvillestudios/maverick" --019
+      - name: Check example and guide versions before release stamping
+        run: node --test tools/qa/release-baseline.test.mjs tools/qa/demo-guides.test.mjs
+      - run: node --test tools/qa/crowd-series018.test.mjs tools/qa/ledger019.test.mjs
       - run: node --test examples/spatial/town/xr.test.js examples/spatial/town/picking.test.js
   dependency-review:
     runs-on: ubuntu-latest

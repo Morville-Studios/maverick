@@ -1,3 +1,5 @@
+import {drawActors} from '../actor-batches.js'
+import {inspectPanel} from './panel-query.js'
 import {validateIndirect} from './indirect.js'
 import {inheritReflection} from '../reflections.js'
 import {initializers,checkAbort} from '../shader-ready.js'
@@ -75,7 +77,7 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
   const cel=createCelPass(viewport.authoredCel)
   const lens=new T.PerspectiveCamera()
   let reference,previous,attachment,active,cached,disposed=false, evaluations=0
-  let checkPresentation
+  let checkPresentation,inspector
   function present(scene,camera,draw){
     if(!active){cached=undefined;return draw(camera)}
     const restore=beforeDraw?.(scene,camera)
@@ -127,6 +129,11 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
           view={...view,settings:{...view.settings,focus:Math.max(.001,delta.dot(direction))}}
         }
         projection(lens,view,width,height)
+        if(inspector&&!queue){
+          const {x,y,z,w}=renderer.getCurrentViewport(new T.Vector4())
+          inspectPanel(viewport,scene,lens,view,{left:x,top:renderer.getContext().drawingBufferHeight-y-w,
+            width:z,height:w},inspector)
+        }
         if(reference)reference.set(view.id,snapshot(scene,lens))
         if(pass==='motion'){vectors(renderer,scene,lens,previous?.get(view.id),draw);continue}
         const paint=()=>{
@@ -160,7 +167,19 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
   }
   renderer.present=present
   const bank = {
+    inspect(frame,views,visit,options={}){
+      if(active||typeof visit!=='function')throw Error('Invalid panel inspection')
+      inspector=visit
+      try{return this.render(frame,views,options)}finally{inspector=null}
+    },
+    resetHistory(history,panelId){
+      if(disposed||active)throw Error('Camera bank unavailable')
+      if(panelId===undefined)history?.clear()
+      else history?.delete(panelId)
+      cached=undefined
+    },
     reference(frame,views,options={}){
+      if(active)throw Error('Camera bank unavailable')
       reference=new Map()
       try{this.render(frame,views,options);return reference}finally{reference=null}
     },
@@ -192,13 +211,16 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
       return target
     },
     capture(frame,views,channel='beauty',options={}){
+      if(active)throw Error('Camera bank unavailable')
       if(!passes.includes(channel))throw Error('Unsupported capture pass')
+      if(channel==='id')materials.objects.clear()
       previous=options.previous
       pass=channel
       try{
         const stats=this.render(frame,views,{...options,capture:true})
         if(stats.status!=='ready')throw Error('Capture unavailable: '+stats.status)
-        return {...readPixels(renderer,channel),labels:channel==='id'?Object.fromEntries(materials.labels):undefined}
+        return {...readPixels(renderer,channel),labels:channel==='id'?Object.fromEntries(materials.labels):undefined,
+          ...(channel==='id'?{objects:Object.fromEntries(materials.objects)}:{})}
       }finally{pass='beauty';previous=null}
     },
     get hdr(){return optics.hdr},
@@ -221,7 +243,8 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
           try{
             // Reuse the actual lenses, light counts, material substitutions,
             // offscreen targets and post passes without clearing or drawing.
-            drawPanels(scene,camera,(lens,content=scene)=>renderer.compile(content,lens),true)
+            drawPanels(scene,camera,(lens,content=scene)=>
+              drawActors(content,lens,renderer,()=>renderer.compile(content,lens)),true)
           }finally{active=null}
         },
         present(submit){

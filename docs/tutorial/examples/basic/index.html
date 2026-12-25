@@ -23,6 +23,17 @@
       <label>3D moonlight <input id="moonlight" type="range" min="-90" max="90" value="-35" aria-label="3D moonlight angle"></label>
       <button id="pause-btn" type="button">Pause</button>
     </footer>
+<details id="engine-guide" style="box-sizing:border-box;width:min(94%,54rem);max-width:100%;text-align:left;margin:1rem auto;padding:.8rem 1rem;background:#122133;color:#edf4fa;border-radius:.75rem;font:15px/1.5 system-ui;overflow-wrap:anywhere">
+  <summary style="cursor:pointer;color:#a2f6e6;font-weight:700">How Maverick powers this game</summary>
+  <p>Try these actions in Lantern Lake. Select a feature for the wiki or open its source file.</p>
+  <ul style="padding-left:1.2em">
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/08-input-controls.html">Pointer mapping</a> — Tap the sky near either edge. clientToLogical converts the pointer location to a position in the game, even after resizing. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/basic/index.html">View index.html</a></li>
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/13-lighting-and-particles.html">Particles and reflections</a> — Press Space. ParticleEmitter advances the sparks. The game draws the same sparks upside down inside a clipped region of the lake. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/basic/index.html">View index.html</a></li>
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/examples.html#lighting">Mixed layers</a> — Drag 3D moonlight. Watch the light shift on the sphere behind the flat shoreline. Both layers share the same view. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/basic/index.html">View index.html</a></li>
+  </ul>
+  <a style="color:#8befe1" href="https://maverick.morvillestudios.com/examples.html">All playable examples</a>
+</details>
+
   </main>
   <script type="module">
     import { Game, ParticleEmitter } from './maverick.esm.js';

@@ -1,13 +1,16 @@
+import type {SolidGeometry3D,SolidPart,Projection} from './solid-types.js'
 import type { Vec3 } from './scene.js'
 import type { BoundShape3D } from './physics.js'
 import { type Q, zero, add, sub, mul, dot, cross, length, clamp, inverse, rotate } from './rig-math.js'
 
 export interface Body extends BoundShape3D {
+  solid?:SolidGeometry3D
   offset:Vec3; localRotation:Q; kinematic?:boolean
   velocity:Vec3; angular:Vec3; dynamic:boolean; inverseMass:number; friction:number; restitution:number; excludes:readonly string[]
 }
 
-export function bottom(body:BoundShape3D){
+export function bottom(body:SolidPart){
+  if(body.hull)return Math.min(...body.hull.vertices.map(v=>v[1]))
   const up=rotate(inverse(body.rotation),[0,1,0]),g=body.geometry
   const reach=g.kind==='box'?dot([Math.abs(up[0]),Math.abs(up[1]),Math.abs(up[2])],g.halfExtents):
     g.kind==='sphere'?g.radius:g.radius+(g.height/2-g.radius)*Math.abs(dot(g.axis,up))
@@ -54,7 +57,8 @@ export function penetration(p:Vec3,r:number,b:Pick<BoundShape3D,'position'|'rota
 
 // Candidate separating axes for oriented boxes and rounded segments.
 // Include edge/edge, end-cap/face and closest vertex/segment axes.
-export function features(b:BoundShape3D){
+export function features(b:SolidPart):Projection{
+  if(b.hull)return b.hull
   const g=b.geometry
   if(g.kind==='sphere')return {radius:g.radius,axes:[],vertices:[b.position],edges:[]}
   if(g.kind==='capsule'){
@@ -82,6 +86,8 @@ export function separation(a:BoundShape3D,b:BoundShape3D):Vec3|undefined {
 /** The most separated candidate plane. Positive values certify disjoint shapes.
  * Discrete contacts can return on the first separating axis. Sweeps need its gap. */
 export function projectedGap(left:ReturnType<typeof features>,right:ReturnType<typeof features>,offset:Vec3,discrete=false){
+  const project=left.project??right.project
+  if(project)return project(left,right)
   const axes=[...left.axes,...right.axes]
   for(const u of left.axes)for(const v of right.axes)axes.push(cross(u,v))
   if(left.radius||right.radius){

@@ -1,6 +1,6 @@
 # Circus Charlie (`examples/circus/`)
 
-A retro 8-bit (`256×240`, crisp pixelated scaling) 5-stage arcade tribute to **Circus Charlie** (originally created by **Konami**), built to showcase **Maverick Game Engine™ `0.12.0`**'s capability to create classic browser-based games with modular scenes, swappable PNG sprite sheets, and `.wav` audio.
+A retro 8-bit (`256×240`, crisp pixelated scaling) 5-stage arcade tribute to **Circus Charlie** (originally created by **Konami**), built to showcase **Maverick Game Engine™**'s capability to create classic browser-based games with modular scenes, swappable PNG sprite sheets, and `.wav` audio.
 
 The project index is schema v5. Maverick's Sprite Studio owns the logo and seven gameplay sheets, including per-frame body, hurt, hit and trigger regions, pivots and clips. UI Studio owns the title, stage-select and results layouts. Audio Studio owns `managed-stage-clear`. Scene/Object Studio own data attached to all five scripted stages: ten Stage 1 pots, a Stage 2 monkey spawn, Stage 3 balls, Stage 4 springs and Stage 5 rope anchors. The live game reads authored frames, menu controls, stage placements and clear-cue volume while retaining its JavaScript movement, scoring and progression rules. Maverick KinematicBody advances airborne movement on all five stages and gravity for jumping monkeys. CollisionSystem resolves floor landings in stages one and two. The game decides which moving objects catch the performer, award points or end the run. Run `npm run check:project` and `npm run build` after an IDE save.
 

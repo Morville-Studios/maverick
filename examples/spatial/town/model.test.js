@@ -129,3 +129,64 @@ test('session retains delayed GPU samples and distinguishes absent refresh and t
   assert.equal(metrics.unknownRate,1)
   assert.equal(eyes[0].width,1920)
 })
+
+import {nativeTimingIssues,reviewTown} from './acceptance.js'
+import {headsetQuality3D} from '@morvillestudios/maverick/production'
+
+test('native headset Auto recovers at display cadence and retains its native floor',()=>{
+  const auto=headsetQuality3D(72)
+  const sample=(count,ms,hidden=false)=>{for(let i=0;i<count;i++)auto.observe(ms,hidden)}
+  sample(200,28,true)
+  assert.equal(auto.settings.level,'quality')
+  sample(12,28)
+  assert.equal(auto.settings.level,'balanced')
+  sample(160,28)
+  assert.equal(auto.settings.reason,'floor-miss')
+  assert.equal(auto.settings.scale,1)
+  sample(180,1000/72)
+  assert.equal(auto.settings.level,'balanced')
+  sample(180,1000/72)
+  assert.equal(auto.settings.level,'quality')
+  assert.equal(auto.settings.direct,true)
+  const fixed=headsetQuality3D(90,'balanced')
+  for(let i=0;i<300;i++)fixed.observe(100)
+  assert.equal(fixed.settings.level,'balanced')
+  assert.equal(fixed.settings.scale,1)
+})
+
+test('synthetic five-minute receipt includes Auto switches and rejects incomplete evidence',()=>{
+  const session=townSession('auto')
+  const segment=()=>session.change('auto',{scale:1,direct:true})
+  const settings={comparison:null,initialActors:3,capabilities:{backend:'webgl2'},
+    eyes:['left','right'].map(eye=>({eye,width:1024,height:1024,renderWidth:1024,renderHeight:1024}))}
+  const frame={settings,updates:2,reused:1,cpuMs:4,profile:{draws:10,triangles:20}}
+  segment()
+  session.sample('walk',0,72,frame)
+  for(let i=1;i<=21600;i++){
+    if(i===5000)segment()
+    session.sample('walk',(i===5000?2000:1000)/72,72,frame)
+  }
+  session.completed=true
+  const result=session.report()
+  assert.equal(result.aggregate.estimatedMissed,1)
+  assert.equal(result.aggregate.intervalMs.count,21600)
+  assert.equal(result.changes[1].metrics.estimatedMissed,0)
+  assert.equal(result.changes[0].motionSamples,10000)
+  assert.deepEqual(nativeTimingIssues(result),[])
+  for(const override of [{estimatedMissed:220},{elapsedMs:299999},{ratesHz:[90]},{unknownRate:1},{dropped:1}])
+    assert.ok(nativeTimingIssues({...result,aggregate:{...result.aggregate,...override}}).length)
+  assert.ok(nativeTimingIssues({...result,interrupted:true}).length)
+  const input={...result,actions:['head','turn','teleport','pickup','release','npc']}
+  const synthetic={agent:'synthetic',headsetAndFirmware:'Synthetic test fixture',
+    assetSHA256:Object.fromEntries(['celia','amara','rowan'].map(id=>[id+'.glb','a'.repeat(64)])),
+    sessions:[input,result,result]}
+  const review=reviewTown(synthetic)
+  assert.deepEqual(review.issues,[])
+  assert.match(review.physicalReview,/Required/)
+  result.changes[0].minActors=1
+  assert.ok(nativeTimingIssues(result).length)
+  result.changes[0].minActors=3
+  result.changes[0].eyes[1].renderWidth=768
+  assert.ok(nativeTimingIssues(result).length)
+  assert.ok(reviewTown({sessions:[result]}).issues.length)
+})

@@ -1,8 +1,9 @@
-import {FrameProfiler3D,ParticleEmitter3D, WaterSurface3D, Breakable3D, mountParticleEditor3D} from '@morvillestudios/maverick/production'
+import {headsetQuality3D,PreviewQuality3D,FrameProfiler3D,ParticleEmitter3D, WaterSurface3D, Breakable3D, mountParticleEditor3D} from '@morvillestudios/maverick/production'
 import * as T from 'three'
-import {mountGameShell} from '@morvillestudios/maverick'
+import {LoadingSession,mountGameShell} from '@morvillestudios/maverick'
 import {createCameraBank} from '@morvillestudios/maverick/cinematic'
-import {createViewport,prepareGLB} from '@morvillestudios/maverick/render3d'
+import {models,loadModels} from '../models.js'
+import {createViewport} from '@morvillestudios/maverick/render3d'
 import {parade} from './parade.js'
 import {townBoard} from './board.js'
 import {square} from './square.js'
@@ -13,10 +14,11 @@ import {townSession} from './report.js'
 
 const $=id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),note=$('note')
-let paused=false,disposed=false
+let paused=false,disposed=false,desktopBudget,headsetBudget
 const shell=mountGameShell(canvas.parentElement,{
-  title:'Town Square',shading:'realistic',brightness:100,shadows:true,storageKey:'town',
+  title:'Town Square',profile:'manual',independentResolution:true,shading:'realistic',brightness:100,shadows:true,storageKey:'town',
   onSettings(settings){
+    desktopBudget=PreviewQuality3D.fromProfile(settings.profile)
     headsetView?.setLook(settings.shading)
     layout()
   },
@@ -27,16 +29,20 @@ const shell=mountGameShell(canvas.parentElement,{
     clearCursor()
   }
 })
+desktopBudget=PreviewQuality3D.fromProfile(shell.settings.profile)
+const loading=new LoadingSession(desktopBudget?.loading??{concurrency:1})
 shell.surface.append(canvas,note)
 
-const town=square(),state=createTown()
+const town=square()
+let state=createTown()
 const desktopTiming=timing(),sessions=[]
 let capture
 // Set context attributes before the viewport acquires this canvas.
 if(navigator.xr)canvas.getContext('webgl2',{xrCompatible:true,alpha:true,antialias:false})
-const view=createViewport(canvas,{authoredCel:true})
+const view=createViewport(canvas,{authoredCel:true,cacheActorPoses:true})
 const skinned=new Map()
 let profiler,trial
+const lastClips=new Map()
 const rig=new T.Group(),ray=new T.Raycaster()
 let bank=createCameraBank(view,beforeDraw),headsetView,xr
 const desktop={id:'mouse',inside:false},mouse=new T.Vector2()
@@ -89,9 +95,11 @@ function command(action){
       cycle('quality')
       const preset=quality.value
       if(capture){
-        const next=preset==='direct'?1:Number(preset)
+        const direct=preset==='direct'||preset==='auto'
+        const next=direct?1:Number(preset)
         try{
-          headsetView.setQuality(next,preset==='direct')
+          headsetView.setQuality(next,direct)
+          headsetBudget=preset==='auto'?headsetQuality3D(active.frameRate||72):undefined
           recordQuality(preset)
           scale=next
         }catch(error){
@@ -217,7 +225,9 @@ function handTarget(pointer){
 }
 function grab(pointer){
   if(trial||hit(pointer)!=='ball')return false
-  return select(state,'ball',pointer,handTarget(pointer))
+  const grabbed=select(state,'ball',pointer,handTarget(pointer))
+  if(grabbed)capture?.action('pickup')
+  return grabbed
 }
 function press(pointer,kind) {
   const action=hit(pointer)
@@ -230,6 +240,7 @@ function press(pointer,kind) {
     return true
   }
   if(!(action==='ball'?grab(pointer):select(state,action,pointer)))return false
+  if(Number.isInteger(action))capture?.action('npc')
   if(state.last==='teleport'){angle=0;pitch=-.14}
   note.textContent=state.last==='teleport'?'Moved to marker '+(state.pad+1):action==='ball'?'Release to drop':'Hello!'
   return true
@@ -269,6 +280,11 @@ function frame(ms) {
   previous=ms
   const session=active
   if(session&&view.status!=='ready')throw Error('Renderer '+view.status)
+  if(elapsed>0){
+    if(session && headsetBudget?.observe(elapsed,session.visibilityState!=='visible'))recordQuality('auto')
+    if(!session)desktopBudget?.observe(elapsed,{hidden:document.hidden,synchronized:true,loading:paused})
+  }
+  const budget=(session?headsetBudget:desktopBudget)?.settings
   const dt=Math.min(.08,Math.max(0,elapsed/1000))
   if(session||!paused)advance(state,dt,state.owner?handTarget(state.owner):undefined)
   const [x,z]=pads[state.pad]
@@ -277,10 +293,31 @@ function frame(ms) {
   if(trial){
     // Keep the rig at the start pad. The viewer always retains real head motion.
     state.people=trial.people
-    state.clocks.fill((ms-(trial.start??=ms))/1000)
+    state.time=(ms-(trial.start??=ms))/1000
+    state.clocks.fill(state.time)
     state.wave.fill(0)
   }
   const current=Array.from({length:state.people},(_,i)=>actor(state,i))
+  let reused=0
+  if(session){
+    const head=headsetView.getCamera()
+    const eye=rig.localToWorld(new T.Vector3(head.x,0,head.z))
+    const point=new T.Vector3()
+    for(const person of current){
+      const motion=person.motion
+      // Only reuse distant walk cycles under load. Translation, interaction and
+      // nearby animation remain per-frame, even at the Auto floor.
+      if(headsetBudget&&budget.level!=='quality'&&!person.jointOffsets&&point.fromArray(person.position).distanceTo(eye)>4){
+        const hz=budget.level==='performance'?24:36
+        motion.seconds=Math.floor(motion.seconds*hz)/hz
+      }
+      const old=lastClips.get(person.id)
+      if(old&&old.clip===motion.clip&&old.seconds===motion.seconds&&!person.jointOffsets)reused++
+      if(person.jointOffsets)lastClips.delete(person.id)
+      else lastClips.set(person.id,motion)
+    }
+    for(const id of lastClips.keys())if(!current.some(p=>p.id===id))lastClips.delete(id)
+  }
   for(const [i,person] of town.people.entries())person.shadow.visible=i<state.people
   current.forEach((a,i)=>{
     const {hit,shadow}=town.people[i]
@@ -304,7 +341,7 @@ function frame(ms) {
   board.update({weather:$('weather').selectedOptions[0].text,look:'Style · '+shell.settings.shading,
     particles:'Effect · '+(hiddenEffect?'off':effect.preset),fireworks:'Launch fireworks',less:'− Walker',more:'+ Walker · '+state.people,
     resetBall:'Return ball · '+state.score+' pts',quality:quality.selectedOptions[0].text,close:'Close ×',exit:'Exit VR'},state.score,!!session,tracking)
-  fireworks?.update(state.time)
+  if(!trial)fireworks?.update(state.time)
   pool.setReflections(!session)
   pool.update(state.time)
   if(!hiddenEffect){
@@ -312,15 +349,14 @@ function frame(ms) {
     if(effect.preset==='fountain')rings.update(state.time)
   }
   weather?.update(state.time)
-  blast?.update(state.time)
-  crate.update(state.time)
+  if(!trial){blast?.update(state.time);crate.update(state.time)}
   town.prop.position.fromArray(state.sphere.position)
   town.prop.material.emissive.setHex(focus.has('ball')?0x678400:0)
   const yaw=state.yaw+angle
   const position=[x,1.64,z]
   const target=[x-Math.sin(yaw)*Math.cos(pitch),1.64+Math.sin(pitch),z-Math.cos(yaw)*Math.cos(pitch)]
   const snapshot={camera:{kind:'perspective',position,target,fov:1.15,near:.04,far:80},
-    nodes:[],actors:current,sun:{position:[5,9,5],intensity:2.15,shadows:session?(trial?.shadows??scale>=1):shell.settings.shadows},ambient:1.65,background:weather?0x879fbf:0x8dd8f5}
+    nodes:[],actors:current,sun:{position:[5,9,5],intensity:2.15,shadowSize:budget?.shadowSize,shadows:session?(trial?.shadows??budget?.shadows??scale>=1):shell.settings.shadows},ambient:1.65,background:weather?0x879fbf:0x8dd8f5}
   if(march&&!session)Object.assign(snapshot,march(paused?0:dt,state.time,snapshot.camera,canvas,shell.settings.shading))
   else delete canvas.dataset.marchers
   const stats=session?profiler.measure(capture.drawn,()=>view.render(snapshot)):bank.render(snapshot,[
@@ -337,12 +373,13 @@ function frame(ms) {
       capture.checkFrame=false
     }
     capture.sample(state.last==='walk'&&moving?'head':state.last,elapsed,session.frameRate??0,{
-      cpuMs:performance.now()-started,profile:profiler.latest(),
+      cpuMs:performance.now()-started,profile:profiler.latest(),updates:current.length-reused,reused,
+      floorMiss:budget?.reason==='floor-miss',
       settings:first?{eyes:headsetView.eyes,capabilities:profiler.capabilities,memory:profiler.memory(),
         initialActors:current.length,submittedClips:current.length,
         sourceSkinnedTriangles:current.every(a=>skinned.has(a.asset))?
           current.reduce((n,a)=>n+skinned.get(a.asset),0):null,
-        comparison:trial?.people??null,shadows:snapshot.sun.shadows,look:shell.settings.shading,weather:$('weather').value,effect:hiddenEffect?'off':effect.preset}:undefined
+        comparison:trial?.people??null,trialEffects:trial?.effects,headMotion:'live',shadows:snapshot.sun.shadows,look:shell.settings.shading,weather:weather?$('weather').value:'',effect:hiddenEffect?'off':effect.preset}:undefined
     })
   }else desktopTiming.add(state.last,elapsed,0)
   state.last='walk'
@@ -426,7 +463,8 @@ const enter=$('enter'),quality=$('quality')
 function recordQuality(preset){
   const applied=headsetView.quality
   canvas.dataset.aa=applied.antialias
-  capture.change(preset,applied)
+  const auto=headsetBudget?.settings
+  capture.change(preset,{...applied,level:auto?.level,shadowSize:auto?.shadowSize,reason:auto?.reason,targetMs:auto?.targetMs})
   capture.checkFrame=true
 }
 let active=null
@@ -435,11 +473,16 @@ function resume(session){
   clearTimeout(capture?.timer)
   profiler?.dispose()
   profiler=undefined
+  headsetBudget=undefined
   const reason=capture?.error
+  if(capture)capture.completed=!reason&&capture.drawn>0
+  lastClips.clear()
   releaseHeadset()
   bank=createCameraBank(view,beforeDraw)
   if(trial){
-    Object.assign(state,trial.saved)
+    for(const emitter of trial.temporary)emitter.dispose()
+    ;({state,effect,rings,weather,hiddenEffect}=trial.saved)
+    for(const emitter of trial.detached)emitter.attach(view)
     trial=undefined
   }
   capture=null;active=null;previous=undefined
@@ -469,13 +512,30 @@ enter.onclick=async()=>{
     cancelAnimationFrame(raf);clearCursor();previous=undefined
     capture=attempt
     if($('trial').value!==''){
-      const {people,pad,yaw,clocks,wave}=state
-      trial={people:Number($('trial').value),saved:{people,pad,yaw,clocks:[...clocks],wave:[...wave]},
+      const effects=$('trialEffects').value==='on'
+      const detached=[...(!hiddenEffect?[effect,...(effect.preset==='fountain'?[rings]:[])]:[]),
+        weather,fireworks,blast].filter(Boolean)
+      trial={people:Number($('trial').value),effects,detached,temporary:[],
+        saved:{state,effect,rings,weather,hiddenEffect},
         shadows:$('trialShadows').value?$('trialShadows').value==='on':undefined}
-      state.pad=0;state.yaw=0
+      state=createTown()
+      board.menu.visible=false
+      for(const emitter of detached)emitter.detach()
+      const fresh=source=>{
+        const emitter=new ParticleEmitter3D(source.settings).attach(view)
+        trial.temporary.push(emitter)
+        return emitter
+      }
+      hiddenEffect=hiddenEffect||!effects
+      if(!hiddenEffect){
+        effect=fresh(effect)
+        if(effect.preset==='fountain')rings=fresh(rings)
+      }
+      weather=effects&&weather?fresh(weather):undefined
     }
     profiler=new FrameProfiler3D(view)
-    const direct=attempt.preset==='direct'
+    headsetBudget=attempt.preset==='auto'?headsetQuality3D(session.frameRate||72):undefined
+    const direct=attempt.preset==='direct'||!!headsetBudget
     scale=attempt.scale
     // Reschedule only when the deadline expires. A session can stall after
     // successful draws, including after switching presets in Town Hall.
@@ -503,7 +563,7 @@ enter.onclick=async()=>{
     headsetView.setLook(shell.settings.shading)
     xr=attachXR({renderer:{xr:headsetView},rig,press,up,grab,release:p=>release(state,p),cancel,menu:toggleBoard,turn,hit,live})
     guard()
-    session.addEventListener('visibilitychange',()=>{if(session===active)guard()})
+    session.addEventListener('visibilitychange',()=>{if(session===active){attempt.interrupt();guard()}})
     const gl=canvas.getContext('webgl2')
     if(!gl.getContextAttributes()?.xrCompatible)await gl.makeXRCompatible()
     if(active!==session||attempt.error)return
@@ -537,12 +597,13 @@ enter.onclick=async()=>{
 }
 async function init(){
   layout()
-  for(const asset of ['rowan','amara','celia']){
-    const {asset:info}=await prepareGLB(view,asset,asset==='celia'&&document.documentElement.dataset.celia || './'+asset+'.glb',{clips:['idle','walk']})
+  await loadModels(loading,view)
+  if(disposed)return
+  for(const asset of models){
+    const {asset:info}=loading.get(asset)
     if(info.meshes?.every(m=>m.triangles!==undefined))
       skinned.set(asset,info.meshes.reduce((n,m)=>n+(m.skinned?m.triangles:0),0))
   }
-  if(disposed)return
   ready=true;raf=requestAnimationFrame(preview)
   note.textContent='Drag to look around · Select a walker to say hello'
   const available=isSecureContext && await navigator.xr?.isSessionSupported('immersive-vr').catch(()=>false)
@@ -565,6 +626,7 @@ window.addEventListener('pagehide',e=>{
   board.dispose()
   fireworks?.dispose()
   editor.dispose()
+  loading.dispose()
   view.dispose()
   shell.dispose()
 })

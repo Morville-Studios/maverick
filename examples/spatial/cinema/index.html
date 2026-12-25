@@ -32,4 +32,16 @@ dialog{background:#151f30;border:1px solid #7385a0;color:#eef3ff;border-radius:1
 <output id="results">Ready</output>
 <button id="run">Start</button> <button id="cancel">Close</button>
 </dialog>
+
+<details id="engine-guide" style="box-sizing:border-box;width:min(94%,54rem);max-width:100%;text-align:left;margin:1rem auto;padding:.8rem 1rem;background:#122133;color:#edf4fa;border-radius:.75rem;font:15px/1.5 system-ui;overflow-wrap:anywhere">
+  <summary style="cursor:pointer;color:#a2f6e6;font-weight:700">How Maverick powers this game</summary>
+  <p>Try these actions in After School. Select a feature for the wiki or open its source file.</p>
+  <ul style="padding-left:1.2em">
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/05-camera2d.html">Camera paths</a> — Choose Slow camera push and play. cameraTrack3D moves the view. Compare the two angles in Split screen with createCameraBank. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/spatial/cinema/main.js">View main.js</a></li>
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/examples.html#lighting">Lighting and color</a> — Adjust Warmth while paused. temperatureFromWarmth changes the light. Compare color grading with the Color LUT control. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/spatial/cinema/main.js">View main.js</a></li>
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/examples.html#capture">Capture</a> — Use Test render. captureTake renders a sequence without saving a movie. Look at the progress and output dimensions. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/spatial/cinema/main.js">View main.js</a></li>
+    <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/examples.html#video">Reference playback</a> — Choose a local reference video and press Play. GameVideo draws the reference inset over the scene for comparison. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/spatial/cinema/reference.js">View reference.js</a></li>
+  </ul>
+  <a style="color:#8befe1" href="https://maverick.morvillestudios.com/examples.html">All playable examples</a>
+</details>
 <script type="module" src="./main.js"></script></main></body></html>

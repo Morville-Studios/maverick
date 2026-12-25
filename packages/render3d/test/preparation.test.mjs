@@ -55,7 +55,7 @@ test('shader readiness yields, checks link errors and stops polling after cancel
     getProgramParameter:(_,key)=>key===1?linked:++checks>1,
     getProgramInfoLog:()=>'invalid link',getAttachedShaders:()=>[{}],getShaderInfoLog:()=>'vertex problem'
   }
-  const renderer={compile(){},getContext:()=>gl,info:{programs:[{program:{}}]}}
+  const renderer={shadowMap:{enabled:false},compile(){},getContext:()=>gl,info:{programs:[{program:{}}]}}
   const run=(check=()=>{})=>preparePrograms(renderer,{}, {},check)
   const preparing=run()
   assert.equal(checks,0)

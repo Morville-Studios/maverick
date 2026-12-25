@@ -1,5 +1,13 @@
 # Maverick product roadmap
 
+**1.0.0 performance review deferred by owner** · Recheck quality and performance on a quiet machine. The 1080p moving tabletop exceeded the frame budget. Keep the original 16.67/25 ms limits. [SDLC-018 evidence and next test](benchmarks/evidence-019.md#stable-release-candidate).
+
+[1.0.0 package verification](benchmarks/evidence-019.md#stable-release-candidate) · SPEC-019 and all requirement IDs remain unchanged.
+
+**G117–G124 passed 8/8 local checks** in the [expanded candidate](benchmarks/evidence-019.md#expanded-0190-candidate). Timings, operator review and peer comparisons are tracked separately.
+
+[Owner-approved ten-engine extension G117–G124](COMPETITOR-REVIEW-019.md) adds eight browser outcomes to 1.0.0. Keep the original denominators and exclusions unchanged.
+
 [Additional browser requirements G112–G116 and reopened defects](COMPETITOR-REVIEW-018.md) extend the original 104 browser requirements to 109. The seven excluded platform items stay separate.
 
 [Using Maverick](USAGE.md) · [AI integration guide](AI-GUIDE.md) · [All package imports](USAGE.md#choose-an-import)
@@ -8,24 +16,24 @@ This is the current cross-product delivery plan for Maverick. It replaces the ol
 
 ## Current priorities
 
-### 0.19.0 · Browser capabilities and XR quality
+### 1.0.0 · Browser capabilities and XR quality
 
 Follow [SPEC-019](SPEC-019.md) and [MAV-151](engineering/tasks/MAV-151.md) in order. A covers shared graphics and compute, B physics and navigation, C lighting, D scheduled simulation, E streaming, F the existing G051 and original PICO 4, and G independent package and comparison evidence. Carry every prior acceptance check forward.
 
 0.18.0 passed 104/104 original browser requirements and all five additions locally. [G051 full-detail rendering](benchmarks/full-detail-018.md#local-shape-cache) met all four timing and image criteria. The seven exclusions and deferred matched competitor comparison remain separate. See the [candidate API guide](MAVERICK-018.md). The 0.16.0 separation and 0.17.0 local results remain the baseline.
 
-#### Cinemo requests for 0.19.0
+#### Cinemo requests for 1.0.0
 
-**Planned and paused.** All ten requests from Cinemo 0.2.0 are in the 0.19.0 roadmap. Cinemo reported against Maverick 0.17.0. Check the completed 0.18.0 package first. M01 is a confirmed defect on 0.17.0. M02–M05 cover performance and integration. M06–M10 request capabilities or regression protection. Track these ten separately from the original [ledger](engineering/tasks/MAV-151.md#cinemo-planning-addendum) until implementation is authorized.
+[Package guide](MAVERICK-019.md) · [Local results and external checks](benchmarks/evidence-019.md). All ten requests from Cinemo 0.2.0 are in the 1.0.0 roadmap. Cinemo reconfirmed M01 on published 0.18.1. See the [updated acceptance record](benchmarks/cinemo-019.md) for the revised checks. M02–M05 cover performance and integration. M06–M10 request capabilities or regression protection. Track these ten separately from the original [ledger](engineering/tasks/MAV-151.md#cinemo-planning-addendum) for separate reporting.
 
 | Request | Priority | Roadmap ID | Existing work | Acceptance check |
 |---|---|---|---|---|
 | M01 · Indirect light | Critical | 019-C3 | C1, C2 | Reproduce the orange sphere and tabletop from frames 143–144. Compare indirect off, 48 and 128 samples at strength 4, and 128 at strength 1. Require continuous diffuse spill without arcs, highlight copies, shimmer, leaks or stale light across motion and cuts. Preserve direct lighting and material appearance. |
-| M02 · First complete frame | High | 019-E3 | E1, E2, A4, `prepareFrameAsync` | Compare cold and warm runs with identical assets and cameras. Measure CPU preparation, texture uploads, shader compilation, GPU time where available and presentation separately. Improve startup with complete models, textures, lighting and shadows. Check multi-view reuse, delayed actors, cancellation and cleanup. Cinemo’s 4,616 ms upload and 7,212 ms host-inclusive presentation are context only. |
-| M03 · Independent actors | High | 019-A6 | A4, F1, `batchActorSkins` | Compare batched and isolated timings and images across cameras, shadows and auxiliary passes. Vary poses, layer times, expressions, material overrides, transparent hair and joint attachments. Require independent state and compatible fallback. Preserve G051 without rerunning it as a new requirement. |
-| M04 · Spatial audio routing | Medium | 019-G4 | `SoundMixer`, spatial voices | Route stereo to a caller-owned destination while playback continues. Verify channel order, volume, movement, listener orientation and attenuation. Repeatedly connect and disconnect without duplicate output, context interception or `ScriptProcessorNode`. |
+| M02 · First complete frame | High | 019-E3 | E1, E2, A4, `prepareFrameAsync` | Compare cold and warm medians and p95 with identical assets and cameras. Measure CPU preparation, texture uploads, shader compilation, GPU time where available and presentation separately. Improve startup with complete models, textures, lighting and shadows. Check multi-view reuse, delayed actors, cancellation and cleanup. Cinemo’s 4,616 ms upload and 7,212 ms host-inclusive presentation are context only. |
+| M03 · Independent actors | High | 019-A6 | A4, F1, `batchActorSkins` | Report active submissions and fallback reasons. Compare batched and isolated timings in both orders and images across cameras, shadows and auxiliary passes. Vary poses, layer times, expressions, material overrides, transparent hair and joint attachments. Require independent state and compatible fallback. Preserve G051 without rerunning it as a new requirement. |
+| M04 · Spatial audio routing | Medium | 019-G4 | `SoundMixer`, spatial voices | Route stereo to a caller-owned destination while playback continues. Verify left, center and right channel order, volume, movement, listener orientation and attenuation. Repeatedly connect and disconnect without duplicate output, context interception or `ScriptProcessorNode`. |
 | M05 · Render pass definitions | Medium | 019-A8 | A4, G1, camera bank capture | Publish decoding rules and expected values for all seven passes. Verify near/far depth and linearization, normal space and packing, stable IDs, motion units and direction, color transfer, alpha conventions and transparency using a known-distance plane, moving object and translucent edge. |
-| M06 · Resolved camera queries | High | 019-A7 | A4, `screenProjection3D`, `projectedDetail3D` | Compare projected points, joints, rays, bounds, pixel size, depth, frustum clipping, partial visibility and occlusion against rendered panels. Cover animated and tracked cameras, physical lenses, both sensor fits, anamorphic squeeze, transitions and multiple resolutions. |
+| M06 · Resolved camera queries | High | 019-A7 | A4, `screenProjection3D`, `projectedDetail3D` | Require a rendered mark within one display pixel in both panels. Compare projected points, joints, rays, bounds, pixel size, depth, frustum clipping, partial visibility and occlusion against rendered panels. Cover animated and tracked cameras, physical lenses, both sensor fits, anamorphic squeeze, transitions and multiple resolutions. |
 | M07 · Animated contacts | High | 019-B5 | B1, `raycast3D`, `castShape3D`, rig contacts | Check animated mesh and joint-proxy queries against known prop positions. Verify closest points, signed gaps and penetration, contact normals, sweeps between samples, actor and attachment exclusions, and deterministic arbitrary-time sampling. |
 | M08 · Runtime constraints | High | 019-B6 | B1, `solveLimb3D`, `solveEffectors3D`, `layerPose3D` | Maintain end position and orientation during independent torso motion. Check pole targets, joint limits, world and object targets, weighted blending, smooth acquisition and release, and matching reverse seeks. |
 | M09 · Animation diagnostics | Medium | 019-B7 | B6, pose layers and attachments | Use deliberately overlapping layers. Identify active layers, effective weights, masks, additive and override contributions and channel conflicts. Compare transforms before and after constraints, final pose and attachments. Diagnostics must leave independent clocks and sampled poses unchanged. |
@@ -77,7 +85,7 @@ The independent IDE and headless games passed against the same archive before re
 
 ### 0.17.0 — Runtime completion, performance and reliability
 
-**AC1–AC19 verified locally · Release pending.** The original eight pillars remain in scope. [Ten additional requirements](SPEC-017.md#expanded-0170-requirements) cover dynamic global illumination, virtualized geometry, large-scale rendering and crowds, advanced physics, shader programming, open worlds, multiplayer synchronization, PC and mobile delivery with Steam preparation for Windows and Linux, GPU simulation and production profiling. The [earlier results](engineering/RUNTIME-017.md#disposition) cover the first pass only. See [results and limitations](engineering/EXPANDED-017.md) for the expanded archive.
+**Historical 0.17.0 results · AC1–AC19 verified locally.** The original eight pillars remain in scope. [Ten additional requirements](SPEC-017.md#expanded-0170-requirements) cover dynamic global illumination, virtualized geometry, large-scale rendering and crowds, advanced physics, shader programming, open worlds, multiplayer synchronization, PC and mobile delivery with Steam preparation for Windows and Linux, GPU simulation and production profiling. The [earlier results](engineering/RUNTIME-017.md#disposition) cover the first pass only. See [results and limitations](engineering/EXPANDED-017.md) for the expanded archive.
 
 | Work | Required outcome |
 |---|---|
@@ -89,6 +97,10 @@ The independent IDE and headless games passed against the same archive before re
 [All eight approved pillars](SPEC-017.md#approved-additions) include collision queries and constraints, character movement and animation, NPCs, rendering, cameras and 3D audio, world streaming, data-driven gameplay, replay, diagnostics and accessibility.
 
 [Runtime guide](MAVERICK-017.md) · [Game example](../examples/mission/README.md) · [Verification](engineering/EXPANDED-017.md) · [Detailed scope and acceptance](SPEC-017.md) · [Delivery sequence and issue tracking](engineering/tasks/MAV-149.md) · [External testing](EXTERNAL-TESTING.md)
+
+## After 1.0.0
+
+[Character rendering interoperability](NEXT-CHARACTER-QUALITY.md) records proposed work with Avatarium and Cinemo. No version is assigned. These items are outside the 1.0.0 acceptance criteria.
 
 ## Prior milestones and workstream references
 

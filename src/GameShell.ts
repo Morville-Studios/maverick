@@ -1,6 +1,8 @@
 import type { GameAccessibility } from './GameAccessibility';
 /** Display settings are independent of logical scene dimensions. */
 export interface GameGraphicsOptions {
+  /** Only enable when the host can recreate the viewport. */
+  backend?: 'auto' | 'webgpu' | 'webgl2';
   /** Expose preview quality choices. Selecting a scale directly switches to manual. */
   profile?: 'manual' | 'performance' | 'balanced' | 'quality' | 'auto';
   /** Supply a default to expose the selector. Original restores authored camera looks. */
@@ -16,6 +18,8 @@ export interface GameDisplaySettings extends GameGraphicsOptions, Partial<GameAc
   renderScale: number;
 }
 export interface GameShellOptions extends GameGraphicsOptions {
+  /** Keep the chosen quality budget when changing output resolution. */
+  independentResolution?: boolean;
   /** Supply {} to expose subtitles, text sizing and reduced motion in the options dialog. */
   accessibility?: Partial<GameAccessibility>;
   /** Optional key for graphics preferences scoped to this game. */
@@ -188,8 +192,8 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
     }
     if (!notify) return;
     if (store) {
-      const {renderScale,profile,shading,brightness,shadows,filter} = settings;
-      try { doc.defaultView?.localStorage.setItem(store, JSON.stringify({scale:renderScale,profile,shading,brightness,shadows,filter,
+      const {renderScale,backend,profile,shading,brightness,shadows,filter} = settings;
+      try { doc.defaultView?.localStorage.setItem(store, JSON.stringify({scale:renderScale,backend,profile,shading,brightness,shadows,filter,
         subtitles:settings.subtitles,uiScale:settings.uiScale,reducedMotion:settings.reducedMotion})); }
       catch { /* Settings still work without storage. */ }
     }
@@ -197,7 +201,8 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
   }
   function selector<K extends keyof GameGraphicsOptions | keyof GameAccessibility | 'renderScale'>(key: K, label: string,
     initial: GameDisplaySettings[K], values: GameDisplaySettings[K][], labels: string[]) {
-    const select = add(add(dialog,'label',label),'select');
+    const title = key==='renderScale'?'Resolution':key==='profile'?'Graphics quality':label;
+    const select = add(add(dialog,'label',title),'select');
     select.setAttribute('aria-label',label);
     values.forEach((v,i)=>add(select,'option',labels[i]).value=String(v));
     const set = (value: GameDisplaySettings[K]) => {
@@ -209,7 +214,7 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
     if (key !== 'subtitles' && key !== 'reducedMotion' && key !== 'uiScale') defaults.push(()=>set(initial));
     select.onchange = () => {
       set(values[select.selectedIndex] ?? initial);
-      if (key === 'renderScale' && profile) {
+      if (key === 'renderScale' && profile && !options.independentResolution) {
         settings.profile = 'manual';
         profile.value = 'manual';
       }
@@ -223,9 +228,11 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
     if (options.shading==='original') modes.unshift('original');
     shading = selector('shading','Shading',options.shading,modes,modes.map(v=>v==='original'?'Original':v==='anime'?'Anime':v==='cel'?'Cel':'Realistic'));
   }
+  if (options.backend) selector('backend','Graphics backend',options.backend,
+    ['auto','webgpu','webgl2'],['Auto','WebGPU','WebGL2']);
   const profile = options.profile && selector('profile','Preview quality',options.profile,
     ['manual','performance','balanced','quality','auto'],['Manual','Performance','Balanced','Quality','Auto']);
-  const scale = selector('renderScale','Render scale',1,[1,.8,.75,.65,.5],['100%','80%','75%','65%','50%']);
+  const scale = selector('renderScale','Render scale',1,[1,.8,.75,.65,.5],['High · 100%','Medium · 80%','75%','Low · 65%','50%']);
   if (options.shadows !== undefined) selector('shadows','Shadows',options.shadows,[true,false],['On','Off']);
   if (options.brightness !== undefined) selector('brightness','Brightness',options.brightness,[85,100,115],['85%','100%','115%']);
   if (options.filter) selector('filter','Pixel filtering',options.filter,['pixelated','auto'],['Pixelated','Smooth']);

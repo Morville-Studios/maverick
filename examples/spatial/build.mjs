@@ -5,7 +5,7 @@ import fs from 'node:fs'
 import {fileURLToPath} from 'node:url'
 const dir = path.dirname(fileURLToPath(import.meta.url))
 export const output = path.resolve(dir,'../../.artifacts/spatial')
-function installed(development) {
+export function installed(development) {
   const json=p=>JSON.parse(fs.readFileSync(path.join(dir,p),'utf8'))
   const lock=json('package-lock.json').packages
   const actual=json('node_modules/.package-lock.json').packages
@@ -66,7 +66,7 @@ function officeSource(){
   const read=file=>fs.readFileSync(path.resolve(dir,'../office3d',file),'utf8')
   const write=(file,data)=>fs.writeFileSync(path.join(root,file),data)
   fs.copyFileSync(path.resolve(dir,'../../docs/tutorial/logo.png'),path.join(root,'logo.png'))
-  write('index.html',read('index.html').replace(/<script type="importmap">.*<\/script>/,'').replace('/office.mjs','./office.mjs'))
+  write('index.html',read('index.html').replace(/<script type="importmap">.*<\/script>/,'').replace('src="/office.mjs"','src="./office.mjs"'))
   write('office.mjs',read('office.mjs').replace("'/engine.js'","'@morvillestudios/maverick'")
     .replace("'/office-simulation.mjs'","'./simulation.mjs'"))
   write('simulation.mjs',read('simulation.mjs'))

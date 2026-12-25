@@ -106,3 +106,53 @@ Generated gallery bundles, wizard manifests, compiled checker and scaffold files
 SDLC-009 reading cost moved from 1 to 0 for the two flagged files. The scene editor entry went from 1,319 lines to 246. The four controller modules range from 231 to 342 lines. Each binding function groups handlers for one part of the editor and keeps their local state private. The project CLI went from 752 lines to 364. The index check now delegates paths, scenes, behavior and media validation. See the [source map](../PROJECT.md) and [verification record](../engineering/tasks/MAV-144.md).
 
 The generator is the source for offline project tools. The standalone examples and wizard carry generated copies so a project can run before installing dependencies. The wizard sync check compares these files against the generator. Management keeps its own Play adapter for its existing debugger.
+
+## Run 2026-12-25 · 0.19.0 shipment review
+
+Baseline 1f3f10a on Windows, Node 22.12.0, npm 10.9.0, Git 2.47.1. At intake 111 modifications, 19 deletions, 98 untracked inputs and no staged files. Review includes the ten-engine extension after the earlier shipment audit. The owner explicitly requested fixes to all findings before committing. Address runtime correctness, public guidance, cleanup and package verification in that order. Preserve previous findings and consumer boundaries.
+
+Reviewed status and both diffs, runtime entry points, asynchronous recovery, disposal, map input, imports, public guides and the CI → prepare → publish path. Among 61 changed runtime and declaration files (481,686 bytes), SoundMixer.ts was longest at 713 lines. Excluded from source metrics were 45 tutorial files (8,366,343 bytes including generated Three.js assets) and 12 benchmark records and images (2,481,563 bytes). Use the tutorial sync and spatial export inventory to regenerate bundles and retain dependency notices. The silent frames019.webm test fixture contains two synthetic colors and stays outside npm. No IDE, asset authoring or film production dependency.
+
+| ID | Severity and confidence | State | Finding, correction and check |
+|---|---|---|---|
+| SDLC-011 | High, high | Verified | src/TileLayout2D.ts cell can stop advancing on infinite or very large coordinates. Reject unsafe indices before the bounded neighbor search. Check both projected axes and actual imported maps. |
+| SDLC-012 | Medium, high | Verified | packages/render3d/src/graphics-session.ts change exposes recovery state through the switch result. Return a defensive snapshot including features. Mutate the result and verify recovery still selects the requested backend. |
+| SDLC-002 | Medium, high | Verified | README and project guidance overstate WebGL2 requirements. Earlier timing reports describe superseded archives as current. Correct and validate links and installed examples. |
+| SDLC-010 | Low, high | Verified | Renderer unused checks identified Vec3 in pose-evaluation.ts and identity in solid-geometry.ts. Remove unused imports and rerun both strict scans. |
+
+### Decision and verification
+
+All four findings above passed local verification. The tile regression rejects nonfinite and unsafe coordinates on either axis and rechecks a valid lookup. The installed browser test modifies returned preferences and feature flags before recovery and checks that the session retained its own state. Both TypeScript projects passed with noUnusedLocals and noUnusedParameters.
+
+- npm run typecheck, npm test with build, bundle sync and parity, headless sync and license checks passed. The root suites passed 321 tests, renderer 425, physics contract 45, release and ledger group 26 and spatial and gameplay group 32.
+- Both component consumers and the clean npm candidate installation passed. The installed integration check compiled 21 examples. The management build, five exports, 18 website script hashes and frozen G051 fixture verification passed. The [final evidence](../benchmarks/evidence-019.md#final-sdlc-audit) distinguishes browser checks on these bytes from previous performance runs.
+- The exported portal and simulated stereo run passed, including Town desktop interaction and recovery from missing XR frames. The website smoke test passed. Relative links were checked across 401 Markdown files, resolving the scaffold guide against the installed package. Both Git whitespace checks and the final ledger, comparison and tutorial bundle checks passed.
+- No new runtime dependencies. The earlier lockfile advisory results remain scoped to their original run. The targeted conflict and credential scan found no matches across 1,652 source and documentation files. The workflow grants OIDC to the publish job after CI and preparation. Confirm hosted environment and trust settings separately if changed.
+- ADR-0043 review on the 0 to 2 scale. Ownership 0, duplication and dead code 0 in the reviewed fixes, reading cost 1 for SoundMixer.ts, local verification 0. No unrelated mixer rewrite. Physical hardware, matched competitor timings and visual sign-off are outside these local checks.
+
+Include the new source files, fixtures, documentation and regenerated website assets with the tracked changes. Preserve the root version change in the master tip for 0.19.0. No commit, push or publication was performed.
+
+## 1.0.0 promotion · 2026-12-25
+
+Scope approved by the owner. Promote the audited SPEC-019 runtime without changing APIs, fidelity or acceptance thresholds. Preserve the measurements above under their original version. Review changes against 1f3f10a. No staged files, new dependencies or consumer repository changes.
+
+| ID | Severity and confidence | State | Finding, correction and check |
+|---|---|---|---|
+| SDLC-013 | High, high | Verified | The CLI, mission, management example and public guides must agree on the release baseline. Management still requested 0.12.0. Aligned the two examples, root package and lock, generator, instructions and tutorial. CI now runs tools/qa/release-baseline.test.mjs before stamping. Both checks and the simulated 0.18 to 1.0 version reset passed. |
+| SDLC-014 | Medium, high | Verified | tools/qa/performance019.mjs rejected an installed version other than 0.19.0. Read the candidate version from the package manifest. The 0.18.1 and 1.0.0 isolated installs ran together. The comparison correctly reported a timing failure, tracked separately below. |
+
+The release workflow still requires the master push, full first-parent history and passing CI. The prepare summary now checks the assigned version and reports the exact archive name, size and SHA-512. Executed the summary locally against the tested manifest. The hosted environment, npm trust, actual publication and registry propagation cannot be established by the local run.
+
+The five dependency audits returned zero reported vulnerabilities. All 351 files installed from the candidate matched the working build. The final archive differs from the audited 0.19.0 archive in package.json, README.md, docs/AI-GUIDE.md and dist/render3d/passes.js. The additional runtime correction below preserves all declarations. ADR-0043 ownership, duplication, reading cost and local verification for these changes each score 0. Retain the earlier SoundMixer review separately.
+
+### Teaching and demonstration review
+
+| ID | Severity and confidence | State | Correction and verification |
+|---|---|---|---|
+| SDLC-015 | High, high | Verified | Beacon Reach showed that WebGPU inverted the content of screens on 3D surfaces. packages/render3d/src/passes.ts reverses only the affected offscreen projection. The asymmetric parity fixture checks the image and picking against WebGL2. The final installed package passed both paths. |
+| SDLC-016 | Medium, high | Verified | examples/spatial/build.mjs rewrote the first Office source link instead of the script URL. Restrict the replacement to the script attribute. All eleven hosted guides and the gallery checks passed after rebuilding. |
+| SDLC-017 | Medium, high | Verified | The two-file README game and installed AI guide now provide an ordinary TypeScript path from an empty directory. Strict type checking, Vite production build, browser drawing and the Hit action passed with the 1.0.0 archive. |
+
+The four new gallery entries use the engine's existing public controls, views, physics, navigation or map operations. The optional camera reference stays on the local device. Game code, model files, test media and Cinemo production tools stay outside the package. The [release evidence](../benchmarks/evidence-019.md#stable-release-candidate) records the remaining external checks.
+
+**SDLC-018 · High severity, high confidence · Deferred by owner.** The moving tabletop interval check in packages/render3d/test/render-table-bounce.mjs exceeded the p95 budget in the final comparison and isolated runs. The prior development archive missed in the paired run as well. Root cause unknown. Keep 16.67/25 ms and original rendering settings. See the [comparison evidence](../benchmarks/evidence-019.md#stable-release-candidate). The owner parked timing and quality testing while multiple processes are running. Retain the miss for the next quiet-machine test. Camera Study completed playback on Performance and Low in an isolated browser. This functional check does not clear the 1080p target.

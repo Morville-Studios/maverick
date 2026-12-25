@@ -1,10 +1,19 @@
+import {observeBatches} from './actor-batches.js'
 import { AdditiveBlending, MeshBasicMaterial, type Mesh, type Texture } from 'three'
 import type { Frame3D, Stats, Viewport3D } from './index.js'
 import { surfaces, worlds } from './passes.js'
 
 type Timer = {TIME_ELAPSED_EXT:number; GPU_DISJOINT_EXT:number}
 type Stage = 'animation'|'fit'|'physics'
+/** Count actual group submissions across panels, excluding shader preparation. */
+export interface ActorBatchStats3D {
+  submissions:number
+  instances:number
+  fallbacks:Partial<Record<'disabled'|'shadows'|'unsupported'|'count'|'materialOrRig'|'coincident',number>>
+}
+
 export interface FrameMeasurement3D extends Stats {
+  actorBatches?:ActorBatchStats3D
   sequence?:number
   startMs?:number
   cause?:string
@@ -85,6 +94,9 @@ export class FrameProfiler3D {
       ?gl.createQuery():null
     const reset=info.autoReset,frame=info.render.frame,before=info.programs?.length??0
     let sample:FrameMeasurement3D|undefined
+    const scene=worlds.get(this.view)!.scene
+    const actorBatches:ActorBatchStats3D={submissions:0,instances:0,fallbacks:{}}
+    observeBatches(scene,actorBatches)
     active.add(this.view)
     try{
       info.autoReset=false
@@ -94,13 +106,14 @@ export class FrameProfiler3D {
       const stats=draw()
       const submitMs=performance.now()-start, programs=info.programs?.length??0
       if(!this.disposed&&stats.status==='ready'){
-        sample={...stats,startMs:performance.now()-submitMs,...(cause?{cause}:{}),sequence:++this.sequence,draws:info.render.calls,triangles:info.render.triangles,revision,stale:revision!==expected,stages:this.stages,submitMs,gpuMs:null,
+        sample={...stats,actorBatches,startMs:performance.now()-submitMs,...(cause?{cause}:{}),sequence:++this.sequence,draws:info.render.calls,triangles:info.render.triangles,revision,stale:revision!==expected,stages:this.stages,submitMs,gpuMs:null,
           passes:info.render.frame-frame,programs,newPrograms:Math.max(0,programs-before)}
         this.history.push(sample)
         if(this.history.length>this.capacity)this.history.shift()
       }
       return stats
     }finally{
+      observeBatches(scene)
       active.delete(this.view)
       info.autoReset=reset
       this.stages={}
