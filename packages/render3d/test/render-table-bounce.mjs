@@ -1,5 +1,5 @@
 // Cinemo M01. Fixed camera and materials reproduce the frame 143/144 transition.
-export async function check(baseline=false,pictures=false){
+export async function check(baseline=false,pictures=false,stability=false){
   const {createViewport}=await import('/dist/index.js')
   const {createCameraBank}=await import('/dist/cinematic/index.js')
   const {FrameProfiler3D}=await import('/dist/diagnostics.js')
@@ -17,9 +17,9 @@ export async function check(baseline=false,pictures=false){
     {kind:'point',position:[2.2,1.55,-.65],intensity:15,distance:5,decay:2,color:0x73deff}
   ]
   const panel={...camera,lights,id:'main',rect:[0,0,1,1]}
-  function configuration(samples,strength){
+  function configuration(samples,strength,denoise=false){
     const settings={focalLength:44,sensorHeight:20.25,contrast:1.06,vignette:.22}
-    if(samples)settings.indirect={radius:2,bias:.015,samples,strength}
+    if(samples)settings.indirect={radius:2,bias:.015,samples,strength,denoise}
     return [{...panel,settings}]
   }
   const capture=(...args)=>bank.capture(frame,configuration(...args)).rgba
@@ -35,7 +35,7 @@ export async function check(baseline=false,pictures=false){
       dev.push(Math.abs(v-(value(x-3,y)+value(x+3,y)+value(x,y-3)+value(x,y+3))/4))
     }
     dev.sort((a,b)=>a-b)
-    return {mean:total/dev.length,warm:spill/dev.length,p99:dev[Math.floor(.99*dev.length)],peak:dev.at(-1)}
+    return {rms:Math.sqrt(dev.reduce((a,b)=>a+b*b,0)/dev.length),mean:total/dev.length,warm:spill/dev.length,p99:dev[Math.floor(.99*dev.length)],peak:dev.at(-1)}
   }
   try{
     const off=capture(),report={}
@@ -47,6 +47,12 @@ export async function check(baseline=false,pictures=false){
       image.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(pixels),width,height),0,0)
       report.pictures??={}
       report.pictures[name]=image.toDataURL()
+      if(stability){
+        const crop=document.createElement('canvas')
+        crop.width=970;crop.height=221
+        crop.getContext('2d').drawImage(image,475,761,970,221,0,0,970,221)
+        report.pictures[name+'-crop']=crop.toDataURL()
+      }
     }
     save('off',off)
     report.direct=await hash(off)
@@ -58,6 +64,50 @@ export async function check(baseline=false,pictures=false){
       report[name]={ms:performance.now()-start,...metrics(image,off)}
       save(name,image)
       if(name==='tour')tour=image
+    }
+    if(stability){
+      const smooth=capture(48,4,true)
+      save('filtered',smooth)
+      report.filtered=metrics(smooth,off)
+      const delta=(a,b)=>{
+        let sum=0
+        for(let y=761;y<982;y++)for(let x=475;x<1445;x++){
+          const i=(y*width+x)*4
+          sum+=Math.abs(a[i]-b[i])
+        }
+        return sum/(970*221)
+      }
+      const reference=capture(128,4)
+      report.comparison={fps:24,region:[475,761,970,221],unfiltered:delta(tour,reference),filtered:delta(smooth,reference)}
+      const history=new Map(),frames=new Map()
+      report.panDelta=0
+      for(const f of [143,144,145,146,147,146,144,143]){
+        const x=(f-144)*.004
+        panel.position=[x,1.48,4.22]
+        panel.target=[x,.69,0]
+        history.set(panel.id,{frame:f-1})
+        bank.resetHistory(history)
+        if(history.size)throw Error('Previous panel history retained')
+        const control=capture(),image=capture(48,4,true)
+        if(frames.has(f)&&frames.get(f)!==await hash(image))throw Error('Reordered image changed '+f)
+        frames.set(f,await hash(image))
+        if(!x&&(!equal(image,smooth)||!equal(image,capture(48,4,true))))throw Error('Static hold drift')
+        if(x){
+          let difference=0
+          for(let y=761;y<982;y++)for(let column=475;column<1445;column++){
+            const i=(y*width+column)*4
+            difference+=Math.abs((image[i]-control[i])-(smooth[i]-off[i]))
+          }
+          report.panDelta=Math.max(report.panDelta,difference/(970*221))
+        }
+        const m=metrics(image,control)
+        if(m.peak>6||m.p99>2||m.warm<18)throw Error('Lighting artifact '+JSON.stringify(m))
+      }
+      panel.position=camera.position;panel.target=camera.target
+      report.reordered=frames.size
+      if(report.panDelta>1||report.comparison.filtered>=report.comparison.unfiltered||
+        report.filtered.rms>=report.tour.rms||Math.abs(report.filtered.warm-report.dense.warm)>2)
+        throw Error('No noise reduction '+JSON.stringify({...report,pictures:undefined}))
     }
     let flicker=0
     for(const x of [-.004,.004]){
@@ -97,6 +147,15 @@ export async function check(baseline=false,pictures=false){
       if(!baseline&&metrics(lit,bank.capture(moved,configuration()).rgba).peak>6)
         throw Error('Moving highlight copied')
     }
+    if(stability){
+      const moved={...frame,nodes:[table,{...ball,position:[.03,.89,0]}]}
+      const shifted=bank.capture(moved,configuration(48,4,true)).rgba
+      if(equal(shifted,tour)||metrics(shifted,bank.capture(moved,configuration()).rgba).peak>6)
+        throw Error('Unstable displaced emitter')
+      bank.resetHistory()
+      if(!equal(shifted,bank.capture(moved,configuration(48,4,true)).rgba))
+        throw Error('Residual light after reset')
+    }
     const split=samples=>bank.capture(frame,[
       {...configuration(samples,4)[0],rect:[0,0,.5,1]},
       {...panel,id:'control',rect:[.5,0,.5,1]}
@@ -109,6 +168,7 @@ export async function check(baseline=false,pictures=false){
     }
     if(!changed)throw Error('Missing bounce in active panel')
     report.changedPanelChannels=changed
+    if(stability)return report
     const stats=a=>{
       const sorted=a.filter(n=>n!==null).sort((a,b)=>a-b)
       return {n:sorted.length,p95:sorted[Math.ceil(sorted.length*.95)-1],p99:sorted[Math.ceil(sorted.length*.99)-1]}

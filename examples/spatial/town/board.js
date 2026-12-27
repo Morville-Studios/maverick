@@ -25,11 +25,14 @@ function sign(action,width,height){
 }
 
 export function townBoard(root,rig){
-  const notice=sign('board',1.3,.48)
-  notice.position.set(-1.55,1.47,2.25)
-  notice.rotation.y=.44
+  // Keep the whole sign beyond the desktop follow camera's orbit. Scale
+  // the panel down for its shorter viewing distance from the first pad.
+  const notice=sign('board',.84,.31)
+  notice.position.set(-1.16,1.53,3.42)
+  notice.rotation.y=.32
   const post=new T.Mesh(new T.BoxGeometry(.12,1.5,.12),new T.MeshStandardMaterial({color:0x733e22}))
-  post.position.set(-1.55,.75,2.17)
+  post.position.copy(notice.position).add(new T.Vector3(0,0,-.09).applyQuaternion(notice.quaternion))
+  post.position.y=.75
   root.add(notice,post)
   const menu=new T.Group()
   menu.visible=false
@@ -46,7 +49,7 @@ export function townBoard(root,rig){
   const help=sign('help',1.59,.14)
   help.position.y=.52
   menu.add(help)
-  return {menu,notice,buttons,
+  return {menu,notice,post,buttons,
     show(yaw,pitch=0,height=1.52,x=0,z=0){
       menu.position.set(x-1.65*Math.sin(yaw),height+1.65*Math.tan(T.MathUtils.clamp(pitch,-.38,.38)),z-1.65*Math.cos(yaw))
       menu.rotation.y=yaw

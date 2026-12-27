@@ -1,5 +1,11 @@
 # Maverick Game Engine™
 
+[![Latest npm version](https://img.shields.io/npm/v/@morvillestudios/maverick?logo=npm&label=npm)](https://www.npmjs.com/package/@morvillestudios/maverick)
+[![CI and npm publication on master](https://img.shields.io/github/actions/workflow/status/Morville-Studios/maverick/publish-npm.yml?branch=master&logo=githubactions&logoColor=white&label=CI%20%26%20publish)](https://github.com/Morville-Studios/maverick/actions/workflows/publish-npm.yml?query=branch%3Amaster)
+[![Monthly npm downloads](https://img.shields.io/npm/dm/@morvillestudios/maverick)](https://www.npmjs.com/package/@morvillestudios/maverick)
+[![TypeScript declarations](https://img.shields.io/npm/types/@morvillestudios/maverick?logo=typescript&logoColor=white)](https://github.com/Morville-Studios/maverick/blob/master/docs/USAGE.md#choose-an-import)
+[![License](https://img.shields.io/npm/l/@morvillestudios/maverick)](https://github.com/Morville-Studios/maverick/blob/master/LICENSE)
+
 **[maverick.morvillestudios.com](https://maverick.morvillestudios.com/)** · [Install with npm and build your first game](https://maverick.morvillestudios.com/01-quick-start.html#install) · [Play the demos](https://maverick.morvillestudios.com/examples.html)
 
 Maverick is an AI-first, web-native game engine. Build, test and run games from code or structured project files. [Maverick IDE](https://github.com/Morville-Studios/maverick-ide) is an independent, optional application for visual editing and debugging.
@@ -9,6 +15,8 @@ Maverick owns generic runtime physics, animation playback, material rendering an
 **Before writing code or asking an AI to build a feature**, check [what Maverick already provides](https://github.com/Morville-Studios/maverick/blob/master/docs/AI-GUIDE.md#first-step-for-every-task). Use those APIs for engine behavior. New Maverick projects include `AGENTS.md`. For an existing project, merge the [project instructions](https://github.com/Morville-Studios/maverick/blob/master/packages/create-maverick/template/AGENTS.md) into the rules your assistant reads. The installed guide is at `node_modules/@morvillestudios/maverick/docs/AI-GUIDE.md`.
 
 [Morville Studios](https://morvillestudios.com) builds Maverick for 2D, isometric 2.5D and 3D browser games. **Install one package, `@morvillestudios/maverick`.** It brings Three.js with it. All three kinds of drawing share one visible canvas. The default Game and synchronous viewports require WebGL2. Eligible scenes can use Auto or explicit WebGPU through createGraphicsSession3D. XR and camera banks use WebGL2. See [graphics selection](https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-019.md#select-graphics-and-preserve-the-game).
+
+[Character rendering in 1.1.0](https://github.com/Morville-Studios/maverick/blob/master/docs/CHARACTER-RENDERING.md) covers optional skin, eye, hair and cosmetic layers, shader preparation and per-actor graphics budgets.
 
 The first stable release is **1.0.0**. Upgrade directly from 0.18.x using the install command below. During 1.x, patches deliver compatible fixes and minor versions can add compatible features. Breaking public API changes require a new major version.
 
@@ -50,14 +58,14 @@ Import `Game` from `@morvillestudios/maverick` in your browser entry file. Keep 
 
 Import hexagonal and staggered Tiled maps with timed tile animations. Compose nested masks and in-game video on the existing canvas. Bake static lighting and skip occluded objects using visibility cells or WebGL2 depth queries. See the [browser feature guide](https://github.com/Morville-Studios/maverick/blob/master/docs/COMPETITOR-REVIEW-019.md).
 
-Use Node.js 22.12 or later and a browser with WebGL2. See the [engine and IDE separation guide](https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-016.md). These examples target [1.0.0](https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-019.md). If that version is not yet available on npm, use the [local archive instructions](https://github.com/Morville-Studios/maverick/blob/master/docs/USAGE.md#before-publication) for the engine install.
+Use Node.js 22.12 or later and a browser with WebGL2. See the [engine and IDE separation guide](https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-016.md). These examples target [1.1.0](https://github.com/Morville-Studios/maverick/blob/master/docs/HANDOFF-110.md). If that version is not yet available on npm, use the [local archive instructions](https://github.com/Morville-Studios/maverick/blob/master/docs/USAGE.md#before-publication) for the engine install.
 
 ```sh
 mkdir hit-the-zone
 cd hit-the-zone
 npm init -y
 npm install --save-dev vite@8.4.4 typescript@5.8.3
-npm install --save-exact @morvillestudios/maverick@1.0.0
+npm install --save-exact @morvillestudios/maverick@1.1.0
 ```
 
 Create `index.html` in that folder.
@@ -137,7 +145,7 @@ window.addEventListener('pagehide', event => {
 
 Run `npx vite` and open the local URL it prints. Click **Hit!** or focus the button and press Space. A miss resets the streak. Change `120` to `180` in `onUpdate` to speed up the bar. Run `npx vite build` to create a production build in `dist/`.
 
-Next, try [sprites and animation](https://maverick.morvillestudios.com/02-elements-and-sprites.html) or [a scene with 3D and isometric graphics](https://github.com/Morville-Studios/maverick/blob/master/docs/USAGE.md#mixed-scene). The [tutorial source](docs/tutorial/index.html) lives in this repository.
+Next, try [sprites and animation](https://maverick.morvillestudios.com/02-elements-and-sprites.html) or [a scene with 3D and isometric graphics](https://github.com/Morville-Studios/maverick/blob/master/docs/USAGE.md#mixed-scene). The [tutorial source](https://github.com/Morville-Studios/maverick/blob/master/docs/tutorial/index.html) lives in this repository.
 
 ## Asset physics
 

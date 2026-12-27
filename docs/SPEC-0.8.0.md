@@ -1,7 +1,7 @@
 # Maverick `0.8.0` Specification — Genre-Agnostic Gameplay, Transitions, Spatial Audio & Play-in-Editor
 
 - **Target Semver:** `0.8.0` (minor additive release over `0.7.0`, zero breaking API changes)
-- **Product Boundary:** Singleplayer 2D & 2.5D browser canvas games (platformers, shooters, fighting games, sports, action, puzzle, sims, and RPGs), zero external runtime dependencies.
+- **Product Boundary:** Singleplayer 2D & 2.5D browser canvas games (platformers, shooters, fighting games, sports, action, puzzle, simulations, and RPGs), zero external runtime dependencies.
 
 ---
 

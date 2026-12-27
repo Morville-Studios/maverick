@@ -7,6 +7,13 @@ export interface GameVideoOptions {
   signal?:AbortSignal
 }
 
+export interface VideoSnapshotOptions {
+  /** Authored constant frame rate. Samples the center of each frame. */
+  fps:number
+  loop?:boolean
+  signal?:AbortSignal
+}
+
 /** Browser playback for in-game displays and overlays. The game owns the
  * returned player. No global loop or second visible canvas is created. */
 export class GameVideo {
@@ -15,6 +22,8 @@ export class GameVideo {
   private readonly context
   private ownedURL?:string
   private disposed=false
+  private presentable=true
+  private revision=0
   private cancel?:()=>void
   private constructor(){
     const context=this.canvas.getContext('2d')
@@ -79,16 +88,59 @@ export class GameVideo {
   set muted(value:boolean){this.check();this.media.muted=value}
   get loop(){return this.media.loop}
   set loop(value:boolean){this.check();this.media.loop=value}
-  play(){this.check();return this.media.play()}
+  play(){this.check();this.presentable=true;return this.media.play()}
   pause(){this.check();this.media.pause()}
   async seek(seconds:number,signal?:AbortSignal){
     this.check()
     signal?.throwIfAborted()
     if(!Number.isFinite(seconds)||seconds<0||seconds>this.duration)throw RangeError('Invalid video time')
     this.cancel?.()
-    if(seconds===this.time&&!this.media.seeking)return
+    this.revision++
+    if(seconds===this.time&&!this.media.seeking&&this.media.readyState>=2){
+      this.presentable=true
+      return
+    }
+    this.presentable=false
     this.media.currentTime=seconds
     await this.wait('seeked',signal)
+    signal?.throwIfAborted()
+    this.check()
+    this.presentable=true
+  }
+
+  /** Pause and capture one independent CFR image. Await sequentially on one
+   * player. Later seeks and player disposal cannot change the returned canvas. */
+  async snapshotAt(seconds:number,{fps,signal,loop=this.loop}:VideoSnapshotOptions){
+    this.check()
+    signal?.throwIfAborted()
+    const duration=this.duration
+    if(!Number.isFinite(fps)||fps<=0||!Number.isFinite(seconds)||seconds<0||
+      !Number.isFinite(duration)||duration<=0||(!loop&&seconds>=duration))
+      throw RangeError('Invalid video snapshot time or rate')
+    const time=loop?seconds%duration:seconds
+    const position=time*fps
+    // Remainders lose precision after several loops, including exact CFR boundaries.
+    const tolerance=Number.EPSILON*Math.max(1,seconds*fps)
+    const frameNumber=Math.min(Math.ceil(duration*fps)-1,Math.floor(position+tolerance))
+    if(!Number.isSafeInteger(frameNumber))throw RangeError('Invalid video frame')
+    const start=frameNumber/fps
+    const sample=(start+Math.min(duration,(frameNumber+1)/fps))/2
+    this.pause()
+    const pending=this.seek(sample,signal)
+    const revision=this.revision
+    await pending
+    signal?.throwIfAborted()
+    this.check()
+    if(this.revision!==revision||this.media.seeking||!this.paused)
+      throw new DOMException('Video snapshot superseded','AbortError')
+    if(this.media.readyState<2||!this.presentable)throw Error('Video frame unavailable')
+    const image=document.createElement('canvas')
+    image.width=this.media.videoWidth
+    image.height=this.media.videoHeight
+    const context=image.getContext('2d')
+    if(!context||!image.width||!image.height)throw Error('Video snapshot unavailable')
+    context.drawImage(this.media,0,0)
+    return {frameNumber,image,x:0,y:0,width:image.width,height:image.height}
   }
   /** Request once per draw and reuse across panels. A pending seek keeps
    * the previous complete pixels. Await seek before capturing a new frame. */
@@ -96,7 +148,7 @@ export class GameVideo {
     this.check()
     const {media,canvas,context}=this
     const w=media.videoWidth,h=media.videoHeight
-    if(!media.seeking&&media.readyState>=2&&w&&h){
+    if(this.presentable&&!media.seeking&&media.readyState>=2&&w&&h){
       if(canvas.width!==w)canvas.width=w
       if(canvas.height!==h)canvas.height=h
       context.globalCompositeOperation='copy'

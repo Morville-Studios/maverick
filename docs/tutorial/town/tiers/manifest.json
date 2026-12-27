@@ -1,0 +1,2599 @@
+{
+  "tiers": [
+    "cinematic",
+    "gameplay",
+    "crowd",
+    "rts"
+  ],
+  "rig": {
+    "id": "studio-55",
+    "version": 1,
+    "units": "metres",
+    "up": "+Y",
+    "forward": "+Z",
+    "handedness": "right",
+    "rotation": "local xyzw rest offset",
+    "joints": [
+      {
+        "name": "pelvis",
+        "parent": null
+      },
+      {
+        "name": "spine_lower",
+        "parent": "pelvis"
+      },
+      {
+        "name": "spine_mid",
+        "parent": "spine_lower"
+      },
+      {
+        "name": "spine_upper",
+        "parent": "spine_mid"
+      },
+      {
+        "name": "neck",
+        "parent": "spine_upper"
+      },
+      {
+        "name": "head",
+        "parent": "neck"
+      },
+      {
+        "name": "jaw",
+        "parent": "head"
+      },
+      {
+        "name": "eye_l",
+        "parent": "head"
+      },
+      {
+        "name": "clavicle_l",
+        "parent": "spine_upper"
+      },
+      {
+        "name": "upper_arm_l",
+        "parent": "clavicle_l"
+      },
+      {
+        "name": "forearm_l",
+        "parent": "upper_arm_l"
+      },
+      {
+        "name": "hand_l",
+        "parent": "forearm_l"
+      },
+      {
+        "name": "thumb_1_l",
+        "parent": "hand_l"
+      },
+      {
+        "name": "thumb_2_l",
+        "parent": "thumb_1_l"
+      },
+      {
+        "name": "thumb_3_l",
+        "parent": "thumb_2_l"
+      },
+      {
+        "name": "index_1_l",
+        "parent": "hand_l"
+      },
+      {
+        "name": "index_2_l",
+        "parent": "index_1_l"
+      },
+      {
+        "name": "index_3_l",
+        "parent": "index_2_l"
+      },
+      {
+        "name": "middle_1_l",
+        "parent": "hand_l"
+      },
+      {
+        "name": "middle_2_l",
+        "parent": "middle_1_l"
+      },
+      {
+        "name": "middle_3_l",
+        "parent": "middle_2_l"
+      },
+      {
+        "name": "ring_1_l",
+        "parent": "hand_l"
+      },
+      {
+        "name": "ring_2_l",
+        "parent": "ring_1_l"
+      },
+      {
+        "name": "ring_3_l",
+        "parent": "ring_2_l"
+      },
+      {
+        "name": "pinky_1_l",
+        "parent": "hand_l"
+      },
+      {
+        "name": "pinky_2_l",
+        "parent": "pinky_1_l"
+      },
+      {
+        "name": "pinky_3_l",
+        "parent": "pinky_2_l"
+      },
+      {
+        "name": "thigh_l",
+        "parent": "pelvis"
+      },
+      {
+        "name": "shin_l",
+        "parent": "thigh_l"
+      },
+      {
+        "name": "foot_l",
+        "parent": "shin_l"
+      },
+      {
+        "name": "toe_l",
+        "parent": "foot_l"
+      },
+      {
+        "name": "eye_r",
+        "parent": "head"
+      },
+      {
+        "name": "clavicle_r",
+        "parent": "spine_upper"
+      },
+      {
+        "name": "upper_arm_r",
+        "parent": "clavicle_r"
+      },
+      {
+        "name": "forearm_r",
+        "parent": "upper_arm_r"
+      },
+      {
+        "name": "hand_r",
+        "parent": "forearm_r"
+      },
+      {
+        "name": "thumb_1_r",
+        "parent": "hand_r"
+      },
+      {
+        "name": "thumb_2_r",
+        "parent": "thumb_1_r"
+      },
+      {
+        "name": "thumb_3_r",
+        "parent": "thumb_2_r"
+      },
+      {
+        "name": "index_1_r",
+        "parent": "hand_r"
+      },
+      {
+        "name": "index_2_r",
+        "parent": "index_1_r"
+      },
+      {
+        "name": "index_3_r",
+        "parent": "index_2_r"
+      },
+      {
+        "name": "middle_1_r",
+        "parent": "hand_r"
+      },
+      {
+        "name": "middle_2_r",
+        "parent": "middle_1_r"
+      },
+      {
+        "name": "middle_3_r",
+        "parent": "middle_2_r"
+      },
+      {
+        "name": "ring_1_r",
+        "parent": "hand_r"
+      },
+      {
+        "name": "ring_2_r",
+        "parent": "ring_1_r"
+      },
+      {
+        "name": "ring_3_r",
+        "parent": "ring_2_r"
+      },
+      {
+        "name": "pinky_1_r",
+        "parent": "hand_r"
+      },
+      {
+        "name": "pinky_2_r",
+        "parent": "pinky_1_r"
+      },
+      {
+        "name": "pinky_3_r",
+        "parent": "pinky_2_r"
+      },
+      {
+        "name": "thigh_r",
+        "parent": "pelvis"
+      },
+      {
+        "name": "shin_r",
+        "parent": "thigh_r"
+      },
+      {
+        "name": "foot_r",
+        "parent": "shin_r"
+      },
+      {
+        "name": "toe_r",
+        "parent": "foot_r"
+      }
+    ],
+    "sockets": {
+      "head": "head",
+      "back": "spine_upper",
+      "hips": "pelvis",
+      "leftGrip": "hand_l",
+      "rightGrip": "hand_r",
+      "leftFoot": "foot_l",
+      "rightFoot": "foot_r"
+    }
+  },
+  "motionSet": null,
+  "catalog": [
+    {
+      "id": "idle",
+      "label": "idle",
+      "category": "stance",
+      "duration": 3.2,
+      "loop": true,
+      "timebase": "seconds",
+      "root": "pelvis",
+      "travel": "in-place",
+      "source": "Avatarium",
+      "license": "Project terms",
+      "markers": []
+    },
+    {
+      "id": "walk",
+      "label": "walk",
+      "category": "locomotion",
+      "duration": 1.08,
+      "loop": true,
+      "timebase": "seconds",
+      "root": "pelvis",
+      "travel": "in-place",
+      "source": "Avatarium",
+      "license": "Project terms",
+      "markers": [
+        {
+          "event": "contact",
+          "time": 0,
+          "joint": "foot_l"
+        },
+        {
+          "event": "contact",
+          "time": 0.54,
+          "joint": "foot_r"
+        }
+      ]
+    },
+    {
+      "id": "run",
+      "label": "run",
+      "category": "locomotion",
+      "duration": 0.68,
+      "loop": true,
+      "timebase": "seconds",
+      "root": "pelvis",
+      "travel": "in-place",
+      "source": "Avatarium",
+      "license": "Project terms",
+      "markers": [
+        {
+          "event": "contact",
+          "time": 0,
+          "joint": "foot_l"
+        },
+        {
+          "event": "takeoff",
+          "time": 0.21250000000000002,
+          "joint": "toe_l"
+        },
+        {
+          "event": "contact",
+          "time": 0.34,
+          "joint": "foot_r"
+        },
+        {
+          "event": "takeoff",
+          "time": 0.5525000000000001,
+          "joint": "toe_r"
+        }
+      ]
+    }
+  ],
+  "format": "avatarium.glb-build",
+  "formatVersion": 1,
+  "projectId": "town-celia-v21-pico4-v2",
+  "revision": "1b5025406521112875666417610d4d9ee315b28a08c56a509e2f1340ad587522",
+  "deviceProfile": {
+    "version": 1,
+    "device": "pico4",
+    "label": "PICO 4",
+    "hz": 72,
+    "actors": 6,
+    "runtime": "standalone-browser-webxr",
+    "face": true,
+    "animation": true,
+    "pressure": 3,
+    "tiers": [
+      {
+        "lod": "cinematic",
+        "from": 0,
+        "usage": "near"
+      },
+      {
+        "lod": "gameplay",
+        "from": 1.5,
+        "usage": "medium"
+      },
+      {
+        "lod": "crowd",
+        "from": 5,
+        "usage": "distant"
+      },
+      {
+        "lod": "rts",
+        "from": 12,
+        "usage": "crowd"
+      }
+    ],
+    "firstLoad": "crowd"
+  },
+  "characters": [
+    {
+      "version": 1,
+      "projectId": "town-celia-v21-pico4-v2",
+      "revision": "1b5025406521112875666417610d4d9ee315b28a08c56a509e2f1340ad587522",
+      "character": "celia-leung",
+      "rigProfile": "studio-55",
+      "rigVersion": 1,
+      "coverage": [],
+      "fixed": true,
+      "sockets": {
+        "head": "head",
+        "back": "spine_upper",
+        "hips": "pelvis",
+        "leftGrip": "hand_l",
+        "rightGrip": "hand_r",
+        "leftFoot": "foot_l",
+        "rightFoot": "foot_r"
+      },
+      "morphs": [
+        "blink",
+        "jawOpen",
+        "smile",
+        "mouth_O",
+        "mouth_U",
+        "browUp",
+        "frown",
+        "blinkLeft",
+        "blinkRight",
+        "seal",
+        "browTilt",
+        "browLiftLeft",
+        "cheekRaise",
+        "noseSneer",
+        "lidUpLeft",
+        "lidDownLeft",
+        "lidTurnLeft",
+        "lidUpRight",
+        "lidDownRight",
+        "lidTurnRight",
+        "tongueOut",
+        "tongueCurl",
+        "tongueDown",
+        "tongueLeft",
+        "tongueRight",
+        "tongueBack",
+        "tongueBlade",
+        "tongueDental",
+        "drape",
+        "crosswind",
+        "flutter"
+      ],
+      "variants": [
+        {
+          "member": "celia-leung",
+          "tiers": [
+            {
+              "lod": "cinematic",
+              "from": 0
+            },
+            {
+              "lod": "gameplay",
+              "from": 1.5
+            },
+            {
+              "lod": "crowd",
+              "from": 5
+            },
+            {
+              "lod": "rts",
+              "from": 12
+            }
+          ],
+          "materials": [
+            "bodySkin",
+            "eyeBallMat",
+            "teethMat",
+            "tongueMat",
+            "browMat",
+            "lashMat",
+            "lidWaterMat",
+            "inkMat",
+            "swimwear",
+            "top",
+            "swimwearBinding",
+            "topBinding",
+            "Waistband",
+            "Belt loops",
+            "Saddle stitch",
+            "Eyelets",
+            "Buckle",
+            "Neckwear",
+            "Footwear",
+            "Soles",
+            "Fastenings",
+            "corneaMat"
+          ],
+          "layers": []
+        }
+      ]
+    }
+  ],
+  "optimized": true,
+  "bytes": 26472848,
+  "denseBytes": 33624080,
+  "entries": [
+    {
+      "id": "celia-leung",
+      "name": "Celia Leung",
+      "file": "celia-leung.cinematic.glb",
+      "bytes": 13186852,
+      "denseBytes": 15814516,
+      "vertices": 63298,
+      "triangles": 110110,
+      "meshes": 22,
+      "materials": 22,
+      "joints": 92,
+      "targets": 74,
+      "sparseTargets": 60,
+      "images": [
+        {
+          "bytes": 1869511,
+          "sha256": "2aa944d9ef8860deb1ae2eb7f4a35b4fd7a99706c3e1f0f9a056649e5da70e3a"
+        },
+        {
+          "bytes": 951611,
+          "sha256": "d17b6616da9ca57abe3987c69837e3de5b434b5a28d00667480d0d9baba8e6ef"
+        },
+        {
+          "bytes": 504542,
+          "sha256": "41c64c1875650a1f275cd84eb326b759942531f6341134b79d0fecb78518323f"
+        },
+        {
+          "bytes": 121899,
+          "sha256": "2f44aa39061ac3be6b607126fe1ad2920d7c24f065523682119c1a4288a919e7"
+        },
+        {
+          "bytes": 1176151,
+          "sha256": "6be2dd29d4aa9c159eb44249019c8899e0f4fda6f31466ddb9ce6fd9e07bc836"
+        },
+        {
+          "bytes": 625419,
+          "sha256": "3150be398e48e8ba1feac164c3143c16c0b2e959d9ffb6155f0171f59cfb4ea9"
+        },
+        {
+          "bytes": 281903,
+          "sha256": "711906002f4fa33196ccb6a51e9a80bac2afdd57b0a7f114dbb8afd0feea78fe"
+        },
+        {
+          "bytes": 16702,
+          "sha256": "3ee36ec8256a6944118b440d5b13fd465b1f980c60b678293b3cb58b0e7f580b"
+        },
+        {
+          "bytes": 723206,
+          "sha256": "579bef1fa030486d353c817f5168526254b9897164c26e64790b8be010c83b1a"
+        },
+        {
+          "bytes": 28290,
+          "sha256": "ac7b339c631b7a67292dafd0c0f6291386f3735e49d2f15cff47cd6932ebe546"
+        },
+        {
+          "bytes": 28440,
+          "sha256": "19bb0c39910831f54909561da398514964c512aadc461581fcde1c4a1b6af427"
+        },
+        {
+          "bytes": 762731,
+          "sha256": "b58c58076b456b1e743966022f2fad99ec267d0090861e414c44efc472f5c48d"
+        },
+        {
+          "bytes": 99600,
+          "sha256": "1fa8d21f31c46ab7f53f9bb8785f55a0e52e5330f99d8afeba8114f6ab3fcdff"
+        },
+        {
+          "bytes": 76185,
+          "sha256": "b31c64d5e77d0355f459566f19f5f4afe66b1f91b3328e662c4961745cb21855"
+        }
+      ],
+      "clips": [
+        {
+          "name": "idle",
+          "duration": 3.200000047683716,
+          "channels": 95
+        },
+        {
+          "name": "walk",
+          "duration": 1.0800000429153442,
+          "channels": 98
+        },
+        {
+          "name": "run",
+          "duration": 0.6800000071525574,
+          "channels": 98
+        },
+        {
+          "name": "face_jaw",
+          "duration": 2,
+          "channels": 5
+        },
+        {
+          "name": "face_tongueOut",
+          "duration": 2,
+          "channels": 5
+        },
+        {
+          "name": "face_lick",
+          "duration": 1.600000023841858,
+          "channels": 5
+        },
+        {
+          "name": "face_alphabet",
+          "duration": 13.020000457763672,
+          "channels": 5
+        }
+      ],
+      "sha256": "db3939214a5578e6af4ef9aa766f5f9641e7fa97508f32e41cbdae9eb9e52e26",
+      "rigProfile": "studio-55",
+      "rigVersion": 1,
+      "secondaryJoints": [
+        "secondary_cheeks_head_r",
+        "secondary_arms_upper_arm_r_r",
+        "secondary_chest_spine_upper_r",
+        "secondary_chest_spine_mid_r",
+        "secondary_abdomen_spine_mid",
+        "secondary_abdomen_spine_lower",
+        "secondary_hips_spine_mid_r",
+        "secondary_hips_spine_lower_r",
+        "secondary_hips_pelvis_r",
+        "secondary_thighs_thigh_r_r",
+        "secondary_abdomen_pelvis",
+        "secondary_cheeks_head_l",
+        "secondary_arms_upper_arm_l_l",
+        "secondary_chest_spine_upper_l",
+        "secondary_chest_spine_mid_l",
+        "secondary_hips_spine_mid_l",
+        "secondary_hips_spine_lower_l",
+        "secondary_hips_pelvis_l",
+        "secondary_thighs_thigh_l_l",
+        "secondary_hair_back_0",
+        "secondary_hair_r_0",
+        "secondary_hair_back_1",
+        "secondary_hair_r_1",
+        "secondary_hair_back_2",
+        "secondary_hair_l_0",
+        "secondary_hair_l_1",
+        "secondary_hair_r_2",
+        "secondary_hair_l_2",
+        "secondary_hair_front_r_0",
+        "secondary_hair_front_back_0",
+        "secondary_hair_front_r_1",
+        "secondary_hair_front_back_1",
+        "secondary_hair_front_r_2",
+        "secondary_hair_front_back_2",
+        "secondary_hair_front_l_0",
+        "secondary_hair_front_l_1",
+        "secondary_hair_front_l_2"
+      ],
+      "sourceRevision": "v21",
+      "sourceSha256": "1b5025406521112875666417610d4d9ee315b28a08c56a509e2f1340ad587522",
+      "lod": "cinematic",
+      "sourceTriangles": 246154,
+      "targetRatio": 0.58,
+      "maxError": 0.011946957558393478,
+      "textureLimit": 1024,
+      "resources": {
+        "parts": [
+          {
+            "material": "bodySkin",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 6623,
+            "influences": 15793,
+            "triangles": 11661,
+            "morphBytes": 1589520
+          },
+          {
+            "material": "eyeBallMat",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 2404,
+            "influences": 2404,
+            "triangles": 4640,
+            "morphBytes": 0
+          },
+          {
+            "material": "teethMat",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 3027,
+            "influences": 3027,
+            "triangles": 4130,
+            "morphBytes": 36324
+          },
+          {
+            "material": "tongueMat",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 262,
+            "influences": 262,
+            "triangles": 444,
+            "morphBytes": 28296
+          },
+          {
+            "material": "browMat",
+            "alpha": "MASK",
+            "hair": false,
+            "vertices": 126,
+            "influences": 126,
+            "triangles": 192,
+            "morphBytes": 9072
+          },
+          {
+            "material": "lashMat",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 1394,
+            "influences": 1506,
+            "triangles": 1062,
+            "morphBytes": 217464
+          },
+          {
+            "material": "lidWaterMat",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 170,
+            "influences": 210,
+            "triangles": 256,
+            "morphBytes": 26520
+          },
+          {
+            "material": "inkMat",
+            "alpha": "OPAQUE",
+            "hair": true,
+            "vertices": 35577,
+            "influences": 97909,
+            "triangles": 68756,
+            "morphBytes": 0
+          },
+          {
+            "material": "swimwear",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 1774,
+            "influences": 5926,
+            "triangles": 3072,
+            "morphBytes": 63864
+          },
+          {
+            "material": "top",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 1878,
+            "influences": 7512,
+            "triangles": 3333,
+            "morphBytes": 67608
+          },
+          {
+            "material": "swimwearBinding",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 2064,
+            "influences": 6336,
+            "triangles": 2064,
+            "morphBytes": 74304
+          },
+          {
+            "material": "topBinding",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 3708,
+            "influences": 14832,
+            "triangles": 3708,
+            "morphBytes": 133488
+          },
+          {
+            "material": "Waistband",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 187,
+            "influences": 748,
+            "triangles": 278,
+            "morphBytes": 0
+          },
+          {
+            "material": "Belt loops",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 153,
+            "influences": 612,
+            "triangles": 194,
+            "morphBytes": 0
+          },
+          {
+            "material": "Saddle stitch",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 900,
+            "influences": 3600,
+            "triangles": 900,
+            "morphBytes": 0
+          },
+          {
+            "material": "Eyelets",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 709,
+            "influences": 2836,
+            "triangles": 1336,
+            "morphBytes": 0
+          },
+          {
+            "material": "Buckle",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 78,
+            "influences": 312,
+            "triangles": 124,
+            "morphBytes": 0
+          },
+          {
+            "material": "Neckwear",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 571,
+            "influences": 2284,
+            "triangles": 1094,
+            "morphBytes": 0
+          },
+          {
+            "material": "Footwear",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 532,
+            "influences": 532,
+            "triangles": 780,
+            "morphBytes": 0
+          },
+          {
+            "material": "Soles",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 248,
+            "influences": 248,
+            "triangles": 300,
+            "morphBytes": 0
+          },
+          {
+            "material": "Fastenings",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 109,
+            "influences": 109,
+            "triangles": 186,
+            "morphBytes": 0
+          },
+          {
+            "material": "corneaMat",
+            "alpha": "BLEND",
+            "hair": false,
+            "vertices": 804,
+            "influences": 804,
+            "triangles": 1600,
+            "morphBytes": 0
+          }
+        ],
+        "primitiveCount": 22,
+        "animationBytes": 859188,
+        "accessorBytes": 7679076,
+        "textureBytes": 54788096,
+        "textures": [
+          {
+            "width": 1024,
+            "height": 1024,
+            "rgbaBytes": 4194304
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "rgbaBytes": 4194304
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "rgbaBytes": 4194304
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "rgbaBytes": 4194304
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "rgbaBytes": 4194304
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "rgbaBytes": 4194304
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "rgbaBytes": 4194304
+          },
+          {
+            "width": 256,
+            "height": 256,
+            "rgbaBytes": 262144
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "rgbaBytes": 4194304
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "rgbaBytes": 4194304
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "rgbaBytes": 4194304
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "rgbaBytes": 4194304
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "rgbaBytes": 4194304
+          },
+          {
+            "width": 1024,
+            "height": 1024,
+            "rgbaBytes": 4194304
+          }
+        ],
+        "estimatedResidentBytes": 80729871,
+        "morphBytes": 2246460,
+        "influences": 167928
+      },
+      "collision": {
+        "physics": {
+          "path": "celia-leung.cinematic.physics.json",
+          "sha256": "4c7da6cc3d8432cfb2aeb22b6c767d7739614a4a8937f568a87cffd006c8863a"
+        },
+        "binding": {
+          "assetId": "body-5c08987e",
+          "bindingId": "rig-9d0b14b5",
+          "dimension": "3d",
+          "anchors": [
+            {
+              "id": "pelvis",
+              "kind": "bone"
+            },
+            {
+              "id": "spine_lower",
+              "kind": "bone"
+            },
+            {
+              "id": "spine_mid",
+              "kind": "bone"
+            },
+            {
+              "id": "spine_upper",
+              "kind": "bone"
+            },
+            {
+              "id": "neck",
+              "kind": "bone"
+            },
+            {
+              "id": "head",
+              "kind": "bone"
+            },
+            {
+              "id": "upper_arm_l",
+              "kind": "bone"
+            },
+            {
+              "id": "forearm_l",
+              "kind": "bone"
+            },
+            {
+              "id": "hand_l",
+              "kind": "bone"
+            },
+            {
+              "id": "thigh_l",
+              "kind": "bone"
+            },
+            {
+              "id": "shin_l",
+              "kind": "bone"
+            },
+            {
+              "id": "foot_l",
+              "kind": "bone"
+            },
+            {
+              "id": "upper_arm_r",
+              "kind": "bone"
+            },
+            {
+              "id": "forearm_r",
+              "kind": "bone"
+            },
+            {
+              "id": "hand_r",
+              "kind": "bone"
+            },
+            {
+              "id": "thigh_r",
+              "kind": "bone"
+            },
+            {
+              "id": "shin_r",
+              "kind": "bone"
+            },
+            {
+              "id": "foot_r",
+              "kind": "bone"
+            }
+          ],
+          "clips": [],
+          "groups": [
+            {
+              "id": "body",
+              "bit": 0
+            }
+          ],
+          "tier": "gameplay",
+          "features": []
+        }
+      }
+    },
+    {
+      "id": "celia-leung",
+      "name": "Celia Leung",
+      "file": "celia-leung.gameplay.glb",
+      "bytes": 6194512,
+      "denseBytes": 7839360,
+      "vertices": 36513,
+      "triangles": 58386,
+      "meshes": 22,
+      "materials": 22,
+      "joints": 92,
+      "targets": 74,
+      "sparseTargets": 60,
+      "images": [
+        {
+          "bytes": 500182,
+          "sha256": "0818de90e2b87fbfecae24800a9509043fe268ccfd277d2b4000a057f5753f9d"
+        },
+        {
+          "bytes": 260064,
+          "sha256": "0880fdea493d3b43941cdd1ef455bee68f93c683f0c36b7c7f9f29b16f683a10"
+        },
+        {
+          "bytes": 221717,
+          "sha256": "1f4da6c7bb18315a2ba26b24035d722225de1c4205701a60b24a16a161ed552c"
+        },
+        {
+          "bytes": 82303,
+          "sha256": "c01110c4c7f4a4ee45d64c2046ec72792602448adde2e999985fa80a948e2034"
+        },
+        {
+          "bytes": 387500,
+          "sha256": "0928632fad0b9c20c671b646bb4d284b9c27d9f18015dab126cd10fd7d8c120c"
+        },
+        {
+          "bytes": 271505,
+          "sha256": "390924536dc2c58e0d67472b82dea3cbc35286e3045ad86f04aff024042ecab3"
+        },
+        {
+          "bytes": 114399,
+          "sha256": "c841dab9d3067662b74cc64862c05a0b654d210172faa3ba56a0b1f484daf689"
+        },
+        {
+          "bytes": 16702,
+          "sha256": "3ee36ec8256a6944118b440d5b13fd465b1f980c60b678293b3cb58b0e7f580b"
+        },
+        {
+          "bytes": 208153,
+          "sha256": "00f113a6d39b5a38d09657e81ede6d820eea0830575ef49830f19e773e5f12b6"
+        },
+        {
+          "bytes": 7630,
+          "sha256": "b0c29c6d45c7e8f4d8493e3d0cf52c709bb8af7440da5b4ddbc2ef7c0fca8e78"
+        },
+        {
+          "bytes": 7113,
+          "sha256": "abe7db65d058a67f92b29943e8d2322aa38097823cad8276578ace43b18b6347"
+        },
+        {
+          "bytes": 196561,
+          "sha256": "932ed536e25ba67733463a48e3cf13f9d4b8dfbad782f2551b7d8e795a4f4f80"
+        },
+        {
+          "bytes": 9058,
+          "sha256": "bc19c5a2152542e3156c382fce901dacefd62d615d226c0dfdc53e861226844f"
+        },
+        {
+          "bytes": 8472,
+          "sha256": "c1ea35414b05a1a1283cac05e425b69a6cca29d32a326499a4bd2c041e7e56f1"
+        }
+      ],
+      "clips": [
+        {
+          "name": "idle",
+          "duration": 3.200000047683716,
+          "channels": 95
+        },
+        {
+          "name": "walk",
+          "duration": 1.0800000429153442,
+          "channels": 98
+        },
+        {
+          "name": "run",
+          "duration": 0.6800000071525574,
+          "channels": 98
+        },
+        {
+          "name": "face_jaw",
+          "duration": 2,
+          "channels": 5
+        },
+        {
+          "name": "face_tongueOut",
+          "duration": 2,
+          "channels": 5
+        },
+        {
+          "name": "face_lick",
+          "duration": 1.600000023841858,
+          "channels": 5
+        },
+        {
+          "name": "face_alphabet",
+          "duration": 13.020000457763672,
+          "channels": 5
+        }
+      ],
+      "sha256": "a619a0b8563f8a7b88fef67a9e88dfe0b601c5de86ed3eee1e5a0c6814144ce2",
+      "rigProfile": "studio-55",
+      "rigVersion": 1,
+      "secondaryJoints": [
+        "secondary_cheeks_head_r",
+        "secondary_arms_upper_arm_r_r",
+        "secondary_chest_spine_upper_r",
+        "secondary_chest_spine_mid_r",
+        "secondary_abdomen_spine_mid",
+        "secondary_abdomen_spine_lower",
+        "secondary_hips_spine_mid_r",
+        "secondary_hips_spine_lower_r",
+        "secondary_hips_pelvis_r",
+        "secondary_thighs_thigh_r_r",
+        "secondary_abdomen_pelvis",
+        "secondary_cheeks_head_l",
+        "secondary_arms_upper_arm_l_l",
+        "secondary_chest_spine_upper_l",
+        "secondary_chest_spine_mid_l",
+        "secondary_hips_spine_mid_l",
+        "secondary_hips_spine_lower_l",
+        "secondary_hips_pelvis_l",
+        "secondary_thighs_thigh_l_l",
+        "secondary_hair_back_0",
+        "secondary_hair_r_0",
+        "secondary_hair_back_1",
+        "secondary_hair_r_1",
+        "secondary_hair_back_2",
+        "secondary_hair_l_0",
+        "secondary_hair_l_1",
+        "secondary_hair_r_2",
+        "secondary_hair_l_2",
+        "secondary_hair_front_r_0",
+        "secondary_hair_front_back_0",
+        "secondary_hair_front_r_1",
+        "secondary_hair_front_back_1",
+        "secondary_hair_front_r_2",
+        "secondary_hair_front_back_2",
+        "secondary_hair_front_l_0",
+        "secondary_hair_front_l_1",
+        "secondary_hair_front_l_2"
+      ],
+      "sourceRevision": "v21",
+      "sourceSha256": "1b5025406521112875666417610d4d9ee315b28a08c56a509e2f1340ad587522",
+      "lod": "gameplay",
+      "sourceTriangles": 246154,
+      "targetRatio": 0.27,
+      "maxError": 0.016986945644021034,
+      "textureLimit": 512,
+      "resources": {
+        "parts": [
+          {
+            "material": "bodySkin",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 4021,
+            "influences": 9478,
+            "triangles": 6775,
+            "morphBytes": 965040
+          },
+          {
+            "material": "eyeBallMat",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 2404,
+            "influences": 2404,
+            "triangles": 4640,
+            "morphBytes": 0
+          },
+          {
+            "material": "teethMat",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 1700,
+            "influences": 1700,
+            "triangles": 1922,
+            "morphBytes": 20400
+          },
+          {
+            "material": "tongueMat",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 262,
+            "influences": 262,
+            "triangles": 444,
+            "morphBytes": 28296
+          },
+          {
+            "material": "browMat",
+            "alpha": "MASK",
+            "hair": false,
+            "vertices": 126,
+            "influences": 126,
+            "triangles": 192,
+            "morphBytes": 9072
+          },
+          {
+            "material": "lashMat",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 1394,
+            "influences": 1506,
+            "triangles": 1062,
+            "morphBytes": 217464
+          },
+          {
+            "material": "lidWaterMat",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 170,
+            "influences": 210,
+            "triangles": 256,
+            "morphBytes": 26520
+          },
+          {
+            "material": "inkMat",
+            "alpha": "OPAQUE",
+            "hair": true,
+            "vertices": 13876,
+            "influences": 39567,
+            "triangles": 26338,
+            "morphBytes": 0
+          },
+          {
+            "material": "swimwear",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 1774,
+            "influences": 5926,
+            "triangles": 3072,
+            "morphBytes": 63864
+          },
+          {
+            "material": "top",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 1878,
+            "influences": 7512,
+            "triangles": 3333,
+            "morphBytes": 67608
+          },
+          {
+            "material": "swimwearBinding",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 2064,
+            "influences": 6336,
+            "triangles": 2064,
+            "morphBytes": 74304
+          },
+          {
+            "material": "topBinding",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 3708,
+            "influences": 14832,
+            "triangles": 3708,
+            "morphBytes": 133488
+          },
+          {
+            "material": "Waistband",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 120,
+            "influences": 480,
+            "triangles": 144,
+            "morphBytes": 0
+          },
+          {
+            "material": "Belt loops",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 119,
+            "influences": 476,
+            "triangles": 126,
+            "morphBytes": 0
+          },
+          {
+            "material": "Saddle stitch",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 900,
+            "influences": 3600,
+            "triangles": 900,
+            "morphBytes": 0
+          },
+          {
+            "material": "Eyelets",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 345,
+            "influences": 1380,
+            "triangles": 622,
+            "morphBytes": 0
+          },
+          {
+            "material": "Buckle",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 53,
+            "influences": 212,
+            "triangles": 74,
+            "morphBytes": 0
+          },
+          {
+            "material": "Neckwear",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 279,
+            "influences": 1116,
+            "triangles": 510,
+            "morphBytes": 0
+          },
+          {
+            "material": "Footwear",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 307,
+            "influences": 307,
+            "triangles": 362,
+            "morphBytes": 0
+          },
+          {
+            "material": "Soles",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 150,
+            "influences": 150,
+            "triangles": 156,
+            "morphBytes": 0
+          },
+          {
+            "material": "Fastenings",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 59,
+            "influences": 59,
+            "triangles": 86,
+            "morphBytes": 0
+          },
+          {
+            "material": "corneaMat",
+            "alpha": "BLEND",
+            "hair": false,
+            "vertices": 804,
+            "influences": 804,
+            "triangles": 1600,
+            "morphBytes": 0
+          }
+        ],
+        "primitiveCount": 22,
+        "animationBytes": 859188,
+        "accessorBytes": 5041172,
+        "textureBytes": 13893632,
+        "textures": [
+          {
+            "width": 512,
+            "height": 512,
+            "rgbaBytes": 1048576
+          },
+          {
+            "width": 512,
+            "height": 512,
+            "rgbaBytes": 1048576
+          },
+          {
+            "width": 512,
+            "height": 512,
+            "rgbaBytes": 1048576
+          },
+          {
+            "width": 512,
+            "height": 512,
+            "rgbaBytes": 1048576
+          },
+          {
+            "width": 512,
+            "height": 512,
+            "rgbaBytes": 1048576
+          },
+          {
+            "width": 512,
+            "height": 512,
+            "rgbaBytes": 1048576
+          },
+          {
+            "width": 512,
+            "height": 512,
+            "rgbaBytes": 1048576
+          },
+          {
+            "width": 256,
+            "height": 256,
+            "rgbaBytes": 262144
+          },
+          {
+            "width": 512,
+            "height": 512,
+            "rgbaBytes": 1048576
+          },
+          {
+            "width": 512,
+            "height": 512,
+            "rgbaBytes": 1048576
+          },
+          {
+            "width": 512,
+            "height": 512,
+            "rgbaBytes": 1048576
+          },
+          {
+            "width": 512,
+            "height": 512,
+            "rgbaBytes": 1048576
+          },
+          {
+            "width": 512,
+            "height": 512,
+            "rgbaBytes": 1048576
+          },
+          {
+            "width": 512,
+            "height": 512,
+            "rgbaBytes": 1048576
+          }
+        ],
+        "estimatedResidentBytes": 23566015,
+        "morphBytes": 1606056,
+        "influences": 98443
+      },
+      "collision": {
+        "physics": {
+          "path": "celia-leung.gameplay.physics.json",
+          "sha256": "4c7da6cc3d8432cfb2aeb22b6c767d7739614a4a8937f568a87cffd006c8863a"
+        },
+        "binding": {
+          "assetId": "body-5c08987e",
+          "bindingId": "rig-9d0b14b5",
+          "dimension": "3d",
+          "anchors": [
+            {
+              "id": "pelvis",
+              "kind": "bone"
+            },
+            {
+              "id": "spine_lower",
+              "kind": "bone"
+            },
+            {
+              "id": "spine_mid",
+              "kind": "bone"
+            },
+            {
+              "id": "spine_upper",
+              "kind": "bone"
+            },
+            {
+              "id": "neck",
+              "kind": "bone"
+            },
+            {
+              "id": "head",
+              "kind": "bone"
+            },
+            {
+              "id": "upper_arm_l",
+              "kind": "bone"
+            },
+            {
+              "id": "forearm_l",
+              "kind": "bone"
+            },
+            {
+              "id": "hand_l",
+              "kind": "bone"
+            },
+            {
+              "id": "thigh_l",
+              "kind": "bone"
+            },
+            {
+              "id": "shin_l",
+              "kind": "bone"
+            },
+            {
+              "id": "foot_l",
+              "kind": "bone"
+            },
+            {
+              "id": "upper_arm_r",
+              "kind": "bone"
+            },
+            {
+              "id": "forearm_r",
+              "kind": "bone"
+            },
+            {
+              "id": "hand_r",
+              "kind": "bone"
+            },
+            {
+              "id": "thigh_r",
+              "kind": "bone"
+            },
+            {
+              "id": "shin_r",
+              "kind": "bone"
+            },
+            {
+              "id": "foot_r",
+              "kind": "bone"
+            }
+          ],
+          "clips": [],
+          "groups": [
+            {
+              "id": "body",
+              "bit": 0
+            }
+          ],
+          "tier": "gameplay",
+          "features": []
+        }
+      }
+    },
+    {
+      "id": "celia-leung",
+      "name": "Celia Leung",
+      "file": "celia-leung.crowd.glb",
+      "bytes": 3882056,
+      "denseBytes": 5344692,
+      "vertices": 28232,
+      "triangles": 42182,
+      "meshes": 22,
+      "materials": 22,
+      "joints": 92,
+      "targets": 74,
+      "sparseTargets": 60,
+      "images": [
+        {
+          "bytes": 131909,
+          "sha256": "29560d1dc33e4d0fb233fc832015eda1086b7ebb98354341130fcc42e964c27c"
+        },
+        {
+          "bytes": 41154,
+          "sha256": "a143d4262356f6d6a59dee9333ac33903c2377804106fb4989f98a40451d0ec6"
+        },
+        {
+          "bytes": 50060,
+          "sha256": "0233bd2b61f85af33be1cde243d5386c9de2f17f7f8443967f1c9e645e4dba1d"
+        },
+        {
+          "bytes": 32923,
+          "sha256": "8212769a828d82a3d09a7e408a01fcbdf2d3cc8c6ed378dc44e6c7792ed95bea"
+        },
+        {
+          "bytes": 122776,
+          "sha256": "5188a8c59211aa8659ac8a02c4d3c2c7effc2359952353eabc8c56218f0a5181"
+        },
+        {
+          "bytes": 73531,
+          "sha256": "9784d0a11144a8118007b37fc2064f1ab1e2da557ba194187f2f090141cef67c"
+        },
+        {
+          "bytes": 33090,
+          "sha256": "92aafc1164077f114393e7a13ce6f34d82c1ed1a76ba21e21f8067b223812148"
+        },
+        {
+          "bytes": 16702,
+          "sha256": "3ee36ec8256a6944118b440d5b13fd465b1f980c60b678293b3cb58b0e7f580b"
+        },
+        {
+          "bytes": 48338,
+          "sha256": "d833e648a2fdd97a90c4d24bf5a20d16fcb1d47d16e6ca19524bb56cb38af28a"
+        },
+        {
+          "bytes": 1976,
+          "sha256": "782ed4a0fc15109a0ff48af3236a2f97430631d1525fa63b12384390f9393da6"
+        },
+        {
+          "bytes": 1969,
+          "sha256": "cf5ebdd1fe202b964edfc52d0291e24e8010363b753a774941f84a41176449ec"
+        },
+        {
+          "bytes": 41878,
+          "sha256": "0bb66ea5beb9fb3d1a53c2a7adc26dd2f25edd2396bcef62777d65e98db11754"
+        },
+        {
+          "bytes": 2319,
+          "sha256": "69af6e03062774a8d1b8c42a669b549aefcb7c4d29b96a8df7f29828f17fb8db"
+        },
+        {
+          "bytes": 2250,
+          "sha256": "5bf880ee114a89379066928419e5f88e7cbe7ee8e189af5859862d9e443baeab"
+        }
+      ],
+      "clips": [
+        {
+          "name": "idle",
+          "duration": 3.200000047683716,
+          "channels": 95
+        },
+        {
+          "name": "walk",
+          "duration": 1.0800000429153442,
+          "channels": 98
+        },
+        {
+          "name": "run",
+          "duration": 0.6800000071525574,
+          "channels": 98
+        },
+        {
+          "name": "face_jaw",
+          "duration": 2,
+          "channels": 5
+        },
+        {
+          "name": "face_tongueOut",
+          "duration": 2,
+          "channels": 5
+        },
+        {
+          "name": "face_lick",
+          "duration": 1.600000023841858,
+          "channels": 5
+        },
+        {
+          "name": "face_alphabet",
+          "duration": 13.020000457763672,
+          "channels": 5
+        }
+      ],
+      "sha256": "21a5041209b316f118941a4f53059e74d92971eebb27ad1a54337b9088a70162",
+      "rigProfile": "studio-55",
+      "rigVersion": 1,
+      "secondaryJoints": [
+        "secondary_cheeks_head_r",
+        "secondary_arms_upper_arm_r_r",
+        "secondary_chest_spine_upper_r",
+        "secondary_chest_spine_mid_r",
+        "secondary_abdomen_spine_mid",
+        "secondary_abdomen_spine_lower",
+        "secondary_hips_spine_mid_r",
+        "secondary_hips_spine_lower_r",
+        "secondary_hips_pelvis_r",
+        "secondary_thighs_thigh_r_r",
+        "secondary_abdomen_pelvis",
+        "secondary_cheeks_head_l",
+        "secondary_arms_upper_arm_l_l",
+        "secondary_chest_spine_upper_l",
+        "secondary_chest_spine_mid_l",
+        "secondary_hips_spine_mid_l",
+        "secondary_hips_spine_lower_l",
+        "secondary_hips_pelvis_l",
+        "secondary_thighs_thigh_l_l",
+        "secondary_hair_back_0",
+        "secondary_hair_r_0",
+        "secondary_hair_back_1",
+        "secondary_hair_r_1",
+        "secondary_hair_back_2",
+        "secondary_hair_l_0",
+        "secondary_hair_l_1",
+        "secondary_hair_r_2",
+        "secondary_hair_l_2",
+        "secondary_hair_front_r_0",
+        "secondary_hair_front_back_0",
+        "secondary_hair_front_r_1",
+        "secondary_hair_front_back_1",
+        "secondary_hair_front_r_2",
+        "secondary_hair_front_back_2",
+        "secondary_hair_front_l_0",
+        "secondary_hair_front_l_1",
+        "secondary_hair_front_l_2"
+      ],
+      "sourceRevision": "v21",
+      "sourceSha256": "1b5025406521112875666417610d4d9ee315b28a08c56a509e2f1340ad587522",
+      "lod": "crowd",
+      "sourceTriangles": 246154,
+      "targetRatio": 0.14,
+      "maxError": 0.029950056225061417,
+      "textureLimit": 256,
+      "resources": {
+        "parts": [
+          {
+            "material": "bodySkin",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 3764,
+            "influences": 8807,
+            "triangles": 6303,
+            "morphBytes": 903360
+          },
+          {
+            "material": "eyeBallMat",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 2404,
+            "influences": 2404,
+            "triangles": 4640,
+            "morphBytes": 0
+          },
+          {
+            "material": "teethMat",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 1236,
+            "influences": 1236,
+            "triangles": 1216,
+            "morphBytes": 14832
+          },
+          {
+            "material": "tongueMat",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 258,
+            "influences": 258,
+            "triangles": 436,
+            "morphBytes": 27864
+          },
+          {
+            "material": "browMat",
+            "alpha": "MASK",
+            "hair": false,
+            "vertices": 126,
+            "influences": 126,
+            "triangles": 192,
+            "morphBytes": 9072
+          },
+          {
+            "material": "lashMat",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 1394,
+            "influences": 1506,
+            "triangles": 1062,
+            "morphBytes": 217464
+          },
+          {
+            "material": "lidWaterMat",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 170,
+            "influences": 210,
+            "triangles": 256,
+            "morphBytes": 26520
+          },
+          {
+            "material": "inkMat",
+            "alpha": "OPAQUE",
+            "hair": true,
+            "vertices": 6716,
+            "influences": 18828,
+            "triangles": 12072,
+            "morphBytes": 0
+          },
+          {
+            "material": "swimwear",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 1774,
+            "influences": 5926,
+            "triangles": 3072,
+            "morphBytes": 63864
+          },
+          {
+            "material": "top",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 1878,
+            "influences": 7512,
+            "triangles": 3333,
+            "morphBytes": 67608
+          },
+          {
+            "material": "swimwearBinding",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 2064,
+            "influences": 6336,
+            "triangles": 2064,
+            "morphBytes": 74304
+          },
+          {
+            "material": "topBinding",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 3708,
+            "influences": 14832,
+            "triangles": 3708,
+            "morphBytes": 133488
+          },
+          {
+            "material": "Waistband",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 120,
+            "influences": 480,
+            "triangles": 144,
+            "morphBytes": 0
+          },
+          {
+            "material": "Belt loops",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 119,
+            "influences": 476,
+            "triangles": 126,
+            "morphBytes": 0
+          },
+          {
+            "material": "Saddle stitch",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 900,
+            "influences": 3600,
+            "triangles": 900,
+            "morphBytes": 0
+          },
+          {
+            "material": "Eyelets",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 186,
+            "influences": 744,
+            "triangles": 322,
+            "morphBytes": 0
+          },
+          {
+            "material": "Buckle",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 44,
+            "influences": 176,
+            "triangles": 56,
+            "morphBytes": 0
+          },
+          {
+            "material": "Neckwear",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 164,
+            "influences": 656,
+            "triangles": 254,
+            "morphBytes": 0
+          },
+          {
+            "material": "Footwear",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 238,
+            "influences": 238,
+            "triangles": 254,
+            "morphBytes": 0
+          },
+          {
+            "material": "Soles",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 127,
+            "influences": 127,
+            "triangles": 128,
+            "morphBytes": 0
+          },
+          {
+            "material": "Fastenings",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 38,
+            "influences": 38,
+            "triangles": 44,
+            "morphBytes": 0
+          },
+          {
+            "material": "corneaMat",
+            "alpha": "BLEND",
+            "hair": false,
+            "vertices": 804,
+            "influences": 804,
+            "triangles": 1600,
+            "morphBytes": 0
+          }
+        ],
+        "primitiveCount": 22,
+        "animationBytes": 859188,
+        "accessorBytes": 4355776,
+        "textureBytes": 3670016,
+        "textures": [
+          {
+            "width": 256,
+            "height": 256,
+            "rgbaBytes": 262144
+          },
+          {
+            "width": 256,
+            "height": 256,
+            "rgbaBytes": 262144
+          },
+          {
+            "width": 256,
+            "height": 256,
+            "rgbaBytes": 262144
+          },
+          {
+            "width": 256,
+            "height": 256,
+            "rgbaBytes": 262144
+          },
+          {
+            "width": 256,
+            "height": 256,
+            "rgbaBytes": 262144
+          },
+          {
+            "width": 256,
+            "height": 256,
+            "rgbaBytes": 262144
+          },
+          {
+            "width": 256,
+            "height": 256,
+            "rgbaBytes": 262144
+          },
+          {
+            "width": 256,
+            "height": 256,
+            "rgbaBytes": 262144
+          },
+          {
+            "width": 256,
+            "height": 256,
+            "rgbaBytes": 262144
+          },
+          {
+            "width": 256,
+            "height": 256,
+            "rgbaBytes": 262144
+          },
+          {
+            "width": 256,
+            "height": 256,
+            "rgbaBytes": 262144
+          },
+          {
+            "width": 256,
+            "height": 256,
+            "rgbaBytes": 262144
+          },
+          {
+            "width": 256,
+            "height": 256,
+            "rgbaBytes": 262144
+          },
+          {
+            "width": 256,
+            "height": 256,
+            "rgbaBytes": 262144
+          }
+        ],
+        "estimatedResidentBytes": 9249131,
+        "morphBytes": 1538376,
+        "influences": 75320
+      },
+      "collision": {
+        "physics": {
+          "path": "celia-leung.crowd.physics.json",
+          "sha256": "4c7da6cc3d8432cfb2aeb22b6c767d7739614a4a8937f568a87cffd006c8863a"
+        },
+        "binding": {
+          "assetId": "body-5c08987e",
+          "bindingId": "rig-9d0b14b5",
+          "dimension": "3d",
+          "anchors": [
+            {
+              "id": "pelvis",
+              "kind": "bone"
+            },
+            {
+              "id": "spine_lower",
+              "kind": "bone"
+            },
+            {
+              "id": "spine_mid",
+              "kind": "bone"
+            },
+            {
+              "id": "spine_upper",
+              "kind": "bone"
+            },
+            {
+              "id": "neck",
+              "kind": "bone"
+            },
+            {
+              "id": "head",
+              "kind": "bone"
+            },
+            {
+              "id": "upper_arm_l",
+              "kind": "bone"
+            },
+            {
+              "id": "forearm_l",
+              "kind": "bone"
+            },
+            {
+              "id": "hand_l",
+              "kind": "bone"
+            },
+            {
+              "id": "thigh_l",
+              "kind": "bone"
+            },
+            {
+              "id": "shin_l",
+              "kind": "bone"
+            },
+            {
+              "id": "foot_l",
+              "kind": "bone"
+            },
+            {
+              "id": "upper_arm_r",
+              "kind": "bone"
+            },
+            {
+              "id": "forearm_r",
+              "kind": "bone"
+            },
+            {
+              "id": "hand_r",
+              "kind": "bone"
+            },
+            {
+              "id": "thigh_r",
+              "kind": "bone"
+            },
+            {
+              "id": "shin_r",
+              "kind": "bone"
+            },
+            {
+              "id": "foot_r",
+              "kind": "bone"
+            }
+          ],
+          "clips": [],
+          "groups": [
+            {
+              "id": "body",
+              "bit": 0
+            }
+          ],
+          "tier": "gameplay",
+          "features": []
+        }
+      }
+    },
+    {
+      "id": "celia-leung",
+      "name": "Celia Leung",
+      "file": "celia-leung.rts.glb",
+      "bytes": 3209428,
+      "denseBytes": 4625512,
+      "vertices": 25132,
+      "triangles": 36102,
+      "meshes": 22,
+      "materials": 22,
+      "joints": 92,
+      "targets": 74,
+      "sparseTargets": 60,
+      "images": [
+        {
+          "bytes": 35369,
+          "sha256": "80501adc412c67a6eb59193d3eb55b456d831a34dc93905c4b26b3083be491de"
+        },
+        {
+          "bytes": 6769,
+          "sha256": "bc82d24a9470ca30a95ed406b126721c89705a3f3de275454d93ec300a18473d"
+        },
+        {
+          "bytes": 12483,
+          "sha256": "66f513274673e6432aba36795593626e0a26fe2b45b15517c6017231db2f2ef4"
+        },
+        {
+          "bytes": 13647,
+          "sha256": "89b0938679892e3bd10d4471238e8625abc574b3f44ea409151a3dd5f23becd7"
+        },
+        {
+          "bytes": 38351,
+          "sha256": "86ead225b6010f348af726976ac9abfa2ed64d1492667439116b8cd2633d7de9"
+        },
+        {
+          "bytes": 20311,
+          "sha256": "880e05a6c3012be838d901960f53c5fb5b923d47190d79256dca7bdae7f4199d"
+        },
+        {
+          "bytes": 9678,
+          "sha256": "747872e8daba483310023a5571644ea048f73a0890d726ee72c143d77c3c5e56"
+        },
+        {
+          "bytes": 9162,
+          "sha256": "0be4b5d1c685ffc7dbb7e3cabb7db4f5cb361f4774f694b1450af5fa76a503e2"
+        },
+        {
+          "bytes": 7708,
+          "sha256": "da6067e5002a745d99b0c08601302a9e657cc039d8f54d606f69b756fa2664ab"
+        },
+        {
+          "bytes": 644,
+          "sha256": "357000b57626627e2fdc25dc206be2fe5fc35e2d5141b8303d471fa53a3fda34"
+        },
+        {
+          "bytes": 692,
+          "sha256": "333c1052b030e863ebb3310fc36e1ed10c4f4d5513aa8c4b400d9393425e0417"
+        },
+        {
+          "bytes": 5166,
+          "sha256": "6304ae0405bb8064c19ee08fe47d5d7d3d00e779d7a0a8bf09047c7a20defab6"
+        },
+        {
+          "bytes": 687,
+          "sha256": "ce98c52879251e55cec7572c7165a87129e2f29138b7dd9165af1bd9790a368a"
+        },
+        {
+          "bytes": 440,
+          "sha256": "318f0019ee99050601603b7de242ad70bccfdb7f46ea2f6b5fd6fc79c0f83b3b"
+        }
+      ],
+      "clips": [
+        {
+          "name": "idle",
+          "duration": 3.200000047683716,
+          "channels": 95
+        },
+        {
+          "name": "walk",
+          "duration": 1.0800000429153442,
+          "channels": 98
+        },
+        {
+          "name": "run",
+          "duration": 0.6800000071525574,
+          "channels": 98
+        },
+        {
+          "name": "face_jaw",
+          "duration": 2,
+          "channels": 5
+        },
+        {
+          "name": "face_tongueOut",
+          "duration": 2,
+          "channels": 5
+        },
+        {
+          "name": "face_lick",
+          "duration": 1.600000023841858,
+          "channels": 5
+        },
+        {
+          "name": "face_alphabet",
+          "duration": 13.020000457763672,
+          "channels": 5
+        }
+      ],
+      "sha256": "0ea388c58a4ce9c95b968c7d50e5187667c597b77309872fc09f11097ed6868c",
+      "rigProfile": "studio-55",
+      "rigVersion": 1,
+      "secondaryJoints": [
+        "secondary_cheeks_head_r",
+        "secondary_arms_upper_arm_r_r",
+        "secondary_chest_spine_upper_r",
+        "secondary_chest_spine_mid_r",
+        "secondary_abdomen_spine_mid",
+        "secondary_abdomen_spine_lower",
+        "secondary_hips_spine_mid_r",
+        "secondary_hips_spine_lower_r",
+        "secondary_hips_pelvis_r",
+        "secondary_thighs_thigh_r_r",
+        "secondary_abdomen_pelvis",
+        "secondary_cheeks_head_l",
+        "secondary_arms_upper_arm_l_l",
+        "secondary_chest_spine_upper_l",
+        "secondary_chest_spine_mid_l",
+        "secondary_hips_spine_mid_l",
+        "secondary_hips_spine_lower_l",
+        "secondary_hips_pelvis_l",
+        "secondary_thighs_thigh_l_l",
+        "secondary_hair_back_0",
+        "secondary_hair_r_0",
+        "secondary_hair_back_1",
+        "secondary_hair_r_1",
+        "secondary_hair_back_2",
+        "secondary_hair_l_0",
+        "secondary_hair_l_1",
+        "secondary_hair_r_2",
+        "secondary_hair_l_2",
+        "secondary_hair_front_r_0",
+        "secondary_hair_front_back_0",
+        "secondary_hair_front_r_1",
+        "secondary_hair_front_back_1",
+        "secondary_hair_front_r_2",
+        "secondary_hair_front_back_2",
+        "secondary_hair_front_l_0",
+        "secondary_hair_front_l_1",
+        "secondary_hair_front_l_2"
+      ],
+      "sourceRevision": "v21",
+      "sourceSha256": "1b5025406521112875666417610d4d9ee315b28a08c56a509e2f1340ad587522",
+      "lod": "rts",
+      "sourceTriangles": 246154,
+      "targetRatio": 0.075,
+      "maxError": 0.03994058817625046,
+      "textureLimit": 128,
+      "resources": {
+        "parts": [
+          {
+            "material": "bodySkin",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 3764,
+            "influences": 8807,
+            "triangles": 6303,
+            "morphBytes": 903360
+          },
+          {
+            "material": "eyeBallMat",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 2404,
+            "influences": 2404,
+            "triangles": 4640,
+            "morphBytes": 0
+          },
+          {
+            "material": "teethMat",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 1187,
+            "influences": 1187,
+            "triangles": 1150,
+            "morphBytes": 14244
+          },
+          {
+            "material": "tongueMat",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 258,
+            "influences": 258,
+            "triangles": 436,
+            "morphBytes": 27864
+          },
+          {
+            "material": "browMat",
+            "alpha": "MASK",
+            "hair": false,
+            "vertices": 126,
+            "influences": 126,
+            "triangles": 192,
+            "morphBytes": 9072
+          },
+          {
+            "material": "lashMat",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 1394,
+            "influences": 1506,
+            "triangles": 1062,
+            "morphBytes": 217464
+          },
+          {
+            "material": "lidWaterMat",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 170,
+            "influences": 210,
+            "triangles": 256,
+            "morphBytes": 26520
+          },
+          {
+            "material": "inkMat",
+            "alpha": "OPAQUE",
+            "hair": true,
+            "vertices": 3840,
+            "influences": 10607,
+            "triangles": 6396,
+            "morphBytes": 0
+          },
+          {
+            "material": "swimwear",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 1774,
+            "influences": 5926,
+            "triangles": 3072,
+            "morphBytes": 63864
+          },
+          {
+            "material": "top",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 1878,
+            "influences": 7512,
+            "triangles": 3333,
+            "morphBytes": 67608
+          },
+          {
+            "material": "swimwearBinding",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 2064,
+            "influences": 6336,
+            "triangles": 2064,
+            "morphBytes": 74304
+          },
+          {
+            "material": "topBinding",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 3708,
+            "influences": 14832,
+            "triangles": 3708,
+            "morphBytes": 133488
+          },
+          {
+            "material": "Waistband",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 120,
+            "influences": 480,
+            "triangles": 144,
+            "morphBytes": 0
+          },
+          {
+            "material": "Belt loops",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 119,
+            "influences": 476,
+            "triangles": 126,
+            "morphBytes": 0
+          },
+          {
+            "material": "Saddle stitch",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 900,
+            "influences": 3600,
+            "triangles": 900,
+            "morphBytes": 0
+          },
+          {
+            "material": "Eyelets",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 107,
+            "influences": 428,
+            "triangles": 172,
+            "morphBytes": 0
+          },
+          {
+            "material": "Buckle",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 41,
+            "influences": 164,
+            "triangles": 50,
+            "morphBytes": 0
+          },
+          {
+            "material": "Neckwear",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 91,
+            "influences": 364,
+            "triangles": 108,
+            "morphBytes": 0
+          },
+          {
+            "material": "Footwear",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 227,
+            "influences": 227,
+            "triangles": 234,
+            "morphBytes": 0
+          },
+          {
+            "material": "Soles",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 122,
+            "influences": 122,
+            "triangles": 122,
+            "morphBytes": 0
+          },
+          {
+            "material": "Fastenings",
+            "alpha": "OPAQUE",
+            "hair": false,
+            "vertices": 34,
+            "influences": 34,
+            "triangles": 34,
+            "morphBytes": 0
+          },
+          {
+            "material": "corneaMat",
+            "alpha": "BLEND",
+            "hair": false,
+            "vertices": 804,
+            "influences": 804,
+            "triangles": 1600,
+            "morphBytes": 0
+          }
+        ],
+        "primitiveCount": 22,
+        "animationBytes": 859188,
+        "accessorBytes": 4122864,
+        "textureBytes": 917504,
+        "textures": [
+          {
+            "width": 128,
+            "height": 128,
+            "rgbaBytes": 65536
+          },
+          {
+            "width": 128,
+            "height": 128,
+            "rgbaBytes": 65536
+          },
+          {
+            "width": 128,
+            "height": 128,
+            "rgbaBytes": 65536
+          },
+          {
+            "width": 128,
+            "height": 128,
+            "rgbaBytes": 65536
+          },
+          {
+            "width": 128,
+            "height": 128,
+            "rgbaBytes": 65536
+          },
+          {
+            "width": 128,
+            "height": 128,
+            "rgbaBytes": 65536
+          },
+          {
+            "width": 128,
+            "height": 128,
+            "rgbaBytes": 65536
+          },
+          {
+            "width": 128,
+            "height": 128,
+            "rgbaBytes": 65536
+          },
+          {
+            "width": 128,
+            "height": 128,
+            "rgbaBytes": 65536
+          },
+          {
+            "width": 128,
+            "height": 128,
+            "rgbaBytes": 65536
+          },
+          {
+            "width": 128,
+            "height": 128,
+            "rgbaBytes": 65536
+          },
+          {
+            "width": 128,
+            "height": 128,
+            "rgbaBytes": 65536
+          },
+          {
+            "width": 128,
+            "height": 128,
+            "rgbaBytes": 65536
+          },
+          {
+            "width": 128,
+            "height": 128,
+            "rgbaBytes": 65536
+          }
+        ],
+        "estimatedResidentBytes": 5346203,
+        "morphBytes": 1537788,
+        "influences": 66410
+      },
+      "collision": {
+        "physics": {
+          "path": "celia-leung.rts.physics.json",
+          "sha256": "4c7da6cc3d8432cfb2aeb22b6c767d7739614a4a8937f568a87cffd006c8863a"
+        },
+        "binding": {
+          "assetId": "body-5c08987e",
+          "bindingId": "rig-9d0b14b5",
+          "dimension": "3d",
+          "anchors": [
+            {
+              "id": "pelvis",
+              "kind": "bone"
+            },
+            {
+              "id": "spine_lower",
+              "kind": "bone"
+            },
+            {
+              "id": "spine_mid",
+              "kind": "bone"
+            },
+            {
+              "id": "spine_upper",
+              "kind": "bone"
+            },
+            {
+              "id": "neck",
+              "kind": "bone"
+            },
+            {
+              "id": "head",
+              "kind": "bone"
+            },
+            {
+              "id": "upper_arm_l",
+              "kind": "bone"
+            },
+            {
+              "id": "forearm_l",
+              "kind": "bone"
+            },
+            {
+              "id": "hand_l",
+              "kind": "bone"
+            },
+            {
+              "id": "thigh_l",
+              "kind": "bone"
+            },
+            {
+              "id": "shin_l",
+              "kind": "bone"
+            },
+            {
+              "id": "foot_l",
+              "kind": "bone"
+            },
+            {
+              "id": "upper_arm_r",
+              "kind": "bone"
+            },
+            {
+              "id": "forearm_r",
+              "kind": "bone"
+            },
+            {
+              "id": "hand_r",
+              "kind": "bone"
+            },
+            {
+              "id": "thigh_r",
+              "kind": "bone"
+            },
+            {
+              "id": "shin_r",
+              "kind": "bone"
+            },
+            {
+              "id": "foot_r",
+              "kind": "bone"
+            }
+          ],
+          "clips": [],
+          "groups": [
+            {
+              "id": "body",
+              "bit": 0
+            }
+          ],
+          "tier": "gameplay",
+          "features": []
+        }
+      }
+    }
+  ]
+}

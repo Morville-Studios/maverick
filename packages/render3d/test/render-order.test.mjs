@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {Mesh,MeshStandardMaterial,Scene,Matrix4} from 'three'
+import {Mesh,MeshStandardMaterial,Scene,Matrix4,PlaneGeometry,Raycaster,Texture,Vector3} from 'three'
+import {portraitBinding} from '../dist/portrait-binding.js'
+import {createCelPass} from '../dist/cinematic/views.js'
+import {pickScene3D} from '../dist/xr/pick.js'
 import {actorOpaqueSort,bindActorMaterials,releasePool} from '../dist/actor-materials.js'
 import {LivePreview} from '../dist/live.js'
 import {ParticleEmitter3D} from '../dist/particles.js'
@@ -20,6 +23,55 @@ test('late private tints retain clone order while depth and ID replacements use 
   assert.equal(a.material,b.material)
   assert.ok(actorOpaqueSort(draw(a),draw(b))<0)
   first.dispose();second.dispose();releasePool(pool)
+})
+
+test('pooled portrait retains order, coverage and picking across tint, cuts, disposal and reload',()=>{
+  const pool=new Map(),scene=new Scene(),cel=createCelPass()
+  const source=new MeshStandardMaterial({opacity:.65})
+  source.name='face'
+  const mask=new Texture(),geometry=new PlaneGeometry()
+  const ray=new Raycaster(new Vector3(0,0,2),new Vector3(0,0,-1))
+  const draw=object=>({object,material:object.material,groupOrder:0,renderOrder:0,z:0,id:object.id})
+  let released=0,borrowed=0
+  mask.addEventListener('dispose',()=>borrowed++)
+  for(let reload=0;reload<2;reload++){
+    const a=new Mesh(geometry,source),b=new Mesh(geometry,source)
+    a.userData.actorId='first'
+    b.position.x=2
+    scene.add(a,b)
+    const first=bindActorMaterials([a],false,pool),second=bindActorMaterials([b],false,pool)
+    const portrait=portraitBinding([a])
+    const original=b.material
+    for(const quality of ['quality','balanced','quality']){
+      portrait.reset()
+      first.update(quality==='balanced'?{face:0x226699}:undefined)
+      portrait.apply({version:1,quality,materials:{face:{role:'hair',coverage:mask,flow:mask}}})
+      const variant=a.material
+      variant.depthWrite=false
+      assert.ok(actorOpaqueSort(draw(a),draw(b))<0)
+      assert.equal(b.material,original)
+      assert.throws(()=>cel.draw(scene,{},()=>{
+        assert.equal(a.material.opacity,.65)
+        assert.equal(a.material.depthWrite,false)
+        assert.equal(a.material.alphaToCoverage,true)
+        assert.equal(a.material.alphaMap,mask)
+        assert.equal(a.material.color.getHex(),quality==='balanced'?0x226699:0xffffff)
+        assert.equal(pickScene3D(ray,scene).actor,'first')
+        a.material.addEventListener('dispose',()=>released++)
+        throw Error('interrupted cut')
+      }),/interrupted cut/)
+      assert.equal(a.material,variant)
+      assert.equal(pickScene3D(ray,scene).actor,'first')
+    }
+    portrait.dispose()
+    assert.equal(a.material,original)
+    assert.equal(released,(reload+1)*3)
+    assert.equal(borrowed,0)
+    first.dispose();second.dispose();scene.remove(a,b)
+  }
+  releasePool(pool);cel.dispose();geometry.dispose();source.dispose();mask.dispose()
+  assert.equal(released,6)
+  assert.equal(borrowed,1)
 })
 
 test('live inspection updates visibility independently of vertex dirtiness and restores shadow state',()=>{

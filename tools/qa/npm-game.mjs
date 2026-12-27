@@ -49,7 +49,7 @@ export async function play(dir){
   const requests=[]
   let gate,done=false
   const server=createServer((req,res)=>{
-    const file=req.url==='/'?'index.html':req.url.slice(1)
+    const file=req.url==='/'?'index.html':req.url.slice(1).replace(/^version\.json\?_t=\d+$/,'version.json')
     if(file==='__probe'&&!done){gate=res;return}
     if(file==='__finish'||file==='__probe'){
       done=true
@@ -61,7 +61,7 @@ export async function play(dir){
     if(file==='favicon.ico'){res.writeHead(204).end();return}
     requests.push(file)
     if(!files.has(file)){res.writeHead(404).end();return}
-    const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.png':'image/png'}
+    const mime={'.json':'application/json','.js':'text/javascript','.html':'text/html','.css':'text/css','.png':'image/png'}
     res.setHeader('Content-Type',mime[path.extname(file)]||'application/octet-stream')
     const content=fs.readFileSync(path.join(dir,'dist',file))
     res.end(file==='index.html'?content.toString().replace('<body',monitor+'<body'):content)

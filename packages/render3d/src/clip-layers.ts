@@ -30,6 +30,11 @@ export function clipChannels(info:AssetInfo,name:string){
   if(!clip)throw new AssetError(info.id,'Missing loaded clip '+name)
   return clip.tracks.map(t=>t.name)
 }
+/** @internal A session exposes the first load result across successful viewport changes. */
+export function rebindClips(handle:AssetInfo,replay:AssetInfo){
+  sources.set(handle,sources.get(replay)!)
+  roots.set(handle,roots.get(replay)!)
+}
 export function forgetClips(info:AssetInfo){sources.delete(info);roots.delete(info)}
 
 export function clipTime(motion:Motion,duration:number){

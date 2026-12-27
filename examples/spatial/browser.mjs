@@ -57,7 +57,10 @@ try {
   }
   for(const domain of ['Page','Network','Runtime'])await send(domain+'.enable')
   const trials=process.argv.includes('--town-trials')
-  const stereo=trials||process.argv.includes('--stereo')
+  const originalTrial=trials&&process.argv.includes('--original')
+  const device=process.argv.includes('--device-score')
+  const townOnly=device||trials||process.argv.includes('--detail')||process.argv.includes('--town-only')
+  const stereo=device||trials||process.argv.includes('--stereo')
   const captureReport=async()=>{
       const anchor=HTMLAnchorElement.prototype,click=anchor.click
       let url
@@ -68,12 +71,49 @@ try {
       return (await fetch(url)).json()
   }
   if(stereo)await send('Page.addScriptToEvaluateOnNewDocument',{source:'('+emulateHeadset.toString()+')()'})
+  if(townOnly)await send('Page.addScriptToEvaluateOnNewDocument',{source:`{
+    if(!${stereo})Object.defineProperty(navigator,'xr',{value:{isSessionSupported:async()=>false}})
+    const get=HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext=function(type,options){
+      if(type==='webgl2'&&this===document.querySelector('canvas')&&!window.firstTownContext)
+        window.firstTownContext={aa:options?.antialias,xr:!!options?.xrCompatible}
+      return get.apply(this,arguments)
+    }
+  }`})
   if(tls)await send('Security.setIgnoreCertificateErrors',{ignore:true})
   console.log((await send('Browser.getVersion')).product,origin)
   await send('Emulation.setDeviceMetricsOverride',{width:1120,height:720,deviceScaleFactor:1,mobile:false})
+  if(process.argv.includes('--stereo')&&townOnly&&!originalTrial){
+    // Enter while the close desktop camera's upgrade is still queued. Hold
+    // the reference space so no headset frame can request a different tier.
+    const script=await send('Page.addScriptToEvaluateOnNewDocument',{source:`
+      addEventListener('DOMContentLoaded',()=>{
+        stereo.holdSpace=true
+        document.getElementById('closeUp').checked=true
+        const canvas=document.querySelector('canvas')
+        const observer=new MutationObserver(()=>{
+          if(!canvas.dataset.draws)return
+          observer.disconnect()
+          document.getElementById('enter').click()
+        })
+        observer.observe(canvas,{attributes:true,attributeFilter:['data-draws']})
+      })`})
+    await send('Page.navigate',{url:origin+'/town/?qa'})
+    await wait("typeof window.resumeSpace==='function'")
+    await sleep(600)
+    assert.equal(await run("document.querySelector('canvas').dataset.following"),'true')
+    assert.deepEqual(requests.filter(u=>u.includes('/tiers/')&&u.endsWith('.glb')),
+      [origin+'/town/tiers/celia-leung.crowd.glb'],'Desktop upgrade leaked into XR setup')
+    await send('Page.removeScriptToEvaluateOnNewDocument',{identifier:script.identifier})
+    // Unload the held session before clearing requests for the normal visit.
+    await send('Page.navigate',{url:'about:blank'})
+    await wait("location.href==='about:blank'")
+    // Restore a cold visit in this test's temporary profile and loopback origin.
+    await send('Storage.clearDataForOrigin',{origin,storageTypes:'cache_storage'})
+  }
   async function visit(name,ready){
     requests.length=0
-    await send('Page.navigate',{url:origin+'/'+name+'/?qa'})
+    await send('Page.navigate',{url:origin+'/'+name+(originalTrial&&name==='town'?'/?models=original':'/?qa')})
     await sleep(500)
     await wait(ready)
     await sleep(700)
@@ -123,8 +163,15 @@ try {
     fs.writeFileSync(path.join(output,name+'.png'),Buffer.from(data,'base64'))
     assert.deepEqual(errors,[])
     if(['office','town','cinema'].includes(name)){
+      if(name==='town'&&townOnly)
+        assert.deepEqual(await run('window.firstTownContext'),{aa:!stereo,xr:stereo})
       const url=origin+(portal?'/models/celia.glb.gz':'/'+name+'/celia.glb')
-      assert.equal(requests.filter(u=>u===url).length,1,name+' Celia download')
+      assert.equal(requests.filter(u=>u===url).length,name==='town'&&!originalTrial?0:1,name+' original Celia download')
+      if(name==='town'&&!originalTrial){
+        const tiers=requests.filter(u=>u.includes('/tiers/')&&u.endsWith('.glb'))
+        assert.equal(tiers[0],origin+'/town/tiers/celia-leung.crowd.glb')
+        assert.ok(!tiers.some(u=>u.includes('cinematic')))
+      }
     }
     if(process.argv.includes('--exports')){
       const report=path.join(output,'inventory.json')
@@ -138,7 +185,7 @@ try {
         assert.ok(files.includes(file),file)
         return file
       })
-      if(['office','town','cinema'].includes(name))for(const f of ['amara.glb','celia.glb','rowan.glb'])assert.ok(assets.includes(f),name+' '+f)
+      if(['office','town','cinema'].includes(name))for(const f of ['amara.glb',name==='town'?'tiers/celia-leung.crowd.glb':'celia.glb','rowan.glb'])assert.ok(assets.includes(f),name+' '+f)
       inventory[name].requests=[...new Set(assets)]
       fs.writeFileSync(report,JSON.stringify(inventory,null,2))
     }
@@ -156,20 +203,20 @@ try {
     assert.deepEqual(errors,[])
     await visit('office',"document.querySelector('#status')?.textContent.includes('gold marker') && !document.querySelector('[data-maverick-loading]')")
   }
-  if(portal){
+  if(portal&&!townOnly){
     await send('Page.navigate',{url:origin+'/examples'})
     await wait("document.querySelectorAll('article.showcase-card').length===11")
     console.log('Managed launch and scene recovery',await run('('+loadingProbe.toString()+')()'))
     assert.deepEqual(errors,[])
   }
-  if(portal&&!process.argv.includes('--loading')){
+  if(portal&&!townOnly&&!process.argv.includes('--loading')){
     for(const [id,name] of [['controller','controller'],['office-3d','office'],['vr-town','town'],['cinema-study','cinema']]){
       assert.equal(await run("document.querySelector('#"+id+" a').href"),origin+'/'+name+'/')
       await wait("document.querySelector('#"+id+" img').naturalWidth>0")
     }
     await visit('office',"document.querySelector('#status')?.textContent.includes('gold marker') && !document.querySelector('[data-maverick-loading]')")
   }
-  if(!process.argv.includes('--loading')&&(process.argv.includes('--cinema')||portal||process.argv.includes('--exports'))){
+  if(!townOnly&&!process.argv.includes('--loading')&&(process.argv.includes('--cinema')||portal||process.argv.includes('--exports'))){
     await visit('cinema',"document.querySelector('canvas')?.dataset.ready==='yes'")
     if(!process.argv.includes('--exports')){
     // A non-manual profile must still share one evaluated frame across panels and captures.
@@ -204,11 +251,120 @@ try {
   if(!process.argv.includes('--cinema')&&!process.argv.includes('--loading')){
   await visit('town',"Number(document.querySelector('canvas')?.dataset.draws)>0")
   assert(await run('isSecureContext'))
-  if(trials){
+  if(device){
+    await run(`document.querySelector('[aria-label="Graphics settings"]').click()`)
+    const start=label=>run(`document.querySelector('dialog [aria-label="${label}"]').click()`)
+    for(const label of ['Test device','Test in VR']){
+      await start(label)
+      await wait(`!!document.querySelector('dialog [aria-label="Cancel test"]')`)
+      await wait(`!document.querySelector('dialog [aria-label="Cancel test"]')`)
+      const text=await run("document.querySelector('dialog fieldset:last-of-type').innerText")
+      console.log(text)
+      assert.match(text,label==='Test device'?/Screen · \d+ × \d+ · 60 Hz/:/VR framebuffer · 512 × 256 · 90 Hz/)
+      const current=text.slice(text.lastIndexOf(label))
+      for(const name of ['CPU','Graphics','Memory'])assert.ok(current.includes(name+' · '))
+      await run("document.querySelector('dialog fieldset:last-of-type').scrollIntoView({block:'center'})")
+      const shot=await send('Page.captureScreenshot')
+      fs.writeFileSync(path.join(output,label==='Test device'?'device-screen.png':'device-stereo.png'),Buffer.from(shot.data,'base64'))
+    }
+    assert.ok(await run('stereo.eyes.length===2 && stereo.eyes.every(value=>value>1)'))
+    await run("document.querySelector('dialog').close()")
+    await run("document.getElementById('right').click()")
+    await wait("document.querySelector('canvas').dataset.targets!==undefined")
+    assert.deepEqual(errors,[])
+  }else if(process.argv.includes('--detail')){
+    const data="document.querySelector('canvas').dataset"
+    assert.ok(Number(await run(data+'.boardClearance'))>0,'Town Hall sign can obstruct the follow camera')
+    await wait(data+".targets && JSON.parse("+data+".targets)[3]==='board'")
+    const [x,y]=await run("JSON.parse("+data+".points)[3]")
+    for(const type of ['mousePressed','mouseReleased'])
+      await send('Input.dispatchMouseEvent',{type,x,y,button:'left',clickCount:1})
+    await wait(data+".menu==='true'")
+    await run("document.getElementById('board').click()")
+    await wait(data+".menu==='false'")
+    await wait(data+".basketShadows==='3'")
+    for(const enabled of [false,true]){
+      await run(`(()=>{
+        document.querySelector('[data-maverick-shell] [aria-label="Graphics settings"]').click()
+        const shadows=document.querySelector('dialog select[aria-label="Shadows"]')
+        shadows.value='${enabled}'
+        shadows.dispatchEvent(new Event('change'))
+        shadows.closest('dialog').close()
+      })()`)
+      await wait(data+".basketShadows==='"+(enabled?3:0)+"'")
+    }
+    await run("document.getElementById('closeUp').click()")
+    await wait(data+".following==='true'")
+    await run(`(()=>{
+      const c=document.querySelector('canvas'),r=c.getBoundingClientRect()
+      c.dispatchEvent(new PointerEvent('pointermove',{clientX:r.x+r.width/2,clientY:r.y+r.height*.6}))
+    })()`)
+    await wait(data+".focus==='[0]'")
+    assert.equal(await run(data+'.celiaTop'),'undefined','Hover replaced the authored outfit')
+    await run("document.querySelector('canvas').dispatchEvent(new PointerEvent('pointerleave'))")
+    await run("document.getElementById('portrait').click()")
+    await wait("document.querySelector('canvas').dataset.portrait==='balanced'")
+    // Pick the displayed walker after the stream switches and before the
+    // next animation frame draws the replacement.
+    await run(`(()=>{
+      const detail=document.getElementById('detail')
+      const observer=new MutationObserver(()=>{
+        if(!detail.textContent.includes(' · rts · '))return
+        observer.disconnect()
+        const c=document.querySelector('canvas'),r=c.getBoundingClientRect()
+        const e={pointerId:1,clientX:r.x+r.width/2,clientY:r.y+r.height*.6}
+        c.setPointerCapture=()=>{}
+        c.onpointerdown(e)
+        c.onpointerup(e)
+        delete c.setPointerCapture
+        window.swapNote=document.getElementById('note').textContent
+      })
+      observer.observe(detail,{childList:true})
+    })()`)
+    for(let pass=0;pass<3;pass++){
+      for(const mode of ['performance','quality']){
+        await run(`(()=>{
+          const shell=document.querySelector('[data-maverick-shell]')
+          shell.querySelector('[aria-label="Graphics settings"]').click()
+          const dialog=shell.querySelector('dialog')
+          const profile=dialog.querySelector('select[aria-label="Preview quality"]')
+          profile.value='${mode}'
+          profile.dispatchEvent(new Event('change'))
+          dialog.close()
+        })()`)
+        await wait("document.getElementById('detail').textContent.includes(' · "+(mode==='performance'?'rts':'gameplay')+" · ')")
+        if(pass===0&&mode==='performance'){
+          assert.equal(await run('window.swapNote'),'Hello!','Visible walker lost during detail change')
+          await run("document.getElementById('closeUp').click()")
+          await wait(data+".following==='false'")
+        }
+        await run('new Promise(resolve=>requestAnimationFrame(()=>resolve(true)))')
+        const report=await run('('+captureReport+')()')
+        assert.equal(report.characterQuality.at(-1).profile,mode)
+        assert.ok(report.characterQuality.at(-1).actors.length)
+        const model=report.adaptive
+        assert.equal(model.residency.entries,1)
+        assert.equal(model.residency.references,1)
+        assert.ok(model.history.every(h=>h.overlap<=40*1024**2))
+      }
+    }
+    for(const tier of ['crowd','rts','gameplay'])
+      assert.equal(requests.filter(u=>u.endsWith('celia-leung.'+tier+'.glb')).length,1)
+    assert.ok(!requests.some(u=>u.includes('cinematic.glb')))
+    requests.length=0
+    await run("document.getElementById('portrait').click()")
+    await wait("document.querySelector('canvas').dataset.portrait==='original'")
+    await run("document.querySelector('#modelLink').click()")
+    await wait("location.search==='?models=original' && Number(document.querySelector('canvas')?.dataset.draws)>0")
+    assert.equal(requests.filter(u=>/\/celia\.glb(\.gz)?$/.test(u)).length,1)
+    assert.ok(!requests.some(u=>u.includes('/tiers/')))
+    assert.deepEqual(errors,[])
+    console.log('Three adaptive cycles, warm reuse, memory limits and original-only comparison passed')
+  }else if(trials){
     await wait("!document.getElementById('enter').disabled")
-    const counts=[0,1,3,9,3,3]
+    const counts=[0,1,3,6,9,3,3]
     for(const [i,count] of counts.entries()){
-      await run("document.getElementById('quality').value='direct';document.getElementById('trialEffects').value='"+(i===4?'off':'on')+"';document.getElementById('trialShadows').value='"+(i===5?'off':'on')+"'")
+      await run("document.getElementById('quality').value='direct';document.getElementById('trialEffects').value='"+(i===5?'off':'on')+"';document.getElementById('trialShadows').value='"+(i===6?'off':'on')+"'")
       await run("delete stereo.eyes;document.getElementById('trial').value='"+count+"';document.getElementById('enter').click()")
       await wait('!!stereo.eyes&&stereo.frames>=8')
       await run("document.getElementById('enter').click()")
@@ -219,12 +375,19 @@ try {
     assert.deepEqual(settings.map(c=>c.initialActors),counts)
     assert.deepEqual(settings.map(c=>c.submittedClips),counts)
     assert.equal(settings[0].sourceSkinnedTriangles,0)
-    assert.ok(settings.slice(0,4).every((c,i)=>!i||c.sourceSkinnedTriangles>settings[i-1].sourceSkinnedTriangles))
+    assert.ok(settings.slice(0,5).every((c,i)=>!i||c.sourceSkinnedTriangles>settings[i-1].sourceSkinnedTriangles))
     assert.ok(settings.every(c=>c.metrics.cpuMs.count>=6&&c.eyes.length===2))
     assert.deepEqual(errors,[])
-    assert.deepEqual(settings.map(c=>c.trialEffects),[true,true,true,true,false,true])
-    assert.deepEqual(settings.map(c=>c.shadows),[true,true,true,true,true,false])
-    assert.equal(settings[4].effect,'off')
+    assert.deepEqual(settings.map(c=>c.trialEffects),[true,true,true,true,true,false,true])
+    assert.deepEqual(settings.map(c=>c.shadows),[true,true,true,true,true,true,false])
+    assert.equal(settings[5].effect,'off')
+    for(const c of settings){
+      assert.equal(c.modelSet,originalTrial?'original':'adaptive')
+      if(!originalTrial&&c.initialActors)assert.equal(c.celia,c.initialActors===9?'rts':'crowd')
+    }
+    assert.equal(settings[2].sourceSkinnedTriangles,settings[5].sourceSkinnedTriangles)
+    assert.equal(settings[2].sourceSkinnedTriangles,settings[6].sourceSkinnedTriangles)
+    fs.writeFileSync(path.join(output,'comparison-'+result.modelSet+'.json'),JSON.stringify(result,null,2))
     for(const session of result.sessions){
       const segment=session.changes[0]
       assert.equal(segment.motionSamples+segment.reusedSamples,session.drawn*segment.initialActors)

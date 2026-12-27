@@ -30,7 +30,7 @@ test('invalid attachments never leave a partially applied pose', () => {
   const binding={node:'left',actor:'actor',joint:'hand'}
   for(const invalid of [
     {node:'missing'}, {node:'left'}, {joint:'toString'}, {joint:'absent'},
-    {offset:[0,0,Infinity]}, {offset:[0,0]}
+    {offset:[0,0,Infinity]}, {offset:[0,0]}, {pivot:[0,1]}, {pivot:[0,Infinity,0]}, {space:'camera'}
   ]){
     assert.throws(()=>attachProps([left,right],viewport,[binding,{...binding,node:'right',...invalid}]),/attachment/)
     assert.deepEqual(left.position.toArray(),[0,0,0])

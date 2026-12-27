@@ -1,5 +1,15 @@
 # Task ledger
 
+[1.2.0 facial playback milestones](MAV-158.md) · Planning only, implementation on hold
+
+[1.1.0 required character rendering milestones](MAV-155.md) · V11-01 through V11-07 pending
+
+[1.1.0 earlier candidate review](MAV-154.md)
+
+[1.1.0 Cinemo requests](MAV-153.md)
+
+[1.1.0 implementation ledger](MAV-152.md) · Browser delivery, saves and adaptive Town
+
 [1.0.0 implementation ledger](MAV-151.md)
 
 The [product roadmap](../../ROADMAP.md) is the current cross-product sequence and supersedes historical ordering or stale status notes in older task records. Task evidence and detailed acceptance criteria remain in those records.

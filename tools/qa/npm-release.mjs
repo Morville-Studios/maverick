@@ -77,18 +77,31 @@ export function taggedVersion(index,{version,tag,integrity}) {
 }
 
 export async function waitForRegistry(packages, {
-  findVersion = installMetadata, now = Date.now, pause = sleep, timeoutMs = 15*60*1000, log = console.log,
+  findVersion = installMetadata, install, now = Date.now, pause = sleep, timeoutMs = 15*60*1000, log = console.log,
 } = {}) {
   const deadline = now() + timeoutMs
-  for (;;) {
+  const specs = packages.map(p=>p.name+'@'+p.version)
+  const names = specs.join(', ')
+  while (now() < deadline) {
     const pending = await missing(packages,findVersion)
-    if (!pending.length) return
-    const names = pending.map(p=>p.name+'@'+p.version).join(', ')
+    if (!pending.length) {
+      try {
+        await install?.(specs)
+        return
+      } catch (error) {
+        // The CLI can see stale metadata even after the tag and integrity match.
+        // Only retry ETARGET for this release, never for a dependency.
+        const stderr = String(error.stderr ?? '')
+        if (!stderr.includes('ETARGET') ||
+            !specs.some(spec=>stderr.includes('No matching version found for '+spec+'.'))) throw error
+      }
+    }
     const remaining = deadline - now()
-    if (remaining <= 0) throw Error('npm processing timeout for '+names+'. Check registry integrity before retrying.')
+    if (remaining <= 0) break
     log('Waiting for npm to make these versions installable: '+names)
     await pause(Math.min(15000,remaining))
   }
+  throw Error('npm processing timeout for '+names+'. Check registry integrity before retrying.')
 }
 
 export function assertReleaseEvent(env) {
@@ -109,9 +122,13 @@ if (process.argv[1] && import.meta.url===pathToFileURL(fs.realpathSync.native(pr
   for (const pkg of pending) {
     npm('publish',path.join(destination,pkg.filename),'--access=public','--tag='+pkg.tag,...(process.env.REPOSITORY_VISIBILITY==='private'?[]:['--provenance']))
   }
-  await waitForRegistry(packages)
   fs.writeFileSync(path.join(cwd,'package.json'),'{"private":true,"type":"module"}')
-  npm('install','--cache='+path.join(cwd,'cache'),'--prefer-online','--no-audit','--no-fund','--save-dev','--save-exact',...packages.map(p=>p.name+'@'+p.version))
+  await waitForRegistry(packages,{install(specs) {
+    const cache = fs.mkdtempSync(path.join(cwd,'cache-'))
+    execFileSync('npm',['install','--cache='+cache,'--prefer-online','--no-audit','--no-fund',
+      '--save-dev','--save-exact',...specs,'--ignore-scripts','--registry='+registry],
+      {cwd,stdio:['ignore','inherit','pipe']})
+  }})
   fs.copyFileSync(path.join(destination,'release.json'),path.join(cwd,'release.json'))
   fs.copyFileSync('tools/qa/check-npm-consumer.mjs',path.join(cwd,'check-npm-consumer.mjs'))
   execFileSync(process.execPath,['check-npm-consumer.mjs'],{cwd,stdio:'inherit'})

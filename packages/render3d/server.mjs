@@ -51,6 +51,11 @@ export async function serve(port=0){
     routes.set('/'+id+'.png',new URL('docs/benchmarks/3d-0/three-'+id+'.png',root))
   }
   routes.set('/celia.glb',new URL('examples/mission/public/celia.glb',root))
+  if(process.env.MAVERICK_SPEECH_FIXTURE)routes.set('/speech.glb',pathToFileURL(resolve(process.env.MAVERICK_SPEECH_FIXTURE)))
+  for(const tier of ['cinematic','gameplay','crowd','rts']){
+    const file='celia-leung.'+tier+'.glb'
+    routes.set('/'+file,new URL('docs/tutorial/town/tiers/'+file,root))
+  }
   routes.set('/actor-test.js','test/actors.js')
   routes.set('/poses.json','test/poses.json')
   const server=http.createServer(async(req,res)=>{

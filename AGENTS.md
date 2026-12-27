@@ -38,6 +38,9 @@ Use `npm ci` when dependencies need installation; run `npm run typecheck`, `npm 
 Use `docs/engineering/ROLES.md` for responsibility boundaries and `docs/engineering/SKILLS.md` for skill selection. Delegate only when supported; otherwise perform roles sequentially. Parallel writers must use isolated worktrees or equivalent. Preserve unrelated user edits. Record handovers in the task record, not only in chat.
 
 ## Authority and safety
+
+Keep public documentation, comments, examples, release notes and published artifacts focused on Maverick’s own behavior and test results. Keep internal studies, sources and methods out of public files. Omit third-party game titles unless the owner has approved the specific demo and its credits. Preserve required attribution and open acceptance checks. Named game engines may appear in the engine checklist.
+
 Follow owner-approved scope and existing rules. Obtain approval for breaking APIs, major architectural or dependency changes, publishing, destructive Git operations, production changes and paid external services. Do not expose credentials or bypass permissions. Do not install unreviewed tools. No push, release or deployment without explicit owner direction.
 
 ## Engineering workflow

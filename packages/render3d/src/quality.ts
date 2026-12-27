@@ -46,8 +46,9 @@ export class PreviewQuality3D {
   private reason:'manual'|'initial'|'overload'|'recovery'|'floor-miss'
   private current:Readonly<QualityBudget3D>
 
-  /** Restore a GameShell profile at boot and when the player changes it. */
-  static fromProfile(profile?:QualityMode3D|'manual'){
+  /** Pass the active controller to retain Auto history across unrelated menu edits. */
+  static fromProfile(profile?:QualityMode3D|'manual',active?:PreviewQuality3D){
+    if(active&&active.options.mode===profile)return active
     return !profile||profile==='manual'?undefined:new PreviewQuality3D({mode:profile})
   }
 

@@ -10,7 +10,7 @@
   "sources": {
     "LICENSE": "2d8efacb8f05a9431abca56b272840a2dbf4a0533aaac7e9c37134c4e039b473",
     "packages/create-maverick/package.json": "d302cff430a21d647ad70543fd1f518f9e6a075497ae6216c7dfad3bf12bce75",
-    "packages/create-maverick/template/index.html": "720451b2b8d0d1e705f468cd39bfac327d98e8f2d55feba099491cc6c54152fe",
+    "packages/create-maverick/template/index.html": "d5746d4746b18d4d4e34dfa8d5ee070b64aa1fb784028473e1db94315f639556",
     "packages/create-maverick/template/src/content/objects/Marker.ts": "23f0a0f550ea78d92c1c03afedbbe7ac59430498d2a02e6e908764d5d46d197b",
     "packages/create-maverick/template/src/content/scenes/StarterScene.ts": "d399479d7355e521bce3dd09d106f74e497eb76f97fd1340582b9146f60efba7",
     "packages/create-maverick/template/src/content/scenes/starter.scene.json": "903a5474de83050d3b97fdd92635e12306807666253fe596654950bb15bcd758",
@@ -25,7 +25,9 @@
     "packages/create-maverick/template/tools/room-files.cjs": "29fa0c52625465c8ee8bb4085b232dc3ff5dafc10890d4ecb36aed08acbc4ee6",
     "packages/create-maverick/template/tsconfig.json": "113c922dab21049573262af2369b7e9711fd69fce0cf26759f18144edcf3e9b0",
     "packages/create-maverick/template/vite.config.cjs": "8157c16eaf7acf3378a0ba209abb581c890c87b749ee1fadb1dc1db2fc316ae1",
-    "packages/render3d/test/glb-fixture.js": "86ff007adbe9f031958ff30c9ee60b9d862efe349d77a1f6f9b570b7bdf94794"
+    "packages/render3d/test/glb-fixture.js": "86ff007adbe9f031958ff30c9ee60b9d862efe349d77a1f6f9b570b7bdf94794",
+    "packages/create-maverick/template/src/delivery.ts": "02dc4c602ea0b27d4f1ed1ab53b6775145e42e9b13ca4724db6ab0e5a7da1204",
+    "packages/create-maverick/template/tools/deployment.cjs": "e6de408a7e6242bfb04a8f6d6b9479e03c0aa2531c72eb271776ab99f61b6a12"
   },
   "models": [
     {

@@ -1,0 +1,5 @@
+# 0066 · Optional character surfaces in the existing renderer
+
+The owner authorized implementation of V11-01 through V11-07. Extend Actor3D with an optional versioned material table. Match by the existing GLB material name and borrow host textures. Reuse the actor's original animation, geometry, shadow path and Three.js materials. Keep parameters in uniforms, use per-actor copies only for affected materials and restore originals on removal. Camera bank overrides and stylized passes inherit coverage and layers. Preserve the normal path for every unmodified actor.
+
+Use the existing graphics session capability selection for WebGL2 shader hooks, including XR. Leave ordinary WebGPU scenes available. Use the existing loading, shader readiness, projection and pose scheduling primitives. No new renderer, file format dependency or offline character authoring. No changes to sibling repositories. For rollback omit the optional descriptor and scheduling helpers. See [MAV-155](../engineering/tasks/MAV-155.md).

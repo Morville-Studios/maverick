@@ -16,6 +16,43 @@ This is the current cross-product delivery plan for Maverick. It replaces the ol
 
 ## Current priorities
 
+### 1.2.0 · Planned facial animation playback
+
+**Planning only.** 1.1.0 remains the active release. Implementation awaits a separate owner signal. These five milestones add no release conditions to 1.1.0.
+
+| ID | Outcome |
+| --- | --- |
+| F12-01 | Control identically named facial shapes independently on skin, teeth and tongue. |
+| F12-02 | Remap playback channels per mesh while preserving the original GLB. |
+| F12-03 | Extend existing additive animation and masks to individual meshes. |
+| F12-04 | Inspect final weights, their sources and conflicting overrides. |
+| F12-05 | Verify deformation, simultaneous animation and repeatable seeking in the installed package. |
+
+[Acceptance criteria and Cinemo migration](SPEC-1.2.0.md) · [Implementation hold and task order](engineering/tasks/MAV-158.md)
+
+### 1.1.0 · Character rendering, adaptive delivery and browser games
+
+[Device Score](DEVICE-SCORE.md) · [MAV-156](engineering/tasks/MAV-156.md) adds DS-01 through DS-04. Test CPU, graphics and memory separately on desktop and in VR, compare against game requirements and warn without blocking play. Keep hardware qualification separate.
+
+**Rendering implemented, acceptance in progress.** The [seven rendering milestones](SPEC-1.1.0.md#character-rendering) are required for 1.1.0. The previous candidate review covers the earlier scope only. See [execution order and evidence](engineering/tasks/MAV-155.md).
+
+- **V11-01 · Hair rendering** — Use authored hair direction, depth, strand ID, root and opacity maps for fine edges, layered reflections, scalp coverage and self-shadowing.
+- **V11-02 · Skin rendering** — Add light scattering, thickness and transmission, pore detail, regional roughness, layered highlights and expression-driven wrinkles across face and body.
+- **V11-03 · Eyes and facial surfaces** — Render corneal reflection and refraction, iris depth, eye moisture, tear lines, lashes, lips, mouth and contact shadows.
+- **V11-04 · Material layers** — Blend imported masks, surface detail and normals. Animate parameters and preserve realistic, cel and anime looks.
+- **V11-05 · Adaptive rendering and simulation** — Scale shading, shadow and secondary motion costs independently of geometry and display resolution. Protect the focused actor.
+- **V11-06 · Shader preparation** — Prepare first-visible materials before drawing, queue optional variants and measure first-use stalls separately from downloads.
+- **V11-07 · Visual acceptance** — Compare repeatable Celia portraits, motion and crowds across profiles, devices and supported backends. [Complete the gameplay visual checks](benchmarks/portrait11.md#gameplay-comparison). Record owner review separately.
+
+[Cinemo R01–R09](engineering/tasks/MAV-153.md) add nine engine checks after the original thirteen.
+
+[1.1.0 candidate guide](HANDOFF-110.md) · [13 original acceptance checks](SPEC-1.1.0.md) · [Results and outstanding device work](engineering/tasks/MAV-152.md). Town starts with Celia’s distant model and keeps the original comparison separate.
+
+- **B11-01–04** retain staged asset delivery and scoped repair, developer-defined browser-local save slots and optional storage adapters, normal/checkpoint/hardcore policy, optional or custom player menus and production debug exclusion. Preserve the packaging boundary.
+- **B11-05–13** cover Avatarium manifests, device-aware selection, projected size and distance, progressive model and texture loading, shared residency, animation scheduling, graphics controls, standalone VR and an optional runtime fallback for third-party models. See the [ordered acceptance checks](SPEC-1.1.0.md#adaptive-character-delivery).
+
+Keep the engine independent of the IDE and all sibling repositories. Retain the original 1.0 thresholds and evidence, including SDLC-018 and physical XR acceptance.
+
 ### 1.0.0 · Browser capabilities and XR quality
 
 Follow [SPEC-019](SPEC-019.md) and [MAV-151](engineering/tasks/MAV-151.md) in order. A covers shared graphics and compute, B physics and navigation, C lighting, D scheduled simulation, E streaming, F the existing G051 and original PICO 4, and G independent package and comparison evidence. Carry every prior acceptance check forward.

@@ -3,10 +3,12 @@ import {createCelPass} from '../cinematic/views.js'
 import {createOptics} from '../cinematic/optics.js'
 import {ShaderMaterial,UniformsUtils,Vector3} from 'three'
 import {surfaces} from '../passes.js'
+import {drawStereo} from './stereo.js'
 import {WebGLRenderTarget,PerspectiveCamera,Quaternion,OrthographicCamera,Mesh,MeshBasicMaterial,PlaneGeometry,Scene} from 'three'
 import {WebXRController} from 'three/src/renderers/webxr/WebXRController.js'
 export {pickScene3D} from './pick.js'
 export {attachXRInput} from './input.js'
+export {testHeadset3D} from './device-test.js'
 
 // Use the core WebXR layer even when the browser advertises projection layers.
 // One projection per eye, one world update per XRFrame. The browser owns the framebuffer.
@@ -114,6 +116,7 @@ export function createHeadset(viewport,rig,beforeDraw){
   const headset={
     getController:i=>slots[i].getTargetRaySpace(),
     getGrip:i=>slots[i].getGripSpace(),
+    get views(){return views??[]},
     get eyes(){return eyes.map(v=>({...v}))},
     get quality(){return quality&&{...quality}},
     setLook(value){
@@ -171,13 +174,11 @@ export function createHeadset(viewport,rig,beforeDraw){
       if(!layer.framebuffer)throw Error('No headset framebuffer')
       renderer.setRenderTargetFramebuffer(target,layer.framebuffer)
       try{
-        let index=0
         eyes.length=views.length
-        for(const view of views){
+        drawStereo(renderer,views,(view,index)=>{
           const v=layer.getViewport(view)
           if(!v?.width||!v.height)throw Error('No headset viewport')
           const dims=eyes[index]??={}
-          index++
           dims.eye=view.eye
           dims.width=v.width
           dims.height=v.height
@@ -191,7 +192,7 @@ export function createHeadset(viewport,rig,beforeDraw){
           eye.projectionMatrixInverse.copy(eye.projectionMatrix).invert()
           if(pass)pass.draw(scene,render,v)
           else{renderer.setRenderTarget(target);paint(scene,render,v.width,v.height)}
-        }
+        })
       }finally{renderer.setRenderTarget(null)}
     },
     dispose(){

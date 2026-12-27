@@ -49,3 +49,8 @@ Use completed unique items out of total for sealed batches, with a separate Prep
 - [x] AC6. Run npm run typecheck, npm test and npm run build, browser smoke checks and clean packed TypeScript consumers for existing and new startup paths. Update examples, public tutorial, migration guide and feature inventory only after these pass.
 
 Out of scope are loading every future level at startup, a mandatory splash in standalone tools, save-game restoration policy and a general world streaming system. See the [task record](engineering/tasks/MAV-117.md) for delivery order.
+
+
+Owner browser delivery contract: [on-demand loading, versioned caches and safe game asset repair](BROWSER-ASSET-DELIVERY.md). Use this contract for every generated game; preserve saved progress and scope cache invalidation to the game.
+
+See [adaptive character delivery](HANDOFF-110.md) for profile selection before download and safe level transitions.

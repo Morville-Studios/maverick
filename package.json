@@ -1,6 +1,6 @@
 {
   "name": "@morvillestudios/maverick",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Maverick Game Engine — TypeScript browser engine for 2D, 2.5D and 3D games",
   "engines": {
     "node": "^20.19.0 || >=22.12.0"
@@ -57,6 +57,7 @@
   "module": "dist/esm/index.js",
   "files": [
     "docs/AI-GUIDE.md",
+    "docs/DEVICE-SCORE.md",
     "dist/cjs/index.js",
     "dist/esm/index.js",
     "dist/index.d.ts",

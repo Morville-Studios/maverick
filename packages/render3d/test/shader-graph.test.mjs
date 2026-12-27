@@ -29,6 +29,7 @@ test('indirect light accepts bounded per-panel settings',()=>{
   const panel={id:'first',position:[0,0,2],target:[0,0,0],rect:[0,0,1,1],fov:1}
   const check=indirect=>validateViews([{...panel,settings:{indirect}}])
   check({radius:5,samples:64})
-  for(const invalid of [null,[],{samples:4.5},{samples:129},{radius:0},{bias:-1},{strength:NaN}])
+  check({denoise:true})
+  for(const invalid of [null,[],{denoise:'yes'},{samples:4.5},{samples:129},{radius:0},{bias:-1},{strength:NaN}])
     assert.throws(()=>check(invalid),/indirect/)
 })

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {actor,createTown,select,advance,release,timing,home} from './model.js'
+import {actor,createTown,select,setWalkers,advance,release,timing,home,basketPost,cratePosition,crateSize,walkRadius,walkerRadius} from './model.js'
 import {townSession} from './report.js'
 test('session reports separate presets and exclude intervals crossing a switch',()=>{
   const session=townSession('1.25')
@@ -42,6 +42,31 @@ test('headset setup and first tracked draw have independent diagnostics',()=>{
   assert.equal(later.firstDrawMs,first.firstDrawMs)
 })
 
+test('greetings and queues keep idle playback live without advancing the route',()=>{
+  const s=createTown()
+  advance(s,1)
+  const walker=actor(s,0)
+  select(s,0,'desktop')
+  const start=actor(s,0)
+  assert.equal(start.motion.clip,'idle')
+  advance(s,.512)
+  const blink=actor(s,0)
+  assert.deepEqual(blink.position,walker.position)
+  assert.ok(Math.abs(blink.motion.seconds-start.motion.seconds-.512)<1e-8)
+  select(s,0,'desktop')
+  assert.equal(actor(s,0).motion.seconds,blink.motion.seconds)
+  advance(s,0)
+  assert.deepEqual(actor(s,0),blink)
+  advance(s,2.3)
+  assert.equal(actor(s,0).motion.clip,'walk')
+  assert.ok(actor(s,0).motion.seconds-walker.motion.seconds<.3)
+  s.waiting[1]=true
+  const waiting=actor(s,1)
+  s.time+=.5
+  assert.deepEqual(actor(s,1).position,waiting.position)
+  assert.equal(actor(s,1).motion.seconds,waiting.motion.seconds+.5)
+})
+
 test('three walkers, one timed wave and an independent destination',()=>{
   const s=createTown()
   assert.equal(actor(s,0).asset,'celia')
@@ -59,6 +84,46 @@ test('three walkers, one timed wave and an independent destination',()=>{
   assert.equal(actor(s,0).jointOffsets,undefined)
   assert.equal(actor(s,0).motion.clip,'walk')
   assert.notDeepEqual(actor(s,0).position,positions[0])
+})
+test('walkers wait behind a waving neighbour and then resume around the fountain',()=>{
+  for(const people of [3,6,9])for(const hz of [12.5,30,60,72]){
+    const s=createTown()
+    setWalkers(s,people)
+    for(let frame=0;frame<12*hz;frame++){
+      if(frame%(2*hz)===0)select(s,0,'left')
+      advance(s,1/hz)
+      const actors=Array.from({length:people},(_,i)=>actor(s,i))
+      for(const [i,a] of actors.entries()){
+        const [x,,z]=a.position
+        for(let j=0;j<i;j++){
+          const [u,,v]=actors[j].position
+          assert.ok(Math.hypot(x-u,z-v)>=.8,`overlap at ${hz} Hz, ${people} walkers, frame ${frame}, actors ${i} and ${j}`)
+        }
+      }
+    }
+    assert.equal(actor(s,people-1).motion.clip,'idle')
+    advance(s,3)
+    const before=s.clocks.slice(0,people)
+    advance(s,.5)
+    assert.ok(before.every((t,i)=>s.clocks[i]>t))
+  }
+})
+test('changing the walker count clears the queue and anchors the new formation on Celia',()=>{
+  const s=createTown()
+  for(const n of [9,6,0,1,3,9]){
+    const origin=actor(s,0).position
+    setWalkers(s,n)
+    assert.deepEqual(actor(s,0).position,origin)
+    assert.equal(s.waiting.some(Boolean),false)
+    for(let k=0;k<3;k++){
+      if(n)select(s,k%n,'left')
+      advance(s,1.8)
+    }
+    advance(s,10)
+    const before=s.clocks.slice(0,n)
+    advance(s,1)
+    assert.ok(before.every((t,i)=>s.clocks[i]>t))
+  }
 })
 test('exclusive pickup, owner release and unreachable ball recovery',()=>{
   const s=createTown()
@@ -79,6 +144,21 @@ test('frame spikes use the reported refresh budget',()=>{
   assert.equal(m.report()['head@72'].spikes,0)
 })
 
+test('the full walker path clears the crate and basket support',()=>{
+  for(const [[x,,z],half] of [[cratePosition,crateSize/2],[basketPost,.07]]){
+    const nearest=Math.hypot(Math.max(0,Math.abs(x)-half),Math.max(0,Math.abs(z)-half))
+    assert.ok(nearest>walkRadius+walkerRadius)
+  }
+})
+test('the ball bounces off the relocated support and clears the old centre line',()=>{
+  const {sphere}=createTown()
+  for(const x of [basketPost[0],2.55]){
+    sphere.reset([x,1,.95])
+    sphere.release([0,0,-6])
+    sphere.advance(.2)
+    assert.equal(sphere.velocity[2]>0,x===basketPost[0])
+  }
+})
 test('one score on a downward basket crossing, none for a miss or held ball',()=>{
   const s=createTown()
   s.sphere.reset([2.55,2.4,.55])
@@ -182,6 +262,8 @@ test('synthetic five-minute receipt includes Auto switches and rejects incomplet
     sessions:[input,result,result]}
   const review=reviewTown(synthetic)
   assert.deepEqual(review.issues,[])
+  assert.ok(reviewTown({...synthetic,modelSet:'adaptive'}).issues.length)
+  assert.ok(reviewTown(synthetic,'adaptive').issues.length)
   assert.match(review.physicalReview,/Required/)
   result.changes[0].minActors=1
   assert.ok(nativeTimingIssues(result).length)

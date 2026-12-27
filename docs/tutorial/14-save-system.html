@@ -53,7 +53,7 @@
 
   <div class="layout">
     <aside class="sidebar">
-      <span class="version-pill">v1.0.0 Wiki</span>
+      <span class="version-pill">v1.1.0 Wiki</span>
       <div class="nav-group">
         <div class="nav-label">Beginner</div>
         <ul class="nav-list">
@@ -116,6 +116,31 @@ const loaded = saves.load('slot1', {
         <div class="demo-canvas-wrap" id="poc-save"></div>
         <div class="demo-status" id="log-save">Earn gold, click Save Slot, then test Load or Delete!</div>
       </div>
+      <h2>2. Give the player three slots or a hardcore run</h2>
+      <p>Use <code>SaveManager.slots()</code> to enforce the same rules for keyboard shortcuts, custom controls and the standard player menu. Keep the manager private. Pass only the chosen service to gameplay.</p>
+      <pre><code>import { SaveManager, createSaveMenu } from '@morvillestudios/maverick'
+
+const manager = new SaveManager('island', 1)
+const validate = data =&gt; Number.isSafeInteger(data?.stage) &amp;&amp; data.stage &gt; 0
+const normal = manager.slots({
+  validate, manual: 3, confirmOverwrite: true, confirmDelete: true
+})
+const hardcore = manager.slots({ validate })
+const service = hardMode ? hardcore : normal
+let progress = { stage: 1 }
+const saves = createSaveMenu(service, () =&gt; progress, data =&gt; { progress = data })
+game.mount(host, { shell: { saves } })</code></pre>
+      <p>With your existing <code>game</code>, <code>host</code> and <code>hardMode</code> flag, open Maverick options and save slot 1. Restart and load it. In hardcore mode the save controls disappear and even <code>service.load('1')</code> returns <code>forbidden</code>. Switching back restores access to normal progress.</p>
+      <h2>3. Use your own menu or checkpoints</h2>
+      <p>For a custom interface, mount with <code>{ shell: false }</code> and call the same service directly. Check the result before telling the player the save succeeded.</p>
+      <pre><code>const rows = service.list() // timestamps, versions and empty or unavailable slots
+const result = service.load('1')
+if (result.ok) progress = result.value.data
+
+const checkpoints = hardMode ? hardcore : manager.slots({ validate, checkpoint: true })
+const saved = checkpoints.save({ kind: 'checkpoint' }, progress)
+if (!saved.ok) console.warn(saved.reason)</code></pre>
+      <p>Browser saves can be cleared or evicted. Keep competitive rewards on an authenticated server. Read the <a href="https://github.com/Morville-Studios/maverick/blob/master/docs/SAVES-AND-MENUS.md">save, resume and repair guide</a> for migration, automatic saves, custom controls and failure handling.</p>
       <div class="pager">
         <a href="./13-lighting-and-particles.html">← Previous: 13. 2D Lighting & Particles</a>
         <a href="./15-cache-busting-and-updates.html">Next: 15. Cache Busting & Live Updates →</a>
@@ -172,7 +197,7 @@ const loaded = saves.load('slot1', {
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v1.0.0 • MIT License</span>
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v1.1.0 • MIT License</span>
       <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
     </div>
   </footer>

@@ -9,6 +9,32 @@ const cache=new WeakMap<Scene,ActorBatches>()
 const identity=new Matrix4()
 
 const observations=new WeakMap<Scene,ActorBatchStats3D>()
+type PanelMode='shadows'|'jitter'
+const panelModes=new WeakMap<Scene,PanelMode>()
+/** Scope the policy to one beauty draw, never data passes or XR. */
+export function drawPanelActors(scene:Scene,mode:PanelMode,draw:()=>void){
+  const previous=panelModes.get(scene)
+  panelModes.set(scene,mode)
+  try{return draw()}finally{
+    if(previous)panelModes.set(scene,previous)
+    else panelModes.delete(scene)
+  }
+}
+type ShadowMap=import('three').WebGLRenderer['shadowMap']
+// Three builds its visible draw list, then derives the shadow list from the
+// same scene. During that traversal only, restore the isolated caster layers.
+// No depth shader substitution or approximation of the animated geometry.
+function drawWithCasters(shadow:ShadowMap,casters:Map<Part,number>,draw:()=>void){
+  const render=shadow.render
+  try{
+    shadow.render=function(lights,scene,camera){
+      for(const [part,mask] of casters)part.layers.mask=mask
+      try{render.call(this,lights,scene,camera)}
+      finally{for(const part of casters.keys())part.layers.mask=0}
+    }
+    return draw()
+  }finally{shadow.render=render}
+}
 export function observeBatches(scene:Scene,stats?:ActorBatchStats3D){
   if(stats)observations.set(scene,stats)
   else observations.delete(scene)
@@ -29,7 +55,7 @@ export class ActorBatches {
     const byId=new Map(list.map(a=>[a.id,a]))
     for(const root of this.scene.children){
       const spec=byId.get(root.userData.actorId)
-      if(!spec||spec.attachedTo||spec.animatedBounds||spec.showSkeleton||spec.localPose||spec.shader)continue
+      if(!spec||spec.attachedTo||spec.animatedBounds||spec.showSkeleton||spec.localPose||spec.shader||spec.portrait)continue
       let parts=this.#parts.get(root)
       if(!parts){
         const found:Part[]=[]
@@ -111,7 +137,7 @@ export class ActorBatches {
       for(const restore of undo)restore()
     }
   }
-  draw(camera:Camera,draw:()=>void,compact=false,renderer?:import('three').WebGLRenderer){
+  draw(camera:Camera,draw:()=>void,compact=false,renderer?:import('three').WebGLRenderer,shadow?:ShadowMap){
     if(compact&&this.compactDraw(camera,draw,renderer))return
     // Capture materials and coincident roots require the original traversal including
     // Three's matrix propagation, sorting and state updates.
@@ -127,6 +153,7 @@ export class ActorBatches {
       return draw()
     }
     const hidden:(()=>void)[]=[],added:Group[]=[]
+    const casters=shadow?new Map<Part,number>():undefined
     const automatic=this.scene.matrixWorldAutoUpdate
     try{
       camera.updateMatrixWorld()
@@ -134,7 +161,11 @@ export class ActorBatches {
       this.scene.matrixWorldAutoUpdate=false
       for(const [id,entries] of this.#entries){
         if(entries.length<2||entries.length>1024){if(stats)fallback(stats,'count');continue}
-        if(!entries.every(e=>e.root.visible&&compatible(e.parts))){if(stats)fallback(stats,'materialOrRig');continue}
+        if(!entries.every(e=>e.root.visible&&compatible(e.parts)&&
+          e.parts.every((p,i)=>p.receiveShadow===entries[0].parts[i].receiveShadow))){
+          if(stats)fallback(stats,'materialOrRig')
+          continue
+        }
         // Coincident submissions must retain original per-actor depth tie order.
         const positions=new Set(entries.map(e=>e.root.position.toArray().join('/')))
         if(positions.size!==entries.length){if(stats)fallback(stats,'coincident');continue}
@@ -142,6 +173,8 @@ export class ActorBatches {
         if(!batch)this.#active.set(id,batch=new CastBatch(entries.length,entries))
         batch.ready=false
         batch.prepare(entries,camera)
+        if(casters)for(const {parts} of entries)for(const p of parts)
+          if(!p.material.transparent)casters.set(p,p.layers.mask)
         batch.hideSources(entries,hidden)
         batch.ready=batch.compact&&!batch.packed&&entries.every(({spec:s})=>!s.colors&&s.motion&&!s.morphs&&!s.morphOffsets&&
           !s.clipLayers&&!s.clipOrder&&!s.jointOffsets&&!s.blend)
@@ -149,7 +182,7 @@ export class ActorBatches {
         added.push(batch.group)
         if(stats){stats.submissions++;stats.instances+=entries.length}
       }
-      return draw()
+      return shadow&&casters?.size?drawWithCasters(shadow,casters,draw):draw()
     }finally{
       this.scene.matrixWorldAutoUpdate=automatic
       for(const restore of hidden)restore()
@@ -164,12 +197,20 @@ export class ActorBatches {
 }
 
 export function drawActors(scene:Scene,camera:Camera,renderer:import('three').WebGLRenderer,draw:()=>void,compact=false){
-  const batches=!renderer.shadowMap.enabled&&cache.get(scene)
+  // Updating a shadow map needs the original casters. A subsequent stereo
+  // eye can sample the same map while batching the visible skinned meshes.
+  const shadow=renderer.shadowMap
+  const updating=shadow.enabled&&(shadow.autoUpdate||shadow.needsUpdate)
+  const mode=panelModes.get(scene)
+  // Subpixel jitter can expose depth ties between independently drawn parts.
+  // Retain original actor ordering for exact shutter samples.
+  const batches=mode!=='jitter'&&(!updating||mode==='shadows')&&cache.get(scene)
   if(!batches){
     const stats=observations.get(scene)
-    if(stats)fallback(stats,cache.has(scene)?'shadows':'disabled')
+    if(stats)fallback(stats,cache.has(scene)?mode??'shadows':'disabled')
     return drawSmallCast(scene,draw)
   }
+  if(updating)return batches.draw(camera,draw,false,renderer,shadow)
   if(!compact||!renderer.info.autoReset)return batches.draw(camera,draw,compact,renderer)
   // Account for the shape pass and main draw together even without a profiler.
   renderer.info.reset()

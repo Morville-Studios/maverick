@@ -1,8 +1,10 @@
 import {createViewport,type ActorRenderOptions3D,type Frame3D,type SamplingViewport3D} from './index.js'
+import {forgetClips,rebindClips} from './clip-layers.js'
+import type {AssetInfo} from './scene.js'
 import {surfaces} from './passes.js'
 
 export type Backend3D='auto'|'webgpu'|'webgl2'
-export type GraphicsFeature3D='xr'|'cinematic'|'probes'|'shaderGraphs'|'liveSkins'|'screenEffects'|'batching'
+export type GraphicsFeature3D='xr'|'cinematic'|'probes'|'shaderGraphs'|'liveSkins'|'screenEffects'|'batching'|'portrait'
 export interface GraphicsOptions3D extends ActorRenderOptions3D {
   backend?:Backend3D
   storageKey?:string
@@ -53,7 +55,7 @@ export async function createGraphicsSession3D(host:HTMLElement,options:GraphicsO
   let current=await negotiate(host.ownerDocument,initial,options,signal)
   let disposed=false,revision=0,frame:Frame3D|undefined
   let size:[number,number,number]=[current.canvas.width,current.canvas.height,1]
-  const assets=new Map<string,ArrayBuffer>()
+  const assets=new Map<string,{bytes:ArrayBuffer,info:AssetInfo}>()
   const live=()=>{if(disposed)throw Error('Disposed graphics session')}
   try{signal?.throwIfAborted();host.appendChild(current.canvas)}
   catch(error){current.view.dispose();throw error}
@@ -62,6 +64,7 @@ export async function createGraphicsSession3D(host:HTMLElement,options:GraphicsO
     // Keep the active view intact until the replacement is ready.
     live()
     const ticket=++revision
+    const replay=new Map<AssetInfo,AssetInfo>()
     const next=await negotiate(host.ownerDocument,backend,options,signal)
     const check=()=>{
       signal?.throwIfAborted()
@@ -69,8 +72,8 @@ export async function createGraphicsSession3D(host:HTMLElement,options:GraphicsO
     }
     try{
       check()
-      for(const [id,data] of assets){
-        await next.view.loadGLB(id,data.slice(0),signal)
+      for(const [id,{info,bytes}] of assets){
+        replay.set(info,await next.view.loadGLB(id,bytes.slice(0),signal))
         check()
       }
       next.view.resize(...size)
@@ -81,6 +84,9 @@ export async function createGraphicsSession3D(host:HTMLElement,options:GraphicsO
     const old=current
     current=next
     old.view.dispose()
+    // The first view unregisters its clip data on disposal. Only publish
+    // replacement bindings once the switch has committed.
+    for(const [handle,info] of replay)rebindClips(handle,info)
     if(key)try{host.ownerDocument.defaultView?.localStorage.setItem(key,backend)}catch{}
     return snapshot()
   }
@@ -100,17 +106,23 @@ export async function createGraphicsSession3D(host:HTMLElement,options:GraphicsO
       ctx.drawImage(canvas,0,0)
       return ctx.getImageData(0,0,canvas.width,canvas.height)
     },
-    get retainedBytes(){let n=0;for(const data of assets.values())n+=data.byteLength;return n},
+    get retainedBytes(){let n=0;for(const {bytes} of assets.values())n+=bytes.byteLength;return n},
     async loadGLB(id:string,data:ArrayBuffer,signal?:AbortSignal){
       live()
       const before=current,bytes=data.slice(0)
       const asset=await before.view.loadGLB(id,data,signal)
       if(disposed||current!==before)throw new DOMException('View changed','AbortError')
       ++revision
-      assets.set(id,bytes)
+      assets.set(id,{bytes,info:asset})
       return asset
     },
-    unloadGLB(id:string){live();++revision;current.view.unloadGLB(id);assets.delete(id);frame=undefined},
+    unloadGLB(id:string){
+      live();++revision
+      current.view.unloadGLB(id)
+      const asset=assets.get(id)
+      if(asset)forgetClips(asset.info)
+      assets.delete(id);frame=undefined
+    },
     resize(width:number,height:number,ratio=1){
       live();current.view.resize(width,height,ratio);size=[width,height,ratio]
     },
@@ -126,6 +138,7 @@ export async function createGraphicsSession3D(host:HTMLElement,options:GraphicsO
       if(disposed)return
       disposed=true
       ++revision
+      for(const {info} of assets.values())forgetClips(info)
       assets.clear();frame=undefined
       current.canvas.remove();current.view.dispose()
     }

@@ -58,6 +58,7 @@ export interface AnimatedBounds3D {
   revision: number
 }
 export interface Actor3D {
+  portrait?:import('./portrait.js').Portrait3D
   shader?:import('./shader-graph.js').ShaderGraph3D
   /** Opt in to per-camera skinned mesh rejection for the matching frame revision. */
   animatedBounds?: AnimatedBounds3D
@@ -248,7 +249,10 @@ export interface Frame3D {
   nodes: readonly Node3D[]
   background?: number
   ambient?: number
-  sun?: { position: Vec3, intensity: number, shadows?: boolean, shadowSize?: 256|512|1024|2048 }
+  sun?: { position: Vec3, intensity: number, shadows?: boolean, shadowSize?: 256|512|1024|2048
+    /** Optional light-space cube. Centre, side length and normal bias use world units. Bias is normalized depth. */
+    shadowFocus?: {center:Vec3, size:number, normalBias?:number, bias?:number}
+  }
 }
 export type Sample = (seconds: number) => Frame3D
 
@@ -378,6 +382,13 @@ export function validateFrame(frame: Frame3D, textureLimit = Infinity): void {
   check(Number.isFinite(ambient) && ambient >= 0, 'ambient')
   if (frame.sun) {
     check([256,512,1024,2048].includes(frame.sun.shadowSize??1024),'shadow size')
+    const focus=frame.sun.shadowFocus
+    if(focus!==undefined){
+      check(!!focus&&Array.isArray(focus.center)&&Number.isFinite(focus.size)&&focus.size>0&&
+        Number.isFinite(focus.normalBias??0)&&(focus.normalBias??0)>=0&&
+        Number.isFinite(focus.bias??0)&&Math.abs(focus.bias??0)<=1,'shadow focus')
+      vector(focus.center)
+    }
     vector(frame.sun.position)
     check(frame.sun.position.some(v => v !== 0) && frame.sun.intensity >= 0 &&
       Number.isFinite(frame.sun.intensity), 'sun')

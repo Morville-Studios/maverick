@@ -10,7 +10,7 @@ import { LivePreview } from './live.js'
 import { actorOpaqueSort } from './actor-materials.js'
 import { Cast } from './actors.js'
 import {
-  WebGPUCoordinateSystem, AmbientLight, BoxGeometry, Color, DirectionalLight, Group, Mesh, MeshStandardMaterial,
+  Vector3, WebGPUCoordinateSystem, AmbientLight, BoxGeometry, Color, DirectionalLight, Group, Mesh, MeshStandardMaterial,
   OrthographicCamera, PCFSoftShadowMap, PerspectiveCamera, Scene, SphereGeometry
 } from 'three'
 import { validateFrame, type ScreenPass, type Frame3D, type Node3D, type Sample, type AssetInfo, type Vec3 } from './scene.js'
@@ -152,6 +152,9 @@ export function createSceneViewport(canvas:HTMLCanvasElement,{ studio = false, a
     sun.shadow.normalBias = .006
     sun.shadow.bias = -.00035
   }
+  const defaultBias=sun.shadow.bias,defaultNormalBias=sun.shadow.normalBias
+  const shadowCenter=new Vector3()
+  let focused=false
   const ambient = new AmbientLight()
   scene.add(sun, ambient)
   let box: BoxGeometry | undefined
@@ -211,6 +214,8 @@ export function createSceneViewport(canvas:HTMLCanvasElement,{ studio = false, a
     for (const n of nodes) {
       const o = objects.get(n.id)!.object
       if (!o.parent) parentOf(n).add(o)
+      // A camera-bank attachment may have owned the full matrix last frame.
+      o.matrixAutoUpdate = true
       o.position.set(...(n.position ?? origin))
       o.rotation.set(...(n.rotation ?? origin))
       o.scale.set(...(n.scale ?? unit))
@@ -265,6 +270,34 @@ export function createSceneViewport(canvas:HTMLCanvasElement,{ studio = false, a
       }
       sun.position.set(...frame.sun.position)
       sun.intensity = frame.sun.intensity
+      const focus=frame.sun.shadowFocus
+      if(focus||focused){
+        const light=sun.shadow.camera
+        if(focus){
+          // Shift only the orthographic shadow bounds. Keep the light direction unchanged.
+          light.position.copy(sun.position)
+          light.lookAt(sun.target.position)
+          light.worldToLocal(shadowCenter.set(...focus.center))
+          const h=focus.size/2
+          light.left=shadowCenter.x-h
+          light.right=shadowCenter.x+h
+          light.bottom=shadowCenter.y-h
+          light.top=shadowCenter.y+h
+          light.near=-shadowCenter.z-h
+          light.far=-shadowCenter.z+h
+          sun.shadow.bias=focus.bias??0
+          sun.shadow.normalBias=focus.normalBias??3*focus.size/size
+        }else{
+          light.left=light.bottom=-5
+          light.right=light.top=5
+          light.near=.5
+          light.far=500
+          sun.shadow.bias=defaultBias
+          sun.shadow.normalBias=defaultNormalBias
+        }
+        light.updateProjectionMatrix()
+        focused=!!focus
+      }
     }
     const c = frame.camera
     const aspect = surface.aspect
@@ -286,20 +319,21 @@ export function createSceneViewport(canvas:HTMLCanvasElement,{ studio = false, a
     return camera
   }
   type Lens=PerspectiveCamera|OrthographicCamera
+  function releaseRetired(){
+    cast.releaseRetired()
+    for(const preview of previews)preview.releaseRetired()
+  }
   function render(frame: Frame3D, {capture = false, clear = true} = {}) {
     ensureLive()
     if (status() !== 'ready') return frameStats(renderer,status(),false)
     revision++
-    return submit(frame,setup(frame),capture,clear)
+    try{return submit(frame,setup(frame),capture,clear)}
+    finally{releaseRetired()}
   }
   function submit(frame:Frame3D,camera:Lens,capture:boolean,clear:boolean){
-    try {
-      if (retain2D) renderer.autoClear = clear
-      passes.render(scene,camera,frame,id => objects.get(id)!.object as Mesh,capture,
-        frame.reflectionProbe||frame.reflectionProbes?.length ? reflection : undefined)
-    } finally {
-      for (const preview of previews) preview.releaseRetired()
-    }
+    if (retain2D) renderer.autoClear = clear
+    passes.render(scene,camera,frame,id => objects.get(id)!.object as Mesh,capture,
+      frame.reflectionProbe||frame.reflectionProbes?.length ? reflection : undefined)
     return frameStats(renderer,status(),true)
   }
   const viewport: SamplingViewport3D = {
@@ -314,7 +348,7 @@ export function createSceneViewport(canvas:HTMLCanvasElement,{ studio = false, a
     readGeometry(id,mesh,into) { ensureLive(); return cast.current(id).readGeometry(mesh,into) },
     authoredCel,
     get status() { return status() },
-    resize(w,h,ratio){ if(surface.resize(w,h,ratio))revision++ },
+    resize(w,h,ratio){ if(surface.resize(w,h,ratio)){revision++;releaseRetired()} },
     render,
     render2D(pass, background = 0) {
       return render({
@@ -346,28 +380,28 @@ export function createSceneViewport(canvas:HTMLCanvasElement,{ studio = false, a
     const token=++revision
     if(gpu && (panels || measure))throw Error("WebGL2 required for panel preparation or WebGL profiling")
     const trace=measure?startPreparationTrace(renderer,measure):undefined
-    const camera=setup(frame)
-    trace?.setup()
     function check(){
       checkAbort(signal)
       panels?.check()
       if(token!==revision||status()!=='ready')throw new DOMException('Viewport preparation superseded','AbortError')
     }
     try {
+      const camera=setup(frame)
+      trace?.setup()
       if(gpu)await gpu.compile(scene,camera)
       else await preparePrograms(renderer,scene,camera,check,panels,trace,()=>uploadTextures(renderer,scene,check,trace))
       // Uploads can yield to cancellation even after shader linking.
       check()
-    } catch(error) {
-      if(token===revision)for(const preview of previews)preview.releaseRetired()
-      throw error
+      const draw=()=>submit(frame,camera,!!panels?.capture,true)
+      const result=panels ? panels.present(draw) : draw()
+      trace?.presented()
+      return result
+    } finally {
+      if(token===revision)releaseRetired()
     }
-    const draw=()=>submit(frame,camera,!!panels?.capture,true)
-    const result=panels ? panels.present(draw) : draw()
-    trace?.presented()
-    return result
   })
-  worlds.set(viewport,{scene,leases:new Set(),reflection})
+  worlds.set(viewport,{scene,leases:new Set(),reflection,
+    jointMatrix:(actor,joint)=>cast.current(actor).joint(joint).matrixWorld})
   if(!gpu)surfaces.set(viewport,renderer)
   return viewport
 }

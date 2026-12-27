@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0 (candidate)
+
+- Add optional [character materials](docs/CHARACTER-RENDERING.md), skin and hair lighting, eye refraction, expression and cosmetic layers, character scheduling and first-frame shader preparation.
+
+- Extend animated contact, joint-local props, grip and body constraints, independent video frames and WebGL2 camera bank recovery. Add opt-in shadow batching and indirect light filtering. [Cinemo migration guide](docs/CINEMO-11.md).
+- Load authored character levels within transfer and memory limits. Town Square demonstrates Celia Leung v21 and retains an original-model comparison.
+- Group static scenery, share shadows across XR eyes and reuse distant poses. Keep native XR scale independent of character detail.
+- Add game-scoped content checks, repair, save policies, optional menus and worker reduction for simple static geometry.
+- [Guide and compatibility](docs/HANDOFF-110.md) · [Verification](docs/engineering/tasks/MAV-152.md).
+
 ## 1.0.0 (first stable release candidate)
 
 The work tracked as SPEC-019 ships as 1.0.0. Upgrade directly from 0.18.1. Existing imports remain supported.

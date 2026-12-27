@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Group,Mesh,Scene} from 'three'
-import {captureMaterials} from '../src/cinematic/capture.js'
+import {captureMaterials} from '../dist/cinematic/capture.js'
 
 test('capture resolves repeated paths by authored owner, including actor and node ID collisions',()=>{
   const renderer={getClearAlpha:()=>1,getClearColor:c=>c,setClearColor(){}}

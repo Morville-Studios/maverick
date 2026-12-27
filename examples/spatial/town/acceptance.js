@@ -20,11 +20,14 @@ export function nativeTimingIssues(session){
   return errors
 }
 
-export function reviewTown(report){
+export function reviewTown(report,expected='original'){
   const sessions=report.sessions??[]
   const normal=sessions.filter(s=>s.completed&&!s.error&&s.changes?.length&&s.changes.every(c=>c.comparison===null))
   const actions=new Set(normal.flatMap(s=>s.actions??[]))
   const issues=[]
+  if((report.modelSet??'original')!==expected||sessions.some(s=>s.changes?.some(c=>(c.modelSet??'original')!==expected)))
+    issues.push('Expected '+expected+' models throughout')
+  if(expected==='adaptive'&&!report.adaptive?.history?.length)issues.push('Missing model history')
   if(!report.headsetAndFirmware?.trim()||!report.agent)issues.push('Missing headset, firmware or browser')
   if(!['celia','amara','rowan'].every(id=>/^[a-f0-9]{64}$/.test(report.assetSHA256?.[id+'.glb'])))issues.push('Missing asset hashes')
   if(normal.length<3)issues.push('Need three completed Normal play entries and exits')

@@ -2,6 +2,8 @@ import { appendCacheBust } from './CacheBust';
 import { SoundMixer } from './SoundMixer';
 import { SpriteManager } from './SpriteManager';
 import { Signal } from './TimersAndTweens';
+import { SavePolicy, SaveSlots } from './SaveSlots';
+import { migrateSave } from './SaveMigration';
 
 /** Declarative asset manifest mapping image and audio IDs to URLs/paths. */
 export interface AssetManifest {
@@ -122,13 +124,18 @@ export class SaveManager {
    * @param schemaVersion - Current save schema version (default `1`).
    * @param storage - Optional custom storage adapter (defaults to `window.localStorage` or in-memory map).
    */
-  constructor(namespace: string, schemaVersion = 1, storage?: SaveStorageAdapter) {
+  constructor(private readonly namespace: string, schemaVersion = 1, storage?: SaveStorageAdapter) {
     this._prefix = `${namespace}:save:`;
     this._schemaVersion = schemaVersion;
     if (storage) {
       this._storage = storage;
-    } else if (typeof window !== 'undefined' && window.localStorage) {
-      this._storage = window.localStorage;
+    } else if (typeof window !== 'undefined' && 'localStorage' in window) {
+      // Access can throw in restricted contexts. Surface the failure at operation time.
+      this._storage = {
+        getItem: key => window.localStorage.getItem(key),
+        setItem: (key, value) => window.localStorage.setItem(key, value),
+        removeItem: key => window.localStorage.removeItem(key),
+      };
     } else {
       this._storage = {
         getItem: (k) => this._memoryFallback.get(k) ?? null,
@@ -140,6 +147,11 @@ export class SaveManager {
         },
       };
     }
+  }
+
+  /** Hand only the restricted service to gameplay and custom menus. */
+  slots<T>(policy: SavePolicy<T>): SaveSlots<T> {
+    return new SaveSlots(this.namespace, this._schemaVersion, this._storage, policy);
   }
 
   /** Serializes and stores `data` in `slot`. */
@@ -163,28 +175,7 @@ export class SaveManager {
     const raw = this._storage.getItem(`${this._prefix}${slot}`);
     if (!raw) return null;
 
-    const parsed = JSON.parse(raw) as SaveEnvelope<any>;
-    let version = typeof parsed.version === 'number' ? parsed.version : 0;
-    let data = parsed.data;
-
-    while (version < this._schemaVersion) {
-      const migrate = migrations[version];
-      if (!migrate) {
-        throw new Error(`No save migration found for version ${version}.`);
-      }
-      data = migrate(data);
-      version += 1;
-    }
-
-    if (version > this._schemaVersion) {
-      throw new Error(`Unsupported save version ${version}.`);
-    }
-
-    return {
-      version: this._schemaVersion,
-      savedAt: parsed.savedAt,
-      data: data as T,
-    };
+    return migrateSave<T>(JSON.parse(raw), this._schemaVersion, migrations);
   }
 
   /** Deletes a save slot. */

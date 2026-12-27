@@ -1,5 +1,7 @@
 # AI guide for projects that use Maverick
 
+For “can this device run my game?”, use [Device Score](DEVICE-SCORE.md) in Graphics. Measure each game preset before tagging it. Never infer a VR score from desktop results or guess a grade from a device name.
+
 ## First step for every task
 
 Maverick uses ordinary TypeScript or JavaScript. No new language, editor project or code generator is required.
@@ -192,3 +194,12 @@ All paths in the [import table](https://github.com/Morville-Studios/maverick/blo
 ## Example request to an assistant
 
 > Check the installed Maverick APIs first and reuse the shared rendering and input systems. Read the mixed scene guide. Add a 3D cube behind the existing score display. Preserve the game clock, input and save data. Verify that the score stays visible after resize, that the same canvas remains mounted and that leaving the screen releases it. Report what you tested.
+
+
+Owner browser delivery contract: [on-demand loading, versioned caches and safe game asset repair](https://github.com/Morville-Studios/maverick/blob/master/docs/BROWSER-ASSET-DELIVERY.md). Use this contract for every generated game; preserve saved progress and scope cache invalidation to the game.
+
+For close-ups and crowds use the [character rendering guide](https://github.com/Morville-Studios/maverick/blob/master/docs/CHARACTER-RENDERING.md). Read the actor material names, validate the versioned portrait table, declare portrait in graphics requirements and use CharacterPreparation3D and CharacterQuality3D from /production. Keep original hair when flow or coverage maps are missing. Never invent these maps from a flat color.
+
+For animated contact, shared hand and foot goals, moving grips, prop transforms, independently sampled video frames, cinematic recovery, shadow batching and indirect light see [the 1.1.0 migration guide](https://github.com/Morville-Studios/maverick/blob/master/docs/CINEMO-11.md). Supply real speed limits for sweepAnimatedSurfaces3D. A possible contact interval never proves penetration. Keep one writer per joint and keep shot selection and cuts in the host.
+
+For 1.1.0 see the [developer handoff](https://github.com/Morville-Studios/maverick/blob/master/docs/HANDOFF-110.md). Use GameAssetDelivery for verified optional content, SaveSlots for policy and optional player controls for save/load. Keep simulation and collision active when sampling distant poses less often. For authored actors use deviceCharacter3D and chooseCharacter3D before requesting a GLB, one CastLibrary3D per view and one CharacterStream3D per actor. Reserve cinematic assets for explicit use. Never simplify an animated character in a game.

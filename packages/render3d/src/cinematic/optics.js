@@ -232,8 +232,8 @@ export function createOptics(renderer){
   }
   // Keep optional taps out of the default GPU program. Even an inactive
   // uniform branch can change sampling at the edges of existing shots.
-  function lensMaterial(protectedEdges,indirect,post){
-    const index=(protectedEdges?1:0)+(indirect?2:0)+(post?4:0)
+  function lensMaterial(protectedEdges,indirect,post,denoise){
+    const index=(protectedEdges?1:0)+(indirect?2:0)+(post?4:0)+(indirect&&denoise?8:0)
     const cached=materials[index]
     if(cached&&cached.userData.postKey===post?.key)return cached
     cached?.dispose()
@@ -241,7 +241,7 @@ export function createOptics(renderer){
       .replace(' color=mix(color,vec3(.32', ' color+=bounce(coord);\n color=mix(color,vec3(.32'):fragmentShader
     if(post)shader=post.header+shader.replace(' gl_FragColor=vec4(max(color',' color='+post.rgb+';\n gl_FragColor=vec4(max(color')
     const material=materials[index]=new T.ShaderMaterial({
-      defines:{...(protectedEdges&&{DEPTH_AWARE_FOCUS:1}),...(indirect&&hdr&&{BOUNCE_VIEW_DEPTH:1})},
+      defines:{...(indirect&&denoise&&{BOUNCE_DENOISE:1}),...(protectedEdges&&{DEPTH_AWARE_FOCUS:1}),...(indirect&&hdr&&{BOUNCE_VIEW_DEPTH:1})},
       vertexShader:'varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}',
       fragmentShader:shader,depthWrite:false,depthTest:false
     })
@@ -260,7 +260,7 @@ export function createOptics(renderer){
       scene.add(group)
       if(!anime&&!view.settings&&!view.lut)return lighting.apply(scene,lens,view,paint)
       const post=safeShader(s.postShader,true)
-      const material=lensMaterial(s.depthAwareFocus,s.indirect&&(s.indirect.strength??1)>0,post)
+      const material=lensMaterial(s.depthAwareFocus,s.indirect&&(s.indirect.strength??1)>0,post,s.indirect?.denoise)
       if(post)for(const [name,v] of Object.entries(post.values))(material.uniforms[name]??={}).value=v.value
       if(!buffer)allocate(material)
       quad.material=material

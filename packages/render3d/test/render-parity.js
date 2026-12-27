@@ -1,3 +1,4 @@
+import {BoxGeometry,Matrix4} from 'three'
 // Reusable with either the published renderer or an isolated candidate archive.
 export async function checkRenderParity({createViewport,createCameraBank,ParticleEmitter3D,shutterSamples},testGLB,{baseline=false}={}){
   const check=(ok,message)=>{if(!ok)throw Error(message)}
@@ -125,6 +126,57 @@ export async function checkRenderParity({createViewport,createCameraBank,Particl
     }
     check(view.render(scene).geometries===0,'Particle geometries retained')
   })
+  if(!baseline)checkShadowFocus(createViewport)
   return report
 }
 
+
+// Studio light, 38 mm orthographic framing and 4 mm receiver-to-occluder separation.
+
+function shadowBox(w,h,d,x,y,z){
+ const g=new BoxGeometry(w,h,d)
+ g.translate(x,y,z)
+ const n=g.attributes.position.count
+ return {positions:g.attributes.position.array,normals:g.attributes.normal.array,uvs:g.attributes.uv.array,indices:g.index.array,
+  weights:Float32Array.from({length:n*4},(_,i)=>+(i%4===0)),joints:new Uint16Array(n*4),surface:'eye',color:[.75,.74,.72]}
+}
+export function checkShadowFocus(createViewport){
+ const canvas=document.createElement('canvas'),view=createViewport(canvas,{studio:true})
+ try{
+ view.resize(400,400,1)
+ const gl=canvas.getContext('webgl2')
+ const center=[.03,1.61,.09],light=[3.3,4.2,5.4],reverse=[-3.3,-4.2,5.4]
+ const camera={kind:'orthographic',height:.038,target:center,position:[.03,1.61,1.09]}
+ const palette=new Float32Array(new Matrix4().makeTranslation(...center).elements)
+ const receiver=shadowBox(.05,.05,.001,0,0,-.0005)
+ const blocker=shadowBox(.003,.002,.00035,.00995,.00436,.004)
+ const shifted=shadowBox(.003,.002,.00035,-.00995,.00436,.004)
+ const focus={center,size:.05}
+ function render(shadows,shadowFocus,position=light,lid=blocker){
+  const live={parts:lid?[receiver,lid]:[receiver],palette}
+  view.render({camera,nodes:[],live,sun:{position,intensity:2,shadows,shadowSize:2048,shadowFocus},ambient:.45})
+  const pixels=new Uint8Array(400*400*4)
+  gl.readPixels(0,0,400,400,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
+  return pixels
+ }
+ function diff(a,b){
+  let changed=0,darker=0,peak=0
+  for(let y=174;y<202;y++)for(let x=266;x<288;x++){
+   const i=4*((399-y)*400+x)
+   const d=a[i]-b[i]
+   if(d)changed++
+   if(d>0)darker++
+   peak=Math.max(Math.abs(d),peak)
+  }
+  return {changed,darker,peak}
+ }
+ const base=render(false),legacy=render(true),on=render(true,focus)
+ const result={legacy:diff(base,legacy),focused:diff(base,on),reverse:diff(render(false,focus,reverse),render(true,focus,reverse)),
+  shifted:diff(base,render(true,focus,light,shifted)),absent:diff(base,render(true,focus,light,null)),
+  returned:diff(on,render(true,focus)),reset:diff(legacy,render(true)),highBias:diff(base,render(true,{...focus,normalBias:.006}))}
+ if(result.legacy.peak||result.focused.darker<450||result.focused.peak<35||
+   ['reverse','absent','shifted','returned','reset','highBias'].some(k=>result[k].peak>1)||
+   gl.getError()!==gl.NO_ERROR)throw Error('Live shadow coverage '+JSON.stringify(result))
+ return result
+ }finally{view.dispose()}
+}

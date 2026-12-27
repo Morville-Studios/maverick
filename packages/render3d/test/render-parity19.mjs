@@ -1,4 +1,4 @@
-export async function check(){
+export async function check(visualOnly=false){
   const {createGraphicsSession3D}=await import('/dist/production.js')
   const host=document.createElement('div')
   document.body.append(host)
@@ -46,9 +46,9 @@ export async function check(){
     session.resize(1920,1080)
     const bytes=await (await fetch('/rowan.glb')).arrayBuffer()
     await session.loadGLB('rowan',bytes)
-    const a=sample(),gpuTime=await measure()
+    const a=sample(),gpuTime=visualOnly?undefined:await measure()
     await session.switchBackend('webgl2')
-    const b=sample(),glTime=await measure()
+    const b=sample(),glTime=visualOnly?undefined:await measure()
     if(JSON.stringify(a.joints)!==JSON.stringify(b.joints))throw Error('Pose changed')
     let total=0,large=0,peak=0
     for(let i=0;i<a.pixels.length;i+=4){

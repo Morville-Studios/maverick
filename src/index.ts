@@ -82,3 +82,6 @@ export * from './ContentCatalog';
 export * from './BrowserAssets';
 
 export * from './ComponentTable';
+
+export * from './GameAssetDelivery';
+export * from './SaveSlots';

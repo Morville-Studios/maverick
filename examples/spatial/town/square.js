@@ -1,7 +1,10 @@
+import {batchScenery3D} from '@morvillestudios/maverick/production'
 import * as T from 'three'
-import {pads,home,basket,rimRadius,maxPeople} from './model.js'
+import {pads,home,basket,basketPost,rimRadius,maxPeople} from './model.js'
 
-export function square() {
+export function square(batch=false) {
+  const scenery=[]
+  const roofShape=new T.ConeGeometry(3.52,1.5,4),flagShape=new T.ConeGeometry(.23,.48,3)
   const root=new T.Group(), targets=[]
   const box=new T.BoxGeometry(), ball=new T.SphereGeometry(.5,24,16)
   const palette=new Map()
@@ -32,7 +35,7 @@ export function square() {
       const wall=[0xf4b872,0xde806e,0x78bba8,0xf7dda4,0x80b5cf][(j+i+2)%5]
       block(row,x,h/2,-11,4.64,h,4,wall)
       block(row,x,h,-11,4.85,.25,4.5,cream)
-      const cap=item(row,new T.ConeGeometry(3.52,1.5,4),x,h+.85,-11,1,1,1,roof)
+      const cap=item(row,roofShape,x,h+.85,-11,1,1,1,roof)
       cap.rotation.y=Math.PI/4
       block(row,x,1.18,-8.96,1.45,2.36,.16,dark)
       for(const dx of [-1.15,1.15]) {
@@ -51,10 +54,11 @@ export function square() {
     }
     for(let j=-8;j<=8;j++){
       const y=4.55+j*j*.018
-      const flag=item(row,new T.ConeGeometry(.23,.48,3),j*.76,y,-4.8,1,1,1,[teal,roof,0xffbc27,cream][(j+8)%4])
+      const flag=item(row,flagShape,j*.76,y,-4.8,1,1,1,[teal,roof,0xffbc27,cream][(j+8)%4])
       flag.rotation.z=Math.PI
       block(row,j*.76,y+.25,-4.8,.82,.026,.026,dark).rotation.z=j*.046
     }
+    if(batch)scenery.push(batchScenery3D(row))
   }
   column(0,.27,0,2.25,.54,2.25,cream)
   column(0,.52,0,2,.03,2,0x29bcc5)
@@ -74,16 +78,19 @@ export function square() {
     hit.userData.action='pad'+i;targets.push(hit)
   })
   const [bx,by,bz]=basket
-  block(root,bx,1,bz-.63,.14,2,.14,teal)
-  block(root,bx,by+.34,bz-.5,1.64,1.1,.09,cream)
+  const post=block(root,...basketPost,.14,2*basketPost[1],.14,teal)
+  const backboard=block(root,bx,by+.34,bz-.5,1.64,1.1,.09,cream)
   block(root,bx,by+.34,bz-.45,.75,.56,.02,roof)
   block(root,bx,by+.34,bz-.43,.67,.48,.02,cream)
   const rim=item(root,new T.TorusGeometry(rimRadius,.032,10,48),bx,by,bz,1,1,1,0xff5111)
   rim.rotation.x=Math.PI/2
+  // The painted rectangles sit on the board and need no extra shadow draws.
+  const basketCasters=[post,backboard,rim]
   const people=Array.from({length:maxPeople},(_,i)=>{
     const hit=new T.Object3D()
     const shadow=column(0,.025,0,.86,.008,.46,0xb59e88)
+    shadow.material=shadow.material.clone()
     return {hit,shadow}
   })
-  return {root,prop,people,targets}
+  return {root,prop,people,targets,basketCasters,releaseScenery:()=>scenery.forEach(group=>group.dispose())}
 }

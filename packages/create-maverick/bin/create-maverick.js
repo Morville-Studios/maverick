@@ -144,10 +144,11 @@ write('package.json', json({
     'recover:project': 'node tools/project.cjs recover',
     'upgrade:project': 'node tools/project.cjs upgrade',
     build: `npm run check:project && tsc --noEmit && vite build --base=${options.basePath}`,
+    postbuild: 'node tools/deployment.cjs',
     preview: options.basePath === './' ? 'vite preview' : `vite preview --base=${options.basePath}`,
   },
   devDependencies: {
-    '@morvillestudios/maverick': '1.0.0',
+    '@morvillestudios/maverick': '1.1.0',
     typescript: '^5.0.4', vite: '^8.4.4',
   },
 }));
@@ -163,6 +164,10 @@ write('README.md', `# ${path.basename(targetDir)}
 Before implementing a feature, follow [AGENTS.md](AGENTS.md) to check what Maverick already provides. Use those APIs and keep game rules in this project.
 
 Run \`npm install\`, then \`npm test\` and \`npm run dev\`. Run \`npm run build\` to create \`dist/index.html\`. Use \`npm run preview\` to serve the built game.
+
+Production builds include Game assets → Repair / Refresh Game Assets. Set the safe checkpoint in \`src/delivery.ts\` before adding persistent progress or multiplayer. The starter has no save data. Removing the delivery script from index.html disables this UI. Use a unique projectId per game.
+
+Upload fingerprinted assets first (Cache-Control immutable with max-age=31536000), keep old assets available, then publish index.html and version.json together with Cache-Control no-cache. Also revalidate mutable public files such as room.json. Never change the bytes of a fingerprinted URL. Serve over HTTPS or localhost. This is online delivery, with no service worker or guaranteed offline storage.
 
 The resource index is \`maverick.project.json\` (schema v${project.schemaVersion}). Keep code, data and media under \`src/content/<type>/\`. Use \`src/game/\` for global composition and \`startupSceneId\` to select the first scene. After changing the index run \`npm run generate:project\`. Never edit \`src/generated/\` directly.
 

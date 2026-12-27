@@ -1,17 +1,22 @@
-import {ThrowableSphere3D} from '@morvillestudios/maverick/production'
+import {ThrowableSphere3D,steerCrowd3D} from '@morvillestudios/maverick/production'
 import {headingTo3D} from '@morvillestudios/maverick/render3d'
 
 export const pads = [[0,5],[-4,1],[4,1],[0,-4]]
 export const home = [1.45,1.14,2.6]
 export const turns = Math.PI/6
 export const basket=[2.55,2.25,.55]
+export const basketPost=[basket[0]+.6,1.05,basket[2]-.6]
+export const cratePosition=[-3.8,0,3.2]
+export const crateSize=.92
+export const walkerRadius=.4
 export const rimRadius=.46
 export const maxPeople=9
+export const walkRadius=2.35,followDistance=.85
 const box=(position,halfExtents)=>({position,rotation:[0,0,0,1],geometry:{kind:'box',halfExtents}})
 const [bx,by,bz]=basket
 const obstacles=[
   box([0,-.1,0],[19,.1,19]),box([home[0],.475,home[2]],[.32,.475,.32]),
-  box([bx,by+.34,bz-.5],[.82,.55,.045]),box([bx,1,bz-.63],[.07,1,.07]),
+  box([bx,by+.34,bz-.5],[.82,.55,.045]),box(basketPost,[.07,basketPost[1],.07]),
   box([0,.27,0],[1,.27,1]),
   ...Array.from({length:24},(_,i)=>{
     const a=i*Math.PI/12
@@ -21,7 +26,16 @@ const obstacles=[
 ]
 export function createTown() {
   return {time:0, yaw:0, pad:0, owner:null, sphere:new ThrowableSphere3D(home,{radius:.19,obstacles}),
-    score:0,people:3,wave:Array(maxPeople).fill(0),clocks:Array(maxPeople).fill(0), last:'walk'}
+    score:0,people:3,wave:Array(maxPeople).fill(0),clocks:Array(maxPeople).fill(0),
+    waiting:Array(maxPeople).fill(false),last:'walk'}
+}
+export function setWalkers(world,count){
+  if(count===world.people)return
+  // A changed population uses a new evenly spaced formation anchored on Celia.
+  world.clocks.fill(world.clocks[0])
+  world.wave.fill(0,Math.min(world.people,count))
+  world.waiting.fill(false)
+  world.people=count
 }
 export function select(world, target, source, hand=world.sphere.position) {
   if(world.owner === source) return false
@@ -63,12 +77,40 @@ export function advance(world,seconds,hand) {
     if(!sphere.held&&(y<-.2||Math.hypot(x,z)>7))sphere.reset(home)
     remaining-=dt
   }
-  world.time+=seconds
-  world.clocks.forEach((t,i)=>{ if(world.wave[i]<=world.time)world.clocks[i]=t+seconds })
+  const end=world.time+seconds
+  while(world.time<end){
+    const next=Math.min(end,world.time+.08)
+    const dt=next-world.time
+    world.time=next
+    stepWalkers(world,dt)
+  }
+}
+function waypoint(world,i,seconds=0){
+  const angle=i*2*Math.PI/Math.max(3,world.people)+(world.clocks[i]+seconds)*.34
+  return {angle,x:walkRadius*Math.sin(angle),z:walkRadius*Math.cos(angle)}
+}
+function stepWalkers(world,dt){
+  const inFormation=world.clocks.every((t,i)=>i>=world.people||
+    (t===world.clocks[0]&&world.wave[i]<=world.time))
+  if(world.people<2||inFormation){
+    for(let i=0;i<world.people;i++)if(world.wave[i]<=world.time)world.clocks[i]+=dt
+    return
+  }
+  // Stay on the single-file path. If steering proposes a detour, wait instead.
+  const agents=Array.from({length:world.people},(_,i)=>{
+    const {x,z}=waypoint(world,i)
+    const next=waypoint(world,i,world.wave[i]>world.time?0:dt)
+    return {id:'local'+i,x,y:0,z,radius:walkerRadius,height:1.8,velocity:{x:(next.x-x)/dt,z:(next.z-z)/dt}}
+  })
+  const moves=steerCrowd3D(agents,dt,[],dt)
+  for(const [i,{id,velocity}] of agents.entries()){
+    const move=moves.get(id)
+    world.waiting[i]=move.x!==velocity.x||move.z!==velocity.z
+    if(!world.waiting[i]&&world.wave[i]<=world.time)world.clocks[i]+=dt
+  }
 }
 export function actor(world,i) {
-  const angle = i*2*Math.PI/Math.max(3,world.people) + world.clocks[i]*.34
-  const x = 2.35*Math.sin(angle), z = 2.35*Math.cos(angle)
+  const {angle,x,z}=waypoint(world,i)
   const left = Math.max(0,world.wave[i]-world.time)
   const [px,pz]=pads[world.pad]
   const heading=angle+Math.PI/2
@@ -80,7 +122,10 @@ export function actor(world,i) {
       forearm_r:[-.85-.32*wave,-.26+.24*wave,-1.2-.34*wave]
     }:undefined,
     colors:i===0?{}:{top:[0xe98834,0x238b86,0x7354bb][i%3]},
-    motion:{clip:left?'idle':'walk',seconds:world.clocks[i]*.88+i}}
+    // Pausing the route must not freeze the authored blink and breathing tracks.
+    motion:left||world.waiting[i]
+      ?{clip:'idle',seconds:world.time+i}
+      :{clip:'walk',seconds:world.clocks[i]*.88+i}}
 }
 export function timing() {
   const buckets = new Map()

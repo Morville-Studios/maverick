@@ -1,3 +1,5 @@
+import {portraitBinding} from './portrait-binding.js'
+import {validatePortrait3D} from './portrait.js'
 import {SmallMorphs} from './small-morphs.js'
 import {ActorBatches} from './actor-batches.js'
 import {bindGraph} from './shader-binding.js'
@@ -21,6 +23,7 @@ export { AssetError } from './scene.js'
 /** Validate before mutating the renderer or committing a streamed variant. */
 export function validateActorPose(actor: Actor3D, info: AssetInfo) {
   validateLayers(actor,info)
+  if(actor.portrait!==undefined)validatePortrait3D(actor.portrait,info.materials)
   if (actor.clipOrder !== undefined && (!Array.isArray(actor.clipOrder) ||
     new Set(actor.clipOrder).size !== actor.clipOrder.length ||
     actor.clipOrder.some(name => !info.clips.some(c => c.name === name))))
@@ -166,6 +169,7 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean, cachePoses:boo
   const restore: Array<()=>void>=[]
   // Disable rest-pose culling before studio hair clones inherit the mesh flags.
   for(const mesh of meshes)if(mesh instanceof SkinnedMesh)mesh.frustumCulled=false
+  let portrait:ReturnType<typeof portraitBinding>|undefined
   const materials=bindActorMaterials(meshes,studio,asset.pool)
   scene.add(parent)
   let bounds: AnimatedBounds | undefined
@@ -204,7 +208,7 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean, cachePoses:boo
       parent.scale.setScalar(actor.scale ?? 1)
       const simple=batch&&actor.motion&&!actor.clipOrder&&!actor.blend&&!actor.motions&&!actor.clipLayers&&
         !actor.jointOffsets&&!actor.morphs&&!actor.morphOffsets&&!actor.localPose&&!actor.colors&&
-        !actor.shader&&!actor.showSkeleton&&!actor.animatedBounds&&!bounds&&!actor.attachedTo&&
+        !actor.shader&&!actor.portrait&&!portrait&&!actor.showSkeleton&&!actor.animatedBounds&&!bounds&&!actor.attachedTo&&
         !asset.animatedMaterial&&!contributor&&actor.castShadow===undefined&&actor.receiveShadow===undefined
       if(simple&&simpleClip===actor.motion!.clip&&!cachePoses){
         const action=actions.get(simpleClip)!
@@ -226,7 +230,12 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean, cachePoses:boo
         mesh.castShadow = actor.castShadow ?? true
         mesh.receiveShadow = actor.receiveShadow ?? true
       }
+      portrait?.reset()
       materials.update(actor.colors,contributor)
+      if(actor.portrait){
+        portrait??=portraitBinding(meshes)
+        portrait.apply(actor.portrait)
+      }else if(portrait){portrait.dispose();portrait=undefined}
       // Restore the previous sample before the mixer reads any properties.
       for(let i=restore.length-1;i>=0;i--)restore[i]()
       restore.length=0
@@ -282,7 +291,8 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean, cachePoses:boo
     },
     joint(name:string) {
       parent.resolvePose()
-      const joint=byName.get(name)!
+      const joint=byName.get(name)
+      if(!joint)throw new RangeError('Missing attachment joint '+name)
       joint.updateWorldMatrix(true,false)
       return joint
     },
@@ -305,14 +315,20 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean, cachePoses:boo
       parent.updateMatrixWorld(true)
       return Object.fromEntries(bones.map(b => [b.name, new Vector3().setFromMatrixPosition(b.matrixWorld).toArray()]))
     },
-    dispose() {
+    dispose(retiring?:Array<()=>void>) {
       helper?.removeFromParent()
       helper?.dispose()
       parent.removeFromParent()
       mixer.stopAllAction()
       mixer.uncacheRoot(root)
       for(const mesh of meshes)bindGraph(scene,mesh)
-      materials.dispose()
+      if(retiring){
+        if(portrait)retiring.push(portrait.dispose)
+        retiring.push(materials.dispose)
+      }else{
+        portrait?.dispose()
+        materials.dispose()
+      }
       for (const s of skins) s.dispose()
     }
   }
@@ -323,10 +339,19 @@ export class Cast {
   private readonly assets = new Map<string, Asset>()
   private readonly pending = new Map<string, AbortController>()
   private readonly actors = new Map<string, ReturnType<typeof instantiate>>()
+  // Keep the last material reference alive until the successor has acquired
+  // its Three.js programs. Detach actors and release their skeletons immediately.
+  private readonly retiring?:Array<()=>void>
+  releaseRetired(){
+    if(!this.retiring?.length)return
+    for(const release of this.retiring)release()
+    this.retiring.length=0
+  }
   private readonly shapes?:SmallMorphs
   private readonly batches?:ActorBatches
   constructor(private readonly scene: Scene, private readonly studio: boolean, private readonly shareMaterials=false,
       private readonly cachePoses=false,batch=false,webgl=false) {
+    if(webgl)this.retiring=[]
     if(batch)this.batches=new ActorBatches(scene)
     else if(webgl&&!studio)this.shapes=new SmallMorphs(scene)
   }
@@ -387,6 +412,7 @@ export class Cast {
   }
 
   unload(id: string) {
+    this.releaseRetired()
     this.shapes?.dispose()
     this.batches?.dispose()
     this.pending.get(id)?.abort()
@@ -406,6 +432,7 @@ export class Cast {
   }
 
   sync(list: readonly Actor3D[],revision?:number,contributors?:ReadonlySet<string>) {
+    this.releaseRetired()
     const ids = new Map<string,Actor3D>()
     for (const actor of list) {
       const asset = this.assets.get(actor.asset)
@@ -424,14 +451,14 @@ export class Cast {
         throw new AssetError(actor.asset,'joint attachments require a rigid prop')
     }
     for (const [id, actor] of this.actors) {
-      if (!ids.has(id)) { actor.dispose(); this.actors.delete(id) }
+      if (!ids.has(id)) { actor.dispose(list.length?this.retiring:undefined); this.actors.delete(id) }
     }
     for (const spec of list) {
       const asset = this.assets.get(spec.asset)!
       let actor = this.actors.get(spec.id)
       if (actor?.asset !== asset) {
         const next = instantiate(asset, this.scene, this.studio, this.cachePoses,!!this.batches)
-        actor?.dispose()
+        actor?.dispose(this.retiring)
         this.actors.set(spec.id, next)
         actor = next
       }
@@ -440,7 +467,7 @@ export class Cast {
     if(this.shapes){
       // A reflection probe also draws outside drawActors. Its contributors
       // must use the same native shape arithmetic in both passes.
-      const small=!contributors&&list.length<=4&&!list.some(a=>a.shader)
+      const small=!contributors&&list.length<=4&&!list.some(a=>a.shader||a.portrait)
       this.shapes.sync(small?list.flatMap(a=>this.current(a.id).morphs.filter(m=>m instanceof SkinnedMesh)):[])
     }
     this.batches?.sync(contributors?[]:list.filter(a=>!this.assets.get(a.asset)!.animatedMaterial))
@@ -456,6 +483,7 @@ export class Cast {
   }
 
   reset(dispose: boolean) {
+    this.releaseRetired()
     this.shapes?.dispose()
     this.batches?.dispose()
     for (const controller of this.pending.values()) controller.abort()

@@ -1,5 +1,13 @@
 # Feature inventory
 
+[Close-up rendering and recovery](benchmarks/avatarium11.md) · Focus sunlight on a small receiver and keep clip diagnostics after a graphics switch.
+
+[Device Score](DEVICE-SCORE.md) · Optional Graphics menu benchmark and game requirements for PC and immersive VR.
+
+[Character rendering](CHARACTER-RENDERING.md) · [Graphics budgets](CHARACTER-QUALITY.md) · [Shader preparation](CHARACTER-PREPARATION.md) · [Portrait verification](benchmarks/portrait11.md)
+
+[Animated contact, video and camera banks](CINEMO-11.md) · [1.1.0 game guide](HANDOFF-110.md) · [Browser delivery and repair](BROWSER-ASSET-DELIVERY.md) · [Save policies and menus](SAVES-AND-MENUS.md) · [Static model worker](STATIC-DETAIL.md)
+
 [Choose a feature by gameplay goal](AI-GUIDE.md#choose-a-feature-for-your-game) · [Practice with guided lessons](TRAINING.md)
 
 Import hexagonal and staggered Tiled maps with timed tile animations. Compose nested masks and in-game video on the existing canvas. Bake static lighting and skip occluded objects using visibility cells or WebGL2 depth queries. See [usage and limits](COMPETITOR-REVIEW-019.md).

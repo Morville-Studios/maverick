@@ -1,4 +1,8 @@
 import type { GameAccessibility } from './GameAccessibility';
+import type { GameSaveMenu, PlayerControls } from './GameShellSaves';
+import { mountDeviceScore, type DeviceScoreMenu } from './DeviceScoreMenu';
+export type { DeviceScoreDisplay, DeviceScoreMenu } from './DeviceScoreMenu';
+export * from './GameShellSaves';
 /** Display settings are independent of logical scene dimensions. */
 export interface GameGraphicsOptions {
   /** Only enable when the host can recreate the viewport. */
@@ -18,6 +22,12 @@ export interface GameDisplaySettings extends GameGraphicsOptions, Partial<GameAc
   renderScale: number;
 }
 export interface GameShellOptions extends GameGraphicsOptions {
+  /** Opt in to a player-initiated benchmark in Graphics. Results are advisory. */
+  deviceScore?: DeviceScoreMenu;
+  controls?: PlayerControls;
+  saves?: GameSaveMenu;
+  /** Bind a scoped GameAssetDelivery.apply callback, including the game's checkpoint. */
+  repair?: () => Promise<'refreshing'|'current'|'deferred'>;
   /** Keep the chosen quality budget when changing output resolution. */
   independentResolution?: boolean;
   /** Supply {} to expose subtitles, text sizing and reduced motion in the options dialog. */
@@ -113,17 +123,20 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
     return el;
   };
   add(root,'style',styles);
+  const controls = options.controls ?? {};
   const launcher = button(root,'Maverick options','Maverick ▾',open);
   launcher.dataset.options = '';
   launcher.setAttribute('aria-haspopup','dialog');
   const bar = add(root,'div');
   bar.dataset.maverickBar = '';
   add(bar,'span',options.title ?? doc.title).dataset.title = '';
-  button(bar,'Audio settings','Audio',()=>{open();dialog.querySelector('input')?.focus();}).dataset.shortcut = '';
-  button(bar,'Graphics settings','Graphics',()=>{open();scale.focus();}).dataset.shortcut = '';
-  const maximize = button(bar,'Maximize','',toggle);
-  maximize.style.cssText='width:42px;display:grid;place-items:center';
-  add(maximize,'span').style.cssText='border:1.5px solid currentColor;width:11px;height:10px';
+  if (controls.audio !== false) button(bar,'Audio settings','Audio',()=>{open();dialog.querySelector('input')?.focus();}).dataset.shortcut = '';
+  if (controls.graphics !== false) button(bar,'Graphics settings','Graphics',()=>{open();scale?.focus();}).dataset.shortcut = '';
+  if (controls.display !== false) {
+    const maximize = button(bar,'Maximize','',toggle);
+    maximize.style.cssText='width:42px;display:grid;place-items:center';
+    add(maximize,'span').style.cssText='border:1.5px solid currentColor;width:11px;height:10px';
+  }
   const stage = add(root,'div');
   stage.dataset.stage = '';
   const surface = add(stage,'div');
@@ -153,11 +166,12 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
   heading.dataset.row = '';
   add(heading,'strong','Maverick options');
   button(heading,'Close options','×',()=>dialog.close());
+  const refreshSaves = options.saves?.mount(dialog,controls);
   const change = (key: 'master'|'music'|'sfx', value: number) => {
     settings[key] = value;
     options.onSettings?.({...settings});
   };
-  for (const key of ['master','music','sfx'] as const) {
+  if (controls.audio !== false) for (const key of ['master','music','sfx'] as const) {
     const name = {master:'Master volume',music:'Music',sfx:'Sound effects'}[key];
     const label = add(dialog,'label',name);
     const output = add(label,'output');
@@ -178,6 +192,7 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
     catch { /* Storage can be disabled. */ }
   }
   const defaults: (()=>void)[] = [];
+  let score: ReturnType<typeof mountDeviceScore> | undefined;
   function applyGraphics(notify = true) {
     if (settings.brightness !== undefined) surface.style.filter = settings.brightness === 100 ? '' : 'brightness('+settings.brightness+'%)';
     if (settings.filter) surface.style.imageRendering = settings.filter;
@@ -191,10 +206,12 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
       setSubtitle(subtitle);
     }
     if (!notify) return;
+    score?.invalidate();
     if (store) {
       const {renderScale,backend,profile,shading,brightness,shadows,filter} = settings;
-      try { doc.defaultView?.localStorage.setItem(store, JSON.stringify({scale:renderScale,backend,profile,shading,brightness,shadows,filter,
-        subtitles:settings.subtitles,uiScale:settings.uiScale,reducedMotion:settings.reducedMotion})); }
+      const graphics = controls.graphics === false ? {} : {scale:renderScale,backend,profile,shading,brightness,shadows,filter};
+      const access = options.accessibility ? {subtitles:settings.subtitles,uiScale:settings.uiScale,reducedMotion:settings.reducedMotion} : {};
+      try { doc.defaultView?.localStorage.setItem(store, JSON.stringify({...saved,...graphics,...access})); }
       catch { /* Settings still work without storage. */ }
     }
     options.onSettings?.({...settings});
@@ -222,24 +239,31 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
     };
     return select;
   }
-  let shading: HTMLSelectElement | undefined;
-  if (options.shading) {
-    const modes: NonNullable<GameGraphicsOptions['shading']>[] = ['realistic','cel','anime'];
-    if (options.shading==='original') modes.unshift('original');
-    shading = selector('shading','Shading',options.shading,modes,modes.map(v=>v==='original'?'Original':v==='anime'?'Anime':v==='cel'?'Cel':'Realistic'));
+  let shading: HTMLSelectElement | undefined, profile: HTMLSelectElement | undefined, scale: HTMLSelectElement | undefined;
+  if (controls.graphics !== false) {
+    if (options.shading) {
+      const modes: NonNullable<GameGraphicsOptions['shading']>[] = ['realistic','cel','anime'];
+      if (options.shading==='original') modes.unshift('original');
+      shading = selector('shading','Shading',options.shading,modes,modes.map(v=>v==='original'?'Original':v==='anime'?'Anime':v==='cel'?'Cel':'Realistic'));
+    }
+    if (options.backend) selector('backend','Graphics backend',options.backend,
+      ['auto','webgpu','webgl2'],['Auto','WebGPU','WebGL2']);
+    profile = options.profile && selector('profile','Preview quality',options.profile,
+      ['manual','performance','balanced','quality','auto'],['Manual','Performance','Balanced','Quality','Auto']);
+    scale = selector('renderScale','Render scale',1,[1,.8,.75,.65,.5],['High · 100%','Medium · 80%','75%','Low · 65%','50%']);
+    if (options.shadows !== undefined) selector('shadows','Shadows',options.shadows,[true,false],['On','Off']);
+    if (options.brightness !== undefined) selector('brightness','Brightness',options.brightness,[85,100,115],['85%','100%','115%']);
+    if (options.filter) selector('filter','Pixel filtering',options.filter,['pixelated','auto'],['Pixelated','Smooth']);
+    button(dialog,'Reset graphics','Reset graphics',()=>{
+      defaults.forEach(reset=>reset());
+      applyGraphics();
+    }).style.marginBottom='16px';
+    if (options.deviceScore) score = mountDeviceScore(dialog,options.deviceScore);
+  } else {
+    for (const key of ['backend','profile','shading','shadows','brightness','filter'] as const) {
+      if (options[key] !== undefined) Object.assign(settings,{[key]:options[key]});
+    }
   }
-  if (options.backend) selector('backend','Graphics backend',options.backend,
-    ['auto','webgpu','webgl2'],['Auto','WebGPU','WebGL2']);
-  const profile = options.profile && selector('profile','Preview quality',options.profile,
-    ['manual','performance','balanced','quality','auto'],['Manual','Performance','Balanced','Quality','Auto']);
-  const scale = selector('renderScale','Render scale',1,[1,.8,.75,.65,.5],['High · 100%','Medium · 80%','75%','Low · 65%','50%']);
-  if (options.shadows !== undefined) selector('shadows','Shadows',options.shadows,[true,false],['On','Off']);
-  if (options.brightness !== undefined) selector('brightness','Brightness',options.brightness,[85,100,115],['85%','100%','115%']);
-  if (options.filter) selector('filter','Pixel filtering',options.filter,['pixelated','auto'],['Pixelated','Smooth']);
-  button(dialog,'Reset graphics','Reset graphics',()=>{
-    defaults.forEach(reset=>reset());
-    applyGraphics();
-  }).style.marginBottom='16px';
   if (options.accessibility) {
     const { subtitles = true, uiScale = 1, reducedMotion } = options.accessibility;
     const reduced = reducedMotion ?? doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -249,14 +273,33 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
     selector('reducedMotion','Reduced motion',reduced,[true,false],['On','Off']);
   }
   applyGraphics(false);
-  const row = add(dialog,'div');
-  row.dataset.row = '';
-  add(row,'span','Display mode');
-  const mode = button(row,'Fullscreen','Fullscreen',toggle);
+  if (options.repair && controls.repair !== false) {
+    const repair = options.repair;
+    const action = button(dialog,'Repair game files','Repair game files',async () => {
+      action.disabled = true;
+      status.textContent = 'Checking game files…';
+      try {
+        const result = await repair();
+        status.textContent = result === 'deferred' ? 'Repair postponed.' :
+          result === 'current' ? 'Files are current.' : 'Refreshing game files…';
+      } catch { status.textContent = 'Repair failed. Try again.'; }
+      finally { action.disabled = false; }
+    });
+    const status = add(dialog,'p');
+    status.setAttribute('role','status');
+  }
+  let mode: HTMLButtonElement | undefined;
+  if (controls.display !== false) {
+    const row = add(dialog,'div');
+    row.dataset.row = '';
+    add(row,'span','Display mode');
+    mode = button(row,'Fullscreen','Fullscreen',toggle);
+  }
   let fallback = false, disposed = false, pending = false, menu = false;
   const full = () => doc.fullscreenElement === root || fallback;
   function refresh() {
     root.toggleAttribute('data-full',full());
+    if (!mode) return;
     mode.textContent = full() ? 'Windowed' : 'Fullscreen';
     mode.setAttribute('aria-label',mode.textContent);
     mode.title = mode.textContent;
@@ -266,12 +309,14 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
   }
   function open() {
     if (disposed || dialog.open) return;
+    refreshSaves?.();
     launcher.setAttribute('aria-expanded','true');
     dialog.showModal();
     menu = true;
     options.onMenuChange?.(true);
   }
   dialog.onclose = () => {
+    score?.cancel();
     if (dialog.open || !menu) return;
     launcher.setAttribute('aria-expanded','false');
     menu = false;
@@ -317,6 +362,7 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
     dispose() {
       if (disposed) return;
       disposed = true;
+      score?.dispose();
       doc.removeEventListener('fullscreenchange',refresh);
       doc.removeEventListener('keydown',escape,true);
       fallback = false;

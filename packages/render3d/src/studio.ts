@@ -17,6 +17,8 @@ export function inferSurface(m: MeshStandardMaterial): Surface {
 
 // Share geometry, palette and morph weights. Only the core writes depth or
 // casts shadows. This prevents wisps from masking solid strands behind them.
+const fringe=new WeakMap<Mesh,Mesh>()
+export function studioFringe(mesh:Mesh){return fringe.get(mesh)}
 export function feather(mesh: Mesh, core: MeshStandardMaterial) {
   const layer = mesh.clone(false)
   layer.name = ''
@@ -35,6 +37,7 @@ export function feather(mesh: Mesh, core: MeshStandardMaterial) {
   tips.color = core.color
   applyStudio(tips,'hair',true)
   layer.material = tips
+  fringe.set(mesh,layer)
   mesh.add(layer)
   return tips
 }

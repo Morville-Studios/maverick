@@ -1,5 +1,53 @@
 # Permanent engine comparison checklist
 
+## 1.2.0 · Planned facial playback checks
+
+[F12-01 through F12-05](SPEC-1.2.0.md) are open and on hold. These extend the playback checks behind V11-03. Preserve all existing 1.1.0 evidence and visual review requirements. No new comparison result is claimed.
+
+[AV11-01 through AV11-04](benchmarks/avatarium11.md) supplement V11-02, V11-03, V11-05, V11-06 and V11-07. The [presentation retest](benchmarks/avatarium11.md#presentation-correction) closed all four fixed-window misses on v21. Preserve the earlier results and track original export review, performance and device qualification separately.
+
+### 1.1.0 Device Score
+
+[DS-01 to DS-04](engineering/tasks/MAV-156.md) cover game tags, bounded workloads, optional Graphics controls and installed browser checks. [Scoring rules](DEVICE-SCORE.md) apply only to matching profiles. These checks establish no competitor ranking or physical headset qualification.
+
+<a id="110--planned-browser-and-adaptive-delivery-checks"></a>
+
+## 1.1.0 · Browser and adaptive delivery checks
+
+[Character rendering requirements](SPEC-1.1.0.md#character-rendering) add seven mandatory checks. Track [evidence](engineering/tasks/MAV-155.md) separately from B11 and R01–R09. A pass requires the linked tests.
+
+[Town Square regression results](benchmarks/gameplay11.md) support the review. All ten visual checks remain open for owner acceptance.
+
+| ID | Outcome | Maverick evidence |
+| --- | --- | --- |
+| V11-01 | Hair rendering | [Local evidence](engineering/tasks/MAV-155.md#engine-evidence) |
+| V11-02 | Skin rendering | [Local evidence](engineering/tasks/MAV-155.md#engine-evidence) |
+| V11-03 | Eyes and facial surfaces | [Local evidence](engineering/tasks/MAV-155.md#engine-evidence) |
+| V11-04 | Material layers | [Local evidence](engineering/tasks/MAV-155.md#engine-evidence) |
+| V11-05 | Adaptive rendering and simulation | [Local evidence](engineering/tasks/MAV-155.md#engine-evidence) |
+| V11-06 | Shader preparation | [Local evidence](engineering/tasks/MAV-155.md#engine-evidence) |
+| V11-07 | [Gameplay visual checks](benchmarks/portrait11.md#gameplay-comparison) | [Local evidence](engineering/tasks/MAV-155.md#engine-evidence) |
+
+[Cinemo R01–R09](engineering/tasks/MAV-153.md) are separate 1.1.0 engine requests.
+
+All 13 checks retain their original scope. B11-12 awaits physical PICO 4 testing. [Acceptance criteria](SPEC-1.1.0.md) · [Sequence, owners and handoff](engineering/tasks/MAV-152.md). Preserve all prior counts. These are owner-requested improvements, with no new peer measurement or hardware pass implied.
+
+| ID | Outcome | Existing evidence to carry forward |
+| --- | --- | --- |
+| B11-01 | Demand-driven delivery and scoped repair | 019-E1–E3, G091–096 |
+| B11-02 | Save metadata, isolation and migrations | SaveManager and existing adapters |
+| B11-03 | Game-defined save policy | Existing slots and migrations |
+| B11-04 | Optional menus and production debug separation | Game.mount and shell |
+| B11-05 | Avatarium level manifest compatibility | CastLibrary3D and CharacterStream3D |
+| B11-06 | Select a suitable tier before transfer | B11-01, B11-05 |
+| B11-07 | Stable distance and screen-size transitions | Multi-view projection and pose-preserving swaps |
+| B11-08 | Progressive model and texture delivery | B11-01, 019-E1–E3 |
+| B11-09 | Shared cache and bounded residency | Existing asset leases and G096 |
+| B11-10 | Distance-aware animation scheduling | Town pose reuse, G051 unchanged |
+| B11-11 | Independent profile, resolution and detail controls | B11-04, existing graphics profiles |
+| B11-12 | Town Square on original PICO 4 | 019-F3/F4, original hardware gate retained |
+| B11-13 | Optional runtime reduction for third-party assets | Authored levels first, dependency approval required |
+
 **1.0.0 performance review deferred by owner** · Recheck quality and performance on a quiet machine. The 1080p moving tabletop exceeded the frame budget. Keep the original 16.67/25 ms limits. [SDLC-018 evidence and next test](benchmarks/evidence-019.md#stable-release-candidate).
 
 [1.0.0 package verification](benchmarks/evidence-019.md#stable-release-candidate) · SPEC-019 and all requirement IDs remain unchanged.

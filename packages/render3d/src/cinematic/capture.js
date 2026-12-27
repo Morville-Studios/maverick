@@ -1,17 +1,19 @@
 import {crowdPass,requireCrowdData} from './crowd.js'
 import * as T from 'three'
+import {portraitPass} from '../portrait-binding.js'
 
 export const passes=['beauty','alpha','depth','normal','id','shadow','motion']
 
 // WebGL readback is deliberately synchronous so a resolved frame owns its pixels.
 export function readPixels(renderer,pass='beauty',target){
   const gl=renderer.getContext()
+  if(gl.isContextLost())throw Error('WebGL context lost during capture')
   const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight
   if(target&&(target.width!==w||target.height!==h||target.rgba.length!==w*h*4))
     throw RangeError('Invalid capture target')
   const rgba=target?.rgba??new Uint8Array(w*h*4)
   gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(rgba.buffer,rgba.byteOffset,rgba.byteLength))
-  if(gl.getError()!==gl.NO_ERROR)throw Error('WebGL capture failed')
+  if(gl.getError()!==gl.NO_ERROR||gl.isContextLost())throw Error('WebGL capture failed')
   const row=w*4,tmp=new Uint8Array(row)
   for(let y=0;y<Math.floor(h/2);y++){
     const a=y*row,b=(h-1-y)*row
@@ -108,7 +110,9 @@ export function captureMaterials(renderer){
           }
           // Three multiplies the ID by each particle's tint even on a basic material.
           if(pass==='id'&&o.isInstancedMesh)o.instanceColor=null
-          o.material=pass==='shadow'?shadow:pass==='normal'?normal:pass==='depth'?depth:objectMaterial(o)
+          const data=pass==='shadow'?shadow:pass==='normal'?normal:pass==='depth'?depth:objectMaterial(o)
+          o.material=portraitPass(o.material,data)
+          if(o.material!==data)temporary.push(o.material)
         })
         draw(lens)
       }finally{

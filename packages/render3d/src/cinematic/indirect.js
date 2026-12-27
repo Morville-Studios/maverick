@@ -3,6 +3,7 @@
 export function validateIndirect(s){
   if(s===undefined)return
   if(!s||typeof s!=='object'||Array.isArray(s))throw TypeError('Invalid indirect settings')
+  if(s.denoise!==undefined&&typeof s.denoise!=='boolean')throw TypeError('Invalid indirect denoise')
   for(const [key,lo,hi] of [['radius',.001,1e4],['strength',0,8],['samples',4,128],['bias',0,1]]){
     const v=s[key]
     if(v!==undefined&&(!Number.isFinite(v)||v<lo||v>hi||(key==='samples'&&!Number.isInteger(v))))
@@ -91,15 +92,23 @@ vec3 bounce(vec2 p){
  vec3 sum=vec3(0.);
  float total=0.;
  float tolerance=max((.015+bounceBias)*invZ,.001)*invZ;
+ #ifdef BOUNCE_DENOISE
+ // Spatial filtering only. No previous shot or previous pose contributes.
+ for(int i=0;i<25;i++){
+  vec2 dir=vec2(i%5-2,i/5-2)*1.5;
+  const float falloff=.105;
+ #else
  for(int i=0;i<9;i++){
   vec2 dir=vec2(i%3-1,i/3-1)*1.5;
+  const float falloff=.444444;
+ #endif
   vec4 tap=textureLod(irradiance,p+dir*cell,0.);
   #ifdef BOUNCE_VIEW_DEPTH
   float difference=abs(tap.a-(invZ+dot(slope,dir)));
   #else
   float difference=abs(1./metres(p+dir*cell)-(invZ+dot(slope,dir)));
   #endif
-  float w=(1.-smoothstep(tolerance*.1,tolerance,difference))*exp2(-.444444*dot(dir,dir));
+  float w=(1.-smoothstep(tolerance*.1,tolerance,difference))*exp2(-falloff*dot(dir,dir));
   sum+=w*tap.rgb;
   total+=w;
  }

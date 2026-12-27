@@ -28,7 +28,7 @@ for(const name of ['cinema','town','office','circus','kungfu']){
     }
     const target=path.join(dest,['cinema','town','office'].includes(name)?'':'examples',name,file)
     fs.mkdirSync(path.dirname(target),{recursive:true})
-    if(file==='index.html'&&requests.includes('celia.glb')){
+    if(file==='index.html'&&(name==='town'||requests.includes('celia.glb'))){
       const html=data.toString().replace(/<html\b/i,'<html data-celia="../models/celia.glb.gz"')
       assert.ok(html.includes('data-celia='))
       fs.writeFileSync(target,html)

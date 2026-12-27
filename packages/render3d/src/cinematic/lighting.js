@@ -1,4 +1,5 @@
 import {sampleSun3D} from '../solar-clock.js'
+import {hasPortrait,inheritPortrait} from '../portrait-binding.js'
 import {inheritReflection} from '../reflections.js'
 import * as T from 'three'
 import {CSM} from 'three/addons/csm/CSM.js'
@@ -161,7 +162,7 @@ export function studio(renderer){
         if(!entry){
           const mat=physical(original)
           const role=detail?finish(mat,original.userData.surface||original.name):'plain'
-          decorate(mat,role,cascades?csm:null)
+          decorate(mat,hasPortrait(original)?'portrait':role,cascades?csm:null)
           const defaults=Object.fromEntries(physicalKeys.map(k=>[k,mat[k]]))
           const release=()=>{
             original.removeEventListener('dispose',release)
@@ -173,6 +174,7 @@ export function studio(renderer){
           bank.set(key,entry)
         }
         const {mat,defaults}=entry
+        inheritPortrait(original,mat)
         inheritReflection(original,mat)
         for(const k of physicalKeys)mat[k]=surface?.[k]??defaults[k]
         mat.normalScale.copy(original.normalScale).multiplyScalar(surface?.normalScale??1)

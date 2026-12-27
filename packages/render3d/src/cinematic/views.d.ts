@@ -23,7 +23,7 @@ export type Settings={
   detail?:boolean;cascades?:boolean;environment?:number;hour?:number;halation?:number;distortion?:number
   volume?:number;breathing?:number;squeeze?:number;lutMix?:number
   /** One visible-surface bounce, in world units. Defaults to radius 2, strength 1, 24 samples, bias .02. */
-  indirect?:{radius?:number;strength?:number;samples?:number;bias?:number}
+  indirect?:{radius?:number;strength?:number;samples?:number;bias?:number;denoise?:boolean}
   postShader?:import('../shader-graph.js').ShaderGraph3D
   lamp?:number;window?:number;fill?:number;key?:number;contacts?:number
 }
@@ -53,14 +53,20 @@ export type Panel={
 }
 export type Pass='beauty'|'alpha'|'depth'|'normal'|'id'|'shadow'|'motion'
 export type Options={
+  /** Opt into shadowed beauty batching on an eligible batchActorSkins viewport.
+   * The original meshes remain the shadow casters. */
+  batchShadows?:boolean
   /** Queue material programs once on the first requested non-cel beauty pass. */
   precompile?:boolean
   capture?:boolean
   previous?:Map<string,unknown>
   /** Use this legacy single-group selector or attachments, never both. */
   attachment?:{joint:string;actor:string;offset:number[];scale:number;children:number}
-  /** Immutable root node bindings with world offsets in metres. Replace the list to change a binding. */
-  attachments?:readonly {node:string;actor:string;joint:string;offset?:Point}[]
+  /** Immutable root bindings. Offset places the prop-local pivot relative to
+   * the joint. World (default) keeps the node's orientation and scale.
+   * Joint inherits the full joint transform including scale, before applying
+   * the node's authored XYZ rotation and scale. Replace the list on edits. */
+  attachments?:readonly {node:string;actor:string;joint:string;offset?:Point;space?:'world'|'joint';pivot?:Point}[]
 }
 export interface PanelPoint {
   x:number; y:number; depth:number; inside:boolean

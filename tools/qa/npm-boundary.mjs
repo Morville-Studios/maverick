@@ -11,6 +11,16 @@ export function assertEngineOnly(value, location) {
   assert.ok(!match,'IDE dependency in '+location+': '+match?.[0])
 }
 
+// Resolve installed guides against the archive inventory, even in a full checkout.
+export function inspectGuideLinks(file, markdown, files) {
+  for (const [,url] of markdown.matchAll(/\]\(([^\s)]+)\)/g)) {
+    const target=url.split(/[?#]/)[0]
+    if (!target || /^(?:[a-z]+:|\/\/)/i.test(target)) continue
+    const resolved=path.posix.join(path.posix.dirname(file),decodeURIComponent(target))
+    assert.ok(files.includes(resolved),file+' links outside the package: '+url)
+  }
+}
+
 export function inspectFiles(root, files) {
   for (const file of files) {
     assertEngineOnly(file,file)

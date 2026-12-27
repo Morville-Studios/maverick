@@ -6,9 +6,9 @@ import assert from 'node:assert/strict'
 import {setTimeout as wait} from 'node:timers/promises'
 
 // Discover the endpoint of the browser we started, even with concurrent QA runs.
-export async function browserSession(binary,ff=false){
+export async function browserSession(binary,ff=false,profilePath){
   fs.mkdirSync('.artifacts',{recursive:true})
-  const profile=fs.mkdtempSync(path.resolve('.artifacts/browser-session-'))
+  const profile=profilePath??fs.mkdtempSync(path.resolve('.artifacts/browser-session-'))
   const args=ff?['-headless','-no-remote','-profile',profile,'--remote-debugging-port','0']:
     ['--headless=new','--edge-skip-compat-layer-relaunch','--no-first-run','--disable-background-networking','--user-data-dir='+profile,'--remote-debugging-port=0']
   const child=spawn(binary,[...args,'about:blank'],{windowsHide:true,stdio:['ignore','pipe','pipe']})
@@ -43,7 +43,7 @@ export async function browserSession(binary,ff=false){
     }
     socket=new WebSocket(address)
     await once(socket,'open',{signal:AbortSignal.timeout(30000)})
-    return {socket,close}
+    return {socket,close,exited:once(child,'exit')}
   }catch(error){
     close()
     throw error

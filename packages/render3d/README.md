@@ -8,6 +8,31 @@ Use AssetError from /render3d to identify GLB failures by assetId. For optional 
 
 Import attachXRInput from /xr to combine pinch, select and squeeze, handle tracking loss and turn once per stick deflection. Attach before starting the headset, call update() after tracking each frame and dispose before closing the session.
 
+## Repeated walkers and headset shadows in 1.1.0
+
+For several walkers sharing a GLB, use one asset ID per model and detail level. Give each actor its own ID, transform and clip time.
+
+```js
+import {createViewport} from '@morvillestudios/maverick/render3d'
+const view = createViewport(canvas, {cacheActorPoses: true, batchActorSkins: true})
+await view.loadGLB('walker', bytes)
+```
+
+Batching groups compatible opaque skins. Transparent surfaces keep their draw order. Single actors, coincident roots, unsupported rigs and passes that update shadows use the original meshes. Different assets or detail levels form separate groups. Check `FrameProfiler3D.latest()?.actorBatches` after a measured frame for actual submissions and fallback reasons.
+
+The WebGL2 headset draws the shadow map once per tracked frame and reuses it for the other eye. This preserves separate eye projections, resolution and refraction. After `headset.prepare(frame, space)` succeeds, read `headset.views` for each eye's projection and transform in that frame. It is empty on tracking loss or stop.
+
+Run `node packages/render3d/test/browser.mjs --render-suite=celia11` from the repository root after building. The isolated 1.1.0 renderer passed these desktop Edge WebGL2 comparisons with zero changed pixel values across both views.
+
+| Celia v21 scene | Draws before | Draws after |
+|---|---:|---:|
+| One walker, shadows off | 86 | 86 |
+| Six walkers, shadows off | 516 | 96 |
+| One distant walker, floor and shadows | 136 | 113 |
+| Six distant walkers, floor and shadows | 786 | 443 |
+
+The unshadowed comparison covered all four Town exports at three clip times with unchanged triangle counts. The shadow comparison used the headset stereo submission helper at two clip times, comparing separate shadow updates against reuse with batching. These measurements cover draw submissions only. Original PICO 4 timing, clarity and comfort still require physical testing.
+
 ## Cel shading for painted models
 
 For cinematic and headset cel views, use `createViewport(canvas, { authoredCel: true })` from `@morvillestudios/maverick/render3d`. The toon pass keeps the original mesh vertex colors, opacity and depth-write settings. Omit the option to reproduce earlier projects. In [Camera Study](../../examples/spatial/README.md), choose Celia Leung and inspect the hair and eyes with Cel reaction enabled. This option does not change the animation or asset.

@@ -15,7 +15,7 @@ test('standalone examples use the engine release baseline', () => {
 })
 
 test('install commands and public tutorial pages match the release baseline', () => {
-  for (const path of ['README.md', 'docs/tutorial/01-quick-start.html', 'docs/HANDOFF-019.md']) {
+  for (const path of ['README.md', 'docs/tutorial/01-quick-start.html', 'docs/HANDOFF-110.md', 'docs/engineering/npm-release.md', 'docs/CINEMO-11.md']) {
     assert.ok(read(path).includes(name + '@' + version), path)
   }
   const dir = 'docs/tutorial/'

@@ -1,7 +1,7 @@
 import './ownership.test.mjs'
 import './comparison.test.mjs'
 import {requiredAPIs} from './check-npm-consumer.mjs'
-import {assertEngineOnly, inspectGraph} from './npm-boundary.mjs'
+import {assertEngineOnly, inspectGraph, inspectGuideLinks} from './npm-boundary.mjs'
 import {advance,releaseDistance,stamp} from './npm-version.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
@@ -10,6 +10,13 @@ import os from 'node:os'
 import path from 'node:path'
 import {execFileSync} from 'node:child_process'
 import {assertReleaseEvent, candidates, missing, taggedVersion, waitForRegistry} from './npm-release.mjs'
+
+test('installed guides can only link to shipped local files',()=>{
+  const check=text=>inspectGuideLinks('docs/AI-GUIDE.md',text,['README.md','docs/DEVICE-SCORE.md'])
+  check('[root](../README.md) [score](DEVICE-SCORE.md#test) [here](#local) [web](https://example.org)')
+  assert.throws(()=>check('[missing](BROWSER-ASSET-DELIVERY.md#delivery)'),/outside the package/)
+  assert.throws(()=>check('[missing](../docs/tutorial/index.html)'),/outside the package/)
+})
 
 const release = [{name:'engine',integrity:'one'}]
 const record = ({integrity}) => ({dist:{integrity}})
@@ -112,6 +119,32 @@ test('a signed upload may become installable after more than a minute', async ()
   })
   assert.equal(time,180000)
   assert.match(messages.at(-1),/engine/)
+})
+
+test('registry metadata can lead the npm installer without requiring another upload',async()=>{
+  const pkg={name:'@morvillestudios/maverick',version:'1.0.0',integrity:'one'}
+  let time=0,attempts=0,checks=0
+  const options={now:()=>time,pause:async ms=>{time+=ms},log:()=>{},
+    findVersion:p=>{checks++;return record(p)},
+    install:()=>{
+      attempts++
+      if(attempts<3)throw Object.assign(Error('npm install failed'),{
+        stderr:Buffer.from('npm error code ETARGET\nnpm error notarget No matching version found for @morvillestudios/maverick@1.0.0.')
+      })
+    }}
+  await waitForRegistry([pkg],options)
+  assert.equal(attempts,3)
+  assert.equal(checks,3)
+  assert.equal(time,30000)
+  attempts=0
+  await assert.rejects(waitForRegistry([pkg],{...options,timeoutMs:10000}),/processing timeout/)
+  assert.equal(time,40000)
+  for(const stderr of ['EINTEGRITY','ETARGET No matching version found for unrelated@1.0.0.',
+    'ETARGET No matching version found for @morvillestudios/maverick@1.0.01.']){
+    const install=()=>{throw Object.assign(Error('permanent failure'),{stderr})}
+    await assert.rejects(waitForRegistry([pkg],{...options,install}),/permanent failure/)
+  }
+  assert.equal(time,40000)
 })
 
 test('propagation wait is bounded and never retries conflicting bytes', async () => {

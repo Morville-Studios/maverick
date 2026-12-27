@@ -29,7 +29,7 @@ jobs:
       - run: npm test --prefix packages/physics-contract
       - run: npm run test:consumer --prefix packages/physics-contract
       - run: npm run build
-      - run: node --test examples/spatial/town/model.test.js examples/spatial/audit.test.mjs
+      - run: node --test examples/spatial/audit.test.mjs
       - run: npm run check:circus-bundle
       - name: Packed consumer check
         run: |
@@ -98,7 +98,7 @@ jobs:
       - name: Check example and guide versions before release stamping
         run: node --test tools/qa/release-baseline.test.mjs tools/qa/demo-guides.test.mjs
       - run: node --test tools/qa/crowd-series018.test.mjs tools/qa/ledger019.test.mjs
-      - run: node --test examples/spatial/town/xr.test.js examples/spatial/town/picking.test.js
+      - run: npm --prefix examples/spatial run test:town:unit
   dependency-review:
     runs-on: ubuntu-latest
     steps:

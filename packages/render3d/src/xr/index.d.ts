@@ -1,4 +1,8 @@
 import type {Viewport3D} from '../index.js'
+import type {DeviceTestOptions} from '../device-benchmark.js'
+import type {DeviceScore} from '../device-score.js'
+/** Run from a click outside an active session. Select in the headset to cancel. */
+export function testHeadset3D(options?:DeviceTestOptions):Promise<DeviceScore>
 
 export interface XRInputSource3D {
   readonly hand?:unknown
@@ -34,6 +38,8 @@ export function createHeadset<Group extends {isGroup:boolean}>(
   getGrip(index:0|1):Group
   setQuality(scale:number,direct?:boolean):void
   setLook(look:'realistic'|'cel'|'anime'):void
+  /** Borrowed from the current prepared frame. Empty when tracking is unavailable. */
+  readonly views:ReadonlyArray<{readonly eye:string;readonly transform:{readonly matrix:ArrayLike<number>};readonly projectionMatrix:ArrayLike<number>}>
   readonly eyes:ReadonlyArray<{eye:string;width:number;height:number;renderWidth:number;renderHeight:number}>
   readonly quality:undefined|{scale:number;direct:boolean;samples:number;antialias:'none'|'fxaa';width:number;height:number}
   /** Latest viewer pose in local-floor meters before application locomotion. */

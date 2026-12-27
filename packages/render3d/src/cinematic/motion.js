@@ -1,5 +1,6 @@
 import {crowdPositions,requireCrowdData} from './crowd.js'
 import * as T from 'three'
+import {portraitPass} from '../portrait-binding.js'
 
 // Explicit prior sample, never implicit frame history. Positions include morphs and bones.
 function positions(mesh){
@@ -80,7 +81,9 @@ export function vectors(renderer,scene,lens,previous,draw){
           geometry.setIndex(new T.BufferAttribute(ids,1))
         }else geometry.setIndex(index.clone())
       }
-      const mesh=new T.Mesh(geometry,material)
+      const surface=portraitPass(obj.material,material)
+      if(surface!==material&&obj.geometry.attributes.uv)geometry.setAttribute('uv',obj.geometry.attributes.uv.clone())
+      const mesh=new T.Mesh(geometry,surface)
       // These positions already include morphs, bones and world transforms.
       // Keep conservative fallback when the source has no trusted bounds.
       mesh.frustumCulled=obj.frustumCulled
@@ -89,7 +92,10 @@ export function vectors(renderer,scene,lens,previous,draw){
     renderer.setClearColor(0x808000,0)
     draw(lens,stage)
   }finally{
-    for(const child of stage.children)child.geometry.dispose()
+    for(const child of stage.children){
+      child.geometry.dispose()
+      if(child.material!==material)child.material.dispose()
+    }
     material.dispose()
     renderer.setClearColor(color,opacity)
   }

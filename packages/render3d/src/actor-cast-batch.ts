@@ -191,6 +191,7 @@ export class CastBatch {
       for(let k=0;k<parts.length;k++){
         const batch=this.meshes[k]
         if(!batch)continue
+        if(j===0)batch.receiveShadow=parts[k].receiveShadow
         const tint=batch.geometry.getAttribute('batchTint'),color=parts[k].material.color
         if(tint.getX(j)!==Math.fround(color.r)||tint.getY(j)!==Math.fround(color.g)||tint.getZ(j)!==Math.fround(color.b)){
           tint.setXYZ(j,color.r,color.g,color.b)

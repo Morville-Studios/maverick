@@ -9,7 +9,7 @@ type Stage = 'animation'|'fit'|'physics'
 export interface ActorBatchStats3D {
   submissions:number
   instances:number
-  fallbacks:Partial<Record<'disabled'|'shadows'|'unsupported'|'count'|'materialOrRig'|'coincident',number>>
+  fallbacks:Partial<Record<'disabled'|'shadows'|'jitter'|'unsupported'|'count'|'materialOrRig'|'coincident',number>>
 }
 
 export interface FrameMeasurement3D extends Stats {

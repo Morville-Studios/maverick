@@ -1,5 +1,6 @@
 import {MeshStandardMaterial,Material,type Mesh,type Object3D,type Color} from 'three'
 import {applyStudio,feather,inferSurface} from './studio.js'
+import {hasPortrait} from './portrait-binding.js'
 
 // Three sorts opaque draws by material.id before depth. Sharing a material
 // or allocating a private tint later must not change which coplanar face wins.
@@ -11,7 +12,7 @@ function rank(draw:Draw) {
   const order = ranks.get(draw.object)
   const m:Material = draw.material
   // Object, depth and normal passes replace materials and keep Three's order.
-  if (order && (m.type === "MeshToonMaterial" || order.slot?.base === m || order.slot?.tint === m ||
+  if (order && (m.type === "MeshToonMaterial" || order.slot?.base === m || order.slot?.tint === m || hasPortrait(m) ||
     order.local === m || Array.isArray(order.local) && order.local.includes(m))) return order.rank
   return draw.material.id
 }

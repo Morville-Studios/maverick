@@ -6,7 +6,7 @@ import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { build } from 'vite'
 import { createGame, checkHeadlessGame, play } from './npm-game.mjs'
-import { inspectFiles, inspectGraph } from './npm-boundary.mjs'
+import { inspectFiles, inspectGraph, inspectGuideLinks } from './npm-boundary.mjs'
 import { candidates, destination, digest, missing, read, verify } from './npm-release.mjs'
 
 const root = process.cwd()
@@ -24,7 +24,7 @@ const packages = candidates.map(({directory, name, tag}) => {
   const paths = files.map(file => file.path)
   inspectFiles(directory,paths)
   const allowed = /^dist\/(?:esm\/TimersAndTweens\.(?:js|d\.ts)|(?:esm|cjs)\/(?:index\.js|package\.json)|index\.d\.ts|physics\/index\.(?:[mc]js|d\.[mc]ts)|render3d\/(?:package\.json|[\w/-]+(?:\.d\.ts|\.js)))$/
-  const required = ['tools/desktop/deliver.mjs','tools/desktop/launcher.go','LICENSE','README.md','package.json','docs/AI-GUIDE.md','dist/index.d.ts']
+  const required = ['tools/desktop/deliver.mjs','tools/desktop/launcher.go','LICENSE','README.md','package.json','docs/AI-GUIDE.md','docs/DEVICE-SCORE.md','dist/index.d.ts']
   for (const file of paths) assert.ok(required.includes(file) || allowed.test(file), file)
   for (const file of required) assert.ok(paths.includes(file), file)
   for(const file of paths.filter(name=>name.endsWith('.js'))){
@@ -95,6 +95,9 @@ for (const kind of ['sprite','rig']) {
     assert.equal(installed[key].integrity,pkg.integrity)
     assert.equal(installed[key].version,pkg.version)
     inspectFiles(path.join(dir,key),pkg.files)
+    for (const file of pkg.files.filter(name=>name.endsWith('.md'))) {
+      inspectGuideLinks(file,fs.readFileSync(path.join(dir,key,file),'utf8'),pkg.files)
+    }
     const config = read(path.join(dir,key,'package.json'))
     assert.equal(config.name,pkg.name)
     assert.deepEqual(config.dependencies ?? {},{three:'0.180.0'})
@@ -108,6 +111,20 @@ for (const kind of ['sprite','rig']) {
       .replace('@maverick/renderer-internal/production',base.name+'/production')
     assert.ok(traffic.includes(base.name+'/production'))
     run('--input-type=module','-e',traffic)
+    const adaptive=fs.readFileSync('packages/render3d/test/character-budget.test.mjs','utf8')
+      .replace('@maverick/renderer-internal/production',base.name+'/production')
+      .replace('../../physics-contract/index.mjs',base.name+'/physics')
+      .replace("new URL('../../../docs/tutorial/town/tiers/'+f,import.meta.url)",
+        "path.join("+JSON.stringify(path.resolve('docs/tutorial/town/tiers'))+",f)")
+    fs.writeFileSync(path.join(dir,'adaptive.mjs'),"import path from 'node:path'\n"+adaptive)
+    const cinemaChecks=['animated-surface-pair','body-effectors','grip-track','transform-space','character-quality','portrait11'].map(name=>{
+      const fixture=fs.readFileSync('packages/render3d/test/'+name+'.test.mjs','utf8')
+        .replace(/from '\.\.\/dist\/[\w-]+\.js'/g,"from '"+base.name+"/production'")
+      assert.ok(fixture.includes(base.name+'/production'))
+      fs.writeFileSync(path.join(dir,name+'.mjs'),fixture)
+      return name+'.mjs'
+    })
+    run('--test','adaptive.mjs',...cinemaChecks)
     fs.copyFileSync('tools/qa/npm-lean.mjs',path.join(dir,'npm-lean.mjs'))
     run('npm-lean.mjs')
   }
@@ -186,7 +203,17 @@ for (const kind of ['sprite','rig']) {
     import {CastLibrary3D,inspectGLB} from '@morvillestudios/maverick/cast'
     import {createScreenViewport,worldToIso} from '@morvillestudios/maverick/screen'
     import {CharacterPhysics3D,cameraSegment3D} from '@morvillestudios/maverick/runtime-physics'
-    import {PreviewQuality3D} from '@morvillestudios/maverick/production'
+    import {PreviewQuality3D,GameVideo,transformSpace3D,solveBodyEffectors3D,gripTrack3D,sweepAnimatedSurfaces3D} from '@morvillestudios/maverick/production'
+    import type {Options,Settings} from '@morvillestudios/maverick/cinematic'
+    import {validatePortrait3D,resolvePortrait3D,CharacterQuality3D,CharacterPreparation3D} from '@morvillestudios/maverick/production'
+    import type {Actor3D} from '@morvillestudios/maverick/render3d'
+    const preview:Actor3D={id:'a',asset:'hero',portrait:resolvePortrait3D({version:1,materials:{head:{role:'skin'}}},{})}
+    validatePortrait3D(preview.portrait!)
+    void [CharacterPreparation3D,new CharacterQuality3D()]
+    const props:Options={batchShadows:true,attachments:[{node:'mug',actor:'lead',joint:'hand',space:'joint',pivot:[1,0,0]}]}
+    const lighting:Settings={indirect:{denoise:true,samples:48}}
+    const captureVideo=(source:GameVideo)=>source.snapshotAt(.5,{fps:24}).then(s=>s.frameNumber)
+    void [transformSpace3D,solveBodyEffectors3D,gripTrack3D,sweepAnimatedSurfaces3D,captureVideo,props,lighting]
     void createScreenViewport
     void worldToIso
     void CharacterPhysics3D

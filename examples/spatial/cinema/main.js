@@ -11,7 +11,7 @@ let pausedAt,budget,lastPreview,reference
 const shell=mountGameShell($('display'),{
   title:'Camera study',profile:'manual',independentResolution:true,storageKey:'camera-study',aspectRatio:2,shading:'original',brightness:100,shadows:true,
   onSettings(settings){
-    budget=PreviewQuality3D.fromProfile(settings.profile)
+    budget=PreviewQuality3D.fromProfile(settings.profile,budget)
     lastPreview=undefined
 
     layout()

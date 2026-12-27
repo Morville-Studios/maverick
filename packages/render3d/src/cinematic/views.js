@@ -1,6 +1,7 @@
-import {drawActors} from '../actor-batches.js'
+import {drawActors,drawPanelActors} from '../actor-batches.js'
 import {inspectPanel} from './panel-query.js'
 import {validateIndirect} from './indirect.js'
+import {inheritPortrait} from '../portrait-binding.js'
 import {inheritReflection} from '../reflections.js'
 import {initializers,checkAbort} from '../shader-ready.js'
 import {attachProps} from './attachments.js'
@@ -71,13 +72,17 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
   if(renderer.present)throw Error('Surface occupied')
   let overlays
   let pass='beauty'
-  let precompile=false,compiled=false
+  let precompile=false,compiled=false,batchShadows=false
   const materials=captureMaterials(renderer)
   const optics=createOptics(renderer)
   const cel=createCelPass(viewport.authoredCel)
   const lens=new T.PerspectiveCamera()
   let reference,previous,attachment,active,cached,disposed=false, evaluations=0
-  let checkPresentation,inspector
+  let checkPresentation,inspector,loss=0
+  function checkCapture(generation){
+    if(disposed||generation!==loss||viewport.status!=='ready'||renderer.getContext().isContextLost())
+      throw Error('Camera capture interrupted: '+(disposed?'disposed':viewport.status==='ready'?'context lost':viewport.status))
+  }
   function present(scene,camera,draw){
     if(!active){cached=undefined;return draw(camera)}
     const restore=beforeDraw?.(scene,camera)
@@ -144,6 +149,9 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
             renderer.compile(scene,lens)
             compiled=true
           }
+          if(view.jitter)return drawPanelActors(scene,'jitter',()=>draw(lens))
+          if(batchShadows&&!queue&&!view.surfaces&&!view.settings?.detail&&!view.settings?.cascades&&
+             (!view.look||view.look==='realistic'))return drawPanelActors(scene,'shadows',()=>draw(lens))
           return draw(lens)
         }
         if(pass!=='beauty')materials.draw(pass,scene,lens,draw)
@@ -184,6 +192,7 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
       try{this.render(frame,views,options);return reference}finally{reference=null}
     },
     async expose(params,sample){
+      const generation=loss
       const {finalScreen,screenTiming='final',signal,target}=params
       if(!['final','sample'].includes(screenTiming))throw RangeError('Invalid screen timing')
       const layers=screenTiming==='sample'&&finalScreen
@@ -192,13 +201,15 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
       signal?.throwIfAborted()
       const pixels=await accumulate(shutterSamples(params),async mark=>{
         signal?.throwIfAborted()
+        checkCapture(generation)
         const {frame,views,options}=await sample(mark.seconds)
         signal?.throwIfAborted()
+        checkCapture(generation)
         const scene=layers?.length ? {...frame,overlays:[...(frame.overlays??[]),...layers]} : frame
         return this.capture(scene,views.map(v=>({...v,jitter:mark.jitter})),'beauty',options)
       })
       signal?.throwIfAborted()
-      if(disposed)throw Error('Camera bank unavailable')
+      checkCapture(generation)
       if(finalScreen&&screenTiming==='final'){
         overlays??=new ScreenPasses(renderer)
         overlays.compose(pixels.width,pixels.height,pixels.rgba,finalScreen)
@@ -212,6 +223,7 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
     },
     capture(frame,views,channel='beauty',options={}){
       if(active)throw Error('Camera bank unavailable')
+      checkCapture(loss)
       if(!passes.includes(channel))throw Error('Unsupported capture pass')
       if(channel==='id')materials.objects.clear()
       previous=options.previous
@@ -252,6 +264,7 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
           attachment=options.attachments??options.attachment
           active=views
           precompile=false
+          batchShadows=options.batchShadows===true
           checkPresentation=check
           try{
             if(reset){info.autoReset=false;info.reset()}
@@ -267,6 +280,7 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
       validate(views,options)
       attachment=options.attachments??options.attachment
       precompile=options.precompile===true
+      batchShadows=options.batchShadows===true
       active=views
       // Three resets counters at each draw. Keep all panels and postprocessing
       // in one frame, respecting an enclosing FrameProfiler3D measurement.
@@ -295,7 +309,11 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
       materials.dispose();optics.dispose()
     }
   }
-  renderer.releaseBank=dispose=>{cached=undefined;if(dispose)bank.dispose()}
+  renderer.releaseBank=dispose=>{
+    cached=undefined
+    if(viewport.status==='lost')loss++
+    if(dispose)bank.dispose()
+  }
   return bank
 }
 
@@ -311,6 +329,9 @@ export function createCelPass(authored=false){
         // Instanced skins carry their transforms and cel bands in LiveDraw.
         // Replacing that material would collapse every actor onto the origin.
         if(!obj.isMesh||!source?.isMeshStandardMaterial||obj.geometry?.isInstancedBufferGeometry)return
+        // Toon opacity cannot express refraction. Let Three.js draw clear
+        // authored layers over the cel-shaded surfaces behind them.
+        if(authored&&source.isMeshPhysicalMaterial&&source.transmission>0)return
         let target=toon.get(source)?.target
         if(!target){
           target=new T.MeshToonMaterial({gradientMap:gradient,map:source.map,side:source.side,
@@ -340,6 +361,7 @@ export function createCelPass(authored=false){
           target.transparent=source.transparent
           target.needsUpdate=true
         }
+        inheritPortrait(source,target,true)
         inheritReflection(source,target)
         if(authored)target.opacity=source.opacity
         if(authored||source.userData.liveAlpha)target.depthWrite=source.depthWrite

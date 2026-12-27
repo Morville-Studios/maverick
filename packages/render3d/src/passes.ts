@@ -25,7 +25,12 @@ type WorldRenderer = WebGLRenderer & {
   present?:(scene:Scene,camera:Camera,draw:(lens?:Camera,content?:Scene)=>void)=>void
 }
 // Optional world effects share the viewport lifecycle without owning a frame loop.
-export const worlds = new WeakMap<object,{scene:Scene,leases:Set<{dispose():void}>,reflection:import('./reflections.js').SceneReflection}>()
+export const worlds = new WeakMap<object,{
+  scene:Scene
+  leases:Set<{dispose():void}>
+  reflection:import('./reflections.js').SceneReflection
+  jointMatrix(actor:string,joint:string):import('three').Matrix4
+}>()
 export const surfaces = new WeakMap<object, WorldRenderer>()
 // Optional depth probes use the same camera before any overlay clears depth.
 export const afterWorld = new WeakMap<WebGLRenderer,(camera:Camera)=>void>()
