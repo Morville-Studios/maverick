@@ -2,6 +2,20 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs/promises'
 
 export async function checkLessons({visit, send, run, wait, errors}) {
+  await visit('device-score',"typeof document.querySelector('form')?.onsubmit==='function'")
+  await run(`(()=>{
+    const mode=document.getElementById('mode')
+    mode.value='vr'
+    mode.dispatchEvent(new Event('change',{bubbles:true}))
+    if(!document.getElementById('size').disabled)throw Error('VR screen dimensions')
+    mode.value='webgl2'
+    mode.dispatchEvent(new Event('change',{bubbles:true}))
+    if(document.getElementById('size').disabled)throw Error('Screen dimensions')
+    document.getElementById('start').click()
+    document.getElementById('cancel').click()
+  })()`)
+  await wait("document.getElementById('result').textContent==='Test cancelled.'")
+  assert.deepEqual(errors,[])
   const games = {
     islands: "!!document.querySelector('#game canvas')",
     beacon: "document.querySelector('#choice')?.disabled===false",

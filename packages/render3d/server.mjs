@@ -1,4 +1,5 @@
 import http from 'node:http'
+import {brotliCompressSync} from 'node:zlib'
 import {readFile,readdir} from 'node:fs/promises'
 import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
@@ -6,6 +7,10 @@ import {resolve} from 'node:path'
 export async function serve(port=0){
   const root=process.env.MAVERICK_ROOT?pathToFileURL(resolve(process.env.MAVERICK_ROOT)+'/'):new URL('../../',import.meta.url)
   const routes=new Map([
+    ['/stage12.mjs','test/stage12.mjs'],
+    ['/service12.js','test/service12.js'],
+    ['/table-fixture12.mjs','test/table-fixture12.mjs'],
+    ['/depth-prepare12.mjs','test/depth-prepare12.mjs'],
     ['/','demo.html'],['/stage.js','stage.js'],['/probe.js','test/probe.js'],['/studio-optics.js','test/studio-optics.js'],
     ['/logo.png',new URL('docs/tutorial/logo.png',root)],
     ['/office',new URL('examples/office3d/index.html',root)],
@@ -21,6 +26,7 @@ export async function serve(port=0){
   ])
   const dist=process.env.MAVERICK_RENDERER_DIST
     ?pathToFileURL(resolve(process.env.MAVERICK_RENDERER_DIST)+'/'):new URL('dist/render3d/',root)
+  routes.set('/esm/index.js',new URL('../esm/index.js',dist))
   for(const dir of ['', 'cinematic/', 'xr/']){
     for(const file of await readdir(new URL(dir,dist)))
       if(file.endsWith('.js'))routes.set('/dist/'+dir+file,new URL(dir+file,dist))
@@ -31,6 +37,8 @@ export async function serve(port=0){
     for(const ext of ['js','wasm'])routes.set('/basis/basis_transcoder.'+ext,'node_modules/three/examples/jsm/libs/basis/basis_transcoder.'+ext)
   }
   routes.set('/delivery','test/interchange.html')
+  routes.set('/resolution-review12.js','test/resolution-review12.mjs')
+  routes.set('/resolution12.js','test/render-resolution12.mjs')
   routes.set('/morph-cost.js','test/render-morph-cost.mjs')
   routes.set('/delivery.js','test/delivery.js')
   if(process.env.MAVERICK_GLBS){
@@ -68,6 +76,18 @@ export async function serve(port=0){
         :target.startsWith('node_modules/')?new URL(target,root)
         :new URL(target,import.meta.url)
       const bytes=await readFile(file)
+      if(path.endsWith('.ktx2')){
+        const encoded=req.url===path+'?br'
+        const payload=encoded?brotliCompressSync(bytes):bytes
+        if(encoded)res.setHeader('Content-Encoding','br')
+        res.writeHead(200,{'Content-Type':'image/ktx2','Content-Length':payload.length,'Cache-Control':'no-store'})
+        res.end(payload)
+        return
+      }
+      if(req.url==='/delivery?isolated'){
+        res.setHeader('Cross-Origin-Opener-Policy','same-origin')
+        res.setHeader('Cross-Origin-Embedder-Policy','require-corp')
+      }
       res.setHeader('Content-Type',file.pathname.endsWith('.html')?'text/html;charset=utf-8':path.endsWith('.glb')?'model/gltf-binary':path.endsWith('.png')?'image/png':'text/javascript')
       res.end(bytes)
     }catch{res.writeHead(404);res.end()}

@@ -5,6 +5,7 @@ import {ActorBatches} from './actor-batches.js'
 import {bindGraph} from './shader-binding.js'
 import {cacheSkinUpdates} from './skin-cache.js'
 import {validateLayers} from './clip-ownership.js'
+import {applyMorphs} from './mesh-morphs.js'
 import { applyLayers, clipTime, forgetClips, registerClips } from './clip-layers.js'
 import { AnimatedBounds } from './animated-bounds.js'
 import { samplePose, sampleGeometry, type PoseSample3D, type GeometrySample3D } from './pose-output.js'
@@ -153,12 +154,13 @@ class ActorRoot extends Group {
   }
 }
 
-function instantiate(asset: Asset, scene: Scene, studio: boolean, cachePoses:boolean,batch:boolean) {
+function instantiate(asset: Asset, scene: Scene, studio: boolean, cachePoses:boolean,batch:boolean,cachePasses:boolean) {
   const root = asset.clone(asset.model.scene)
   const parent = new ActorRoot()
   parent.add(root)
   const mixer = new AnimationMixer(root)
   const actions = new Map<string, AnimationAction>()
+  let reports:ReturnType<typeof applyMorphs>
   const { meshes, bones, skins } = resources(root,true)
   if(cachePoses)for(const skin of skins)cacheSkinUpdates(skin)
   let held:Motion|undefined
@@ -170,7 +172,7 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean, cachePoses:boo
   // Disable rest-pose culling before studio hair clones inherit the mesh flags.
   for(const mesh of meshes)if(mesh instanceof SkinnedMesh)mesh.frustumCulled=false
   let portrait:ReturnType<typeof portraitBinding>|undefined
-  const materials=bindActorMaterials(meshes,studio,asset.pool)
+  const materials=bindActorMaterials(meshes,studio,asset.pool,cachePasses&&!asset.animatedMaterial)
   scene.add(parent)
   let bounds: AnimatedBounds | undefined
   let helper: SkeletonHelper | undefined
@@ -200,6 +202,7 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean, cachePoses:boo
   }
   return {
     asset,morphs,
+    readMorphs(){return structuredClone(reports??[])},
     update(actor: Actor3D, revision?: number, contributor=false) {
       parent.userData.actorId=actor.id
       parent.matrixAutoUpdate=true
@@ -207,7 +210,7 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean, cachePoses:boo
       parent.rotation.set(...(actor.rotation ?? zero))
       parent.scale.setScalar(actor.scale ?? 1)
       const simple=batch&&actor.motion&&!actor.clipOrder&&!actor.blend&&!actor.motions&&!actor.clipLayers&&
-        !actor.jointOffsets&&!actor.morphs&&!actor.morphOffsets&&!actor.localPose&&!actor.colors&&
+        !actor.jointOffsets&&!actor.morphs&&!actor.morphOffsets&&!actor.meshMorphs&&!actor.inspectMorphs&&!actor.localPose&&!actor.colors&&
         !actor.shader&&!actor.portrait&&!portrait&&!actor.showSkeleton&&!actor.animatedBounds&&!bounds&&!actor.attachedTo&&
         !asset.animatedMaterial&&!contributor&&actor.castShadow===undefined&&actor.receiveShadow===undefined
       if(simple&&simpleClip===actor.motion!.clip&&!cachePoses){
@@ -243,7 +246,7 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean, cachePoses:boo
       // Snapshot scalar inputs so in-place changes invalidate the sample. Layers,
       // additive offsets, bindings and morph adjustments always use the full path.
       const single=cachePoses&&!actor.clipOrder&&!actor.blend&&!actor.motions&&!actor.clipLayers&&
-        !actor.jointOffsets&&!actor.morphs&&!actor.morphOffsets&&!actor.localPose?actor.motion:undefined
+        !actor.jointOffsets&&!actor.morphs&&!actor.morphOffsets&&!actor.meshMorphs&&!actor.inspectMorphs&&!actor.localPose?actor.motion:undefined
       if(!single||!held||single.clip!==held.clip||single.seconds!==held.seconds||single.loop!==held.loop){
         held=undefined
         // Each sample is absolute. No accumulated mixer time or fade history.
@@ -257,14 +260,7 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean, cachePoses:boo
         if(single)held={clip:single.clip,seconds:single.seconds,loop:single.loop}
       }
       if(actor.clipLayers?.length)applyLayers(actor,asset.info,byName,restore)
-      const overrides=actor.morphs??{},offsets=actor.morphOffsets??{}
-      for(const name of new Set([...Object.keys(overrides),...Object.keys(offsets)]))for(const mesh of morphs){
-        const i=mesh.morphTargetDictionary![name]
-        if(!Number.isInteger(i))continue
-        const weights=mesh.morphTargetInfluences!,previous=weights[i]
-        restore.push(()=>{weights[i]=previous})
-        weights[i]=Math.min(1,Math.max(-1,(overrides[name]??previous)+(offsets[name]??0)))
-      }
+      reports=applyMorphs(actor,asset.info,meshes,actions,restore)
       if(actor.localPose){
         const {joints,translations,rotations}=actor.localPose
         const delta=new Vector3(),rotation=new Quaternion()
@@ -350,7 +346,7 @@ export class Cast {
   private readonly shapes?:SmallMorphs
   private readonly batches?:ActorBatches
   constructor(private readonly scene: Scene, private readonly studio: boolean, private readonly shareMaterials=false,
-      private readonly cachePoses=false,batch=false,webgl=false) {
+      private readonly cachePoses=false,batch=false,webgl=false,private readonly cachePasses=false) {
     if(webgl)this.retiring=[]
     if(batch)this.batches=new ActorBatches(scene)
     else if(webgl&&!studio)this.shapes=new SmallMorphs(scene)
@@ -392,7 +388,8 @@ export class Cast {
         meshes: Object.freeze(res.meshes.map(m=>Object.freeze({name:m.name,skinned:m instanceof SkinnedMesh,
           vertices:m.geometry.getAttribute('position').count,
           triangles:Math.floor((m.geometry.index?.count??m.geometry.getAttribute('position').count)/3),
-          morphs:Object.freeze(Object.keys(m.morphTargetDictionary??{}))}))),
+          morphs:Object.freeze(Object.keys(m.morphTargetDictionary??{}).sort((a,b)=>
+            m.morphTargetDictionary![a]-m.morphTargetDictionary![b]))}))),
         joints: Object.freeze(res.bones.map(b => b.name)),
         materials: Object.freeze(Array.from(res.materials, m => m.name))
       })
@@ -457,7 +454,7 @@ export class Cast {
       const asset = this.assets.get(spec.asset)!
       let actor = this.actors.get(spec.id)
       if (actor?.asset !== asset) {
-        const next = instantiate(asset, this.scene, this.studio, this.cachePoses,!!this.batches)
+        const next = instantiate(asset, this.scene, this.studio, this.cachePoses,!!this.batches,this.cachePasses)
         actor?.dispose(this.retiring)
         this.actors.set(spec.id, next)
         actor = next

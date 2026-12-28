@@ -1,6 +1,9 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><title>Interchange checks</title>
 <script type="importmap">
-{"imports":{"three/webgpu":"/three.webgpu.js","three":"/three.module.js","three/addons/":"/addons/","@morvillestudios/maverick/cinematic":"/dist/cinematic/index.js","@morvillestudios/maverick/render3d":"/dist/index.js","@morvillestudios/maverick/production":"/dist/production.js"}}
+{"imports":{"/render3d/index.js":"/dist/index.js","three/webgpu":"/three.webgpu.js","three":"/three.module.js","three/addons/":"/addons/","@morvillestudios/maverick/cinematic":"/dist/cinematic/index.js","@morvillestudios/maverick/render3d":"/dist/index.js","@morvillestudios/maverick/production":"/dist/production.js","@morvillestudios/maverick/analysis":"/dist/analysis.js"}}
 </script>
-<body><canvas width="192" height="192"></canvas></body></html>
+<body><canvas width="192" height="192"></canvas>
+<script type="module">
+if(location.search==='?resolution12')await import('/resolution-review12.js')
+</script></body></html>

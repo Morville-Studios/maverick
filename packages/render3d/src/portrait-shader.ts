@@ -1,5 +1,5 @@
 import {Color,ShaderChunk,type Material} from 'three'
-import type {Portrait3D,PortraitSurface3D} from './portrait.js'
+import type {Portrait3D,PortraitMap3D,PortraitSurface3D} from './portrait.js'
 import {portraitBasis,portraitLight,skinProfile} from './portrait-light.js'
 
 type Uniforms=Record<string,{value:unknown}>
@@ -7,7 +7,8 @@ export function signature(s:PortraitSurface3D,q:Portrait3D['quality']){
   return [s.role,q,!!s.flow,!!s.coverage,!!s.detail,!!s.poreNormal,!!s.wrinkleNormal,
     ...(s.layers??[]).map(l=>[!!l.mask,!!l.normal].join('/'))].join(':')
 }
-function uniforms(u:Uniforms,s:PortraitSurface3D){
+type MapHandle=(map:PortraitMap3D)=>PortraitMap3D
+function uniforms(u:Uniforms,s:PortraitSurface3D,handle:MapHandle){
   function put(name:string,value:unknown){
     if(u[name])u[name].value=value
     else u[name]={value}
@@ -28,14 +29,14 @@ function uniforms(u:Uniforms,s:PortraitSurface3D){
   color('pTintA',s.highlight)
   color('pTintB',s.secondaryHighlight)
   for(const [name,map] of Object.entries({pFlow:s.flow,pDetail:s.detail,pPores:s.poreNormal,pWrinkle:s.wrinkleNormal}))
-    if(map)put(name,map)
+    if(map)put(name,handle(map))
   s.layers?.forEach((l,i)=>{
     put('pWeight'+i,l.strength??1)
     put('pTinted'+i,l.color===undefined?0:1)
     put('pRough'+i,l.roughness??-1)
     color('pColor'+i,l.color)
-    if(l.mask)put('pMask'+i,l.mask)
-    if(l.normal)put('pNormal'+i,l.normal)
+    if(l.mask)put('pMask'+i,handle(l.mask))
+    if(l.normal)put('pNormal'+i,handle(l.normal))
   })
 }
 function code(s:PortraitSurface3D,q:Portrait3D['quality'],toon:boolean){
@@ -85,16 +86,16 @@ function code(s:PortraitSurface3D,q:Portrait3D['quality'],toon:boolean){
   `:'#include <map_fragment>'
   return {color,eye,rough,normal:normal?'mat3 pBasis=portraitFrame(normal,-vViewPosition,pUv);'+normal:''}
 }
-export function portraitProgram(s:PortraitSurface3D,q:Portrait3D['quality']){
+export function portraitProgram(s:PortraitSurface3D,q:Portrait3D['quality'],handle:MapHandle=map=>map){
   const u:Uniforms={}
-  uniforms(u,s)
+  uniforms(u,s,handle)
   const header=Object.entries(u).map(([k,{value}])=>'uniform '+(typeof value==='number'?'float':value instanceof Color?'vec3':'sampler2D')+' '+k+';').join('\n')
   const skin=s.role==='skin'&&q!=='performance'
   if(skin)u.pProfile={value:skinProfile()}
   const key=signature(s,q)
   const role=s.role
   return {
-    update:(next:PortraitSurface3D)=>uniforms(u,next),
+    update:(next:PortraitSurface3D)=>uniforms(u,next,handle),
     bind(m:Material,toon=false){
       const prior=m.onBeforeCompile,base=m.customProgramCacheKey()
       const {color,normal,rough,eye}=code(s,q,toon)

@@ -1,3 +1,4 @@
+import {inputReport} from './input-report.js'
 import {receipt} from './receipt.js'
 import {timing} from './model.js'
 
@@ -6,6 +7,8 @@ import {timing} from './model.js'
 export function townSession(preset){
   const total=timing(),aggregate=receipt(),changes=[]
   const actions=new Set()
+  const features={requested:['hand-tracking'],granted:null}
+  const controls=inputReport()
   let interrupted=false
   let current
   const started=performance.now()
@@ -13,6 +16,11 @@ export function townSession(preset){
   return {
     preset,scale:preset==='direct'||preset==='auto'?1:Number(preset),input:new Set(),drawn:0,
     phase:'request',
+    features,
+    event:controls.event,
+    track:controls.track,
+    cancel:controls.cancel,
+    stopInput:controls.stop,
     interrupt(){interrupted=true},
     action(name){actions.add(name)},
     change(request,quality){
@@ -36,6 +44,10 @@ export function townSession(preset){
         current.motionSamples=(current.motionSamples??0)+work.updates
         current.reusedSamples=(current.reusedSamples??0)+work.reused
       }
+      if(work?.stereoDrawn===true){
+        current.stereoFrames=(current.stereoFrames??0)+1
+        current.firstStereoMs??=performance.now()-started
+      }else if(work?.stereoDrawn===false)current.incompleteStereo=(current.incompleteStereo??0)+1
       if(!this.drawn){
         firstDrawMs=performance.now()-started
         this.phase='drawing'
@@ -49,6 +61,7 @@ export function townSession(preset){
     },
     report(){
       return {
+        features,xrCapabilities:this.xrCapabilities,...controls.report(),
         aggregate:aggregate.report(),interrupted,actions:[...actions],completed:!!this.completed,
         preset:this.preset,scale:this.scale,size:this.size,error:this.error,
         readyMs,firstDrawMs,failedPhase:this.error?this.phase:undefined,

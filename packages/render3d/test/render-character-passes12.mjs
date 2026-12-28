@@ -1,0 +1,62 @@
+// Packed WebGL2 recovery check. Use the public switch without any launch probes.
+export async function check(){
+  const {createGraphicsSession3D,CharacterPreparation3D}=await import('@morvillestudios/maverick/production')
+  const {createCameraBank}=await import('@morvillestudios/maverick/cinematic')
+  const {prepareFrameAsync}=await import('@morvillestudios/maverick/render3d')
+  const assert=(ok,msg)=>{if(!ok)throw Error(msg)}
+  const session=await createGraphicsSession3D(document.createElement('div'),{
+    backend:'webgl2',studio:true,prepareCharacterPasses:true
+  })
+  const camera={kind:'perspective',position:[0,.88,4],target:[0,.88,0],fov:.63}
+  const frame={camera,nodes:[],ambient:1.45,sun:{position:[3,4,5],intensity:1.9,shadows:true,shadowSize:512},
+    actors:[{id:'lead',asset:'speaker',motion:{clip:'walk',seconds:.25}}]}
+  const panels=[{...camera,id:'main',rect:[0,0,1,1],settings:{look:'realistic'}}]
+  const input=JSON.stringify(panels)
+  const hashes=[]
+  async function capture(bank){
+    const bytes=bank.capture(frame,panels,'beauty').rgba
+    assert(bytes.some((x,i)=>i%4!==3&&x!==0),'Empty character image')
+    hashes.push(Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).join('.'))
+  }
+  async function exercise(){
+    const view=session.view
+    const queue=new CharacterPreparation3D(view)
+    try{
+      await queue.first(frame)
+      const bank=createCameraBank(view)
+      try{
+        await capture(bank)
+        for(const upcomingLooks of [['unknown'],'cel']){
+          let rejected=false
+          try{await bank.prepareFrameAsync(frame,panels,{upcomingLooks})}catch{rejected=true}
+          assert(rejected,'Invalid upcoming look accepted')
+        }
+        const signal=AbortSignal.abort()
+        let cancelled=false
+        try{await bank.prepareFrameAsync(frame,panels,{upcomingLooks:['anime'],signal})}
+        catch(e){cancelled=e.name==='AbortError'}
+        assert(cancelled,'Aborted preparation continued')
+        await bank.prepareFrameAsync(frame,panels,{upcomingLooks:['cel','anime','cel','realistic']})
+        assert(JSON.stringify(panels)===input,'Look hints changed the visible panel')
+        await capture(bank)
+      }finally{bank.dispose()}
+      await prepareFrameAsync(view,frame)
+      assert(view.render(frame).draws>0,'No draw on return')
+    }finally{queue.dispose()}
+  }
+  try{
+    session.resize(320,320)
+    const response=await fetch('/celia-leung.crowd.glb')
+    await session.loadGLB('speaker',await response.arrayBuffer())
+    await exercise()
+    const canvas=session.canvas
+    const lost=new Promise(resolve=>canvas.addEventListener('webglcontextlost',resolve,{once:true}))
+    canvas.getContext('webgl2').getExtension('WEBGL_lose_context').loseContext()
+    await lost
+    await session.recover()
+    assert(session.canvas!==canvas,'Stale canvas')
+    await exercise()
+    assert(new Set(hashes).size===1,'Image changed across preparation or recovery')
+    return {captures:hashes.length,hash:hashes[0]}
+  }finally{session.dispose()}
+}

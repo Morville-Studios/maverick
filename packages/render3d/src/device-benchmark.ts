@@ -2,6 +2,7 @@ import {createGraphicsSession3D} from './graphics-session.js'
 import {FrameProfiler3D,type FrameMeasurement3D} from './diagnostics.js'
 import type {Viewport3D} from './index.js'
 import {DeviceWorkload3D} from './device-workload.js'
+import {deviceClock} from './device-timestamps.js'
 import {assessDeviceSample,deviceGrades,deviceMemoryBytes,deviceResources,gradeDevice,
   type DeviceProfile,type DeviceSample,type DeviceScore} from './device-score.js'
 
@@ -49,6 +50,7 @@ export async function measureDevice(view:Viewport3D,profile:DeviceProfile,clock:
         throw error
       }
       const framesMs:number[]=[],cpuMs:number[]=[],draws:Readonly<FrameMeasurement3D>[]=[]
+      const timer=resource==='graphics'&&profile.backend==='webgpu'?deviceClock(view):undefined
       await new Promise<void>((resolve,reject)=>{
         let warm=8,last:number|undefined,handle:number,done=false
         const timeout=setTimeout(()=>finish(Error('Benchmark frame timeout')),15000)
@@ -78,12 +80,14 @@ export async function measureDevice(view:Viewport3D,profile:DeviceProfile,clock:
             const start=performance.now()
             workload.update()
             const cost=performance.now()-start
+            const first=timer?.index()
             const stats=profiler?profiler.measure(++revision,()=>workload.draw()):workload.draw()
             if(stats.status!=='ready'||!stats.draws)throw Error('Benchmark scene unavailable')
             if(warm>0)warm--
             else{
               last=ms
               cpuMs.push(cost)
+              if(first!==undefined)timer?.record(first)
               const draw=profiler?.latest()
               if(draw)draws.push(draw)
             }
@@ -92,9 +96,10 @@ export async function measureDevice(view:Viewport3D,profile:DeviceProfile,clock:
         }
         signal?.addEventListener('abort',abort,{once:true})
         try{handle=clock.request(step)}catch(error){finish(error)}
-      })
+      }).finally(()=>timer?.stop())
       profiler?.latest()
-      const gpuMs=draws.flatMap(d=>d.gpuMs===null?[]:[d.gpuMs])
+      const gpuMs=timer?await timer.resolve():draws.flatMap(d=>d.gpuMs===null?[]:[d.gpuMs])
+      if(view.status==='lost'||view.status==='disposed')throw Error('Benchmark device lost')
       const sample={resource,grade,framesMs,cpuMs,...(gpuMs.length>=30?{gpuMs}:{}),bytes}
       samples.push(sample)
       if(assessDeviceSample(profile,sample)!=='pass')break
@@ -114,7 +119,12 @@ export async function testDevice3D(options:ScreenTestOptions={}):Promise<DeviceS
   const profile:DeviceProfile={mode:'pc',width,height,hz,backend}
   gradeDevice(profile,[])
   if(width*height>4096*2160||width>8192||height>8192)throw RangeError('Benchmark resolution too high')
-  const session=await createGraphicsSession3D(document.createElement('div'),{backend},signal)
+  const host=document.createElement('div')
+  const open=(requiredFeatures:string[])=>createGraphicsSession3D(host,{backend,requiredFeatures},signal)
+  const session=backend==='webgpu'?await open(['timestamp-query']).catch(()=>{
+    signal?.throwIfAborted()
+    return open([])
+  }):await open([])
   try{
     session.resize(width,height)
     if(session.canvas.width!==width||session.canvas.height!==height||session.info.actual!==backend)

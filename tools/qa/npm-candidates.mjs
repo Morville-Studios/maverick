@@ -1,12 +1,14 @@
 import {requiredAPIs} from './check-npm-consumer.mjs'
+import {byteLimits,checkBytes,packageBytes} from './distribution-budgets12.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { build } from 'vite'
-import { createGame, checkHeadlessGame, play } from './npm-game.mjs'
-import { inspectFiles, inspectGraph, inspectGuideLinks } from './npm-boundary.mjs'
+import { createGame, checkHeadlessGame, checkStartupGraph } from './npm-game.mjs'
+import { inspectFiles, inspectGraph } from './npm-boundary.mjs'
+import { installedGuides, publicEntries } from './release-docs.mjs'
 import { candidates, destination, digest, missing, read, verify } from './npm-release.mjs'
 
 const root = process.cwd()
@@ -14,7 +16,7 @@ const npm = (cwd, ...args) => execFileSync(process.execPath, [process.env.npm_ex
   { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'inherit'] }).trim()
 const [base] = candidates
 fs.mkdirSync(destination, {recursive: true})
-const packages = candidates.map(({directory, name, tag}) => {
+function packCandidate({directory, name, tag}) {
   const [preview] = JSON.parse(npm(directory,'pack','--dry-run','--json','--ignore-scripts'))
   const [pack] = JSON.parse(npm(directory, 'pack', '--json', '--ignore-scripts', '--pack-destination', destination))
   const {version, filename, integrity, size, files} = pack
@@ -24,7 +26,7 @@ const packages = candidates.map(({directory, name, tag}) => {
   const paths = files.map(file => file.path)
   inspectFiles(directory,paths)
   const allowed = /^dist\/(?:esm\/TimersAndTweens\.(?:js|d\.ts)|(?:esm|cjs)\/(?:index\.js|package\.json)|index\.d\.ts|physics\/index\.(?:[mc]js|d\.[mc]ts)|render3d\/(?:package\.json|[\w/-]+(?:\.d\.ts|\.js)))$/
-  const required = ['tools/desktop/deliver.mjs','tools/desktop/launcher.go','LICENSE','README.md','package.json','docs/AI-GUIDE.md','docs/DEVICE-SCORE.md','dist/index.d.ts']
+  const required = ['tools/analysis.mjs','tools/desktop/deliver.mjs','tools/desktop/launcher.go','LICENSE','README.md','package.json','docs/AI-GUIDE.md','docs/DEVICE-SCORE.md','dist/index.d.ts']
   for (const file of paths) assert.ok(required.includes(file) || allowed.test(file), file)
   for (const file of required) assert.ok(paths.includes(file), file)
   for(const file of paths.filter(name=>name.endsWith('.js'))){
@@ -38,14 +40,18 @@ const packages = candidates.map(({directory, name, tag}) => {
   checkExports(read('package.json').exports)
   console.log(name, version, size, integrity)
   return {name, version, filename, tag, integrity, size, files: paths}
-})
+}
 const revision = execFileSync('git', ['rev-parse','HEAD'], {encoding:'utf8'}).trim()
-fs.writeFileSync(path.join(destination,'release.json'), JSON.stringify({revision, packages}, null, 2)+'\n')
-verify(revision)
+const reuse=process.argv.includes('--verified')
+if(!reuse){
+  const packages=candidates.map(packCandidate)
+  fs.writeFileSync(path.join(destination,'release.json'), JSON.stringify({revision, packages}, null, 2)+'\n')
+}
+const packages=verify(revision)
 
 // npm checks published versions even during --dry-run. Use the same integrity
 // rules as publication, before running any publish command for this version.
-if (!process.argv.includes('--local-only')) {
+if (!reuse && !process.argv.includes('--local-only')) {
   const pending = await missing(packages)
   for (const {filename, tag} of pending) {
     npm(destination, 'publish', filename, '--dry-run', '--ignore-scripts', '--access=public', '--tag', tag, '--loglevel=error')
@@ -90,15 +96,20 @@ for (const kind of ['sprite','rig']) {
   const installed = read(path.join(dir,'package-lock.json')).packages
   assert.deepEqual(Object.keys(installed).sort(),['', ...packages.map(p=>'node_modules/'+p.name),
     'node_modules/three'].sort())
+  const guideImports=new Set()
   for (const pkg of packages) {
     const key = 'node_modules/'+pkg.name
     assert.equal(installed[key].integrity,pkg.integrity)
     assert.equal(installed[key].version,pkg.version)
     inspectFiles(path.join(dir,key),pkg.files)
-    for (const file of pkg.files.filter(name=>name.endsWith('.md'))) {
-      inspectGuideLinks(file,fs.readFileSync(path.join(dir,key,file),'utf8'),pkg.files)
-    }
+    const sizes=packageBytes(path.join(destination,pkg.filename),path.join(dir,key))
+    for(const [metric,bytes] of Object.entries(sizes))checkBytes(metric,bytes)
+    console.log('Verified package sizes',sizes)
     const config = read(path.join(dir,key,'package.json'))
+    assert.equal(config.version,pkg.version)
+    assert.deepEqual(config.exports,read('package.json').exports)
+    publicEntries(config,pkg.files,requiredAPIs(config.name))
+    for(const statement of installedGuides(path.join(dir,key),pkg))guideImports.add(statement)
     assert.equal(config.name,pkg.name)
     assert.deepEqual(config.dependencies ?? {},{three:'0.180.0'})
     assert.equal(fs.readFileSync(path.join(dir,key,'LICENSE'),'utf8'),fs.readFileSync('LICENSE','utf8'))
@@ -106,6 +117,10 @@ for (const kind of ['sprite','rig']) {
   const run = (...args) => execFileSync(process.execPath,args,{cwd:dir,stdio:'inherit'})
   // Exercise each roadmap runtime family through installed public entries.
   if(kind==='rig'){
+    fs.copyFileSync('tools/qa/npm-analysis12.mjs',path.join(dir,'analysis-test.mjs'))
+    run('analysis-test.mjs')
+    fs.copyFileSync('tools/qa/rigid-sleep12.mjs',path.join(dir,'rigid-sleep.mjs'))
+    run('rigid-sleep.mjs')
     // Run the same route and clearance assertions against the installed public entry.
     const traffic=fs.readFileSync('packages/render3d/test/room-traffic.test.mjs','utf8')
       .replace('@maverick/renderer-internal/production',base.name+'/production')
@@ -245,9 +260,15 @@ for (const kind of ['sprite','rig']) {
     void CrowdDirector3D
     void CastLibrary3D
   `
-  for(const file of ['check.cts','check.mts'])fs.appendFileSync(path.join(dir,file),'\n'+leanTypes)
+  for(const file of ['check.cts','check.mts']){
+    const imports=Object.keys(expected).map((entry,i)=>file.endsWith('.cts')
+      ?`import Entry${i} = require('${entry}')`
+      :`import * as Entry${i} from '${entry}'`)
+    fs.appendFileSync(path.join(dir,file),'\n'+leanTypes+'\n'+imports.join('\n')+'\n')
+  }
+  fs.writeFileSync(path.join(dir,'guides.mts'),[...guideImports].join('\n'))
   const tsc = path.join(root,'node_modules/typescript/bin/tsc')
-  run(tsc,'--noEmit','--strict','--target','es2022','--module','nodenext','check.cts','check.mts')
+  run(tsc,'--noEmit','--strict','--target','es2022','--module','nodenext','check.cts','check.mts','guides.mts')
   if (kind==='sprite') {
     // Compile and run the CLI's two physics starters against the installed archive.
     for (const template of ['platformer','top-down']) {
@@ -285,6 +306,9 @@ for (const kind of ['sprite','rig']) {
   inspectGraph(await build({root:dir,configFile:false,logLevel:'error'}))
   if (kind==='rig') {
     await render(dir)
+    const blank=createGame('blank',dir)
+    const basic=await checkStartupGraph(blank,'blank',await build({root:blank,logLevel:'error'}),byteLimits.blank)
+    console.log('Blank startup modules',basic.loaded.flatMap(file=>basic.modules[file]))
     // The starter's Vite plugin selects the room entry when a room is present.
     run('--input-type=module','-e',`
       import fs from 'node:fs'
@@ -293,9 +317,8 @@ for (const kind of ['sprite','rig']) {
       fs.writeFileSync('public/room.json', JSON.stringify(starterRoom()))
     `)
     const room=await build({root:dir,logLevel:'error'})
-    inspectGraph(room)
-    const requests=await play(dir)
-    assert.ok(requests.includes('room.json'),'Room data was not loaded')
+    const mixed=await checkStartupGraph(dir,'room',room,byteLimits.room)
+    console.log('Room startup modules',mixed.loaded.flatMap(file=>mixed.modules[file]))
     const output=[room].flat().flatMap(result=>result.output)
     assert.ok(output.some(chunk=>chunk.type==='chunk'&&
       Object.keys(chunk.modules).some(id=>id.endsWith('/tools/room-entry.js'))),'Missing room entry')

@@ -57,7 +57,14 @@ export interface AnimatedBounds3D {
   radius: number
   revision: number
 }
+export type {MorphBinding3D,MorphGain3D,MeshMorph3D,MorphWriter3D,MorphReport3D} from './morph-types.js'
 export interface Actor3D {
+  /** Per-mesh replacements then deltas after the sampled GLB pose. */
+  meshMorphs?:readonly import('./morph-types.js').MeshMorph3D[]
+  /** Authored targets reserved for the GLB mixer. Reject live writers. */
+  bakedMorphs?:readonly import('./morph-types.js').MorphBinding3D[]
+  /** Capture a diagnostic snapshot for view.readMorphs(id). */
+  inspectMorphs?:boolean
   portrait?:import('./portrait.js').Portrait3D
   shader?:import('./shader-graph.js').ShaderGraph3D
   /** Opt in to per-camera skinned mesh rejection for the matching frame revision. */
@@ -234,6 +241,8 @@ export interface ReflectionProbe3D {
   }
 }
 export interface Frame3D {
+  /** Reuse eligible static WebGL2 shadow and reflection maps until world inputs change. */
+  cacheLighting?:boolean
   reflectionProbe?: ReflectionProbe3D
   reflectionProbes?:readonly ReflectionProbe3D[]
   /** Nonnegative safe integer. Change for each new pose/transform sample.

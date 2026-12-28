@@ -1,0 +1,175 @@
+{
+  "version": "1.1.0",
+  "revision": "46ba55dd362c196809798fd1ebad3d955c17c808",
+  "qualification": "unpaired baseline only",
+  "control": ".artifacts/v120/control-20261228-003703/",
+  "steady": ".artifacts/v120/steady-20261228-004114/",
+  "sha256": {
+    "packages/render3d/test/render-steady12.mjs": "52b096f310a9ce12d0769978819fb0d1bee04fdf230620237f36d5e3c3684a49",
+    "packages/render3d/test/render-table-bounce.mjs": "f4232a51d42b2f96a8462489b548955c173a95783f7b90d843edc0a88a6f4dbd",
+    "packages/render3d/test/render-transition19.mjs": "987493328f683c68d2e59190fdbaa8e033b653005f66422020be9b8343f3a273",
+    "docs/tutorial/town/tiers/celia-leung.crowd.glb": "21a5041209b316f118941a4f53059e74d92971eebb27ad1a54337b9088a70162",
+    ".artifacts/v120/original/package-lock.json": "aec56286ea34a3dd08ac42ac915a1bf224ec165de509312b9c37ccbe9034f962",
+    ".artifacts/v120/original/morvillestudios-maverick-1.1.0.tgz": "245bedfcfc481a7f13d4dd9f6834bb4794ab766df82818958526934d5f579e3c",
+    ".artifacts/v120/control-20261228-003703/celia-warm11-reverse.json": "ce550d258cb58d3200e84a04caeef3cd7c93b2f66b3d71937ae5051150b80b4c",
+    ".artifacts/v120/control-20261228-003703/celia-warm11.json": "84144ed14a744ee7d5dbead40d7126591934710eaa8104f8e6e02884de1c798f",
+    ".artifacts/v120/control-20261228-003703/celia11.json": "3a1d569aa53de2a2551c7333f7d528eda2c47662dbf95bc8eb9b8fba63a1c607",
+    ".artifacts/v120/control-20261228-003703/iris11.json": "bd725f5ce352d713d5dba24e42091316f0d8314d32dd55c6c3b0c81f167c6fc1",
+    ".artifacts/v120/control-20261228-003703/parity19.json": "0a1cb1f36b871aeb64800fc8a9ccf4c0d4fa7339ddb8a8bf70af0cbb2be26e26",
+    ".artifacts/v120/control-20261228-003703/pose11.json": "65e193b6809044c3ffcb55cf3d9b078da0eac8cdb467b6740410b8fc4dd5b15d",
+    ".artifacts/v120/control-20261228-003703/table-bounce.json": "63acb0084c75f7d629e41ccdea4be4df2773c9aa1ff8b4c54b7c215bfa2d2f2c",
+    ".artifacts/v120/control-20261228-003703/transition19.json": "d2d5457926801b83cfe4053ad44c6c36e7bb602ec33859557b0c62e94f056028"
+  },
+  "table": {
+    "intervals": {
+      "n": 120,
+      "p95": 35.09999996423721,
+      "p99": 47.89999997615814
+    },
+    "submit": {
+      "n": 120,
+      "p95": 2.300000011920929,
+      "p99": 2.699999988079071
+    },
+    "gpu": {
+      "n": 120,
+      "p95": 12.33744,
+      "p99": 23.14626
+    },
+    "passed": false
+  },
+  "reflectionHashes": [
+    "60235ecd68286bad8c73bcea96341f81e47fb2e59782102ae1f4b50f44b6230c",
+    "87d1f31d8a471893f77bfee36fa40c9a19d673c4f81dfd9568515bdba5ad2f8b",
+    "40cd0e8817daf6672e482c34504c3e14e22e94798c61e0ac20ef366ea7c11a1d",
+    "5c60a948ed5dc23fc4fdb5ad105199055379a903d2f28174b5ef6e5ff0b6247c",
+    "5bb9c8bf9d8f6a4e785acbf75f9f7b01d687fa47209ae94127f881f641ec5805",
+    "60235ecd68286bad8c73bcea96341f81e47fb2e59782102ae1f4b50f44b6230c"
+  ],
+  "fixedMisses": [],
+  "parity": {
+    "gpuTime": {
+      "submitP95": 9.399999976158142,
+      "submitP99": 14.199999988079071,
+      "samples": 120
+    },
+    "glTime": {
+      "submitP95": 4.399999976158142,
+      "submitP99": 6,
+      "samples": 120
+    },
+    "mean": 0.04969360853909465,
+    "fraction": 0.000008680555555555556,
+    "peak": 38,
+    "gpu": {
+      "status": "ready",
+      "draws": 56,
+      "triangles": 106557,
+      "textures": 31,
+      "geometries": 27
+    },
+    "gl": {
+      "status": "ready",
+      "draws": 55,
+      "triangles": 106556,
+      "textures": 18,
+      "geometries": 26
+    },
+    "bytes": 18621812
+  },
+  "runs": [
+    {
+      "smoke": false,
+      "case": "starter",
+      "backend": "webgl2",
+      "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+      "width": 640,
+      "height": 360,
+      "warmTicks": 600,
+      "firstSubmitMs": 2045.699999988079,
+      "firstCallbackMs": 2046.1000000238419,
+      "durationMs": 60009.69999998808,
+      "heapBefore": 6396556,
+      "heapAfter": 8729264,
+      "metrics": {
+        "frameMs": {
+          "count": 3473,
+          "p50": 16.69999998807907,
+          "p95": 18.200000047683716,
+          "p99": 33.89999997615814
+        },
+        "workMs": {
+          "count": 3473,
+          "p50": 0.699999988079071,
+          "p95": 1.300000011920929,
+          "p99": 2.200000047683716
+        },
+        "updateMs": {
+          "count": 3473,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0.09999996423721313
+        },
+        "gpuMs": null,
+        "draws": null,
+        "triangles": null
+      },
+      "rawSha256": "198545ba54d0a7c30a8b8b3582829eb55cd6ed60edf68e5f24f4e8fead36ff2a"
+    },
+    {
+      "smoke": false,
+      "case": "six-walkers",
+      "backend": "webgl2",
+      "renderer": "ANGLE (AMD, AMD Radeon(TM) Graphics (0x00001638) Direct3D11 vs_5_0 ps_5_0, D3D11)",
+      "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+      "width": 1920,
+      "height": 1080,
+      "warmTicks": 600,
+      "firstSubmitMs": 6315.800000011921,
+      "firstCallbackMs": 6316.100000023842,
+      "durationMs": 60122.09999996424,
+      "heapBefore": 28913351,
+      "heapAfter": 32130571,
+      "metrics": {
+        "frameMs": {
+          "count": 2708,
+          "p50": 19.80000001192093,
+          "p95": 35.700000047683716,
+          "p99": 54.5
+        },
+        "workMs": {
+          "count": 2708,
+          "p50": 18.69999998807907,
+          "p95": 28.30000001192093,
+          "p99": 45.10000002384186
+        },
+        "updateMs": {
+          "count": 2708,
+          "p50": 0,
+          "p95": 0,
+          "p99": 0.10000002384185791
+        },
+        "gpuMs": {
+          "count": 2708,
+          "p50": 9.84348,
+          "p95": 18.50755,
+          "p99": 30.10075
+        },
+        "draws": {
+          "count": 2708,
+          "p50": 390,
+          "p95": 390,
+          "p99": 390
+        },
+        "triangles": {
+          "count": 2708,
+          "p50": 749676,
+          "p95": 749676,
+          "p99": 749676
+        }
+      },
+      "rawSha256": "98ab11e9adbea081fe6362f25e51ba376c0e4f672b7c0d7915631f4850b5221b"
+    }
+  ]
+}

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Signal Run — Maverick</title>
+<style>body{background:#070b12;place-items:center;min-height:100vh;margin:0;display:grid}#game-root{width:min(100vw,1280px);height:min(100dvh,56.25vw + 44px,764px);position:relative}canvas{border:1px solid #1e293b}
+body{--play-height:min(100dvh,100vw + 44px);display:flex;flex-direction:column;color:#dce9fa;font:16px/1.55 system-ui}
+#game-root{flex:none;max-width:100%;max-height:var(--play-height)}
+#signal-run{position:absolute!important;top:calc(var(--play-height) - 5rem);bottom:auto!important;box-sizing:border-box}
+main{width:min(90%,760px);padding:1.5rem 0 7rem}
+a,summary{color:#67e8f9}summary{font-weight:700;cursor:pointer}
+details{background:#12202f;padding:1rem;border-radius:.6rem}
+li{margin:.6rem 0}
+@media(max-width:760px){#room-vr{bottom:5.5rem!important}#signal-run{width:max-content;max-width:90vw;font-size:12px!important}}
+</style>  <script type="module" crossorigin src="./assets/index-BjTT6IGY.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/three-shaders-BiQz2FE9.js">
+  <link rel="modulepreload" crossorigin href="./assets/three-core-Cx81agIi.js">
+  <link rel="modulepreload" crossorigin href="./assets/three-webgl-OpwhBWIG.js">
+  <link rel="modulepreload" crossorigin href="./assets/area-lights-XdVWgLxZ.js">
+  <link rel="modulepreload" crossorigin href="./assets/maverick-render-958jdNuK.js">
+  <link rel="modulepreload" crossorigin href="./assets/maverick-game-CFVUqnFn.js">
+</head>
+<body><div id="game-root"><div data-maverick-loading role="status" style="position:fixed;inset:0;z-index:10000;display:grid;place-content:center;justify-items:center;background:radial-gradient(ellipse,#152739,#050811 65%);color:#effaff;font:700 14px monospace;letter-spacing:.35em;gap:18px">
+  <img src="./assets/maverick-logo-BLVvE19z.png" alt="Maverick" style="width:min(70vw,410px);max-height:40vh;object-fit:contain">
+  Loading
+</div>
+<script>
+  // Keep jumps from scrolling the guide into view. Preserve native control activation.
+  window.addEventListener('keydown', event => {
+    if (event.code === 'Space' && (event.target === document.body || event.target instanceof HTMLCanvasElement)) {
+      event.preventDefault()
+    }
+  })
+  requestAnimationFrame(function(){
+    const shell = document.querySelector('[data-maverick-loading]')
+    if (shell && !document.hidden && !shell.dataset.started) shell.dataset.started = String(performance.now())
+  })
+</script></div><div id="maverick-accessibility" aria-label="Game controls"></div>
+<main>
+  <a href="../examples.html#signal-run">← All demos</a>
+  <h1>Signal Run</h1>
+  <p>Follow six movement cues. Reach the third to save a checkpoint. Jump after finishing to retry.</p>
+  <p><strong>VR controllers</strong> · Choose <strong>Enter VR</strong> in a supported headset browser over HTTPS. Push either thumbstick in the indicated direction, then let it return to center. Pull and release either trigger to jump.</p>
+  <p><strong>Keyboard</strong> · W moves forward, S moves back, A moves left and D moves right. Space jumps. Release each key between cues.</p>
+  <details id="engine-guide" open>
+    <summary>How Maverick powers this game</summary>
+    <ul>
+      <li class="feature"><a href="https://maverick.morvillestudios.com/08-input-controls.html" target="_blank" rel="noopener">Movement cues</a> · Read one direction or jump each tick and show the next cue. <a href="https://github.com/Morville-Studios/maverick/blob/master/examples/spatial/signal-run/RoomBehavior.ts" target="_blank" rel="noopener">View code</a></li>
+      <li class="feature"><a href="https://maverick.morvillestudios.com/08-input-controls.html" target="_blank" rel="noopener">Checkpoint</a> · Release between cues. A mistake or timeout returns you to the last checkpoint. <a href="https://github.com/Morville-Studios/maverick/blob/master/examples/spatial/signal-run/relay.mjs" target="_blank" rel="noopener">View code</a></li>
+      <li class="feature"><a href="https://maverick.morvillestudios.com/08-input-controls.html" target="_blank" rel="noopener">Headset input</a> · Switch the same game to tracked stereo views and translate the prompts for controllers. <a href="https://github.com/Morville-Studios/maverick/blob/master/examples/spatial/signal-run/room-vr.js" target="_blank" rel="noopener">View code</a></li>
+    </ul>
+    Maverick IDE export · Maverick 1.1.0 · <a href="./LICENSE.txt">Credits and licenses</a>
+  </details>
+</main>
+</body></html>

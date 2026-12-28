@@ -31,6 +31,9 @@ jobs:
       - run: npm run build
       - run: node --test examples/spatial/audit.test.mjs
       - run: npm run check:circus-bundle
+      - name: Reject incomplete staged releases
+        if: matrix.node-version == '22.12.0'
+        run: node --test tools/qa/commit-preflight.test.mjs
       - name: Packed consumer check
         run: |
           TARBALL=$(npm pack --pack-destination /tmp --silent | tail -n 1)
@@ -44,7 +47,7 @@ jobs:
           npx --yes http-server docs/tutorial -p 4173 -a 127.0.0.1 -c-1 --silent &
           SERVER_PID=$!
           trap "kill $SERVER_PID || true" EXIT
-          npm install --no-save --prefix /tmp/pw playwright
+          npm install --no-save --prefix /tmp/pw playwright@1.66.1
           /tmp/pw/node_modules/.bin/playwright install chromium
           NODE_PATH=/tmp/pw/node_modules node -e "
             const { chromium } = require('playwright');
@@ -61,6 +64,11 @@ jobs:
               if (errors.length) { console.error(errors); process.exit(1); }
             })();
           "
+      - name: Check browser runtime, delivery and gameplay
+        if: matrix.node-version == '22.12.0'
+        run: |
+          /tmp/pw/node_modules/.bin/playwright install --with-deps chromium firefox webkit
+          NODE_PATH=/tmp/pw/node_modules node tools/qa/browser-matrix12.mjs
   render3d:
     runs-on: ubuntu-latest
     strategy:
@@ -77,8 +85,6 @@ jobs:
       - run: npm ci --prefix packages/render3d --ignore-scripts
       - run: npm run typecheck --prefix packages/render3d
       - run: npm test --prefix packages/render3d
-      - name: Document actor fixture coverage
-        run: echo 'Actor and Office browser checks use the included models and run separately from this job.'
       # PRs can change package contents before a release version is assigned.
       - run: npm run verify:npm -- --local-only
       - run: npm ci --prefix examples/spatial --ignore-scripts
@@ -96,7 +102,7 @@ jobs:
       - name: Compile guides and run examples with the installed candidate
         run: node tools/qa/integrations018.mjs "$GITHUB_WORKSPACE/examples/spatial/node_modules/@morvillestudios/maverick" --019
       - name: Check example and guide versions before release stamping
-        run: node --test tools/qa/release-baseline.test.mjs tools/qa/demo-guides.test.mjs
+        run: node --test tools/qa/release-baseline.test.mjs tools/qa/demo-guides.test.mjs tools/qa/matched12.test.mjs tools/qa/startup12.test.mjs
       - run: node --test tools/qa/crowd-series018.test.mjs tools/qa/ledger019.test.mjs
       - run: npm --prefix examples/spatial run test:town:unit
   dependency-review:

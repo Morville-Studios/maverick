@@ -1,6 +1,44 @@
 # Maverick product roadmap
 
-**1.0.0 performance review deferred by owner** · Recheck quality and performance on a quiet machine. The 1080p moving tabletop exceeded the frame budget. Keep the original 16.67/25 ms limits. [SDLC-018 evidence and next test](benchmarks/evidence-019.md#stable-release-candidate).
+**1.2.0 release review** · 70 of the original 79 checks verified. Track the [nine external checks](EXTERNAL-120.md) separately from package readiness and the supplemental character review below.
+
+## 1.2.0 · Character fidelity
+
+[MAV-161](engineering/tasks/MAV-161.md) adds eight open acceptance checks to the original 79. Start with brief speech contacts and hair repeatability, then isolate skin and lighting, skeletal and garment deformation, temporal consistency and cost. Require Celia Leung, LuNYX, Berry and independent rigs. Only change shared behavior after reproducing a deviation from authored output.
+
+## Cinemo hair coverage investigation
+
+See also the [skin response comparison](#cinemo-skin-response).
+
+Open report against published @morvillestudios/maverick 1.1.0. CF12-02 covers reproduction and regression testing. Root cause remains open.
+
+Cinemo used resolvePortrait3D with a quality hair portrait, linear UV0 coverage and flow maps and tapered closed locks. With partial coverage at the tips, returning from 7.4 s to 1.3 s changed 141 color channel values in a 480 × 576 crop at 1920 × 1080. Solid opacity with the same depth, root gradient, strand IDs and flow passed six repeat comparisons. The released Studio profile uses the solid fallback. A partial coverage variant is required to test the observation.
+
+Use a minimal authorized fixture. The consumer reference is Cinemo_samples/studies/renderTour/hairSeek.mjs with the Studio groom. On WebGL2 sample 0, 1/24, 1.3, 7.4, 1.3, 7.4, 1.3, 1.3, 0 and 1/24 seconds. Fix lighting, camera, exposure, pose and reset history on discontinuities. Compare both variants separately. Record the asset and package versions, GPU, driver, effective settings, history state and crop diffs. Check existing sampling and reset controls before assigning a renderer fault.
+
+Acceptance requires six matching repeated crops per variant while preserving the partial tip silhouette. Document the supported reset and sampling behavior or capture a minimal failing case for further investigation. Retain the consumer fallback until matched verification. Avatarium owns the fringe geometry. Cinemo owns speech intensity and timing. This observation makes no claim about facial playback.
+
+## Cinemo skin response
+
+**Celia fitted asset playback check remains open.** The Drape GLB (SHA-256 prefix 3563c12929ce) still shows a pinched inner elbow and round outer bend in the clasp. The skirt has an external fit correction. No playback fault has been isolated. Avatarium owns the authored shape, weights and cloth. Check the current and replacement exports separately against their own validated source frames.
+
+On published 1.1.0 WebGL2 use the same GLB, clip, camera, lights and 1920 × 1080 output at 19.625 s and 24 s in the tour. Record clip-local times and blends. Compare continuous playback, direct seek and reverse seek. Use evaluatePose3D to check channel writers. Compare wrist and elbow transforms, exported corrective weights where present, the shaded bend and skirt silhouette with the reference. Check baked channels have one writer. If the discrepancy follows lighting alone, isolate the skin profile separately.
+
+Pass when the validated export reproduces its pose, folds and surface shading consistently within the recorded comparison tolerance. If playback diverges, retain a minimal authorized fixture, expected and actual frames, asset hash, package version, camera and device details. If the same defect is present in the source, return it to Avatarium. Keep the current public package and previous project available for rollback.
+
+Cinemo selected the exported skin maps at roughness 0.62 with Studio lighting for the Drape cut. The comparison at 1.3 s shows the earlier lighter complexion. Both the light override and skin profile changed. Isolate those settings in the renderer fixture before drawing conclusions about either contribution.
+
+CF12-03 extends V11-07 coverage. No renderer defect established. In Cinemo's Maverick 1.1.0 WebGL2 tour, enabling quality skin on bodySkin with scattering 0.46, thickness 0.38 and default gloss produced a darker face and brighter shoulder highlights than the same fitted GLB with only hair profiled. Skin had existing albedo, tangent normal and metallic-roughness maps with roughness factor 0.62. The reference geometry 353f31d150c7, UVs, camera, motion and hair profile were fixed. See the external renderTour/armReview.mjs comparison at 1.3 and 17.71 s, 1920 × 1080. Recreate the initial skin values explicitly when using the finished project.
+
+Please document and test how the source roughness texture, skin gloss, layer roughness and scattering combine when switching between source PBR and quality portraits. Compare skin off, skin on at default gloss, then gloss alone and the roughness layer separately at fixed exposure, camera and light. Capture highlight and midtone crops through a turn and reverse seek. Check unchanged hair and a second scene using the same model. Require repeatable frames, independent actor settings and a documented material response. Geometry and elbow corrective authoring stay with Avatarium.
+
+The earlier Arms cut uses gloss 0.018, scattering 0.64, thickness 0.44 and a roughness 0.76 layer at strength 0.72. Cinemo also adjusted fill and key light for the final shot. That final comparison cannot isolate a shader change. Keep the original PBR and hair-only project for rollback. No engine change or dependency update requested for this cut.
+
+## Release evidence
+
+**Character preparation** · [FIX12-02 passed both loading orders](benchmarks/runtime-options12.md#packed-character-preparation) with 756 matching image comparisons. See [when to enable it](HANDOFF-120.md#preparing-character-scenes) and the temporary shader memory cost.
+
+**Moving tabletop** · The [1.0.0 measurements](benchmarks/evidence-019.md#stable-release-candidate) exceeded the original frame budget. The [1.2.0 candidate](benchmarks/table12.json) passed all five 1080p runs at the unchanged 16.67/25 ms limits and matched six reflection frames. Other device and scene qualifications remain separate.
 
 [1.0.0 package verification](benchmarks/evidence-019.md#stable-release-candidate) · SPEC-019 and all requirement IDs remain unchanged.
 
@@ -16,9 +54,42 @@ This is the current cross-product delivery plan for Maverick. It replaces the ol
 
 ## Current priorities
 
-### 1.2.0 · Planned facial animation playback
+### 1.2.0 · Runtime efficiency, game compatibility and facial playback
 
-**Planning only.** 1.1.0 remains the active release. Implementation awaits a separate owner signal. These five milestones add no release conditions to 1.1.0.
+**The original 79 checks and [eight character checks](engineering/tasks/MAV-161.md) require evidence.** Preserve the 76 existing checks and three automated playtest checks. Capture the untouched baseline first. Commit, push and release remain with the owner. Preserve the published 1.1.0 release and its outstanding qualifications.
+
+**Record the current TypeScript game before changing it.** Repeat the identical workload after each optimization. Keep optimized TypeScript as the comparison for Rust or WebAssembly so a better algorithm or extra workers cannot be mistaken for a language gain. [Permanent rules and evidence template](adr/0069-runtime-efficiency.md)
+
+| Order | Milestones | Outcome |
+| --- | --- | --- |
+| 1 | PERF-01, PERF-14 | Establish repeatable CPU, GPU, memory, startup and frame baselines and regression gates. |
+| 2 | DS12-01–DS12-03 | Report device capabilities, benchmark a game's demanding scenarios and generate calibrated minimum and recommended requirements. |
+| 3 | PERF-02–PERF-04 | Combine object APIs with efficient storage, evaluate parallel jobs and compare selected WASM kernels against TypeScript. |
+| 4 | PERF-05–PERF-08, PERF-10–PERF-12 | Evaluate GPU work, compression, streaming, VR, shader reuse, browser services and reconstruction individually. |
+| 5 | PERF-09, DS12-04–DS12-06 | Compare scores before download, suggest settings, support optional report reuse and verify recommendations against actual games. |
+| 6 | PERF-13, PERF-14 | Verify optional delivery, installed consumers, matched results, decisions and rollback. |
+
+[Detailed checks](SPEC-1.2.0.md#runtime-efficiency) · [Developer benchmark and automatic compatibility](SPEC-1.2.0.md#game-benchmark-and-device-compatibility) · [MAV-159 work order](engineering/tasks/MAV-159.md)
+
+**Additional milestones** · [Combined execution order](engineering/tasks/MAV-159.md#work-order-after-authorization). The specification owns each criterion once. Shared scenarios supply evidence to multiple checks.
+
+| Additional checks | Count | Outcome |
+| --- | ---: | --- |
+| [FIX12-01–FIX12-08](SPEC-1.2.0.md#historical-fixes-and-acceptance) | 8 | Reproduce prior misses and preserve external qualification gates. |
+| [RT12-01–RT12-05](SPEC-1.2.0.md#runtime-scheduling) | 5 | Allocate frame time, prioritize work and diagnose slowdowns. |
+| [DS12-07–DS12-11](SPEC-1.2.0.md#device-scoring-extensions) | 5 | Validate timing, memory, confidence, sustained play and grade changes. |
+| [WORLD12-01–WORLD12-05](SPEC-1.2.0.md#large-worlds-and-simulation) | 5 | Verify relevance, streaming, incremental navigation, sleeping and precision. |
+| [RENDER12-01–RENDER12-06](SPEC-1.2.0.md#rendering-scalability) | 6 | Control shader variants, sharing, residency, lighting, overdraw and upgrades. |
+| [LIFE12-01–LIFE12-06](SPEC-1.2.0.md#browser-lifecycle-and-reliability) | 6 | Protect sessions, downloads, updates and saves through interruptions. |
+| [DEV12-01–DEV12-05](SPEC-1.2.0.md#developer-diagnostics) | 5 | Expose reusable audits, reports, budgets and version comparisons. |
+| [REL12-01–REL12-05](SPEC-1.2.0.md#release-engineering) | 5 | Check documentation, commit contents, archives, size and browsers. |
+| [INTEGRATION12-01–INTEGRATION12-03](SPEC-1.2.0.md#consumer-integration) | 3 | Configure initial graphics preferences, restore Room simulation state and bind character looks and tiers through Room data. |
+| [INTEGRATION12-04–INTEGRATION12-06](SPEC-1.2.0.md#consumer-integration) | 3 | Verify moving close-up shadows, conservative motion bounds and interrupted camera capture. |
+| [QA12-01–QA12-03](SPEC-1.2.0.md#scenario-debugging-and-automated-playtests) | 3 | Replay recorded controls through the running game, confirm each attempted step and report precisely which ticks were checked. |
+
+[Consumer feedback and ownership](engineering/tasks/MAV-159.md#feedback-intake) maps the remaining requests into existing checks. Retain a single benchmark contract for the CLI and IDE.
+
+The five facial playback checks can proceed independently after authorization. Freeze their fixture before changing playback. Keep any functional changes identical on both sides of a performance comparison.
 
 | ID | Outcome |
 | --- | --- |

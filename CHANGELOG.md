@@ -1,6 +1,13 @@
 # Changelog
 
-## 1.1.0 (candidate)
+## 1.2.0 (in development)
+
+- [Optional WebGL2 character preparation](docs/HANDOFF-120.md#preparing-character-scenes) with separate transmission material state and upcoming camera look hints.
+
+- [Developer handoff](docs/HANDOFF-120.md) for fixed replay, Room checkpoints, independent facial channels, upfront graphics preferences and game analysis.
+- Add opt-in concurrent save sessions and recoverable startup file revisions. Existing synchronous saves remain available.
+
+## 1.1.0
 
 - Add optional [character materials](docs/CHARACTER-RENDERING.md), skin and hair lighting, eye refraction, expression and cosmetic layers, character scheduling and first-frame shader preparation.
 

@@ -2,6 +2,15 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {actor,createTown,select,setWalkers,advance,release,timing,home,basketPost,cratePosition,crateSize,walkRadius,walkerRadius} from './model.js'
 import {townSession} from './report.js'
+test('hand requests distinguish unavailable evidence from denial and controller fallback',()=>{
+  const session=townSession('auto')
+  assert.deepEqual(session.report().features,{requested:['hand-tracking'],granted:null})
+  session.features.granted=['local-floor']
+  for(let i=0;i<10;i++)session.event({handedness:'left'},'select')
+  const report=session.report()
+  assert.equal(report.features.granted.includes('hand-tracking'),false)
+  assert.deepEqual(report.interactions,{'left controller select':10})
+})
 test('session reports separate presets and exclude intervals crossing a switch',()=>{
   const session=townSession('1.25')
   session.change('1.25',{scale:1.25,antialias:'fxaa'})
@@ -210,7 +219,53 @@ test('session retains delayed GPU samples and distinguishes absent refresh and t
   assert.equal(eyes[0].width,1920)
 })
 
-import {nativeTimingIssues,reviewTown} from './acceptance.js'
+import {nativeTimingIssues,reviewTown,reviewInput} from './acceptance.js'
+
+test('FIX12-05 verifies both sides and separates unknown, denied and granted hands',()=>{
+  function entry(hand){
+    const s=townSession('auto')
+    s.change('auto',{scale:1,direct:true})
+    s.sample('head',0,72,{stereoDrawn:true,settings:{comparison:null}})
+    s.features.granted=hand?['hand-tracking']:[]
+    for(const handedness of ['left','right']){
+      const source={handedness,hand},pointer={visible:true}
+      s.track(pointer,source,true)
+      if(hand){
+        s.cancel(pointer,source)
+        s.track(pointer,source,true)
+      }else{
+        s.event(source,'squeeze',pointer);s.event(source,'release',pointer)
+        for(const action of ['turn','teleport','pickup','release'])s.action(action)
+      }
+      for(let i=0;i<10;i++){
+        s.event(source,hand?'pinch':'select',pointer)
+        s.event(source,'up',pointer)
+      }
+    }
+    s.completed=true
+    return s.report()
+  }
+  const hands=entry(true),controllers=entry(false)
+  const pass=(run,mode)=>reviewInput([run],mode).inputEvidence
+  assert(pass(hands,'hands'))
+  assert(pass(controllers,'controllers'))
+  assert(pass(controllers,'fallback'))
+  assert(!pass(controllers,'hands'))
+  controllers.features.granted=null
+  assert(!pass(controllers,'fallback'))
+  assert(pass(controllers,'controllers'))
+  controllers.actions=[]
+  assert(!pass(controllers,'controllers'))
+  for(const bad of [{cycles:9},{cycles:'10'},{visibleFrames:0},{targetFrames:0},{duplicates:1},
+    {held:true},{gripping:true},{unmatched:1},{reacquired:0},{trackingLosses:0}]){
+    const runs=[0,1].map(side=>{
+      const run=entry(true)
+      Object.assign(run.devices[side],bad)
+      return run
+    })
+    assert(!reviewInput(runs,'hands').inputEvidence)
+  }
+})
 import {headsetQuality3D} from '@morvillestudios/maverick/production'
 
 test('native headset Auto recovers at display cadence and retains its native floor',()=>{
@@ -234,12 +289,16 @@ test('native headset Auto recovers at display cadence and retains its native flo
   assert.equal(fixed.settings.scale,1)
 })
 
+function nativeFrame(){
+  const settings={comparison:null,initialActors:3,capabilities:{backend:'webgl2'},
+    eyes:['left','right'].map(eye=>({eye,width:1024,height:1024,renderWidth:1024,renderHeight:1024}))}
+  return {settings,stereoDrawn:true,updates:2,reused:1,cpuMs:4,profile:{draws:10,triangles:20}}
+}
+
 test('synthetic five-minute receipt includes Auto switches and rejects incomplete evidence',()=>{
   const session=townSession('auto')
   const segment=()=>session.change('auto',{scale:1,direct:true})
-  const settings={comparison:null,initialActors:3,capabilities:{backend:'webgl2'},
-    eyes:['left','right'].map(eye=>({eye,width:1024,height:1024,renderWidth:1024,renderHeight:1024}))}
-  const frame={settings,updates:2,reused:1,cpuMs:4,profile:{draws:10,triangles:20}}
+  const frame=nativeFrame()
   segment()
   session.sample('walk',0,72,frame)
   for(let i=1;i<=21600;i++){
@@ -256,12 +315,19 @@ test('synthetic five-minute receipt includes Auto switches and rejects incomplet
   for(const override of [{estimatedMissed:220},{elapsedMs:299999},{ratesHz:[90]},{unknownRate:1},{dropped:1}])
     assert.ok(nativeTimingIssues({...result,aggregate:{...result.aggregate,...override}}).length)
   assert.ok(nativeTimingIssues({...result,interrupted:true}).length)
+  for(const override of [{completed:'false'},{interrupted:undefined}])
+    assert.ok(nativeTimingIssues({...result,...override}).length)
+  for(const override of [{direct:'false'},{stereoFrames:undefined},{firstStereoMs:-1}]){
+    const changes=[{...result.changes[0],...override},result.changes[1]]
+    assert.ok(nativeTimingIssues({...result,changes}).length)
+  }
   const input={...result,actions:['head','turn','teleport','pickup','release','npc']}
   const synthetic={agent:'synthetic',headsetAndFirmware:'Synthetic test fixture',
     assetSHA256:Object.fromEntries(['celia','amara','rowan'].map(id=>[id+'.glb','a'.repeat(64)])),
     sessions:[input,result,result]}
   const review=reviewTown(synthetic)
   assert.deepEqual(review.issues,[])
+  assert.ok(reviewTown({...synthetic,sessions:[input,result,{...result,interrupted:true}]}).issues.length)
   assert.ok(reviewTown({...synthetic,modelSet:'adaptive'}).issues.length)
   assert.ok(reviewTown(synthetic,'adaptive').issues.length)
   assert.match(review.physicalReview,/Required/)
@@ -271,4 +337,83 @@ test('synthetic five-minute receipt includes Auto switches and rejects incomplet
   result.changes[0].eyes[1].renderWidth=768
   assert.ok(nativeTimingIssues(result).length)
   assert.ok(reviewTown({sessions:[result]}).issues.length)
+})
+
+test('FIX12-03 rejects a 90 Hz draw stream labeled as 72 Hz',()=>{
+  const session=townSession('auto')
+  session.change('auto',{scale:1,direct:true})
+  const frame=nativeFrame()
+  session.sample('walk',0,72,frame)
+  for(let i=0;i<27001;i++)session.sample('walk',1000/90,72,frame)
+  session.completed=true
+  const result=session.report()
+  assert.ok(result.aggregate.elapsedMs>=300000)
+  assert.equal(result.aggregate.estimatedMissed,0)
+  assert.match(nativeTimingIssues(result).join(),/cadence/)
+})
+
+test('FIX12-04 checks individual Full and Sharp entries and all stereo draws separately',()=>{
+  function entry(preset){
+    const session=townSession(preset),scale=Number(preset)
+    session.change(preset,{direct:false,scale,samples:0,antialias:'fxaa'})
+    const eyes=['right','left'].map(eye=>({eye,width:1024,height:800,renderWidth:1024*scale,renderHeight:800*scale}))
+    session.sample('head',0,72,{stereoDrawn:true,settings:{eyes}})
+    session.sample('head',14,72,{stereoDrawn:true})
+    session.completed=true
+    return session
+  }
+  const sessions=['1','1','1','1.25','1.25','1.25'].map(id=>entry(id).report())
+  const check=()=>reviewTown({sessions}).presets
+  assert.equal(check().full.drawEvidence,true)
+  assert.equal(check().sharp.drawEvidence,true)
+  for(const bad of [{completed:'false'},{interrupted:undefined},
+    {changes:[{...sessions[0].changes[0],firstStereoMs:-1}]}]){
+    const runs=[{...sessions[0],...bad},...sessions.slice(1)]
+    assert.equal(reviewTown({sessions:runs}).presets.full.drawEvidence,false)
+  }
+  sessions[0].changes[0].eyes[1].renderWidth--
+  sessions[1].changes[0].samples=4
+  sessions[2].completed=false
+  assert.deepEqual(check().full.failures,[1,2,3])
+  assert.equal(check().sharp.drawEvidence,true)
+  const failed=entry('1.25')
+  failed.sample('head',14,72,{stereoDrawn:false})
+  sessions.push(failed.report())
+  assert.deepEqual(check().sharp.failures,[4])
+  assert.equal(check().sharp.drawEvidence,false)
+  assert.equal(reviewTown({sessions:sessions.slice(3,5)}).presets.sharp.drawEvidence,false)
+})
+
+test('FIX12-05 distinguishes real releases from tracking loss, duplicates and exit cleanup',()=>{
+  const session=townSession('auto')
+  const hand={handedness:'left',hand:{}},p={visible:true}
+  session.track(p,hand,true)
+  session.event(hand,'pinch',p)
+  session.cancel(p,undefined)
+  session.event(undefined,'up',p)
+  session.track(p,hand)
+  for(let n=0;n<10;n++){
+    session.event(hand,'pinch',p)
+    session.event(hand,'up',p)
+  }
+  const controller={handedness:'right'},q={visible:true}
+  session.track(q,controller)
+  session.event(controller,'release',q)
+  session.event(controller,'squeeze',q)
+  session.event(controller,'squeeze',q)
+  session.stopInput()
+  session.cancel(q,controller)
+  session.event(controller,'release',q)
+  const [left,right]=session.report().devices
+  assert.equal(left.cycles,10)
+  assert.equal(left.cancelled,1)
+  assert.equal(left.held,false)
+  assert.equal(left.targetFrames,1)
+  assert.equal(left.trackingLosses,1)
+  assert.equal(left.reacquired,1)
+  assert.equal(left.unmatched,0)
+  assert.equal(right.duplicates,1)
+  assert.equal(right.unmatched,1)
+  assert.equal(right.gripping,true)
+  assert.equal(right.grips,0)
 })

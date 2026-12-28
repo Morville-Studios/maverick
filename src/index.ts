@@ -3,6 +3,7 @@ export * from './RuntimeTrace';
 export * from './ComponentRegistry';
 export * from './ControlProfile';
 export * from './FixedReplay';
+export * from './FixedCadence';
 export * from './Replication';
 export * from './GameConnection';
 export * from './GameAccessibility';

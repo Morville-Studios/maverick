@@ -1,4 +1,5 @@
 import { DrawRecovery, type DrawIssue } from './DrawRecovery';
+import { watchPageActivity } from './PageActivity';
 export type { DrawIssue } from './DrawRecovery';
 import { bindCanvasEvents, type GameKeyEvent, type GameMouseEvent } from './CanvasInput';
 export { GameMouseButtons, type GameKeyEvent, type GameMouseEvent } from './CanvasInput';
@@ -13,6 +14,9 @@ import { SoundMixer } from './SoundMixer';
 import { GameLog, GameLogLevels } from './GameLog';
 import { mountGameShell, GameShell, GameShellOptions } from './GameShell';
 import { InputManager } from './InputManager';
+import {openPlayback, type ReplaySession, type ReplayStep} from './FixedPlayback';
+import type {FixedInputFrame} from './FixedReplay';
+export type {ReplayPhase,ReplaySession,ReplayStep} from './FixedPlayback';
 import { SceneManager } from './SceneManager';
 import { TimerManager, TweenManager } from './TimersAndTweens';
 import { UIManager } from './UI';
@@ -179,6 +183,8 @@ export abstract class Game {
 
   /** Whether simulation updates are currently paused. */
   get IsPaused(): boolean { return this._isPaused; }
+  private playback?: ReplaySession;
+  get IsReplaying(): boolean { return !!this.playback; }
 
   /** Returns true if the given keyboard key is currently pressed. */
   isKeyDown(key: string): boolean {
@@ -285,6 +291,7 @@ export abstract class Game {
    * Unmounts the game from its canvas, removes DOM listeners, stops the loop, and detaches owned canvas elements.
    */
   unmount() {
+    this.playback?.cancel();
     if (this.managed && !this.IsLoading && this._isRunning) {
       this.detached = true;
       this.stopLoop();
@@ -445,7 +452,6 @@ export abstract class Game {
     this._frameCounter = 0;
     this._fpsElapsed = 0;
     this._measuredFps = 0;
-    this.attachVisibilityListener();
     const startupGeneration = this._loopGeneration;
     try {
       this.onReady();
@@ -466,12 +472,18 @@ export abstract class Game {
     this._scenes.activateVisualBehaviors();
     this._isPaused = false;
     this._isRunning = true;
+    this.attachVisibilityListener();
     this.startGameLoop();
     this._logger.info('Game has started!');
   }
 
   /** Call this to pause or unpause the game */
   pause() {
+    if(this.playback){
+      const wasPaused=this._isPaused;
+      this.playback.cancel();
+      if(!wasPaused)return;
+    }
     if (this.IsLoading && !this._isRunning) { this.launchPause = !this.launchPause; return; }
     this._isPaused = !this._isPaused;
     this._logger.info(`Game is ${this._isPaused ? 'paused' : 'unpaused'}.`);
@@ -504,6 +516,7 @@ export abstract class Game {
   }
 
   private cleanupRunResources(stopAudio: boolean) {
+    this.playback?.cancel();
     this._isPaused = true;
     this._isRunning = false;
     this.stopLoop();
@@ -529,9 +542,10 @@ export abstract class Game {
    * @returns Number of fixed simulation substeps executed.
    */
   step(deltaSeconds: number): number {
+    if(this.playback)return 0;
     return this.advanceClock(deltaSeconds, this.timeScale);
   }
-  private advanceClock(deltaSeconds: number, rate: number): number {
+  private advanceClock(deltaSeconds: number, rate: number, playback?:{frame:FixedInputFrame; receipt:ReplayStep}): number {
     if(this.recovery?.resume(()=>this.repaint()))return 0;
     if (this.optionsOpen || this._isPaused || this.IsLoading || this.detached) {
       return 0;
@@ -541,31 +555,42 @@ export abstract class Game {
     const fixedStep = 1 / targetFps;
     const clampedDelta = Math.min(Math.max(0, deltaSeconds), MAX_FRAME_DELTA_SECONDS);
 
-    this._accumulator += clampedDelta * rate;
+    if(!playback)this._accumulator += clampedDelta * rate;
     let steps = 0;
-    while (this._accumulator >= fixedStep && steps < MAX_SUBSTEPS_PER_FRAME) {
-      this._accumulator -= fixedStep;
-      this._input.pollGamepads();
-      this.pollModalGamepad();
-      this._input.update();
+    while (playback ? steps===0 : this._accumulator >= fixedStep && steps < MAX_SUBSTEPS_PER_FRAME) {
+      if(playback){
+        this._input.applyRecordedFrame(playback.frame,playback.receipt.unsupported);
+        playback.receipt.consumed=true;
+        playback.receipt.phase='input';
+      }else{
+        this._accumulator -= fixedStep;
+        this._input.pollGamepads();
+        this.pollModalGamepad();
+        this._input.update();
+      }
       this._timers.update(fixedStep);
+      if(playback)playback.receipt.phase='timers';
       if (this.isStepInterrupted(runGeneration)) {
         return steps;
       }
       this._tweens.update(fixedStep);
+      if(playback)playback.receipt.phase='tweens';
       if (this.isStepInterrupted(runGeneration)) {
         return steps;
       }
       this._scenes.updateVisualBehaviors(fixedStep);
+      if(playback)playback.receipt.phase='behaviors';
       if (this.isStepInterrupted(runGeneration)) {
         return steps;
       }
       this.onUpdate(fixedStep);
+      if(playback)playback.receipt.phase='update';
       steps += 1;
       if (this.isStepInterrupted(runGeneration)) {
         return steps;
       }
       this._scenes.captureVisualContacts();
+      if(playback)playback.receipt.phase='contacts';
       if (this.isStepInterrupted(runGeneration)) {
         return steps;
       }
@@ -619,8 +644,44 @@ export abstract class Game {
     this._viewport.flush();
   }
 
+  /** Play resolved input through the existing paused game, one explicit fixed tick at a time.
+   * The host owns the initial state and must check the recording's timestep. */
+  beginReplay(frames:readonly FixedInputFrame[], signal?:AbortSignal):ReplaySession {
+    if(this.playback || !this._isRunning || !this._isPaused)
+      throw new Error('Playback requires a running, paused game with no active replay');
+    const session=openPlayback(frames,signal,()=>this._scenes.Current?.Id??null,(frame,receipt)=>{
+      if(!this._isRunning)receipt.reason='stopped';
+      else if(this.detached)receipt.reason='detached';
+      else if(this.IsLoading)receipt.reason='loading';
+      else if(this.optionsOpen||this._ui.HasModal||this._scenes.HasModal)receipt.reason='modal';
+      if(receipt.reason)return;
+      const generation=this._loopGeneration;
+      this._isPaused=false;
+      try{
+        this.advanceClock(1/Math.max(1,this._viewport.Config.fps??60),1,{frame,receipt});
+        if(!receipt.consumed)receipt.reason='recovery';
+        else if(receipt.phase==='contacts'&&!this.isStepInterrupted(generation))receipt.status='completed';
+        else {
+          receipt.status='interrupted';
+          receipt.reason=!this._isRunning?'stopped':this.IsLoading?'loading':
+            this.optionsOpen?'modal':!this.playback?'cancelled':'interrupted';
+        }
+      }finally{
+        if(this._isRunning&&generation===this._loopGeneration)this._isPaused=true;
+      }
+    },()=>{
+      this.playback=undefined;
+      this._isPaused=true;
+      this.clearLiveInput();
+    });
+    this.clearLiveInput();
+    this.playback=session;
+    return session;
+  }
+
   /** Advance one requested interval while paused, then remain paused. */
   stepOnce(deltaSeconds: number): number {
+    if(this.playback)throw new Error('Use the active replay session');
     if (this.IsLoading) return 0;
     if (!this._isRunning || !this._isPaused) throw new Error('Single-step requires a running, paused game.');
     const generation = this._loopGeneration;
@@ -721,27 +782,33 @@ export abstract class Game {
     this._scenes.update(this, timeDelta);
   }
 
+  private clearLiveInput() {
+    this._pressedKeys.clear();
+    this._uiGamepadButtons.clear();
+    this._ui.cancelPointer();
+    this.clearCaptured?.();
+    this._input.clearAll();
+  }
+
   private attachVisibilityListener() {
     if (typeof document === 'undefined' || this._cleanupVisibility) {
       return;
     }
     let pausedByVisibility = false;
-    const onVisibilityChange = () => {
-      if (!this._isPaused && document.hidden) {
+    this._cleanupVisibility = watchPageActivity(suspended => {
+      if (!this.playback) this.clearLiveInput();
+      this._sounds.setPageSuspended(suspended);
+      this._resetFrameTime = true;
+      if (suspended) {
+        pausedByVisibility = !this._isPaused;
         this._isPaused = true;
-        pausedByVisibility = true;
         this.Logger.info('Game is paused as it is not in focus');
-      } else if (pausedByVisibility && !document.hidden && this._config.autoResumeOnFocus) {
+      } else if (pausedByVisibility && this._config.autoResumeOnFocus && !this.playback) {
         pausedByVisibility = false;
-        this._resetFrameTime = true;
         this._isPaused = false;
         this.Logger.info('Game resumed as tab returned to focus');
       }
-    };
-    document.addEventListener('visibilitychange', onVisibilityChange);
-    this._cleanupVisibility = () => {
-      document.removeEventListener('visibilitychange', onVisibilityChange);
-    };
+    });
   }
 
   private drawFocusIndicator() {

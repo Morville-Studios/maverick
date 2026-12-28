@@ -5,6 +5,9 @@ import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
 import {setTimeout as wait} from 'node:timers/promises'
+import {checkGraphicsLayout,checkShellPreferences} from './shell-preferences.mjs'
+import {checkSaveSessions} from './save-sessions.mjs'
+import {checkGameRevisions} from './game-revisions.mjs'
 
 const fallback=process.argv.includes('--fallback')
 const engine=fs.readFileSync(process.argv.slice(2).find(arg=>arg!=='--fallback')??'dist/browser/index.js')
@@ -244,6 +247,10 @@ try{
   await evaluate("scoreAction('Test in VR').click();shell.dispose()")
   assert.ok(await evaluate('runs[5].signal.aborted && !host.children.length'))
   await evaluate("runs[5].reject(Error('Disposed'))")
+  await checkGraphicsLayout(send,evaluate)
+  await checkShellPreferences(send,evaluate)
+  await checkSaveSessions(evaluate)
+  await checkGameRevisions(evaluate)
   assert.deepEqual(errors,[])
   console.log(fallback?'Viewport fallback':'Native fullscreen','options, Escape, settings and remount passed.')
 }finally{

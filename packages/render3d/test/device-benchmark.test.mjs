@@ -1,10 +1,33 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {measureDevice} from '../dist/device-benchmark.js'
+import {DeviceWorkload3D} from '../dist/device-workload.js'
 import {gradeDevice,describeDevice,testDevice3D} from '../dist/production.js'
 
 const profile={mode:'pc',width:1280,height:720,hz:60,backend:'webgpu'}
 const view={render:()=>({status:'ready',draws:12})}
+test('DS12-08 allocation refusal and cancellation retain no live probe blocks',async t=>{
+  const original=DeviceWorkload3D.prototype.prepare
+  const instances=new Set()
+  t.mock.method(DeviceWorkload3D.prototype,'prepare',function(resource,grade){
+    instances.add(this)
+    if(resource==='memory'&&grade==='C')throw RangeError('Injected allocation refusal')
+    return original.call(this,resource,grade)
+  })
+  const result=await measureDevice(view,profile,clock(),{})
+  assert.equal(result.ratings.memory,'D')
+  assert.equal(result.limits.memory,'unverified')
+  const stop=new AbortController()
+  await assert.rejects(measureDevice(view,profile,clock(),{
+    signal:stop.signal,progress:label=>{if(label==='Memory · E')stop.abort()}
+  }),{name:'AbortError'})
+  assert.equal(instances.size,2)
+  for(const workload of instances){
+    assert.equal(workload.blocks.length,0)
+    assert.equal(workload.bodies.length,0)
+    assert.throws(()=>workload.draw(),/not prepared/)
+  }
+})
 function clock(interval=16){
   let time=0
   return {

@@ -6,6 +6,12 @@ import {InstancedMesh, Mesh, Object3D} from 'three'
  * are frozen until dispose. The caller still owns geometry and materials.
  */
 export function batchScenery3D(cell:{readonly isObject3D:boolean}){
+  const bins=sceneryBins(cell)
+  const parent=cell as Object3D
+  return applyBatches(parent,bins)
+}
+
+function sceneryBins(cell:{readonly isObject3D:boolean}){
   if(!cell?.isObject3D)throw TypeError('Expected a scenery group')
   const parent=cell as Object3D
   const bins=new Map<string,Mesh[]>()
@@ -25,6 +31,21 @@ export function batchScenery3D(cell:{readonly isObject3D:boolean}){
     if(!bin)bins.set(key,bin=[])
     bin.push(object)
   }
+  return bins
+}
+
+/** Run the actual batching eligibility check without touching the scene. */
+export function inspectScenery3D(cell:{readonly isObject3D:boolean}){
+  const groups=[...sceneryBins(cell).values()].filter(g=>g.length>1)
+  const included=new Set<Object3D>(groups.flat())
+  const children=(cell as Object3D).children
+  return {
+    groups:groups.map(g=>g.map(object=>object.uuid)),
+    excluded:children.filter(object=>!included.has(object)).map(object=>object.uuid)
+  }
+}
+
+function applyBatches(parent:Object3D,bins:Map<string,Mesh[]>){
   const groups=new Map<InstancedMesh,Mesh[]>()
   let instances=0
   for(const items of bins.values()){

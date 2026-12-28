@@ -1,6 +1,8 @@
 import { AppUpdateResult, VersionChecker, VersionCheckerOptions } from './PersistenceAndAssets'
 import { contentDigest } from './ContentCatalog'
 import { VerifiedAssetReads } from './VerifiedAssetReads'
+import { changeRevision, checkStartup, currentRevision, type GameRevisionChange } from './GameRevision'
+export type { GameRevision, GameRevisionChange } from './GameRevision'
 
 export interface GameAssetDeliveryOptions extends VersionCheckerOptions {
   /** Stable, origin-unique project ID. Only the exact cacheName belongs to this repair. */
@@ -31,6 +33,7 @@ export class GameAssetDelivery {
   private disposed = false
   private checked?:number
   private controller?:AbortController
+  private revisionController?:AbortController
 
   constructor(private readonly options:GameAssetDeliveryOptions) {
     if (!options.gameId.trim() || !options.currentVersion.trim()) throw Error('Missing game or build ID')
@@ -47,6 +50,53 @@ export class GameAssetDelivery {
   }
 
   get lastCheck() { return this.checked }
+
+  /** Read and verify all startup bytes from the last committed installation. Never fetches. */
+  async currentRevision(compatibility:string) {
+    if (this.disposed) throw Error('Delivery disposed')
+    return currentRevision(this.options.gameId,compatibility)
+  }
+
+  /** Install a complete startup from version.json. Returns undefined when checkpoint declines. */
+  installRevision(options:GameRevisionChange) { return this.activate(options,false) }
+
+  /** Restore the previous complete startup without using the network. */
+  rollbackRevision(options:GameRevisionChange) { return this.activate(options,true) }
+
+  private async activate(options:GameRevisionChange,rollback:boolean) {
+    if (this.disposed) throw Error('Delivery disposed')
+    if (this.applying) throw Error('Refresh already in progress')
+    options.signal?.throwIfAborted()
+    this.applying = true
+    const controller = this.revisionController = new AbortController()
+    const cancel = () => controller.abort()
+    options.signal?.addEventListener('abort',cancel,{once:true})
+    const timeout = setTimeout(cancel,60000)
+    try {
+      const request = {...options,signal:controller.signal}
+      if (rollback) return await changeRevision(this.options.gameId,request)
+      const pointer = new URL(this.checker.versionUrl,globalThis.location?.href)
+      const reads = new VerifiedAssetReads(this.cacheName,async(url,init)=>{
+        const response = await this.fetcher(url,{...init,cache:'reload',redirect:'error'})
+        if (/\bno-store\b/i.test(response.headers.get('cache-control') ?? ''))
+          throw Error('Startup file forbids persistent storage')
+        return response
+      })
+      return await changeRevision(this.options.gameId,request,async()=>{
+        const update = structuredClone(await this.check())
+        controller.signal.throwIfAborted()
+        const {gameId,compatibility,version,startup} = update.info
+        if (version !== update.latestVersion) throw Error('Deployment version mismatch')
+        return {gameId,compatibility,version,startup,
+          read:({url,sha256})=>reads.read({url:new URL(url,pointer).href,sha256},controller.signal)}
+      })
+    } finally {
+      clearTimeout(timeout)
+      options.signal?.removeEventListener('abort',cancel)
+      this.revisionController = undefined
+      this.applying = false
+    }
+  }
 
   /** Opt in to verified offline replay of public, content-addressed assets. */
   async readAsset(file:{url:string,sha256:string},signal?:AbortSignal):Promise<Uint8Array> {
@@ -72,15 +122,7 @@ export class GameAssetDelivery {
       if (this.disposed) throw Error('Delivery disposed')
       if ((this.options.requireManifest || gameId !== undefined) && gameId !== this.options.gameId)
         throw Error('Deployment belongs to another game')
-      if (this.options.requireManifest || startup !== undefined) {
-        if (!Array.isArray(startup) || !startup.length || startup.length > 128 ||
-          startup.some(file=>!file || typeof file.url !== 'string' ||
-            !/^[\w.-]+(?:\/[\w.-]+)*$/.test(file.url) ||
-            file.url.split('/').some((part:string)=>part==='.' || part==='..') ||
-            typeof file.sha256 !== 'string' || !/^[a-f0-9]{64}$/.test(file.sha256)) ||
-          !startup.some(file=>file.url==='index.html'))
-          throw Error('Invalid startup manifest')
-      }
+      if (this.options.requireManifest || startup !== undefined) checkStartup(startup)
       this.checked = Date.now()
       this.options.onCheck?.(result)
       if (result.updateAvailable) this.options.onUpdateAvailable?.(result)
@@ -137,6 +179,7 @@ export class GameAssetDelivery {
     this.disposed = true
     clearInterval(this.timer)
     this.controller?.abort()
+    this.revisionController?.abort()
     this.reads.abort()
     this.checker.dispose()
   }

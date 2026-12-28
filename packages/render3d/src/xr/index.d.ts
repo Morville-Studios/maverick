@@ -40,6 +40,18 @@ export function createHeadset<Group extends {isGroup:boolean}>(
   setLook(look:'realistic'|'cel'|'anime'):void
   /** Borrowed from the current prepared frame. Empty when tracking is unavailable. */
   readonly views:ReadonlyArray<{readonly eye:string;readonly transform:{readonly matrix:ArrayLike<number>};readonly projectionMatrix:ArrayLike<number>}>
+  /** Passive session-start observations. Null means unavailable. No capability is enabled by inspection. */
+  readonly capabilities:undefined|{
+    multiviewAdvertised:boolean|null
+    projectionLayerAPI:boolean
+    layersGranted:boolean|null
+    frameRatesHz:number[]|null
+    canRequestRate:boolean
+    fixedFoveation:number|null
+    layerAntialias:boolean|null
+  }
+  /** Both left and right draws finished after prepare. This cannot prove compositor visibility. */
+  readonly stereoDrawn:boolean
   readonly eyes:ReadonlyArray<{eye:string;width:number;height:number;renderWidth:number;renderHeight:number}>
   readonly quality:undefined|{scale:number;direct:boolean;samples:number;antialias:'none'|'fxaa';width:number;height:number}
   /** Latest viewer pose in local-floor meters before application locomotion. */

@@ -1,0 +1,495 @@
+{
+  "town": {
+    "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+    "width": 1118,
+    "height": 490,
+    "people": "3",
+    "draws": "1053",
+    "style": "realistic",
+    "weather": "",
+    "initial": 13191.5,
+    "heapBefore": 184809929,
+    "heapAfter": 187804326,
+    "assets": [
+      {
+        "name": "/town/rowan.glb",
+        "bytes": 18621812,
+        "ms": 101.80000000074506
+      },
+      {
+        "name": "/town/amara.glb",
+        "bytes": 18101052,
+        "ms": 74.69999999925494
+      },
+      {
+        "name": "/town/tiers/celia-leung.crowd.glb",
+        "bytes": 3882056,
+        "ms": 14.300000000745058
+      },
+      {
+        "name": "/town/tiers/celia-leung.gameplay.glb",
+        "bytes": 6194512,
+        "ms": 440.6000000014901
+      }
+    ],
+    "durationMs": 60121.60000000149,
+    "samples": 398,
+    "p50": 139.89999999850988,
+    "p95": 226.40000000223517,
+    "p99": 261.4000000022352
+  },
+  "launches": [
+    [
+      {
+        "tier": "original",
+        "decodeMs": 231.5,
+        "cold": {
+          "setupMs": 9.199999999254942,
+          "compileMs": 31.399999998509884,
+          "linkWaitMs": 386.30000000074506,
+          "textureUploadMs": 286.6000000014901,
+          "texturesVisited": 14,
+          "uploadSubmitMs": 242.80000000447035,
+          "uploadYields": 9,
+          "presentationMs": 3774.89999999851,
+          "readbackMs": null,
+          "totalMs": 4488.39999999851,
+          "newPrograms": 34
+        },
+        "warm": {
+          "setupMs": 0.5,
+          "compileMs": 0.8000000007450581,
+          "linkWaitMs": 0.09999999776482582,
+          "textureUploadMs": 0.19999999925494194,
+          "texturesVisited": 14,
+          "uploadSubmitMs": 0,
+          "uploadYields": 0,
+          "presentationMs": 9.100000001490116,
+          "readbackMs": null,
+          "totalMs": 10.699999999254942,
+          "newPrograms": 0
+        },
+        "logAfterLinkCheck": {
+          "count": 14,
+          "ms": 978.1000000052154,
+          "maxMs": 95.5
+        },
+        "logWithoutPriorCheck": {
+          "count": 20,
+          "ms": 2625.500000011176,
+          "maxMs": 229.70000000298023
+        }
+      },
+      {
+        "tier": "cinematic",
+        "decodeMs": 126.5,
+        "cold": {
+          "setupMs": 4.399999998509884,
+          "compileMs": 33.69999999925494,
+          "linkWaitMs": 60.100000001490116,
+          "textureUploadMs": 157.80000000074506,
+          "texturesVisited": 14,
+          "uploadSubmitMs": 113.6000000089407,
+          "uploadYields": 9,
+          "presentationMs": 351.0999999977648,
+          "readbackMs": null,
+          "totalMs": 607.0999999977648,
+          "newPrograms": 34
+        },
+        "warm": {
+          "setupMs": 0.4000000022351742,
+          "compileMs": 0.5999999977648258,
+          "linkWaitMs": 0.4000000022351742,
+          "textureUploadMs": 0.3999999985098839,
+          "texturesVisited": 14,
+          "uploadSubmitMs": 0,
+          "uploadYields": 0,
+          "presentationMs": 10.399999998509884,
+          "readbackMs": null,
+          "totalMs": 12.199999999254942,
+          "newPrograms": 0
+        },
+        "logAfterLinkCheck": {
+          "count": 14,
+          "ms": 4.800000004470348,
+          "maxMs": 0.5
+        },
+        "logWithoutPriorCheck": {
+          "count": 20,
+          "ms": 208.30000000447035,
+          "maxMs": 26.800000000745058
+        }
+      },
+      {
+        "tier": "gameplay",
+        "decodeMs": 85.5,
+        "cold": {
+          "setupMs": 3.800000000745058,
+          "compileMs": 46.900000002235174,
+          "linkWaitMs": 32.29999999701977,
+          "textureUploadMs": 46.70000000298023,
+          "texturesVisited": 14,
+          "uploadSubmitMs": 24.50000000745058,
+          "uploadYields": 4,
+          "presentationMs": 335.5999999977648,
+          "readbackMs": null,
+          "totalMs": 465.30000000074506,
+          "newPrograms": 34
+        },
+        "warm": {
+          "setupMs": 0.30000000074505806,
+          "compileMs": 0.8000000007450581,
+          "linkWaitMs": 0.10000000149011612,
+          "textureUploadMs": 0.19999999925494194,
+          "texturesVisited": 14,
+          "uploadSubmitMs": 0.10000000149011612,
+          "uploadYields": 0,
+          "presentationMs": 7.399999998509884,
+          "readbackMs": null,
+          "totalMs": 8.800000000745058,
+          "newPrograms": 0
+        },
+        "logAfterLinkCheck": {
+          "count": 14,
+          "ms": 7.099999990314245,
+          "maxMs": 1.199999999254942
+        },
+        "logWithoutPriorCheck": {
+          "count": 20,
+          "ms": 211.39999999850988,
+          "maxMs": 33.19999999925494
+        }
+      },
+      {
+        "tier": "rts",
+        "decodeMs": 55.19999999925494,
+        "cold": {
+          "setupMs": 4.700000002980232,
+          "compileMs": 29.299999997019768,
+          "linkWaitMs": 58.80000000074506,
+          "textureUploadMs": 2.699999999254942,
+          "texturesVisited": 14,
+          "uploadSubmitMs": 2.599999997764826,
+          "uploadYields": 0,
+          "presentationMs": 333,
+          "readbackMs": null,
+          "totalMs": 428.5,
+          "newPrograms": 34
+        },
+        "warm": {
+          "setupMs": 0.3999999985098839,
+          "compileMs": 0.6999999992549419,
+          "linkWaitMs": 0.10000000149011612,
+          "textureUploadMs": 0.30000000074505806,
+          "texturesVisited": 14,
+          "uploadSubmitMs": 0,
+          "uploadYields": 0,
+          "presentationMs": 9.199999999254942,
+          "readbackMs": null,
+          "totalMs": 10.699999999254942,
+          "newPrograms": 0
+        },
+        "logAfterLinkCheck": {
+          "count": 14,
+          "ms": 8.399999998509884,
+          "maxMs": 1
+        },
+        "logWithoutPriorCheck": {
+          "count": 20,
+          "ms": 218.90000000223517,
+          "maxMs": 22.700000002980232
+        }
+      },
+      {
+        "tier": "crowd",
+        "decodeMs": 63.899999998509884,
+        "cold": {
+          "setupMs": 3.699999999254942,
+          "compileMs": 33.400000002235174,
+          "linkWaitMs": 58.399999998509884,
+          "textureUploadMs": 19.899999998509884,
+          "texturesVisited": 14,
+          "uploadSubmitMs": 10.699999999254942,
+          "uploadYields": 2,
+          "presentationMs": 291,
+          "readbackMs": null,
+          "totalMs": 406.3999999985099,
+          "newPrograms": 34
+        },
+        "warm": {
+          "setupMs": 0.29999999701976776,
+          "compileMs": 0.6000000014901161,
+          "linkWaitMs": 0.19999999925494194,
+          "textureUploadMs": 0.10000000149011612,
+          "texturesVisited": 14,
+          "uploadSubmitMs": 0,
+          "uploadYields": 0,
+          "presentationMs": 7.300000000745058,
+          "readbackMs": null,
+          "totalMs": 8.5,
+          "newPrograms": 0
+        },
+        "logAfterLinkCheck": {
+          "count": 14,
+          "ms": 6.100000001490116,
+          "maxMs": 0.8999999985098839
+        },
+        "logWithoutPriorCheck": {
+          "count": 20,
+          "ms": 189.59999999776483,
+          "maxMs": 14.199999999254942
+        }
+      }
+    ],
+    [
+      {
+        "tier": "crowd",
+        "decodeMs": 133.80000000074506,
+        "cold": {
+          "setupMs": 19.699999999254942,
+          "compileMs": 53.900000002235174,
+          "linkWaitMs": 710.1999999992549,
+          "textureUploadMs": 21.399999998509884,
+          "texturesVisited": 14,
+          "uploadSubmitMs": 9.800000000745058,
+          "uploadYields": 2,
+          "presentationMs": 4766.60000000149,
+          "readbackMs": null,
+          "totalMs": 5571.800000000745,
+          "newPrograms": 34
+        },
+        "warm": {
+          "setupMs": 0.8000000007450581,
+          "compileMs": 0.8999999985098839,
+          "linkWaitMs": 0.10000000149011612,
+          "textureUploadMs": 0.30000000074505806,
+          "texturesVisited": 14,
+          "uploadSubmitMs": 0.10000000149011612,
+          "uploadYields": 0,
+          "presentationMs": 11.599999997764826,
+          "readbackMs": null,
+          "totalMs": 13.699999999254942,
+          "newPrograms": 0
+        },
+        "logAfterLinkCheck": {
+          "count": 14,
+          "ms": 1226.9000000096858,
+          "maxMs": 109.70000000298023
+        },
+        "logWithoutPriorCheck": {
+          "count": 20,
+          "ms": 3357.900000002235,
+          "maxMs": 247.19999999925494
+        }
+      },
+      {
+        "tier": "rts",
+        "decodeMs": 60.900000002235174,
+        "cold": {
+          "setupMs": 5.5,
+          "compileMs": 40.80000000074506,
+          "linkWaitMs": 40.30000000074506,
+          "textureUploadMs": 3.199999999254942,
+          "texturesVisited": 14,
+          "uploadSubmitMs": 2.600000001490116,
+          "uploadYields": 0,
+          "presentationMs": 296.5,
+          "readbackMs": null,
+          "totalMs": 386.30000000074506,
+          "newPrograms": 34
+        },
+        "warm": {
+          "setupMs": 0.4000000022351742,
+          "compileMs": 0.5,
+          "linkWaitMs": 0.19999999925494194,
+          "textureUploadMs": 0.10000000149011612,
+          "texturesVisited": 14,
+          "uploadSubmitMs": 0,
+          "uploadYields": 0,
+          "presentationMs": 8.799999997019768,
+          "readbackMs": null,
+          "totalMs": 10,
+          "newPrograms": 0
+        },
+        "logAfterLinkCheck": {
+          "count": 14,
+          "ms": 5.999999992549419,
+          "maxMs": 1
+        },
+        "logWithoutPriorCheck": {
+          "count": 20,
+          "ms": 187.70000000298023,
+          "maxMs": 28.100000001490116
+        }
+      },
+      {
+        "tier": "gameplay",
+        "decodeMs": 98.19999999925494,
+        "cold": {
+          "setupMs": 2.100000001490116,
+          "compileMs": 25.5,
+          "linkWaitMs": 56.899999998509884,
+          "textureUploadMs": 45.100000001490116,
+          "texturesVisited": 14,
+          "uploadSubmitMs": 23.5,
+          "uploadYields": 4,
+          "presentationMs": 292.29999999701977,
+          "readbackMs": null,
+          "totalMs": 421.8999999985099,
+          "newPrograms": 34
+        },
+        "warm": {
+          "setupMs": 0.19999999925494194,
+          "compileMs": 0.6999999992549419,
+          "linkWaitMs": 0.10000000149011612,
+          "textureUploadMs": 0.19999999925494194,
+          "texturesVisited": 14,
+          "uploadSubmitMs": 0,
+          "uploadYields": 0,
+          "presentationMs": 8.399999998509884,
+          "readbackMs": null,
+          "totalMs": 9.599999997764826,
+          "newPrograms": 0
+        },
+        "logAfterLinkCheck": {
+          "count": 14,
+          "ms": 8.200000010430813,
+          "maxMs": 1.1000000014901161
+        },
+        "logWithoutPriorCheck": {
+          "count": 20,
+          "ms": 174.1000000052154,
+          "maxMs": 12.699999999254942
+        }
+      },
+      {
+        "tier": "cinematic",
+        "decodeMs": 149.60000000149012,
+        "cold": {
+          "setupMs": 3.599999997764826,
+          "compileMs": 38.600000001490116,
+          "linkWaitMs": 42.899999998509884,
+          "textureUploadMs": 134.40000000223517,
+          "texturesVisited": 14,
+          "uploadSubmitMs": 93.19999999180436,
+          "uploadYields": 8,
+          "presentationMs": 352.30000000074506,
+          "readbackMs": null,
+          "totalMs": 571.8000000007451,
+          "newPrograms": 34
+        },
+        "warm": {
+          "setupMs": 0.30000000074505806,
+          "compileMs": 1,
+          "linkWaitMs": 0.19999999925494194,
+          "textureUploadMs": 0.20000000298023224,
+          "texturesVisited": 14,
+          "uploadSubmitMs": 0.10000000149011612,
+          "uploadYields": 0,
+          "presentationMs": 34.599999997764826,
+          "readbackMs": null,
+          "totalMs": 36.30000000074506,
+          "newPrograms": 0
+        },
+        "logAfterLinkCheck": {
+          "count": 14,
+          "ms": 7.899999998509884,
+          "maxMs": 1.1000000014901161
+        },
+        "logWithoutPriorCheck": {
+          "count": 20,
+          "ms": 227.30000000074506,
+          "maxMs": 45.399999998509884
+        }
+      },
+      {
+        "tier": "original",
+        "decodeMs": 228.59999999776483,
+        "cold": {
+          "setupMs": 6,
+          "compileMs": 48.19999999925494,
+          "linkWaitMs": 37.899999998509884,
+          "textureUploadMs": 329.9000000022352,
+          "texturesVisited": 14,
+          "uploadSubmitMs": 284.7999999932945,
+          "uploadYields": 9,
+          "presentationMs": 366.0999999977648,
+          "readbackMs": null,
+          "totalMs": 788.0999999977648,
+          "newPrograms": 34
+        },
+        "warm": {
+          "setupMs": 0.3999999985098839,
+          "compileMs": 0.8000000007450581,
+          "linkWaitMs": 0.10000000149011612,
+          "textureUploadMs": 0.30000000074505806,
+          "texturesVisited": 14,
+          "uploadSubmitMs": 0,
+          "uploadYields": 0,
+          "presentationMs": 11.299999997019768,
+          "readbackMs": null,
+          "totalMs": 12.899999998509884,
+          "newPrograms": 0
+        },
+        "logAfterLinkCheck": {
+          "count": 14,
+          "ms": 6.300000004470348,
+          "maxMs": 1.2000000029802322
+        },
+        "logWithoutPriorCheck": {
+          "count": 20,
+          "ms": 216.2999999821186,
+          "maxMs": 19
+        }
+      }
+    ]
+  ],
+  "programTypes": [
+    {
+      "tier": "crowd",
+      "withoutPriorCheck": {
+        "MeshDepthMaterial": {
+          "count": 8,
+          "ms": 546.8000000044703
+        },
+        "MeshStandardMaterial": {
+          "count": 12,
+          "ms": 1711.6999999955297
+        }
+      },
+      "afterCheck": {
+        "MeshStandardMaterial": {
+          "count": 13,
+          "ms": 669.6999999918044
+        },
+        "MeshPhysicalMaterial": {
+          "count": 1,
+          "ms": 49.399999998509884
+        }
+      }
+    },
+    {
+      "tier": "original",
+      "withoutPriorCheck": {
+        "MeshDepthMaterial": {
+          "count": 8,
+          "ms": 501.3999999985099
+        },
+        "MeshStandardMaterial": {
+          "count": 12,
+          "ms": 1510.3000000044703
+        }
+      },
+      "afterCheck": {
+        "MeshStandardMaterial": {
+          "count": 13,
+          "ms": 652.5999999977648
+        },
+        "MeshPhysicalMaterial": {
+          "count": 1,
+          "ms": 46.80000000074506
+        }
+      }
+    }
+  ]
+}

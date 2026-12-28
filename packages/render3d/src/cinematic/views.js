@@ -1,3 +1,4 @@
+import {beginCharacterBank} from '../character-passes.js'
 import {drawActors,drawPanelActors} from '../actor-batches.js'
 import {inspectPanel} from './panel-query.js'
 import {validateIndirect} from './indirect.js'
@@ -173,6 +174,7 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
     validateViews(views)
     if(options.attachments && options.attachment)throw Error('Choose one attachment format')
   }
+  beginCharacterBank(renderer)
   renderer.present=present
   const bank = {
     inspect(frame,views,visit,options={}){
@@ -241,6 +243,14 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
       const {signal,capture}=options
       checkAbort(signal)
       validate(views,options)
+      const upcoming=options.upcomingLooks??[]
+      if(!Array.isArray(upcoming)||upcoming.some(look=>!['realistic','cel','anime'].includes(look)))
+        throw Error('Invalid upcoming camera looks')
+      const hints=[...new Set(upcoming)]
+      const queue=hints.length?views.flatMap(panel=>[panel,...hints
+        .filter(look=>look!==(panel.look??panel.settings?.look??'realistic'))
+        .map(look=>({...panel,look,settings:{...panel.settings,look}}))]):views
+      if(hints.length)for(const panel of queue)validateViews([panel])
       const start=initializers.get(viewport)
       if(!start||viewport.status!=='ready')throw Error('Viewport unavailable during preparation: '+viewport.status)
       const check=()=>{
@@ -251,7 +261,7 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
         check,capture,
         compile(scene,camera){
           evaluations++
-          active=views
+          active=queue
           try{
             // Reuse the actual lenses, light counts, material substitutions,
             // offscreen targets and post passes without clearing or drawing.

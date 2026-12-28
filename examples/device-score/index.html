@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Device Score · Maverick</title>
+<style>
+  :root{color-scheme:dark;font:100%/1.55 system-ui;background:#0e1926;color:#eff7ff}
+  main{max-width:46rem;margin:5vh auto;padding:1.2rem}
+  a{color:#88edda}
+  h1{font-size:clamp(2rem,6vw,3.5rem);line-height:1.1}
+  fieldset{display:grid;gap:1rem;padding:1rem;border:1px solid #608098;border-radius:.75rem}
+  button,input,select{font:inherit;max-width:100%;box-sizing:border-box}
+  button,select{padding:.6rem;border:1px solid currentColor;border-radius:.3rem}
+  button{background:#87f5de;color:#082022;font-weight:650;cursor:pointer}
+  button:disabled{opacity:.7}
+  :focus-visible{outline:3px solid #ffda8b;outline-offset:4px}
+  #result{white-space:pre-line;overflow-wrap:anywhere}
+</style>
+</head>
+<body>
+<main>
+<a href="../">Maverick tutorials</a>
+<h1>Device Score</h1>
+<p>Measure this browser with a short test that increases the workload. It may briefly slow other apps. Grades run from F to A, with A highest. Results stay on this page.</p>
+<form>
+<fieldset id="settings">
+<legend>Choose a test</legend>
+<label>Mode <select id="mode">
+<option value="webgl2">Screen · WebGL2</option>
+<option value="webgpu">Screen · WebGPU</option>
+<option value="vr">Immersive VR · WebGL2</option>
+</select></label>
+<label>Screen target <select id="size">
+<option value="720">1280 × 720 at 60 Hz</option>
+<option value="1080">1920 × 1080 at 60 Hz</option>
+</select></label>
+<label>Optional local GLB for a separate validation time, up to 32 MiB
+<input type="file" accept=".glb" id="model"></label>
+</fieldset>
+<p>For VR, face forward and use Select to cancel. The headset controls its own resolution and refresh rate.</p>
+<button id="start" type="submit">Test device</button>
+<button id="cancel" type="button" hidden>Cancel test</button>
+</form>
+<p id="result" role="status" aria-atomic="true"></p>
+<p><a href="../town/">Try Town Square</a> · <a href="https://github.com/Morville-Studios/maverick/blob/master/docs/DEVICE-SCORE.md">Read the grading guide</a></p>
+</main>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

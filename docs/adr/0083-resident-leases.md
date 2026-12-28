@@ -1,0 +1,5 @@
+# ADR 0083 · Explicit texture and world memory pressure
+
+For LIFE12-02 and RENDER12-03 extend the two existing residency owners. On the published 1.1.0 archive two four-byte pages occupy eight bytes. Requesting a second fine page replaces the first, and its next resolve falls back from level one to zero. The prior handle is borrowed and has no lifetime guarantee. Preserve that short-lived default. Let a caller retain a resolved page for longer use until all owners release it or the bank is disposed. Never evict retained or root pages to make a request succeed. Explicit pressure cancels pending optional texture requests. Report the unmet byte count when the target is impossible.
+
+WorldStream3D pressure cancels staging before releasing optional prefetch leases. Never reclaim visible leases during pressure. Include pending decoder reservations until their actual completion. Callers may opt out by using only resolve and normal stream updates. No change to the rendering defaults or to device grading.

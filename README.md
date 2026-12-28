@@ -58,14 +58,14 @@ Import `Game` from `@morvillestudios/maverick` in your browser entry file. Keep 
 
 Import hexagonal and staggered Tiled maps with timed tile animations. Compose nested masks and in-game video on the existing canvas. Bake static lighting and skip occluded objects using visibility cells or WebGL2 depth queries. See the [browser feature guide](https://github.com/Morville-Studios/maverick/blob/master/docs/COMPETITOR-REVIEW-019.md).
 
-Use Node.js 22.12 or later and a browser with WebGL2. See the [engine and IDE separation guide](https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-016.md). These examples target [1.1.0](https://github.com/Morville-Studios/maverick/blob/master/docs/HANDOFF-110.md). If that version is not yet available on npm, use the [local archive instructions](https://github.com/Morville-Studios/maverick/blob/master/docs/USAGE.md#before-publication) for the engine install.
+Use Node.js 22.12 or later and a browser with WebGL2. See the [engine and IDE separation guide](https://github.com/Morville-Studios/maverick/blob/master/docs/MAVERICK-016.md). These examples target [1.2.0](https://github.com/Morville-Studios/maverick/blob/master/docs/HANDOFF-120.md). If that version is not yet available on npm, use the [local archive instructions](https://github.com/Morville-Studios/maverick/blob/master/docs/USAGE.md#before-publication) for the engine install.
 
 ```sh
 mkdir hit-the-zone
 cd hit-the-zone
 npm init -y
 npm install --save-dev vite@8.4.4 typescript@5.8.3
-npm install --save-exact @morvillestudios/maverick@1.1.0
+npm install --save-exact @morvillestudios/maverick@1.2.0
 ```
 
 Create `index.html` in that folder.

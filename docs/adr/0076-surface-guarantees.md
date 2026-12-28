@@ -1,0 +1,5 @@
+# 0076 Bind authored motion guarantees to a patch
+
+INTEGRATION12-05 keeps the existing surface sweep and transformation math. An additive binder relates an authored world-space speed limit to a versioned patch, fixed topology identity, interval, seconds and metres. Check each observation against the declared identity and absolute time. Reject unknown, expired or inconsistent guarantees. The existing direct sampler contract remains available for callers already maintaining these guarantees. Sampling cannot prove a speed bound or establish penetration.
+
+On the published 1.1 package the original 8 m/s double crossing produced two possible intervals in 93 samples. The public API accepted a caller-controlled speed but had no binding for metadata. The moving-shadow and capture-interruption fixtures both ran using the existing package, so preserve its controls and recovery path. Camera selection, clip timing, cut boundaries and host resources remain application concerns. The asset author supplies speed guarantees, stable vertex order and fixed patch identifiers.

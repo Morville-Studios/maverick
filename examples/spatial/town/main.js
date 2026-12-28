@@ -11,7 +11,7 @@ import {townBoard} from './board.js'
 import {square} from './square.js'
 import {advance,actor,createTown,pads,release,select,setWalkers,timing,turns,home,maxPeople,followDistance,walkRadius,cratePosition,crateSize} from './model.js'
 import {createHeadset,pickScene3D,testHeadset3D} from '@morvillestudios/maverick/xr'
-import {testDevice3D,describeDevice} from '@morvillestudios/maverick/production'
+import {testDevice3D,describeDevice,inspectDevice3D} from '@morvillestudios/maverick/production'
 import {attachXR} from './xr.js'
 import {townSession} from './report.js'
 
@@ -25,7 +25,7 @@ let supportTimer
 const prepareXR=vrSupport&&await Promise.race([vrSupport,
   new Promise(resolve=>{supportTimer=setTimeout(()=>resolve(true),500)})])
 clearTimeout(supportTimer)
-let paused=false,disposed=false,desktopBudget,headsetBudget
+let paused=false,disposed=false,desktopBudget,headsetBudget,assetLoadMs
 const shell=mountGameShell(canvas.parentElement,{
   deviceScore:{
     run:(signal,progress)=>benchmark(testDevice3D,signal,progress),
@@ -149,7 +149,7 @@ function command(action){
       }
       break
     }
-    case 'exit':void active?.end();break
+    case 'exit':return 'exit'
     case 'help':break
     default:board.menu.visible=false
   }
@@ -270,8 +270,9 @@ function grab(pointer){
   return grabbed
 }
 function press(pointer,kind) {
+  if(pointer!==desktop)capture?.event(live.get(pointer),kind??'select',pointer)
   const action=hit(pointer)
-  if(board.menu.visible){command(action);return true}
+  if(board.menu.visible)return command(action)??true
   if(action==='board'){toggleBoard();return true}
   if(trial)return false
   if(action==='ball'&&pointer!==desktop&&kind!=='pinch'){
@@ -286,14 +287,17 @@ function press(pointer,kind) {
   return true
 }
 const up=source=>{
+  if(source!==desktop)capture?.event(live.get(source),'up',source)
   if(source===desktop||live.get(source)?.hand)release(state,source)
 }
 function cancel(pointer){
+  capture?.cancel(pointer,live.get(pointer))
   hovered.delete(pointer)
   release(state,pointer,[0,0,0])
 }
 // Only one presentation path owns this WebGL canvas at a time.
 function releaseHeadset(){
+  capture?.stopInput()
   xr?.reset()
   hovered.clear()
   headsetView?.dispose()
@@ -429,7 +433,10 @@ function frame(ms) {
   if(!trial)celia?.observe(ms,current,shell.settings.profile,snapshot.camera,canvas,session?headsetView:null,rig)
   if(session && !stats.draws)throw Error('Empty headset frame')
   if(session && capture){
-    for(const source of live.values())capture.input.add(source.handedness+' '+(source.hand?'hand':'controller'))
+    for(const [pointer,source] of live){
+      capture.input.add(source.handedness+' '+(source.hand?'hand':'controller'))
+      capture.track(pointer,source,hovered.get(pointer)!==undefined)
+    }
     const first=capture.checkFrame
     if(capture.checkFrame){
       const code=canvas.getContext('webgl2').getError()
@@ -437,7 +444,7 @@ function frame(ms) {
       capture.checkFrame=false
     }
     capture.sample(state.last==='walk'&&moving?'head':state.last,elapsed,session.frameRate??0,{
-      cpuMs:performance.now()-started,profile:profiler.latest(),updates:current.length-reused,reused,
+      stereoDrawn:headsetView.stereoDrawn,cpuMs:performance.now()-started,profile:profiler.latest(),updates:current.length-reused,reused,
       floorMiss:budget?.reason==='floor-miss',
       settings:first?{modelSet:original?'original':'adaptive',celia:celia?.tier,eyes:headsetView.eyes,capabilities:profiler.capabilities,memory:profiler.memory(),
         initialActors:current.length,submittedClips:current.length,
@@ -489,7 +496,8 @@ async function benchmark(test,signal,progress){
   cancelAnimationFrame(raf)
   try{
     const score=await test({signal,progress,width:canvas.width,height:canvas.height})
-    return describeDevice(score)
+    const hints=await inspectDevice3D()
+    return describeDevice(score,undefined,{...hints,asset:{operation:'Town models including transfer',ms:assetLoadMs}})
   }finally{
     previous=undefined
     if(!disposed)raf=requestAnimationFrame(preview)
@@ -535,7 +543,7 @@ $('left').onclick=()=>turn(1)
 $('right').onclick=()=>turn(-1)
 $('report').onclick=()=>{
   const a=document.createElement('a')
-  a.href=URL.createObjectURL(new Blob([JSON.stringify({agent:navigator.userAgent,headsetAndFirmware:$('firmware').value.trim()||null,build:'1.1.0',modelSet:original?'original':'adaptive',adaptive:celia?.report(),characterQuality:crowdQuality.report(),assetSHA256:__TOWN_MODELS__,desktop:desktopTiming.report(),
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({agent:navigator.userAgent,headsetAndFirmware:$('firmware').value.trim()||null,build:'1.2.0',modelSet:original?'original':'adaptive',adaptive:celia?.report(),characterQuality:crowdQuality.report(),assetSHA256:__TOWN_MODELS__,desktop:desktopTiming.report(),
     sessions:sessions.map(session=>session.report())},null,2)],{type:'application/json'}))
   a.download='town-timings.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)
 }
@@ -586,7 +594,8 @@ enter.onclick=async()=>{
   sessions.push(attempt)
   let session
   try{
-    session=await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor'],optionalFeatures:['hand-tracking']})
+    session=await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor'],optionalFeatures:attempt.features.requested})
+    if(session.enabledFeatures)attempt.features.granted=Array.from(session.enabledFeatures)
     if(disposed){await session.end();return}
     active=session
     celia?.resetView()
@@ -651,7 +660,10 @@ enter.onclick=async()=>{
     headsetView=createHeadset(view,rig,beforeDraw)
     hovered.clear()
     headsetView.setLook(shell.settings.shading)
-    xr=attachXR({renderer:{xr:headsetView},rig,press,up,grab,release:p=>release(state,p),cancel,menu:toggleBoard,turn,hit,live})
+    xr=attachXR({renderer:{xr:headsetView},rig,press,up,exit:()=>void session.end(),
+      grab:p=>{capture?.event(live.get(p),'squeeze',p);return grab(p)},
+      release:p=>{capture?.event(live.get(p),'release',p);release(state,p)},
+      cancel,menu:toggleBoard,turn,hit,live})
     guard()
     session.addEventListener('visibilitychange',()=>{if(session===active){attempt.interrupt();guard()}})
     const gl=canvas.getContext('webgl2')
@@ -660,6 +672,7 @@ enter.onclick=async()=>{
     const space=await session.requestReferenceSpace('local-floor')
     if(active!==session||attempt.error)return
     capture.size=headsetView.start(session,scale,space,direct)
+    capture.xrCapabilities=headsetView.capabilities
     recordQuality(attempt.preset)
     // Device setup has its own deadline. Start tracking time at the first frame request.
     guard()
@@ -691,7 +704,9 @@ function recordTriangles(asset,info){
 }
 async function init(){
   layout()
+  const started=performance.now()
   await loadModels(loading,view,original?undefined:signal=>loadCelia(view,()=>actor(state,0),signal,$('detail')))
+  assetLoadMs=performance.now()-started
   if(disposed)return
   if(!original)celia=loading.get('celia')
   for(const asset of models){

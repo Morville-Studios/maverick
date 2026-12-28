@@ -3,7 +3,7 @@ import {textureHandles,type TextureHandle3D} from './material-program.js'
 import {bounded} from './particles.js'
 
 export interface TextureTile3D {level:number,x:number,y:number}
-type Page={texture:DataTexture,key:string,level:number,handles:Map<string,TextureHandle3D>}
+type Page={texture:DataTexture,key:string,level:number,handles:Map<string,TextureHandle3D>,owners:number}
 const keyOf=({level,x,y}:TextureTile3D)=>level+'/'+x+'/'+y
 
 /** RGBA8 sRGB pages. Level zero is the pinned coarse root.
@@ -35,7 +35,7 @@ export class TexturePages3D {
   #insert(tile:TextureTile3D,rgba:Uint8Array){
     if(rgba.byteLength!==this.#bytes)throw RangeError('Invalid page length')
     if(this.#pages.size>=this.#limit){
-      const oldest=Array.from(this.#pages.values()).find(p=>p.level)
+      const oldest=Array.from(this.#pages.values()).find(p=>p.level&&!p.owners)
       if(!oldest)return false
       this.#release(oldest)
     }
@@ -44,7 +44,7 @@ export class TexturePages3D {
     texture.colorSpace=SRGBColorSpace
     texture.minFilter=texture.magFilter=LinearFilter
     texture.needsUpdate=true
-    this.#pages.set(key,{texture,key,level:tile.level,handles:new Map()})
+    this.#pages.set(key,{texture,key,level:tile.level,handles:new Map(),owners:0})
     return true
   }
   async request(tile:TextureTile3D,load:(tile:TextureTile3D,signal:AbortSignal)=>Promise<Uint8Array>,signal?:AbortSignal){
@@ -65,6 +65,32 @@ export class TexturePages3D {
     }
   }
   resolve(tile:TextureTile3D){
+    const {texture,level}=this.#lookup(tile)
+    return {texture,level}
+  }
+  /** Hold the actual resolved level, including a fallback, across ordinary eviction.
+   * Release the lease instead of disposing the shared texture handle. */
+  retain(tile:TextureTile3D){
+    const {texture,level,page}=this.#lookup(tile)
+    page.owners++
+    let held=true
+    return {texture,level,release(){
+      if(!held)return
+      held=false
+      page.owners--
+    }}
+  }
+  /** Discard optional pages, oldest first. The coarse root always stays loaded. */
+  trim(targetBytes:number){
+    if(!Number.isSafeInteger(targetBytes)||targetBytes<0)throw RangeError('Invalid page target')
+    for(const job of this.#pending.values())job.abort()
+    for(const page of this.#pages.values()){
+      if(this.residentBytes<=targetBytes)break
+      if(page.level&&!page.owners)this.#release(page)
+    }
+    return {bytes:this.residentBytes,unmetBytes:Math.max(0,this.residentBytes-targetBytes)}
+  }
+  #lookup(tile:TextureTile3D){
     const key=this.#validate(tile)
     for(let level=tile.level;level>=0;level--){
       const scale=2**(tile.level-level)
@@ -87,7 +113,7 @@ export class TexturePages3D {
         page.handles.set(key,created)
         handle=created
       }
-      return {texture:handle,level}
+      return {texture:handle,level,page}
     }
     throw Error('Missing root page')
   }

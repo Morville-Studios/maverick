@@ -1,5 +1,9 @@
 # AI guide for projects that use Maverick
 
+For WebGL2 character scenes with refractive eyes, animated shadows and camera look changes, measure `prepareCharacterPasses: true` on the viewport and supply `upcomingLooks` to the first camera bank preparation when the next looks are known. Leave both omitted for the ordinary path. Compare first interaction, full capture time, frame times, memory and images on the target device. See the [preparation example](https://github.com/Morville-Studios/maverick/blob/master/docs/HANDOFF-120.md#preparing-character-scenes).
+
+For the 1.2.0 release, check the [developer handoff](https://github.com/Morville-Studios/maverick/blob/master/docs/HANDOFF-120.md) for fixed replay, Room checkpoints, preview budgets and headless game audits. Check the installed version before choosing a new API.
+
 For “can this device run my game?”, use [Device Score](DEVICE-SCORE.md) in Graphics. Measure each game preset before tagging it. Never infer a VR score from desktop results or guess a grade from a device name.
 
 ## First step for every task

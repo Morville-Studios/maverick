@@ -16,12 +16,12 @@ Before choosing a library or writing your own calculations, follow the [capabili
 
 ## Install one version
 
-The unified API begins at 0.11.0. This guide targets 1.1.0. From the app folder, check availability with `npm view @morvillestudios/maverick@1.1.0 version`. When it returns `1.1.0`, run `npm install --save-exact @morvillestudios/maverick@1.1.0`. For a later release use its verified version throughout. Commit the app manifest and updated lockfile together. Three.js is a dependency of Maverick.
+The unified API begins at 0.11.0. This guide targets 1.2.0. From the app folder, check availability with `npm view @morvillestudios/maverick@1.2.0 version`. When it returns `1.2.0`, run `npm install --save-exact @morvillestudios/maverick@1.2.0`. For a later release use its verified version throughout. Commit the app manifest and updated lockfile together. Three.js is a dependency of Maverick.
 
 ### Before publication
 
 1. In the engine checkout, follow [Prepare and inspect](engineering/npm-release.md#prepare-and-inspect). Use `npm run verify:npm -- --local-only` to skip the registry dry run. Installing dependencies may still require network access.
-2. Find the exact filename and integrity in `.artifacts/npm/release.json`. Place the corresponding archive in a disposable app folder. For 1.1.0, run `npm install --no-save ./morvillestudios-maverick-1.1.0.tgz` there in place of the registry install. For a fresh generated game, use this as the first install. It also installs the declared build tools. A separate install can replace the temporary package.
+2. Find the exact filename and integrity in `.artifacts/npm/release.json`. Place the corresponding archive in a disposable app folder. For 1.2.0, run `npm install --no-save ./morvillestudios-maverick-1.2.0.tgz` there in place of the registry install. For a fresh generated game, use this as the first install. It also installs the declared build tools. A separate install can replace the temporary package.
 3. Run the same browser and build checks as for a registry install. Keep local file paths out of the app's committed dependencies. Repeat with the published version before reporting registry success.
 
 ## Choose an import

@@ -7,7 +7,7 @@ export * from './GameShellSaves';
 export interface GameGraphicsOptions {
   /** Only enable when the host can recreate the viewport. */
   backend?: 'auto' | 'webgpu' | 'webgl2';
-  /** Expose preview quality choices. Selecting a scale directly switches to manual. */
+  /** Selecting a scale switches to manual unless resolution is independent. */
   profile?: 'manual' | 'performance' | 'balanced' | 'quality' | 'auto';
   /** Supply a default to expose the selector. Original restores authored camera looks. */
   shading?: 'realistic' | 'cel' | 'anime' | 'original';
@@ -22,13 +22,15 @@ export interface GameDisplaySettings extends GameGraphicsOptions, Partial<GameAc
   renderScale: number;
 }
 export interface GameShellOptions extends GameGraphicsOptions {
+  /** Initial display resolution before player preferences. Defaults to high. */
+  initialResolution?: 'low' | 'medium' | 'high';
   /** Opt in to a player-initiated benchmark in Graphics. Results are advisory. */
   deviceScore?: DeviceScoreMenu;
   controls?: PlayerControls;
   saves?: GameSaveMenu;
   /** Bind a scoped GameAssetDelivery.apply callback, including the game's checkpoint. */
   repair?: () => Promise<'refreshing'|'current'|'deferred'>;
-  /** Keep the chosen quality budget when changing output resolution. */
+  /** Keep quality when changing resolution. Defaults to true if initialResolution is supplied. */
   independentResolution?: boolean;
   /** Supply {} to expose subtitles, text sizing and reduced motion in the options dialog. */
   accessibility?: Partial<GameAccessibility>;
@@ -50,6 +52,44 @@ export interface GameShell {
   cycleShading(): void;
   setFullscreen(active: boolean): Promise<void>;
   dispose(): void;
+}
+
+type GamePreferences = Partial<Omit<GameDisplaySettings,'master'|'music'|'sfx'>>;
+const resolutionScales = {high:1, medium:.8, low:.65} as const;
+const choices = {
+  backend: ['auto','webgpu','webgl2'],
+  profile: ['manual','performance','balanced','quality','auto'],
+  shading: ['original','realistic','cel','anime'],
+  renderScale: [resolutionScales.high,resolutionScales.medium,.75,resolutionScales.low,.5],
+  shadows: [true,false],
+  brightness: [85,100,115],
+  filter: ['pixelated','auto'],
+  subtitles: [true,false],
+  uiScale: [1,1.25,1.5,2],
+  reducedMotion: [true,false],
+} as const;
+
+const preferenceKey = (key: string) => 'maverick.graphics.' + key;
+
+/** Inspect only recognized saved settings. No writes. Unavailable or unusable data returns undefined. */
+export function readGamePreferences(storageKey: string, owner?: Window | null): Readonly<GamePreferences> | undefined {
+  if (!storageKey) return;
+  try {
+    const view = owner === undefined ? window : owner;
+    const raw = view?.localStorage.getItem(preferenceKey(storageKey));
+    if (!raw) return;
+    const record = JSON.parse(raw);
+    if (!record || typeof record !== 'object' || Array.isArray(record)) return;
+    const saved: GamePreferences = {};
+    for (const key of Object.keys(choices) as (keyof typeof choices)[]) {
+      const field = key === 'renderScale' ? 'scale' : key;
+      const values: readonly unknown[] = choices[key];
+      if (Object.prototype.hasOwnProperty.call(record,field) && values.includes(record[field])) {
+        Object.assign(saved,{[key]:record[field]});
+      }
+    }
+    return Object.keys(saved).length ? saved : undefined;
+  } catch { return; }
 }
 
 const styles = `
@@ -85,6 +125,7 @@ const styles = `
 [data-maverick-shell] dialog input {grid-column:1/-1;width:100%;accent-color:#75e2cf;margin:0}
 [data-maverick-shell] dialog output {color:#8af0db;font-variant-numeric:tabular-nums}
 [data-maverick-shell] dialog strong {font-size:1.2857em}
+[data-maverick-shell] dialog>strong {display:block}
 [data-maverick-shell] dialog[data-large] label{grid-template-columns:minmax(0,1fr);overflow-wrap:anywhere}
 [data-maverick-shell] dialog[data-large] [data-row]{flex-wrap:wrap;overflow-wrap:anywhere}
 [data-maverick-shell] dialog select{min-width:0;max-width:100%}
@@ -100,7 +141,9 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
   const doc = host.ownerDocument;
   const ratio = options.aspectRatio;
   if (ratio !== undefined && (!Number.isFinite(ratio) || ratio <= 0)) throw RangeError('Invalid aspect ratio');
-  const settings: GameDisplaySettings = {master:1,music:1,sfx:1, renderScale:1};
+  const initialScale = resolutionScales[options.initialResolution ?? 'high'];
+  if (!Number.isFinite(initialScale)) throw RangeError('Invalid initial resolution');
+  const settings: GameDisplaySettings = {master:1,music:1,sfx:1, renderScale:initialScale};
   for (const bus of ['master','music','sfx'] as const) {
     const volume = options.volumes?.[bus] ?? 1;
     if (!Number.isFinite(volume) || volume < 0 || volume > 1) throw RangeError('Invalid '+bus+' volume');
@@ -185,12 +228,8 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
       change(key,input.valueAsNumber/100);
     };
   }
-  const store = options.storageKey && 'maverick.graphics.'+options.storageKey;
-  let saved: Partial<GameDisplaySettings> & {scale?: number} = {};
-  if (store) {
-    try { saved = JSON.parse(doc.defaultView?.localStorage.getItem(store) ?? '{}') || {}; }
-    catch { /* Storage can be disabled. */ }
-  }
+  const store = options.storageKey && preferenceKey(options.storageKey);
+  const saved = readGamePreferences(options.storageKey ?? '',doc.defaultView) ?? {};
   const defaults: (()=>void)[] = [];
   let score: ReturnType<typeof mountDeviceScore> | undefined;
   function applyGraphics(notify = true) {
@@ -211,13 +250,14 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
       const {renderScale,backend,profile,shading,brightness,shadows,filter} = settings;
       const graphics = controls.graphics === false ? {} : {scale:renderScale,backend,profile,shading,brightness,shadows,filter};
       const access = options.accessibility ? {subtitles:settings.subtitles,uiScale:settings.uiScale,reducedMotion:settings.reducedMotion} : {};
-      try { doc.defaultView?.localStorage.setItem(store, JSON.stringify({...saved,...graphics,...access})); }
+      const {renderScale:scale,...other} = saved;
+      try { doc.defaultView?.localStorage.setItem(store, JSON.stringify({...other,scale,...graphics,...access})); }
       catch { /* Settings still work without storage. */ }
     }
     options.onSettings?.({...settings});
   }
-  function selector<K extends keyof GameGraphicsOptions | keyof GameAccessibility | 'renderScale'>(key: K, label: string,
-    initial: GameDisplaySettings[K], values: GameDisplaySettings[K][], labels: string[]) {
+  function selector<K extends keyof GamePreferences>(key: K, label: string,
+    initial: GameDisplaySettings[K], values: readonly GameDisplaySettings[K][], labels: string[]) {
     const title = key==='renderScale'?'Resolution':key==='profile'?'Graphics quality':label;
     const select = add(add(dialog,'label',title),'select');
     select.setAttribute('aria-label',label);
@@ -226,12 +266,12 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
       settings[key] = value;
       select.value = String(value);
     };
-    const prior = key === 'renderScale' ? saved.scale : saved[key];
+    const prior = saved[key];
     set(values.find(value=>value===prior) ?? initial);
     if (key !== 'subtitles' && key !== 'reducedMotion' && key !== 'uiScale') defaults.push(()=>set(initial));
     select.onchange = () => {
       set(values[select.selectedIndex] ?? initial);
-      if (key === 'renderScale' && profile && !options.independentResolution) {
+      if (key === 'renderScale' && profile && !(options.independentResolution ?? (options.initialResolution !== undefined))) {
         settings.profile = 'manual';
         profile.value = 'manual';
       }
@@ -242,18 +282,17 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
   let shading: HTMLSelectElement | undefined, profile: HTMLSelectElement | undefined, scale: HTMLSelectElement | undefined;
   if (controls.graphics !== false) {
     if (options.shading) {
-      const modes: NonNullable<GameGraphicsOptions['shading']>[] = ['realistic','cel','anime'];
-      if (options.shading==='original') modes.unshift('original');
+      const modes = options.shading==='original' ? choices.shading : choices.shading.slice(1);
       shading = selector('shading','Shading',options.shading,modes,modes.map(v=>v==='original'?'Original':v==='anime'?'Anime':v==='cel'?'Cel':'Realistic'));
     }
     if (options.backend) selector('backend','Graphics backend',options.backend,
-      ['auto','webgpu','webgl2'],['Auto','WebGPU','WebGL2']);
+      choices.backend,['Auto','WebGPU','WebGL2']);
     profile = options.profile && selector('profile','Preview quality',options.profile,
-      ['manual','performance','balanced','quality','auto'],['Manual','Performance','Balanced','Quality','Auto']);
-    scale = selector('renderScale','Render scale',1,[1,.8,.75,.65,.5],['High · 100%','Medium · 80%','75%','Low · 65%','50%']);
-    if (options.shadows !== undefined) selector('shadows','Shadows',options.shadows,[true,false],['On','Off']);
-    if (options.brightness !== undefined) selector('brightness','Brightness',options.brightness,[85,100,115],['85%','100%','115%']);
-    if (options.filter) selector('filter','Pixel filtering',options.filter,['pixelated','auto'],['Pixelated','Smooth']);
+      choices.profile,['Manual','Performance','Balanced','Quality','Auto']);
+    scale = selector('renderScale','Render scale',initialScale,choices.renderScale,['High · 100%','Medium · 80%','75%','Low · 65%','50%']);
+    if (options.shadows !== undefined) selector('shadows','Shadows',options.shadows,choices.shadows,['On','Off']);
+    if (options.brightness !== undefined) selector('brightness','Brightness',options.brightness,choices.brightness,['85%','100%','115%']);
+    if (options.filter) selector('filter','Pixel filtering',options.filter,choices.filter,['Pixelated','Smooth']);
     button(dialog,'Reset graphics','Reset graphics',()=>{
       defaults.forEach(reset=>reset());
       applyGraphics();
@@ -268,9 +307,9 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
     const { subtitles = true, uiScale = 1, reducedMotion } = options.accessibility;
     const reduced = reducedMotion ?? doc.defaultView?.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
     add(dialog,'strong','Accessibility');
-    selector('subtitles','Subtitles',subtitles,[true,false],['On','Off']);
-    selector('uiScale','Interface size',uiScale,[1,1.25,1.5,2],['100%','125%','150%','200%']);
-    selector('reducedMotion','Reduced motion',reduced,[true,false],['On','Off']);
+    selector('subtitles','Subtitles',subtitles,choices.subtitles,['On','Off']);
+    selector('uiScale','Interface size',uiScale,choices.uiScale,['100%','125%','150%','200%']);
+    selector('reducedMotion','Reduced motion',reduced,choices.reducedMotion,['On','Off']);
   }
   applyGraphics(false);
   if (options.repair && controls.repair !== false) {

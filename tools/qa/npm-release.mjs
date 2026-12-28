@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import {installedGuides} from './release-docs.mjs'
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import fs from 'node:fs'
@@ -132,6 +133,7 @@ if (process.argv[1] && import.meta.url===pathToFileURL(fs.realpathSync.native(pr
   fs.copyFileSync(path.join(destination,'release.json'),path.join(cwd,'release.json'))
   fs.copyFileSync('tools/qa/check-npm-consumer.mjs',path.join(cwd,'check-npm-consumer.mjs'))
   execFileSync(process.execPath,['check-npm-consumer.mjs'],{cwd,stdio:'inherit'})
+  for(const pkg of packages)installedGuides(path.join(cwd,'node_modules',pkg.name),pkg)
   if(process.env.GITHUB_STEP_SUMMARY) {
     for(const pkg of packages)fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,
       'Verified registry install of '+pkg.name+'@'+pkg.version+' ('+pkg.tag+') '+pkg.integrity+'\n\n')

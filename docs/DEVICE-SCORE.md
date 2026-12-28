@@ -1,5 +1,7 @@
 # Device Score for PC and VR
 
+[Run the standalone test](https://maverick.morvillestudios.com/device-score/) · [Read browser capabilities and timing results](https://github.com/Morville-Studios/maverick/blob/master/docs/DEVICE-OBSERVATIONS-12.md)
+
 Open **Town Square → Graphics → Device Score** after loading. Choose **Test device** for the screen or **Test in VR** in an immersive-capable browser over HTTPS. Face forward and stay still. Select cancels in VR. The test ends its own session. Cancel or close Graphics to stop. Changing settings clears results. Town Square pauses gameplay for the test and shows the device measurements alone until its own presets are calibrated.
 
 Read each row separately. Grades increase from **F** through **E, D, C, B** to **A**. If a game needs CPU D, graphics D and memory E, a device with CPU E, graphics A and memory F falls short in CPU and memory. Try fewer simulated characters and smaller assets. For a graphics shortfall try Performance or lower resolution. Retest at the new settings. The warning never blocks play.

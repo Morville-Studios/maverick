@@ -3,6 +3,7 @@ import type {WebGLRenderer,MeshPhysicalMaterial} from 'three'
 import {createSceneViewport,type Frame3D,type Status} from './index.js'
 import {ViewportError} from './viewport-error.js'
 import {acquireDevice} from './gpu-device.js'
+import {attachDeviceClock} from './device-timestamps.js'
 import {webgpuPresentation} from './webgpu-presentation.js'
 import type {GraphicsOptions3D} from './graphics-session.js'
 
@@ -99,6 +100,7 @@ export async function openGPU(canvas:HTMLCanvasElement,options:GraphicsOptions3D
       // The host may sample multiple absolute times within one browser frame.
       gpu._nodes?.nodeFrame.update()
     },compile:screen.compile})
+    attachDeviceClock(view,device,gpu.backend)
     return {view,features:Array.from(device.features),maxTextureSize:limit}
   }catch(error){
     try{renderer?.dispose()}finally{device.destroy()}

@@ -1,10 +1,11 @@
 // Real WebGL2 loss and repeated camera-bank captures, independent of a film or editor.
-export async function check(){
+export async function check(pair=false){
   const {createGraphicsSession3D,FrameProfiler3D}=await import('/dist/production.js')
   const {createCameraBank,passes}=await import('/dist/cinematic/index.js')
   const {surfaces}=await import('/dist/passes.js')
   const assert=(ok,reason)=>{if(!ok)throw Error(reason)}
   const same=(a,b,label)=>assert(JSON.stringify(a)===JSON.stringify(b),label+' '+JSON.stringify([a,b]))
+  const samePixels=(a,b)=>assert(a.rgba.length===b.rgba.length&&a.rgba.every((v,i)=>v===b.rgba[i]),'Actor tint leaked')
   const host=document.createElement('div')
   document.body.appendChild(host)
   const bytes=await (await fetch('/rowan.glb')).arrayBuffer()
@@ -12,6 +13,7 @@ export async function check(){
   const camera={kind:'perspective',position:[0,1.3,3.5],target:[0,1,0],fov:.75}
   const panels=[{...camera,id:'left',rect:[0,0,.5,1]},
     {...camera,id:'right',position:[1.7,1.6,3],rect:[.5,0,.5,1]}]
+  if(pair)panels.splice(0,2,{...camera,id:'pair',rect:[0,0,1,1]})
   const attachments=[{actor:'left',node:'marker',joint:'hand_r',offset:[0,.03,0]}]
   const frame=(seconds,shadows=true)=>({
     camera,ambient:1.3,sun:{position:[2,4,3],intensity:1.8,shadows,shadowSize:512},
@@ -20,7 +22,7 @@ export async function check(){
     nodes:[{shape:'box',id:'floor',position:[0,-.1,0],scale:[8,.2,6]},
       {shape:'box',id:'marker',color:0xff0000,scale:[.1,.12,.2]}]
   })
-  const shutter={frame:12,rate:24,count:3,angle:180,seed:19}
+  const shutter={frame:12,rate:24,count:pair?2:3,angle:180,seed:19}
   function compare(a,b){
     const diff={}
     for(const pass of [...passes,'shutter']){
@@ -50,12 +52,12 @@ export async function check(){
       const input=frame(.5,shadows),images={}
       const renderer=surfaces.get(session.view),renderShadow=renderer.shadowMap.render
       meter.measure(1,()=>bank.render(input,panels,options))
-      const {actorBatches,draws}=meter.latest()
+      const {actorBatches,draws,triangles,submitMs}=meter.latest()
       assert(renderer.shadowMap.render===renderShadow,'Leaked shadow state')
-      if(batchShadows){
+      if(batchShadows&&actorBatches.submissions){
         meter.measure(2,()=>bank.render(input,panels.map(p=>({...p,jitter:[.1,.2]})),options))
         const jitter=meter.latest().actorBatches
-        assert(!jitter.submissions&&jitter.fallbacks.jitter===2,'Unstable shutter submission')
+        assert(!jitter.submissions&&jitter.fallbacks.jitter===panels.length,'Unstable shutter submission')
       }
       for(const pass of passes)images[pass]=bank.capture(input,panels,pass,{...options,previous})
       assert(Object.values(images.id.objects).some(o=>o.id==='marker'),'Missing prop')
@@ -65,7 +67,7 @@ export async function check(){
       assert(previous.size===0,'Retained history')
       const counts={...meter.memory(),...renderer.info.memory,retained:session.retainedBytes}
       assert(counts.retained===bytes.byteLength&&counts.geometryBytes>0,'Unexpected asset residency')
-      return {images,counts,actorBatches,draws}
+      return {images,counts,actorBatches,draws,triangles,submitMs}
     }finally{meter.dispose()}
   }
   const report={batches:[],recovery:[]}
@@ -80,13 +82,28 @@ export async function check(){
         const grouped=await take(batched,bank,shadows,true)
         const diff=compare(isolated.images,grouped.images)
         const {actorBatches,draws}=grouped
-        assert(actorBatches.submissions===2&&actorBatches.instances===4&&draws<isolated.draws,
+        assert(actorBatches.submissions===panels.length&&actorBatches.instances===2*panels.length&&draws<isolated.draws,
           JSON.stringify({shadows,actorBatches,draws,isolated:isolated.draws}))
-        report.batches.push({shadows,actorBatches,draws:[isolated.draws,draws],diff})
+        report.batches.push({shadows,actorBatches,draws:[isolated.draws,draws],diff,
+          stats:[isolated,grouped].map(({counts,triangles,submitMs})=>({counts,triangles,submitMs}))})
+        if(pair){
+          const options={attachments,batchShadows:true}
+          const changed=frame(.5,shadows)
+          changed.actors[0].colors={top:0xff0033}
+          const override=bank.capture(changed,panels,'beauty',options)
+          assert(override.rgba.some((v,i)=>v!==grouped.images.beauty.rgba[i]),'Missing actor tint')
+          samePixels(override,baseline.capture(changed,panels,'beauty',{attachments}))
+          samePixels(grouped.images.beauty,bank.capture(frame(.5,shadows),panels,'beauty',options))
+          for(const [session,target,batchShadows] of [[control,baseline,true],[batched,bank,false]]){
+            const alternate=await take(session,target,shadows,batchShadows)
+            compare(isolated.images,alternate.images)
+          }
+        }
       }
       const fallback=await take(batched,bank,true,false)
       assert(fallback.actorBatches.fallbacks.shadows&&!fallback.actorBatches.submissions,'Missing shadow fallback')
     }finally{bank.dispose();batched.dispose()}
+    if(pair)return report
 
     const reference=await take(control,baseline,true,false)
     const session=await open(false)

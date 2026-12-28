@@ -1,3 +1,4 @@
+import {percentiles} from './device-times.js'
 /** Version 1 compares only results from the same display, backend and cadence. */
 export const deviceGrades=Object.freeze(['F','E','D','C','B','A'] as const)
 export const deviceResources=Object.freeze(['cpu','graphics','memory'] as const)
@@ -49,7 +50,7 @@ function object(value:unknown):value is Record<string,unknown>{
 function positive(value:unknown):value is number{
   return typeof value==='number'&&Number.isSafeInteger(value)&&value>0
 }
-function profileOf(value:unknown):DeviceProfile{
+export function profileOf(value:unknown):DeviceProfile{
   if(!object(value))throw RangeError('Invalid device profile')
   const {mode,backend,width,height,hz}=value
   if((mode!=='pc'&&mode!=='vr')||(backend!=='webgl2'&&(backend!=='webgpu'||mode==='vr'))||
@@ -92,13 +93,7 @@ export function validateDeviceRequirements(value:unknown):DeviceRequirements{
 /** Additional bytes exercised by a stage. Never a claim about total RAM or VRAM. */
 export function deviceMemoryBytes(grade:DeviceGrade){return 2**(20+rank(grade))}
 
-function percentiles(values:readonly number[]|undefined,interval=false){
-  if(!Array.isArray(values)||values.length<30)return
-  for(const v of values)if(!Number.isFinite(v)||v<0||(interval&&v===0))return
-  const sorted=[...values].sort((a,b)=>a-b)
-  return {p95:sorted[Math.ceil(sorted.length*.95)-1],p99:sorted[Math.ceil(sorted.length*.99)-1]}
-}
-function stable(frames:{p95:number,p99:number},budget:number){
+export function stableDeviceFrames(frames:{p95:number,p99:number},budget:number){
   return frames.p95<=budget*1.15&&frames.p99<=budget*1.5
 }
 
@@ -120,7 +115,7 @@ export function assessDeviceSample(profile:DeviceProfile,sample:DeviceSample):'p
     if(!gpu)return 'unverified'
     if(gpu.p95>budget*.9)return 'fail'
   }
-  return stable(frames,budget)?'pass':'fail'
+  return stableDeviceFrames(frames,budget)?'pass':'fail'
 }
 
 export function gradeDevice(input:DeviceProfile,samples:readonly DeviceSample[]):DeviceScore{
@@ -199,7 +194,7 @@ export function deriveDeviceRatings(input:DeviceScore,demand:DeviceDemand):Devic
   const score=measured(input)
   if(key(score.profile)!==key(profileOf(demand.profile)))throw RangeError('Game and calibration profiles differ')
   const frames=percentiles(demand.framesMs,true)
-  if(!frames||!stable(frames,1000/score.profile.hz)||!positive(demand.bytes))
+  if(!frames||!stableDeviceFrames(frames,1000/score.profile.hz)||!positive(demand.bytes))
     throw RangeError('Insufficient or unstable game capture')
   function required(resource:DeviceResource){
     const max=score.ratings[resource]

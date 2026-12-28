@@ -1,10 +1,12 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {existsSync,readFileSync} from 'node:fs'
+import {createHash} from 'node:crypto'
+import {existsSync,readFileSync,readdirSync} from 'node:fs'
 
 const portal='docs/tutorial/'
 const games={
   "office": "office3d",
+  "signal-run": "../docs/tutorial/signal-run",
   "town": "spatial/town",
   "cinema": "spatial/cinema",
   "controller": "controller",
@@ -45,4 +47,16 @@ for(const [route,source] of Object.entries(games)){
 test('gallery covers the full demo set with local previews',()=>{
   assert.equal(gallery.match(/<article class="showcase-card"/g).length,Object.keys(games).length)
   for(const [,src] of gallery.matchAll(/<img [^>]*src="(\.[^"]+)"/g))assert.ok(existsSync(portal+src),src)
+})
+
+test('Signal Run serves the two declared Avatarium models from its own export',()=>{
+  const root=portal+'signal-run/'
+  const {assets}=JSON.parse(read(root+'room.json'))
+  assert.equal(assets.length,2)
+  assert.deepEqual(readdirSync(root+'models').sort(),assets.map(a=>a.sha256+'.glb').sort())
+  for(const {sha256,bytes} of assets){
+    const model=readFileSync(root+'models/'+sha256+'.glb')
+    assert.equal(model.length,bytes)
+    assert.equal(createHash('sha256').update(model).digest('hex'),sha256)
+  }
 })

@@ -74,6 +74,22 @@ function validateVariant(variant:Variant, manifest:CharacterManifest3D, build:Ca
   for(const region of manifest.coverage)if(!covered.has(region))throw Error('Missing coverage '+region)
 }
 
+/** @internal */
+export function validateCharacterManifest(manifest:CharacterManifest3D,build:CastBuild3D){
+  named(manifest.character)
+  named(manifest.projectId)
+  named(manifest.revision)
+  named(manifest.rigProfile)
+  if(manifest.version!==1||manifest.projectId!==build.projectId||manifest.revision!==build.revision||
+    !manifest.variants.length||manifest.fixed!==undefined&&typeof manifest.fixed!=='boolean'||
+    manifest.fixed&&manifest.variants.length!==1)throw Error('Invalid character identity, revision or fixed outfit')
+  unique(manifest.coverage)
+  unique(manifest.morphs??[])
+  unique(manifest.variants.map(v=>v.member))
+  for(const [socket,joint] of Object.entries(manifest.sockets??{})){named(socket);named(joint)}
+  for(const v of manifest.variants)validateVariant(v,manifest,build)
+}
+
 /** One stream per actor. Share a CastLibrary3D per viewport. Calls supersede
  * earlier requests. Only a fully checked target replaces the current lease. */
 export class CharacterStream3D {
@@ -86,18 +102,7 @@ export class CharacterStream3D {
   constructor(private readonly library:CastLibrary3D, manifest:CharacterManifest3D, build:CastBuild3D,
     private readonly read:Reader, readonly actorId:string) {
     named(actorId)
-    named(manifest.character)
-    named(manifest.projectId)
-    named(manifest.revision)
-    named(manifest.rigProfile)
-    if(manifest.version!==1||manifest.projectId!==build.projectId||manifest.revision!==build.revision||
-      !manifest.variants.length||manifest.fixed!==undefined&&typeof manifest.fixed!=='boolean'||
-      manifest.fixed&&manifest.variants.length!==1)throw Error('Invalid character identity, revision or fixed outfit')
-    unique(manifest.coverage)
-    unique(manifest.morphs??[])
-    unique(manifest.variants.map(v=>v.member))
-    for(const [socket,joint] of Object.entries(manifest.sockets??{})){named(socket);named(joint)}
-    for(const v of manifest.variants)validateVariant(v,manifest,build)
+    validateCharacterManifest(manifest,build)
     this.manifest=structuredClone(manifest)
     const members=new Set(manifest.variants.map(v=>v.member))
     this.build={...build,entries:structuredClone(build.entries.filter(e=>members.has(e.id)))}

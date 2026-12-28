@@ -4,12 +4,12 @@ import path from 'node:path'
 import fs from 'node:fs'
 import {installed} from './build.mjs'
 
-// The three new games share one runtime and load only their own entry point.
+// These pages share one runtime and load only their own entry point.
 // Leave absolute and relative project imports alone. Only the npm package is shared.
 export async function buildLessons(dest) {
   installed(false)
   const root=fileURLToPath(new URL('../', import.meta.url))
-  const routes={management:'market',mission:'mission','spatial/beacon':'beacon'}
+  const routes={management:'market',mission:'mission','spatial/beacon':'beacon','device-score':'device-score'}
   const input=Object.keys(routes).map(dir=>path.join(root,dir,'index.html'))
   const result=await build({root,configFile:false,publicDir:false,base:'./',
     plugins:[{name:'lesson-engine',enforce:'pre',resolveId(id){

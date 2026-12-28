@@ -1,0 +1,3 @@
+# ADR 0075 · Optional game evidence
+
+Under the approved additive 1.2 design, use a separate package entry for headless checks. Keep reporting and source review out of the starter runtime. Reuse DeviceProfile validation and existing capture types. Bind comparisons to the scene, game, assets, preset and display. Changing the game and engine together invalidates attribution. Incomplete evidence never authorizes a pass. Accept only explicit scalar observations and bounded identifiers in diagnostic receipts. Leave trace files and private game state with the developer. Removal of the optional command leaves games and v1 device records unchanged.

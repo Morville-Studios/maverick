@@ -1,8 +1,14 @@
 # Permanent engine comparison checklist
 
-## 1.2.0 · Planned facial playback checks
+## 1.2.0 · Active efficiency, device and facial playback checks
 
-[F12-01 through F12-05](SPEC-1.2.0.md) are open and on hold. These extend the playback checks behind V11-03. Preserve all existing 1.1.0 evidence and visual review requirements. No new comparison result is claimed.
+[CF12-01–08](engineering/tasks/MAV-161.md) add eight character fidelity checks for 87 total. Record model coverage, visual approval and performance separately. Reuse earlier evidence without counting an existing check twice.
+
+**79 checks** comprise the original 25 below, [45 additions](SPEC-1.2.0.md#additional-acceptance-criteria), [six integration checks](SPEC-1.2.0.md#consumer-integration) and [QA12-01 through QA12-03](SPEC-1.2.0.md#scenario-debugging-and-automated-playtests). Preserve G081, G113 and P33. Track game-loop playback, tick completion and comparison coverage separately from IDE acceptance. The [consumer mapping](engineering/tasks/MAV-159.md#feedback-intake) adds evidence to existing checks without increasing their count. The [roadmap](ROADMAP.md#current-priorities) indexes FIX12-01–08, RT12-01–05, DS12-07–11, WORLD12-01–05, RENDER12-01–06, LIFE12-01–06, DEV12-01–05 and REL12-01–05. Retain historical IDs and outcomes. The browser lifecycle checks leave excluded platform targets unchanged. Count each new ID once, including where multiple IDs cite the same evidence.
+
+[PERF-01–PERF-14 and DS12-01–DS12-06](SPEC-1.2.0.md#runtime-efficiency) add 20 checks. [MAV-159](engineering/tasks/MAV-159.md) tracks evidence and authorization. Preserve DS-01–DS-04, G051 and existing performance and visual gates. Count completed investigations, shipped capabilities, measured improvements, visual approval, competitor evidence and physical qualification separately. A rejected prototype earns no feature or speedup credit.
+
+[F12-01 through F12-05](SPEC-1.2.0.md) passed the installed engine fixtures. These extend the playback checks behind V11-03. Preserve all existing 1.1.0 evidence and visual review requirements. No new comparison result is claimed.
 
 [AV11-01 through AV11-04](benchmarks/avatarium11.md) supplement V11-02, V11-03, V11-05, V11-06 and V11-07. The [presentation retest](benchmarks/avatarium11.md#presentation-correction) closed all four fixed-window misses on v21. Preserve the earlier results and track original export review, performance and device qualification separately.
 

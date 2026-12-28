@@ -205,15 +205,49 @@ try {
   }
   if(portal&&!townOnly){
     await send('Page.navigate',{url:origin+'/examples'})
-    await wait("document.querySelectorAll('article.showcase-card').length===11")
+    await wait("document.querySelectorAll('article.showcase-card').length===12")
     console.log('Managed launch and scene recovery',await run('('+loadingProbe.toString()+')()'))
     assert.deepEqual(errors,[])
   }
   if(portal&&!townOnly&&!process.argv.includes('--loading')){
-    for(const [id,name] of [['controller','controller'],['office-3d','office'],['vr-town','town'],['cinema-study','cinema']]){
+    for(const [id,name] of [['controller','controller'],['office-3d','office'],['vr-town','town'],['signal-run','signal-run'],['cinema-study','cinema']]){
       assert.equal(await run("document.querySelector('#"+id+" a').href"),origin+'/'+name+'/')
       await wait("document.querySelector('#"+id+" img').naturalWidth>0")
     }
+    requests.length=0
+    await send('Page.navigate',{url:origin+'/signal-run/'})
+    const hud="document.querySelector('#signal-run')?.dataset"
+    const vr="document.querySelector('#room-vr')"
+    await wait(hud+"?.step==='0' && !document.querySelector('[data-maverick-loading]')")
+    async function cue(code,step){
+      const key=code==='Space'?' ':code.slice(-1).toLowerCase()
+      const event={code,key,windowsVirtualKeyCode:key.toUpperCase().charCodeAt(0)}
+      await send('Input.dispatchKeyEvent',{type:'keyDown',...event})
+      await wait(hud+".step==='"+step+"'")
+      await send('Input.dispatchKeyEvent',{type:'keyUp',...event})
+      await wait(hud+".held===''")
+    }
+    await cue('KeyD',1)
+    await cue('KeyW',2)
+    await cue('Space',3)
+    if(stereo){
+      await wait(vr+" && !"+vr+".hidden")
+      await run(vr+".click()")
+      await wait(vr+".textContent==='Exit VR' && stereo.eyes?.length===2")
+      assert.ok(await run("stereo.error===0 && stereo.eyes.every(count=>count>1)"))
+      await run(vr+".click()")
+      await wait(vr+".textContent==='Enter VR'")
+    }
+    assert.equal(await run(hud+".checkpoint"),'3')
+    await cue('KeyA',4)
+    await cue('KeyS',5)
+    await cue('Space',6)
+    await cue('Space',0)
+    assert.equal(await run('scrollY'),0)
+    assert.equal(new Set(requests.filter(url=>url.startsWith(origin+'/signal-run/models/')&&url.endsWith('.glb'))).size,2)
+    assert.deepEqual(requests.filter(url=>/^https?:/.test(url)&&!url.startsWith(origin+'/signal-run/')&&url!==origin+'/favicon.ico'),[])
+    assert.deepEqual(errors,[])
+    console.log('Signal Run completed and restarted',stereo?'with stereo entry and desktop return':'on desktop')
     await visit('office',"document.querySelector('#status')?.textContent.includes('gold marker') && !document.querySelector('[data-maverick-loading]')")
   }
   if(!townOnly&&!process.argv.includes('--loading')&&(process.argv.includes('--cinema')||portal||process.argv.includes('--exports'))){

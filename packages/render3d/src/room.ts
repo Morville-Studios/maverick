@@ -8,8 +8,14 @@ import {buildLandscape, landscapeNodes, type LandscapeTile3D} from './room-lands
 export {landscapeNodes,type LandscapeTile3D} from './room-landscape.js'
 import {assetHash} from './cast-library.js'
 import type {Viewport3D} from './index.js'
+import {captureRoom,roomClip,roomIdentity,stageRoom,type RoomSnapshot3D} from './room-snapshot.js'
+export type {RoomSnapshot3D} from './room-snapshot.js'
+import {validateRoomCharacters,type RoomCharacter3D,type RoomTiers3D} from './room-character-data.js'
+export type {RoomCharacter3D,RoomTiers3D} from './room-character-data.js'
+export {createRoomCharacters3D} from './room-characters.js'
 
 export interface RoomActor3D {
+  character?:RoomCharacter3D
   id:string
   asset:string
   position:Vec3
@@ -28,7 +34,7 @@ export interface Room3D {
   world:Pick<Frame3D,'camera'|'background'|'ambient'|'sun'>
   landscape?:LandscapeTile3D[]
   nodes:(Node3D & {solid?:boolean;spin?:number;travel?:{offset:Vec3;seconds:number}})[]
-  assets:{id:string;sha256:string;bytes:number}[]
+  assets:{id:string;sha256:string;bytes:number;tiers?:RoomTiers3D}[]
   actors:RoomActor3D[]
   bounds:readonly [number,number,number,number]
 }
@@ -91,10 +97,12 @@ export function validateRoom(room:Room3D){
     if(!assets.has(a.asset)||!['player','patrol','static'].includes(a.control))throw Error('Invalid actor '+a.id)
     if(a.control==='player'&&++players>1)throw Error('Only one player controller is allowed')
     if(a.control==='patrol'&&!a.route?.length)throw Error('Missing patrol route '+a.id)
+    const radius=a.character?.bounds?.radius??.25
     for(const p of [a.position,...a.route??[]])if(!Array.isArray(p)||p.length!==3||!p.every(Number.isFinite)||
-      p[0]<minX+.25||p[2]<minZ+.25||p[0]>maxX-.25||p[2]>maxZ-.25)
+      p[0]<minX+radius||p[2]<minZ+radius||p[0]>maxX-radius||p[2]>maxZ-radius)
       throw Error('Invalid waypoint '+a.id)
   }
+  validateRoomCharacters(room)
 }
 
 /** World-axis bounds of authored geometry, including inherited transforms. */
@@ -152,15 +160,41 @@ export function createRoomSimulation(source:Room3D,behavior?:RoomBehavior3D, opt
   if(options.actorCollisions&&grid)throw Error('Actor collisions require a painted landscape')
   const terrain=room.landscape?.length?buildLandscape(room,boxes,options.actorCollisions):undefined
   const tiles=landscapeNodes(room)
-  const agents=room.actors.map(actor=>{
-    const body=new CharacterController3D({position:actor.position})
-    const nav=grid&&actor.control==='patrol'?new NavigationAgent3D(grid,body):undefined
+  const createAgents=()=>room.actors.map(actor=>{
+    const bounds=actor.character?.bounds
+    const body=new CharacterController3D({position:actor.position,radius:bounds?.radius,height:bounds?.height})
+    const nav=grid&&actor.control==='patrol'?new NavigationAgent3D(
+      bounds?new NavigationGrid3D({...grid.options,radius:body.radius,height:body.height}):grid,body):undefined
     return {actor,body,nav,move:terrain?.(actor,body),index:0,elapsed:0,clip:actor.idle}
   })
-  let tick=0
+  let agents=createAgents(),tick=0,stepping=false
+  let identity:string|undefined
+  function key(){
+    if(stepping)throw Error('Room snapshots require a tick boundary')
+    return identity??=roomIdentity(room)
+  }
+  const stage=(value:unknown)=>stageRoom(value,key(),createAgents)
   return {
     get tick(){return tick},
+    /** Fixed-tick JSON checkpoint. Painted landscapes are unsupported in v1. */
+    snapshot():RoomSnapshot3D{return captureRoom(key(),tick,agents)},
+    /** Use directly as a SaveSlots validator for this room. */
+    validateSnapshot(value:unknown):value is RoomSnapshot3D {
+      try{stage(value);return true}catch{return false}
+    },
+    restore(value:unknown){
+      const next=stage(value)
+      agents=next.units
+      tick=next.tick
+    },
     step(input:CharacterInput3D={}){
+      if(stepping)throw Error('Cannot reenter Room step')
+      stepping=true
+      try{advance(input)}finally{stepping=false}
+    },
+    frame
+  }
+  function advance(input:CharacterInput3D){
       for(const unit of agents){
         const {actor,body,nav}=unit
         const controls=actor.control==='player'?(behavior?.(actor,tick,input)??input):{}
@@ -175,15 +209,13 @@ export function createRoomSimulation(source:Room3D,behavior?:RoomBehavior3D, opt
           }
           nav.step(1/60)
         }
-        const s=body.state
-        const clip=actor.control!=='static'&&!s.grounded&&actor.jump?actor.jump:
-          s.running&&actor.run?actor.run:s.moving&&actor.walk?actor.walk:actor.idle
+        const clip=roomClip(unit)
         unit.elapsed=clip===unit.clip?unit.elapsed+1/60:0
         unit.clip=clip
       }
       tick++
-    },
-    frame():Frame3D {
+  }
+  function frame():Frame3D {
       const actors=agents.map(({actor,body,elapsed,clip}):Actor3D=>{
         const {x,y,z,heading}=body.state
         return {id:actor.id,asset:actor.asset,position:[x,y,z],rotation:[0,heading,0],
@@ -199,7 +231,6 @@ export function createRoomSimulation(source:Room3D,behavior?:RoomBehavior3D, opt
         const [x,y,z]=n.rotation??[0,0,0]
         return {...n,rotation:[x,y+tick*n.spin/60,z] as Vec3}
       }).concat(tiles)}
-    }
   }
 }
 

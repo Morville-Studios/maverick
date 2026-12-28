@@ -12,9 +12,9 @@ export interface Entry {root:Object3D;parts:Part[];spec:Actor3D}
 const identity=new Matrix4(),modelView=new Matrix4(),normal=new Matrix3()
 // Layer and expression overrides affect the palette even at identical clip times.
 const signature=(spec:Actor3D)=>spec.clipLayers||spec.clipOrder||spec.jointOffsets||spec.morphs||
-  spec.morphOffsets||spec.motions||spec.blend
+  spec.morphOffsets||spec.meshMorphs||spec.motions||spec.blend
   ? JSON.stringify(['layers',spec.rotation,spec.scale,spec.motion,spec.clipOrder,spec.clipLayers,
-    spec.jointOffsets,spec.morphs,spec.morphOffsets,spec.motions,spec.blend])
+    spec.jointOffsets,spec.morphs,spec.morphOffsets,spec.meshMorphs,spec.motions,spec.blend])
   : JSON.stringify([spec.rotation??null,spec.scale??1,
   spec.motion?.clip,spec.motion?.seconds,spec.motion?.loop!==false])
 

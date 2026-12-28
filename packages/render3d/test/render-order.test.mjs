@@ -54,7 +54,12 @@ test('pooled portrait retains order, coverage and picking across tint, cuts, dis
         assert.equal(a.material.opacity,.65)
         assert.equal(a.material.depthWrite,false)
         assert.equal(a.material.alphaToCoverage,true)
-        assert.equal(a.material.alphaMap,mask)
+        // The pass must keep the actor's handle. Only its pixels belong to the host.
+        assert.equal(a.material.alphaMap,variant.alphaMap)
+        assert.notEqual(a.material.alphaMap,mask)
+        assert.equal(a.material.alphaMap.source,mask.source)
+        assert.equal(a.material.alphaMap.channel,mask.channel)
+        assert.deepEqual(a.material.alphaMap.matrix.elements,mask.matrix.elements)
         assert.equal(a.material.color.getHex(),quality==='balanced'?0x226699:0xffffff)
         assert.equal(pickScene3D(ray,scene).actor,'first')
         a.material.addEventListener('dispose',()=>released++)

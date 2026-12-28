@@ -1,3 +1,4 @@
+import {characterMaterial,retireCharacterMaterial} from './character-passes.js'
 import {MeshStandardMaterial,Material,type Mesh,type Object3D,type Color} from 'three'
 import {applyStudio,feather,inferSurface} from './studio.js'
 import {hasPortrait} from './portrait-binding.js'
@@ -30,12 +31,13 @@ export function releasePool(pool?:ActorMaterialPool) {
 
 // A pool belongs to one loaded asset. The actor owns its private tint variants
 // and any hair fringe. Neither source materials nor shared colors are mutated.
-export function bindActorMaterials(meshes:readonly Mesh[],studio:boolean,pool?:ActorMaterialPool) {
+export function bindActorMaterials(meshes:readonly Mesh[],studio:boolean,pool?:ActorMaterialPool,cachePasses=false) {
   const owned = new Set<Material>()
   const colors = new Map<MeshStandardMaterial,Color>()
   const slots: Slot[]=[]
   function copy<T extends Material>(source:T):T {
     const m=source.clone()
+    if(cachePasses)characterMaterial(m)
     if(studio && m instanceof MeshStandardMaterial)applyStudio(m,inferSurface(m))
     return m
   }
@@ -63,7 +65,8 @@ export function bindActorMaterials(meshes:readonly Mesh[],studio:boolean,pool?:A
     }else{
       mesh.material=Array.isArray(source)?source.map(local):local(source)
       if(pool) ranks.set(mesh,{rank,local:mesh.material})
-      if(fringe&&mesh.material instanceof MeshStandardMaterial)owned.add(feather(mesh,mesh.material))
+      if(fringe&&mesh.material instanceof MeshStandardMaterial)
+        owned.add(characterMaterial(feather(mesh,mesh.material),mesh.material))
     }
   }
   let tinted=false
@@ -90,7 +93,7 @@ export function bindActorMaterials(meshes:readonly Mesh[],studio:boolean,pool?:A
       }
     },
     dispose(){
-      owned.forEach(m=>m.dispose())
+      owned.forEach(retireCharacterMaterial)
       owned.clear()
       if(pool)for(const mesh of meshes)ranks.delete(mesh)
     }

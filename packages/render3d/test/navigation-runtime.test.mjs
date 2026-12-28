@@ -55,11 +55,14 @@ test('G059 ten browser scene meshes, 100 local edits, 500 independent rebuild qu
   for(let seed=0;seed<10;seed++){
     const blocked=new Set(),map=scene(blocked,seed)
     for(let edit=0;edit<10;edit++){
-      const id=(seed*31+edit*19)%256,unchanged=map.tile((id+1)%256)
+      const id=(seed*31+edit*19)%256,prior=Array.from({length:256},(_,i)=>map.tile(i))
       blocked.add(id)
       map.edit(id,{walkable:false})
       const full=scene(blocked,seed)
-      assert.equal(map.tile((id+1)%256),unchanged)
+      for(let i=0;i<prior.length;i++){
+        assert.equal(map.tile(i)===prior[i],i!==id,'Only the changed tile is rebuilt')
+        assert.equal(map.tile(i).walkable,full.tile(i).walkable,'Edit is fully applied before path queries')
+      }
       for(let i=0;i<5;i++){
         const x=(id+i*43)%256,y=(seed+i*59)%256,path=map.path(x,y)
         assert.equal(!!path.length,!!full.path(x,y).length)

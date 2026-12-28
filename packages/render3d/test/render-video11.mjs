@@ -35,6 +35,14 @@ export async function check(base64){
       assert(result.join()===expected.join(),'Wrong panels '+result+' vs '+expected)
       pairs.push(result)
     }
+    // Reproduce the previous-frame reference and the subsequent two-panel
+    // capture without touching the renderer between the paired seeks.
+    for(let i=0;i<20;i++){
+      const frames=[]
+      for(const t of [.35,.85,.5,1])frames.push(await player.snapshotAt(t,{fps:24}))
+      const actual=frames.map(shot=>decode(shot.image))
+      assert(actual.join()==='8,20,12,0','Stale reference at cycle '+i+': '+actual)
+    }
     const abort=new AbortController()
     const pending=player.snapshotAt(.75,{fps:24,signal:abort.signal})
     abort.abort()

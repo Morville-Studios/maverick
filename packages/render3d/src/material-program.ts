@@ -35,6 +35,10 @@ const masks={
   checker:'mod(floor(vMavUv.x * F + P) + floor(vMavUv.y * F), 2.0)',
   pulse:'(0.5 + 0.5 * sin(P))'
 }
+/** @internal */
+export function materialLayout(p:MaterialProgram3D){
+  return (p.lighting?'lit:':'')+p.layers.map(l=>l.op+'-'+(l.pattern??'solid')).join(',')
+}
 export function validateMaterial3D(p:MaterialProgram3D){
   if(p.lighting)validateLighting(p.lighting)
   if(p.opacity!==undefined&&(!Number.isFinite(p.opacity)||p.opacity<0||p.opacity>1))throw RangeError('Invalid material opacity')
@@ -77,7 +81,7 @@ export function applyMaterial3D(m:MeshStandardMaterial,program?:MaterialProgram3
     }
     return
   }
-  const key=(p.lighting?'lit:':'')+p.layers.map(l=>l.op+'-'+(l.pattern??'solid')).join(',')
+  const key=materialLayout(p)
   if(old?.key===key){
     if(p.lighting)old.lighting?.update(p.lighting)
     p.layers.forEach((l,i)=>{

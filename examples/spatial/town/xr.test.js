@@ -2,6 +2,35 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import {Group} from 'three'
 import {attachXR} from './xr.js'
+import {townSession} from './report.js'
+
+test('Exit VR waits for its own release and ignores tracking loss and cleanup',()=>{
+  const pointers=[new Group(),new Group()],hands=[new Group(),new Group()]
+  const rig=new Group(),live=new Map(),capture=townSession('auto'),exits=[]
+  const xr=attachXR({rig,live,renderer:{xr:{
+    getController:i=>pointers[i],getHand:i=>hands[i],getCamera:()=>rig}},
+    press(p,kind){
+      capture.event(live.get(p),kind,p)
+      return p===pointers[0]?'exit':true
+    },
+    up:p=>capture.event(live.get(p),'up',p),
+    cancel:p=>capture.cancel(p,live.get(p)),
+    exit:()=>exits.push(capture.report().devices[0]),hit:()=>null})
+  const send=(i,type)=>pointers[i].dispatchEvent({type,data:{handedness:i?'right':'left'}})
+  send(0,'connected');send(1,'connected');xr.update()
+  send(0,'selectstart');send(1,'selectstart');send(1,'selectend')
+  assert.equal(exits.length,0)
+  pointers[0].visible=false;xr.update()
+  assert.equal(exits.length,0)
+  pointers[0].visible=true;xr.update()
+  send(0,'selectstart');send(0,'selectend')
+  assert.equal(exits.length,1)
+  assert.equal(exits[0].held,false)
+  assert.equal(exits[0].cycles,1)
+  assert.equal(exits[0].cancelled,1)
+  send(0,'selectstart');xr.reset()
+  assert.equal(exits.length,1)
+})
 
 test('dual input, pinch deduplication, tracking loss, stick latch and session cleanup',t=>{
   const old=globalThis.document

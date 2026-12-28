@@ -38,16 +38,17 @@ for(const name of ['cinema','town','office','circus','kungfu']){
 await buildLessons(dest)
 if(sync)console.log('Updated portal demos',dest)
 else {
-  for(const file of ['mission-preview.webp','market-preview.webp','islands-preview.webp','beacon-preview.webp','cinema-preview.png','town-preview.png','office3d/preview.png','basic/preview.png','basic/index.html','basic/maverick.esm.js']){
+  for(const file of ['mission-preview.webp','market-preview.webp','islands-preview.webp','beacon-preview.webp','cinema-preview.png','town-preview.png','signal-run-preview.webp','office3d/preview.png','basic/preview.png','basic/index.html','basic/maverick.esm.js']){
     const target=path.join(dest,'examples',file)
     fs.mkdirSync(path.dirname(target),{recursive:true})
     fs.copyFileSync(path.join(portal,'examples',file),target)
   }
+  fs.cpSync(path.join(portal,'signal-run'),path.join(dest,'signal-run'),{recursive:true})
   fs.cpSync(path.join(portal,'islands'),path.join(dest,'islands'),{recursive:true})
   fs.cpSync(path.join(portal,'controller'),path.join(dest,'controller'),{recursive:true})
   fs.copyFileSync(path.join(portal,'maverick.esm.js'),path.join(dest,'maverick.esm.js'))
   const page=fs.readFileSync(path.join(portal,'examples.html'),'utf8')
-  assert.equal(page.match(/<article class="showcase-card"/g)?.length,11)
+  assert.equal(page.match(/<article class="showcase-card"/g)?.length,12)
   fs.writeFileSync(path.join(dest,'examples.html'),page)
   console.log('Portal overlay',dest)
 }

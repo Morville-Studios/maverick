@@ -1,6 +1,7 @@
+import {characterMaterial,retireCharacterMaterial} from './character-passes.js'
 import {MeshStandardMaterial,type Material,type Mesh,type Texture} from 'three'
 import {studioFringe} from './studio.js'
-import type {Portrait3D} from './portrait.js'
+import type {Portrait3D,PortraitMap3D} from './portrait.js'
 import {portraitProgram,signature} from './portrait-shader.js'
 
 type Variant={key:string,material:MeshStandardMaterial,program:ReturnType<typeof portraitProgram>}
@@ -44,6 +45,23 @@ export function portraitPass(source:MeshStandardMaterial,pass:Material){
 
 // A variant lives only as long as its owning actor. The host owns all maps.
 export function portraitBinding(meshes:readonly Mesh[]){
+  // Three attaches context-specific disposal callbacks to a Texture. Clone the
+  // handle, sharing its Source, so loss can retire the callbacks without touching
+  // the host's texture or another viewport still using it.
+  const handles=new Map<Texture,{local:Texture;version:number;used:boolean}>()
+  function borrow(map:PortraitMap3D){
+    const texture=map as Texture
+    let entry=handles.get(texture)
+    if(!entry){
+      entry={local:texture.clone(),version:texture.version,used:true}
+      handles.set(texture,entry)
+    }else if(entry.version!==texture.version){
+      entry.local.copy(texture)
+      entry.version=texture.version
+    }
+    entry.used=true
+    return entry.local
+  }
   const variants=new Map<Material,Map<string,Variant>>()
   const restore=new Map<Mesh,Mesh['material']>()
   const hidden=new Map<Mesh,boolean>()
@@ -54,10 +72,15 @@ export function portraitBinding(meshes:readonly Mesh[]){
     hidden.clear()
     restore.clear()
     used.clear()
+    for(const entry of handles.values())entry.used=false
   }
   function prune(){
+    for(const [texture,entry] of handles)if(!entry.used){
+      entry.local.dispose()
+      handles.delete(texture)
+    }
     for(const [source,levels] of variants)if(!used.has(source)){
-      for(const v of levels.values())v.material.dispose()
+      for(const v of levels.values())retireCharacterMaterial(v.material)
       variants.delete(source)
     }
   }
@@ -73,9 +96,9 @@ export function portraitBinding(meshes:readonly Mesh[]){
       if(!levels)variants.set(source,levels=new Map())
       let v=levels.get(q)
       if(!v||v.key!==key){
-        v?.material.dispose()
-        const material=source.clone()
-        const program=portraitProgram(s,q)
+        if(v)retireCharacterMaterial(v.material)
+        const material=characterMaterial(source.clone(),source)
+        const program=portraitProgram(s,q,borrow)
         program.bind(material)
         v={key,program,material}
         portraits.set(material,v)
@@ -85,7 +108,7 @@ export function portraitBinding(meshes:readonly Mesh[]){
       m.color.copy(source.color)
       m.opacity=source.opacity
       if(s.coverage){
-        m.alphaMap=s.coverage as Texture
+        m.alphaMap=borrow(s.coverage)
         m.alphaTest=source.alphaTest||.42
         m.alphaToCoverage=true
       }

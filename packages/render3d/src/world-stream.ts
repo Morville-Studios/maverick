@@ -181,6 +181,19 @@ export class WorldStream3D<T,C extends WorldChunk3D=WorldChunk3D> {
   }
 
   cancel(){this.pending?.abort()}
+  /** Drop speculative leases only. In-flight reservations count until cancellation settles. */
+  trim(targetBytes:number){
+    if(!Number.isSafeInteger(targetBytes)||targetBytes<0)throw RangeError('Invalid stream target')
+    this.cancel()
+    const visible=new Set(this.visible)
+    for(const [chunk,lease] of this.resident){
+      if(this.reserved<=targetBytes)break
+      if(visible.has(chunk))continue
+      this.resident.delete(chunk)
+      lease.release()
+    }
+    return {bytes:this.reserved,unmetBytes:Math.max(0,this.reserved-targetBytes)}
+  }
   dispose(){
     if(this.disposed)return
     this.disposed=true

@@ -69,8 +69,34 @@ jobs:
           overwrite: true
           retention-days: 14
 
-  publish:
+  minimum-node:
     needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20.19.0'
+      - run: npm ci --ignore-scripts
+      - run: node tools/qa/npm-version.mjs --publish-check
+      - uses: actions/download-artifact@v4
+        with:
+          name: npm-${{ github.run_id }}
+          path: .artifacts/npm
+      - name: Exercise the exact tested archive on minimum Node without repacking
+        env:
+          MANIFEST: ${{ needs.prepare.outputs.manifest }}
+        run: |
+          echo "$MANIFEST  .artifacts/npm/release.json" | sha256sum --check
+          npm_execpath="$(realpath "$(command -v npm)")" node tools/qa/npm-candidates.mjs --verified
+
+  publish:
+    needs: [prepare, minimum-node]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     environment: npm-production

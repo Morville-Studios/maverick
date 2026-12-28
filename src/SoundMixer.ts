@@ -223,6 +223,36 @@ export class SoundMixer {
   }
 
   private loading = false;
+  private pageSuspended = false;
+  private resumeContext = false;
+  private pausedChannels = new Set<SoundChannel>();
+
+  /** @internal Keep the audio clock frozen through page suspension without unlocking autoplay. */
+  setPageSuspended(active:boolean) {
+    if (this.pageSuspended === active) return;
+    this.pageSuspended = active;
+    const ctx = this.audioCtx;
+    if (active) {
+      if (ctx?.state === 'running' && typeof ctx.suspend === 'function') {
+        this.resumeContext = true;
+        void ctx.suspend().catch(() => {});
+      }
+      for (const channel of this.channels) {
+        if (channel.Status !== 'playing') continue;
+        this.pausedChannels.add(channel);
+        channel.pause();
+      }
+    } else {
+      if (this.resumeContext && ctx && typeof ctx.resume === 'function') void ctx.resume().catch(() => {});
+      this.resumeContext = false;
+      this.pausedChannels.forEach(channel => {
+        if (channel.Status === 'ready') return;
+        if (!this.loading) channel.unmute();
+        void channel.play();
+      });
+      this.pausedChannels.clear();
+    }
+  }
   /** @internal */
   setLoading(active:boolean) {
     this.loading = active;
@@ -252,6 +282,7 @@ export class SoundMixer {
    * Resumes the underlying `AudioContext` if suspended (call on user gesture).
    */
   async unlock(): Promise<void> {
+    if (this.pageSuspended) return;
     if (this.audioCtx && this.audioCtx.state === 'suspended' && typeof this.audioCtx.resume === 'function') {
       try {
         await this.audioCtx.resume();
@@ -405,7 +436,7 @@ export class SoundMixer {
       return false;
     }
 
-    if (this.loading) return false;
+    if (this.loading || this.pageSuspended) return false;
     const busName = options.bus ?? 'sfx';
     if (!this.buses[busName]) {
       this.initBus(busName, 1);
@@ -590,6 +621,8 @@ export class SoundMixer {
 
   /** Stops all Web Audio sources and fallback channels, returning every channel to `'ready'`. */
   stopAll() {
+    this.pageSuspended = this.resumeContext = false;
+    this.pausedChannels.clear();
     this.logger.info('Stopping audio channels');
     this.stopMusic();
     for (const voice of Array.from(this.spatialVoices)) voice.stop();

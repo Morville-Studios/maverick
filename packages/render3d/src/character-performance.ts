@@ -1,5 +1,18 @@
 import type { Actor3D, AssetInfo, Vec3 } from './scene.js'
 import { layerPose3D } from './pose.js'
+import {bindingIndex,morphBindings} from './mesh-morphs.js'
+import type {MorphGain3D} from './morph-types.js'
+
+function gains(info:AssetInfo,entries:readonly MorphGain3D[],mask=false){
+  const result=new Map<string,MorphGain3D>()
+  for(const b of entries){
+    const id=bindingIndex(info,b)+':'+b.target
+    if(result.has(id)||!Number.isFinite(b.gain)||b.gain<(mask?0:-1)||b.gain>1)
+      throw Error('Invalid facial binding '+id)
+    result.set(id,typeof b.mesh==='number'?{...b,meshName:info.meshes![b.mesh].name}:{...b})
+  }
+  return result
+}
 
 /** One source channel can drive several morphs and local joint rotations.
  * Key weights are absolute and unitless. Joint deltas are XYZ radians. */
@@ -8,6 +21,7 @@ export interface FacialChannel3D {
   /** Use one time unit throughout a track. Easing belongs to the outgoing segment. */
   keys: readonly (({frame:number}|{seconds:number}) & {weight:number; ease?:'linear'|'smooth'|'hold'})[]
   morphs?: Readonly<Record<string,number>>
+  meshMorphs?:readonly MorphGain3D[]
   joints?: Readonly<Record<string,Vec3>>
 }
 
@@ -18,7 +32,10 @@ function vector(v:Vec3) {
 /** Bind captured facial channels or authored expression, blink, gaze and
  * speech envelopes once. Sample against the unmodified body pose per frame. */
 export function facialTrack3D(info:AssetInfo, channels:readonly FacialChannel3D[],
-  {relative=false,morphMask,jointMask}:{
+  {relative=false,morphMask,jointMask,meshMask,layer='face'}:{
+    layer?:string
+    /** Applied to scoped morphs only. An unlisted scoped target is suppressed. */
+    meshMask?:readonly MorphGain3D[]
     /** Add on top of the sampled GLB animation without replacing authored speech. */
     relative?:boolean
     /** A supplied mask suppresses unlisted targets. Each gain must be in [0,1]. */
@@ -30,7 +47,9 @@ export function facialTrack3D(info:AssetInfo, channels:readonly FacialChannel3D[
       if(!targets?.includes(id)||!Number.isFinite(gain)||gain<0||gain>1)throw Error('Invalid facial mask '+id)
   const seconds=channels.length>0 && channels[0].keys.length>0 && 'seconds' in channels[0].keys[0]
   const names=new Set<string>()
-  const tracks=structuredClone(channels).map(({name,keys:source,morphs={},joints={}})=>{
+  const mask=meshMask&&gains(info,meshMask,true)
+  if(typeof layer!=='string'||!layer)throw Error('Invalid facial layer')
+  const tracks=structuredClone(channels).map(({name,keys:source,morphs={},joints={},meshMorphs=[]})=>{
     const keys=source.map(key=>({frame:'seconds' in key?key.seconds:key.frame,weight:key.weight,ease:key.ease}))
     if(!name||names.has(name)||!keys.length)throw Error('Invalid facial channel '+name)
     names.add(name)
@@ -43,7 +62,13 @@ export function facialTrack3D(info:AssetInfo, channels:readonly FacialChannel3D[
     }
     const shapes=Object.entries(morphs)
     const bones=Object.entries(joints)
-    if(!shapes.length&&!bones.length)throw Error('Unbound facial channel '+name)
+    if(!shapes.length&&!bones.length&&!meshMorphs.length)throw Error('Unbound facial channel '+name)
+    const scoped=[]
+    for(const [id,b] of gains(info,meshMorphs)){
+      if(Object.hasOwn(morphs,b.target))throw Error('Duplicate facial binding '+id)
+      const gain=b.gain*(mask?(mask.get(id)?.gain??0):1)
+      if(gain)scoped.push({...b,gain})
+    }
     for(const [target,gain] of shapes) {
       if(!info.morphs?.includes(target)||!Number.isFinite(gain)||Math.abs(gain)>1)
         throw Error('Invalid facial morph '+target)
@@ -68,24 +93,30 @@ export function facialTrack3D(info:AssetInfo, channels:readonly FacialChannel3D[
       return a.weight+(b.weight-a.weight)*progress
     }
     const masked=shapes.map(([id,gain])=>[id,gain*(morphMask?(morphMask[id]??0):1)] as const).filter(([,gain])=>gain)
-    return {value,shapes:masked,bones}
+    return {value,shapes:masked,bones,scoped,name}
   })
   const asset=info.id
   return (actor:Actor3D,frame:number):Actor3D=>{
     if(actor.asset!==asset||!Number.isFinite(frame)||frame<0)throw Error('Invalid facial sample')
     const morphs=new Map(Object.entries((relative?actor.morphOffsets:actor.morphs)??{}))
     let offsets=actor.jointOffsets??{}
-    for(const {value,shapes,bones} of tracks) {
+    const next=[...actor.meshMorphs??[]]
+    for(const {value,shapes,bones,scoped,name} of tracks) {
       const weight=value(frame)
+      for(const {gain,...binding} of scoped)
+        next.push({...binding,layer,channel:name,weight:weight*gain,mode:relative?'add':'replace'})
       for(const [name,gain] of shapes)morphs.set(name,(morphs.get(name)??0)+weight*gain)
       if(weight&&bones.length){
         const rotations=Object.fromEntries(bones.map(([name,[x,y,z]])=>[name,[x*weight,y*weight,z*weight] as Vec3]))
         offsets=layerPose3D(offsets,rotations,1,jointMask,'additive')
       }
     }
-    if(relative)return {...actor,morphOffsets:Object.fromEntries(morphs),jointOffsets:offsets}
-    const bounded=Object.fromEntries(Array.from(morphs,([key,v])=>[key,Math.max(-1,Math.min(1,v))]))
-    return {...actor,morphs:bounded,jointOffsets:offsets}
+    const result:Actor3D={...actor,jointOffsets:offsets}
+    if(relative)result.morphOffsets=Object.fromEntries(morphs)
+    else result.morphs=Object.fromEntries(Array.from(morphs,([key,v])=>[key,Math.max(-1,Math.min(1,v))]))
+    if(next.length)result.meshMorphs=next
+    if(next.length||result.bakedMorphs)morphBindings(result,info)
+    return result
   }
 }
 

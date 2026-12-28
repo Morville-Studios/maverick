@@ -109,6 +109,8 @@ function resolve(a:RigidBody2D,b:RigidBody2D){
 /** Fixed steps in seconds. Centres and velocities use logical pixels. */
 export class RigidWorld2D {
   private bodies:RigidBody2D[]=[];
+  // A fixed support can move through its public pose, even without an impulse.
+  private supports=new Map<RigidBody2D,Pose2D>();
   private links=new Set<Joint2D>();
   private lastGravity:XY;
   constructor(public gravity:XY={x:0,y:980}){this.lastGravity={...gravity};}
@@ -116,13 +118,19 @@ export class RigidWorld2D {
   private wakeSleeping(){
     for(const b of this.bodies)if(b.sleeping)b.wake();
   }
-  add(options:RigidOptions2D){const body=new RigidBody2D(options); this.bodies.push(body); return body;}
+  add(options:RigidOptions2D){
+    const body=new RigidBody2D(options);
+    this.bodies.push(body);
+    if(!body.inverseMass)this.supports.set(body,{x:body.x,y:body.y,angle:body.angle});
+    return body;
+  }
   cast(shape:Collider2D,from:Pose2D,to:XY,include?:(body:RigidBody2D)=>boolean){
     return castShape2D(this.bodies,shape,from,to,include);
   }
   remove(body:RigidBody2D){
     if(!this.bodies.includes(body))return;
     this.wakeSleeping();
+    this.supports.delete(body);
     this.bodies=this.bodies.filter(b=>b!==body);
     this.links.forEach(link=>{if(link.a===body||link.b===body)this.links.delete(link);});
   }
@@ -142,7 +150,13 @@ export class RigidWorld2D {
     if(!(dt>0&&dt<=.25))throw RangeError('Invalid fixed step');
     const {x,y}=this.gravity;
     if(!Number.isFinite(x)||!Number.isFinite(y))throw RangeError('Invalid gravity');
-    if(x!==this.lastGravity.x||y!==this.lastGravity.y){
+    let moved=false;
+    this.supports.forEach((pose,body)=>{
+      if(body.x===pose.x&&body.y===pose.y&&body.angle===pose.angle)return;
+      moved=true;
+      pose.x=body.x;pose.y=body.y;pose.angle=body.angle;
+    });
+    if(moved||x!==this.lastGravity.x||y!==this.lastGravity.y){
       this.wakeSleeping();
       this.lastGravity={x,y};
     }

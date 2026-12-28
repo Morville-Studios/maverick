@@ -31,6 +31,10 @@ export class CharacterController3D {
   readonly gravity: number
   readonly jumpSpeed: number
   private jumpHeld = false
+  /** @internal Room restores the edge latch independently of ground contact. */
+  get roomJumpHeld() { return this.jumpHeld }
+  /** @internal */
+  set roomJumpHeld(held: boolean) { this.jumpHeld = held }
   constructor(options: CharacterControllerOptions3D = {}) {
     const { position = [0, 0, 0], radius = .25, height = 1.8, walkSpeed = 2.15,
       runSpeed = 4, gravity = 18, jumpSpeed = 6 } = options

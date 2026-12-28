@@ -1,0 +1,701 @@
+{
+  "metadata": {
+    "node": "v22.12.0",
+    "platform": "win32",
+    "builds": {
+      "A": "41a68a64d4a997fbfdcd5b967c5cbb2b8375443abbd1bf9d0a21cbd1b6f68a73",
+      "B": "41a68a64d4a997fbfdcd5b967c5cbb2b8375443abbd1bf9d0a21cbd1b6f68a73"
+    },
+    "fixture": "1d36efd2b5e31be9948d46926bafd77f895048ed1c3f0e36ee196887884a51aa",
+    "harness": "e29b4dcda6c2767733de10d03c81f68d2ab701f4be2e6430262ad4a3f20cc012"
+  },
+  "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36 Edg/159.0.0.0",
+  "pairs": [
+    {
+      "A": {
+        "file": "1A.json",
+        "sha256": "9cea5df2fcc8e000446b1aeb02956b04a21ebfacdb6b9304c0e1a00cf31777cf",
+        "started": "2026-12-27T23:49:10.738Z",
+        "full": {
+          "width": 1920,
+          "height": 1080,
+          "durationMs": 60002.1,
+          "bytes": 0,
+          "draws": 1,
+          "copies": 0,
+          "firstMs": 55.5,
+          "cpu": {
+            "count": 7198,
+            "p50": 0.5,
+            "p95": 0.8,
+            "p99": 1.4
+          },
+          "gpu": null,
+          "delivery": {
+            "count": 7198,
+            "p50": 8.3,
+            "p95": 8.6,
+            "p99": 8.7
+          },
+          "withinFrameLimits": true
+        },
+        "resized": {
+          "width": 1280,
+          "height": 720,
+          "durationMs": 1000.2,
+          "bytes": 0,
+          "draws": 1,
+          "copies": 0,
+          "firstMs": 0.8,
+          "cpu": {
+            "count": 120,
+            "p50": 0.5,
+            "p95": 0.9,
+            "p99": 1.2
+          },
+          "gpu": {
+            "count": 37,
+            "p50": 0.0655,
+            "p95": 0.1311,
+            "p99": 0.1311
+          },
+          "delivery": {
+            "count": 120,
+            "p50": 8.3,
+            "p95": 8.6,
+            "p99": 8.7
+          },
+          "withinFrameLimits": true
+        }
+      },
+      "B": {
+        "file": "1B.json",
+        "sha256": "e86414b1528e205e6728b3fb39b03038c2231ae214789de52b536372c8ade49c",
+        "started": "2026-12-27T23:50:19.542Z",
+        "full": {
+          "width": 1920,
+          "height": 1080,
+          "durationMs": 60001.9,
+          "bytes": 8294400,
+          "draws": 2,
+          "copies": 1,
+          "firstMs": 63.8,
+          "cpu": {
+            "count": 7195,
+            "p50": 0.7,
+            "p95": 1.3,
+            "p99": 1.9
+          },
+          "gpu": {
+            "count": 40,
+            "p50": 0.5243,
+            "p95": 0.6554,
+            "p99": 0.6554
+          },
+          "delivery": {
+            "count": 7195,
+            "p50": 8.3,
+            "p95": 8.5,
+            "p99": 8.7
+          },
+          "withinFrameLimits": true
+        },
+        "resized": {
+          "width": 1280,
+          "height": 720,
+          "durationMs": 1000.2,
+          "bytes": 3686400,
+          "draws": 2,
+          "copies": 1,
+          "firstMs": 1,
+          "cpu": {
+            "count": 120,
+            "p50": 0.4,
+            "p95": 0.6,
+            "p99": 0.6
+          },
+          "gpu": {
+            "count": 40,
+            "p50": 0.2621,
+            "p95": 0.2621,
+            "p99": 0.3277
+          },
+          "delivery": {
+            "count": 120,
+            "p50": 8.3,
+            "p95": 8.5,
+            "p99": 8.5
+          },
+          "withinFrameLimits": true
+        }
+      },
+      "full": {
+        "bytes": 8294400,
+        "draws": 1,
+        "cpuP95": 0.5,
+        "gpuP95": null,
+        "intervalP95": -0.1
+      },
+      "resized": {
+        "bytes": 3686400,
+        "draws": 1,
+        "cpuP95": -0.3,
+        "gpuP95": 0.131,
+        "intervalP95": -0.1
+      }
+    },
+    {
+      "B": {
+        "file": "2B.json",
+        "sha256": "b5f2397f624cc9bcf52206677ff7bc0a96530520e5d6997706f3cd83b0b88c1c",
+        "started": "2026-12-27T23:51:27.946Z",
+        "full": {
+          "width": 1920,
+          "height": 1080,
+          "durationMs": 60002.1,
+          "bytes": 8294400,
+          "draws": 2,
+          "copies": 1,
+          "firstMs": 41.7,
+          "cpu": {
+            "count": 7199,
+            "p50": 0.5,
+            "p95": 0.8,
+            "p99": 0.9
+          },
+          "gpu": {
+            "count": 40,
+            "p50": 0.5243,
+            "p95": 0.5898,
+            "p99": 0.6554
+          },
+          "delivery": {
+            "count": 7199,
+            "p50": 8.3,
+            "p95": 8.5,
+            "p99": 8.5
+          },
+          "withinFrameLimits": true
+        },
+        "resized": {
+          "width": 1280,
+          "height": 720,
+          "durationMs": 1000.4,
+          "bytes": 3686400,
+          "draws": 2,
+          "copies": 1,
+          "firstMs": 1.1,
+          "cpu": {
+            "count": 120,
+            "p50": 0.5,
+            "p95": 0.8,
+            "p99": 0.9
+          },
+          "gpu": {
+            "count": 40,
+            "p50": 0.2621,
+            "p95": 0.3277,
+            "p99": 0.3277
+          },
+          "delivery": {
+            "count": 120,
+            "p50": 8.3,
+            "p95": 8.5,
+            "p99": 8.6
+          },
+          "withinFrameLimits": true
+        }
+      },
+      "A": {
+        "file": "2A.json",
+        "sha256": "2a9d36770cb431e7134291ab46f88246e9e5bd82af0ea9614dbd6b0079e3d6f3",
+        "started": "2026-12-27T23:52:35.464Z",
+        "full": {
+          "width": 1920,
+          "height": 1080,
+          "durationMs": 60002.2,
+          "bytes": 0,
+          "draws": 1,
+          "copies": 0,
+          "firstMs": 35.6,
+          "cpu": {
+            "count": 7199,
+            "p50": 0.3,
+            "p95": 0.6,
+            "p99": 0.7
+          },
+          "gpu": {
+            "count": 40,
+            "p50": 0.1311,
+            "p95": 0.1966,
+            "p99": 0.1966
+          },
+          "delivery": {
+            "count": 7199,
+            "p50": 8.3,
+            "p95": 8.5,
+            "p99": 8.6
+          },
+          "withinFrameLimits": true
+        },
+        "resized": {
+          "width": 1280,
+          "height": 720,
+          "durationMs": 1000.2,
+          "bytes": 0,
+          "draws": 1,
+          "copies": 0,
+          "firstMs": 0.7,
+          "cpu": {
+            "count": 120,
+            "p50": 0.4,
+            "p95": 0.5,
+            "p99": 0.6
+          },
+          "gpu": {
+            "count": 39,
+            "p50": 0.0655,
+            "p95": 0.1311,
+            "p99": 0.1311
+          },
+          "delivery": {
+            "count": 120,
+            "p50": 8.3,
+            "p95": 8.5,
+            "p99": 8.6
+          },
+          "withinFrameLimits": true
+        }
+      },
+      "full": {
+        "bytes": 8294400,
+        "draws": 1,
+        "cpuP95": 0.2,
+        "gpuP95": 0.3932,
+        "intervalP95": 0
+      },
+      "resized": {
+        "bytes": 3686400,
+        "draws": 1,
+        "cpuP95": 0.3,
+        "gpuP95": 0.1966,
+        "intervalP95": 0
+      }
+    },
+    {
+      "A": {
+        "file": "3A.json",
+        "sha256": "53e951121f23aec470e59207cf1e82bd612d72511dfa206cd8e5f80006b5edb8",
+        "started": "2026-12-27T23:53:42.938Z",
+        "full": {
+          "width": 1920,
+          "height": 1080,
+          "durationMs": 60002.1,
+          "bytes": 0,
+          "draws": 1,
+          "copies": 0,
+          "firstMs": 46.4,
+          "cpu": {
+            "count": 7199,
+            "p50": 0.3,
+            "p95": 0.5,
+            "p99": 0.7
+          },
+          "gpu": {
+            "count": 40,
+            "p50": 0.1311,
+            "p95": 0.1966,
+            "p99": 0.1966
+          },
+          "delivery": {
+            "count": 7199,
+            "p50": 8.3,
+            "p95": 8.5,
+            "p99": 8.6
+          },
+          "withinFrameLimits": true
+        },
+        "resized": {
+          "width": 1280,
+          "height": 720,
+          "durationMs": 1000.2,
+          "bytes": 0,
+          "draws": 1,
+          "copies": 0,
+          "firstMs": 0.6,
+          "cpu": {
+            "count": 120,
+            "p50": 0.4,
+            "p95": 0.5,
+            "p99": 0.5
+          },
+          "gpu": {
+            "count": 39,
+            "p50": 0.0655,
+            "p95": 0.1311,
+            "p99": 0.1311
+          },
+          "delivery": {
+            "count": 120,
+            "p50": 8.3,
+            "p95": 8.5,
+            "p99": 8.5
+          },
+          "withinFrameLimits": true
+        }
+      },
+      "B": {
+        "file": "3B.json",
+        "sha256": "bb89883d9c903539601cc31a0916d80e149381540410516d675d1a84faac4d30",
+        "started": "2026-12-27T23:54:50.817Z",
+        "full": {
+          "width": 1920,
+          "height": 1080,
+          "durationMs": 60002.2,
+          "bytes": 8294400,
+          "draws": 2,
+          "copies": 1,
+          "firstMs": 51.2,
+          "cpu": {
+            "count": 7198,
+            "p50": 0.7,
+            "p95": 1.2,
+            "p99": 1.7
+          },
+          "gpu": {
+            "count": 40,
+            "p50": 0.5898,
+            "p95": 0.6554,
+            "p99": 0.7209
+          },
+          "delivery": {
+            "count": 7198,
+            "p50": 8.3,
+            "p95": 8.5,
+            "p99": 8.6
+          },
+          "withinFrameLimits": true
+        },
+        "resized": {
+          "width": 1280,
+          "height": 720,
+          "durationMs": 1000.2,
+          "bytes": 3686400,
+          "draws": 2,
+          "copies": 1,
+          "firstMs": 1.9,
+          "cpu": {
+            "count": 120,
+            "p50": 0.9,
+            "p95": 1.9,
+            "p99": 3
+          },
+          "gpu": {
+            "count": 40,
+            "p50": 0.2621,
+            "p95": 0.3277,
+            "p99": 0.3277
+          },
+          "delivery": {
+            "count": 120,
+            "p50": 8.3,
+            "p95": 8.6,
+            "p99": 8.8
+          },
+          "withinFrameLimits": true
+        }
+      },
+      "full": {
+        "bytes": 8294400,
+        "draws": 1,
+        "cpuP95": 0.7,
+        "gpuP95": 0.4588,
+        "intervalP95": 0
+      },
+      "resized": {
+        "bytes": 3686400,
+        "draws": 1,
+        "cpuP95": 1.4,
+        "gpuP95": 0.1966,
+        "intervalP95": 0.1
+      }
+    },
+    {
+      "B": {
+        "file": "4B.json",
+        "sha256": "9f76d4ca310188264c6d3c1175484bb924d7a5b095c426ce05871d31649ecc92",
+        "started": "2026-12-27T23:55:59.155Z",
+        "full": {
+          "width": 1920,
+          "height": 1080,
+          "durationMs": 60002.1,
+          "bytes": 8294400,
+          "draws": 2,
+          "copies": 1,
+          "firstMs": 61.1,
+          "cpu": {
+            "count": 7198,
+            "p50": 0.7,
+            "p95": 1.3,
+            "p99": 2.1
+          },
+          "gpu": {
+            "count": 40,
+            "p50": 0.5898,
+            "p95": 0.6554,
+            "p99": 0.7209
+          },
+          "delivery": {
+            "count": 7198,
+            "p50": 8.3,
+            "p95": 8.6,
+            "p99": 8.8
+          },
+          "withinFrameLimits": true
+        },
+        "resized": {
+          "width": 1280,
+          "height": 720,
+          "durationMs": 1000.4,
+          "bytes": 3686400,
+          "draws": 2,
+          "copies": 1,
+          "firstMs": 1.9,
+          "cpu": {
+            "count": 120,
+            "p50": 0.8,
+            "p95": 1,
+            "p99": 1.2
+          },
+          "gpu": {
+            "count": 40,
+            "p50": 0.2621,
+            "p95": 0.3277,
+            "p99": 0.3932
+          },
+          "delivery": {
+            "count": 120,
+            "p50": 8.3,
+            "p95": 8.6,
+            "p99": 8.7
+          },
+          "withinFrameLimits": true
+        }
+      },
+      "A": {
+        "file": "4A.json",
+        "sha256": "86037ff1e689b714c08a616119da1be7e1a2aaf1e226d1040e9645b7397b7dc6",
+        "started": "2026-12-27T23:57:08.160Z",
+        "full": {
+          "width": 1920,
+          "height": 1080,
+          "durationMs": 60002,
+          "bytes": 0,
+          "draws": 1,
+          "copies": 0,
+          "firstMs": 56.4,
+          "cpu": {
+            "count": 7199,
+            "p50": 0.4,
+            "p95": 0.6,
+            "p99": 0.8
+          },
+          "gpu": {
+            "count": 39,
+            "p50": 0.1311,
+            "p95": 0.1966,
+            "p99": 0.1966
+          },
+          "delivery": {
+            "count": 7199,
+            "p50": 8.3,
+            "p95": 8.5,
+            "p99": 8.6
+          },
+          "withinFrameLimits": true
+        },
+        "resized": {
+          "width": 1280,
+          "height": 720,
+          "durationMs": 1000.3,
+          "bytes": 0,
+          "draws": 1,
+          "copies": 0,
+          "firstMs": 0.6,
+          "cpu": {
+            "count": 120,
+            "p50": 0.4,
+            "p95": 0.7,
+            "p99": 0.9
+          },
+          "gpu": {
+            "count": 37,
+            "p50": 0.0655,
+            "p95": 0.0655,
+            "p99": 0.1311
+          },
+          "delivery": {
+            "count": 120,
+            "p50": 8.3,
+            "p95": 8.6,
+            "p99": 8.6
+          },
+          "withinFrameLimits": true
+        }
+      },
+      "full": {
+        "bytes": 8294400,
+        "draws": 1,
+        "cpuP95": 0.7,
+        "gpuP95": 0.4588,
+        "intervalP95": 0.1
+      },
+      "resized": {
+        "bytes": 3686400,
+        "draws": 1,
+        "cpuP95": 0.3,
+        "gpuP95": 0.2622,
+        "intervalP95": 0
+      }
+    },
+    {
+      "A": {
+        "file": "5A.json",
+        "sha256": "4d1d87807360caf3ff30cbe21ba72729825501f231da4d7692bc96fafdf6e61b",
+        "started": "2026-12-27T23:58:16.936Z",
+        "full": {
+          "width": 1920,
+          "height": 1080,
+          "durationMs": 60001.9,
+          "bytes": 0,
+          "draws": 1,
+          "copies": 0,
+          "firstMs": 55.2,
+          "cpu": {
+            "count": 7195,
+            "p50": 0.5,
+            "p95": 0.9,
+            "p99": 1.4
+          },
+          "gpu": {
+            "count": 34,
+            "p50": 0.1311,
+            "p95": 0.1966,
+            "p99": 0.1966
+          },
+          "delivery": {
+            "count": 7195,
+            "p50": 8.3,
+            "p95": 8.6,
+            "p99": 8.7
+          },
+          "withinFrameLimits": true
+        },
+        "resized": {
+          "width": 1280,
+          "height": 720,
+          "durationMs": 1000.1,
+          "bytes": 0,
+          "draws": 1,
+          "copies": 0,
+          "firstMs": 0.8,
+          "cpu": {
+            "count": 120,
+            "p50": 0.4,
+            "p95": 0.6,
+            "p99": 0.8
+          },
+          "gpu": {
+            "count": 39,
+            "p50": 0.0655,
+            "p95": 0.0655,
+            "p99": 0.0655
+          },
+          "delivery": {
+            "count": 120,
+            "p50": 8.3,
+            "p95": 8.5,
+            "p99": 8.6
+          },
+          "withinFrameLimits": true
+        }
+      },
+      "B": {
+        "file": "5B.json",
+        "sha256": "d06f8a96820fc1556a22c6c089c7aaa5cbf5fc7e366992f2887665135a9c60b3",
+        "started": "2026-12-27T23:59:25.880Z",
+        "full": {
+          "width": 1920,
+          "height": 1080,
+          "durationMs": 60001.8,
+          "bytes": 8294400,
+          "draws": 2,
+          "copies": 1,
+          "firstMs": 60.8,
+          "cpu": {
+            "count": 7175,
+            "p50": 0.8,
+            "p95": 1.8,
+            "p99": 3.3
+          },
+          "gpu": {
+            "count": 40,
+            "p50": 0.5898,
+            "p95": 0.7209,
+            "p99": 0.7209
+          },
+          "delivery": {
+            "count": 7175,
+            "p50": 8.3,
+            "p95": 8.6,
+            "p99": 8.7
+          },
+          "withinFrameLimits": true
+        },
+        "resized": {
+          "width": 1280,
+          "height": 720,
+          "durationMs": 1000.1,
+          "bytes": 3686400,
+          "draws": 2,
+          "copies": 1,
+          "firstMs": 1.1,
+          "cpu": {
+            "count": 120,
+            "p50": 0.5,
+            "p95": 0.8,
+            "p99": 1.3
+          },
+          "gpu": {
+            "count": 40,
+            "p50": 0.2621,
+            "p95": 0.3277,
+            "p99": 0.3277
+          },
+          "delivery": {
+            "count": 120,
+            "p50": 8.3,
+            "p95": 8.5,
+            "p99": 8.6
+          },
+          "withinFrameLimits": true
+        }
+      },
+      "full": {
+        "bytes": 8294400,
+        "draws": 1,
+        "cpuP95": 0.9,
+        "gpuP95": 0.5243,
+        "intervalP95": 0
+      },
+      "resized": {
+        "bytes": 3686400,
+        "draws": 1,
+        "cpuP95": 0.2,
+        "gpuP95": 0.2622,
+        "intervalP95": 0
+      }
+    }
+  ],
+  "allWithinFrameLimits": true
+}

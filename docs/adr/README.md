@@ -1,5 +1,7 @@
 # Architecture decisions
 
+- [0087 – Optional WebGL2 character preparation](0087-character-preparation.md)
+
 Add accepted cross cutting decisions here as `NNNN-short-title.md`. Each record should include status, date, context, decision, alternatives, consequences, and migration or compatibility impact. Proposed choices remain in `docs/ROADMAP.md` until decided. Do not rewrite accepted ADRs silently; supersede them with a new record.
 
 - [0042 – 0.12.0 runtime and editor](0042-runtime-and-editor-012.md)
@@ -30,3 +32,20 @@ Add accepted cross cutting decisions here as `NNNN-short-title.md`. Each record 
 - [0060 Browser runtime](0060-browser-runtime.md)
 
 - [0061 · Crowd visibility experiment and single-pass revision](0061-actor-visibility.md)
+
+- [0069 · runtime efficiency](0069-runtime-efficiency.md)
+- [0070 · fixed replay observation](0070-fixed-replay-observation.md)
+- [0071 · shell preferences](0071-shell-preferences.md)
+- [0073 · mesh morph playback](0073-mesh-morph-playback.md)
+- [0074 · concurrent save sessions](0074-concurrent-save-sessions.md)
+- [0075 · game evidence](0075-game-evidence.md)
+- [0076 · surface guarantees](0076-surface-guarantees.md)
+- [0077 · game revisions](0077-game-revisions.md)
+- [0078 · device observations](0078-device-observations.md)
+- [0079 · browser lifecycle](0079-browser-lifecycle.md)
+- [0080 · fixed work priorities](0080-fixed-work-priorities.md)
+- [0081 · Optional material and lighting reuse](0081-static-lighting-variants.md)
+- [0082 · Commit preflight](0082-release-proof.md)
+- [0083 · resident leases](0083-resident-leases.md)
+- [0085 · Game compatibility](0085-game-compatibility.md)
+- [0086 · Preview work budgets](0086-preview-budgets.md)

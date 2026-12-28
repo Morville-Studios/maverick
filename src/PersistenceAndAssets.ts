@@ -4,6 +4,7 @@ import { SpriteManager } from './SpriteManager';
 import { Signal } from './TimersAndTweens';
 import { SavePolicy, SaveSlots } from './SaveSlots';
 import { migrateSave } from './SaveMigration';
+export * from './SaveSession';
 
 /** Declarative asset manifest mapping image and audio IDs to URLs/paths. */
 export interface AssetManifest {

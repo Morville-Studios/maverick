@@ -133,7 +133,7 @@ export async function checkRenderParity({createViewport,createCameraBank,Particl
 
 // Studio light, 38 mm orthographic framing and 4 mm receiver-to-occluder separation.
 
-function shadowBox(w,h,d,x,y,z){
+export function shadowBox(w,h,d,x,y,z){
  const g=new BoxGeometry(w,h,d)
  g.translate(x,y,z)
  const n=g.attributes.position.count

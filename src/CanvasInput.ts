@@ -96,7 +96,7 @@ export function bindCanvasEvents(game: Game, canvas: HTMLCanvasElement, pressedK
     uiTouchId = null; suppressNextClick = false;
   };
   const onClick = (e: MouseEvent) => {
-    if (game.IsLoading) return;
+    if (game.IsLoading || game.IsReplaying) return;
     e.preventDefault();
     if (suppressNextClick || game.Scenes.HasModal) { suppressNextClick = false; return; }
     const logical = game.Viewport.clientToLogical(e.clientX, e.clientY);
@@ -134,13 +134,13 @@ export function bindCanvasEvents(game: Game, canvas: HTMLCanvasElement, pressedK
   };
 
   const onMouseMove = (e: MouseEvent) => {
-    if (game.IsLoading) return;
+    if (game.IsLoading || game.IsReplaying) return;
     const logical = game.Viewport.clientToLogical(e.clientX, e.clientY);
     if (!game.Scenes.dispatchInput(e)) game.UI.handlePointerMove(logical.x, logical.y);
   };
 
   const onMouseDown = (e: MouseEvent) => {
-    if (game.IsLoading) return;
+    if (game.IsLoading || game.IsReplaying) return;
     e.preventDefault();
     suppressNextClick = game.UI.HasModal;
     if (typeof canvas.focus === 'function') {
@@ -163,7 +163,7 @@ export function bindCanvasEvents(game: Game, canvas: HTMLCanvasElement, pressedK
   };
 
   const onMouseUp = (e: MouseEvent) => {
-    if (game.IsLoading) return;
+    if (game.IsLoading || game.IsReplaying) return;
     e.preventDefault();
     suppressNextClick ||= game.UI.HasModal;
     const ev = generateCanvasMouseEvent(e);
@@ -182,7 +182,7 @@ export function bindCanvasEvents(game: Game, canvas: HTMLCanvasElement, pressedK
   };
 
   const onKeyDown = (e: KeyboardEvent) => {
-    if (game.IsLoading) return;
+    if (game.IsLoading || game.IsReplaying) return;
     void game.Sounds.unlock();
     const keyId = e.code || e.key;
     if (capturedKeys.has(keyId) && e.repeat) { e.preventDefault(); return; }
@@ -221,7 +221,7 @@ export function bindCanvasEvents(game: Game, canvas: HTMLCanvasElement, pressedK
   };
 
   const onKeyUp = (e: KeyboardEvent) => {
-    if (game.IsLoading) return;
+    if (game.IsLoading || game.IsReplaying) return;
     releaseKey(e);
     const owner = capturedKeys.get(e.code || e.key);
     const captured = capturedKeys.delete(e.code || e.key);
@@ -232,7 +232,7 @@ export function bindCanvasEvents(game: Game, canvas: HTMLCanvasElement, pressedK
   };
 
   const onWindowKeyUp = (e: KeyboardEvent) => {
-    if (game.IsLoading) return;
+    if (game.IsLoading || game.IsReplaying) return;
     capturedKeys.delete(e.code || e.key);
     releaseKey(e);
   };
@@ -244,7 +244,7 @@ export function bindCanvasEvents(game: Game, canvas: HTMLCanvasElement, pressedK
   }
 
   const onTouchStart = (e: TouchEvent) => {
-    if (game.IsLoading) return;
+    if (game.IsLoading || game.IsReplaying) return;
     const owner = game.Scenes.InputRevision;
     if (game.Scenes.dispatchInput(e)) {
       for (let i = 0; i < e.changedTouches.length; ++i) capturedTouches.set(e.changedTouches[i].identifier, owner);
@@ -273,7 +273,7 @@ export function bindCanvasEvents(game: Game, canvas: HTMLCanvasElement, pressedK
     return false;
   };
   const onTouchMove = (e: TouchEvent) => {
-    if (game.IsLoading) return;
+    if (game.IsLoading || game.IsReplaying) return;
     if (changedOwner(e) || game.Scenes.dispatchInput(e)) { e.preventDefault(); return; }
     e.preventDefault();
     for (let i = 0; i < e.changedTouches.length; i += 1) {
@@ -286,7 +286,7 @@ export function bindCanvasEvents(game: Game, canvas: HTMLCanvasElement, pressedK
   };
 
   const onTouchEnd = (e: TouchEvent) => {
-    if (game.IsLoading) return;
+    if (game.IsLoading || game.IsReplaying) return;
     // A completed tap grants activation on browsers that keep audio suspended at touchstart.
     if (e.type === 'touchend') void game.Sounds.unlock();
     const captured = changedOwner(e) || game.Scenes.dispatchInput(e);

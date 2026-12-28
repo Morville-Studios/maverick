@@ -13,12 +13,13 @@ const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
 const edge = process.env.EDGE ?? 'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe';
 let browser, socket;
 try {
-  for (const route of ['/', '/examples', '/examples/', '/examples/circus/index.html', '/examples/kungfu/index.html', '/examples/basic/index.html', '/controller/', '/controller/play.js', '/office', '/office.mjs', '/office-simulation.mjs', '/engine.js', '/dist/index.js', '/three.module.js', '/addons/loaders/GLTFLoader.js', '/rowan.glb', '/amara.glb', '/celia.glb', '/models/celia.glb', '/town/celia.glb', '/cinema/celia.glb']) {
+  for (const route of ['/', '/examples', '/examples/', '/examples/circus/index.html', '/examples/kungfu/index.html', '/examples/basic/index.html', '/controller/', '/controller/play.js', '/office', '/office.mjs', '/office-simulation.mjs', '/engine.js', '/dist/index.js', '/three.module.js', '/addons/loaders/GLTFLoader.js', '/rowan.glb', '/amara.glb', '/celia.glb', '/models/celia.glb', '/signal-run/', '/signal-run/room.json', '/examples/signal-run-preview.webp', '/town/celia.glb', '/cinema/celia.glb']) {
     const response = await fetch(origin + route, { method: 'HEAD' }); assert.equal(response.status, 200, `${route}: ${response.status}`);
   }
   const examples = await (await fetch(origin + '/examples')).text();
   assert.match(examples, /Maverick Office/); assert.match(examples, /href="\.\/office\/"/);
   assert.match(examples, /id="vr-town"/);
+  assert.match(examples, /id="signal-run"/);
   assert.equal((await fetch(origin + '/town/')).status, 200);
   assert.equal((await fetch(origin + '/cinema/')).status, 200);
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'maverick-portal-test-'));

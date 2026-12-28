@@ -6,11 +6,12 @@ import {createServer} from 'node:http'
 import {once} from 'node:events'
 import {execFile, execFileSync} from 'node:child_process'
 import {promisify} from 'node:util'
-import {assertEngineOnly, inspectFiles} from './npm-boundary.mjs'
+import {gzipSync} from 'node:zlib'
+import {assertEngineOnly, inspectFiles, inspectGraph} from './npm-boundary.mjs'
 
 const cli=path.resolve('packages/create-maverick/bin/create-maverick.js')
-export function createGame(template){
-  const dir=fs.mkdtempSync(path.join(os.tmpdir(),'maverick-consumer-'))
+export function createGame(template,parent=os.tmpdir()){
+  const dir=fs.mkdtempSync(path.join(parent,'maverick-consumer-'))
   execFileSync(process.execPath,[cli,dir,'--template',template,'--project-id','consumer'])
   inspectFiles(dir,fs.readdirSync(dir,{recursive:true}).filter(p=>fs.statSync(path.join(dir,p)).isFile()))
   return dir
@@ -41,12 +42,27 @@ for (const method of ['drawElements','drawArrays','drawArraysInstanced','drawEle
 }
 </script>`
 
-export async function play(dir){
+export function checkStartupTransfer(files,profile,limit){
+  assert.ok(files.length>0&&files.some(f=>f.file.endsWith('.js')),'Missing game startup requests')
+  let bytes=0
+  for(const {file,encoded} of files){
+    assertEngineOnly(file,'startup request')
+    if(profile==='blank')assert.doesNotMatch(file,/\.wasm(?:$|\?)|meshopt.decoder|basis.transcoder|three\.webgpu|draco.decoder|\.worker\./i,
+      'Unexpected accelerator in 2D startup')
+    assert(Number.isSafeInteger(encoded)&&encoded>0)
+    bytes+=encoded
+  }
+  if(limit!==undefined)assert(bytes<=limit,profile+' startup exceeds '+limit+' bytes')
+  return bytes
+}
+
+export async function play(dir,profile='blank',{strict=false,limit,report,blocked=[]}={}){
   const out=path.join(dir,'dist')
   const paths=fs.readdirSync(out,{recursive:true}).filter(p=>fs.statSync(path.join(out,p)).isFile())
   inspectFiles(out,paths)
   const files=new Set(paths.map(f=>f.replaceAll('\\','/')))
   const requests=[]
+  const startup=[]
   let gate,done=false
   const server=createServer((req,res)=>{
     const file=req.url==='/'?'index.html':req.url.slice(1).replace(/^version\.json\?_t=\d+$/,'version.json')
@@ -61,10 +77,24 @@ export async function play(dir){
     if(file==='favicon.ico'){res.writeHead(204).end();return}
     requests.push(file)
     if(!files.has(file)){res.writeHead(404).end();return}
+    if(blocked.includes(file)){res.writeHead(403).end();return}
     const mime={'.json':'application/json','.js':'text/javascript','.html':'text/html','.css':'text/css','.png':'image/png'}
     res.setHeader('Content-Type',mime[path.extname(file)]||'application/octet-stream')
     const content=fs.readFileSync(path.join(dir,'dist',file))
-    res.end(file==='index.html'?content.toString().replace('<body',monitor+'<body'):content)
+    let body=content
+    if(file==='index.html'){
+      body=content.toString().replace('<body',monitor+'<body')
+      if(strict){
+        // Fixed nonce for a disposable loopback fixture only.
+        body=body.replaceAll('<script>', '<script nonce="dGVzdA==">')
+        res.setHeader('Content-Security-Policy',"default-src 'self'; script-src 'self' 'nonce-dGVzdA=='; worker-src 'none'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'")
+      }
+    }
+    const encoded=gzipSync(body)
+    if(!done)startup.push({file,encoded:encoded.length,raw:content.length})
+    res.setHeader('Content-Encoding','gzip')
+    res.setHeader('Content-Length',encoded.length)
+    res.end(encoded)
   })
   server.listen(0,'127.0.0.1')
   await once(server,'listening')
@@ -81,6 +111,9 @@ export async function play(dir){
       assert.ok(files.has(file),'Unexpected browser request '+file)
     }
     assert.match(stdout.match(/<body[^>]*>/)?.[0]??'',/data-verdict="played"/)
+    const result={profile,bytes:checkStartupTransfer(startup,profile,limit),startup}
+    report?.(result)
+    console.log('Startup gzip body bytes including test monitor',JSON.stringify(result))
     console.log('Starter rendered without IDE services',requests)
     return requests
   } finally {
@@ -112,6 +145,31 @@ export async function checkHeadlessGame(npm, archive, engine){
   save()
   for(const script of ['generate:project','check:project','test','build'])npm(dir,'run',script)
   assert.equal(read(scene).elements[0].pos.x,128)
-  await play(dir)
+  await play(dir,'starter')
   fs.rmSync(dir,{recursive:true,force:true,maxRetries:4})
+}
+
+// Inspect the actual Vite graph behind content-hashed startup URLs.
+export async function checkStartupGraph(dir,profile,result,limit){
+  const accelerator=/\.wasm\b|meshopt.decoder|basis.transcoder|three\.webgpu|draco.decoder|\.worker\./i
+  inspectGraph(result)
+  const chunks=[result].flat().flatMap(r=>r.output).filter(c=>c.type==='chunk')
+  const modules=Object.fromEntries(chunks.map(c=>[c.fileName,Object.entries(c.modules)
+    .filter(([,m])=>m.renderedLength>0).map(([id])=>id.replaceAll('\\','/').split('/node_modules/').at(-1).replace(dir.replaceAll('\\','/'),'game'))]))
+  const blocked=Object.keys(modules).filter(file=>modules[file].some(id=>accelerator.test(id)))
+  const record={js:0,gzipJs:0,blocked,modules}
+  for(const chunk of chunks){
+    const bytes=fs.readFileSync(path.join(dir,'dist',chunk.fileName))
+    record.js+=bytes.length
+    record.gzipJs+=gzipSync(bytes).length
+  }
+  await play(dir,profile,{limit,report:r=>Object.assign(record,r)})
+  record.loaded=record.startup.filter(f=>f.file.endsWith('.js')).map(f=>f.file)
+  for(const file of record.loaded){
+    assert.ok(modules[file],file)
+    if(profile==='blank')assert(!blocked.includes(file),'Unexpected accelerator in '+file)
+  }
+  if(profile==='room')assert(record.startup.some(f=>f.file==='room.json'))
+  await play(dir,profile,{strict:true,limit,blocked:Object.keys(modules).filter(file=>!record.loaded.includes(file))})
+  return record
 }

@@ -1,0 +1,311 @@
+{
+  "records": {
+    "presentation12-control": "89e825ac416d1c8be4a0de9b0f1dcaa9fce0d01d809fa6d24ec32865c5cea01a",
+    "presentation12": "669e348ef569c4b3b78fabbe121441451e4f1af67746a849fac85f3b31195a41",
+    "alignment11": "553e8a332983adcd55176c2f7c0f6f88bca6d6a3a690bed82fffc786aa45e24b",
+    "backends": "c1835a41745c6dad2e1656128888ece9006edeea4e85c3e735ef687ca949b741",
+    "parity19": "f1ee661b224f66614d0203e56fa812cf2ff0c7271fa1bf4a1070502c7b6be59e",
+    "iris11": "bd725f5ce352d713d5dba24e42091316f0d8314d32dd55c6c3b0c81f167c6fc1",
+    "material11": "3dde54f302f055380571bb7af43f1b88906f2938e152eeacf3dcc3e4c31ad9e3",
+    "overdraw12": "a87bfbbb2369e79aa0dcca8b8d610e99fccff2c3cbdfe5846eea26c9d7fc6c71"
+  },
+  "edges": {
+    "samples": 4,
+    "edges": [
+      {
+        "above12": 0,
+        "totalError": 0
+      },
+      {
+        "above12": 0,
+        "totalError": 0
+      },
+      {
+        "above12": 0,
+        "totalError": 0
+      }
+    ]
+  },
+  "fixed": [
+    1.5308641975308641,
+    1.4185185185185185,
+    0.2518518518518518,
+    0.09876543209876543,
+    0.3530864197530864,
+    0.06296296296296296,
+    0.4839506172839506,
+    0.3765432098765432,
+    0.23333333333333334,
+    0.7691358024691358,
+    1.271604938271605,
+    1.3703703703703705
+  ],
+  "tracked": [
+    0.654320987654321,
+    0.7518518518518519,
+    0.08641975308641975,
+    0.08024691358024691,
+    0.08641975308641975,
+    0.0728395061728395,
+    0.43333333333333335,
+    0.4024691358024691,
+    0.7135802469135802,
+    0.7037037037037037,
+    0.8049382716049382,
+    0.945679012345679
+  ],
+  "maxMean": 0.5688665674603175,
+  "maxFraction": 0.002194940476190476,
+  "overlay": {
+    "mean": 0,
+    "fraction": 0
+  },
+  "parity": {
+    "mean": 0.04969360853909465,
+    "fraction": 0.000008680555555555556
+  },
+  "stereo": 100,
+  "shadow": 4229640,
+  "overdraw": [
+    {
+      "background": 65793,
+      "eye": -0.032,
+      "role": "transparent",
+      "material": "card",
+      "count": 1,
+      "draws": 1,
+      "area": 4656,
+      "coveredPixelDrawProxy": 4656
+    },
+    {
+      "background": 65793,
+      "eye": -0.032,
+      "role": "transparent",
+      "material": "card",
+      "count": 4,
+      "draws": 4,
+      "area": 4656,
+      "coveredPixelDrawProxy": 18624
+    },
+    {
+      "background": 65793,
+      "eye": -0.032,
+      "role": "transparent",
+      "material": "card",
+      "count": 8,
+      "draws": 8,
+      "area": 4656,
+      "coveredPixelDrawProxy": 37248
+    },
+    {
+      "background": 65793,
+      "eye": -0.032,
+      "role": "hair",
+      "material": "card",
+      "count": 1,
+      "draws": 1,
+      "area": 4656,
+      "coveredPixelDrawProxy": 4656
+    },
+    {
+      "background": 65793,
+      "eye": -0.032,
+      "role": "hair",
+      "material": "card",
+      "count": 4,
+      "draws": 4,
+      "area": 4656,
+      "coveredPixelDrawProxy": 18624
+    },
+    {
+      "background": 65793,
+      "eye": -0.032,
+      "role": "hair",
+      "material": "card",
+      "count": 8,
+      "draws": 8,
+      "area": 4656,
+      "coveredPixelDrawProxy": 37248
+    },
+    {
+      "background": 65793,
+      "eye": 0.032,
+      "role": "transparent",
+      "material": "card",
+      "count": 1,
+      "draws": 1,
+      "area": 4656,
+      "coveredPixelDrawProxy": 4656
+    },
+    {
+      "background": 65793,
+      "eye": 0.032,
+      "role": "transparent",
+      "material": "card",
+      "count": 4,
+      "draws": 4,
+      "area": 4656,
+      "coveredPixelDrawProxy": 18624
+    },
+    {
+      "background": 65793,
+      "eye": 0.032,
+      "role": "transparent",
+      "material": "card",
+      "count": 8,
+      "draws": 8,
+      "area": 4656,
+      "coveredPixelDrawProxy": 37248
+    },
+    {
+      "background": 65793,
+      "eye": 0.032,
+      "role": "hair",
+      "material": "card",
+      "count": 1,
+      "draws": 1,
+      "area": 4656,
+      "coveredPixelDrawProxy": 4656
+    },
+    {
+      "background": 65793,
+      "eye": 0.032,
+      "role": "hair",
+      "material": "card",
+      "count": 4,
+      "draws": 4,
+      "area": 4656,
+      "coveredPixelDrawProxy": 18624
+    },
+    {
+      "background": 65793,
+      "eye": 0.032,
+      "role": "hair",
+      "material": "card",
+      "count": 8,
+      "draws": 8,
+      "area": 4656,
+      "coveredPixelDrawProxy": 37248
+    },
+    {
+      "background": 16711422,
+      "eye": -0.032,
+      "role": "transparent",
+      "material": "card",
+      "count": 1,
+      "draws": 1,
+      "area": 4656,
+      "coveredPixelDrawProxy": 4656
+    },
+    {
+      "background": 16711422,
+      "eye": -0.032,
+      "role": "transparent",
+      "material": "card",
+      "count": 4,
+      "draws": 4,
+      "area": 4656,
+      "coveredPixelDrawProxy": 18624
+    },
+    {
+      "background": 16711422,
+      "eye": -0.032,
+      "role": "transparent",
+      "material": "card",
+      "count": 8,
+      "draws": 8,
+      "area": 4656,
+      "coveredPixelDrawProxy": 37248
+    },
+    {
+      "background": 16711422,
+      "eye": -0.032,
+      "role": "hair",
+      "material": "card",
+      "count": 1,
+      "draws": 1,
+      "area": 4656,
+      "coveredPixelDrawProxy": 4656
+    },
+    {
+      "background": 16711422,
+      "eye": -0.032,
+      "role": "hair",
+      "material": "card",
+      "count": 4,
+      "draws": 4,
+      "area": 4656,
+      "coveredPixelDrawProxy": 18624
+    },
+    {
+      "background": 16711422,
+      "eye": -0.032,
+      "role": "hair",
+      "material": "card",
+      "count": 8,
+      "draws": 8,
+      "area": 4656,
+      "coveredPixelDrawProxy": 37248
+    },
+    {
+      "background": 16711422,
+      "eye": 0.032,
+      "role": "transparent",
+      "material": "card",
+      "count": 1,
+      "draws": 1,
+      "area": 4656,
+      "coveredPixelDrawProxy": 4656
+    },
+    {
+      "background": 16711422,
+      "eye": 0.032,
+      "role": "transparent",
+      "material": "card",
+      "count": 4,
+      "draws": 4,
+      "area": 4656,
+      "coveredPixelDrawProxy": 18624
+    },
+    {
+      "background": 16711422,
+      "eye": 0.032,
+      "role": "transparent",
+      "material": "card",
+      "count": 8,
+      "draws": 8,
+      "area": 4656,
+      "coveredPixelDrawProxy": 37248
+    },
+    {
+      "background": 16711422,
+      "eye": 0.032,
+      "role": "hair",
+      "material": "card",
+      "count": 1,
+      "draws": 1,
+      "area": 4656,
+      "coveredPixelDrawProxy": 4656
+    },
+    {
+      "background": 16711422,
+      "eye": 0.032,
+      "role": "hair",
+      "material": "card",
+      "count": 4,
+      "draws": 4,
+      "area": 4656,
+      "coveredPixelDrawProxy": 18624
+    },
+    {
+      "background": 16711422,
+      "eye": 0.032,
+      "role": "hair",
+      "material": "card",
+      "count": 8,
+      "draws": 8,
+      "area": 4656,
+      "coveredPixelDrawProxy": 37248
+    }
+  ]
+}

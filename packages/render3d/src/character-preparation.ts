@@ -123,6 +123,7 @@ export class CharacterPreparation3D {
       if(renderer.present)throw Error('Use camera bank prepareFrameAsync for cinematic views')
       let world:Scene,lens:Camera
       report.stats=await start(frame,signal,{
+        character:first?'first':'variant',
         check:()=>checkAbort(signal),
         compile(scene,camera){
           world=scene

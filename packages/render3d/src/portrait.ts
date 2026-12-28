@@ -37,21 +37,33 @@ export interface Portrait3D {
   quality?:'performance'|'balanced'|'quality'
   materials:Readonly<Record<string,PortraitSurface3D>>
 }
+type DocumentValue<T> = T extends PortraitMap3D ? string :
+  T extends object ? { [K in keyof T]: DocumentValue<T[K]> } : T
+/** Portable portrait descriptor with texture identifiers instead of graphics objects. */
+export type PortraitDocument3D=DocumentValue<Portrait3D>
 const roles=['hair','skin','eye','lash','tear','lip','oral','standard']
 const colors=['rootColor','tipColor','highlight','secondaryHighlight']
 const maps=['coverage','flow','detail','poreNormal','wrinkleNormal']
 const scalars=['transition','gloss','expression','scattering','thickness','moisture','irisDepth']
-function fields(object:object,hex:string[],textures:string[],amounts:string[],other:string[]=[]){
+function fields(object:object,hex:string[],textures:string[],amounts:string[],other:string[]=[],document=false){
   for(const [key,x] of Object.entries(object)){
     const ok=hex.includes(key)?Number.isInteger(x)&&x>=0&&x<=0xffffff:
-      textures.includes(key)?x?.isTexture===true&&typeof x.dispose==='function'&&!!x.source&&!x.isCubeTexture&&!x.isData3DTexture&&!x.channel&&
-        (!x.colorSpace||x.colorSpace==='srgb-linear'):
+      textures.includes(key)?(document?typeof x==='string'&&!!x.trim():
+        x?.isTexture===true&&typeof x.dispose==='function'&&!!x.source&&!x.isCubeTexture&&!x.isData3DTexture&&!x.channel&&
+        (!x.colorSpace||x.colorSpace==='srgb-linear')):
       amounts.includes(key)?Number.isFinite(x)&&x>=0&&x<=1:other.includes(key)
     if(!ok)throw RangeError('Invalid portrait property '+key)
   }
 }
 /** Validate before actor mutation. Missing optional hair maps retain the source. */
 export function validatePortrait3D(value:Portrait3D,names?:readonly string[]){
+  return validate(value,names,false)
+}
+/** @internal */
+export function validatePortraitDocument(value:PortraitDocument3D,names?:readonly string[]){
+  return validate(value,names,true)
+}
+function validate(value:Portrait3D|PortraitDocument3D,names:readonly string[]|undefined,document:boolean){
   if(value?.version!==1||!['balanced','quality','performance'].includes(value.quality??'balanced')||
     !value.materials||typeof value.materials!=='object'||Array.isArray(value.materials))
     throw TypeError('Invalid portrait descriptor')
@@ -59,12 +71,12 @@ export function validatePortrait3D(value:Portrait3D,names?:readonly string[]){
   const fallback:string[]=[]
   for(const [name,s] of Object.entries(value.materials)){
     if(!name||names&&!names.includes(name)||!roles.includes(s?.role))throw RangeError('Invalid portrait surface '+name)
-    fields(s,colors,maps,scalars,['role','layers'])
+    fields(s,colors,maps,scalars,['role','layers'],document)
     if(s.layers!==undefined&&(!Array.isArray(s.layers)||s.layers.length>4))throw RangeError('Invalid portrait layers')
     let samples=maps.filter(k=>k in s).length
     for(const layer of s.layers??[]){
       if(!layer||typeof layer!=='object'||Array.isArray(layer))throw TypeError('Invalid portrait layer')
-      fields(layer,['color'],['mask','normal'],['strength','roughness'])
+      fields(layer,['color'],['mask','normal'],['strength','roughness'],[],document)
       samples+=Number(!!layer.mask)+Number(!!layer.normal)
     }
     if(samples>8)throw RangeError('Portrait texture budget exceeded')

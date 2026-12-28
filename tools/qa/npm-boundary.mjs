@@ -7,7 +7,10 @@ import path from 'node:path'
 const forbidden = /(?:^|[/'"\s(])(?:@morvillestudios\/)?(?:maverick-ide|tools\/editor|editor(?=\/)|ide-service|__maverick\/ide|project-wizard-files|new-project-template|(?:code|map|audio|font|ui|behavior|sprite|room|scene)-studio\.(?:html|js|mjs)|__maverick_ide)(?=$|[/'"\s.?#)])/i
 
 export function assertEngineOnly(value, location) {
-  const match=String(value).replaceAll('\\','/').match(forbidden)
+  const normalized=String(value).replaceAll('\\','/')
+  assert.doesNotMatch(normalized,/(@modelcontextprotocol\/|__maverick[\/_-](?:scenario|debug|remote|mcp)|(?:^|\/)tools\/qa\/|render-scenario12\.mjs|stage12\.mjs|scenario-runner\.mjs)/i,
+    'Test or remote control dependency in '+location)
+  const match=normalized.match(forbidden)
   assert.ok(!match,'IDE dependency in '+location+': '+match?.[0])
 }
 

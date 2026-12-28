@@ -1,0 +1,548 @@
+{
+  "metadata": {
+    "node": "v22.12.0",
+    "platform": "win32",
+    "builds": {
+      "A": "565cc65661edae1d2bc176050bccae4644441411db42980d3b4c7565c49c8ea7",
+      "B": "41a68a64d4a997fbfdcd5b967c5cbb2b8375443abbd1bf9d0a21cbd1b6f68a73"
+    },
+    "fixture": "df8874cd22a08869089d4117f81f9debf6fa0082c967a7b6f94d542497f427c6",
+    "harness": "f6348221b5965ee17f574d6a7e8f42ea2e7b78c7b551c87d5ec335b6a361bb7b"
+  },
+  "pairs": [
+    {
+      "A": {
+        "file": "1A.json",
+        "sha256": "37443ca88ce9c4e75066850eed03316dfb4fdae6a20a77fd1a285b55556a7fb3",
+        "started": "2026-12-27T23:13:00.893Z",
+        "seconds": 60.994099999999996,
+        "firstMs": 131.4,
+        "warmMs": 1688.7,
+        "submit": {
+          "count": 4680,
+          "p50": 11.9,
+          "p95": 16.2,
+          "p99": 22.3
+        },
+        "delivery": {
+          "count": 4680,
+          "p50": 16.4,
+          "p95": 16.9,
+          "p99": 25.1
+        },
+        "gpuMs": [
+          {
+            "count": 467,
+            "p50": 0.0327,
+            "p95": 0.0685,
+            "p99": 0.1011
+          },
+          {
+            "count": 467,
+            "p50": 0.1925,
+            "p95": 0.2792,
+            "p99": 0.3358
+          }
+        ],
+        "programs": [
+          1,
+          4
+        ],
+        "memory": [
+          {
+            "geometries": 1,
+            "textures": 0
+          },
+          {
+            "geometries": 2,
+            "textures": 2
+          }
+        ]
+      },
+      "B": {
+        "file": "1B.json",
+        "sha256": "e685051a9961c3eed468f3d0d1474468a416fbce03a4a12dfc801febc93aadcf",
+        "started": "2026-12-27T23:14:10.383Z",
+        "seconds": 60.8438,
+        "firstMs": 125.2,
+        "warmMs": 1130.9,
+        "submit": {
+          "count": 7200,
+          "p50": 0.6,
+          "p95": 1.3,
+          "p99": 2
+        },
+        "delivery": {
+          "count": 7200,
+          "p50": 8.3,
+          "p95": 8.6,
+          "p99": 8.7
+        },
+        "gpuMs": [
+          {
+            "count": 718,
+            "p50": 0.0262,
+            "p95": 0.0842,
+            "p99": 0.1207
+          },
+          {
+            "count": 719,
+            "p50": 0.0662,
+            "p95": 0.1804,
+            "p99": 0.2686
+          }
+        ],
+        "programs": [
+          2,
+          4
+        ],
+        "memory": [
+          {
+            "geometries": 1,
+            "textures": 0
+          },
+          {
+            "geometries": 2,
+            "textures": 2
+          }
+        ]
+      },
+      "submit": {
+        "savedMs": 14.9,
+        "savedPercent": 91.9753
+      },
+      "delivery": {
+        "savedMs": 8.3,
+        "savedPercent": 49.1124
+      }
+    },
+    {
+      "B": {
+        "file": "2B.json",
+        "sha256": "5525d68a809b6bb2bb1cf4d82865068f5d823a0778bd254c0f16426f720e1781",
+        "started": "2026-12-27T23:15:54.511Z",
+        "seconds": 60.2103,
+        "firstMs": 112.3,
+        "warmMs": 1111,
+        "submit": {
+          "count": 7200,
+          "p50": 0.6,
+          "p95": 1.3,
+          "p99": 2.2
+        },
+        "delivery": {
+          "count": 7200,
+          "p50": 8.3,
+          "p95": 8.6,
+          "p99": 8.7
+        },
+        "gpuMs": [
+          {
+            "count": 718,
+            "p50": 0.0216,
+            "p95": 0.0783,
+            "p99": 0.1192
+          },
+          {
+            "count": 719,
+            "p50": 0.052,
+            "p95": 0.1935,
+            "p99": 0.2604
+          }
+        ],
+        "programs": [
+          2,
+          4
+        ],
+        "memory": [
+          {
+            "geometries": 1,
+            "textures": 0
+          },
+          {
+            "geometries": 2,
+            "textures": 2
+          }
+        ]
+      },
+      "A": {
+        "file": "2A.json",
+        "sha256": "67d3f77406d57e3b352bf217a5476da1338f001cb4d1b999afae456a747389c8",
+        "started": "2026-12-27T23:17:05.810Z",
+        "seconds": 60.868900000000004,
+        "firstMs": 110.2,
+        "warmMs": 1685.3,
+        "submit": {
+          "count": 4800,
+          "p50": 11.8,
+          "p95": 15.5,
+          "p99": 19.7
+        },
+        "delivery": {
+          "count": 4800,
+          "p50": 8.7,
+          "p95": 16.9,
+          "p99": 25
+        },
+        "gpuMs": [
+          {
+            "count": 479,
+            "p50": 0.0332,
+            "p95": 0.0821,
+            "p99": 0.683
+          },
+          {
+            "count": 479,
+            "p50": 0.1859,
+            "p95": 0.3021,
+            "p99": 0.3742
+          }
+        ],
+        "programs": [
+          1,
+          4
+        ],
+        "memory": [
+          {
+            "geometries": 1,
+            "textures": 0
+          },
+          {
+            "geometries": 2,
+            "textures": 2
+          }
+        ]
+      },
+      "submit": {
+        "savedMs": 14.2,
+        "savedPercent": 91.6129
+      },
+      "delivery": {
+        "savedMs": 8.3,
+        "savedPercent": 49.1124
+      }
+    },
+    {
+      "A": {
+        "file": "3A.json",
+        "sha256": "62cf2c938452a8f9fd545fbd2b19cb4010d61ff786b31b6efa24fcdcab1a044f",
+        "started": "2026-12-27T23:18:12.948Z",
+        "seconds": 61.1522,
+        "firstMs": 83,
+        "warmMs": 1447.5,
+        "submit": {
+          "count": 5280,
+          "p50": 11,
+          "p95": 15,
+          "p99": 19.6
+        },
+        "delivery": {
+          "count": 5280,
+          "p50": 8.4,
+          "p95": 16.9,
+          "p99": 24.9
+        },
+        "gpuMs": [
+          {
+            "count": 527,
+            "p50": 0.032,
+            "p95": 0.0664,
+            "p99": 0.1002
+          },
+          {
+            "count": 527,
+            "p50": 0.184,
+            "p95": 0.2796,
+            "p99": 0.3233
+          }
+        ],
+        "programs": [
+          1,
+          4
+        ],
+        "memory": [
+          {
+            "geometries": 1,
+            "textures": 0
+          },
+          {
+            "geometries": 2,
+            "textures": 2
+          }
+        ]
+      },
+      "B": {
+        "file": "3B.json",
+        "sha256": "f05c143f2cf661407057cdd771ee3f7c4348816f8ae22aabd87cf31ae7d8d9d4",
+        "started": "2026-12-27T23:19:29.109Z",
+        "seconds": 60.11039999999999,
+        "firstMs": 112.7,
+        "warmMs": 1113.8,
+        "submit": {
+          "count": 7200,
+          "p50": 0.6,
+          "p95": 1.2,
+          "p99": 2
+        },
+        "delivery": {
+          "count": 7200,
+          "p50": 8.3,
+          "p95": 8.6,
+          "p99": 8.7
+        },
+        "gpuMs": [
+          {
+            "count": 718,
+            "p50": 0.0235,
+            "p95": 0.0803,
+            "p99": 0.113
+          },
+          {
+            "count": 719,
+            "p50": 0.0568,
+            "p95": 0.196,
+            "p99": 0.2516
+          }
+        ],
+        "programs": [
+          2,
+          4
+        ],
+        "memory": [
+          {
+            "geometries": 1,
+            "textures": 0
+          },
+          {
+            "geometries": 2,
+            "textures": 2
+          }
+        ]
+      },
+      "submit": {
+        "savedMs": 13.8,
+        "savedPercent": 92
+      },
+      "delivery": {
+        "savedMs": 8.3,
+        "savedPercent": 49.1124
+      }
+    },
+    {
+      "B": {
+        "file": "4B.json",
+        "sha256": "1329a2a053551f17c8e49c9e803f853b70b7d51f2a1f1bde63285a11b7349d86",
+        "started": "2026-12-27T23:20:49.969Z",
+        "seconds": 60.077,
+        "firstMs": 631.5,
+        "warmMs": 1638,
+        "submit": {
+          "count": 7080,
+          "p50": 0.6,
+          "p95": 1.3,
+          "p99": 2.4
+        },
+        "delivery": {
+          "count": 7080,
+          "p50": 8.3,
+          "p95": 8.6,
+          "p99": 8.8
+        },
+        "gpuMs": [
+          {
+            "count": 707,
+            "p50": 0.02,
+            "p95": 0.0824,
+            "p99": 0.1189
+          },
+          {
+            "count": 707,
+            "p50": 0.057,
+            "p95": 0.1929,
+            "p99": 0.3229
+          }
+        ],
+        "programs": [
+          2,
+          4
+        ],
+        "memory": [
+          {
+            "geometries": 1,
+            "textures": 0
+          },
+          {
+            "geometries": 2,
+            "textures": 2
+          }
+        ]
+      },
+      "A": {
+        "file": "4A.json",
+        "sha256": "9478a24a11f1ab844806161d1b625ef2e16c60736d93c18d5e0e12f9cf0adab6",
+        "started": "2026-12-27T23:21:57.790Z",
+        "seconds": 60.6522,
+        "firstMs": 140.4,
+        "warmMs": 1858.9,
+        "submit": {
+          "count": 4560,
+          "p50": 12.3,
+          "p95": 16,
+          "p99": 19.8
+        },
+        "delivery": {
+          "count": 4560,
+          "p50": 16.5,
+          "p95": 16.9,
+          "p99": 24.9
+        },
+        "gpuMs": [
+          {
+            "count": 455,
+            "p50": 0.0321,
+            "p95": 0.0689,
+            "p99": 3.1443
+          },
+          {
+            "count": 455,
+            "p50": 0.1998,
+            "p95": 0.3095,
+            "p99": 0.3563
+          }
+        ],
+        "programs": [
+          1,
+          4
+        ],
+        "memory": [
+          {
+            "geometries": 1,
+            "textures": 0
+          },
+          {
+            "geometries": 2,
+            "textures": 2
+          }
+        ]
+      },
+      "submit": {
+        "savedMs": 14.7,
+        "savedPercent": 91.875
+      },
+      "delivery": {
+        "savedMs": 8.3,
+        "savedPercent": 49.1124
+      }
+    },
+    {
+      "A": {
+        "file": "5A.json",
+        "sha256": "cc39940672ee43316a1cf031e2af3a5a281d7e68a0ff49146860e898bcf8a81a",
+        "started": "2026-12-27T23:23:06.086Z",
+        "seconds": 60.9771,
+        "firstMs": 114.5,
+        "warmMs": 1779.6,
+        "submit": {
+          "count": 4800,
+          "p50": 12,
+          "p95": 14.9,
+          "p99": 18.4
+        },
+        "delivery": {
+          "count": 4800,
+          "p50": 16.3,
+          "p95": 16.9,
+          "p99": 24.8
+        },
+        "gpuMs": [
+          {
+            "count": 479,
+            "p50": 0.0332,
+            "p95": 0.0722,
+            "p99": 0.0929
+          },
+          {
+            "count": 479,
+            "p50": 0.203,
+            "p95": 0.3104,
+            "p99": 0.3669
+          }
+        ],
+        "programs": [
+          1,
+          4
+        ],
+        "memory": [
+          {
+            "geometries": 1,
+            "textures": 0
+          },
+          {
+            "geometries": 2,
+            "textures": 2
+          }
+        ]
+      },
+      "B": {
+        "file": "5B.json",
+        "sha256": "870ebcc7a6a52e62ccf3be48e3b9f2288927e85fdc9a58ca6a5f23e0227c87d1",
+        "started": "2026-12-27T23:24:16.959Z",
+        "seconds": 60.0687,
+        "firstMs": 120.4,
+        "warmMs": 1129.5,
+        "submit": {
+          "count": 7200,
+          "p50": 0.6,
+          "p95": 1,
+          "p99": 1.8
+        },
+        "delivery": {
+          "count": 7200,
+          "p50": 8.3,
+          "p95": 8.6,
+          "p99": 8.7
+        },
+        "gpuMs": [
+          {
+            "count": 718,
+            "p50": 0.023,
+            "p95": 0.0796,
+            "p99": 0.116
+          },
+          {
+            "count": 719,
+            "p50": 0.0564,
+            "p95": 0.1845,
+            "p99": 0.252
+          }
+        ],
+        "programs": [
+          2,
+          4
+        ],
+        "memory": [
+          {
+            "geometries": 1,
+            "textures": 0
+          },
+          {
+            "geometries": 2,
+            "textures": 2
+          }
+        ]
+      },
+      "submit": {
+        "savedMs": 13.9,
+        "savedPercent": 93.2886
+      },
+      "delivery": {
+        "savedMs": 8.3,
+        "savedPercent": 49.1124
+      }
+    }
+  ],
+  "submitWins": 5,
+  "medianSubmitSavedMs": 14.2,
+  "medianDeliverySavedMs": 8.3,
+  "fixtureGate": true
+}

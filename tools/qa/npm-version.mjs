@@ -55,6 +55,11 @@ export function stamp(distance,root='.') {
     })
   update('packages/create-maverick/bin/create-maverick.js',
     text=>text.replaceAll("'"+version+"'","'"+next+"'"))
+  // Keep the exact package install examples aligned with per-push patch versions.
+  // Only update current labels. Historical sections retain their original dates.
+  update('README.md',text=>text.replace('These examples target ['+version+']','These examples target ['+next+']')
+    .replaceAll(name+'@'+version,name+'@'+next))
+  update('docs/AI-GUIDE.md',text=>text.replace('For the '+version+' ','For the '+next+' '))
 }
 
 if (process.argv[1] && import.meta.url===pathToFileURL(fs.realpathSync.native(process.argv[1])).href) {

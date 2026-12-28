@@ -1,3 +1,5 @@
+import {characterPasses} from './character-passes.js'
+import {prepareCharacterPrograms} from './character-programs.js'
 import {uploadTextures} from './preparation-timing.js'
 import {bindGraph} from './shader-binding.js'
 import {applyMaterial3D,validateMaterial3D} from './material-program.js'
@@ -6,6 +8,8 @@ export type {PreparationTiming3D, PreparationMeasure3D} from './preparation-timi
 import { preparePrograms, initializers, checkAbort } from './shader-ready.js'
 import { frameStats, ScreenPasses, surfaces, worlds } from './passes.js'
 import { SceneReflection } from './reflections.js'
+import {MaterialVariants} from './material-variants.js'
+import {lightingSignature} from './static-lighting.js'
 import { LivePreview } from './live.js'
 import { actorOpaqueSort } from './actor-materials.js'
 import { Cast } from './actors.js'
@@ -56,6 +60,8 @@ export type {GeometrySample3D, PoseSample3D} from './pose-sample.js'
 
 /** Read the most recently evaluated actor. Pass an earlier result to reuse its arrays. */
 export interface SamplingViewport3D extends Viewport3D {
+  /** Detached report for actors submitted with inspectMorphs. */
+  readMorphs?(id:string):import('./morph-types.js').MorphReport3D[]
   readPose(id:string,mesh?:number,into?:PoseSample3D):PoseSample3D
   readGeometry(id:string,mesh:number,into?:GeometrySample3D):GeometrySample3D
 }
@@ -67,6 +73,10 @@ export interface MountedViewport3D extends SamplingViewport3D {
 const mountedHosts = new WeakSet<HTMLElement>()
 
 export interface ActorRenderOptions3D {
+  /** Opt in to early WebGL2 shader preparation and transmission material reuse. */
+  prepareCharacterPasses?:boolean
+  /** Keep up to four untextured procedural layouts for each of up to 64 WebGL2 nodes. */
+  cacheMaterialVariants?:boolean
   studio?: boolean
   /** Keep authored vertex colors and opacity in cinematic and XR cel views. */
   authoredCel?: boolean
@@ -125,16 +135,19 @@ export function createViewport(canvas: HTMLCanvasElement, options: ViewOptions =
 }
 
 /** @internal Shared scene ownership for both Three.js backends. */
-export function createSceneViewport(canvas:HTMLCanvasElement,{ studio = false, authoredCel = false, retain2D = false, shareActorMaterials = false, cacheActorPoses = false, batchActorSkins = false }:ViewOptions,open:typeof openSurface,
+export function createSceneViewport(canvas:HTMLCanvasElement,{ studio = false, authoredCel = false, retain2D = false, shareActorMaterials = false, cacheActorPoses = false, batchActorSkins = false, cacheMaterialVariants = false, prepareCharacterPasses = false }:ViewOptions,open:typeof openSurface,
   gpu?:{check:(frame:Frame3D)=>void,compile:(scene:Scene,camera:PerspectiveCamera|OrthographicCamera)=>Promise<void>}):SamplingViewport3D {
   const surface=open(canvas,retain2D,releaseScene)
   const {renderer,status,ensureLive}=surface
   if (shareActorMaterials) renderer.setOpaqueSort(actorOpaqueSort)
   if(!gpu)renderer.shadowMap.type = PCFSoftShadowMap
   const scene = new Scene()
+  const characters=prepareCharacterPasses&&!gpu?characterPasses(renderer,scene):undefined
   const passes = new ScreenPasses(renderer)
   const reflection = new SceneReflection()
-  const cast = new Cast(scene,studio,shareActorMaterials,cacheActorPoses,batchActorSkins,!gpu)
+  const variants=!gpu&&cacheMaterialVariants?new MaterialVariants():undefined
+  let lighting:string|undefined,preparedLight:string|undefined,reuse=false
+  const cast = new Cast(scene,studio,shareActorMaterials,cacheActorPoses,batchActorSkins,!gpu,!!characters)
   const previews: LivePreview[] = []
   const background = new Color()
   scene.background = retain2D ? null : background
@@ -165,12 +178,15 @@ export function createSceneViewport(canvas:HTMLCanvasElement,{ studio = false, a
   function remove(entry: Entry) {
     entry.object.removeFromParent()
     if (entry.object instanceof Mesh) {
+      variants?.release(entry.object)
       bindGraph(scene,entry.object)
       entry.object.material.dispose()
     }
   }
   let revision=0
   function releaseScene() {
+    characters?.reset()
+    lighting=preparedLight=undefined
     revision++
     surfaces.get(viewport)?.releaseBank?.(surface.disposed)
     sun.shadow.dispose()
@@ -188,7 +204,7 @@ export function createSceneViewport(canvas:HTMLCanvasElement,{ studio = false, a
     sun.shadow.dispose()
     sun.shadow.map = null
   }
-  function sync(nodes: Frame3D['nodes'], screens: Frame3D['screens']) {
+  function sync(nodes: Frame3D['nodes'], screens: Frame3D['screens'], allowVariants:boolean) {
     const ids = new Set(nodes.map(n => n.id))
     for (const [id, entry] of objects) {
       if (!ids.has(id)) {
@@ -220,6 +236,10 @@ export function createSceneViewport(canvas:HTMLCanvasElement,{ studio = false, a
       o.rotation.set(...(n.rotation ?? origin))
       o.scale.set(...(n.scale ?? unit))
       if (o instanceof Mesh) {
+        if(variants){
+          if(allowVariants&&!o.material.emissiveMap)variants.select(o,n.materialProgram)
+          else variants.release(o)
+        }
         if (o.material.emissiveMap && !screens?.some(screen => screen.node === n.id)) {
           o.material.emissiveMap = null
           o.material.emissive.setHex(0)
@@ -253,8 +273,14 @@ export function createSceneViewport(canvas:HTMLCanvasElement,{ studio = false, a
       const preview = previews[i] ??= new LivePreview(scene, studio, i)
       preview.sync(input, renderer.capabilities.maxTextureSize, frame.boundsRevision)
     })
-    sync(frame.nodes, frame.screens)
-    reflection.setup(scene,frame.reflectionProbes??frame.reflectionProbe)
+    const probes=frame.reflectionProbes??frame.reflectionProbe
+    sync(frame.nodes,frame.screens,!probes&&!frame.screens?.length)
+    preparedLight=!gpu&&frame.cacheLighting&&!renderer.xr.isPresenting&&!worlds.get(viewport)?.leases.size&&
+      !surfaces.get(viewport)?.present?lightingSignature(frame):undefined
+    reuse=preparedLight!==undefined&&lighting===preparedLight
+    lighting=undefined
+    reflection.setup(scene,reuse?(frame.reflectionProbes?.map(p=>({...p,refresh:false}))??
+      (frame.reflectionProbe?{...frame.reflectionProbe,refresh:false}:undefined)):probes)
     background.setHex(frame.background ?? 0x151a26)
     if(gpu)background.convertLinearToSRGB()
     if (retain2D) scene.background = frame.background === undefined ? null : background
@@ -332,8 +358,19 @@ export function createSceneViewport(canvas:HTMLCanvasElement,{ studio = false, a
   }
   function submit(frame:Frame3D,camera:Lens,capture:boolean,clear:boolean){
     if (retain2D) renderer.autoClear = clear
-    passes.render(scene,camera,frame,id => objects.get(id)!.object as Mesh,capture,
-      frame.reflectionProbe||frame.reflectionProbes?.length ? reflection : undefined)
+    const shadows=renderer.shadowMap
+    const update=shadows.autoUpdate
+    if(reuse)shadows.autoUpdate=false
+    characters?.enter()
+    try{
+      passes.render(scene,camera,frame,id => objects.get(id)!.object as Mesh,capture,
+        frame.reflectionProbe||frame.reflectionProbes?.length ? reflection : undefined)
+      lighting=preparedLight
+    }finally{
+      characters?.leave()
+      if(characters&&!surfaces.get(viewport)?.present)characters.release()
+      if(reuse)shadows.autoUpdate=update
+    }
     return frameStats(renderer,status(),true)
   }
   const viewport: SamplingViewport3D = {
@@ -342,9 +379,10 @@ export function createSceneViewport(canvas:HTMLCanvasElement,{ studio = false, a
       if (surface.lost) throw new Error('Wait for WebGL restoration before loading')
       return cast.load(id, bytes, signal)
     },
-    unloadGLB(id) { ensureLive(); cast.unload(id); revision++; surfaces.get(viewport)?.releaseBank?.(false) },
+    unloadGLB(id) { ensureLive(); characters?.release(); cast.unload(id); revision++; surfaces.get(viewport)?.releaseBank?.(false) },
     joints(id) { ensureLive(); return cast.current(id).joints() },
     readPose(id,mesh,into) { ensureLive(); return cast.current(id).readPose(mesh,into) },
+    readMorphs(id) { ensureLive(); return cast.current(id).readMorphs() },
     readGeometry(id,mesh,into) { ensureLive(); return cast.current(id).readGeometry(mesh,into) },
     authoredCel,
     get status() { return status() },
@@ -385,18 +423,30 @@ export function createSceneViewport(canvas:HTMLCanvasElement,{ studio = false, a
       panels?.check()
       if(token!==revision||status()!=='ready')throw new DOMException('Viewport preparation superseded','AbortError')
     }
+    let releasePrograms:(()=>void)|undefined
     try {
       const camera=setup(frame)
       trace?.setup()
       if(gpu)await gpu.compile(scene,camera)
-      else await preparePrograms(renderer,scene,camera,check,panels,trace,()=>uploadTextures(renderer,scene,check,trace))
+      else{
+        const early=!!characters&&!renderer.xr.isPresenting
+        await preparePrograms(renderer,scene,camera,check,panels,trace,()=>{
+          if(early)for(const program of renderer.info.programs??[])program.getUniforms?.()
+          return uploadTextures(renderer,scene,check,trace)
+        },early&&(!panels||panels.character==='first')?()=>{
+          releasePrograms=prepareCharacterPrograms(renderer,scene,camera)
+        }:undefined)
+      }
       // Uploads can yield to cancellation even after shader linking.
       check()
       const draw=()=>submit(frame,camera,!!panels?.capture,true)
+      if(panels?.character)characters?.enter()
       const result=panels ? panels.present(draw) : draw()
       trace?.presented()
       return result
     } finally {
+      if(panels?.character)characters?.leave()
+      releasePrograms?.()
       if(token===revision)releaseRetired()
     }
   })

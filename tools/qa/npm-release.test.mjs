@@ -42,7 +42,7 @@ test('consumer checker accepts pinned fixture metadata and rejects local paths a
     const {version} = JSON.parse(fs.readFileSync(path.join(directory,'package.json'),'utf8'))
     const key = 'node_modules/'+name
     fs.mkdirSync(path.join(cwd,key),{recursive:true})
-    write(key+'/package.json',{name,version,type:'module',exports:{'.':'./index.js','./render3d':'./index.js','./physics':'./index.js','./dist':'./index.js','./cinematic':'./index.js','./production':'./index.js','./tween':'./index.js','./color':'./index.js','./cast':'./index.js','./screen':'./index.js','./runtime-physics':'./index.js','./pose':'./index.js','./crowd':'./index.js','./xr':'./index.js'}})
+    write(key+'/package.json',{name,version,type:'module',exports:{'./analysis':'./index.js','./compatibility':'./index.js','.':'./index.js','./render3d':'./index.js','./physics':'./index.js','./dist':'./index.js','./cinematic':'./index.js','./production':'./index.js','./tween':'./index.js','./color':'./index.js','./cast':'./index.js','./screen':'./index.js','./runtime-physics':'./index.js','./pose':'./index.js','./crowd':'./index.js','./xr':'./index.js'}})
     fs.writeFileSync(path.join(cwd,key,'index.js'),[
       'export async function openPhysics(){return null}',
       'export class Game {launch(){}}',
@@ -189,7 +189,8 @@ test('master version changes reset the patch, unrelated manifest edits and rerun
 test('a rerun stamps identical manifests, locks and scaffold pins from a fresh checkout', t=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'stamp-'))
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}))
-  const files=['package.json','package-lock.json','packages/create-maverick/bin/create-maverick.js']
+  const files=['package.json','package-lock.json','packages/create-maverick/bin/create-maverick.js',
+    'README.md','docs/AI-GUIDE.md']
   function rehearse(){
     for(const file of files){
       fs.mkdirSync(path.dirname(path.join(root,file)),{recursive:true})
@@ -201,6 +202,9 @@ test('a rerun stamps identical manifests, locks and scaffold pins from a fresh c
     assert.equal(JSON.parse(entries[0]).version,version)
     assert.equal(JSON.parse(entries[1]).packages[''].version,version)
     assert.ok(entries[2].includes("'"+version+"'"))
+    assert.ok(entries[3].includes('@morvillestudios/maverick@'+version))
+    assert.ok(entries[3].includes('These examples target ['+version+']'))
+    assert.ok(entries[4].includes('For the '+version+' '))
     return entries
   }
   assert.deepEqual(rehearse(),rehearse())

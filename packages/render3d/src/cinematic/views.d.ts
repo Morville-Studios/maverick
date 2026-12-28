@@ -91,7 +91,7 @@ export function createCameraBank(view:Viewport,renderer:unknown,beforeDraw?:(sce
  /** Compile the requested panels, then present one frame. Keep inputs
   * immutable until settlement. A newer draw or disposal cancels preparation.
   * The optional beforeDraw callback runs only on presentation. */
- prepareFrameAsync(data:Frame3D,panels:readonly Panel[],options?:Options & {signal?:AbortSignal;measure?:PreparationMeasure3D}):Promise<ReturnType<Viewport['render']>>
+ prepareFrameAsync(data:Frame3D,panels:readonly Panel[],options?:Options & {signal?:AbortSignal;measure?:PreparationMeasure3D;upcomingLooks?:readonly NonNullable<Settings['look']>[]}):Promise<ReturnType<Viewport['render']>>
  render(data:Frame3D,panels:readonly Panel[],options?:Options):ReturnType<Viewport['render']>
  /** Present the frame and visit each resolved camera synchronously before drawing its panel. */
  inspect(data:Frame3D,panels:readonly Panel[],visit:(query:PanelQuery)=>void,options?:Options):ReturnType<Viewport['render']>

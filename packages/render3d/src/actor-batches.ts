@@ -93,7 +93,7 @@ export class ActorBatches {
       const positions=new Set<string>()
       for(const {root,parts,spec} of entries){
         if(!root.visible||!root.matrixAutoUpdate||spec.colors||!spec.motion||spec.clipOrder||spec.clipLayers||spec.blend||
-          spec.morphs||spec.morphOffsets||spec.jointOffsets||
+          spec.morphs||spec.morphOffsets||spec.meshMorphs||spec.jointOffsets||
           root.parent!==this.scene||parts.some(p=>!p.visible||!(p.material instanceof MeshStandardMaterial)))return false
         const position=root.position.toArray().join('/')
         if(positions.has(position))return false
@@ -176,7 +176,7 @@ export class ActorBatches {
         if(casters)for(const {parts} of entries)for(const p of parts)
           if(!p.material.transparent)casters.set(p,p.layers.mask)
         batch.hideSources(entries,hidden)
-        batch.ready=batch.compact&&!batch.packed&&entries.every(({spec:s})=>!s.colors&&s.motion&&!s.morphs&&!s.morphOffsets&&
+        batch.ready=batch.compact&&!batch.packed&&entries.every(({spec:s})=>!s.colors&&s.motion&&!s.morphs&&!s.morphOffsets&&!s.meshMorphs&&
           !s.clipLayers&&!s.clipOrder&&!s.jointOffsets&&!s.blend)
         this.scene.add(batch.group)
         added.push(batch.group)

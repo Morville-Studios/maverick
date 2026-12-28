@@ -136,6 +136,37 @@ export class NavigationAgent3D {
   private retry = 0
   private stuck = 0
   private search?: Generator<void,NavigationPoint3D[],void>
+  private searchSteps = 0
+  /** @internal Room patrols have static obstacles. Resume a pending search by
+   * replaying only its completed quanta at the stationary start point. */
+  roomProgress() {
+    return {status:this.status,retry:this.retry,stuck:this.stuck,
+      path:this.path.map(({x,z})=>({x,z})),searchSteps:this.search?this.searchSteps:0}
+  }
+  /** @internal Only called on a fresh, detached Room agent. */
+  resumeRoom(progress:ReturnType<NavigationAgent3D['roomProgress']>,goal:NavigationPoint3D) {
+    const {status,retry,stuck,path,searchSteps}=progress
+    const last=path.at(-1)
+    if(!['idle','arrived','blocked','moving','planning'].includes(status)||
+      !Number.isFinite(retry)||retry>this.retrySeconds||!Number.isFinite(stuck)||stuck<0||stuck>=.25||
+      !Number.isSafeInteger(searchSteps)||searchSteps<0||(status==='planning')!==(searchSteps>0)||
+      !Array.isArray(path)||path.length>this.grid.rows*this.grid.columns+1||
+      (status==='moving')!==Boolean(path.length)||last&&(last.x!==goal.x||last.z!==goal.z))
+      throw RangeError('Invalid Room navigation state')
+    this.setGoal(status==='idle'?undefined:goal)
+    this.status=status;this.retry=retry;this.stuck=stuck
+    this.path=Array.from(path,({x,z})=>{
+      if(!Number.isFinite(x)||!Number.isFinite(z)||!this.grid.isWalkable({x,z}))
+        throw RangeError('Invalid Room path')
+      return {x,z}
+    })
+    if(searchSteps){
+      const {x,z}=this.controller.state
+      this.search=this.plan({x,z},goal,[])
+      for(let i=0;i<searchSteps;i++)if(this.search.next().done)throw RangeError('Invalid Room search')
+      this.searchSteps=searchSteps
+    }
+  }
   constructor(readonly grid: NavigationGrid3D, readonly controller: CharacterController3D, readonly retrySeconds = .4, readonly nodesPerStep = 128) {
     if (!Number.isFinite(retrySeconds) || retrySeconds <= 0 || !Number.isSafeInteger(nodesPerStep) || nodesPerStep < 1 || nodesPerStep > 250000 || controller.radius !== grid.options.radius || controller.height !== grid.options.height)
       throw new RangeError('Navigation agent clearance must match its controller')
@@ -182,7 +213,11 @@ export class NavigationAgent3D {
     }
     this.retry -= dt
     if (!this.path.length && (this.search || this.retry <= 0)) {
-      if(!this.search) this.search=this.plan({x:state.x,z:state.z},{...this.goal},dynamic)
+      if(!this.search) {
+        this.search=this.plan({x:state.x,z:state.z},{...this.goal},dynamic)
+        this.searchSteps=0
+      }
+      this.searchSteps++
       const result=this.search.next()
       if(result.done) {
         this.search=undefined

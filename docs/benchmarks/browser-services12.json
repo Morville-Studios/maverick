@@ -1,0 +1,386 @@
+{
+  "check": "PERF-11",
+  "platform": "win32",
+  "engine": "1.2.0",
+  "playwright": "1.66.1",
+  "results": [
+    {
+      "name": "chromium",
+      "version": "161.0.8219.4",
+      "report": [
+        {
+          "name": "OffscreenCanvas",
+          "status": "supported",
+          "detail": "8x8 transfer",
+          "blocked": "canvas pixel",
+          "ms": 24.9,
+          "blockedMs": 2.2
+        },
+        {
+          "name": "ImageBitmap",
+          "status": "supported",
+          "detail": "8x8 snapshot",
+          "blocked": "canvas pixel",
+          "ms": 4,
+          "blockedMs": 0.6
+        },
+        {
+          "name": "WebCodecs",
+          "status": "supported",
+          "detail": "VideoFrame, VP8 config true",
+          "blocked": "canvas pixel",
+          "ms": 34.1,
+          "blockedMs": 0.4
+        },
+        {
+          "name": "Web Audio",
+          "status": "supported",
+          "detail": "1024 samples with mixer",
+          "blocked": "paused media",
+          "ms": 52.8,
+          "blockedMs": 5.4
+        },
+        {
+          "name": "AudioWorklet",
+          "status": "supported",
+          "detail": "1024 samples with worklet",
+          "blocked": "1024 samples with mixer",
+          "ms": 68.8,
+          "blockedMs": 2.2
+        },
+        {
+          "name": "IndexedDB",
+          "status": "supported",
+          "detail": "revision write/read/delete",
+          "blocked": "session only",
+          "ms": 121.5,
+          "blockedMs": 0.4
+        },
+        {
+          "name": "Origin-private storage",
+          "status": "supported",
+          "detail": "6656 bytes",
+          "blocked": "in-memory bytes",
+          "ms": 92.3,
+          "blockedMs": 1.4
+        },
+        {
+          "name": "Service workers",
+          "status": "supported",
+          "detail": "installed, activated and acknowledged",
+          "blocked": "direct fetch",
+          "ms": 280.1,
+          "blockedMs": 27.5
+        },
+        {
+          "name": "Web Locks",
+          "status": "supported",
+          "detail": "exclusive, competing writer declined",
+          "blocked": "transactional session",
+          "ms": 3.8,
+          "blockedMs": 0.2
+        },
+        {
+          "name": "Compression Streams",
+          "status": "supported",
+          "detail": "6656 to 64 bytes and back",
+          "blocked": "original bytes",
+          "ms": 14.2,
+          "blockedMs": 0.1
+        },
+        {
+          "name": "Resource Timing",
+          "status": "supported",
+          "detail": "same-origin duration",
+          "blocked": "direct fetch with wall time",
+          "ms": 16.8,
+          "blockedMs": 15.6
+        },
+        {
+          "name": "Navigation Timing",
+          "status": "supported",
+          "detail": "DOM interactive",
+          "blocked": "relative time only",
+          "ms": 0.2,
+          "blockedMs": 0
+        },
+        {
+          "name": "PerformanceObserver",
+          "status": "supported",
+          "detail": "resource observed",
+          "blocked": "direct fetch with wall time",
+          "ms": 12.5,
+          "blockedMs": 11.1
+        },
+        {
+          "name": "WebTransport",
+          "status": "supported",
+          "detail": "insecure URL rejected, no HTTP/3 server",
+          "blocked": "host WebSocket",
+          "ms": 5,
+          "blockedMs": 0.1
+        },
+        {
+          "name": "WebRTC",
+          "status": "supported",
+          "detail": "unopened ordered channel rejected",
+          "blocked": "host WebSocket",
+          "ms": 328.2,
+          "blockedMs": 0.1
+        }
+      ]
+    },
+    {
+      "name": "firefox",
+      "version": "162.0.1",
+      "report": [
+        {
+          "name": "OffscreenCanvas",
+          "status": "supported",
+          "detail": "8x8 transfer",
+          "blocked": "canvas pixel",
+          "ms": 5,
+          "blockedMs": 0
+        },
+        {
+          "name": "ImageBitmap",
+          "status": "supported",
+          "detail": "8x8 snapshot",
+          "blocked": "canvas pixel",
+          "ms": 1,
+          "blockedMs": 0
+        },
+        {
+          "name": "WebCodecs",
+          "status": "supported",
+          "detail": "VideoFrame, VP8 config true",
+          "blocked": "canvas pixel",
+          "ms": 1,
+          "blockedMs": 0
+        },
+        {
+          "name": "Web Audio",
+          "status": "supported",
+          "detail": "1024 samples with mixer",
+          "blocked": "paused media",
+          "ms": 11,
+          "blockedMs": 5
+        },
+        {
+          "name": "AudioWorklet",
+          "status": "supported",
+          "detail": "1024 samples with worklet",
+          "blocked": "1024 samples with mixer",
+          "ms": 17,
+          "blockedMs": 2
+        },
+        {
+          "name": "IndexedDB",
+          "status": "supported",
+          "detail": "revision write/read/delete",
+          "blocked": "session only",
+          "ms": 53,
+          "blockedMs": 0
+        },
+        {
+          "name": "Origin-private storage",
+          "status": "supported",
+          "detail": "6656 bytes",
+          "blocked": "in-memory bytes",
+          "ms": 140,
+          "blockedMs": 1
+        },
+        {
+          "name": "Service workers",
+          "status": "supported",
+          "detail": "installed, activated and acknowledged",
+          "blocked": "direct fetch",
+          "ms": 248,
+          "blockedMs": 9
+        },
+        {
+          "name": "Web Locks",
+          "status": "supported",
+          "detail": "exclusive, competing writer declined",
+          "blocked": "transactional session",
+          "ms": 8,
+          "blockedMs": 0
+        },
+        {
+          "name": "Compression Streams",
+          "status": "supported",
+          "detail": "6656 to 90 bytes and back",
+          "blocked": "original bytes",
+          "ms": 3,
+          "blockedMs": 0
+        },
+        {
+          "name": "Resource Timing",
+          "status": "supported",
+          "detail": "same-origin duration",
+          "blocked": "direct fetch with wall time",
+          "ms": 10,
+          "blockedMs": 11
+        },
+        {
+          "name": "Navigation Timing",
+          "status": "supported",
+          "detail": "DOM interactive",
+          "blocked": "relative time only",
+          "ms": 1,
+          "blockedMs": 0
+        },
+        {
+          "name": "PerformanceObserver",
+          "status": "supported",
+          "detail": "resource observed",
+          "blocked": "direct fetch with wall time",
+          "ms": 13,
+          "blockedMs": 8
+        },
+        {
+          "name": "WebTransport",
+          "status": "supported",
+          "detail": "insecure URL rejected, no HTTP/3 server",
+          "blocked": "host WebSocket",
+          "ms": 0,
+          "blockedMs": 0
+        },
+        {
+          "name": "WebRTC",
+          "status": "supported",
+          "detail": "unopened ordered channel rejected",
+          "blocked": "host WebSocket",
+          "ms": 13,
+          "blockedMs": 0
+        }
+      ]
+    },
+    {
+      "name": "webkit",
+      "version": "27.2",
+      "report": [
+        {
+          "name": "OffscreenCanvas",
+          "status": "NotSupportedError",
+          "detail": "canvas pixel",
+          "blocked": "canvas pixel",
+          "ms": 10,
+          "blockedMs": 12
+        },
+        {
+          "name": "ImageBitmap",
+          "status": "supported",
+          "detail": "8x8 snapshot",
+          "blocked": "canvas pixel",
+          "ms": 10,
+          "blockedMs": 2
+        },
+        {
+          "name": "WebCodecs",
+          "status": "NotSupportedError",
+          "detail": "canvas pixel",
+          "blocked": "canvas pixel",
+          "ms": 2,
+          "blockedMs": 7
+        },
+        {
+          "name": "Web Audio",
+          "status": "NotSupportedError",
+          "detail": "paused media",
+          "blocked": "paused media",
+          "ms": 0,
+          "blockedMs": 0
+        },
+        {
+          "name": "AudioWorklet",
+          "status": "NotSupportedError",
+          "detail": "paused media",
+          "blocked": "paused media",
+          "ms": 0,
+          "blockedMs": 0
+        },
+        {
+          "name": "IndexedDB",
+          "status": "supported",
+          "detail": "revision write/read/delete",
+          "blocked": "session only",
+          "ms": 324,
+          "blockedMs": 1
+        },
+        {
+          "name": "Origin-private storage",
+          "status": "UnknownError",
+          "detail": "in-memory bytes",
+          "blocked": "in-memory bytes",
+          "ms": 48,
+          "blockedMs": 1
+        },
+        {
+          "name": "Service workers",
+          "status": "supported",
+          "detail": "installed, activated and acknowledged",
+          "blocked": "direct fetch",
+          "ms": 142,
+          "blockedMs": 49
+        },
+        {
+          "name": "Web Locks",
+          "status": "supported",
+          "detail": "exclusive, competing writer declined",
+          "blocked": "transactional session",
+          "ms": 21,
+          "blockedMs": 0
+        },
+        {
+          "name": "Compression Streams",
+          "status": "supported",
+          "detail": "6656 to 90 bytes and back",
+          "blocked": "original bytes",
+          "ms": 42,
+          "blockedMs": 1
+        },
+        {
+          "name": "Resource Timing",
+          "status": "supported",
+          "detail": "same-origin duration",
+          "blocked": "direct fetch with wall time",
+          "ms": 18,
+          "blockedMs": 10
+        },
+        {
+          "name": "Navigation Timing",
+          "status": "supported",
+          "detail": "DOM interactive",
+          "blocked": "relative time only",
+          "ms": 1,
+          "blockedMs": 0
+        },
+        {
+          "name": "PerformanceObserver",
+          "status": "supported",
+          "detail": "resource observed",
+          "blocked": "direct fetch with wall time",
+          "ms": 14,
+          "blockedMs": 17
+        },
+        {
+          "name": "WebTransport",
+          "status": "NotSupportedError",
+          "detail": "host WebSocket",
+          "blocked": "host WebSocket",
+          "ms": 0,
+          "blockedMs": 0
+        },
+        {
+          "name": "WebRTC",
+          "status": "NotSupportedError",
+          "detail": "host WebSocket",
+          "blocked": "host WebSocket",
+          "ms": 0,
+          "blockedMs": 0
+        }
+      ]
+    }
+  ]
+}

@@ -3,6 +3,7 @@ import {createCelPass} from '../cinematic/views.js'
 import {createOptics} from '../cinematic/optics.js'
 import {ShaderMaterial,UniformsUtils,Vector3} from 'three'
 import {surfaces} from '../passes.js'
+import {inspectSession,hasStereoPair} from './diagnostics.js'
 import {drawStereo} from './stereo.js'
 import {WebGLRenderTarget,PerspectiveCamera,Quaternion,OrthographicCamera,Mesh,MeshBasicMaterial,PlaneGeometry,Scene} from 'three'
 import {WebXRController} from 'three/src/renderers/webxr/WebXRController.js'
@@ -23,6 +24,7 @@ export function createHeadset(viewport,rig,beforeDraw){
   rig.add(eye)
   const slots=[new WebXRController(),new WebXRController()]
   const sources=new Map(), head={quaternion:new Quaternion(),height:1.55,x:0,z:0}
+  let sessionInfo,stereoDrawn=false
   let target,layer,views,events,pass,cel,optics
   const eyes=[]
   let look='realistic',quality
@@ -117,6 +119,10 @@ export function createHeadset(viewport,rig,beforeDraw){
     getController:i=>slots[i].getTargetRaySpace(),
     getGrip:i=>slots[i].getGripSpace(),
     get views(){return views??[]},
+    get capabilities(){
+      return sessionInfo&&{...sessionInfo,frameRatesHz:sessionInfo.frameRatesHz?.slice()??null}
+    },
+    get stereoDrawn(){return stereoDrawn},
     get eyes(){return eyes.map(v=>({...v}))},
     get quality(){return quality&&{...quality}},
     setLook(value){
@@ -139,6 +145,7 @@ export function createHeadset(viewport,rig,beforeDraw){
       layer=new XRWebGLLayer(session,gl,{alpha:false,depth:true,antialias:false,framebufferScaleFactor:1})
       const {framebufferWidth:w,framebufferHeight:h}=layer
       if(!w||!h)throw Error('Empty headset framebuffer')
+      sessionInfo=inspectSession(session,gl,layer)
       session.updateRenderState({baseLayer:layer,depthNear:.04,depthFar:80})
       target=new WebGLRenderTarget(w,h,{colorSpace:renderer.outputColorSpace})
       target.isXRRenderTarget=true
@@ -159,6 +166,7 @@ export function createHeadset(viewport,rig,beforeDraw){
       return [w,h]
     },
     prepare(frame,space){
+      stereoDrawn=false
       const pose=frame.getViewerPose(space)
       views=pose?.views
       if(!views?.length)return false
@@ -193,6 +201,7 @@ export function createHeadset(viewport,rig,beforeDraw){
           if(pass)pass.draw(scene,render,v)
           else{renderer.setRenderTarget(target);paint(scene,render,v.width,v.height)}
         })
+        stereoDrawn=hasStereoPair(eyes)
       }finally{renderer.setRenderTarget(null)}
     },
     dispose(){
@@ -206,6 +215,8 @@ export function createHeadset(viewport,rig,beforeDraw){
     stop(){
       events?.abort()
       pass?.dispose()
+      sessionInfo=undefined
+      stereoDrawn=false
       eyes.length=0
       pass=quality=undefined
       cel?.dispose();optics?.dispose()

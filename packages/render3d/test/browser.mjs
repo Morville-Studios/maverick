@@ -36,9 +36,11 @@ const timeout=setTimeout(()=>{console.error('Browser regression timed out during
 // Forced context restoration of skinned models can stall on some hardware drivers.
 // Run the extended actor suite on SwiftShader by default; set MAVERICK_TEST_GPU=hardware
 // to exercise the actual GPU. The ordinary browser suite still uses the actual GPU.
-const software=delivery||interchange||process.argv.includes('--actors') && process.env.MAVERICK_TEST_GPU!=='hardware'
+const software=delivery||interchange||suite==='basis'&&process.argv.includes('--software-textures')||
+  process.argv.includes('--actors') && process.env.MAVERICK_TEST_GPU!=='hardware'
 const edge=spawn(process.env.EDGE||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
  ['--headless',...(process.platform==='win32'?['--edge-skip-compat-layer-relaunch']:[]),'--no-first-run','--disable-background-timer-throttling','--disable-renderer-backgrounding',
+ ...(suite==='lifespan12'?['--autoplay-policy=no-user-gesture-required']:[]),
  '--enable-gpu',...(suite||repeated||lightGraph?['--enable-webgl-developer-extensions']:[]),...(software?['--use-angle=swiftshader','--enable-unsafe-swiftshader']:[]),
  '--window-size=900,850','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],
  {windowsHide:true,stdio:'ignore'})
@@ -90,8 +92,13 @@ try{
   if(suite){
     phase=suite
     const {check}=await import('./render-'+suite+'.mjs')
-    await page('delivery')
-    const input=suite==='video11'?fs.readFileSync(new URL('./numbered11.webm',import.meta.url)).toString('base64'):
+    const isolated=suite==='workers12'&&process.argv.includes('--isolated')
+    await page(isolated?'delivery?isolated':'delivery')
+    const input=suite==='workers12'?await (await import('./render-workers12.mjs')).fixture(isolated):
+      suite==='facial12'?(await import('./render-facial12.mjs')).fixture(process.argv.includes('--baseline11')):
+      suite==='overdraw12'?Buffer.from(testGLB(0,0,{name:'card',alphaMode:'BLEND',pbrMetallicRoughness:{metallicFactor:0,baseColorFactor:[.45,.32,.24,.7]}})).toString('base64'):
+      suite==='shadow12'?(await import('./render-shadow12.mjs')).fixture():
+      ['video11','take12'].includes(suite)?fs.readFileSync(new URL('./numbered11.webm',import.meta.url)).toString('base64'):
       suite==='material11'?Buffer.from(testGLB(0,0,{name:'face',doubleSided:true,pbrMetallicRoughness:{metallicFactor:0,baseColorFactor:[.45,.32,.24,1]}})).toString('base64'):
       suite==='attachments11'?Buffer.from(testGLB()).toString('base64'):
       suite==='video19'?fs.readFileSync(new URL('./frames019.webm',import.meta.url)).toString('base64'):
@@ -103,7 +110,20 @@ try{
       await send('Profiler.start')
     }
     const shapes=fs.existsSync(resolve(process.env.MAVERICK_RENDERER_DIST??'dist/render3d','actor-shape-pass.js'))
-    const args=suite==='celia-warm11'?[process.argv.includes('--reverse'),process.argv.includes('--trace-gl')]:
+    const args=suite==='presentation12'?[!process.argv.includes('--diagnostic-control'),process.argv.includes('--trial12')]:
+      suite==='basis'?[process.argv.includes('--native-only'),process.argv.includes('--brotli')]:
+      suite==='room-transitions12'?[(await import('./room-character-trace.mjs')).roomCharacterTrace,
+      JSON.parse(fs.readFileSync(resolve(process.env.MAVERICK_ROOT??'.','docs/tutorial/town/tiers/manifest.json'),'utf8')),
+      process.argv.includes('--smoke')]:
+      suite==='variants12'?[process.argv.includes('--baseline11'),process.argv.includes('--trial12')]:
+      suite==='steady12'?[process.argv.includes('--characters'),process.argv.includes('--smoke'),process.argv.includes('--table')]:
+      suite==='session11'?[process.argv.includes('--pair')]:
+      suite==='readiness12'?[process.argv.includes('--reverse'),process.argv.includes('--smoke'),
+        process.argv.includes('--trial12'),process.argv.includes('--overlap'),process.argv.includes('--early-depth'),
+        process.argv.includes('--shadow-only'),process.argv.includes('--share-materials'),process.argv.includes('--matched-depth'),
+        process.argv.includes('--handoff'),process.argv.includes('--lifetime'),process.argv.includes('--dual'),
+        process.argv.includes('--uniforms'),process.argv.includes('--looks'),process.argv.includes('--integrated')]:
+      suite==='celia-warm11'?[process.argv.includes('--reverse'),process.argv.includes('--trace-gl')]:
       suite==='speech11'?[!!process.env.MAVERICK_SPEECH_FIXTURE]:
       suite==='iris11'?[process.argv.includes('--pictures')]:
       suite==='parity19'?[process.argv.includes('--visual-only')]:

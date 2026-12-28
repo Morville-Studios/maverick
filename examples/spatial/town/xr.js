@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {attachXRInput} from '@morvillestudios/maverick/xr'
 
-export function attachXR({renderer:{xr},rig,press,up,grab,release,cancel,turn,hit,live,menu}) {
+export function attachXR({renderer:{xr},rig,press,up,grab,release,cancel,turn,hit,live,menu,exit}) {
   const previous=new T.Quaternion()
   const joint=new T.SphereGeometry(.012,8,6)
   const materials=[]
@@ -25,8 +25,25 @@ export function attachXR({renderer:{xr},rig,press,up,grab,release,cancel,turn,hi
     pointer.add(model)
     pointer.model=model
   }
+  // Record the final release before ending the session. A forced up after
+  // tracking loss must never confirm a menu request.
+  let exitPointer
   const input=attachXRInput(xr,{
-    sources:live,press,up,turn,grab,release,cancel,menu,canSqueeze:pointer=>hit(pointer)==='ball',
+    sources:live,turn,grab,release,menu,canSqueeze:pointer=>hit(pointer)==='ball',
+    press(pointer,kind){
+      if(press(pointer,kind)==='exit')exitPointer??=pointer
+    },
+    cancel(pointer){
+      if(exitPointer===pointer)exitPointer=undefined
+      cancel?.(pointer)
+    },
+    up(pointer){
+      up(pointer)
+      if(exitPointer===pointer){
+        exitPointer=undefined
+        exit()
+      }
+    },
     tracked(pointer,hand,source,index){
       const anchor=pointer.grip?.visible?pointer.grip:pointer
       if(pointer.model.parent!==anchor)anchor.add(pointer.model)

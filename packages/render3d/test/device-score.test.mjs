@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import {previewBudgets} from '../dist/analysis.js'
 import {
   assessDeviceSample,compareDevice,deriveDeviceRatings,deviceGrades,deviceMemoryBytes,
   deviceResources,gradeDevice,validateDeviceRequirements
@@ -7,6 +8,37 @@ import {
 
 const pc={mode:'pc',backend:'webgl2',width:1920,height:1080,hz:60}
 const vr={mode:'vr',backend:'webgl2',width:2160,height:2160,hz:72}
+
+test('independent preview ceilings, overload, manual lock and recovery',()=>{
+  const level=n=>({workers:n,optionalMs:n,accelerated:true,shadows:n,viewDistance:n*10,
+    draws:n*100,assetTier:'detail'+n,residentBytes:n*1024})
+  const plan={maxWorkers:2,acceleratorAvailable:false,
+    levels:{performance:level(1),balanced:level(2),quality:level(3)}}
+  const build=(manual,steps)=>previewBudgets(gradeDevice(pc,ladder(steps)),requirements,{...plan,manual})
+  assert.equal(build(undefined,['F','E','D']).current().shadows,2)
+  assert.equal(build(undefined,[]).current().shadows,1)
+  const high={...level(3),workers:2,accelerated:false}
+  const frame=(pressure)=>({hz:60,intervalMs:16,spans:[{stage:'simulation',start:0,end:pressure==='cpu'?22:6}],
+    gpuMs:pressure==='graphics'?22:7,budgetBytes:100,residentBytes:pressure==='memory'?105:65})
+  const manual=build('quality')
+  for(const resource of deviceResources){
+    const state=build()
+    assert.deepEqual(state.current(),high)
+    for(let cycle=0;cycle<3;cycle++){
+      for(let i=0;i<11;i++)assert.deepEqual(state.observe(frame(resource)),high)
+      const reduced=state.observe(frame(resource))
+      assert.deepEqual(reduced,{...high,...({
+        cpu:{optionalMs:2},graphics:{shadows:2,viewDistance:20,draws:200},memory:{residentBytes:2048,assetTier:'detail2'}
+      })[resource]})
+      for(let i=0;i<800;i++){
+        assert.deepEqual(manual.observe(frame(resource)),high)
+        state.observe(frame())
+      }
+      assert.deepEqual(state.current(),high)
+    }
+    assert.throws(()=>state.observe({...frame(),hz:72}),/cadence/)
+  }
+})
 const series=(ms,n=30)=>Array(n).fill(ms)
 const ratings=g=>({cpu:g,graphics:g,memory:g})
 const requirements={version:1,profiles:[
@@ -21,6 +53,15 @@ const sample=(resource,grade='F',overrides={})=>({
   ...overrides
 })
 const ladder=(grades=deviceGrades)=>deviceResources.flatMap(r=>grades.map(g=>sample(r,g)))
+test('DS12-08 demand below, at and beyond each capped memory ladder',()=>{
+  for(const last of ['F','D','A']){
+    const bytes=deviceMemoryBytes(last)
+    const score=gradeDevice(pc,ladder(deviceGrades.slice(0,deviceGrades.indexOf(last)+1)))
+    const demand={profile:pc,framesMs:series(16),cpuMs:series(.5),gpuMs:series(1),bytes}
+    for(const n of [bytes-1,bytes])assert.equal(deriveDeviceRatings(score,{...demand,bytes:n}).memory,last)
+    assert.throws(()=>deriveDeviceRatings(score,{...demand,bytes:bytes+1}),/Unverified/)
+  }
+})
 
 test('device ladder is ordered and distinguishes passing the minimum from the preferred preset',()=>{
   assert.deepEqual(deviceGrades,['F','E','D','C','B','A'])

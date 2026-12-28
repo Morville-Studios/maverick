@@ -1,6 +1,10 @@
 # Task ledger
 
-[1.2.0 facial playback milestones](MAV-158.md) · Planning only, implementation on hold
+[MAV-161 · 1.2.0 character fidelity](MAV-161.md) · Eight supplemental checks including speech contacts and hair coverage.
+
+[1.2.0 combined work order](MAV-159.md) · 74 runtime, integration, testing, compatibility and release checks plus five facial checks in MAV-158. Active. See the combined ledger for baseline and progress.
+
+[1.2.0 facial playback milestones](MAV-158.md) · Active under the combined 1.2.0 authorization
 
 [1.1.0 required character rendering milestones](MAV-155.md) · V11-01 through V11-07 pending
 
@@ -195,3 +199,5 @@ The historical Circus delegation order and worker boundaries are in [the 2026-11
 - [MAV-143 – Ownership and focused modules](MAV-143.md)
 - [MAV-144 – Editor cleanup](MAV-144.md)
 - [MAV-145 – Shared playback and rendering milestone](MAV-145.md)
+
+- [MAV-160 – Signal Run website demo](MAV-160.md)

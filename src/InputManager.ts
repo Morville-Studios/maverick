@@ -1,6 +1,7 @@
 import { controlProfile, type ControlProfile, type InputDevice } from './ControlProfile';
 import { InputContexts, containsTouch, type InputLayer } from './InputContexts';
 import type { GameMouseButtons } from './CanvasInput';
+import type { FixedInputFrame } from './FixedReplay';
 
 export interface CompositeControl {
   /** Base action names required together, e.g. ['sprint','forward']. */
@@ -153,6 +154,35 @@ export class InputManager {
   private _prevActions: Set<string> = new Set();
   private _currActions: Set<string> = new Set();
   private _suppressed = false;
+  private replayInput?:FixedInputFrame;
+
+  /** @internal Called only after the game admits a validated replay tick. */
+  applyRecordedFrame(frame:FixedInputFrame, unsupported:string[]) {
+    this.clearAll();
+    this.replayInput=frame;
+    if(this._suppressed)return;
+    if(!frame.controls && frame.axes.length)unsupported.push('legacy-axis-layout');
+    const bindings=this.activeBindings;
+    for(const action of [...frame.held,...frame.released]){
+      const composite=this.composites.get(action);
+      if(!composite&&!bindings.get(action)?.length){
+        unsupported.push('unbound:'+action);
+        continue;
+      }
+      if(frame.released.includes(action)){
+        this._prevActions.add(action);
+        continue;
+      }
+      this._currActions.add(action);
+      if(!frame.pressed.includes(action))this._prevActions.add(action);
+      if(composite){
+        const value=frame.controls?.values[action];
+        if(typeof value!=='number')unsupported.push('composite:'+action);
+        composite.value=typeof value==='number'?value:1;
+      }
+    }
+    for(const t of frame.touches)this._touches.set(t.id,{...t});
+  }
   private _blockedKeys = new Set<string>();
   private _blockedMouse = new Set<GameMouseButtons>();
   private _blockedGamepad = new Set<string>();
@@ -297,6 +327,11 @@ export class InputManager {
 
   /** Reads an analog stick axis in `[-1, 1]` with deadzone filtering (returns `0` if unavailable). */
   getGamepadAxis(axisIndex: number, gamepadIndex = 0, deadzone = this._deadzone): number {
+    if(this.replayInput){
+      const {controls,axes}=this.replayInput;
+      if(this._suppressed||gamepadIndex!==(controls?.pad??0))return 0;
+      return axes[controls?controls.indices.indexOf(axisIndex):axisIndex]??0;
+    }
     if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
       return 0;
     }
@@ -365,6 +400,7 @@ export class InputManager {
 
   /** Clears all held keys, mouse buttons, gamepad buttons, and touch points. */
   clearAll() {
+    this.replayInput=undefined;
     this._keysDown.clear();
     this._mouseDown.clear();
     this._gamepadDown.clear();

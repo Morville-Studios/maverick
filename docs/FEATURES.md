@@ -1,5 +1,11 @@
 # Feature inventory
 
+[Character pass preparation](HANDOFF-120.md#preparing-character-scenes) · Optional WebGL2 character shader state reuse and camera look hints in 1.2.0. The default path stays unchanged.
+
+[Signal Run](tutorial/signal-run/index.html) · Standalone Maverick 1.1.0 game with keyboard and WebXR controller cues, a shared checkpoint and desktop recovery. [Game logic](../examples/spatial/signal-run/relay.mjs)
+
+[1.2.0 development guide](HANDOFF-120.md) · Consult the [verification ledger](engineering/tasks/MAV-159.md) before relying on candidate results.
+
 [Close-up rendering and recovery](benchmarks/avatarium11.md) · Focus sunlight on a small receiver and keep clip diagnostics after a graphics switch.
 
 [Device Score](DEVICE-SCORE.md) · Optional Graphics menu benchmark and game requirements for PC and immersive VR.

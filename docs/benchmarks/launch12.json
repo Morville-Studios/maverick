@@ -1,0 +1,781 @@
+{
+  "plan": {
+    "fixture": "e459fd91931abc02ba98bfe6517a956b97dea0f82a0fc0bcab907eb26f2f1ebd",
+    "archive": "325ed33d1af9feba484d7f2d6270454578fd13552a3964885eda0fe3c9ab45f5",
+    "arms": [
+      "serial",
+      "overlap"
+    ],
+    "hypothesis": "Overlap independent decode and lead preparation on the same installed build.",
+    "gate": "Both orders lower cold p95 by at least 5%, no worse warm p95 or additional links, identical hashes.",
+    "rollback": "Keep serial recommendation. No change to runtime defaults."
+  },
+  "summary": [
+    {
+      "reverse": false,
+      "control": {
+        "cold": 6867.39999999851,
+        "warm": 32.600000001490116
+      },
+      "candidate": {
+        "cold": 7942.10000000149,
+        "warm": 48.600000001490116
+      },
+      "pass": false
+    },
+    {
+      "reverse": true,
+      "control": {
+        "cold": 7585.199999999255,
+        "warm": 34.80000000074506
+      },
+      "candidate": {
+        "cold": 6496.300000000745,
+        "warm": 34.30000000074506
+      },
+      "pass": true
+    }
+  ],
+  "runs": [
+    {
+      "name": "0-forward-serial",
+      "reverse": false,
+      "overlap": false,
+      "interactiveMs": 5866.199999999255,
+      "totalMs": 8243.5,
+      "warm95": 30.699999999254942,
+      "durationMs": 60005.699999999255,
+      "samples": 2700,
+      "resumeLinks": 14,
+      "repeatLinks": 0,
+      "timings": {
+        "rts": {
+          "download": 50.399999998509884,
+          "decodeStart": 71.29999999701977,
+          "decoded": 204.79999999701977
+        },
+        "crowd": {
+          "download": 50.399999998509884,
+          "decodeStart": 50.69999999925494,
+          "decoded": 214.19999999925494
+        }
+      },
+      "first": {
+        "setupMs": 44,
+        "compileMs": 59.100000001490116,
+        "linkWaitMs": 482.5,
+        "textureUploadMs": 249.30000000074506,
+        "texturesVisited": 14,
+        "uploadSubmitMs": 237.90000000223517,
+        "uploadYields": 2,
+        "presentationMs": 4788.599999997765,
+        "readbackMs": null,
+        "totalMs": 5623.5,
+        "newPrograms": 37
+      }
+    },
+    {
+      "name": "0-forward-overlap",
+      "reverse": false,
+      "overlap": true,
+      "interactiveMs": 7042.300000000745,
+      "totalMs": 10657.60000000149,
+      "warm95": 48.600000001490116,
+      "durationMs": 60015.900000002235,
+      "samples": 2176,
+      "resumeLinks": 14,
+      "repeatLinks": 0,
+      "timings": {
+        "rts": {
+          "download": 112.5,
+          "decodeStart": 112.69999999925494,
+          "decoded": 385.69999999925494
+        },
+        "crowd": {
+          "download": 144.89999999850988,
+          "decodeStart": 144.89999999850988,
+          "decoded": 406.8999999985099
+        }
+      },
+      "first": {
+        "setupMs": 63,
+        "compileMs": 207.5,
+        "linkWaitMs": 466.80000000074506,
+        "textureUploadMs": 48.5,
+        "texturesVisited": 14,
+        "uploadSubmitMs": 24.30000000447035,
+        "uploadYields": 3,
+        "presentationMs": 5816.39999999851,
+        "readbackMs": null,
+        "totalMs": 6602.199999999255,
+        "newPrograms": 37
+      }
+    },
+    {
+      "name": "0-reverse-serial",
+      "reverse": true,
+      "overlap": false,
+      "interactiveMs": 7585.199999999255,
+      "totalMs": 11473.300000000745,
+      "warm95": 34.80000000074506,
+      "durationMs": 60003.199999999255,
+      "samples": 2334,
+      "resumeLinks": 14,
+      "repeatLinks": 0,
+      "timings": {
+        "rts": {
+          "download": 200.80000000074506,
+          "decodeStart": 201.19999999925494,
+          "decoded": 526.9000000022352
+        },
+        "crowd": {
+          "download": 200.90000000223517,
+          "decodeStart": 230.10000000149012,
+          "decoded": 515.9000000022352
+        }
+      },
+      "first": {
+        "setupMs": 62.80000000074506,
+        "compileMs": 76.09999999776483,
+        "linkWaitMs": 516,
+        "textureUploadMs": 46.30000000074506,
+        "texturesVisited": 14,
+        "uploadSubmitMs": 21.399999998509884,
+        "uploadYields": 4,
+        "presentationMs": 6318.5,
+        "readbackMs": null,
+        "totalMs": 7019.699999999255,
+        "newPrograms": 37
+      }
+    },
+    {
+      "name": "0-reverse-overlap",
+      "reverse": true,
+      "overlap": true,
+      "interactiveMs": 6488.699999999255,
+      "totalMs": 9530.699999999255,
+      "warm95": 34.30000000074506,
+      "durationMs": 60022.800000000745,
+      "samples": 2457,
+      "resumeLinks": 14,
+      "repeatLinks": 0,
+      "timings": {
+        "rts": {
+          "download": 81.80000000074506,
+          "decodeStart": 82.10000000149012,
+          "decoded": 401.30000000074506
+        },
+        "crowd": {
+          "download": 105.40000000223517,
+          "decodeStart": 105.40000000223517,
+          "decoded": 284.6000000014901
+        }
+      },
+      "first": {
+        "setupMs": 53,
+        "compileMs": 56.599999997764826,
+        "linkWaitMs": 511.4000000022352,
+        "textureUploadMs": 31.199999999254942,
+        "texturesVisited": 14,
+        "uploadSubmitMs": 14.900000002235174,
+        "uploadYields": 3,
+        "presentationMs": 5522.5,
+        "readbackMs": null,
+        "totalMs": 6174.699999999255,
+        "newPrograms": 37
+      }
+    },
+    {
+      "name": "1-forward-overlap",
+      "reverse": false,
+      "overlap": true,
+      "interactiveMs": 7942.10000000149,
+      "totalMs": 11512.800000000745,
+      "warm95": 34.19999999925494,
+      "durationMs": 60009.39999999851,
+      "samples": 2337,
+      "resumeLinks": 14,
+      "repeatLinks": 0,
+      "timings": {
+        "rts": {
+          "download": 240.60000000149012,
+          "decodeStart": 241.10000000149012,
+          "decoded": 617.6000000014901
+        },
+        "crowd": {
+          "download": 269.8999999985099,
+          "decodeStart": 269.8999999985099,
+          "decoded": 631.6000000014901
+        }
+      },
+      "first": {
+        "setupMs": 66.10000000149012,
+        "compileMs": 114.59999999776483,
+        "linkWaitMs": 771.2000000029802,
+        "textureUploadMs": 37,
+        "texturesVisited": 14,
+        "uploadSubmitMs": 18.600000001490116,
+        "uploadYields": 3,
+        "presentationMs": 6274.29999999702,
+        "readbackMs": null,
+        "totalMs": 7263.199999999255,
+        "newPrograms": 37
+      }
+    },
+    {
+      "name": "1-forward-serial",
+      "reverse": false,
+      "overlap": false,
+      "interactiveMs": 6867.39999999851,
+      "totalMs": 10091.29999999702,
+      "warm95": 32.600000001490116,
+      "durationMs": 60023.699999999255,
+      "samples": 2530,
+      "resumeLinks": 14,
+      "repeatLinks": 0,
+      "timings": {
+        "rts": {
+          "download": 111.69999999925494,
+          "decodeStart": 135.79999999701977,
+          "decoded": 424.5
+        },
+        "crowd": {
+          "download": 111.79999999701977,
+          "decodeStart": 112.09999999776483,
+          "decoded": 413.0999999977648
+        }
+      },
+      "first": {
+        "setupMs": 53.400000002235174,
+        "compileMs": 72.39999999850988,
+        "linkWaitMs": 514.1000000014901,
+        "textureUploadMs": 35.599999997764826,
+        "texturesVisited": 14,
+        "uploadSubmitMs": 17.100000005215406,
+        "uploadYields": 3,
+        "presentationMs": 5731.20000000298,
+        "readbackMs": null,
+        "totalMs": 6406.70000000298,
+        "newPrograms": 37
+      }
+    },
+    {
+      "name": "1-reverse-overlap",
+      "reverse": true,
+      "overlap": true,
+      "interactiveMs": 6496.300000000745,
+      "totalMs": 8945.60000000149,
+      "warm95": 21.5,
+      "durationMs": 60010.89999999851,
+      "samples": 3606,
+      "resumeLinks": 14,
+      "repeatLinks": 0,
+      "timings": {
+        "rts": {
+          "download": 89.5,
+          "decodeStart": 89.80000000074506,
+          "decoded": 767.6999999992549
+        },
+        "crowd": {
+          "download": 128.19999999925494,
+          "decodeStart": 128.19999999925494,
+          "decoded": 380.19999999925494
+        }
+      },
+      "first": {
+        "setupMs": 43.600000001490116,
+        "compileMs": 63.599999997764826,
+        "linkWaitMs": 600.8000000007451,
+        "textureUploadMs": 49.400000002235174,
+        "texturesVisited": 14,
+        "uploadSubmitMs": 34.20000000298023,
+        "uploadYields": 2,
+        "presentationMs": 5329.199999999255,
+        "readbackMs": null,
+        "totalMs": 6086.60000000149,
+        "newPrograms": 37
+      }
+    },
+    {
+      "name": "1-reverse-serial",
+      "reverse": true,
+      "overlap": false,
+      "interactiveMs": 5659.300000000745,
+      "totalMs": 7958.199999999255,
+      "warm95": 20.100000001490116,
+      "durationMs": 60000.199999999255,
+      "samples": 4002,
+      "resumeLinks": 14,
+      "repeatLinks": 0,
+      "timings": {
+        "rts": {
+          "download": 108.90000000223517,
+          "decodeStart": 109.19999999925494,
+          "decoded": 266.9000000022352
+        },
+        "crowd": {
+          "download": 109,
+          "decodeStart": 129.10000000149012,
+          "decoded": 263.5
+        }
+      },
+      "first": {
+        "setupMs": 40.899999998509884,
+        "compileMs": 98.60000000149012,
+        "linkWaitMs": 440.6000000014901,
+        "textureUploadMs": 20.699999999254942,
+        "texturesVisited": 14,
+        "uploadSubmitMs": 9.100000001490116,
+        "uploadYields": 2,
+        "presentationMs": 4762.199999999255,
+        "readbackMs": null,
+        "totalMs": 5363,
+        "newPrograms": 37
+      }
+    },
+    {
+      "name": "2-forward-serial",
+      "reverse": false,
+      "overlap": false,
+      "interactiveMs": 4148.29999999702,
+      "totalMs": 5828.89999999851,
+      "warm95": 15.5,
+      "durationMs": 60005.39999999851,
+      "samples": 5559,
+      "resumeLinks": 14,
+      "repeatLinks": 0,
+      "timings": {
+        "crowd": {
+          "download": 42.399999998509884,
+          "decodeStart": 42.69999999925494,
+          "decoded": 182.59999999776483
+        },
+        "rts": {
+          "download": 42.5,
+          "decodeStart": 58.5,
+          "decoded": 186.5
+        }
+      },
+      "first": {
+        "setupMs": 24.400000002235174,
+        "compileMs": 57.29999999701977,
+        "linkWaitMs": 431,
+        "textureUploadMs": 13.700000002980232,
+        "texturesVisited": 14,
+        "uploadSubmitMs": 7.299999997019768,
+        "uploadYields": 1,
+        "presentationMs": 3414.7999999970198,
+        "readbackMs": null,
+        "totalMs": 3941.199999999255,
+        "newPrograms": 37
+      }
+    },
+    {
+      "name": "2-forward-overlap",
+      "reverse": false,
+      "overlap": true,
+      "interactiveMs": 3701.60000000149,
+      "totalMs": 5270.800000000745,
+      "warm95": 19.300000000745058,
+      "durationMs": 60007.800000000745,
+      "samples": 4661,
+      "resumeLinks": 14,
+      "repeatLinks": 0,
+      "timings": {
+        "crowd": {
+          "download": 37.80000000074506,
+          "decodeStart": 38,
+          "decoded": 142.30000000074506
+        },
+        "rts": {
+          "download": 53.80000000074506,
+          "decodeStart": 53.80000000074506,
+          "decoded": 213.10000000149012
+        }
+      },
+      "first": {
+        "setupMs": 21.199999999254942,
+        "compileMs": 44.80000000074506,
+        "linkWaitMs": 402.6000000014901,
+        "textureUploadMs": 13.800000000745058,
+        "texturesVisited": 14,
+        "uploadSubmitMs": 7.300000000745058,
+        "uploadYields": 1,
+        "presentationMs": 3057.39999999851,
+        "readbackMs": null,
+        "totalMs": 3539.800000000745,
+        "newPrograms": 37
+      }
+    },
+    {
+      "name": "2-reverse-serial",
+      "reverse": true,
+      "overlap": false,
+      "interactiveMs": 4116,
+      "totalMs": 5648.800000000745,
+      "warm95": 21.899999998509884,
+      "durationMs": 60003.39999999851,
+      "samples": 4001,
+      "resumeLinks": 14,
+      "repeatLinks": 0,
+      "timings": {
+        "rts": {
+          "download": 48.80000000074506,
+          "decodeStart": 57.69999999925494,
+          "decoded": 211.39999999850988
+        },
+        "crowd": {
+          "download": 57.599999997764826,
+          "decodeStart": 77.5,
+          "decoded": 216.30000000074506
+        }
+      },
+      "first": {
+        "setupMs": 30,
+        "compileMs": 70.5,
+        "linkWaitMs": 404.5,
+        "textureUploadMs": 15.400000002235174,
+        "texturesVisited": 14,
+        "uploadSubmitMs": 7.699999999254942,
+        "uploadYields": 1,
+        "presentationMs": 3363.699999999255,
+        "readbackMs": null,
+        "totalMs": 3884.10000000149,
+        "newPrograms": 37
+      }
+    },
+    {
+      "name": "2-reverse-overlap",
+      "reverse": true,
+      "overlap": true,
+      "interactiveMs": 5459.900000002235,
+      "totalMs": 7545.20000000298,
+      "warm95": 20.699999999254942,
+      "durationMs": 60001.900000002235,
+      "samples": 3555,
+      "resumeLinks": 14,
+      "repeatLinks": 0,
+      "timings": {
+        "rts": {
+          "download": 72.40000000223517,
+          "decodeStart": 72.5,
+          "decoded": 230.10000000149012
+        },
+        "crowd": {
+          "download": 102.70000000298023,
+          "decodeStart": 102.80000000074506,
+          "decoded": 237
+        }
+      },
+      "first": {
+        "setupMs": 39.599999997764826,
+        "compileMs": 50.69999999925494,
+        "linkWaitMs": 485.80000000074506,
+        "textureUploadMs": 21.400000002235174,
+        "texturesVisited": 14,
+        "uploadSubmitMs": 8.600000001490116,
+        "uploadYields": 2,
+        "presentationMs": 4602.199999999255,
+        "readbackMs": null,
+        "totalMs": 5199.699999999255,
+        "newPrograms": 37
+      }
+    },
+    {
+      "name": "3-forward-overlap",
+      "reverse": false,
+      "overlap": true,
+      "interactiveMs": 6626.79999999702,
+      "totalMs": 9858.199999999255,
+      "warm95": 20.599999997764826,
+      "durationMs": 60001.300000000745,
+      "samples": 3721,
+      "resumeLinks": 14,
+      "repeatLinks": 0,
+      "timings": {
+        "rts": {
+          "download": 111.79999999701977,
+          "decodeStart": 111.89999999850988,
+          "decoded": 278.3999999985099
+        },
+        "crowd": {
+          "download": 133.39999999850988,
+          "decodeStart": 133.39999999850988,
+          "decoded": 291.3999999985099
+        }
+      },
+      "first": {
+        "setupMs": 39.20000000298023,
+        "compileMs": 133.89999999850988,
+        "linkWaitMs": 445.19999999925494,
+        "textureUploadMs": 38.100000001490116,
+        "texturesVisited": 14,
+        "uploadSubmitMs": 26.399999998509884,
+        "uploadYields": 2,
+        "presentationMs": 5641.599999997765,
+        "readbackMs": null,
+        "totalMs": 6298,
+        "newPrograms": 37
+      }
+    },
+    {
+      "name": "3-forward-serial",
+      "reverse": false,
+      "overlap": false,
+      "interactiveMs": 5980.29999999702,
+      "totalMs": 8343.699999999255,
+      "warm95": 21,
+      "durationMs": 60004.699999999255,
+      "samples": 3601,
+      "resumeLinks": 14,
+      "repeatLinks": 0,
+      "timings": {
+        "crowd": {
+          "download": 153.59999999776483,
+          "decodeStart": 153.89999999850988,
+          "decoded": 440.8999999985099
+        },
+        "rts": {
+          "download": 153.69999999925494,
+          "decodeStart": 175.39999999850988,
+          "decoded": 448.5
+        }
+      },
+      "first": {
+        "setupMs": 49.399999998509884,
+        "compileMs": 176.60000000149012,
+        "linkWaitMs": 431.30000000074506,
+        "textureUploadMs": 22.899999998509884,
+        "texturesVisited": 14,
+        "uploadSubmitMs": 10.899999998509884,
+        "uploadYields": 2,
+        "presentationMs": 4819.199999999255,
+        "readbackMs": null,
+        "totalMs": 5499.39999999851,
+        "newPrograms": 37
+      }
+    },
+    {
+      "name": "3-reverse-overlap",
+      "reverse": true,
+      "overlap": true,
+      "interactiveMs": 5053.5,
+      "totalMs": 7069.39999999851,
+      "warm95": 26.100000001490116,
+      "durationMs": 60011.5,
+      "samples": 3077,
+      "resumeLinks": 14,
+      "repeatLinks": 0,
+      "timings": {
+        "rts": {
+          "download": 48.899999998509884,
+          "decodeStart": 49,
+          "decoded": 202
+        },
+        "crowd": {
+          "download": 70.5,
+          "decodeStart": 70.5,
+          "decoded": 207.80000000074506
+        }
+      },
+      "first": {
+        "setupMs": 38.30000000074506,
+        "compileMs": 77.89999999850988,
+        "linkWaitMs": 445.4000000022352,
+        "textureUploadMs": 14.199999999254942,
+        "texturesVisited": 14,
+        "uploadSubmitMs": 7.800000000745058,
+        "uploadYields": 1,
+        "presentationMs": 4248.300000000745,
+        "readbackMs": null,
+        "totalMs": 4824.10000000149,
+        "newPrograms": 37
+      }
+    },
+    {
+      "name": "3-reverse-serial",
+      "reverse": true,
+      "overlap": false,
+      "interactiveMs": 6145.199999999255,
+      "totalMs": 8525.5,
+      "warm95": 27.700000002980232,
+      "durationMs": 60012,
+      "samples": 3103,
+      "resumeLinks": 14,
+      "repeatLinks": 0,
+      "timings": {
+        "rts": {
+          "download": 62.80000000074506,
+          "decodeStart": 93.80000000074506,
+          "decoded": 254.09999999776483
+        },
+        "crowd": {
+          "download": 93.59999999776483,
+          "decodeStart": 113.19999999925494,
+          "decoded": 257.69999999925494
+        }
+      },
+      "first": {
+        "setupMs": 40.399999998509884,
+        "compileMs": 55.80000000074506,
+        "linkWaitMs": 438.5,
+        "textureUploadMs": 38.100000001490116,
+        "texturesVisited": 14,
+        "uploadSubmitMs": 25.5,
+        "uploadYields": 2,
+        "presentationMs": 5289.699999999255,
+        "readbackMs": null,
+        "totalMs": 5862.5,
+        "newPrograms": 37
+      }
+    },
+    {
+      "name": "4-forward-serial",
+      "reverse": false,
+      "overlap": false,
+      "interactiveMs": 6022.10000000149,
+      "totalMs": 8513.60000000149,
+      "warm95": 28.300000000745058,
+      "durationMs": 60010.5,
+      "samples": 2995,
+      "resumeLinks": 14,
+      "repeatLinks": 0,
+      "timings": {
+        "rts": {
+          "download": 155.40000000223517,
+          "decodeStart": 198,
+          "decoded": 434.80000000074506
+        },
+        "crowd": {
+          "download": 176.80000000074506,
+          "decodeStart": 177,
+          "decoded": 429.9000000022352
+        }
+      },
+      "first": {
+        "setupMs": 41.5,
+        "compileMs": 57.900000002235174,
+        "linkWaitMs": 523,
+        "textureUploadMs": 21.399999998509884,
+        "texturesVisited": 14,
+        "uploadSubmitMs": 9.899999998509884,
+        "uploadYields": 2,
+        "presentationMs": 4914.300000000745,
+        "readbackMs": null,
+        "totalMs": 5558.10000000149,
+        "newPrograms": 37
+      }
+    },
+    {
+      "name": "4-forward-overlap",
+      "reverse": false,
+      "overlap": true,
+      "interactiveMs": 5973.60000000149,
+      "totalMs": 8480.5,
+      "warm95": 21.5,
+      "durationMs": 60002.39999999851,
+      "samples": 3621,
+      "resumeLinks": 14,
+      "repeatLinks": 0,
+      "timings": {
+        "crowd": {
+          "download": 59,
+          "decodeStart": 59,
+          "decoded": 230
+        },
+        "rts": {
+          "download": 80.30000000074506,
+          "decodeStart": 80.30000000074506,
+          "decoded": 374
+        }
+      },
+      "first": {
+        "setupMs": 42,
+        "compileMs": 95.5,
+        "linkWaitMs": 472.3999999985099,
+        "textureUploadMs": 37.600000001490116,
+        "texturesVisited": 14,
+        "uploadSubmitMs": 23.80000000819564,
+        "uploadYields": 2,
+        "presentationMs": 5067.699999999255,
+        "readbackMs": null,
+        "totalMs": 5715.199999999255,
+        "newPrograms": 37
+      }
+    },
+    {
+      "name": "4-reverse-serial",
+      "reverse": true,
+      "overlap": false,
+      "interactiveMs": 6336.10000000149,
+      "totalMs": 8719.800000000745,
+      "warm95": 22,
+      "durationMs": 60001,
+      "samples": 3472,
+      "resumeLinks": 14,
+      "repeatLinks": 0,
+      "timings": {
+        "rts": {
+          "download": 74.39999999850988,
+          "decodeStart": 74.80000000074506,
+          "decoded": 431.80000000074506
+        },
+        "crowd": {
+          "download": 74.60000000149012,
+          "decodeStart": 98.19999999925494,
+          "decoded": 424.80000000074506
+        }
+      },
+      "first": {
+        "setupMs": 41.100000001490116,
+        "compileMs": 66.10000000149012,
+        "linkWaitMs": 605.8999999985099,
+        "textureUploadMs": 22.399999998509884,
+        "texturesVisited": 14,
+        "uploadSubmitMs": 11.399999998509884,
+        "uploadYields": 2,
+        "presentationMs": 5143.60000000149,
+        "readbackMs": null,
+        "totalMs": 5879.10000000149,
+        "newPrograms": 37
+      }
+    },
+    {
+      "name": "4-reverse-overlap",
+      "reverse": true,
+      "overlap": true,
+      "interactiveMs": 6090.5,
+      "totalMs": 8563,
+      "warm95": 24,
+      "durationMs": 60004.79999999702,
+      "samples": 3318,
+      "resumeLinks": 14,
+      "repeatLinks": 0,
+      "timings": {
+        "crowd": {
+          "download": 46.900000002235174,
+          "decodeStart": 47,
+          "decoded": 331
+        },
+        "rts": {
+          "download": 83.40000000223517,
+          "decodeStart": 83.40000000223517,
+          "decoded": 283
+        }
+      },
+      "first": {
+        "setupMs": 41.30000000074506,
+        "compileMs": 50.399999998509884,
+        "linkWaitMs": 722.6000000014901,
+        "textureUploadMs": 14.5,
+        "texturesVisited": 14,
+        "uploadSubmitMs": 8.100000005215406,
+        "uploadYields": 1,
+        "presentationMs": 4897.699999999255,
+        "readbackMs": null,
+        "totalMs": 5726.5,
+        "newPrograms": 37
+      }
+    }
+  ]
+}

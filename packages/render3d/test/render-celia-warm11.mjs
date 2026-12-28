@@ -5,6 +5,7 @@ export async function check(reverse=false,trace=false){
     if(!trace)return queue.first(frame)
     const gl=canvas.getContext('webgl2')
     const checked=new WeakSet()
+    const types=new WeakMap()
     const keys=new Set()
     for(let proto=Object.getPrototypeOf(gl);proto&&proto!==Object.prototype;proto=Object.getPrototypeOf(proto)){
       for(const [key,descriptor] of Object.entries(Object.getOwnPropertyDescriptors(proto))){
@@ -23,6 +24,14 @@ export async function check(reverse=false,trace=false){
           const start=performance.now()
           const result=fn.apply(this,args)
           const ms=performance.now()-start
+          if(key==='shaderSource')types.set(args[0],args[1].match(/#define SHADER_TYPE (\w+)/)?.[1]??'other')
+          if(key==='attachShader')types.set(args[0],types.get(args[1])??'unknown')
+          if(key==='getProgramInfoLog'){
+            const byType=entry.byType??={}
+            const item=byType[types.get(args[0])??'unknown']??={count:0,ms:0}
+            item.count++
+            item.ms+=ms
+          }
           if(key==='getProgramParameter'&&args[1]===gl.LINK_STATUS&&result)checked.add(args[0])
           entry.count++
           entry.ms+=ms

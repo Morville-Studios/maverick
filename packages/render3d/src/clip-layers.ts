@@ -1,22 +1,10 @@
 import {roots} from './clip-ownership.js'
-import { Quaternion, Vector3, type AnimationClip, type Bone, type KeyframeTrack } from 'three'
+import { Quaternion, Vector3, type AnimationClip, type Bone } from 'three'
 import { AssetError, type Actor3D, type AssetInfo, type LocalPose3D, type Motion, type Vec3 } from './scene.js'
 import { motionClock } from './motion-clock.js'
 import { sub } from './rig-math.js'
 
-// GLTFLoader installs custom interpolants for cubic splines. Use the same
-// factory as AnimationAction so we never resample or approximate authored keys.
-interface Sampler { evaluate(time:number):ArrayLike<number> }
-const samplers=new WeakMap<KeyframeTrack,Sampler>()
-function sampler(track:KeyframeTrack):Sampler {
-  const known=samplers.get(track)
-  if(known)return known
-  if(!('createInterpolant' in track)||typeof track.createInterpolant!=='function')
-    throw new TypeError('Unsupported animation track')
-  const value:Sampler=track.createInterpolant()
-  samplers.set(track,value)
-  return value
-}
+import {sampler} from './clip-sampler.js'
 
 const sources=new WeakMap<AssetInfo,AnimationClip[]>()
 /** @internal */
