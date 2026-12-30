@@ -4,9 +4,16 @@ import {readFile,readdir} from 'node:fs/promises'
 import {pathToFileURL} from 'node:url'
 import {resolve} from 'node:path'
 
-export async function serve(port=0){
+export async function serve(port=0,installedModules){
   const root=process.env.MAVERICK_ROOT?pathToFileURL(resolve(process.env.MAVERICK_ROOT)+'/'):new URL('../../',import.meta.url)
+  const dist=process.env.MAVERICK_RENDERER_DIST
+    ?pathToFileURL(resolve(process.env.MAVERICK_RENDERER_DIST)+'/'):new URL('dist/render3d/',root)
+  // A packed renderer must use its own consumer's engine and dependencies.
+  const consumer=/\/node_modules\/@morvillestudios\/maverick\/dist\/render3d\/$/.test(dist.pathname)
+  const modules=installedModules?pathToFileURL(resolve(installedModules)+'/')
+    :consumer?new URL('../../../../',dist):new URL('node_modules/',root)
   const routes=new Map([
+    ['/smoke-repeat13.mjs','test/smoke-repeat13.mjs'],
     ['/stage12.mjs','test/stage12.mjs'],
     ['/service12.js','test/service12.js'],
     ['/table-fixture12.mjs','test/table-fixture12.mjs'],
@@ -16,16 +23,14 @@ export async function serve(port=0){
     ['/office',new URL('examples/office3d/index.html',root)],
     ['/office.mjs',new URL('examples/office3d/office.mjs',root)],
     ['/office-simulation.mjs',new URL('examples/office3d/simulation.mjs',root)],
-    ['/browser.js',new URL('dist/browser/index.js',root)],
-    ['/engine.js',new URL('dist/esm/index.js',root)],
+    ['/browser.js',new URL(consumer?'../esm/index.js':'../browser/index.js',dist)],
+    ['/engine.js',new URL('../esm/index.js',dist)],
     ['/addons/libs/meshopt_decoder.module.js','node_modules/three/examples/jsm/libs/meshopt_decoder.module.js'],
     ['/qa-rapier.js','node_modules/@dimforge/rapier3d-compat/rapier.es.js'],
     ['/three.module.js','node_modules/three/build/three.module.js'],
     ['/three.webgpu.js','node_modules/three/build/three.webgpu.js'],
     ['/three.core.js','node_modules/three/build/three.core.js']
   ])
-  const dist=process.env.MAVERICK_RENDERER_DIST
-    ?pathToFileURL(resolve(process.env.MAVERICK_RENDERER_DIST)+'/'):new URL('dist/render3d/',root)
   routes.set('/esm/index.js',new URL('../esm/index.js',dist))
   for(const dir of ['', 'cinematic/', 'xr/']){
     for(const file of await readdir(new URL(dir,dist)))
@@ -72,8 +77,8 @@ export async function serve(port=0){
       if(!routes.has(path))throw Error()
       const target=routes.get(path)
       const file=typeof target!=='string'?target
-        :target.startsWith('dist/')?new URL('dist/render3d/'+target.slice(5),root)
-        :target.startsWith('node_modules/')?new URL(target,root)
+        :target.startsWith('dist/')?new URL(target.slice(5),dist)
+        :target.startsWith('node_modules/')?new URL(target.slice('node_modules/'.length),modules)
         :new URL(target,import.meta.url)
       const bytes=await readFile(file)
       if(path.endsWith('.ktx2')){

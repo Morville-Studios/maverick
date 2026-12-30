@@ -2,6 +2,7 @@ import {Camera,DataTexture,FloatType,Mesh,NearestFilter,PlaneGeometry,RGBAFormat
   WebGLRenderTarget,type Texture,type WebGLRenderer} from 'three'
 import type {Viewport3D} from './index.js'
 import {surfaces} from './passes.js'
+import {readTarget} from './target-read.js'
 
 export function gridRenderer(view?:Viewport3D){
   const renderer=view?.status==='ready'?surfaces.get(view):undefined
@@ -55,7 +56,7 @@ export class GridPass {
   }
   read(){
     const data=new Float32Array(this.width*this.height*4)
-    this.renderer.readRenderTargetPixels(this.#targets[1-this.#index],0,0,this.width,this.height,data)
+    readTarget(this.renderer,this.#targets[1-this.#index],data)
     return data
   }
   disposed=false

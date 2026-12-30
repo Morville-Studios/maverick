@@ -27,9 +27,23 @@ export interface Node3D {
   receiveShadow?: boolean
 }
 
+/** One component of a GLB weight vector. Both ordinals belong to this loaded revision. */
+export interface ClipMorphBinding3D {
+  readonly mesh:number
+  readonly meshName:string
+  readonly index:number
+  readonly target:string
+}
+
 export interface AssetInfo {
   readonly id: string
-  readonly clips: readonly { name: string, duration: number }[]
+  readonly clips: readonly {
+    name: string
+    duration: number
+    /** Pass to Actor3D.bakedMorphs when reserving the clip. Empty means no weight tracks.
+     * A null or absent result cannot establish ownership. Keep live edits disabled then. */
+    readonly morphBindings?:readonly ClipMorphBinding3D[]|null
+  }[]
   readonly materials: readonly string[]
   readonly joints: readonly string[]
   readonly morphs?: readonly string[]
@@ -260,7 +274,9 @@ export interface Frame3D {
   ambient?: number
   sun?: { position: Vec3, intensity: number, shadows?: boolean, shadowSize?: 256|512|1024|2048
     /** Optional light-space cube. Centre, side length and normal bias use world units. Bias is normalized depth. */
-    shadowFocus?: {center:Vec3, size:number, normalBias?:number, bias?:number}
+    shadowFocus?: {center:Vec3, size:number, normalBias?:number, bias?:number,
+      /** Extra metres toward the light for overhead casters. Does not expand the lateral footprint. */
+      casterReach?:number}
   }
 }
 export type Sample = (seconds: number) => Frame3D
@@ -394,6 +410,7 @@ export function validateFrame(frame: Frame3D, textureLimit = Infinity): void {
     const focus=frame.sun.shadowFocus
     if(focus!==undefined){
       check(!!focus&&Array.isArray(focus.center)&&Number.isFinite(focus.size)&&focus.size>0&&
+        Number.isFinite(focus.casterReach??0)&&(focus.casterReach??0)>=0&&
         Number.isFinite(focus.normalBias??0)&&(focus.normalBias??0)>=0&&
         Number.isFinite(focus.bias??0)&&Math.abs(focus.bias??0)<=1,'shadow focus')
       vector(focus.center)

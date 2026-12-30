@@ -1,3 +1,6 @@
+import {cameraDiagnostics} from './bank-diagnostics.js'
+import {cameraFeeds,validateFeeds} from './live-feeds.js'
+import {validateAtmosphere} from './atmosphere.js'
 import {beginCharacterBank} from '../character-passes.js'
 import {drawActors,drawPanelActors} from '../actor-batches.js'
 import {inspectPanel} from './panel-query.js'
@@ -8,8 +11,7 @@ import {initializers,checkAbort} from '../shader-ready.js'
 import {attachProps} from './attachments.js'
 import {ScreenPasses,frameStats} from '../passes.js'
 import {snapshot,vectors} from './motion.js'
-import {accumulate,shutterSamples} from './capture.js'
-import {captureMaterials,readPixels,passes} from './capture.js'
+import {captureMaterials,exposureCache,integrate,passes,readPixels,shutterSamples} from './capture.js'
 import {projection,createOptics} from './optics.js'
 import * as T from 'three'
 
@@ -35,6 +37,7 @@ function validateOptics({settings:s,lightMode,surfaces}){
   if(s?.brushSpace!==undefined&&!['panel','surface'].includes(s.brushSpace))throw RangeError('Invalid brushSpace')
   if(s?.focusGuide!==undefined&&(!Number.isFinite(s.focusGuide)||s.focusGuide<=0))throw RangeError('Invalid focusGuide')
   if(s?.depthAwareFocus!==undefined&&typeof s.depthAwareFocus!=='boolean')throw TypeError('Invalid depthAwareFocus')
+  validateAtmosphere(s?.atmosphere)
   validateIndirect(s?.indirect)
   if(!surfaces)return
   for(const [name,surface] of Object.entries(surfaces)){
@@ -69,15 +72,21 @@ export function validateViews(views) {
   }
 }
 
-export function createCameraBank(viewport, renderer, beforeDraw) {
+// WebGLRenderer caches a transmission target per scene and camera identity.
+// Only one bank can present at a time. Reuse its lens across remounts so
+// reopening a bank cannot grow that cache for the lifetime of the scene.
+const lenses=new WeakMap()
+export function createCameraBank(viewport, renderer, beforeDraw, offline=false) {
   if(renderer.present)throw Error('Surface occupied')
-  let overlays
+  let feeds,feedPool,diagnostics,profile=false
+  let overlays,transfer
   let pass='beauty'
   let precompile=false,compiled=false,batchShadows=false
   const materials=captureMaterials(renderer)
-  const optics=createOptics(renderer)
+  const optics=createOptics(renderer,offline)
   const cel=createCelPass(viewport.authoredCel)
-  const lens=new T.PerspectiveCamera()
+  let lens=lenses.get(viewport)
+  if(!lens)lenses.set(viewport,lens=new T.PerspectiveCamera())
   let reference,previous,attachment,active,cached,disposed=false, evaluations=0
   let checkPresentation,inspector,loss=0
   function checkCapture(generation){
@@ -109,14 +118,35 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
       if(!queue){renderer.setScissorTest(false);renderer.clear()}
       renderer.autoClear=true
       renderer.setScissorTest(true)
-      for(let view of active){
+      const submit=(view,effects,rect)=>{
         if(view.look===undefined&&view.settings?.look)view={...view,look:view.settings.look}
-        const [x,y,w,h]=view.rect
-        const left=Math.round(x*size.x),bottom=Math.round(y*size.y)
-        const width=Math.round((x+w)*size.x)-left,height=Math.round((y+h)*size.y)-bottom
-        if(width<1||height<1)throw RangeError('View smaller than one pixel')
-        renderer.setViewport(left,bottom,width,height)
-        renderer.setScissor(left,bottom,width,height)
+        if(profile&&!queue){
+          diagnostics??=cameraDiagnostics(renderer)
+          diagnostics.measure(view.id,!!rect,pass,()=>drawView(view,effects,rect))
+        }else drawView(view,effects,rect)
+      }
+      function main(){
+        for(const view of active)submit(view,optics)
+      }
+      if(feeds?.length&&pass==='beauty'){
+        feedPool??=cameraFeeds(renderer,offline)
+        feedPool.present(scene,feeds,submit,main)
+      }else{
+        if(!feeds?.length&&feedPool){feedPool.dispose();feedPool=null}
+        main()
+      }
+
+      function drawView(view,effects,rect){
+        let width,height
+        if(rect)({width,height}=rect)
+        else{
+          const [x,y,w,h]=view.rect
+          const left=Math.round(x*size.x),bottom=Math.round(y*size.y)
+          width=Math.round((x+w)*size.x)-left;height=Math.round((y+h)*size.y)-bottom
+          if(width<1||height<1)throw RangeError('View smaller than one pixel')
+          renderer.setViewport(left,bottom,width,height)
+          renderer.setScissor(left,bottom,width,height)
+        }
         lens.near=camera.near;lens.far=camera.far
         if(view.track){
           const {actor,joint,offset=[0,0,0],boom}=view.track
@@ -137,11 +167,11 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
         projection(lens,view,width,height)
         if(inspector&&!queue){
           const {x,y,z,w}=renderer.getCurrentViewport(new T.Vector4())
-          inspectPanel(viewport,scene,lens,view,{left:x,top:renderer.getContext().drawingBufferHeight-y-w,
+          inspectPanel(viewport,scene,lens,view,rect??{left:x,top:renderer.getContext().drawingBufferHeight-y-w,
             width:z,height:w},inspector)
         }
         if(reference)reference.set(view.id,snapshot(scene,lens))
-        if(pass==='motion'){vectors(renderer,scene,lens,previous?.get(view.id),draw);continue}
+        if(pass==='motion'){vectors(renderer,scene,lens,previous?.get(view.id),draw);return}
         const paint=()=>{
           if(view.look==='cel')return cel.draw(scene,lens,draw)
           // Queue material links together before the first per-mesh shader readback.
@@ -160,7 +190,7 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
           const bg=scene.background,alpha=renderer.getClearAlpha()
           try{
             if(view.transparent){scene.background=null;renderer.setClearAlpha(0)}
-            optics.apply(scene,lens,view,width,height,paint,draw)
+            effects.apply(scene,lens,view,width,height,paint,draw)
           }finally{scene.background=bg;renderer.setClearAlpha(alpha)}
         }
       }
@@ -169,14 +199,45 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
       renderer.autoClear=auto
     }
   }
-  function validate(views,options){
+  function validate(frame,views,options){
     if(disposed||active)throw Error('Camera bank unavailable')
     validateViews(views)
+    validateFeeds(renderer,frame,views,options.feeds,validateViews)
     if(options.attachments && options.attachment)throw Error('Choose one attachment format')
+  }
+  function presentFrame(frame,views,options,submit,check){
+    attachment=options.attachments??options.attachment
+    precompile=!submit&&options.precompile===true
+    batchShadows=options.batchShadows===true
+    feeds=options.feeds;profile=options.profile===true
+    checkPresentation=check
+    active=views
+    // Three resets counters at each draw. Keep all panels and postprocessing
+    // in one frame, respecting an enclosing FrameProfiler3D measurement.
+    const {info}=renderer,reset=info.autoReset
+    try{
+      if(reset){info.autoReset=false;info.reset()}
+      if(!submit&&cached?.frame===frame && viewport.status==='ready' && cached.attachment===attachment &&
+        !frame.screens?.length && !frame.overlays?.length){
+        present(cached.scene,cached.camera,cached.draw)
+        return frameStats(renderer,viewport.status,true)
+      }
+      cached=undefined
+      const stats=submit?submit():viewport.render(frame,{capture:!!options.capture})
+      if(!submit)evaluations++
+      if(cached)Object.assign(cached,{frame,attachment})
+      return stats
+    }catch(error){cached=undefined;throw error}
+    finally{info.autoReset=reset;active=null;feeds=null;profile=false;checkPresentation=null;attachment=null}
   }
   beginCharacterBank(renderer)
   renderer.present=present
   const bank = {
+    diagnostics(){
+      if(disposed||viewport.status!=='ready')throw Error('Camera bank unavailable')
+      diagnostics??=cameraDiagnostics(renderer)
+      return diagnostics.read(optics.hdr,feedPool)
+    },
     inspect(frame,views,visit,options={}){
       if(active||typeof visit!=='function')throw Error('Invalid panel inspection')
       inspector=visit
@@ -201,7 +262,12 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
         ? Array.isArray(finalScreen)?finalScreen:[finalScreen]
         : null
       signal?.throwIfAborted()
-      const pixels=await accumulate(shutterSamples(params),async mark=>{
+      const marks=shutterSamples(params)
+      checkCapture(generation)
+      // Beauty readbacks are bytes. Reuse only the color transfer tables,
+      // never a sampled frame or its accumulation buffer.
+      transfer??=exposureCache()
+      const pixels=await integrate(marks,async mark=>{
         signal?.throwIfAborted()
         checkCapture(generation)
         const {frame,views,options}=await sample(mark.seconds)
@@ -209,7 +275,7 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
         checkCapture(generation)
         const scene=layers?.length ? {...frame,overlays:[...(frame.overlays??[]),...layers]} : frame
         return this.capture(scene,views.map(v=>({...v,jitter:mark.jitter})),'beauty',options)
-      })
+      },transfer)
       signal?.throwIfAborted()
       checkCapture(generation)
       if(finalScreen&&screenTiming==='final'){
@@ -242,14 +308,16 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
     async prepareFrameAsync(frame,views,options={}){
       const {signal,capture}=options
       checkAbort(signal)
-      validate(views,options)
+      validate(frame,views,options)
       const upcoming=options.upcomingLooks??[]
       if(!Array.isArray(upcoming)||upcoming.some(look=>!['realistic','cel','anime'].includes(look)))
         throw Error('Invalid upcoming camera looks')
       const hints=[...new Set(upcoming)]
       const queue=hints.length?views.flatMap(panel=>[panel,...hints
         .filter(look=>look!==(panel.look??panel.settings?.look??'realistic'))
-        .map(look=>({...panel,look,settings:{...panel.settings,look}}))]):views
+        // Supplying settings to a direct view would compile its materials
+        // for a linear offscreen target instead of the display.
+        .map(look=>({...panel,look,settings:panel.settings&&{...panel.settings,look}}))]):views
       if(hints.length)for(const panel of queue)validateViews([panel])
       const start=initializers.get(viewport)
       if(!start||viewport.status!=='ready')throw Error('Viewport unavailable during preparation: '+viewport.status)
@@ -261,59 +329,27 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
         check,capture,
         compile(scene,camera){
           evaluations++
+          feeds=options.feeds
           active=queue
           try{
             // Reuse the actual lenses, light counts, material substitutions,
             // offscreen targets and post passes without clearing or drawing.
             drawPanels(scene,camera,(lens,content=scene)=>
               drawActors(content,lens,renderer,()=>renderer.compile(content,lens)),true)
-          }finally{active=null}
+          }finally{active=null;feeds=null}
         },
-        present(submit){
-          const {info}=renderer,reset=info.autoReset
-          attachment=options.attachments??options.attachment
-          active=views
-          precompile=false
-          batchShadows=options.batchShadows===true
-          checkPresentation=check
-          try{
-            if(reset){info.autoReset=false;info.reset()}
-            const stats=submit()
-            if(cached)Object.assign(cached,{frame,attachment})
-            return stats
-          }catch(error){cached=undefined;throw error}
-          finally{info.autoReset=reset;active=null;checkPresentation=null}
-        }
+        present(submit){return presentFrame(frame,views,options,submit,check)}
       },options.measure)
     },
     render(frame,views,options={}){
-      validate(views,options)
-      attachment=options.attachments??options.attachment
-      precompile=options.precompile===true
-      batchShadows=options.batchShadows===true
-      active=views
-      // Three resets counters at each draw. Keep all panels and postprocessing
-      // in one frame, respecting an enclosing FrameProfiler3D measurement.
-      const {info}=renderer,reset=info.autoReset
-      try{
-        if(reset){info.autoReset=false;info.reset()}
-        if(cached?.frame===frame && viewport.status==='ready' && cached.attachment===attachment &&
-          !frame.screens?.length && !frame.overlays?.length){
-          present(cached.scene,cached.camera,cached.draw)
-          return frameStats(renderer,viewport.status,true)
-        }
-        cached=undefined
-        const stats=viewport.render(frame,{capture:!!options.capture})
-        evaluations++
-        if(cached)Object.assign(cached,{frame,attachment})
-        return stats
-      }catch(error){cached=undefined;throw error}
-      finally{info.autoReset=reset;active=null}
+      validate(frame,views,options)
+      return presentFrame(frame,views,options)
     },
     dispose(){
       if(disposed)return
-      disposed=true;cached=undefined
+      disposed=true;cached=undefined;transfer=undefined
       if(renderer.present===present){delete renderer.present;delete renderer.releaseBank}
+      feedPool?.dispose();diagnostics?.dispose()
       cel.dispose()
       overlays?.dispose()
       materials.dispose();optics.dispose()
@@ -321,7 +357,11 @@ export function createCameraBank(viewport, renderer, beforeDraw) {
   }
   renderer.releaseBank=dispose=>{
     cached=undefined
-    if(viewport.status==='lost')loss++
+    if(viewport.status==='lost'){
+      loss++
+      feedPool?.dispose();feedPool=null
+      diagnostics?.dispose();diagnostics=null
+    }
     if(dispose)bank.dispose()
   }
   return bank
@@ -376,6 +416,11 @@ export function createCelPass(authored=false){
         if(authored)target.opacity=source.opacity
         if(authored||source.userData.liveAlpha)target.depthWrite=source.depthWrite
         target.color.copy(source.color)
+        // Screen textures can be attached or removed on an already cached material.
+        if(target.emissiveMap?.channel!==source.emissiveMap?.channel)target.needsUpdate=true
+        target.emissive.copy(source.emissive)
+        target.emissiveIntensity=source.emissiveIntensity
+        target.emissiveMap=source.emissiveMap
         restore.push([obj,source]);obj.material=target
       })
       draw(lens)

@@ -17,6 +17,8 @@ export interface SurfaceGuarantee3D extends SurfacePatch3D {
   start:number
   end:number
   maxSpeed:number
+  /** The binder rejects estimated or unknown speeds before evaluating any poses. */
+  speedSource?:MovingSurface3D['speedSource']
 }
 
 export interface SurfaceSample3D extends SurfacePatch3D, ContactMesh3D {
@@ -28,10 +30,10 @@ export interface SurfaceSample3D extends SurfacePatch3D, ContactMesh3D {
 export function bindSurfacePatch3D(guarantee:SurfaceGuarantee3D,
   evaluate:(seconds:number)=>SurfaceSample3D):Readonly<MovingSurface3D> {
   if(!guarantee||typeof evaluate!=='function')throw RangeError('Missing surface guarantee or evaluator')
-  const {asset,revision,patch,topology,start,end,maxSpeed,space,distance,time}=guarantee
+  const {asset,revision,patch,topology,start,end,maxSpeed,space,distance,time,speedSource='guaranteed'}=guarantee
   if([asset,revision,patch,topology].some(id=>typeof id!=='string'||!id.trim())||
     space!=='world'||distance!=='m'||time!=='s'||![start,end,maxSpeed].every(Number.isFinite)||
-    start>end||maxSpeed<0)throw RangeError('Invalid surface guarantee')
+    start>end||maxSpeed<0||speedSource!=='guaranteed')throw RangeError('Invalid surface guarantee')
   return Object.freeze({
     maxSpeed,
     sample(seconds:number){

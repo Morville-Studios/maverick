@@ -35,6 +35,23 @@ export function bindMouth(info: AssetInfo) {
 
 Pass the result of `session.loadGLB` to `bindMouth`. Each frame start with a fresh body actor for that same asset. Set its motion time to `frame / 24` for a 24 fps clip. Submit the returned actor in the frame. At frame 430 the jaw weights are 0.5, 0.2 and 0.35. Smile adds 0.125 to its sampled value. This example owns both scoped arrays. Compose any other scoped layers explicitly. Use a unique mesh name from `info.meshes` or a zero-based index for the exact loaded revision. A numeric track records the mesh name to detect reordering. Bind again when the asset changes. A raw numeric binding can also supply `meshName` for this guard.
 
+## Reserve baked clip channels in 1.3
+
+Use `info.clips[i].morphBindings` when the clip owns its entire authored weight vector. Each `ClipMorphBinding3D` gives the loaded mesh ordinal (`mesh`), its resolved `meshName`, the weight `index` and the `target` name. A channel controls every entry in that vector, including constant zeros. Two meshes can have the same original name. Never infer ownership by sanitizing or matching GLB names.
+
+```ts
+// Run once for this load and active clip set. This example starts without reservations.
+function reserve(info: AssetInfo, clipIndex: number) {
+  const rows = info.clips[clipIndex]?.morphBindings
+  if (rows == null) throw new Error('Keep the whole clip protected. Cannot resolve its channels.')
+  return { bakedMorphs: rows }
+}
+```
+
+An empty array means the clip has no weight channels. A null value means the loader could not prove the mapping. Older versions can omit the field. In either uncertain case play the original clip with live facial writers disabled. Never turn a missing mapping into an empty list of reservations.
+
+For a blend, reserve the union of the active clips and existing manual reservations. Resolve names to unique ordinals using `info.meshes`, check any existing `meshName` guards, and include each mesh ordinal and target pair once. Assign that list to `actor.bakedMorphs`. The metadata alone does not change existing live override behavior. Rebind on reload or graphics recovery. Verify the loaded index with `readGeometry(actor.id, row.mesh).weights[row.index]`. Run `node packages/render3d/test/browser.mjs --render-suite=ownership13` for the duplicate and sanitized name controls.
+
 ## Resolve layers and diagnose conflicts
 
 1. The GLB supplies the starting pose. A shared absolute value applies before scoped replacements in array order. Explicit zero replaces the current value. To return control to the clip, omit the override. A sampled absolute track supplies zero outside its keys.

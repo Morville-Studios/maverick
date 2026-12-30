@@ -286,7 +286,7 @@ export class InputManager {
 
   /** Polls connected browser gamepads via `navigator.getGamepads()` when available. */
   pollGamepads() {
-    const pads = typeof navigator === 'undefined' ? [] : navigator.getGamepads?.() ?? [];
+    const pads = this.browserPads();
     this._pads = Array.from(pads).filter((pad): pad is Gamepad => !!pad && pad.connected !== false);
     // A disconnected pad no longer sends releases. Retire only inputs from browser polling.
     this._polledButtonCounts.forEach((count, index) => {
@@ -309,6 +309,11 @@ export class InputManager {
       }
       this.pollAxes(pad, pad.index ?? i, this._suppressed);
     }
+  }
+
+  private browserPads() {
+    try { return typeof navigator === 'undefined' ? [] : navigator.getGamepads?.() ?? []; }
+    catch { return []; } // A host permissions policy may deny gamepad access.
   }
 
   private pollAxes(pad: Gamepad, index: number, suppressed: boolean) {
@@ -335,7 +340,7 @@ export class InputManager {
     if (typeof navigator === 'undefined' || typeof navigator.getGamepads !== 'function') {
       return 0;
     }
-    const pads = navigator.getGamepads();
+    const pads = this.browserPads();
     const pad = pads?.[gamepadIndex];
     const value = pad?.connected === false ? 0 : pad?.axes?.[axisIndex] ?? 0;
     const key = `${gamepadIndex}:${axisIndex}`;

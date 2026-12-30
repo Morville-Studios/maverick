@@ -1,0 +1,12 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "emitDeclarationOnly": false,
+    "noEmit": true,
+    "incremental": true,
+    "tsBuildInfoFile": ".artifacts/engine.tsbuildinfo",
+    "paths": {
+      "@morvillestudios/maverick/render3d": ["./.artifacts/hook-types/index.d.ts"]
+    }
+  }
+}

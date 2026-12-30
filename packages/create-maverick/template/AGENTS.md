@@ -4,7 +4,7 @@ Maverick owns generic runtime physics, animation playback, material rendering an
 
 ## First step for every task
 
-Check what Maverick already provides before planning or writing code, even when the request never mentions the engine. Read the installed [AI guide](node_modules/@morvillestudios/maverick/docs/AI-GUIDE.md), check the installed version, public exports and type declarations, and inspect how this project already uses them. For each requirement, identify the Maverick API to reuse and the game-specific decisions that remain.
+Before planning or writing code, read the installed [Morville consumer capability brief](node_modules/@morvillestudios/maverick/docs/AI-GUIDE.md#morville-consumer-capability-brief). Check the installed version, public exports and type declarations, existing game integrations and any delivered asset manifests, sidecars or cinematic outputs. For each requirement, record the owner, reusable API or asset revision, verification and the game-specific decisions that remain. Report gaps with reproducible inputs and expected and actual results.
 
 Use the public `@morvillestudios/maverick` package and its documented subpaths. Do not duplicate engine behavior in this project, copy engine or demo source, or add a parallel library for an existing capability.
 

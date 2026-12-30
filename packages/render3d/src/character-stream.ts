@@ -1,7 +1,7 @@
 import {detailIndex, projectedDetail3D, validateLimits, type DetailLimits3D, type DetailView3D} from './detail.js'
 import type {Actor3D, AssetInfo, Vec3} from './scene.js'
 import {castEntry, swapVariant, type CastBuild3D, type CastLibrary3D, type CharacterLease3D, type Detail3D} from './cast-library.js'
-import {validateActorPose} from './actors.js'
+import {validateActorPose} from './actor-validation.js'
 
 /** Runtime metadata for complete, pre-fitted models. Each member references an
  * immutable group of GLBs in one CastBuild3D, one file per available tier. */

@@ -3,7 +3,8 @@ import { AdditiveBlending, MeshBasicMaterial, type Mesh, type Texture } from 'th
 import type { Frame3D, Stats, Viewport3D } from './index.js'
 import { surfaces, worlds } from './passes.js'
 
-type Timer = {TIME_ELAPSED_EXT:number; GPU_DISJOINT_EXT:number}
+import {GpuTiming} from './gpu-timing.js'
+import {characterPassCounts} from './character-passes.js'
 type Stage = 'animation'|'fit'|'physics'
 /** Count actual group submissions across panels, excluding shader preparation. */
 export interface ActorBatchStats3D {
@@ -33,8 +34,7 @@ const active = new WeakSet<object>()
 export class FrameProfiler3D {
   private readonly renderer
   private readonly gl:WebGL2RenderingContext
-  private timer:Timer|null = null
-  private readonly pending = new Map<WebGLQuery,FrameMeasurement3D>()
+  private readonly timing:GpuTiming
   private readonly history:FrameMeasurement3D[] = []
   private stages:FrameMeasurement3D['stages'] = {}
   private sequence=0
@@ -50,16 +50,16 @@ export class FrameProfiler3D {
     this.gl=renderer.getContext() as WebGL2RenderingContext
     renderer.domElement.addEventListener('webglcontextlost',this.lost)
     renderer.domElement.addEventListener('webglcontextrestored',this.restore)
-    this.restore()
+    this.timing=new GpuTiming(this.gl)
     world.leases.add(this)
   }
 
-  private lost=()=>{this.timer=null;this.pending.clear();this.stages={}}
-  private restore=()=>{this.timer=this.gl.getExtension('EXT_disjoint_timer_query_webgl2')}
+  private lost=()=>{this.timing.lost();this.stages={}}
+  private restore=()=>{this.timing.restore()}
 
   get capabilities(){
     const c=this.renderer.capabilities
-    return {backend:'webgl2' as const,gpuTimer:!!this.timer,maxTextureSize:c.maxTextureSize,
+    return {backend:'webgl2' as const,gpuTimer:this.timing.supported,maxTextureSize:c.maxTextureSize,
       maxRenderbufferSize:this.gl.getParameter?.(this.gl.MAX_RENDERBUFFER_SIZE)??null,
       maxCubeSize:c.maxCubemapSize,parallelCompile:!!this.gl.getExtension('KHR_parallel_shader_compile'),
       maxSamples:c.maxSamples,maxAttributes:c.maxAttributes,maxVertexTextures:c.maxVertexTextures,
@@ -73,35 +73,21 @@ export class FrameProfiler3D {
     try{return work()}finally{this.stages[stage]=(this.stages[stage]??0)+(performance.now()-start)}
   }
 
-  private poll(){
-    const {gl,timer}=this
-    if(!timer||!this.pending.size)return
-    const invalid=gl.getParameter(timer.GPU_DISJOINT_EXT)
-    for(const [query,sample] of this.pending){
-      if(!invalid&&!gl.getQueryParameter(query,gl.QUERY_RESULT_AVAILABLE))continue
-      if(!invalid)sample.gpuMs=gl.getQueryParameter(query,gl.QUERY_RESULT)/1e6
-      this.pending.delete(query)
-      gl.deleteQuery(query)
-    }
-  }
-
   measure(revision:number,draw:()=>Stats,expected=revision,cause?:string):Stats {
     if(this.disposed||this.view.status!=='ready'||active.has(this.view))throw Error('Profiler unavailable')
     if(![revision,expected].every(Number.isSafeInteger))throw RangeError('Invalid pose revision')
-    this.poll()
-    const {gl,timer,renderer:{info}}=this
-    const query=timer&&this.pending.size<4&&!gl.getQuery(timer.TIME_ELAPSED_EXT,gl.CURRENT_QUERY)
-      ?gl.createQuery():null
+    const {info}=this.renderer
     const reset=info.autoReset,frame=info.render.frame,before=info.programs?.length??0
     let sample:FrameMeasurement3D|undefined
     const scene=worlds.get(this.view)!.scene
     const actorBatches:ActorBatchStats3D={submissions:0,instances:0,fallbacks:{}}
     observeBatches(scene,actorBatches)
     active.add(this.view)
+    let query:ReturnType<GpuTiming['begin']>=null
     try{
       info.autoReset=false
       info.reset()
-      if(query&&timer)gl.beginQuery(timer.TIME_ELAPSED_EXT,query)
+      query=this.timing.begin()
       const start=performance.now()
       const stats=draw()
       const submitMs=performance.now()-start, programs=info.programs?.length??0
@@ -117,22 +103,18 @@ export class FrameProfiler3D {
       active.delete(this.view)
       info.autoReset=reset
       this.stages={}
-      if(query&&timer&&this.timer===timer){
-        gl.endQuery(timer.TIME_ELAPSED_EXT)
-        if(sample&&!this.disposed)this.pending.set(query,sample)
-        else gl.deleteQuery(query)
-      }
+      this.timing.end(query,this.disposed?undefined:sample)
     }
   }
 
   /** Borrow the last sample until copied. A pending GPU time can resolve on a later poll. */
   latest(){
-    this.poll()
+    this.timing.poll()
     return this.history.at(-1) as Readonly<FrameMeasurement3D>|undefined
   }
 
   report(){
-    this.poll()
+    this.timing.poll()
     const samples=structuredClone(this.history)
     const cpu=samples.map(s=>s.submitMs).sort((a,b)=>a-b)
     return {samples,stale:samples.filter(s=>s.stale).length,
@@ -147,6 +129,12 @@ export class FrameProfiler3D {
     scene.overrideMaterial=this.heat
     try{return this.view.render({...frame,background:0,screens:[],overlays:[]})}
     finally{scene.overrideMaterial=saved}
+  }
+
+  /** Detached lifetime counts for opt-in transmission copies, or null when disabled.
+   * Held and pending count original materials separately. No GPU bytes are inferred. */
+  characterPasses(){
+    return characterPassCounts(this.renderer)
   }
 
   /** Count shared backing stores once. Texture estimate assumes base-level RGBA8. */
@@ -177,8 +165,7 @@ export class FrameProfiler3D {
     this.disposed=true
     this.renderer.domElement.removeEventListener('webglcontextlost',this.lost)
     this.renderer.domElement.removeEventListener('webglcontextrestored',this.restore)
-    for(const q of this.pending.keys())this.gl.deleteQuery(q)
-    this.pending.clear()
+    this.timing.dispose()
     this.heat.dispose()
     worlds.get(this.view)?.leases.delete(this)
   }

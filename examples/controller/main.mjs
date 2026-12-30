@@ -6,6 +6,8 @@ const xbox = 'A B X Y LB RB LT RT View Menu LS RS ↑ ↓ ← → Guide'.split('
 const ps = 'Cross Circle Square Triangle L1 R1 L2 R2 Create Options L3 R3 ↑ ↓ ← → PS Touchpad'.split(' ')
 const actions = 'Jump Dash Pulse Shield Dash← Dash→ Slow Sprint Restart Pause Sprint Pulse Jump Crouch Left Right'.split(' ')
 const game = new Playground({name:'Sky Runner',autoResumeOnFocus:true,viewport:{showFocusIndicator:false,width:768,height:384,fps:60,bgColor:'#112840'}})
+el('record').onclick=()=>{ game.recordRun(); el('game').querySelector('canvas').focus() }
+el('replay').onclick=()=>{ game.replayRun(); el('game').querySelector('canvas').focus() }
 let check = new GamepadCheck(), current, devices, signature, lastDraw = -Infinity
 const history = new Map()
 function reset(){
@@ -24,6 +26,13 @@ el('save').onclick=()=>{
 }
 const percent = value=>Math.round(value*100)+'%'
 function display(pad){
+  if(game.recording){
+    const ticks=game.recording.length
+    const playing=game.cursor<game.playing?.length
+    el('replay').disabled=!ticks||playing
+    const label=playing?'Replaying':game.playing?'Replay complete':ticks===600?'Recorded':'Recording'
+    el('capture').textContent=label+' · '+(playing?game.cursor:ticks)+' ticks'
+  }
   const layout=el('layout').value
   const labels=layout==='ps'||(layout==='auto' && /sony|054c|wireless controller|dualsense|dualshock|playstation/i.test(pad?.id))?ps:xbox
   const count=Math.max(16,check.buttons.length), axes=Math.max(4,check.axes.length)

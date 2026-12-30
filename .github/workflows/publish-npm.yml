@@ -37,12 +37,12 @@ jobs:
       - run: npm ci --prefix examples/kungfu --ignore-scripts
       - run: npm ci --prefix packages/render3d --ignore-scripts
       - run: npm run typecheck
-      - run: npm test
+      - run: npm run test:portable
       - run: npm test --prefix packages/render3d
       - run: npm run test:consumer --prefix packages/render3d
       - run: npm run audit:licenses
       - run: node tools/qa/sync-headless.mjs --check
-      - run: npm run verify:npm
+      - run: npm run verify:npm -- --portable
       - name: Build the demo games with the tested package
         run: |
           npm ci --prefix examples/spatial --ignore-scripts
@@ -93,7 +93,7 @@ jobs:
           MANIFEST: ${{ needs.prepare.outputs.manifest }}
         run: |
           echo "$MANIFEST  .artifacts/npm/release.json" | sha256sum --check
-          npm_execpath="$(realpath "$(command -v npm)")" node tools/qa/npm-candidates.mjs --verified
+          npm_execpath="$(realpath "$(command -v npm)")" node tools/qa/npm-candidates.mjs --verified --portable
 
   publish:
     needs: [prepare, minimum-node]

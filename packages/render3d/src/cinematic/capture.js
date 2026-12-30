@@ -284,22 +284,53 @@ export function shutterSamples({frame,rate,start=0,end=Infinity,angle=180,count=
   }))
 }
 
-export async function accumulate(samples,draw){
+const decode=v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4
+const encode=v=>255*(v<=.0031308?12.92*v:1.055*v**(1/2.4)-.055)
+
+// Exact keys avoid rounding neighboring colors into a shared bin.
+export function exposureCache(){
+  const linear=Float64Array.from({length:256},(_,i)=>decode(i/255))
+  const keys=new Float64Array(16384),values=new Uint8ClampedArray(keys.length)
+  return {linear,display(v){
+    const key=(v*16383)|0
+    if(keys[key]!==v){
+      keys[key]=v
+      values[key]=encode(v)
+    }
+    return values[key]
+  }}
+}
+
+export function accumulate(samples,draw){
+  return integrate(samples,draw)
+}
+
+export async function integrate(samples,draw,cache){
   if(!samples.length)throw Error('Empty exposure')
   let sum,w,h
   for(const mark of samples){
     const {rgba,width,height}=await draw(mark)
     if(!sum){w=width;h=height;sum=new Float32Array(4*w*h)}
     if(width!==w||height!==h||rgba.length!==sum.length)throw Error('Exposure dimensions changed')
+    if(cache){
+      const {linear}=cache
+      for(let i=0;i<sum.length;i+=4){
+        sum[i]+=linear[rgba[i]]
+        sum[i+1]+=linear[rgba[i+1]]
+        sum[i+2]+=linear[rgba[i+2]]
+        sum[i+3]+=rgba[i+3]/255
+      }
+      continue
+    }
     for(let i=0;i<sum.length;i++){
       const v=rgba[i]/255
-      sum[i]+=i%4===3?v:v<=.04045?v/12.92:((v+.055)/1.055)**2.4
+      sum[i]+=i%4===3?v:decode(v)
     }
   }
   const rgba=new Uint8ClampedArray(sum.length)
   for(let i=0;i<sum.length;i++){
     const v=sum[i]/samples.length
-    rgba[i]=255*(i%4===3?v:v<=.0031308?12.92*v:1.055*v**(1/2.4)-.055)
+    rgba[i]=i%4===3?255*v:cache?cache.display(v):encode(v)
   }
   return {rgba,width:w,height:h}
 }

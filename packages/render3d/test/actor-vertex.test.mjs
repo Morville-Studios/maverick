@@ -100,6 +100,49 @@ test('affine joint packing preserves exact basis and translation without overwri
   assert.equal(data[28],42)
 })
 
+test('small casts retain complete joint columns through shared poses and use constant per-instance tint',()=>{
+  for(const count of [2,7,8]){
+    const entries=Array.from({length:count},(_,i)=>{
+      const root=new Group(),bone=new Bone(),child=new Bone()
+      const mesh=new SkinnedMesh(new BufferGeometry(),new MeshStandardMaterial())
+      mesh.add(bone)
+      bone.add(child)
+      child.position.y=.3
+      mesh.bind(new Skeleton([bone,child]))
+      root.add(mesh)
+      root.position.x=i+1
+      root.updateMatrixWorld(true)
+      return {root,parts:[mesh],spec:{motion:{clip:'idle',seconds:0}}}
+    })
+    const batch=new CastBatch(count,entries)
+    try{
+      const camera=new PerspectiveCamera()
+      for(const x of [1,3.125]){
+        entries[0].root.position.x=x
+        entries[0].root.updateMatrixWorld(true)
+        batch.prepare(entries,camera)
+        for(let i=0;i<count;i++)for(const k of [0,1]){
+          const start=i*28+20+k*4
+          assert.equal(batch.instances.data[start],entries[i].root.position.x)
+          assert.equal(batch.instances.data[start+3],count<8?1:0)
+        }
+      }
+      const shader={uniforms:{},vertexShader:'#include <skinning_pars_vertex>',fragmentShader:'vec4 diffuseColor = vec4( diffuse, opacity );'}
+      batch.meshes[0].material.onBeforeCompile(shader)
+      assert.equal(shader.fragmentShader.includes('tints[int(actorTint.x+.5)]'),count<8)
+      if(count<8){
+        const colors=shader.uniforms.tints.value
+        assert.equal(colors,batch.meshes[0].geometry.getAttribute('batchTint').array)
+        entries[1].parts[0].material.color.setRGB(.125,.375,.625)
+        batch.prepare(entries,camera)
+        assert.deepEqual([...colors.slice(3,6)],[.125,.375,.625])
+        assert.equal(colors[0],1)
+      }
+      assert.equal(shader.vertexShader.includes('a,b,c,actorVec(5+int(joint))'),count<8)
+    }finally{batch.dispose()}
+  }
+})
+
 test('moving an actor with a shared clip refreshes its packed translation across cameras',()=>{
   const entries=[1,3].map(x=>{
     const root=new Group(),bone=new Bone(),mesh=new SkinnedMesh(new BufferGeometry(),new MeshStandardMaterial())

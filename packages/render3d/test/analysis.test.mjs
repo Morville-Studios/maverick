@@ -15,6 +15,33 @@ const plan={profile,engine:'candidate',build:'a',assets:'hash',fixture:'map',see
     gpuMs:series(scenario==='effects'?4:1),peaks:{download:10,triangles:10,draws:5,memory:scenario==='densest'?2**21:1,actors:3,stalls:0,startup:10}})}
 const suite=await benchmarkGame(plan,'low')
 const original=suite.reports[0]
+test('R13-15 labels every missing 60-frame counter and never grades incomplete or debugger evidence',async()=>{
+  const fields=['cpu','gpu','memory','actors','draws','triangles','stalls','startup','download']
+  for(const missing of [[],...fields.map(field=>[field]),fields.slice(3),fields]){
+    for(const debug of [false,true]){
+      const result=await benchmarkGame({...plan,run(scenario){
+        const capture=plan.run(scenario)
+        for(const key of ['framesMs','cpuMs','gpuMs'])capture[key]=capture[key].concat(capture[key])
+        for(const field of missing){
+          if(field==='cpu'||field==='gpu')delete capture[field+'Ms']
+          else delete capture.peaks[field]
+        }
+        return capture
+      },replay:debug?()=>({step:{tick:60,phase:'update',status:'completed'}}):undefined},'low',undefined,true)
+      const eligible=!debug&&!missing.length
+      assert.equal(Boolean(result.draft),eligible)
+      assert.equal(result.complete,eligible)
+      assert.equal(result.reports.length,suite.reports.length)
+      for(const report of result.reports){
+        assert.equal(report.samples,60)
+        assert.equal(report.outcome,missing.length?'incomplete':'passed')
+        assert.deepEqual(Object.keys(report.metrics).filter(k=>report.metrics[k].value===null).sort(),[...missing].sort())
+        for(const field of missing)assert.ok(report.metrics[field].reason)
+        for(const resource of Object.values(report.resources))assert.equal(resource.grade!==null,eligible)
+      }
+    }
+  }
+})
 test('DS12-11 attributes six grade increases to their scenes and formerly passing profiles',async()=>{
   const build=async (build,extra)=>{
     const measure=async preset=>(await benchmarkGame({...plan,build,run(scenario){

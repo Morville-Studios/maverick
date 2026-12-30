@@ -1,5 +1,7 @@
 # Dependency license review
 
+30 December 2026 update. Husky 9.1.7 is a pinned MIT development dependency for local hooks. The root lockfile audit reported zero vulnerabilities and the six-project inventory reported no missing license metadata. The runtime dependency remains Three.js 0.180.0. See [SDLC-029](SDLC.md#2026-12-30--local-gates-and-hosted-runners) for the installation and verification record.
+
 Review date: 2026-12-20. Scope: the root, renderer, Circus, Kung Fu and 3D benchmark npm lockfiles and the root package contents. Reproduce the metadata inventory with `node tools/qa/dependency-licenses.mjs` and inspect the shipped files with `npm pack --dry-run --json`.
 
 The former root development dependency `rollup-plugin-dts` declared LGPL-3.0. It was used only to bundle declarations during the build and was not included as a bundled dependency in the published package. It has been replaced by `dts-bundle-generator` 9.5.1 (MIT). The new declaration bundle builds and validates, and the TypeScript compiler reports the same 195 exported names as the previous bundle. Packed runtime and TypeScript consumers must continue to pass CI when this tool or the public API changes.

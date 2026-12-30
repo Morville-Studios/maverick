@@ -1,4 +1,5 @@
 import type {PortraitSurface3D,Portrait3D} from './portrait.js'
+import {filterSpecular} from './portrait-filter.js'
 
 // Integrate a diffuse response over a circular arc. Broader red diffusion
 // carries warm light across the terminator. The small LUT is shared, linear,
@@ -25,10 +26,10 @@ export function skinProfile(){
 
 // Inject inside Three's RE_Direct_Physical so light attenuation, shadows and
 // the actual direction of each incident light survive. All values are linear.
-export function portraitLight(role:PortraitSurface3D['role'],quality:Portrait3D['quality']){
+export function portraitLight(role:PortraitSurface3D['role'],quality:Portrait3D['quality'],filtered=false){
   const fine=quality==='quality',fast=quality==='performance'
   const lambert='reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );'
-  const highlight=`
+  const highlight=/* glsl */ `
     vec3 pHalf=normalize(directLight.direction+geometryViewDir+vec3(0.,0.,1e-7));
     float pFacing=saturate(dot(geometryNormal,pHalf));
     float pCos=dot(geometryNormal,directLight.direction);
@@ -36,7 +37,7 @@ export function portraitLight(role:PortraitSurface3D['role'],quality:Portrait3D[
   if(role==='skin'){
     // Quality adds through-light modulated by local optical depth.
     if(fast)return lambert
-    return highlight+`
+    return highlight+/* glsl */ `
       float pX=clamp((1.+pCos)*15.5,0.,31.);
       int pI=min(int(pX),30);
       vec3 pScatter=mix(pProfile[pI],pProfile[pI+1],pX-float(pI));
@@ -51,15 +52,17 @@ export function portraitLight(role:PortraitSurface3D['role'],quality:Portrait3D[
         (.28*pow(pFacing,18.)+${fine?'1.8*pow(pFacing,175.)':'0.'});
     `
   }
-  if(role==='hair'&&!fast)return lambert+highlight+`
+  if(role==='hair'&&!fast)return lambert+highlight+/* glsl */ `
     float pArc=dot(pTangent,pHalf);
+    ${filtered?filterSpecular+'float pSecondary='+(fine?'pFiltered.y':'0.')+';':`
     float pPrimary=pow(max(0.,1.-pArc*pArc),mix(12.,92.,pGloss));
     float pShifted=pArc+.18;
     float pSecondary=${fine?'pow(max(0.,1.-pShifted*pShifted),24.)':'0.'};
+    `}
     reflectedLight.directSpecular+=irradiance*pGloss*(.3+.7*pStrand)*
       (.28*pPrimary+material.diffuseColor*.32*pSecondary);
   `
-  if(['eye','tear','lip','oral'].includes(role)&&!fast)return lambert+highlight+`
+  if(['eye','tear','lip','oral'].includes(role)&&!fast)return lambert+highlight+/* glsl */ `
     reflectedLight.directSpecular+=irradiance*pMoisture*pFresnel*
       (${role==='lip'||role==='oral'?'1.1*pow(pFacing,64.)':'3.8*pow(pFacing,240.)'});
   `
@@ -68,7 +71,7 @@ export function portraitLight(role:PortraitSurface3D['role'],quality:Portrait3D[
 
 // Derive a view-space basis from the deformed surface. A missing or degenerate
 // UV field gets a stable tangent rather than a division by zero.
-export const portraitBasis=`
+export const portraitBasis=/* glsl */ `
   mat3 portraitFrame(vec3 n,vec3 position,vec2 st){
     vec3 dx=dFdx(position),dy=dFdy(position);
     vec2 u=dFdx(st),v=dFdy(st);

@@ -5,7 +5,7 @@ import {InstanceTransforms,morphMask,weightLanes,writeAffinePalette,writeJointTr
 import {TransparentPart} from './actor-transparent.js'
 import {ActorMotionRow} from './actor-motion-row.js'
 import {ActorShapeCache} from './actor-shape-cache.js'
-import {batchShader} from './actor-batch-shader.js'
+import {batchShader,compactCastSize} from './actor-batch-shader.js'
 
 export type Part=SkinnedMesh<import('three').BufferGeometry,MeshStandardMaterial>
 export interface Entry {root:Object3D;parts:Part[];spec:Actor3D}
@@ -50,7 +50,7 @@ export class CastBatch {
   constructor(readonly count:number,entries:Entry[]){
     this.originals=entries.map(e=>e.parts)
     const template=this.originals[0]
-    this.compact=count>=8&&entries.every(({root,parts})=>{
+    this.compact=count>=compactCastSize&&entries.every(({root,parts})=>{
       const nodes=new Set<Object3D>()
       let safe=true
       root.traverse(node=>{
@@ -74,6 +74,13 @@ export class CastBatch {
     map.type=FloatType
     this.poses={data,map}
     this.instances=texture(this.packed?5:5+this.bones,count)
+    // The shared affine pose supplies three columns. Keep the fourth
+    // component of each translation texel initialized across pose reuse.
+    if(!this.packed&&count<compactCastSize){
+      const row=4*this.instances.map.image.width
+      for(let start=0;start<count*row;start+=row)
+        for(let joint=0;joint<this.bones;joint++)this.instances.data[start+20+4*joint+3]=1
+    }
     this.transforms=new InstanceTransforms(count)
     let offset=12*this.bones
     for(const source of template){
@@ -94,10 +101,11 @@ export class CastBatch {
       geometry.morphTargetsRelative=true
       const mask=morphMask(geometry)
       if(mask)geometry.setAttribute('hasMorph',mask)
-      geometry.setAttribute('batchTint',new InstancedBufferAttribute(new Float32Array(3*count),3))
+      const colors=new Float32Array(3*count)
+      geometry.setAttribute('batchTint',new InstancedBufferAttribute(colors,3))
       const material=source.material.clone()
       material.color.setHex(0xffffff)
-      this.setTranslation.push(batchShader(source.material,material,this.poses.map,this.instances.map,offset,weightLanes(geometry),source.morphTargetInfluences?.length??0,undefined,!!mask,rigidWeights(geometry),this.packed))
+      this.setTranslation.push(batchShader(source.material,material,this.poses.map,this.instances.map,offset,weightLanes(geometry),source.morphTargetInfluences?.length??0,undefined,!!mask,rigidWeights(geometry),this.packed,colors))
       const mesh=new SkinnedMesh(geometry,material)
       mesh.frustumCulled=false
       mesh.bind(source.skeleton,source.bindMatrix)

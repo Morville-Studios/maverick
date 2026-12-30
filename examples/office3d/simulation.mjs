@@ -1,5 +1,18 @@
 import { canSeeCharacter3D, headingTo3D, CharacterController3D, CharacterAnimator3D } from '@morvillestudios/maverick/render3d';
 import { NavigationGrid3D, NavigationAgent3D } from '@morvillestudios/maverick/render3d';
+import { starterRoom, createRoomSimulation } from '@morvillestudios/maverick/production';
+
+// Reuse Office's one prepared Rowan asset for two independent Room actors.
+export function practiceRoom(){
+  const room=starterRoom();
+  room.assets=[{id:'rowan',bytes:18621812,sha256:'34f2d285638af10a3776d51e6de5f43156d603222d86e63d2bcfef96eff5de66'}];
+  const actor={asset:'rowan',idle:'idle',walk:'walk',run:'run',jump:'jump'};
+  room.actors=[
+    {...actor,id:'player',control:'player',position:[-2,0,2]},
+    {...actor,id:'patrol',control:'patrol',position:[2,0,-2],route:[[2,0,2],[2,0,-2]]}
+  ];
+  return createRoomSimulation(room);
+}
 
 // World positions are metres in Maverick's right-handed, Y-up coordinate system.
 export const DESKS = Object.freeze([

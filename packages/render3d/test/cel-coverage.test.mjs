@@ -1,7 +1,37 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import {Scene,Mesh,MeshPhysicalMaterial,MeshStandardMaterial} from 'three'
+import {Scene,Mesh,MeshPhysicalMaterial,MeshStandardMaterial,Texture} from 'three'
 import {createCelPass} from '../dist/cinematic/views.js'
+
+test('cached toon materials follow emission, screen replacement and removal',()=>{
+  const scene=new Scene(),pass=createCelPass()
+  const source=new MeshStandardMaterial(),mesh=new Mesh(undefined,source)
+  const first=new Texture(),second=new Texture()
+  second.channel=1
+  scene.add(mesh)
+  let cached
+  try{
+    for(const map of [null,first,second,null,first]){
+      source.emissiveMap=map
+      source.emissive.setHex(map?0xffffff:0x1040ff)
+      source.emissiveIntensity=map?1.5:.25
+      pass.draw(scene,null,()=>{
+        cached??=mesh.material
+        assert.equal(mesh.material,cached)
+        assert.equal(cached.emissiveMap,map)
+        assert.ok(cached.emissive.equals(source.emissive))
+        assert.equal(cached.emissiveIntensity,source.emissiveIntensity)
+      })
+      assert.equal(mesh.material,source)
+    }
+  }finally{
+    pass.dispose()
+    mesh.geometry.dispose()
+    source.dispose()
+    first.dispose()
+    second.dispose()
+  }
+})
 
 test('cel shading retains painted vertices and changing surface coverage',()=>{
   const scene=new Scene(),pass=createCelPass(true)

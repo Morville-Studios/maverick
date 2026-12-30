@@ -18,7 +18,7 @@ test('standalone examples use the engine release baseline', () => {
 
 test('install commands and public tutorial pages match the release baseline', () => {
   for (const path of ['README.md','CHANGELOG.md','docs/AI-GUIDE.md','docs/DEVICE-SCORE.md',
-    'docs/HANDOFF-120.md','docs/engineering/npm-release.md','docs/USAGE.md']) {
+    'docs/HANDOFF-130.md','docs/engineering/npm-release.md','docs/USAGE.md']) {
     inspectGuide(path,read(path),pkg)
   }
   const dir = 'docs/tutorial/'

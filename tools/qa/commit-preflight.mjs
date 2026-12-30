@@ -29,7 +29,7 @@ function checkStaged(){
   }
   execFileSync(process.execPath,['tools/qa/sync-headless.mjs','--check'],{stdio:'inherit'})
   run('run','typecheck')
-  run('test') // pretest builds the browser output
+  run('test') // test:portable builds the browser output
   run('run','check:circus-bundle')
   execFileSync(process.execPath,['packages/render3d/test/run-unit.mjs'],{stdio:'inherit'})
 }

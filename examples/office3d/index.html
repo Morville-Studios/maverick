@@ -32,6 +32,17 @@
 <body>
   <div class="shell">
     <header><h1>Maverick Office</h1><button id="wardrobe" type="button" hidden>Outfit · Coral scarf (V)</button><span>Graphics → Shading · Anime / Cel / Realistic</span></header>
+    <nav><a href="?room=1" id="practice">Try Room checkpoints</a>
+      <span id="studio" hidden>
+        <label><input type="checkbox" id="portrait"> Portrait lighting</label>
+        <label><input type="checkbox" id="feed"> Live monitor</label>
+      </span>
+      <span id="checkpoints" hidden>
+        <button id="save-room">Save position</button>
+        <button id="resume-room" disabled>Restore</button>
+        <output id="saved-room"></output>
+      </span>
+    </nav>
     <main>
       <canvas id="hud" tabindex="0" aria-label="Office controls. Use the D-pad to walk or tilt the left stick farther to run. Move the right stick left or right to orbit the moving hero, up to zoom in and down to zoom out. Stand close, face a coworker and press A / Cross to talk. Find the exclamation mark to play. B / Circle goes back. X / Square jumps and Menu / Options pauses. Face a nearby coworker and press Enter to talk, Escape pauses. Use arrow keys or WASD to move, Shift to run, Space to jump, mouse wheel to zoom and right mouse drag to rotate the camera."></canvas>
       <div data-maverick-loading role="status">
@@ -58,6 +69,9 @@
   <summary style="cursor:pointer;color:#a2f6e6;font-weight:700">How Maverick powers this game</summary>
   <p>Try these actions in Maverick Office. Select a feature for the wiki or open its source file.</p>
   <ul style="padding-left:1.2em">
+    <li class="feature"><a href="https://maverick.morvillestudios.com/examples.html#live-monitors">Live camera</a> — Check Live monitor. Move toward the front right desk and zoom in to see the office from above on its screen. <a href="https://github.com/Morville-Studios/maverick/blob/master/examples/office3d/office.mjs">View office.mjs</a></li>
+    <li class="feature"><a href="https://maverick.morvillestudios.com/examples.html#live-monitors">Hair, skin and shadows</a> — Choose Realistic. Zoom near Celia and toggle Portrait lighting. Compare cheek highlights and the unchanged source hair. Toggle Shadows to see contact with the floor. Press V to watch the braid swing as you walk. <a href="https://github.com/Morville-Studios/maverick/blob/master/examples/office3d/office.mjs">View office.mjs</a></li>
+    <li class="feature"><a href="https://maverick.morvillestudios.com/examples.html#room-checkpoints">Room checkpoints</a> — In Practice Room, move one actor with WASD while the other patrols. Choose Save position, walk and select Restore. Both actors rewind to the saved tick. <a href="https://github.com/Morville-Studios/maverick/blob/master/examples/office3d/simulation.mjs">View simulation.mjs</a></li>
     <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/05-camera2d.html">Follow camera</a> — Orbit with the right stick or drag with the right mouse button. Zoom toward the hero and walk. The gold marker tracks the player through screenProjection3D. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/office3d/office.mjs">View office.mjs</a></li>
     <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/08-input-controls.html">Analog input</a> — Tilt the left stick gently and then fully. gamepadStick preserves the difference between walking and running. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/office3d/office.mjs">View office.mjs</a></li>
     <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/11-dialog-and-i18n.html">Sight and dialogue</a> — Face Celia under the exclamation mark and press A or Enter. Turn away and try again. canSeeCharacter3D checks range, direction and obstructions. headingTo3D turns the speakers toward each other. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/office3d/simulation.mjs">View simulation.mjs</a></li>

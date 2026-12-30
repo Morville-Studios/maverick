@@ -3,6 +3,32 @@ import test from 'node:test'
 import {Group} from 'three'
 import {attachXRInput} from '../src/xr/input.js'
 
+test('VR focus loss releases active controls and suppresses events behind the overlay',()=>{
+  const rays=[new Group(),new Group()],hands=[new Group(),new Group()]
+  const events=[]
+  const input=attachXRInput({getController:i=>rays[i],getHand:i=>hands[i]},{
+    press:()=>events.push('select'),up:()=>events.push('up'),
+    grab:()=>events.push('grab'),release:()=>events.push('release'),
+    tracked:()=>events.push('tracked')
+  })
+  const send=type=>rays[0].dispatchEvent({type,data:{}})
+  send('connected')
+  send('selectstart')
+  send('squeezestart')
+  input.setEnabled(false)
+  assert.deepEqual(events.splice(0),['select','grab','release','up'])
+  send('selectstart')
+  send('squeezestart')
+  hands[0].dispatchEvent({type:'pinchstart'})
+  input.update()
+  input.setEnabled(true)
+  input.update()
+  send('selectend')
+  send('squeezeend')
+  assert.deepEqual(events,['tracked'])
+  input.dispose()
+})
+
 test('FIX12-05 ten cycles per hand, controller fallback and tracking reacquisition',()=>{
   const pointers=[new Group(),new Group()],hands=[new Group(),new Group()]
   const events=[[],[]],turns=[]
@@ -104,4 +130,30 @@ test('PERF-08 reports interfaces without requesting rates or enabling extensions
   assert.ok(hasStereoPair([left,right]))
   assert.ok(!hasStereoPair([left,left]))
   assert.ok(!hasStereoPair([right]))
+})
+
+test('inactive rays skip squeeze checks and held controls survive focus loss without replay',()=>{
+  const rays=[new Group(),new Group()],hands=[new Group(),new Group()]
+  const events=[],axes=[0,0,1],buttons=Array.from({length:5},()=>({pressed:true}))
+  const input=attachXRInput({getController:i=>rays[i],getHand:i=>hands[i]},{
+    canSqueeze:()=>{events.push('check');return false},
+    turn:()=>events.push('turn'),menu:()=>events.push('menu')
+  })
+  const send=type=>rays[0].dispatchEvent({type,data:{gamepad:{axes,buttons}}})
+  send('squeezestart')
+  send('connected')
+  rays[0].visible=false
+  send('squeezestart')
+  rays[0].visible=true
+  input.update()
+  input.setEnabled(false)
+  send('squeezestart')
+  input.setEnabled(true)
+  input.update()
+  assert.deepEqual(events.splice(0),['menu','turn'])
+  buttons[4].pressed=false;axes[2]=0;input.update()
+  buttons[4].pressed=true;axes[2]=-1;input.update()
+  send('squeezestart')
+  assert.deepEqual(events,['menu','turn','check'])
+  input.dispose()
 })

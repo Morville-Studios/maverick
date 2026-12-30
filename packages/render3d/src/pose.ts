@@ -104,12 +104,44 @@ function turnedEnd(a:Quaternion,b:Quaternion,c:Quaternion,base:Vec3,middle:Vec3)
   return turn(a,base).multiply(turn(b,middle)).multiply(c)
 }
 
+export interface JointLimit3D {
+  /** Neutral joint-local XYZW from the rig. */
+  rest:readonly number[]
+  /** Local long axis. Negate to reverse the sign of twist. */
+  axis:Vec3
+  /** Maximum swing from the neutral axis in radians, default pi. */
+  swing?:number
+  /** Signed twist interval in radians within [-pi, pi]. */
+  twist?:readonly [number,number]
+}
+
+/** Constrain a local XYZW orientation relative to an authored neutral frame.
+ * At a perpendicular half turn the decomposition is singular. Use zero twist. */
+export function limitJointRotation3D(local:ArrayLike<number>,limit:JointLimit3D):[number,number,number,number] {
+  const axis=vector(limit.axis),rest=rotation(limit.rest)
+  const swing=limit.swing??Math.PI,[low,high]=limit.twist??[-Math.PI,Math.PI]
+  requireValid(local!=null&&axis.length()>1e-8&&Number.isFinite(axis.length())&&limit.rest!=null&&
+    [swing,low,high].every(Number.isFinite)&&swing>=0&&swing<=Math.PI&&
+    low>=-Math.PI&&low<=high&&high<=Math.PI,'Invalid swing or twist limit')
+  axis.normalize()
+  const q=rest.clone().invert().multiply(rotation(local))
+  // Canonicalize q and -q, including exact half turns.
+  if((q.w||q.x||q.y||q.z)<0)q.set(-q.x,-q.y,-q.z,-q.w)
+  const projection=axis.x*q.x+axis.y*q.y+axis.z*q.z
+  const twist=Math.hypot(projection,q.w)<1e-12?0:2*Math.atan2(projection,q.w)
+  const axial=new Quaternion().setFromAxisAngle(axis,-twist)
+  const cone=new Quaternion().rotateTowards(q.multiply(axial),swing)
+  return rest.multiply(cone).multiply(axial.setFromAxisAngle(axis,Math.max(low,Math.min(high,twist)))).normalize().toArray()
+}
+
 /** Solve one rigid two-bone chain against an already evaluated pose. The pole
  * is world-space. Position and optional XYZW orientation are relative to a
  * rigid reference when supplied. Offsets post-multiply the sampled rotations. */
 export function constrainLimb3D(pose:PoseSample3D,input:{
   base:string; middle:string; end:string; pole:Vec3; target:Vec3
   orientation?:readonly number[]
+  /** Apply after blending, even when the only target is position. */
+  endLimit?:JointLimit3D
   reference?:{position:Vec3;rotation:readonly number[]}
   bend?:readonly [number,number]
   weight?:number
@@ -133,9 +165,14 @@ export function constrainLimb3D(pose:PoseSample3D,input:{
   const blend=(offset:Vec3)=>amount===1?offset:angles(new Quaternion().slerp(new Quaternion().setFromEuler(new Euler(...offset)),amount))
   const first=blend(limb.baseOffset),second=blend(limb.middleOffset)
   const result:Record<string,Vec3>={[input.base]:first,[input.middle]:second}
-  if(orientation){
-    const actual=turnedEnd(a,b,c,first,second)
-    result[input.end]=angles(actual.invert().multiply(c.slerp(orientation,amount)))
+  if(orientation||input.endLimit){
+    let delta=orientation?turnedEnd(a,b,c,first,second).invert().multiply(c.slerp(orientation,amount)):new Quaternion()
+    if(input.endLimit){
+      const local=rotation(pose.rotations.subarray(4*ids[2],4*ids[2]+4))
+      const desired=local.clone().multiply(delta)
+      delta=local.invert().multiply(rotation(limitJointRotation3D(desired.toArray(),input.endLimit)))
+    }
+    result[input.end]=angles(delta)
   }
   return result
 }

@@ -1,5 +1,7 @@
 # Town Square and synchronized cameras
 
+Town Square and Signal Run use [Maverick's VR session manager](../../docs/XR-SESSION.md) for entry, focus changes, stereo frames and recovery. The game keeps its own scene, controls and checkpoint.
+
 Use Node 22.12 or later and the repository root. The examples share @morvillestudios/maverick and Three.js. Local Vite can use the root build linked by npm ci. The release audit requires an installed archive or registry version. The demos use Rowan and Amara from docs/tutorial/office and Celia Leung from docs/tutorial/models.
 
 Town Square now starts with the 42,182-triangle Celia from docs/tutorial/town/tiers. Use **Compare original models** or append `?models=original` to load the baseline. See the [adaptive guide](../../docs/HANDOFF-110.md).

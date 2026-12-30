@@ -1,4 +1,5 @@
 export {frameSeconds, validateViews} from './views.js'
+export {rendererVersion3D} from './version.js'
 export * from './finishing.js'
 export * from './tracks.js'
 export {passes, captureRange, captureSequence, captureTake, playback, shutterSamples, accumulate} from './capture.js'
@@ -10,3 +11,4 @@ export function createCameraBank(viewport,beforeDraw) {
   if (!renderer) throw Error('Expected a live Maverick viewport')
   return bind(viewport,renderer,beforeDraw)
 }
+export {createOfflineCapture3D} from './offline.js'

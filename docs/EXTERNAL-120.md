@@ -1,6 +1,6 @@
 # Maverick 1.2.0 external checks
 
-These nine open items retain their [original acceptance criteria](SPEC-1.2.0.md). They do not require a manual approval in the npm workflow. Record the build, operator, date and evidence for each result. Keep the [supplemental character checks](engineering/tasks/MAV-161.md) separate.
+Eight of the original nine external items remain open under their [original acceptance criteria](SPEC-1.2.0.md). They do not require a manual approval in the npm workflow. Record the build, operator, date and evidence for each result. Keep the [supplemental character checks](engineering/tasks/MAV-161.md) separate.
 
 ## Headset operator and product director
 
@@ -25,4 +25,4 @@ Use the [held-out device procedure](benchmarks/device-matrix12.md).
 
 ## After publication
 
-- [ ] REL12-01 — Release owner records the [automatic registry verification](engineering/npm-release.md) for the published version, including the tested archive integrity, fresh install, public imports and installed guides.
+- [x] REL12-01 — [Automatic registry verification](https://github.com/Morville-Studios/maverick/actions/runs/52295587546/job/161734695173) completed on 2026-12-28 at 12:45:44 UTC for `@morvillestudios/maverick@1.2.1`, commit `b7092e2b5a1c5ebcb4b8c4b0956655f42e4770fe`. The job verified the manifest, uploaded one archive, waited for availability and installed the exact package using a fresh cache. The [release script at that commit](https://github.com/Morville-Studios/maverick/blob/b7092e2b5a1c5ebcb4b8c4b0956655f42e4770fe/tools/qa/npm-release.mjs) requires the [public import checks](https://github.com/Morville-Studios/maverick/blob/b7092e2b5a1c5ebcb4b8c4b0956655f42e4770fe/tools/qa/check-npm-consumer.mjs) and installed guides to pass. Recorded integrity was `sha512-a52gg3dHNAkWiWDopg4fN5gRSRJyGtJa7wopRA9SG6ewow/hOhGV59KOS/xRAFzNxLxb96VVc9dTe1uKNY0uCA==`. The 1.2.0 milestone shipped under the 1.2.1 package version. Later working-tree changes are outside this evidence.

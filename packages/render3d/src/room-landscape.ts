@@ -1,4 +1,5 @@
-import {RoomTraffic} from './room-traffic.js'
+import {RoomTraffic,type TrafficProgress} from './room-traffic.js'
+import {fields} from './room-snapshot.js'
 import {TerrainGrid3D, TerrainWalker3D, type TerrainCell3D, type TerrainWaypoint3D} from './terrain.js'
 import type {CharacterController3D, CharacterInput3D, CharacterObstacle3D} from './character.js'
 import type {Node3D,Vec3} from './scene.js'
@@ -63,7 +64,7 @@ export function landscapeNodes(room:Room3D):Node3D[]{
 }
 
 /** Grid travel is opt-in. Empty tiles are level ground and decorated boxes remain obstacles. */
-export function buildLandscape(room:Room3D,obstacles:CharacterObstacle3D[],collisions=false){
+export function buildLandscape(room:Room3D,obstacles:CharacterObstacle3D[],collisions=false,restoring=false){
   const [a,b,c,d]=room.bounds
   const cells:TerrainCell3D[]=[],links:{from:string;to:string}[]=[]
   const stacks=new Map<string,TerrainCell3D[]>()
@@ -119,9 +120,9 @@ export function buildLandscape(room:Room3D,obstacles:CharacterObstacle3D[],colli
         routes.push(path)
       }
     }
-    const travel=traffic?.register(actor.id,cell)
+    const travel=traffic?.register(actor.id,cell,restoring)
     const advanceRoute=()=>{index=index+1===routes.length?1:index+1}
-    return (input:CharacterInput3D)=>{
+    const move=(input:CharacterInput3D)=>{
       state.moving=state.running=false
       if(!walker){
         if(routes.length){
@@ -157,5 +158,44 @@ export function buildLandscape(room:Room3D,obstacles:CharacterObstacle3D[],colli
         walker=undefined
       }
     }
+    function snapshot():LandscapeProgress{
+      return {owner:actor.id,cell:cell.id,index,segment:walker?.roomSegment??0,
+        target:walker?(travel?.target??goal.id):null,traffic:travel?.snapshot(cell)??null}
+    }
+    function restore(progress:LandscapeProgress|null,tick:number){
+      fields(progress,['owner','cell','index','segment','target','traffic'])
+      if(!progress||progress.owner!==actor.id||!Number.isSafeInteger(progress.index)||
+        progress.index<0||progress.index>=Math.max(routes.length,1)||
+        !Number.isSafeInteger(progress.segment)||progress.segment<0||progress.segment>tick||
+        (progress.segment===0)!==(progress.target===null)||!state.grounded||state.velocityY!==0||
+        state.running&&routes.length>0||(!tick&&(progress.cell!==cell.id||progress.index||state.moving)))
+        throw RangeError('Invalid landscape progress')
+      index=progress.index
+      cell=grid.point(progress.cell)
+      if(!grid.findPath(cell.id,cell.id).length)throw RangeError('Blocked landscape checkpoint')
+      const route=routes[index]
+      const target=progress.target===null?undefined:grid.point(progress.target)
+      goal=route?.[route.length-1]??target??cell
+      if(route&&!travel&&(cell!==route[0]||target&&target!==goal))
+        throw RangeError('Invalid landscape route')
+      if(target){
+        if(!state.moving)throw RangeError('Stationary terrain walker')
+        walker=new TerrainWalker3D(grid,route&&!travel?route:[cell,target],state.running?body.runSpeed:body.walkSpeed)
+        walker.resumeRoom(progress.segment,state)
+      }else if(state.x!==cell.x||state.y!==cell.y||state.z!==cell.z)
+        throw RangeError('Invalid landscape position')
+      if(travel)travel.restore(progress.traffic,cell,target,route,tick)
+      else if(progress.traffic!==null)throw RangeError('Unexpected traffic')
+    }
+    return {step:move,snapshot,restore}
   }
+}
+
+export interface LandscapeProgress {
+  owner:string
+  cell:string
+  index:number
+  segment:number
+  target:string|null
+  traffic:TrafficProgress|null
 }

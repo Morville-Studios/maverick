@@ -84,3 +84,28 @@ test('Sky Runner follows the selected controller and ignores the old pad',()=>{
   assert.ok(game.world.x<x)
   assert.equal(game.world.jumps,1)
 })
+
+test('R13-18 fixed inputs reproduce the same platform landing with live controls reversed',()=>{
+  const {game,step,pad}=setup()
+  const state=()=>{
+    const s=game.world
+    return [s.x,s.y,s.body.vy,s.ground,s.aimX,s.time,s.coins.map(c=>c.taken)]
+  }
+  game.recordRun()
+  pad.axes[2]=.75
+  step(30,15)
+  step(24,0)
+  const air=state()
+  step(35)
+  const landing=state()
+  assert.equal(game.world.y,275)
+  game.replayRun()
+  pad.axes[2]=-.8
+  step(54,14,6,7)
+  assert.deepEqual(state(),air)
+  step(35,14,6,7)
+  assert.deepEqual(state(),landing)
+  game.recordRun()
+  step(601)
+  assert.equal(game.recording.length,600)
+})

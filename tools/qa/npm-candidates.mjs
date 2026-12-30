@@ -3,6 +3,7 @@ import {byteLimits,checkBytes,packageBytes} from './distribution-budgets12.mjs'
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
+import {tmpdir} from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { build } from 'vite'
@@ -43,6 +44,8 @@ function packCandidate({directory, name, tag}) {
 }
 const revision = execFileSync('git', ['rev-parse','HEAD'], {encoding:'utf8'}).trim()
 const reuse=process.argv.includes('--verified')
+const portable=process.argv.includes('--portable')
+if(portable)console.log('Portable package checks. Run npm run qualify:local for browser and runtime qualification.')
 if(!reuse){
   const packages=candidates.map(packCandidate)
   fs.writeFileSync(path.join(destination,'release.json'), JSON.stringify({revision, packages}, null, 2)+'\n')
@@ -80,8 +83,8 @@ async function render(dir) {
   assert.match(dom, /<body>render-ok<\/body>/)
 }
 
-for (const kind of ['sprite','rig']) {
-  const dir=createGame(kind==='sprite'?'isometric':'starter')
+async function checkConsumer(kind,scratch) {
+  const dir=createGame(kind==='sprite'?'isometric':'starter',scratch)
   const manifest = read(path.join(dir,'package.json'))
   const pins={...manifest.dependencies,...manifest.devDependencies}
   assert.deepEqual(Object.keys(pins).filter(name=>name.startsWith('@morvillestudios/')),[base.name])
@@ -91,8 +94,11 @@ for (const kind of ['sprite','rig']) {
   npm(dir,'install','--include=dev','--ignore-scripts','--no-audit','--no-fund','--save-dev',...packages.map(p=>path.join(destination,p.filename)))
   const instructions = fs.readFileSync(path.join(dir,'AGENTS.md'),'utf8')
   const guide = 'node_modules/@morvillestudios/maverick/docs/AI-GUIDE.md'
-  assert.ok(instructions.includes(guide))
-  assert.match(fs.readFileSync(path.join(dir,guide),'utf8'), /First step for every task/)
+  assert.ok(instructions.includes(']('+guide+'#morville-consumer-capability-brief)'),
+    'Generated project must link to the installed capability brief')
+  const guideText = fs.readFileSync(path.join(dir,guide),'utf8')
+  assert.match(guideText, /^## Morville consumer capability brief\r?$/m)
+  assert.match(guideText, /First step for every task/)
   const installed = read(path.join(dir,'package-lock.json')).packages
   assert.deepEqual(Object.keys(installed).sort(),['', ...packages.map(p=>'node_modules/'+p.name),
     'node_modules/three'].sort())
@@ -116,30 +122,28 @@ for (const kind of ['sprite','rig']) {
   }
   const run = (...args) => execFileSync(process.execPath,args,{cwd:dir,stdio:'inherit'})
   // Exercise each roadmap runtime family through installed public entries.
-  if(kind==='rig'){
+  if(kind==='rig'&&!portable){
     fs.copyFileSync('tools/qa/npm-analysis12.mjs',path.join(dir,'analysis-test.mjs'))
     run('analysis-test.mjs')
     fs.copyFileSync('tools/qa/rigid-sleep12.mjs',path.join(dir,'rigid-sleep.mjs'))
     run('rigid-sleep.mjs')
-    // Run the same route and clearance assertions against the installed public entry.
-    const traffic=fs.readFileSync('packages/render3d/test/room-traffic.test.mjs','utf8')
-      .replace('@maverick/renderer-internal/production',base.name+'/production')
-    assert.ok(traffic.includes(base.name+'/production'))
-    run('--input-type=module','-e',traffic)
     const adaptive=fs.readFileSync('packages/render3d/test/character-budget.test.mjs','utf8')
       .replace('@maverick/renderer-internal/production',base.name+'/production')
       .replace('../../physics-contract/index.mjs',base.name+'/physics')
       .replace("new URL('../../../docs/tutorial/town/tiers/'+f,import.meta.url)",
         "path.join("+JSON.stringify(path.resolve('docs/tutorial/town/tiers'))+",f)")
     fs.writeFileSync(path.join(dir,'adaptive.mjs'),"import path from 'node:path'\n"+adaptive)
-    const cinemaChecks=['animated-surface-pair','body-effectors','grip-track','transform-space','character-quality','portrait11'].map(name=>{
+    // Exercise the installed public entry without staging engine source.
+    const productionChecks=['animated-surface-pair','body-effectors','grip-track','transform-space',
+      'character-quality','portrait11','joint-limit13','surface-regions13','room-traffic','room-checkpoint13'].map(name=>{
       const fixture=fs.readFileSync('packages/render3d/test/'+name+'.test.mjs','utf8')
+        .replaceAll('@maverick/renderer-internal/production',base.name+'/production')
         .replace(/from '\.\.\/dist\/[\w-]+\.js'/g,"from '"+base.name+"/production'")
       assert.ok(fixture.includes(base.name+'/production'))
       fs.writeFileSync(path.join(dir,name+'.mjs'),fixture)
       return name+'.mjs'
     })
-    run('--test','adaptive.mjs',...cinemaChecks)
+    run('--test','adaptive.mjs',...productionChecks)
     fs.copyFileSync('tools/qa/npm-lean.mjs',path.join(dir,'npm-lean.mjs'))
     run('npm-lean.mjs')
   }
@@ -184,7 +188,7 @@ for (const kind of ['sprite','rig']) {
     const read=part=>require('./${kind}.'+part+'.json')
     if(validatePhysics(read('physics'),read('binding'),'combat').profile.id!=='combat')throw Error('CJS physics')
   `)
-  run('--input-type=module','-e',snapshot+(kind==='rig' ? `
+  if(!portable)run('--input-type=module','-e',snapshot+(kind==='rig' ? `
     import {CharacterPhysics3D,GarmentLayer3D} from '@morvillestudios/maverick/production'
     const positions=Float32Array.of(0,0,0,1,0,0,0,1,0)
     const layer=new GarmentLayer3D({positions,indices:[0,1,2]})
@@ -211,7 +215,7 @@ for (const kind of ['sprite','rig']) {
   }
   fs.writeFileSync(path.join(dir,'check.cts'),`import sdk = require('${base.name}'); import dist = require('${base.name}/dist'); import physics = require('@morvillestudios/maverick/physics'); const s:sdk.PhysicsSnapshot2D=physics.validatePhysics({},{}); const Game: typeof sdk.Game = dist.Game`)
   fs.writeFileSync(path.join(dir,'check.mts'),`import {Game} from '${base.name}'; import {Game as DistGame} from '${base.name}/dist'; import {type PhysicsSnapshot, type PhysicsDescriptor, type PhysicsBinding,validatePhysics} from '@morvillestudios/maverick/physics'; declare const d:PhysicsDescriptor,b:PhysicsBinding; const state:PhysicsSnapshot=validatePhysics(d,b);`+
-    (kind==='rig' ? `import {mountViewport,prepareFrame,prepareFrameAsync,prepareGLB} from '${base.name}/render3d'; import {createCameraBank,captureSequence} from '${base.name}/cinematic'; import {createHeadset} from '${base.name}/xr'; import {type RigPhysicsSnapshot,type GarmentCorrection3D,ParticleEmitter3D,WaterSurface3D,starterRoom,createRoomSimulation} from '${base.name}/production'; const correction:GarmentCorrection3D={selfContact:true,foldRelaxation:'local'}; declare const game:Game; if(game.Viewport.Three)createCameraBank(game.Viewport.Three).dispose(); const rig:RigPhysicsSnapshot=state; createRoomSimulation(starterRoom()).step(); const view=mountViewport(document.body,{shareActorMaterials:true}); new ParticleEmitter3D({preset:'snow'}).attach(view).update(1); new WaterSurface3D({reflection:256}).attach(view); const bank=createCameraBank(view); bank.dispose(); view.dispose()` : ''))
+    (kind==='rig' ? `import {mountViewport,prepareFrame,prepareFrameAsync,prepareGLB} from '${base.name}/render3d'; import {createCameraBank,createOfflineCapture3D,captureSequence} from '${base.name}/cinematic'; import {createHeadset} from '${base.name}/xr'; import {type RigPhysicsSnapshot,type GarmentCorrection3D,ParticleEmitter3D,WaterSurface3D,starterRoom,createRoomSimulation} from '${base.name}/production'; const correction:GarmentCorrection3D={selfContact:true,foldRelaxation:'local'}; declare const game:Game; if(game.Viewport.Three)createCameraBank(game.Viewport.Three).dispose(); const rig:RigPhysicsSnapshot=state; createRoomSimulation(starterRoom()).step(); const view=mountViewport(document.body,{shareActorMaterials:true}); new ParticleEmitter3D({preset:'snow'}).attach(view).update(1); new WaterSurface3D({reflection:256}).attach(view); const bank=createCameraBank(view); bank.dispose(); const offline=createOfflineCapture3D(document.createElement("canvas"),{studio:true}); offline.dispose(); view.dispose()` : ''))
   const leanTypes = `
     import {TweenManager,Easing} from '@morvillestudios/maverick/tween'
     import {parseCubeData,kelvinSRGB,scopes} from '@morvillestudios/maverick/color'
@@ -219,14 +223,28 @@ for (const kind of ['sprite','rig']) {
     import {createScreenViewport,worldToIso} from '@morvillestudios/maverick/screen'
     import {CharacterPhysics3D,cameraSegment3D} from '@morvillestudios/maverick/runtime-physics'
     import {PreviewQuality3D,GameVideo,transformSpace3D,solveBodyEffectors3D,gripTrack3D,sweepAnimatedSurfaces3D} from '@morvillestudios/maverick/production'
-    import type {Options,Settings} from '@morvillestudios/maverick/cinematic'
+    import {rendererVersion3D,type Options,type Settings,type CameraDiagnostics3D} from '@morvillestudios/maverick/cinematic'
+    import {limitJointRotation3D,closestSurfacePair3D,type SurfacePairOptions3D} from '@morvillestudios/maverick/production'
     import {validatePortrait3D,resolvePortrait3D,CharacterQuality3D,CharacterPreparation3D} from '@morvillestudios/maverick/production'
-    import type {Actor3D} from '@morvillestudios/maverick/render3d'
+    import type {Actor3D,AssetInfo,ClipMorphBinding3D} from '@morvillestudios/maverick/render3d'
+    import {createSessionSaveMenu,type SaveSession} from '@morvillestudios/maverick'
+    const bindings=(asset:AssetInfo):readonly ClipMorphBinding3D[]|null|undefined=>asset.clips[0]?.morphBindings
+    const resident=(profiler:FrameProfiler3D):number|undefined=>profiler.characterPasses()?.resident
+    const menu=(storage:SaveSession<{tick:number}>)=>createSessionSaveMenu(storage,()=>({tick:0}),saved=>{void saved.tick})
+    void [bindings,resident,menu]
     const preview:Actor3D={id:'a',asset:'hero',portrait:resolvePortrait3D({version:1,materials:{head:{role:'skin'}}},{})}
     validatePortrait3D(preview.portrait!)
     void [CharacterPreparation3D,new CharacterQuality3D()]
     const props:Options={batchShadows:true,attachments:[{node:'mug',actor:'lead',joint:'hand',space:'joint',pivot:[1,0,0]}]}
-    const lighting:Settings={indirect:{denoise:true,samples:48}}
+    const lighting:Settings={indirect:{denoise:true,samples:48},atmosphere:{
+      seconds:1,softParticles:true,resolution:.5,volumes:[{center:[0,1,0],radii:[2,1,2],density:.2}]
+    }}
+    const feeds:Options={profile:true,feeds:[{node:'wall',width:320,height:180,panel:{
+      id:'aux',rect:[0,0,1,1],position:[0,1,4],target:[0,1,0],fov:.8,settings:lighting
+    }}]}
+    const sameBuild=(report:CameraDiagnostics3D)=>report.version===rendererVersion3D
+    const pair:SurfacePairOptions3D={regions:[{id:'left',mesh:'body'},{id:'right',mesh:'body'}]}
+    void [feeds,sameBuild,pair,closestSurfacePair3D,limitJointRotation3D]
     const captureVideo=(source:GameVideo)=>source.snapshotAt(.5,{fps:24}).then(s=>s.frameNumber)
     void [transformSpace3D,solveBodyEffectors3D,gripTrack3D,sweepAnimatedSurfaces3D,captureVideo,props,lighting]
     void createScreenViewport
@@ -269,10 +287,10 @@ for (const kind of ['sprite','rig']) {
   fs.writeFileSync(path.join(dir,'guides.mts'),[...guideImports].join('\n'))
   const tsc = path.join(root,'node_modules/typescript/bin/tsc')
   run(tsc,'--noEmit','--strict','--target','es2022','--module','nodenext','check.cts','check.mts','guides.mts')
-  if (kind==='sprite') {
+  if (!portable&&kind==='sprite') {
     // Compile and run the CLI's two physics starters against the installed archive.
     for (const template of ['platformer','top-down']) {
-      const project=createGame(template)
+      const project=createGame(template,scratch)
       fs.copyFileSync(path.join(project,'src/content/scenes/StarterScene.ts'),path.join(dir,template+'.ts'))
       fs.rmSync(project,{recursive:true,force:true})
     }
@@ -304,7 +322,7 @@ for (const kind of ['sprite','rig']) {
   }
   run(tsc,'--noEmit','-p','tsconfig.json')
   inspectGraph(await build({root:dir,configFile:false,logLevel:'error'}))
-  if (kind==='rig') {
+  if (kind==='rig'&&!portable) {
     await render(dir)
     const blank=createGame('blank',dir)
     const basic=await checkStartupGraph(blank,'blank',await build({root:blank,logLevel:'error'}),byteLimits.blank)
@@ -322,19 +340,24 @@ for (const kind of ['sprite','rig']) {
     const output=[room].flat().flatMap(result=>result.output)
     assert.ok(output.some(chunk=>chunk.type==='chunk'&&
       Object.keys(chunk.modules).some(id=>id.endsWith('/tools/room-entry.js'))),'Missing room entry')
-  }else{
+  }else if(kind!=='rig'){
     // The structured behavior game must compile and bundle without any Studio.
     const visual=path.join(dir,'visual')
-    const template=createGame('visual-game')
+    const template=createGame('visual-game',scratch)
     fs.cpSync(template,visual,{recursive:true})
     fs.rmSync(template,{recursive:true,force:true})
     run(tsc,'--noEmit','-p',path.join(visual,'tsconfig.json'))
     inspectGraph(await build({root:visual,configFile:false,logLevel:'error'}))
   }
   fs.rmSync(dir,{recursive:true,force:true,maxRetries:4})
-  console.log(kind==='rig'?'Unified consumer passed mixed rendering, actor loading, camera, particle and environment checks':'Isometric consumer passed')
+  console.log(portable?kind+' portable package checks passed':kind==='rig'?'Unified consumer passed mixed rendering, actor loading, camera, particle and environment checks':'Isometric consumer passed')
 }
 
-// Run the generated game without a project service or editor installation.
-const [engine]=packages
-await checkHeadlessGame(npm,path.join(destination,engine.filename),engine)
+const scratch=fs.mkdtempSync(path.join(tmpdir(),'maverick-package-'))
+try{
+  for(const kind of ['sprite','rig'])await checkConsumer(kind,scratch)
+  const [engine]=packages
+  if(!portable)await checkHeadlessGame(npm,path.join(destination,engine.filename),engine,scratch)
+}finally{
+  fs.rmSync(scratch,{recursive:true,force:true,maxRetries:4})
+}

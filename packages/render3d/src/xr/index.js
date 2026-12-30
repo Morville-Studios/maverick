@@ -10,6 +10,7 @@ import {WebXRController} from 'three/src/renderers/webxr/WebXRController.js'
 export {pickScene3D} from './pick.js'
 export {attachXRInput} from './input.js'
 export {testHeadset3D} from './device-test.js'
+export {supportsVR3D,startXRSession3D} from './session.js'
 
 // Use the core WebXR layer even when the browser advertises projection layers.
 // One projection per eye, one world update per XRFrame. The browser owns the framebuffer.

@@ -1,6 +1,9 @@
 import type { SaveConfirmation, SaveSlots } from './SaveSlots';
+import { saveMenuPanel } from './SaveMenuPanel';
+export * from './GameSessionMenu';
 
 export interface PlayerControls {
+  input?: boolean;
   audio?: boolean;
   graphics?: boolean;
   display?: boolean;
@@ -19,39 +22,19 @@ export function createSaveMenu<T>(slots: SaveSlots<T>, capture: () => T, restore
   confirm?: SaveConfirmation): GameSaveMenu {
   return { mount(parent, controls) {
     const doc = parent.ownerDocument;
-    const panel = doc.createElement('fieldset');
-    const legend = doc.createElement('legend');
-    legend.textContent = 'Saved games';
-    const select = doc.createElement('select');
-    select.setAttribute('aria-label','Save slot');
-    select.style.maxWidth = '100%';
-    const status = doc.createElement('p');
-    status.setAttribute('role','status');
     const rows = slots.slots.filter(slot =>
       (controls.save !== false && typeof slot === 'string' && slots.allows('write',slot)) ||
       (controls.load !== false && slots.allows('load',slot)));
     if (!rows.length) return () => {};
-    panel.append(legend,select);
-    parent.appendChild(panel);
-    for (const slot of rows) {
-      const option = doc.createElement('option');
-      option.textContent = typeof slot === 'string' ? 'Slot '+slot : slot.kind === 'checkpoint' ? 'Checkpoint' : 'Autosave';
-      select.appendChild(option);
-    }
+    const {panel,select,status,button,selected} = saveMenuPanel(parent,rows);
     function action(label: string, run: () => string) {
-      const button = doc.createElement('button');
-      button.type = 'button';
-      button.textContent = label;
-      button.onclick = () => {
+      return button(label, () => {
         let result: string;
         try { result = run(); } catch { result = 'Game could not complete this action.'; }
         refresh();
         status.textContent = result;
-      };
-      panel.appendChild(button);
-      return button;
+      });
     }
-    const selected = () => rows[select.selectedIndex];
     const ask: SaveConfirmation = confirm ?? ((operation, metadata) =>
       doc.defaultView?.confirm((operation === 'delete' ? 'Delete' : 'Overwrite')+' save from '+metadata.savedAt+'?') === true);
     const save = controls.save !== false && rows.some(slot => typeof slot === 'string' && slots.allows('write',slot))

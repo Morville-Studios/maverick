@@ -165,6 +165,7 @@ export class ParticleEmitter3D extends WorldEffect3D {
     const material=new MeshBasicMaterial({transparent:true,depthWrite:false,
       opacity:o.preset==='smoke'?.23:glow?.86:.92,blending:glow?AdditiveBlending:NormalBlending})
     const mesh=this.#batch=new InstancedMesh(geometry,material,o.count)
+    if(o.preset==='smoke')mesh.userData.softSmoke=true
     if(captureId!==undefined){
       if(!captureId.trim())throw RangeError('Invalid particle capture ID')
       mesh.userData.particleId=captureId

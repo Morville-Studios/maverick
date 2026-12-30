@@ -14,6 +14,10 @@ export interface PortraitSurface3D {
   coverage?:PortraitMap3D
   /** RG signed direction encoded as [0,1], B and A are independent highlight masks. */
   flow?:PortraitMap3D
+  /** Hair only. Subpixel coverage sampling strength, 0 (legacy) to 1. Best with MSAA. */
+  coverageFilter?:number
+  /** Hair only. Average the directional highlight across the pixel footprint, 0 to 1. */
+  specularFilter?:number
   rootColor?:number
   tipColor?:number
   highlight?:number
@@ -44,7 +48,7 @@ export type PortraitDocument3D=DocumentValue<Portrait3D>
 const roles=['hair','skin','eye','lash','tear','lip','oral','standard']
 const colors=['rootColor','tipColor','highlight','secondaryHighlight']
 const maps=['coverage','flow','detail','poreNormal','wrinkleNormal']
-const scalars=['transition','gloss','expression','scattering','thickness','moisture','irisDepth']
+const scalars=['transition','gloss','expression','scattering','thickness','moisture','irisDepth','coverageFilter','specularFilter']
 function fields(object:object,hex:string[],textures:string[],amounts:string[],other:string[]=[],document=false){
   for(const [key,x] of Object.entries(object)){
     const ok=hex.includes(key)?Number.isInteger(x)&&x>=0&&x<=0xffffff:
@@ -72,6 +76,8 @@ function validate(value:Portrait3D|PortraitDocument3D,names:readonly string[]|un
   for(const [name,s] of Object.entries(value.materials)){
     if(!name||names&&!names.includes(name)||!roles.includes(s?.role))throw RangeError('Invalid portrait surface '+name)
     fields(s,colors,maps,scalars,['role','layers'],document)
+    if(s.role!=='hair'&&(s.coverageFilter!==undefined||s.specularFilter!==undefined))
+      throw RangeError('Strand filters require a hair surface')
     if(s.layers!==undefined&&(!Array.isArray(s.layers)||s.layers.length>4))throw RangeError('Invalid portrait layers')
     let samples=maps.filter(k=>k in s).length
     for(const layer of s.layers??[]){

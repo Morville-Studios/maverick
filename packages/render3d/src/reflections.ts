@@ -40,7 +40,7 @@ function bind(material: Material, binding?: Binding) {
     shader.uniforms.probeStrength = slots.strength
     shader.uniforms.probeLod = slots.lod
     shader.fragmentShader = 'uniform samplerCube maverickProbe; uniform float probeStrength,probeLod;\n' +
-      shader.fragmentShader.replace('#include <opaque_fragment>', `
+      shader.fragmentShader.replace('#include <opaque_fragment>', /* glsl */ `
         vec3 probeView = isOrthographic ? vec3(0.,0.,1.) : normalize(vViewPosition);
         vec3 probeRay = inverseTransformDirection(reflect(-probeView, normal), viewMatrix);
         float probeWeight = probeStrength;
@@ -71,50 +71,50 @@ export function inheritReflection(source: Material, target: Material) {
 /** One world probe per evaluated scene, shared by all receiver instances.
  * Explicit contributors and receivers are disjoint to avoid texture feedback. */
 class Probe {
-  private selection=new Map<Object3D,readonly number[]>()
-  private mask=''
-  private local=false
-  private camera?: CubeCamera
-  private dirty=true
-  private receivers=new Set<Material>()
-  private contributors=new Set<Object3D>()
-  private binding?: Binding
-  private readonly black = new Color(0)
+  #selection=new Map<Object3D,readonly number[]>()
+  #mask=''
+  #local=false
+  #camera?: CubeCamera
+  #dirty=true
+  #receivers=new Set<Material>()
+  #contributors=new Set<Object3D>()
+  #binding?: Binding
+  readonly #black = new Color(0)
   get colorBytes() {
-    const width=this.camera?.renderTarget.width??0
+    const width=this.#camera?.renderTarget.width??0
     return 6*width*width*4
   }
   setup(scene: Scene, spec: ReflectionProbe3D,excluded:Set<string>) {
     {
       const size = spec.size ?? 64
-      if (!this.camera || this.camera.renderTarget.width !== size||this.camera.renderTarget.texture.generateMipmaps!==!!spec.blur) {
+      if (!this.#camera || this.#camera.renderTarget.width !== size||this.#camera.renderTarget.texture.generateMipmaps!==!!spec.blur) {
         this.dispose()
         const target = new WebGLCubeRenderTarget(size)
         if(spec.blur){
           target.texture.generateMipmaps=true
           target.texture.minFilter=LinearMipmapLinearFilter
         }
-        this.camera = new CubeCamera(.001,500,target)
-        this.binding = {texture:{value:target.texture},strength:{value:0},lod:{value:spec.blur?Math.log2(size)-1:0}}
+        this.#camera = new CubeCamera(.001,500,target)
+        this.#binding = {texture:{value:target.texture},strength:{value:0},lod:{value:spec.blur?Math.log2(size)-1:0}}
       }
-      const p=this.camera.position
-      this.dirty ||= spec.refresh!==false || p.x!==spec.position[0] || p.y!==spec.position[1] || p.z!==spec.position[2]
+      const p=this.#camera.position
+      this.#dirty ||= spec.refresh!==false || p.x!==spec.position[0] || p.y!==spec.position[1] || p.z!==spec.position[2]
       p.fromArray(spec.position)
-      this.binding!.strength.value = spec.intensity ?? .35
+      this.#binding!.strength.value = spec.intensity ?? .35
     }
-    this.selection.clear()
-    this.local=!!spec.receivers||!!spec.contributors?.nodes||!!excluded.size
+    this.#selection.clear()
+    this.#local=!!spec.receivers||!!spec.contributors?.nodes||!!excluded.size
     const mask=JSON.stringify([spec.contributors,spec.receivers])
-    this.dirty ||= mask!==this.mask
-    this.mask=mask
+    this.#dirty ||= mask!==this.#mask
+    this.#mask=mask
     const guests=new Set<Object3D>()
     const next=new Set<Material>()
     for (const root of scene.children) {
       if(root instanceof Light)continue
       const id=root.userData.frameNodeId
-      if(id&&!this.local)continue
+      if(id&&!this.#local)continue
       const filter=spec.contributors?.instances?.find(f=>root.userData.liveSlot===f.group)
-      if(filter)this.selection.set(root,filter.indices)
+      if(filter)this.#selection.set(root,filter.indices)
       if(filter||spec.contributors?.actors?.includes(root.userData.actorId)||
          spec.contributors?.liveGroups?.includes(root.userData.liveSlot)||
          id&&!excluded.has(id)&&(!spec.contributors?.nodes||spec.contributors.nodes.includes(id))){
@@ -128,30 +128,30 @@ class Probe {
           if (!(m instanceof MeshStandardMaterial)) continue
           if(!spec.surfaces || spec.surfaces.includes(inferSurface(m))) {
             next.add(m)
-            bind(m,this.binding)
+            bind(m,this.#binding)
           }
         }
       })
     }
-    for(const m of this.receivers)if(!next.has(m))bind(m)
-    this.dirty ||= guests.size!==this.contributors.size||[...guests].some(o=>!this.contributors.has(o))
-    this.contributors=guests
-    this.receivers=next
+    for(const m of this.#receivers)if(!next.has(m))bind(m)
+    this.#dirty ||= guests.size!==this.#contributors.size||[...guests].some(o=>!this.#contributors.has(o))
+    this.#contributors=guests
+    this.#receivers=next
   }
   capture(renderer: WebGLRenderer, scene: Scene) {
-    const camera = this.camera
-    if (!camera || !this.dirty) return
-    const hidden = scene.children.filter(o=>o.visible && !this.contributors.has(o) && (this.local||!o.userData.frameNodeId) && !(o instanceof Light))
+    const camera = this.#camera
+    if (!camera || !this.#dirty) return
+    const hidden = scene.children.filter(o=>o.visible && !this.#contributors.has(o) && (this.#local||!o.userData.frameNodeId) && !(o instanceof Light))
     const background=scene.background, shadow=renderer.shadowMap.enabled, xr=renderer.xr.enabled
     const target=renderer.getRenderTarget(), face=renderer.getActiveCubeFace(), level=renderer.getActiveMipmapLevel()
     const restore:(()=>void)[]=[]
     try {
-      for(const [object,indices] of this.selection)restore.push(object.userData.selectInstances(indices))
+      for(const [object,indices] of this.#selection)restore.push(object.userData.selectInstances(indices))
       for (const child of hidden) child.visible = false
-      scene.background = this.black
+      scene.background = this.#black
       renderer.shadowMap.enabled = false
       camera.update(renderer,scene)
-      this.dirty=false
+      this.#dirty=false
     } finally {
       for(const undo of restore)undo()
       for (const child of hidden) child.visible = true
@@ -162,14 +162,14 @@ class Probe {
     }
   }
   dispose() {
-    for(const m of this.receivers)bind(m)
-    this.receivers.clear()
-    this.selection.clear()
-    this.contributors.clear()
-    this.camera?.renderTarget.dispose()
-    this.camera = undefined
-    this.dirty=true
-    this.binding = undefined
+    for(const m of this.#receivers)bind(m)
+    this.#receivers.clear()
+    this.#selection.clear()
+    this.#contributors.clear()
+    this.#camera?.renderTarget.dispose()
+    this.#camera = undefined
+    this.#dirty=true
+    this.#binding = undefined
   }
 }
 

@@ -86,7 +86,7 @@ export function createShapePass(renderer:WebGLRenderer,batch:CastBatch,height:nu
   const material=new ShaderMaterial({
     depthTest:false,depthWrite:false,blending:NoBlending,
     uniforms:{delta:{value:source},poses:{value:batch.poses.map}},
-    vertexShader:`
+    vertexShader:/* glsl */ `
       attribute vec2 shapeInfo,job;
       uniform highp sampler2D delta;
       uniform highp sampler2DArray poses;

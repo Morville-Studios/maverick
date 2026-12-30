@@ -1,6 +1,27 @@
 # Maverick product roadmap
 
-**1.2.0 release review** · 70 of the original 79 checks verified. Track the [nine external checks](EXTERNAL-120.md) separately from package readiness and the supplemental character review below.
+**Next milestone after 1.3.0** · [Professional manga, comic and ink illustration](SPEC-INK.md) · [CIN-MAV-INK-01 delivery order](engineering/tasks/MAV-165.md) · [Shibuya Ink02 page review and published baseline](benchmarks/ink02.md). Clean lines, solid blacks and screentones come first. The active release stays frozen.
+
+## 1.3.0 · Release qualification plan
+
+**Active.** The [26 acceptance criteria](SPEC-1.3.0.md) retain all 20 original outcomes. The [1.2.1 feedback index](engineering/tasks/MAV-164.md#feedback-index) identifies eight strengthened checks and five additions. The owner added R13-26 separately. Preserve prior passes and separate hardware and visual approval. Implementation and matched benchmarks are authorized.
+
+| Priority | IDs | Milestone outcome |
+| --- | --- | --- |
+| 1 | R13-01–06 | Account for shader compilation and full transition cost, isolate the frame-time miss, measure combined rendering and resource lifetime, and verify all nine graphics settings. |
+| 2 | R13-07–12 | Validate motion bounds, reproduce hair and skin reports, and verify facial playback, rig compatibility and independent characters. |
+| 3 | R13-13–16 | Verify immersive recovery and workload, validate frozen Device Score predictions on held-out hardware and measure the effect of graphics settings. |
+| 4 | R13-17–20 | Protect browser regressions in CI, showcase verified features in existing demos, reconcile versions and record all three consumer reviews. |
+| 5 | R13-21–25 | Resolve baked channel ownership, eliminate unused bundle code, restore painted terrain and traffic, and support revision-aware menus. |
+| 6 | R13-26 | Verify controller access to the player menu, navigation, remapping and safe return to gameplay. |
+
+## 1.3.0 · Concert V1 runtime requests
+
+[MAV-163 · Implementation milestones and comparison gates](engineering/tasks/MAV-163.md) · [1.3.0 handoff](HANDOFF-130.md) · [Initial reproduction](CONCERT-RUNTIME.md)
+
+The local candidate implements M1 local atmosphere, M2 illuminated surfaces, M3 moving hair, M4 contact shadows and skin controls, M5 authored pose limits, M6 region contact and M7 camera feeds and diagnostics. Review the [measured costs](benchmarks/camera13.md) separately from visual signoff. Preserve the original CF12 checks and their cross-rig requirements. See [approved camera limits](adr/0089-camera-atmosphere.md).
+
+**1.2.0 release review** · 71 of the original 79 checks verified, including registry installation of 1.2.1. Track the [eight remaining external checks](EXTERNAL-120.md) separately from package readiness and the supplemental character review below.
 
 ## 1.2.0 · Character fidelity
 
@@ -10,7 +31,7 @@
 
 See also the [skin response comparison](#cinemo-skin-response).
 
-Open report against published @morvillestudios/maverick 1.1.0. CF12-02 covers reproduction and regression testing. Root cause remains open.
+CF12-02 / R13-08. Cinemo supplied the recovered input on 29 December 2026. [Matched results and presentation guidance](benchmarks/coverage13.md) distinguish compositing from raw engine capture. Keep the production fallback pending the remaining exact-repeat and silhouette checks.
 
 Cinemo used resolvePortrait3D with a quality hair portrait, linear UV0 coverage and flow maps and tapered closed locks. With partial coverage at the tips, returning from 7.4 s to 1.3 s changed 141 color channel values in a 480 × 576 crop at 1920 × 1080. Solid opacity with the same depth, root gradient, strand IDs and flow passed six repeat comparisons. The released Studio profile uses the solid fallback. A partial coverage variant is required to test the observation.
 
@@ -53,6 +74,8 @@ The earlier Arms cut uses gloss 0.018, scattering 0.64, thickness 0.44 and a rou
 This is the current cross-product delivery plan for Maverick. It replaces the old version-based modernization backlog, retained as [historical context](ROADMAP-modernization-history.md). The historical document is not a work queue or evidence of current status. Detailed contracts and task records remain authoritative for their own acceptance criteria; this roadmap coordinates their order and dependencies.
 
 ## Current priorities
+
+The [1.3.0 milestone ledger](engineering/tasks/MAV-164.md) is the current plan. The release sections below preserve their own acceptance criteria and evidence.
 
 ### 1.2.0 · Runtime efficiency, game compatibility and facial playback
 
@@ -408,3 +431,34 @@ Before the relevant UAT, close outstanding font decode, native folder-picker, ph
 - This page is the cross-product sequence. [IDE delivery](engineering/IDE-DELIVERY.md) owns detailed IDE gates; [3D production](SPEC-3D-PRODUCTION.md), [shared physics and layers](SPEC-PHYSICS-LAYERS.md), [MAV-110](engineering/tasks/MAV-110.md) and [MAV-111](engineering/tasks/MAV-111.md) own their detailed technical gates. Modeler's cutover and strategy documents own Avatarium-side acceptance. Preserve historical ADRs and task evidence.
 - Old roadmap statements that the first task is P0.1, root tests always fail, the project is 2D-only, or previously delivered editor workflows are merely deferred are historical and are not current instructions. Historical release tables and task records do not override this roadmap or source evidence.
 - The unified renderer supersedes previous backend and distribution decisions. Retain the detached Canvas texture adapter for legacy drawing. Unapproved physics and data decisions remain subject to the existing ADR process.
+
+## Next milestone - cross-product ownership and consumer feedback (2026-12-30)
+
+Maverick: at the next approved milestone checkpoint, implement/reinforce the consumer coordination gate in AGENTS.md using docs/engineering/tasks/MAV-164.md and current HANDOFF records. Inventory inputs from Avatarium docs/MAVERICK-REQUEST.md, Cinemo MAVERICK-HANDOFF.md / MAVERICK-NEXT-RELEASE.md, and Maverick IDE docs/MAVERICK-1.2.md plus later reports. Track all three consumer dispositions and installed-package proof. Reuse generic pose/clip/IK APIs, document versioned rig-constraint input, and verify engine-only game runs with the IDE-style project structure and no IDE runtime dependency. Retain current 1.3.0 frozen acceptance and hardware/visual gates; this is the next milestone reinforcement, not a release approval.
+
+See the [consumer checkpoint](engineering/tasks/CONSUMER-CHECKPOINT.md) for the 1.2.1 installed baseline, Round413 timing reproduction and shared CIN-MOTION-01 acceptance. Carry these into the next milestone without changing the frozen 1.3.0 matrix.
+
+### CIN-MAV-INK-01 · Manga, comic and ink rendering
+
+High priority for Cinemo 0.4.0. [Ten acceptance checks](SPEC-INK.md#acceptance-ledger) and [partner evidence](engineering/tasks/MAV-165.md) are planned. No new style is qualified. Keep existing games and the seven camera-bank captures compatible.
+
+The [Shibuya Ink02 follow-up](SPEC-INK.md#shibuya-ink02) adds pressure, taper, six pen treatments, grouped hair, white highlights and print stability to these same checks. Start with the [measured four-band baseline](benchmarks/ink02.md). Keep this in the next rendering milestone after 1.3.0.
+
+| Order | Milestone | Evidence required |
+| --- | --- | --- |
+| 1 | Freeze the six panels and 1.2.1 controls. Agree optional asset hints with Avatarium. | INK-04, baseline for INK-09. Preserve the metadata-free path. |
+| 2 | Clean ink, intentional contours, solid shadows, white space and screentones. | INK-01–03. First line, flat, shadow, tone, alpha and composite outputs under INK-05. |
+| 3 | Complete independent layers, hatching, seven editable looks and print tiling. | INK-05–07. Match full panels and tiles at both required sizes. |
+| 4 | Animated playback, cost, public examples and release handoff. | INK-08–10. Verify standalone operation, all three consumers and separate artist review. |
+
+
+## Current 1.3.0 release - universal Maverick player menu and controller navigation
+
+Owner decision 2026-12-30. Extend the existing opt-in Game shell / mountGameShell, GAME-DISPLAY.md, LOCAL-INPUT.md and input calibration rather than create another settings system. Every compatible game may enable the common Maverick overlay with a dedicated configurable keyboard/gamepad action and visible button. Use Xbox Guide / PlayStation PS / Switch Home when actually available to the app; OS/browser-reserved buttons may be inaccessible. Provide reliable remappable keyboard and controller fallback (e.g. a conflict-free Back/View hold or chord), never intercept OS shortcuts or require driver changes. Keep game-specific pause/selection separate. Standard semantic actions and device-specific prompts for Xbox, PlayStation, Switch and generic/8BitDo modes; calibration/remap for nonstandard mappings.
+
+Use D-pad/stick navigation, confirm/back, focus trapping and repeat/deadzone handling for all supported player controls: master/music/SFX, resolution/render scale, graphics/shading/fullscreen, keyboard/gamepad mapping/calibration and other documented game-enabled controls. Preserve host allowlists, game pause state, scope, safe resolution rollback, per-game preferences and ordinary gameplay bindings; suppress held input on close. Expose no developer-only functions in shipping player UI. Verify synthetic mapping/focus/hot-plug cases and actual connected devices separately; use Cat Fighters as an independent published-package consumer for menus, controls and resolution settings. Keep unsupported hardware shortcuts explicitly unqualified. Owner explicitly added this requirement to the current 1.3.0 release (R13-26); preserve all other acceptance gates and do not claim support before installed-package validation.
+
+
+## Next milestone - generic captured-face and rig evaluation handoff
+
+Owner decision 30 December. Use Avatarium docs/LOCAL-TOOLS.md upstream facial-perception and rig review; local source checkouts upstream-mediapipe, upstream-openseeface and upstream-openriglogic are research-only. Do not add face detection, mocap, LLM or MetaHuman-specific DNA/rig dependencies to the generic engine. Avatarium owns offline perception and authored/corrected native takes. Inspect OpenRigLogic MIT C++ rig-evaluation source and data-driven control-to-joint/morph approach against the existing signed pose, masked mixing and GLB morph runtime. Require a concrete missing invariant or measured bottleneck before proposing a reusable optional compatible component, with native optimized TypeScript baseline, browser/WASM/desktop cost, supported public API, license and fallback. Do not import proprietary MetaHuman assets or proprietary Animator weights. Qualify one exact versioned Avatarium captured facial take on published runtime: matched native/exported/loaded times, independent mouth/eye/gaze/head channels, baked ownership, repeated seek, bounded joint/skin contact error, visual/technical review, time and memory. Share receipts with Cinemo and Avatarium; no duplicate tracker. Preserve active 1.3.0 gates; this is open next-version work, no dependency selected.

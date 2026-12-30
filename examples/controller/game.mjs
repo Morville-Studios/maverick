@@ -1,4 +1,4 @@
-import {Game,gamepadStick,BoxCollider2D,withinRadius2D,CollisionSystem,KinematicBody} from '@morvillestudios/maverick'
+import {Game,gamepadStick,BoxCollider2D,withinRadius2D,CollisionSystem,KinematicBody,captureInputFrame,FixedReplay} from '@morvillestudios/maverick'
 import {paint} from './art.mjs'
 
 const platforms = [[0,348,768],[130,275,130],[324,208,128],[532,144,116],[600,282,120]]
@@ -21,6 +21,19 @@ function start(logger){
 
 export class Playground extends Game {
   world = start(this.Logger)
+  recordRun(){
+    this.world=start(this.Logger)
+    this.stickUp=false
+    this.recording=new FixedReplay(1/60,{})
+    this.playing=undefined
+  }
+  replayRun(){
+    if(!this.recording?.length) return
+    this.world=start(this.Logger)
+    this.stickUp=false
+    this.playing=this.recording.snapshot().frames
+    this.cursor=0
+  }
   bindPad(index) {
     this.padIndex = index
     for (let button=0; button<16; button++) {
@@ -41,23 +54,37 @@ export class Playground extends Game {
     const index = pad?.index ?? 0
     const active = pad && index === this.padIndex
     if (pad && !active) this.bindPad(index)
-    const tap = i=>active && this.Input.isActionJustPressed('button'+i)
-    const down = i=>active && this.Input.isActionPressed('button'+i)
-    const held = key=>this.Input.isActionPressed(key)
-    const pressed = key=>this.Input.isActionJustPressed(key)
+    const replay=this.playing?.[this.cursor]
+    if (this.recording && !this.playing && this.recording.length<600) {
+      const input=captureInputFrame(this.Input,[0,1,2,3],index)
+      // Preserve the selected raw pair before radial deadzone processing, plus
+      // both analog triggers. Digital bindings alone lose partial presses.
+      const axes=input.controls.indices.map(i=>pad?.axes[i]??0)
+      const values={...input.controls.values,slow:pad?.buttons[6]?.value??0,
+        sprint:pad?.buttons[7]?.value??0,active:Number(!!active)}
+      this.recording.record({...input,axes,controls:{...input.controls,values}})
+    }
+    if(replay) this.cursor++
+    const controls=replay?.controls.values
+    const enabled=controls?controls.active:active
+    const held = key=>replay?replay.held.includes(key):this.Input.isActionPressed(key)
+    const pressed = key=>replay?replay.pressed.includes(key):this.Input.isActionJustPressed(key)
+    const tap = i=>enabled && pressed('button'+i)
+    const down = i=>enabled && held('button'+i)
     if(tap(8)) this.world = start(this.Logger)
     const s = this.world
     if(tap(9)) s.paused = !s.paused
     if(s.paused) return
-    const left = gamepadStick(pad?.axes[0]??0,pad?.axes[1]??0)
-    const aim = gamepadStick(pad?.axes[2]??0,pad?.axes[3]??0)
+    const axes = replay?.axes ?? pad?.axes
+    const left = gamepadStick(axes?.[0]??0,axes?.[1]??0)
+    const aim = gamepadStick(axes?.[2]??0,axes?.[3]??0)
     s.aimX = aim.x
     s.aimY = aim.y
-    dt *= 1 - .7*(pad?.buttons[6]?.value??0)
+    dt *= 1 - .7*(controls?.slow??pad?.buttons[6]?.value??0)
     s.time += dt
     s.crouch = down(13) || held('ArrowDown') || left.y>.6
     s.shield = down(3)
-    s.boost = Math.max(pad?.buttons[7]?.value??0,down(10)?1:0)
+    s.boost = Math.max(controls?.sprint??pad?.buttons[7]?.value??0,down(10)?1:0)
     if(tap(2)||tap(11)) s.pulse = 1
     if(tap(0)||tap(12)||pressed(' ')||pressed('ArrowUp')||(left.y<-.6&&!this.stickUp)){
       if(s.jumps<2){

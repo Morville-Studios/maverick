@@ -94,7 +94,11 @@ export class ActorBatches {
       for(const {root,parts,spec} of entries){
         if(!root.visible||!root.matrixAutoUpdate||spec.colors||!spec.motion||spec.clipOrder||spec.clipLayers||spec.blend||
           spec.morphs||spec.morphOffsets||spec.meshMorphs||spec.jointOffsets||
-          root.parent!==this.scene||parts.some(p=>!p.visible||!(p.material instanceof MeshStandardMaterial)))return false
+          root.parent!==this.scene)return false
+        // A resident pose bypasses material updates. Recheck the shared opaque
+        // receiver before reusing it. The ordinary path handles mixed flags.
+        if(parts.some((p,i)=>!p.visible||!(p.material instanceof MeshStandardMaterial)||
+          (batch.meshes[i]&&p.receiveShadow!==batch.meshes[i].receiveShadow)))return false
         const position=root.position.toArray().join('/')
         if(positions.has(position))return false
         positions.add(position)

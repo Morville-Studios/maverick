@@ -122,8 +122,8 @@ export async function play(dir,profile='blank',{strict=false,limit,report,blocke
   }
 }
 
-export async function checkHeadlessGame(npm, archive, engine){
-  const dir=createGame('starter')
+export async function checkHeadlessGame(npm, archive, engine, parent){
+  const dir=createGame('starter',parent)
   const read=file=>JSON.parse(fs.readFileSync(path.join(dir,file),'utf8'))
   const manifest=read('package.json')
   assert.equal(manifest.devDependencies[engine.name],engine.version)

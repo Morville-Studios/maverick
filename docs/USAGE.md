@@ -16,12 +16,12 @@ Before choosing a library or writing your own calculations, follow the [capabili
 
 ## Install one version
 
-The unified API begins at 0.11.0. This guide targets 1.2.0. From the app folder, check availability with `npm view @morvillestudios/maverick@1.2.0 version`. When it returns `1.2.0`, run `npm install --save-exact @morvillestudios/maverick@1.2.0`. For a later release use its verified version throughout. Commit the app manifest and updated lockfile together. Three.js is a dependency of Maverick.
+The unified API begins at 0.11.0. This guide targets 1.3.0. From the app folder, check availability with `npm view @morvillestudios/maverick@1.3.0 version`. When it returns `1.3.0`, run `npm install --save-exact @morvillestudios/maverick@1.3.0`. For a later release use its verified version throughout. Commit the app manifest and updated lockfile together. Three.js is a dependency of Maverick.
 
 ### Before publication
 
 1. In the engine checkout, follow [Prepare and inspect](engineering/npm-release.md#prepare-and-inspect). Use `npm run verify:npm -- --local-only` to skip the registry dry run. Installing dependencies may still require network access.
-2. Find the exact filename and integrity in `.artifacts/npm/release.json`. Place the corresponding archive in a disposable app folder. For 1.2.0, run `npm install --no-save ./morvillestudios-maverick-1.2.0.tgz` there in place of the registry install. For a fresh generated game, use this as the first install. It also installs the declared build tools. A separate install can replace the temporary package.
+2. Find the exact filename and integrity in `.artifacts/npm/release.json`. Place the corresponding archive in a disposable app folder. For 1.3.0, run `npm install --no-save ./morvillestudios-maverick-1.3.0.tgz` there in place of the registry install. For a fresh generated game, use this as the first install. It also installs the declared build tools. A separate install can replace the temporary package.
 3. Run the same browser and build checks as for a registry install. Keep local file paths out of the app's committed dependencies. Repeat with the published version before reporting registry success.
 
 ## Choose an import
@@ -43,7 +43,7 @@ Each path below belongs to the same npm package. Use the exact spelling in TypeS
 | Direct or capture a shot | `@morvillestudios/maverick/cinematic` | `createCameraBank`, `captureSequence`, [sequences](CINEMATIC-SEQUENCES.md) |
 | Sample a fitted actor or record poses | `@morvillestudios/maverick/production` | [Poses and geometry](../packages/render3d/INTERCHANGE.md), [impacts and cloth](MAV-145-PHYSICS.md) |
 | Use CPU utilities independently | `/tween`, `/color`, `/cast`, `/crowd`, `/pose` (0.14.0+) | [Imports and measured sizes](LEAN-IMPORTS.md) |
-| Add headset support | `@morvillestudios/maverick/xr` | `createHeadset`, `attachXRInput`, [Town](../examples/spatial/README.md) |
+| Add headset support | `@morvillestudios/maverick/xr` | [Managed entry and recovery](XR-SESSION.md), `createHeadset`, `attachXRInput`, [Town](../examples/spatial/README.md) |
 
 Use the root for new game imports. `@morvillestudios/maverick/dist` is a compatibility alias. Project files, scenes and models belong to the game. Install the optional IDE separately. The npm package supplies the runtime.
 

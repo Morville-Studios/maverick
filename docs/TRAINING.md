@@ -10,7 +10,7 @@ Each game has a **How Maverick powers this game** panel. Choose a feature to ope
 
 | Game | Starting action | What to explain |
 | --- | --- | --- |
-| [Signal Run](tutorial/signal-run/index.html) | Reach cue three with D, W and Space, then enter VR on a supported headset. | A single checkpoint survives the switch from keyboard to controller input and back. This export uses Maverick 1.1.0. |
+| [Signal Run](tutorial/signal-run/index.html) | Reach cue three with D, W and Space, then enter VR on a supported headset. | A single checkpoint survives the switch from keyboard to controller input and back. See [managed VR sessions](XR-SESSION.md). |
 | [Lantern Isles](tutorial/islands/index.html) | Sail to a highlighted hex and undo the move. | Tiled map import, hex selection and changing water images without changing the route. |
 | [Beacon Reach](tutorial/beacon/index.html) | Press 5, switch between graphics backends and rebuild the view. | Picking, upright panel labels, saved game state and a visible fallback when WebGPU is unavailable. |
 | [Maverick Market](tutorial/market/index.html) | Start, walk to the store and collect supplies. | Grid navigation, managed UI, night lighting and persistent save slots. |

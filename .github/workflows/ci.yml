@@ -24,16 +24,18 @@ jobs:
       - run: npm ci --prefix examples/spatial --ignore-scripts
       - run: node tools/qa/sync-headless.mjs --check
       - run: npm run typecheck
-      - run: npm test
+      - run: npm run test:portable
       - run: node --test tools/qa/cinemo-packets.test.mjs tools/qa/gameplay-gate.test.mjs
       - run: npm test --prefix packages/physics-contract
       - run: npm run test:consumer --prefix packages/physics-contract
-      - run: npm run build
       - run: node --test examples/spatial/audit.test.mjs
       - run: npm run check:circus-bundle
+      - name: Check saved measurements, installed routes, tutorial navigation and browser cleanup
+        if: matrix.node-version == '22.12.0'
+        run: node --test tools/qa/camera-samples13.test.mjs tools/qa/ink02-evidence.test.mjs tools/qa/installed-routes13.test.mjs tools/qa/tutorial-smoke.test.mjs tools/qa/with-test-browser.test.mjs
       - name: Reject incomplete staged releases
         if: matrix.node-version == '22.12.0'
-        run: node --test tools/qa/commit-preflight.test.mjs
+        run: node --test tools/qa/commit-preflight.test.mjs tools/qa/local-gates.test.mjs
       - name: Packed consumer check
         run: |
           TARBALL=$(npm pack --pack-destination /tmp --silent | tail -n 1)
@@ -42,33 +44,6 @@ jobs:
           npm install "/tmp/$TARBALL"
           node -e "const p = require('@morvillestudios/maverick'); if (typeof p.Game !== 'function') process.exit(1)"
           node --input-type=module -e "import { Game, Camera2D, UIButton, CollisionSystem } from '@morvillestudios/maverick'; if (!Game || !Camera2D || !UIButton || !CollisionSystem) process.exit(1)"
-      - name: Browser E2E smoke (Playwright)
-        run: |
-          npx --yes http-server docs/tutorial -p 4173 -a 127.0.0.1 -c-1 --silent &
-          SERVER_PID=$!
-          trap "kill $SERVER_PID || true" EXIT
-          npm install --no-save --prefix /tmp/pw playwright@1.66.1
-          /tmp/pw/node_modules/.bin/playwright install chromium
-          NODE_PATH=/tmp/pw/node_modules node -e "
-            const { chromium } = require('playwright');
-            (async () => {
-              const browser = await chromium.launch({args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']});
-              const page = await browser.newPage();
-              const errors = [];
-              page.on('pageerror', e => errors.push(e.message));
-              page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-              for (const p of ['index.html', '01-quick-start.html', '05-camera2d.html', '07-isometric-and-pathfinding.html', '08-input-controls.html', '12-web-audio.html', '15-cache-busting-and-updates.html']) {
-                await page.goto('http://127.0.0.1:4173/' + p, { waitUntil: 'networkidle' });
-              }
-              await browser.close();
-              if (errors.length) { console.error(errors); process.exit(1); }
-            })();
-          "
-      - name: Check browser runtime, delivery and gameplay
-        if: matrix.node-version == '22.12.0'
-        run: |
-          /tmp/pw/node_modules/.bin/playwright install --with-deps chromium firefox webkit
-          NODE_PATH=/tmp/pw/node_modules node tools/qa/browser-matrix12.mjs
   render3d:
     runs-on: ubuntu-latest
     strategy:
@@ -86,7 +61,7 @@ jobs:
       - run: npm run typecheck --prefix packages/render3d
       - run: npm test --prefix packages/render3d
       # PRs can change package contents before a release version is assigned.
-      - run: npm run verify:npm -- --local-only
+      - run: npm run verify:npm -- --local-only --portable
       - run: npm ci --prefix examples/spatial --ignore-scripts
       - name: Verify Dawn Relay with only the packed engine
         if: matrix.node-version == '22.12.0'

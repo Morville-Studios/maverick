@@ -56,22 +56,37 @@ export class GameVideo {
   private check(){
     if(this.disposed)throw Error('Video player disposed')
   }
-  private wait(event:'loadeddata'|'seeked',signal?:AbortSignal){
+  private wait(event:'loadeddata'|'seeked'|'paint',signal?:AbortSignal){
     const video=this.media
     return new Promise<void>((resolve,reject)=>{
+      let paint:number|undefined,limit:number|undefined
       const clear=()=>{
+        if(paint!==undefined)cancelAnimationFrame(paint)
+        if(limit!==undefined)window.clearTimeout(limit)
         video.removeEventListener(event,ready)
         video.removeEventListener('error',fail)
         signal?.removeEventListener('abort',abort)
         this.cancel=undefined
       }
-      const ready=()=>{clear();resolve()}
+      const complete=()=>{clear();resolve()}
+      const ready=()=>{
+        // A prior seek can queue its completion just before a timeupdate
+        // listener starts another seek. Wait for the active request.
+        if(event==='seeked'&&video.seeking)return
+        if(event==='loadeddata'||!video.paused)return complete()
+        // On Chromium a paused seek can finish before drawImage sees the new
+        // pixels. Allow one paint, bounded for throttled or hidden documents.
+        video.removeEventListener(event,ready)
+        paint=requestAnimationFrame(complete)
+        limit=window.setTimeout(complete,100)
+      }
       const fail=()=>{clear();reject(Error(video.error?.message||'Video decoding failed'))}
       const abort=()=>{clear();reject(new DOMException('Video operation cancelled','AbortError'))}
       this.cancel=abort
-      video.addEventListener(event,ready)
       video.addEventListener('error',fail)
       signal?.addEventListener('abort',abort,{once:true})
+      if(event==='paint')ready()
+      else video.addEventListener(event,ready)
     })
   }
   get duration(){return this.media.duration}
@@ -95,14 +110,13 @@ export class GameVideo {
     signal?.throwIfAborted()
     if(!Number.isFinite(seconds)||seconds<0||seconds>this.duration)throw RangeError('Invalid video time')
     this.cancel?.()
-    this.revision++
-    if(seconds===this.time&&!this.media.seeking&&this.media.readyState>=2){
-      this.presentable=true
-      return
-    }
+    const current=++this.revision
+    const same=seconds===this.time&&!this.media.seeking&&this.media.readyState>=2
+    if(same&&this.presentable)return
     this.presentable=false
-    this.media.currentTime=seconds
-    await this.wait('seeked',signal)
+    if(!same)this.media.currentTime=seconds
+    await this.wait(same?'paint':'seeked',signal)
+    if(current!==this.revision)throw new DOMException('Video seek superseded','AbortError')
     signal?.throwIfAborted()
     this.check()
     this.presentable=true

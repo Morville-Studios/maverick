@@ -17,7 +17,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@morvillestudios/maverick": "1.2.0"
+    "@morvillestudios/maverick": "1.3.0"
   },
   "devDependencies": {
     "typescript": "^5.0.4",

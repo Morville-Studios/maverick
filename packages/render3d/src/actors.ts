@@ -1,10 +1,11 @@
 import {portraitBinding} from './portrait-binding.js'
-import {validatePortrait3D} from './portrait.js'
+import {validateActorPose} from './actor-validation.js'
 import {SmallMorphs} from './small-morphs.js'
 import {ActorBatches} from './actor-batches.js'
+import {studioFringe} from './studio.js'
 import {bindGraph} from './shader-binding.js'
 import {cacheSkinUpdates} from './skin-cache.js'
-import {validateLayers} from './clip-ownership.js'
+import {clipMorphBindings} from './clip-morph-bindings.js'
 import {applyMorphs} from './mesh-morphs.js'
 import { applyLayers, clipTime, forgetClips, registerClips } from './clip-layers.js'
 import { AnimatedBounds } from './animated-bounds.js'
@@ -21,47 +22,7 @@ import { preflight } from './preflight.js'
 import { AssetError } from './scene.js'
 export { AssetError } from './scene.js'
 
-/** Validate before mutating the renderer or committing a streamed variant. */
-export function validateActorPose(actor: Actor3D, info: AssetInfo) {
-  validateLayers(actor,info)
-  if(actor.portrait!==undefined)validatePortrait3D(actor.portrait,info.materials)
-  if (actor.clipOrder !== undefined && (!Array.isArray(actor.clipOrder) ||
-    new Set(actor.clipOrder).size !== actor.clipOrder.length ||
-    actor.clipOrder.some(name => !info.clips.some(c => c.name === name))))
-    throw new AssetError(actor.asset, 'unknown or duplicate clip order')
-  if (actor.blend && (!actor.motion || actor.blend.clip === actor.motion.clip ||
-    !(actor.blend.weight >= 0 && actor.blend.weight <= 1))) throw new RangeError('Invalid crossfade')
-  if (actor.motions && (actor.motion || actor.blend || !actor.motions.length ||
-    new Set(actor.motions.map(m => m.clip)).size !== actor.motions.length ||
-    actor.motions.some(m => !Number.isFinite(m.weight) || m.weight < 0 || m.weight > 1) ||
-    Math.abs(actor.motions.reduce((sum,m) => sum + m.weight, 0) - 1) > 1e-6))
-    throw new RangeError('Invalid weighted motions')
-  for (const m of [...(actor.motions ?? []), actor.motion, actor.blend]) {
-    if (m && (!Number.isFinite(m.seconds) || !info.clips.some(c => c.name === m.clip)))
-      throw new AssetError(actor.asset, 'invalid clip or seconds for ' + m.clip)
-  }
-  if(actor.localPose){
-    const {joints,translations,rotations}=actor.localPose
-    if(!Array.isArray(joints)||new Set(joints).size!==joints.length||joints.some(n=>!info.joints.includes(n))||
-      !(translations instanceof Float32Array)||translations.length!==3*joints.length||!translations.every(Number.isFinite)||
-      !(rotations instanceof Float32Array)||rotations.length!==4*joints.length||
-      joints.some((_,i)=>Math.abs(new Quaternion().fromArray(rotations,i*4).lengthSq()-1)>1e-4)||!rotations.every(Number.isFinite))
-      throw new AssetError(actor.asset,'invalid local pose binding')
-  }
-  for(const [name,value] of Object.entries(actor.morphOffsets??{}))
-    if(!info.morphs?.includes(name)||!Number.isFinite(value))
-      throw new AssetError(actor.asset,'invalid morph offset '+name)
-  for(const [name,value] of Object.entries(actor.morphs??{}))
-    if(!info.morphs?.includes(name)||!Number.isFinite(value)||Math.abs(value)>1)
-      throw new AssetError(actor.asset,'invalid morph '+name)
-  for(const [name,value] of Object.entries(actor.jointOffsets??{}))
-    if(!info.joints.includes(name)||!Array.isArray(value)||value.length!==3||!value.every(Number.isFinite))
-      throw new AssetError(actor.asset,'invalid joint '+name)
-  for (const [name, color] of Object.entries(actor.colors ?? {})) {
-    if (!info.materials.includes(name) || !Number.isInteger(color) || color < 0 || color > 0xffffff)
-      throw new AssetError(actor.asset, 'invalid material override ' + name)
-  }
-}
+export {validateActorPose} from './actor-validation.js'
 
 function resources(root: Object3D, cloned=false) {
   const materials = new Set<Material>(), textures = new Set<Texture>()
@@ -154,7 +115,8 @@ class ActorRoot extends Group {
   }
 }
 
-function instantiate(asset: Asset, scene: Scene, studio: boolean, cachePoses:boolean,batch:boolean,cachePasses:boolean) {
+function instantiate(asset: Asset, scene: Scene, studio: boolean, cachePoses:boolean,batch:boolean,cachePasses:boolean,
+  shadowExits?:Set<Skeleton>) {
   const root = asset.clone(asset.model.scene)
   const parent = new ActorRoot()
   parent.add(root)
@@ -229,9 +191,15 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean, cachePoses:boo
         scene.add(helper)
       }
       if (helper) helper.visible = !!actor.showSkeleton
+      if(shadowExits && actor.castShadow===false && meshes[0].castShadow){
+        for(const skin of skins)shadowExits.add(skin)
+      }
       for (const mesh of meshes) {
         mesh.castShadow = actor.castShadow ?? true
         mesh.receiveShadow = actor.receiveShadow ?? true
+        // Batching compares new and retained layers before onBeforeRender runs.
+        const fringe=studio&&studioFringe(mesh)
+        if(fringe)fringe.receiveShadow=mesh.receiveShadow
       }
       portrait?.reset()
       materials.update(actor.colors,contributor)
@@ -325,37 +293,44 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean, cachePoses:boo
         portrait?.dispose()
         materials.dispose()
       }
-      for (const s of skins) s.dispose()
+      for (const s of skins) {
+        shadowExits?.delete(s)
+        s.dispose()
+      }
     }
   }
 }
 
 const zero = [0, 0, 0] as const
 export class Cast {
-  private readonly assets = new Map<string, Asset>()
-  private readonly pending = new Map<string, AbortController>()
-  private readonly actors = new Map<string, ReturnType<typeof instantiate>>()
+  readonly #assets = new Map<string, Asset>()
+  readonly #pending = new Map<string, AbortController>()
+  readonly #actors = new Map<string, ReturnType<typeof instantiate>>()
+  readonly shadowExits?:Set<Skeleton>
   // Keep the last material reference alive until the successor has acquired
   // its Three.js programs. Detach actors and release their skeletons immediately.
-  private readonly retiring?:Array<()=>void>
+  readonly #retiring?:Array<()=>void>
   releaseRetired(){
-    if(!this.retiring?.length)return
-    for(const release of this.retiring)release()
-    this.retiring.length=0
+    if(!this.#retiring?.length)return
+    for(const release of this.#retiring)release()
+    this.#retiring.length=0
   }
-  private readonly shapes?:SmallMorphs
-  private readonly batches?:ActorBatches
+  readonly #shapes?:SmallMorphs
+  readonly #batches?:ActorBatches
   constructor(private readonly scene: Scene, private readonly studio: boolean, private readonly shareMaterials=false,
       private readonly cachePoses=false,batch=false,webgl=false,private readonly cachePasses=false) {
-    if(webgl)this.retiring=[]
-    if(batch)this.batches=new ActorBatches(scene)
-    else if(webgl&&!studio)this.shapes=new SmallMorphs(scene)
+    if(webgl){
+      this.#retiring=[]
+      this.shadowExits=new Set()
+    }
+    if(batch)this.#batches=new ActorBatches(scene)
+    else if(webgl&&!studio)this.#shapes=new SmallMorphs(scene)
   }
 
   async load(id: string, bytes: ArrayBuffer, signal?: AbortSignal): Promise<AssetInfo> {
-    if (!id || this.pending.has(id) || this.assets.has(id)) throw new AssetError(id, 'missing or duplicate ID')
+    if (!id || this.#pending.has(id) || this.#assets.has(id)) throw new AssetError(id, 'missing or duplicate ID')
     const controller = new AbortController()
-    this.pending.set(id, controller)
+    this.#pending.set(id, controller)
     const abort = () => controller.abort()
     signal?.addEventListener('abort', abort, { once: true })
     let parsed: GLTF | undefined
@@ -376,11 +351,12 @@ export class Cast {
       const res = resources(parsed.scene)
       if (!res.meshes.length) throw Error('empty scene')
       const names = new Set<string>()
-      const clips = parsed.animations.map(c => {
+      const bindings=clipMorphBindings(parsed,res.meshes)
+      const clips = parsed.animations.map((c,i) => {
         if (!c.name || names.has(c.name) || !Number.isFinite(c.duration) || c.duration <= 0 || !c.validate())
           throw Error('invalid animation ' + c.name)
         names.add(c.name)
-        return Object.freeze({ name: c.name, duration: c.duration })
+        return Object.freeze({ name: c.name, duration: c.duration, morphBindings: bindings(c,i) })
       })
       const info: AssetInfo = Object.freeze({
         id, clips: Object.freeze(clips), textures: res.textures.size,
@@ -396,7 +372,7 @@ export class Cast {
       const animatedMaterial=parsed.animations.some(clip=>clip.tracks.some(t=>t.name.includes('.material')))
       const pool=this.shareMaterials&&!animatedMaterial?new Map():undefined
       registerClips(info,parsed.animations,res.bones)
-      this.assets.set(id, { model: parsed, info, clone, pool, animatedMaterial:animatedMaterial })
+      this.#assets.set(id, { model: parsed, info, clone, pool, animatedMaterial:animatedMaterial })
       return info
     } catch (error) {
       if (parsed) release(parsed, true)
@@ -404,35 +380,35 @@ export class Cast {
       throw new AssetError(id, error instanceof Error ? error.message : 'decode failed', error)
     } finally {
       signal?.removeEventListener('abort', abort)
-      if (this.pending.get(id) === controller) this.pending.delete(id)
+      if (this.#pending.get(id) === controller) this.#pending.delete(id)
     }
   }
 
   unload(id: string) {
     this.releaseRetired()
-    this.shapes?.dispose()
-    this.batches?.dispose()
-    this.pending.get(id)?.abort()
-    this.pending.delete(id)
-    const asset = this.assets.get(id)
+    this.#shapes?.dispose()
+    this.#batches?.dispose()
+    this.#pending.get(id)?.abort()
+    this.#pending.delete(id)
+    const asset = this.#assets.get(id)
     if (!asset) return
-    for (const [key, actor] of this.actors) {
+    for (const [key, actor] of this.#actors) {
       if (actor.asset === asset) {
         actor.dispose()
-        this.actors.delete(key)
+        this.#actors.delete(key)
       }
     }
     releasePool(asset.pool)
     release(asset.model, true)
     forgetClips(asset.info)
-    this.assets.delete(id)
+    this.#assets.delete(id)
   }
 
   sync(list: readonly Actor3D[],revision?:number,contributors?:ReadonlySet<string>) {
     this.releaseRetired()
     const ids = new Map<string,Actor3D>()
     for (const actor of list) {
-      const asset = this.assets.get(actor.asset)
+      const asset = this.#assets.get(actor.asset)
       if (!asset) throw new AssetError(actor.asset, 'not loaded')
       if (!actor.id || ids.has(actor.id)) throw new RangeError('Duplicate or empty actor ID')
       ids.set(actor.id,actor)
@@ -442,56 +418,56 @@ export class Cast {
       if(!actor.attachedTo)continue
       const target=ids.get(actor.attachedTo.actor)
       const joint=actor.attachedTo.joint
-      if(!target||target.attachedTo||!this.assets.get(target.asset)!.info.joints.includes(joint))
+      if(!target||target.attachedTo||!this.#assets.get(target.asset)!.info.joints.includes(joint))
         throw new AssetError(actor.asset,'missing or cyclic joint attachment '+joint)
-      if(this.assets.get(actor.asset)!.info.joints.length)
+      if(this.#assets.get(actor.asset)!.info.joints.length)
         throw new AssetError(actor.asset,'joint attachments require a rigid prop')
     }
-    for (const [id, actor] of this.actors) {
-      if (!ids.has(id)) { actor.dispose(list.length?this.retiring:undefined); this.actors.delete(id) }
+    for (const [id, actor] of this.#actors) {
+      if (!ids.has(id)) { actor.dispose(list.length?this.#retiring:undefined); this.#actors.delete(id) }
     }
     for (const spec of list) {
-      const asset = this.assets.get(spec.asset)!
-      let actor = this.actors.get(spec.id)
+      const asset = this.#assets.get(spec.asset)!
+      let actor = this.#actors.get(spec.id)
       if (actor?.asset !== asset) {
-        const next = instantiate(asset, this.scene, this.studio, this.cachePoses,!!this.batches,this.cachePasses)
-        actor?.dispose(this.retiring)
-        this.actors.set(spec.id, next)
+        const next = instantiate(asset, this.scene, this.studio, this.cachePoses,!!this.#batches,this.cachePasses,this.shadowExits)
+        actor?.dispose(this.#retiring)
+        this.#actors.set(spec.id, next)
         actor = next
       }
       actor.update(spec,revision,contributors?.has(spec.id))
     }
-    if(this.shapes){
+    if(this.#shapes){
       // A reflection probe also draws outside drawActors. Its contributors
       // must use the same native shape arithmetic in both passes.
       const small=!contributors&&list.length<=4&&!list.some(a=>a.shader||a.portrait)
-      this.shapes.sync(small?list.flatMap(a=>this.current(a.id).morphs.filter(m=>m instanceof SkinnedMesh)):[])
+      this.#shapes.sync(small?list.flatMap(a=>this.current(a.id).morphs.filter(m=>m instanceof SkinnedMesh)):[])
     }
-    this.batches?.sync(contributors?[]:list.filter(a=>!this.assets.get(a.asset)!.animatedMaterial))
+    this.#batches?.sync(contributors?[]:list.filter(a=>!this.#assets.get(a.asset)!.animatedMaterial))
     for(const {id,attachedTo} of list)if(attachedTo){
       this.current(id).follow(this.current(attachedTo.actor).joint(attachedTo.joint))
     }
   }
 
   current(id: string) {
-    const instance = this.actors.get(id)
+    const instance = this.#actors.get(id)
     if (!instance) throw new RangeError('Unknown actor ' + id)
     return instance
   }
 
   reset(dispose: boolean) {
     this.releaseRetired()
-    this.shapes?.dispose()
-    this.batches?.dispose()
-    for (const controller of this.pending.values()) controller.abort()
-    this.pending.clear()
-    for (const actor of this.actors.values()) actor.dispose()
-    this.actors.clear()
-    for (const asset of this.assets.values()) {
+    this.#shapes?.dispose()
+    this.#batches?.dispose()
+    for (const controller of this.#pending.values()) controller.abort()
+    this.#pending.clear()
+    for (const actor of this.#actors.values()) actor.dispose()
+    this.#actors.clear()
+    for (const asset of this.#assets.values()) {
       releasePool(asset.pool)
       if(dispose)forgetClips(asset.info)
       release(asset.model, dispose)
     }
-    if (dispose) this.assets.clear()
+    if (dispose) this.#assets.clear()
   }
 }

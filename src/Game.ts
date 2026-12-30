@@ -244,6 +244,21 @@ export abstract class Game {
             this.optionsOpen = open;
             this._pressedKeys.clear();
             this._input.clearAll();
+            if (!open && opts.navigation && this._mountedCanvas === canvas) {
+              // Record held axes and buttons before either gameplay or a paused modal resumes.
+              this._input.setSuppressed(true);
+              try {
+                this._input.pollGamepads();
+                this._uiGamepadButtons.clear();
+                for (const pad of this._input.Gamepads) {
+                  pad.buttons.forEach((button,index)=>{
+                    if (button.pressed) this._uiGamepadButtons.add(pad.index+':'+index);
+                  });
+                }
+              } finally {
+                this._input.setSuppressed(this._ui.HasModal || this._scenes.HasModal);
+              }
+            }
             this.clearCaptured?.();
             this._resetFrameTime = true;
             opts.onMenuChange?.(open);

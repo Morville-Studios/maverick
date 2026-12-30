@@ -75,6 +75,34 @@ test('compact draws restore alpha order, skeletons and source roots after failur
   batch.dispose()
 })
 
+test('cached crowd draws respect changed and conflicting shadow receivers',()=>{
+  const scene=new Scene(),camera=new PerspectiveCamera(),batch=new ActorBatches(scene)
+  const actors=Array.from({length:8},(_,i)=>instance(i))
+  for(const actor of actors)scene.add(actor.root)
+  const draw=expected=>{
+    batch.sync(actors.map(({root,meshes})=>({id:root.userData.actorId,asset:'test',
+      motion:{clip:'cycle',seconds:0},receiveShadow:meshes[0].receiveShadow})))
+    batch.draw(camera,()=>{
+      const receivers=[]
+      scene.traverseVisible(o=>{
+        if(o.geometry?.isInstancedBufferGeometry&&!o.material.transparent)receivers.push(o.receiveShadow)
+      })
+      assert.deepEqual(receivers,expected)
+    },true)
+  }
+  try{
+    draw([false])
+    draw([false])
+    actors[1].meshes[0].receiveShadow=true
+    draw([])
+    for(const actor of actors)actor.meshes[0].receiveShadow=true
+    draw([true])
+    draw([true])
+    for(const actor of actors)actor.meshes[0].receiveShadow=false
+    draw([false])
+  }finally{batch.dispose()}
+})
+
 test('resident poses stay pinned through eviction and a cold incompatible frame',()=>{
   const scene=new Scene(),camera=new PerspectiveCamera(),batch=new ActorBatches(scene)
   const actors=Array.from({length:8},(_,i)=>instance(i))

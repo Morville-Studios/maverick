@@ -11,8 +11,9 @@
 <p id="status" role="status">Connect a controller and press any button to wake it up.</p>
 <div id="game"></div>
 <div class="row"><strong id="score">0 / 10 coins</strong><span id="action">Collect the coins in any order</span></div>
+<div class="row"><button id="record">Record new run</button><button id="replay" disabled>Replay</button><span id="capture">Up to 10 s · kept here only</span></div>
 <p>Move with the D-pad or left stick. Aim with the right stick. Jump twice to reach the top. Try holding several buttons together.</p>
-<small>Keyboard preview · Arrow keys to move, Space to jump. Only controller input counts.</small>
+<small>Arrow keys move and Space jumps. Replay captures keyboard and controller actions. Only a real controller fills the checks.</small>
 </section>
 <section id="panel">
 <div class="row"><h2>Live controls</h2><select aria-label="Button labels" id="layout"><option value="auto">Auto labels</option><option value="xbox">Xbox</option><option value="ps">PlayStation</option></select></div>
@@ -28,6 +29,7 @@
   <summary style="cursor:pointer;color:#a2f6e6;font-weight:700">How Maverick powers this game</summary>
   <p>Try these actions in Sky Runner. Select a feature for the wiki or open its source file.</p>
   <ul style="padding-left:1.2em">
+    <li class="feature"><a href="https://maverick.morvillestudios.com/examples.html#runner-replay">Capture and replay</a> — Choose Record new run, move right and jump. Press Replay and release the controls. FixedReplay supplies the same button presses, sticks and triggers to repeat the jump. <a href="https://github.com/Morville-Studios/maverick/blob/master/examples/controller/game.mjs">View game.mjs</a></li>
     <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/08-input-controls.html">Two-stick control</a> — Move with the left stick and aim with the right. gamepadStick reads both axes. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/controller/main.mjs">View main.mjs</a></li>
     <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/09-collisions-and-physics.html">One-way platforms</a> — Jump up through a ledge and land on it. KinematicBody.step and CollisionSystem use a one-way BoxCollider2D. Hold jump to distinguish a single press from a second jump. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/controller/game.mjs">View game.mjs</a></li>
     <li style="margin:.65em 0"><a style="color:#8befe1" target="_blank" rel="noopener" href="https://maverick.morvillestudios.com/17-gameplay-primitives.html">Pickup range</a> — Hold X or Square near a coin. The game increases the pickup distance checked by withinRadius2D. <a style="color:#ffd888" target="_blank" rel="noopener" href="https://github.com/Morville-Studios/maverick/blob/master/examples/controller/game.mjs">View game.mjs</a></li>

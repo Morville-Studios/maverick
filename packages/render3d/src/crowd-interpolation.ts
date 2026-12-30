@@ -48,7 +48,7 @@ export function interpolateCrowdPose3D(poses:BakedCrowdPoses3D,seconds:number,fp
   return palette
 }
 
-export const interpolateGLSL=`
+export const interpolateGLSL=/* glsl */ `
 mat4 liveTRS(int x,vec3 rows){
   ivec2 a=ivec2(x,int(rows.x)),b=ivec2(x,int(rows.y));
   float t=rows.z;

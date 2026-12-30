@@ -1,5 +1,6 @@
 import {Camera,Mesh,PlaneGeometry,ShaderMaterial,Vector2,WebGLRenderTarget} from 'three'
 import {surfaces,worlds} from './passes.js'
+import {readTarget} from './target-read.js'
 import type {Viewport3D} from './index.js'
 
 const vertexShader='varying vec2 coord; void main(){coord=uv;gl_Position=vec4(position.xy,0.,1.);}'
@@ -146,7 +147,7 @@ export class ScreenQuality3D{
   read(target:ScreenTarget3D){
     if(!Array.from(this.targets.values()).includes(target as WebGLRenderTarget))throw Error('Unknown screen target')
     const pixels=new Uint8Array(4*target.width*target.height)
-    this.renderer.readRenderTargetPixels(target as WebGLRenderTarget,0,0,target.width,target.height,pixels)
+    readTarget(this.renderer,target as WebGLRenderTarget,pixels)
     return pixels
   }
   dispose(){

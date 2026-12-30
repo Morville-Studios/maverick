@@ -3,7 +3,7 @@ import {AssetError,type Actor3D,type AssetInfo} from './scene.js'
 import {morphBindings} from './mesh-morphs.js'
 export const roots=new WeakMap<AssetInfo,Set<string>>()
 export function validateLayers(actor:Actor3D,info:AssetInfo){
-  if(actor.meshMorphs||actor.bakedMorphs)morphBindings(actor,info)
+  if(actor.meshMorphs||actor.bakedMorphs!==undefined)morphBindings(actor,info)
   if(actor.clipLayers===undefined&&actor.bakedJoints===undefined)return
   const fail=(reason:string):never=>{throw new AssetError(info.id,reason)}
   const reserved=new Set<string>()

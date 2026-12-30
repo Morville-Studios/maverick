@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {MeshStandardMaterial,NoToneMapping,Scene,SkinnedMesh} from 'three'
-import {beginCharacterBank,characterMaterial,characterPasses,retireCharacterMaterial} from '../dist/character-passes.js'
+import {beginCharacterBank,characterMaterial,characterPassCounts,characterPasses,retireCharacterMaterial} from '../dist/character-passes.js'
 import {bindActorMaterials} from '../dist/actor-materials.js'
 
 function fixture(){
@@ -17,6 +17,25 @@ function fixture(){
   return {mesh,renderer,draw,drawn,passes:characterPasses(renderer,scene),
     submit:source=>renderer.renderBufferDirect(null,scene,mesh.geometry,source,mesh,null)}
 }
+
+test('ten material swaps reconcile resident transmission copies and held originals',()=>{
+  assert.equal(characterPassCounts({}),null)
+  const {mesh,renderer,passes,submit}=fixture()
+  for(let i=1;i<=10;i++){
+    const source=mesh.material=characterMaterial(new MeshStandardMaterial())
+    passes.enter()
+    try{submit(source);submit(source)}finally{passes.leave()}
+    beginCharacterBank(renderer)
+    retireCharacterMaterial(source)
+    const before=characterPassCounts(renderer)
+    assert.deepEqual(before,{allocations:i,reuses:i,releases:i-1,resident:1,peak:1,held:1,pending:1})
+    passes.release()
+    assert.equal(before.resident,1)
+    assert.deepEqual(characterPassCounts(renderer),{allocations:i,reuses:i,releases:i,resident:0,peak:1,held:0,pending:0})
+  }
+  passes.reset()
+  assert.equal(characterPassCounts(renderer).resident,0)
+})
 
 test('transmission materials track tints, release on replacement and skip unmanaged, transparent and XR draws',()=>{
   const {renderer,draw,drawn,passes,submit}=fixture()

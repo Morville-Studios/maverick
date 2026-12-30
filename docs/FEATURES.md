@@ -1,8 +1,16 @@
 # Feature inventory
 
+1.3.0 candidate · [Controller navigation](GAME-DISPLAY.md#player-menu-navigation) and [editable input profiles](LOCAL-INPUT.md#player-menu-bindings) are opt-in. Physical controller shortcuts require device verification.
+
+[Offline WebGL2 export](HANDOFF-130.md#repeating-an-export-frame) · Use `createOfflineCapture3D` from `@morvillestudios/maverick/cinematic` when a repeatable beauty frame justifies four spatial draws and CPU readback. Use the ordinary bank for gameplay, live previews and data passes.
+
+[1.3.0 runtime guide](HANDOFF-130.md) · Depth-aware fog and smoke, illuminated screens, simultaneous camera feeds, frame diagnostics, moving hair filters, local and overhead shadows, rig-defined joint limits and surface clearance queries.
+
+[Upgrading from 1.2.1](HANDOFF-130.md#migrating-from-121) · Use resolved clip bindings to protect baked channels, transmission counters to inspect camera transitions, Room checkpoints to resume terrain and traffic, and revision-aware menus for saves shared across tabs.
+
 [Character pass preparation](HANDOFF-120.md#preparing-character-scenes) · Optional WebGL2 character shader state reuse and camera look hints in 1.2.0. The default path stays unchanged.
 
-[Signal Run](tutorial/signal-run/index.html) · Standalone Maverick 1.1.0 game with keyboard and WebXR controller cues, a shared checkpoint and desktop recovery. [Game logic](../examples/spatial/signal-run/relay.mjs)
+[Managed VR sessions](XR-SESSION.md) · [Signal Run](tutorial/signal-run/index.html) and Town Square use the XR entry for startup, stereo frame checks and desktop recovery. Signal Run retains keyboard and controller cues and a shared checkpoint. [Game logic](../examples/spatial/signal-run/relay.mjs)
 
 [1.2.0 development guide](HANDOFF-120.md) · Consult the [verification ledger](engineering/tasks/MAV-159.md) before relying on candidate results.
 

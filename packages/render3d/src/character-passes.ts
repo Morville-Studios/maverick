@@ -17,11 +17,20 @@ export function retireCharacterMaterial(material:Material){
 }
 
 const banks=new WeakMap<WebGLRenderer,()=>void>()
+const counters=new WeakMap<WebGLRenderer,()=>ReturnType<typeof snapshot>>()
+function snapshot(allocations:number,reuses:number,releases:number,peak:number,held:number,pending:number){
+  return {allocations,reuses,releases,resident:allocations-releases,peak,held,pending}
+}
+export function characterPassCounts(renderer:WebGLRenderer){
+  return counters.get(renderer)?.()??null
+}
 export function beginCharacterBank(renderer:WebGLRenderer){banks.get(renderer)?.()}
 
 export function characterPasses(renderer:WebGLRenderer,scene:Scene){
   const held=new Set<Material>(),pending=new Set<Material>()
   const copies=new Map<MeshStandardMaterial,{copy:MeshStandardMaterial,version:number}>()
+  let allocations=0,reuses=0,releases=0,peak=0
+  counters.set(renderer,()=>snapshot(allocations,reuses,releases,peak,held.size,pending.size))
   function release(){
     for(const m of held)leases.delete(m)
     held.clear()
@@ -52,8 +61,11 @@ export function characterPasses(renderer:WebGLRenderer,scene:Scene){
   function remove({target}: {target:Material}){
     if(!(target instanceof MeshStandardMaterial))return
     target.removeEventListener('dispose',remove)
-    copies.get(target)?.copy.dispose()
+    const entry=copies.get(target)
+    if(!entry)return
     copies.delete(target)
+    releases++
+    entry.copy.dispose()
   }
   function transmission(source:MeshStandardMaterial){
     let entry=copies.get(source)
@@ -67,8 +79,10 @@ export function characterPasses(renderer:WebGLRenderer,scene:Scene){
       copy.onBeforeCompile=source.onBeforeCompile
       copy.customProgramCacheKey=source.customProgramCacheKey
       copies.set(source,entry={copy,version:source.version})
+      allocations++
+      peak=Math.max(peak,copies.size)
       source.addEventListener('dispose',remove)
-    }
+    }else reuses++
     const {copy}=entry
     copy.color.copy(source.color)
     copy.opacity=source.opacity

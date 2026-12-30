@@ -1,8 +1,12 @@
+import {closeServer} from './with-test-browser.mjs'
 import assert from 'node:assert/strict'
 import {createRequire} from 'node:module'
 import {fileURLToPath} from 'node:url'
 import {resolve} from 'node:path'
 import {checkSaveSessions} from './save-sessions.mjs'
+import {checkSessionMenu} from './session-menu13.mjs'
+import {checkPlayerMenu} from './player-menu13.mjs'
+import {checkInstalledRendering,installedRenderer} from './installed-browser13.mjs'
 import {checkGameRevisions} from './game-revisions.mjs'
 import {checkGraphicsLayout,checkShellPreferences} from './shell-preferences.mjs'
 
@@ -11,7 +15,9 @@ const project=path=>import(new URL('../../packages/render3d/'+path,import.meta.u
 const {serve}=await project('server.mjs')
 const {check:replay}=await project('test/render-scenario12.mjs')
 const shadows=await project('test/render-shadow12.mjs')
-const {server,url}=await serve()
+const installed=process.argv[2]==='--installed13'?await installedRenderer(process.argv[3]):null
+if(installed)process.env.MAVERICK_RENDERER_DIST=installed.path
+const {server,url}=await serve(0,installed?.modules)
 
 async function navigate(page,path){
   console.log('Checking',path)
@@ -66,6 +72,14 @@ async function office(page){
   finally{await page.keyboard.up('ArrowUp')}
 }
 
+async function checkReplay(page){
+  console.log('Running 600 steps and 20 restarts')
+  const receipt=await page.evaluate(replay)
+  assert.deepEqual(receipt.firstMismatch,[137,null])
+  assert.equal(receipt.frames,600)
+  assert.equal(receipt.resets,20)
+}
+
 async function run(name,launcher){
   const browser=await launcher.launch(name==='edge'?{channel:'msedge'}:
     name==='chromium'?{args:['--enable-unsafe-swiftshader','--use-angle=swiftshader']}:{})
@@ -82,6 +96,15 @@ async function run(name,launcher){
       if(['script','document'].includes(request.resourceType())&&request.url()!==url+'missing12')
         errors.push(request.url()+' '+request.failure()?.errorText)
     })
+    if(installed){
+      await navigate(page,'delivery')
+      assert.ok(await page.evaluate(()=>!!document.createElement('canvas').getContext('webgl2')),'WebGL2 required')
+      await checkInstalledRendering(page,installed.version)
+      await checkReplay(page)
+      assert.deepEqual(errors,[])
+      console.log('Packed',installed.version,'M1–M7 and deliberate mismatch controls passed')
+      return
+    }
     assert.equal((await page.request.get(url+'missing12')).status(),404)
     await assert.rejects(navigate(page,'missing12'),/Missing route missing12|ERR_HTTP_RESPONSE_CODE_FAILURE.*missing12/)
     await page.route('**/shell12',route=>route.fulfill({contentType:'text/html',
@@ -102,6 +125,8 @@ async function run(name,launcher){
     })
     assert.deepEqual(input,[[true,true,false],[true,false,false],[false,false,true]])
     await checkSaveSessions(evaluate)
+    await checkSessionMenu(browser,url,resolve('dist/browser/index.js'))
+    await checkPlayerMenu(browser,url,resolve('dist/browser/index.js'))
     await checkGameRevisions(evaluate)
     if(name==='edge'||name==='chromium'){
       const cdp=await page.context().newCDPSession(page)
@@ -118,11 +143,7 @@ async function run(name,launcher){
         assert.deepEqual(reports.map(r=>r.frames),[48,48])
         console.log(name,'Moving shadow edge and step errors',reports.map(r=>[r.maxError,r.maxStepError]))
       }
-      console.log('Running 600 steps and 20 restarts')
-      const receipt=await page.evaluate(replay)
-      assert.deepEqual(receipt.firstMismatch,[137,null])
-      assert.equal(receipt.frames,600)
-      assert.equal(receipt.resets,20)
+      await checkReplay(page)
       await production(page)
       await office(page)
       console.log(name,'replay, input, recovery, ordinary Play, actor loading and Office passed')
@@ -135,6 +156,8 @@ async function run(name,launcher){
 }
 try{
   const available={chromium,firefox,webkit,edge:chromium}
-  const names=process.argv.length>2?process.argv.slice(2):['chromium','firefox','webkit']
+  const names=installed?['chromium']:process.argv.length>2?process.argv.slice(2):['chromium','firefox','webkit']
   for(const name of names)await run(name,available[name])
-}finally{server.close()}
+}finally{
+  await closeServer(server)
+}

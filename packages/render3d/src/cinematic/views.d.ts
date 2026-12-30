@@ -1,6 +1,7 @@
 import type {Frame3D,createViewport,PreparationMeasure3D} from '../index.js'
 type Viewport=ReturnType<typeof createViewport>
 export type Settings={
+  atmosphere?:import('./atmosphere.js').Atmosphere3D
   look?:'realistic'|'cel'|'anime'
   /** Panel pixels by default. Surface mode follows bind-pose UVs or local coordinates on geometry without UVs. */
   brushSpace?:'panel'|'surface'
@@ -30,7 +31,7 @@ export type Settings={
 export type Point=readonly number[]
 export type Light={
   kind:'area'|'spot'|'point'|'sky';position:Point;target?:Point;color?:number;kelvin?:number;intensity:number
-  width?:number;height?:number;ground?:number;angle?:number;softness?:number;bias?:number;radius?:number
+  width?:number;height?:number;ground?:number;angle?:number;softness?:number;bias?:number;normalBias?:number;radius?:number
   shadows?:boolean;shadowSize?:256|512|1024|2048;distance?:number;decay?:number
 }
 export type Panel={
@@ -52,7 +53,27 @@ export type Panel={
   seed?:number;jitter?:readonly number[];transparent?:boolean
 }
 export type Pass='beauty'|'alpha'|'depth'|'normal'|'id'|'shadow'|'motion'
+/** One dedicated box screen per feed. All feed screens are hidden in auxiliary views.
+ * Each auxiliary panel must have a unique ID and rect [0,0,1,1]. */
+export type CameraFeed3D={
+  node:string; panel:Panel; width:number; height:number
+  /** Additional actor or frame node IDs hidden only in this auxiliary view. */
+  exclude?:readonly string[]
+}
+export type CameraPassTiming3D={
+  sequence:number;panel:string;feed:boolean;pass:Pass;submitMs:number
+  gpuMs:number|null;presentationMs:null;draws:number;triangles:number
+}
+export type CameraDiagnostics3D={
+  version:string;threeRevision:string;backend:'webgl2';hdr:boolean;gpuTimer:boolean
+  maxTextureSize:number;feedPixels:number;textures:number;geometries:number
+  programs:number;fallbacks:string[];samples:CameraPassTiming3D[]
+}
 export type Options={
+  /** Up to two feeds of at most 2048 × 2048 physical pixels each. Beauty only. */
+  feeds?:readonly CameraFeed3D[]
+  /** Measure this presentation. GPU timing may be unavailable or pending. */
+  profile?:boolean
   /** Opt into shadowed beauty batching on an eligible batchActorSkins viewport.
    * The original meshes remain the shadow casters. */
   batchShadows?:boolean
@@ -86,6 +107,8 @@ export interface PanelQuery {
 export type Pixels={width:number;height:number;rgba:Uint8Array|Uint8ClampedArray}
 export type ExposureSample={frame:Frame3D;views:readonly Panel[];options?:Options}
 export function createCameraBank(view:Viewport,renderer:unknown,beforeDraw?:(scene:unknown,camera:unknown)=>void|(()=>void)):{
+ /** Last 120 measured passes. Query again later for asynchronous GPU results. */
+ diagnostics():CameraDiagnostics3D
  readonly hdr:boolean
  readonly evaluations:number
  /** Compile the requested panels, then present one frame. Keep inputs

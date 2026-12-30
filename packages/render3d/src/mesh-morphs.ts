@@ -18,6 +18,7 @@ const key=(mesh:number,target:string)=>mesh+':'+target
 
 export function morphBindings(actor:Actor3D,info:AssetInfo) {
   const baked=new Set<string>(),groups=new Map<string,MeshMorph3D[]>()
+  if(actor.bakedMorphs===null)throw new AssetError(info.id,'Unresolved baked morph ownership')
   if(!Array.isArray(actor.bakedMorphs??[])||!Array.isArray(actor.meshMorphs??[]))
     throw new AssetError(info.id,'Invalid morph channels')
   for(const b of actor.bakedMorphs??[]){

@@ -44,6 +44,7 @@ test('consumer checker accepts pinned fixture metadata and rejects local paths a
     fs.mkdirSync(path.join(cwd,key),{recursive:true})
     write(key+'/package.json',{name,version,type:'module',exports:{'./analysis':'./index.js','./compatibility':'./index.js','.':'./index.js','./render3d':'./index.js','./physics':'./index.js','./dist':'./index.js','./cinematic':'./index.js','./production':'./index.js','./tween':'./index.js','./color':'./index.js','./cast':'./index.js','./screen':'./index.js','./runtime-physics':'./index.js','./pose':'./index.js','./crowd':'./index.js','./xr':'./index.js'}})
     fs.writeFileSync(path.join(cwd,key,'index.js'),[
+      'export const rendererVersion3D='+JSON.stringify(version),
       'export async function openPhysics(){return null}',
       'export class Game {launch(){}}',
       'export function frameSeconds(frame,rate){return frame/rate.numerator}',
@@ -68,6 +69,8 @@ test('consumer checker accepts pinned fixture metadata and rejects local paths a
   const complete=fs.readFileSync(entry,'utf8')
   fs.writeFileSync(entry,complete.replace('function PhysicsWorld3D()', 'function missingWorld()'))
   assert.throws(check,/PhysicsWorld3D/)
+  fs.writeFileSync(entry,complete.replace(/rendererVersion3D=.*/, 'rendererVersion3D="0.0.0"'))
+  assert.throws(check,/Renderer version mismatch/)
   fs.writeFileSync(entry,complete)
   write('package.json',{dependencies:devDependencies,description:'Migrated from @morvillestudios/maverick-render3d'})
   check()

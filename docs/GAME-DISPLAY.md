@@ -55,3 +55,24 @@ bank.dispose()
 ```
 
 Use a perspective camera. Keep the bank alive across frames in interactive games. The engine does not modify source textures or author new outfits. All controls work through the installed runtime and cinematic entry.
+
+## Player menu navigation
+
+In the 1.3.0 candidate, opt in with `game.mount(host,{shell:{navigation:true}})` or use the same options on a standalone shell. Keep the visible Maverick button. With focus in the game, press F2 or both bumpers on a standard controller. A browser may expose Guide, PS or Home as button 16. Never rely on that button. The operating system can reserve it. Use the D-pad or left stick up/down to move, left/right to adjust, the bottom face button to select and the right face button to go back. Button names follow the detected layout. Check the actual positions on switchable controllers.
+
+```ts
+import { mountGameShell } from '@morvillestudios/maverick'
+
+const shell = mountGameShell(host, {
+  storageKey: 'example-game',
+  navigation: { key: 'F4', shortcut: [6, 7], deadzone: 0.55 },
+  initialResolution: 'high',
+  shading: 'realistic',
+  onMenuChange: open => { menuOpen = open },
+  onSettings: settings => updateDisplayAndMixer(settings)
+})
+```
+
+Use an unassigned key code and a chord that does not conflict with gameplay. Keep game pause and menu state separate. Suspend the standalone game's own input while menuOpen is true. Poll releases before resuming held actions. Game handles the button and stick release guard internally. Remove any host code that also navigates the same dialog. Continue to handle the game's other menus and scene actions. Dispose the shell on teardown.
+
+Resolution changes show **Keep resolution** and **Revert**. Back, closing the dialog or waiting 15 seconds reverts an unconfirmed change. The standalone host must resize the viewport on every settings notification including rollback. The menu only exposes features the game enables. See [controller mappings and player bindings](LOCAL-INPUT.md#player-menu-bindings).

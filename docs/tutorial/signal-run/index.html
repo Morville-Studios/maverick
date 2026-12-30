@@ -1,21 +1,25 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0"><title>Signal Run — Maverick</title>
-<style>body{background:#070b12;place-items:center;min-height:100vh;margin:0;display:grid}#game-root{width:min(100vw,1280px);height:min(100dvh,56.25vw + 44px,764px);position:relative}canvas{border:1px solid #1e293b}
-body{--play-height:min(100dvh,100vw + 44px);display:flex;flex-direction:column;color:#dce9fa;font:16px/1.55 system-ui}
-#game-root{flex:none;max-width:100%;max-height:var(--play-height)}
+<style>
+body{background:#070b12;place-items:center;min-height:100vh;margin:0;display:flex;flex-direction:column;color:#dce9fa;font:16px/1.55 system-ui}
+canvas{border:1px solid #1e293b}
+/* Some headset browsers discard the export's inline 100dvh height. */
+body{--play-height:min(100vh,100vw + 44px)}
+@supports (height:100dvh){body{--play-height:min(100dvh,100vw + 44px)}}
+#game-root{position:relative;flex:none;width:100%;max-width:100%;height:100vh;max-height:var(--play-height)}
 #signal-run{position:absolute!important;top:calc(var(--play-height) - 5rem);bottom:auto!important;box-sizing:border-box}
 main{width:min(90%,760px);padding:1.5rem 0 7rem}
 a,summary{color:#67e8f9}summary{font-weight:700;cursor:pointer}
 details{background:#12202f;padding:1rem;border-radius:.6rem}
 li{margin:.6rem 0}
 @media(max-width:760px){#room-vr{bottom:5.5rem!important}#signal-run{width:max-content;max-width:90vw;font-size:12px!important}}
-</style>  <script type="module" crossorigin src="./assets/index-CF4C-A7X.js"></script>
+</style>  <script type="module" crossorigin src="./assets/index-BI9pxotP.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/three-shaders-BiQz2FE9.js">
   <link rel="modulepreload" crossorigin href="./assets/three-core-Cx81agIi.js">
   <link rel="modulepreload" crossorigin href="./assets/three-webgl-OpwhBWIG.js">
   <link rel="modulepreload" crossorigin href="./assets/area-lights-XdVWgLxZ.js">
-  <link rel="modulepreload" crossorigin href="./assets/maverick-render-CoTFTyUL.js">
-  <link rel="modulepreload" crossorigin href="./assets/maverick-game-DWv8ows-.js">
+  <link rel="modulepreload" crossorigin href="./assets/maverick-render-D-fmfAKi.js">
+  <link rel="modulepreload" crossorigin href="./assets/maverick-game-BxIdOo2q.js">
 </head>
 <body><div id="game-root"><div data-maverick-loading role="status" style="position:fixed;inset:0;z-index:10000;display:grid;place-content:center;justify-items:center;background:radial-gradient(ellipse,#152739,#050811 65%);color:#effaff;font:700 14px monospace;letter-spacing:.35em;gap:18px">
   <img src="./assets/maverick-logo-BLVvE19z.png" alt="Maverick" style="width:min(70vw,410px);max-height:40vh;object-fit:contain">
@@ -42,11 +46,13 @@ li{margin:.6rem 0}
   <details id="engine-guide" open>
     <summary>How Maverick powers this game</summary>
     <ul>
+      <li class="feature"><a href="https://maverick.morvillestudios.com/examples.html#vr-return">VR recovery</a> · Enter VR, follow a cue, then exit with the controller menu. The flat game resumes and Enter VR returns. <a href="https://github.com/Morville-Studios/maverick/blob/master/examples/spatial/signal-run/room-vr.js">View VR adapter</a></li>
+      <li class="feature"><a href="https://maverick.morvillestudios.com/examples.html#vr-return">Graphics</a> · Before entering VR, change Graphics → Shading. Compare the outlines on the same actors and carry that look into the headset. <a href="https://github.com/Morville-Studios/maverick/blob/master/examples/spatial/signal-run/room-vr.js">View graphics settings</a></li>
       <li class="feature"><a href="https://maverick.morvillestudios.com/08-input-controls.html" target="_blank" rel="noopener">Movement cues</a> · Read one direction or jump each tick and show the next cue. <a href="https://github.com/Morville-Studios/maverick/blob/master/examples/spatial/signal-run/RoomBehavior.ts" target="_blank" rel="noopener">View code</a></li>
       <li class="feature"><a href="https://maverick.morvillestudios.com/08-input-controls.html" target="_blank" rel="noopener">Checkpoint</a> · Release between cues. A mistake or timeout returns you to the last checkpoint. <a href="https://github.com/Morville-Studios/maverick/blob/master/examples/spatial/signal-run/relay.mjs" target="_blank" rel="noopener">View code</a></li>
       <li class="feature"><a href="https://maverick.morvillestudios.com/08-input-controls.html" target="_blank" rel="noopener">Headset input</a> · Switch the same game to tracked stereo views and translate the prompts for controllers. <a href="https://github.com/Morville-Studios/maverick/blob/master/examples/spatial/signal-run/room-vr.js" target="_blank" rel="noopener">View code</a></li>
     </ul>
-    Maverick IDE export · Maverick 1.2.0 · <a href="./LICENSE.txt">Credits and licenses</a>
+    Maverick IDE export · Maverick 1.3.0 · <a href="./LICENSE.txt">Credits and licenses</a>
   </details>
 </main>
 </body></html>

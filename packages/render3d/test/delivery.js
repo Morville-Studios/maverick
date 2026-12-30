@@ -1,6 +1,6 @@
 import {createViewport,layoutScreenText,snapshotScreenImage,screenTextRuns} from '@morvillestudios/maverick/render3d'
 import {ParticleEmitter3D,FrameProfiler3D} from '@morvillestudios/maverick/production'
-import {createCameraBank,safeAreas} from '/dist/cinematic/index.js'
+import {accumulate,createCameraBank,safeAreas,shutterSamples} from '/dist/cinematic/index.js'
 
 function check(ok,message){if(!ok)throw Error(message)}
 function pixel({width,rgba},x,y){
@@ -58,6 +58,16 @@ export async function verify(){
     check(first.rgba.some((v,i)=>i%4===0&&v>50),'Prepared mesh missing')
     const repeat=bank.capture({...target},panels)
     check(first.rgba.every((value,i)=>value===repeat.rgba[i]),'Shader preparation changed the image')
+    for(const count of [2,5,1,2]){
+      const settings={frame:12,rate:24,seed:11,count}
+      const colorSample=seconds=>({frame:{...frame,background:Math.floor(seconds*0xffffff)},views:panels})
+      const reference=await accumulate(shutterSamples(settings),({seconds,jitter})=>{
+        const pose=colorSample(seconds)
+        return bank.capture(pose.frame,pose.views.map(v=>({...v,jitter})))
+      })
+      const actual=await bank.expose(settings,colorSample)
+      check(reference.rgba.every((v,i)=>v===actual.rgba[i]),'Cached exposure changed RGBA bytes')
+    }
     paint.fillStyle='#ff0000'
     paint.fillRect(0,0,8,8)
     let reference

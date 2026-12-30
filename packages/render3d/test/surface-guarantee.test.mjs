@@ -47,6 +47,7 @@ test('world bound includes mirrored nonuniform scale, nonlinear rotation and def
 })
 
 test('reject unknown guarantees, stale patch identity, units, topology and out-of-range seeks',()=>{
+  assert.throws(()=>bind({...guarantee,speedSource:'estimated'},()=>assert.fail()),/Invalid surface guarantee/)
   assert.throws(()=>bind(undefined,()=>{}),/Missing/)
   for(const invalid of [{asset:''},{revision:' '},{topology:null},{patch:0},{start:2},{end:NaN},
     {space:'local'},{distance:'mm'},{time:'frames'},{maxSpeed:Infinity},{maxSpeed:-1},{maxSpeed:undefined}])

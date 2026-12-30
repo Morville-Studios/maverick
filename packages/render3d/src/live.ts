@@ -23,7 +23,7 @@ function fitMaterial(material: MeshStandardMaterial | MeshDepthMaterial, weights
     const sum = Array.from({ length: 9 }, (_, i) => 'field' + i + '*liveFit[' + i + ']').join('+')
     const skin = '#include <skinning_vertex>'
     if (!shader.vertexShader.includes(skin)) throw Error('Missing fit skinning hook')
-    shader.vertexShader = common + attrs + '\n' + shader.vertexShader.replace(skin, `
+    shader.vertexShader = common + attrs + '\n' + shader.vertexShader.replace(skin, /* glsl */ `
       ${depth ? '' : `mat4 originalSkin = boneMatX*skinWeight.x + boneMatY*skinWeight.y +
          boneMatZ*skinWeight.z + boneMatW*skinWeight.w;
       beforeFit = (modelViewMatrix*bindMatrixInverse*originalSkin*bindMatrix*vec4(transformed,1.)).xyz;`}
@@ -38,7 +38,7 @@ function fitMaterial(material: MeshStandardMaterial | MeshDepthMaterial, weights
     if (depth) return
     const normal = '#include <normal_fragment_begin>'
     if (!shader.fragmentShader.includes(normal)) throw Error('Missing fit normal hook')
-    shader.fragmentShader = common + shader.fragmentShader.replace(normal, `
+    shader.fragmentShader = common + shader.fragmentShader.replace(normal, /* glsl */ `
       ${normal}
       if(liveFit[9]>0.){
         vec3 a=cross(dFdx(beforeFit),dFdy(beforeFit));
@@ -129,7 +129,7 @@ class LiveDraw {
         shader.uniforms.liveAtlas = this.atlas
         shader.uniforms.liveAnimation = this.poses
         shader.uniforms.liveBaked = this.baked
-        shader.vertexShader = shader.vertexShader.replace('#include <skinning_pars_vertex>', `
+        shader.vertexShader = shader.vertexShader.replace('#include <skinning_pars_vertex>', /* glsl */ `
           uniform mat4 bindMatrix, bindMatrixInverse;
           uniform highp sampler2D liveAtlas;
           mat4 liveMatrix(int x) {
@@ -156,7 +156,7 @@ class LiveDraw {
       shader.uniforms.liveStyle = this.style
       shader.uniforms.liveGray = this.grayscale
       shader.fragmentShader = 'uniform float liveAlpha; uniform int liveStyle; uniform bool liveGray;\n' +
-        shader.fragmentShader.replace('#include <opaque_fragment>', `
+        shader.fragmentShader.replace('#include <opaque_fragment>', /* glsl */ `
           if (liveStyle == 1) {
             float shade = max(dot(outgoingLight,vec3(.2126,.7152,.0722)),.001);
             outgoingLight *= (floor(min(shade,1.) * 4.) + .5) / (4. * shade);
@@ -180,26 +180,26 @@ class LiveDraw {
 
 /** One editor-owned surface. The host keeps ownership of arrays and image bitmaps. */
 export class LivePreview {
-  private readonly draw = new LiveDraw()
-  private bounds?: AnimatedBounds
-  private crowd = false
-  private readonly group = new Group()
-  private readonly maps = new Map<ImageBitmap, Texture>()
-  private parts?: readonly SkinPart[]
-  private skeleton?: Skeleton
-  private lines?: LineSegments<BufferGeometry, LineBasicMaterial>
-  private readonly fit = new Float32Array(10)
-  private retired: (MeshStandardMaterial | MeshDepthMaterial)[] = []
-  private tips: MeshStandardMaterial[] = []
-  private readonly opacity: { value: number }[] = []
-  private meshes: SkinnedMesh<BufferGeometry, MeshStandardMaterial>[] = []
+  readonly #draw = new LiveDraw()
+  #bounds?: AnimatedBounds
+  #crowd = false
+  readonly #group = new Group()
+  readonly #maps = new Map<ImageBitmap, Texture>()
+  #parts?: readonly SkinPart[]
+  #skeleton?: Skeleton
+  #lines?: LineSegments<BufferGeometry, LineBasicMaterial>
+  readonly #fit = new Float32Array(10)
+  #retired: (MeshStandardMaterial | MeshDepthMaterial)[] = []
+  #tips: MeshStandardMaterial[] = []
+  readonly #opacity: { value: number }[] = []
+  #meshes: SkinnedMesh<BufferGeometry, MeshStandardMaterial>[] = []
 
   constructor(scene: Scene, private readonly studio: boolean, slot=0) {
-    this.group.userData.liveSlot=slot
-    scene.add(this.group)
+    this.#group.userData.liveSlot=slot
+    scene.add(this.#group)
   }
 
-  private rebuild(parts: readonly SkinPart[], count: number, crowd: boolean) {
+  #rebuild(parts: readonly SkinPart[], count: number, crowd: boolean) {
     if (!count || !Number.isInteger(count)) throw new RangeError('Invalid skin palette')
     for (const p of parts) {
       const n = p.positions.length / 3
@@ -208,27 +208,27 @@ export class LivePreview {
           p.joints.length !== n*4 || p.weights.length !== n*4 || (p.colors && p.colors.length !== n*3))
         throw new RangeError('Inconsistent skin attributes')
     }
-    this.clearGeometry()
-    this.crowd = crowd
+    this.#clearGeometry()
+    this.#crowd = crowd
     const used = new Set<ImageBitmap>()
     const map = (image?: ImageBitmap, color = false) => {
       if (!image) return null
       used.add(image)
-      let tex = this.maps.get(image)
+      let tex = this.#maps.get(image)
       if (!tex) {
         tex = new Texture(image)
         tex.flipY = false
         if (this.studio) tex.wrapS = tex.wrapT = RepeatWrapping
         if (color) tex.colorSpace = SRGBColorSpace
         tex.needsUpdate = true
-        this.maps.set(image,tex)
+        this.#maps.set(image,tex)
       }
       return tex
     }
     // Palette matrices already contain the inverse bind. Bones stay outside
     // the scene graph so world transforms are never recomputed during draw.
     const skeleton = new Skeleton(Array.from({length:count}, () => new Bone()))
-    this.skeleton = skeleton
+    this.#skeleton = skeleton
     for (const p of parts) {
       const geometry = crowd ? new InstancedBufferGeometry() : new BufferGeometry()
       geometry.setIndex(new BufferAttribute(p.indices,1))
@@ -253,36 +253,36 @@ export class LivePreview {
       mesh.frustumCulled = false
       mesh.castShadow = mesh.receiveShadow = true
       const tips = this.studio && p.surface === 'hair' && material.alphaTest > 0 ? feather(mesh,material) : undefined
-      if (tips) this.tips.push(tips)
+      if (tips) this.#tips.push(tips)
       if (p.fitField) {
         const buffer = new InterleavedBuffer(p.fitField,40)
         for (let i=0;i<10;i++) geometry.setAttribute('field'+i,new InterleavedBufferAttribute(buffer,4,4*i))
-        fitMaterial(material,this.fit)
-        if (tips) fitMaterial(tips,this.fit)
+        fitMaterial(material,this.#fit)
+        if (tips) fitMaterial(tips,this.#fit)
       }
       const alpha = { value: 1 }
-      this.opacity.push(alpha)
+      this.#opacity.push(alpha)
       material.userData.liveAlpha = alpha
       if (tips) tips.userData.liveAlpha = alpha
       if(crowd)mesh.userData.bindDataPass=(target:MeshDepthMaterial)=>{
-        if(p.fitField)fitMaterial(target,this.fit)
-        this.draw.bind(target,true)
+        if(p.fitField)fitMaterial(target,this.#fit)
+        this.#draw.bind(target,true)
       }
-      this.draw.bind(material,crowd,alpha)
-      if (tips) this.draw.bind(tips,crowd,alpha)
+      this.#draw.bind(material,crowd,alpha)
+      if (tips) this.#draw.bind(tips,crowd,alpha)
       if (crowd || p.fitField) {
         const depth = new MeshDepthMaterial({ depthPacking: RGBADepthPacking })
-        if (p.fitField) fitMaterial(depth,this.fit)
-        this.draw.bind(depth,crowd)
+        if (p.fitField) fitMaterial(depth,this.#fit)
+        this.#draw.bind(depth,crowd)
         mesh.customDepthMaterial = depth
       }
-      this.group.add(mesh)
-      this.meshes.push(mesh)
+      this.#group.add(mesh)
+      this.#meshes.push(mesh)
     }
-    for (const [image, tex] of this.maps) {
-      if (!used.has(image)) { tex.dispose(); this.maps.delete(image) }
+    for (const [image, tex] of this.#maps) {
+      if (!used.has(image)) { tex.dispose(); this.#maps.delete(image) }
     }
-    this.parts = parts
+    this.#parts = parts
   }
 
   sync(input: LiveSkin, limit: number, revision?:number) {
@@ -293,28 +293,28 @@ export class LivePreview {
     if (opacity && (opacity.length > parts.length ||
         opacity.some(a => a !== undefined && (!Number.isFinite(a) || a < 0 || a > 1))))
       throw new RangeError('Invalid live part opacity')
-    this.draw.update(input,limit)
+    this.#draw.update(input,limit)
     const crowd = input.instances !== undefined
     if (input.fitWeights) {
       if (input.fitWeights.length !== 10 || !input.fitWeights.every(Number.isFinite) || input.fitWeights[9] <= 0)
         throw new RangeError('Invalid fit weights')
-      this.fit.set(input.fitWeights)
-    } else this.fit.fill(0)
-    this.group.userData.selectInstances=input.instances?(indices:readonly number[])=>{
+      this.#fit.set(input.fitWeights)
+    } else this.#fit.fill(0)
+    this.#group.userData.selectInstances=input.instances?(indices:readonly number[])=>{
       const select=(data:LiveSkin)=>{
-        this.draw.update(data,limit)
-        for(const mesh of this.meshes)(mesh.geometry as InstancedBufferGeometry).instanceCount=data.instances!.length
+        this.#draw.update(data,limit)
+        for(const mesh of this.#meshes)(mesh.geometry as InstancedBufferGeometry).instanceCount=data.instances!.length
       }
       select({...input,instances:indices.map(i=>input.instances![i])})
       return ()=>select(input)
     }:undefined
     const count = palette.length / 16
-    if (this.parts !== parts || this.skeleton?.bones.length !== count || this.crowd !== crowd) this.rebuild(parts,count,crowd)
-    this.skeleton!.bones.forEach((bone,i) => bone.matrixWorld.fromArray(palette,i*16))
-    for (const tip of this.tips) tip.visible = !input.wireframe
+    if (this.#parts !== parts || this.#skeleton?.bones.length !== count || this.#crowd !== crowd) this.#rebuild(parts,count,crowd)
+    this.#skeleton!.bones.forEach((bone,i) => bone.matrixWorld.fromArray(palette,i*16))
+    for (const tip of this.#tips) tip.visible = !input.wireframe
     const dirty = changed?.length ? new Set(changed) : undefined
-    this.meshes.forEach((mesh,i) => {
-      const alpha = this.opacity[i].value = opacity?.[i] ?? 1
+    this.#meshes.forEach((mesh,i) => {
+      const alpha = this.#opacity[i].value = opacity?.[i] ?? 1
       mesh.visible = alpha > 0 && input.instances?.length !== 0
       mesh.castShadow = alpha === 1
       if (mesh.material.transparent !== (alpha < 1)) {
@@ -331,65 +331,65 @@ export class LivePreview {
       mesh.geometry.attributes.position.needsUpdate = true
       mesh.geometry.attributes.normal.needsUpdate = true
     })
-    if(input.animatedBounds || this.bounds){
-      this.bounds ??= new AnimatedBounds(this.group)
-      this.bounds.update(input.animatedBounds,revision)
+    if(input.animatedBounds || this.#bounds){
+      this.#bounds ??= new AnimatedBounds(this.#group)
+      this.#bounds.update(input.animatedBounds,revision)
     }
     if (segments?.length) {
-      if (!this.lines) {
-        this.lines = new LineSegments(new BufferGeometry(),
+      if (!this.#lines) {
+        this.#lines = new LineSegments(new BufferGeometry(),
           new LineBasicMaterial({ color: 0x67ffdb, depthTest:false, depthWrite:false, transparent:true }))
-        this.lines.renderOrder = 100
-        this.lines.frustumCulled = false
-        this.group.add(this.lines)
+        this.#lines.renderOrder = 100
+        this.#lines.frustumCulled = false
+        this.#group.add(this.#lines)
       }
       // Inspection may show a finger, the entire skeleton or a collider
       // grid without replacing the actor. Keep only one live line buffer.
-      let attr = this.lines.geometry.attributes.position
+      let attr = this.#lines.geometry.attributes.position
       if (!attr || attr.array.length < segments.length) {
-        this.lines.geometry.dispose()
-        this.lines.geometry = new BufferGeometry()
+        this.#lines.geometry.dispose()
+        this.#lines.geometry = new BufferGeometry()
         attr = new BufferAttribute(new Float32Array(segments.length),3).setUsage(DynamicDrawUsage)
-        this.lines.geometry.setAttribute('position',attr)
+        this.#lines.geometry.setAttribute('position',attr)
       }
-      this.lines.geometry.setDrawRange(0,segments.length / 3)
+      this.#lines.geometry.setDrawRange(0,segments.length / 3)
       attr.array.set(segments)
       attr.needsUpdate = true
     }
-    if (this.lines) this.lines.visible = !!segments?.length && input.instances?.length !== 0
+    if (this.#lines) this.#lines.visible = !!segments?.length && input.instances?.length !== 0
   }
 
-  private clearGeometry() {
-    this.bounds = undefined
-    this.group.clear()
-    this.retired.push(...this.tips)
-    this.tips = []
-    for (const m of this.meshes) {
+  #clearGeometry() {
+    this.#bounds = undefined
+    this.#group.clear()
+    this.#retired.push(...this.#tips)
+    this.#tips = []
+    for (const m of this.#meshes) {
       m.geometry.dispose()
-      this.retired.push(m.material)
-      if (m.customDepthMaterial instanceof MeshDepthMaterial) this.retired.push(m.customDepthMaterial)
+      this.#retired.push(m.material)
+      if (m.customDepthMaterial instanceof MeshDepthMaterial) this.#retired.push(m.customDepthMaterial)
     }
-    this.opacity.length = 0
-    this.meshes = []
-    this.skeleton?.dispose()
-    this.lines?.geometry.dispose()
-    this.lines?.material.dispose()
-    this.lines = this.skeleton = this.parts = undefined
+    this.#opacity.length = 0
+    this.#meshes = []
+    this.#skeleton?.dispose()
+    this.#lines?.geometry.dispose()
+    this.#lines?.material.dispose()
+    this.#lines = this.#skeleton = this.#parts = undefined
   }
 
   // Keep programs referenced until replacement materials have drawn.
   // Three can then reuse identical shaders across topology changes.
   releaseRetired() {
-    for (const material of this.retired) material.dispose()
-    this.retired.length = 0
+    for (const material of this.#retired) material.dispose()
+    this.#retired.length = 0
   }
 
   dispose() {
-    this.group.removeFromParent()
-    this.clearGeometry()
-    this.draw.dispose()
+    this.#group.removeFromParent()
+    this.#clearGeometry()
+    this.#draw.dispose()
     this.releaseRetired()
-    for (const t of this.maps.values()) t.dispose()
-    this.maps.clear()
+    for (const t of this.#maps.values()) t.dispose()
+    this.#maps.clear()
   }
 }

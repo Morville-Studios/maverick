@@ -110,3 +110,21 @@ test('skin layers and shadow flags are scoped to a panel even after a failed dra
  })
  lights.dispose();texture.dispose();skin.dispose();face.geometry.dispose()
 })
+
+test('camera and offline exposures preserve byte pairs across shutter counts and cache collisions',async()=>{
+ const {exposureCache,integrate}=await import('../dist/cinematic/capture.js')
+ const cache=exposureCache()
+ const pixels=Array.from({length:4},(_,sample)=>{
+   const rgba=new Uint8ClampedArray(256*256*4)
+   for(let p=0;p<65536;p++){
+     const x=p&255,y=p>>>8
+     rgba.set([sample%2?x:y,[x,y,0,255][sample],sample===0?x:y,sample<2?y:x],4*p)
+   }
+   return {rgba,width:256,height:256}
+ })
+ for(const order of [[0],[0,1],[0,1,2],[0,1,2,3],[3,2,1,0],[0,1,2,3]]){
+   const draw=i=>pixels[i]
+   const reference=await accumulate(order,draw)
+   assert.deepEqual(await integrate(order,draw,cache),reference)
+ }
+})

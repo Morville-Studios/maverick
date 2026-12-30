@@ -1,10 +1,9 @@
+import {withTestBrowser} from '../../tools/qa/with-test-browser.mjs'
 import {loadingProbe} from './loading-probe.mjs'
 import {emulateHeadset} from './headset.mjs'
 import fs from 'node:fs'
 import path from 'node:path'
-import os from 'node:os'
 import assert from 'node:assert/strict'
-import {spawn} from 'node:child_process'
 import {once} from 'node:events'
 import {setTimeout as sleep} from 'node:timers/promises'
 import {preview} from 'vite'
@@ -15,16 +14,13 @@ const portal=process.argv.includes('--portal')
 fs.mkdirSync(output,{recursive:true})
 const server=await preview({configFile:false,root:path.dirname(output),build:{outDir:portal?path.resolve('docs/tutorial'):output},preview:{host:'127.0.0.1',port:0,https:tls}})
 const origin=(tls?'https':'http')+'://127.0.0.1:'+server.httpServer.address().port
-const profile=fs.mkdtempSync(path.join(os.tmpdir(),'square-'))
-const browser=spawn(process.env.EDGE||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-  ['--headless=new',...(process.platform==='win32'?['--edge-skip-compat-layer-relaunch']:[]),'--no-first-run','--no-proxy-server','--disable-background-networking',...(['1','hardware'].includes(process.env.MAVERICK_TEST_GPU)?[]:['--use-angle=swiftshader','--enable-unsafe-swiftshader']),'--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{stdio:'ignore',windowsHide:true})
-let ws
-try {
+await withTestBrowser(server,
+  ['--headless=new',...(process.platform==='win32'?['--edge-skip-compat-layer-relaunch']:[]),'--no-first-run','--no-proxy-server','--disable-background-networking',...(['1','hardware'].includes(process.env.MAVERICK_TEST_GPU)?[]:['--use-angle=swiftshader','--enable-unsafe-swiftshader']),'--remote-debugging-port=0'],async(profile,track)=>{
   const file=path.join(profile,'DevToolsActivePort')
   for(let i=0;i<100&&!fs.existsSync(file);i++)await sleep(100)
   const port=fs.readFileSync(file,'utf8').split('\n')[0].trim()
   const tab=(await (await fetch('http://127.0.0.1:'+port+'/json/list')).json()).find(t=>t.type==='page')
-  ws=new WebSocket(tab.webSocketDebuggerUrl)
+  const ws=track(new WebSocket(tab.webSocketDebuggerUrl))
   await once(ws,'open')
   let n=0
   const pending=new Map(),errors=[],requests=[]
@@ -232,10 +228,33 @@ try {
     await cue('Space',3)
     if(stereo){
       await wait(vr+" && !"+vr+".hidden")
-      await run(vr+".click()")
+      // Simulate a headset browser discarding unsupported dynamic viewport units.
+      await run(`(()=>{
+        const host=document.querySelector('#game-root')
+        host.style.removeProperty('height')
+        const sheet=document.querySelector('style').sheet
+        for(let i=sheet.cssRules.length-1;i>=0;i--){
+          const rule=sheet.cssRules[i]
+          if(rule.conditionText?.includes('dvh'))sheet.deleteRule(i)
+          else if(rule.style?.height.includes('dvh'))rule.style.removeProperty('height')
+        }
+      })()`)
+      await wait(`(()=>{
+        const button=document.querySelector('#room-vr'),rect=button.getBoundingClientRect()
+        const canvas=document.querySelector('#game-root canvas').getBoundingClientRect()
+        return canvas.height>200&&rect.top>=0&&rect.bottom<=innerHeight&&
+          document.elementFromPoint(rect.left+rect.width/2,rect.top+rect.height/2)===button
+      })()`)
+      await run("stereo.initialVisibility='visible-blurred';"+vr+".click()")
       await wait(vr+".textContent==='Exit VR' && stereo.eyes?.length===2")
       assert.ok(await run("stereo.error===0 && stereo.eyes.every(count=>count>1)"))
+      await run("delete stereo.initialVisibility;setHeadsetVisibility('visible');stereo.focusedAt=stereo.frames")
+      await wait("stereo.frames>=stereo.focusedAt+3")
       await run(vr+".click()")
+      await wait(vr+".textContent==='Enter VR'")
+      await run("stereo.stall=true;"+vr+".click()")
+      await wait("document.querySelector('#room-backend').textContent.includes('No stereo frame')")
+      await run("stereo.stall=false")
       await wait(vr+".textContent==='Enter VR'")
     }
     assert.equal(await run(hud+".checkpoint"),'3')
@@ -249,6 +268,8 @@ try {
     assert.deepEqual(errors,[])
     console.log('Signal Run completed and restarted',stereo?'with stereo entry and desktop return':'on desktop')
     await visit('office',"document.querySelector('#status')?.textContent.includes('gold marker') && !document.querySelector('[data-maverick-loading]')")
+    const {checkShowcase}=await import('./showcase-browser.mjs')
+    await checkShowcase({send,run,wait,origin,errors})
   }
   if(!townOnly&&!process.argv.includes('--loading')&&(process.argv.includes('--cinema')||portal||process.argv.includes('--exports'))){
     await visit('cinema',"document.querySelector('canvas')?.dataset.ready==='yes'")
@@ -551,12 +572,12 @@ try {
     assert.equal(await run("document.getElementById('enter').textContent"),'Enter VR')
     assert.deepEqual(errors,[])
     console.log('Missing XR frames returned to desktop with a diagnostic')
-    const report=await run(`(async()=>{
-      const button=document.getElementById('enter')
+    await run(`
       navigator.xr.requestSession=async()=>{throw Error('Permission declined')}
-      await button.onclick()
-      return (${captureReport})()
-    })()`)
+      document.getElementById('enter').click()
+    `)
+    await wait("document.getElementById('note').textContent.includes('Permission declined') && !document.getElementById('enter').disabled")
+    const report=await run('('+captureReport+')()')
     if(!portal||report.assetSHA256){
       assert.deepEqual(Object.keys(report.assetSHA256).sort(),['amara.glb','celia.glb','rowan.glb'])
       for(const hash of Object.values(report.assetSHA256))assert.match(hash,/^[0-9a-f]{64}$/)
@@ -568,6 +589,8 @@ try {
         assert.equal(segment.metrics.cpuMs.count,segment.drawn-1)
       }
     }
+    const installed=JSON.parse(fs.readFileSync(new URL('./node_modules/@morvillestudios/maverick/package.json',import.meta.url),'utf8'))
+    assert.equal(report.build,installed.version)
     assert.equal(report.sessions.length,10)
     const [full,balanced,light,sharp,direct,automatic,interrupted,stalled,setup,denied]=report.sessions
     assert.ok(automatic.drawn>0&&automatic.changes.length&&automatic.changes.every(c=>c.direct&&c.scale===1&&c.level))
@@ -605,5 +628,4 @@ try {
   }
   }
   }
-}finally{if(ws?.readyState===1)ws.send(JSON.stringify({id:2147483647,method:'Browser.close'}));
-  ws?.close();browser.kill();await server.close()}
+})

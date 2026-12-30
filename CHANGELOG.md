@@ -1,6 +1,11 @@
 # Changelog
 
-## 1.2.0 (in development)
+## 1.3.0 (in development)
+
+- [Camera, atmosphere, character and contact updates](docs/HANDOFF-130.md).
+- [Managed VR entry and recovery](docs/XR-SESSION.md) for WebGL2 games.
+
+## 1.2.0 (published as 1.2.1)
 
 - [Optional WebGL2 character preparation](docs/HANDOFF-120.md#preparing-character-scenes) with separate transmission material state and upcoming camera look hints.
 

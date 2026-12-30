@@ -1,4 +1,4 @@
-import {validateActorPose} from './actors.js'
+import {validateActorPose} from './actor-validation.js'
 import {assetHash,castEntry,type CastLibrary3D,type Detail3D} from './cast-library.js'
 import {CharacterQuality3D,type CharacterBudget3D} from './character-quality.js'
 import {CharacterStream3D} from './character-stream.js'

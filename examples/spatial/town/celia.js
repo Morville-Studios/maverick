@@ -21,8 +21,8 @@ export function eyes(headset,rig){
   })
 }
 
-export async function loadCelia(view,pose,signal,output){
-  const delivery=new GameAssetDelivery({gameId:'maverick-town',currentVersion:'1.2.0'})
+export async function loadCelia(view,pose,signal,output,currentVersion){
+  const delivery=new GameAssetDelivery({gameId:'maverick-town',currentVersion})
   const bytes=await delivery.readAsset({url:directory+'manifest.json',sha256:__TOWN_MANIFEST__},signal)
   const build=JSON.parse(new TextDecoder().decode(bytes))
   const pack=deviceCharacter3D(build,'town-celia-v21-pico4-v2',__TOWN_MODELS__['celia.glb'],member)

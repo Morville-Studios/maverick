@@ -7,6 +7,46 @@ const patch=x=>[x,0,0,x,.01,0,x,0,.01]
 const wall={id:'thin sheet',maxSpeed:.05,sample:t=>({positions:patch(.05*t)})}
 const skin={maxSpeed:8,sample:t=>({positions:patch(1-8*t*(1-t))})}
 
+test('R13-07 reject a false stationary claim and bracket all four analytic crossings',()=>{
+  const fixed={maxSpeed:0,sample:()=>({positions:patch(0)})}
+  const moving={maxSpeed:4*Math.PI,sample:t=>({positions:patch(Math.cos(t*4*Math.PI))})}
+  const falseZero={...moving,maxSpeed:0}
+  for(const [a,b] of [[fixed,falseZero],[falseZero,fixed]]){
+    assert.throws(()=>sweep(a,b,0,1),/speed bound/)
+    const limited=sweep(a,b,0,1,{maxSamples:3})
+    assert.deepEqual(limited,{status:'possible',samples:3,intervals:[{start:0,end:1,reason:'budget'}]})
+  }
+  const result=sweep(fixed,moving,0,1)
+  assert.deepEqual(sweep(fixed,moving,1,0),result)
+  assert.equal(result.status,'possible')
+  assert.equal(result.intervals.length,4)
+  for(const [i,t] of [.125,.375,.625,.875].entries()){
+    const {start,end}=result.intervals[i]
+    assert(start<=t&&t<=end&&end-start<3e-5)
+  }
+  const miss={...moving,sample:t=>({positions:patch(.001+Math.abs(t-.5))}),maxSpeed:1}
+  assert.equal(sweep(fixed,miss,0,1).status,'separated')
+  const linear={maxSpeed:1,sample:t=>({positions:patch(.5-t)})}
+  assert(sweep(fixed,linear,0,1).intervals.some(i=>i.start<=.5&&i.end>=.5))
+  assert.equal(sweep(fixed,falseZero,1,0,{cuts:[.5]}).samples,0)
+})
+
+test('R13-07 estimates stay unverified even when every sampled pose agrees',()=>{
+  const fixed={maxSpeed:0,sample:()=>({positions:patch(0)})}
+  for(const speedSource of ['estimated','unknown',null]){
+    const estimate={maxSpeed:0,speedSource,sample:()=>assert.fail('untrusted sampler')}
+    assert.throws(()=>sweep(estimate,fixed,0,1),/speed bound/)
+    assert.throws(()=>sweep(fixed,estimate,0,1),/speed bound/)
+  }
+  const clear={speedSource:'guaranteed',maxSpeed:0,sample:()=>({positions:patch(1)})}
+  assert.deepEqual(sweep(fixed,clear,0,1),{status:'separated',samples:4,intervals:[]})
+  const mutable={maxSpeed:0,sample(t){
+    mutable.maxSpeed=100
+    return {positions:patch(1+t)}
+  }}
+  assert.throws(()=>sweep(fixed,mutable,0,1),/speed bound/)
+})
+
 test('R01 curved surface against a moving sheet with coincident endpoint poses',()=>{
   const sample=skin.sample(0)
   assert.deepEqual(skin.sample(1),sample)

@@ -1,10 +1,11 @@
 import {Color,ShaderChunk,type Material} from 'three'
 import type {Portrait3D,PortraitMap3D,PortraitSurface3D} from './portrait.js'
 import {portraitBasis,portraitLight,skinProfile} from './portrait-light.js'
+import {filterCoverage,sampleStrands,strandFunctions} from './portrait-filter.js'
 
 type Uniforms=Record<string,{value:unknown}>
 export function signature(s:PortraitSurface3D,q:Portrait3D['quality']){
-  return [s.role,q,!!s.flow,!!s.coverage,!!s.detail,!!s.poreNormal,!!s.wrinkleNormal,
+  return [s.role,q,!!s.flow,!!s.coverage,!!s.detail,!!s.poreNormal,!!s.wrinkleNormal,!!s.coverageFilter,!!s.specularFilter,
     ...(s.layers??[]).map(l=>[!!l.mask,!!l.normal].join('/'))].join(':')
 }
 type MapHandle=(map:PortraitMap3D)=>PortraitMap3D
@@ -18,6 +19,8 @@ function uniforms(u:Uniforms,s:PortraitSurface3D,handle:MapHandle){
     ;(u[name].value as Color).setHex(c??0xffffff)
   }
   put('pGloss',s.gloss??.55)
+  if(s.coverageFilter)put('pCoverageFilter',s.coverageFilter)
+  if(s.specularFilter)put('pSpecularFilter',s.specularFilter)
   put('pScattering',s.scattering??.75)
   put('pMoisture',s.moisture??.7)
   put('pDepth',s.irisDepth??.5)
@@ -45,7 +48,7 @@ function code(s:PortraitSurface3D,q:Portrait3D['quality'],toon:boolean){
     'pThickness=pD.r*pThicknessScale;diffuseColor.rgb*=pD.b;\n'
   let normal='',rough=s.detail?'roughnessFactor*=.5+pD.g;':''
   if(hair){
-    color+=`vec4 pCard=texture2D(alphaMap,pUv);
+    color+=/* glsl */ `vec4 pCard=texture2D(alphaMap,pUv);
       vec4 pF=texture2D(pFlow,pUv);
       pStrand=pCard.a;
       float pBlend=smoothstep(max(0.,pTransition-.24),min(1.,pTransition+.24),pCard.b);
@@ -64,12 +67,12 @@ function code(s:PortraitSurface3D,q:Portrait3D['quality'],toon:boolean){
   if(['eye','lip','oral','tear'].includes(s.role))rough+='roughnessFactor=mix(roughnessFactor,.09,pMoisture);'
   s.layers?.forEach((l,i)=>{
     const w='pW'+i
-    color+=`float ${w}=pWeight${i}${l.mask?'*texture2D(pMask'+i+',pUv).r':''};
+    color+=/* glsl */ `float ${w}=pWeight${i}${l.mask?'*texture2D(pMask'+i+',pUv).r':''};
       diffuseColor.rgb=mix(diffuseColor.rgb,pColor${i},${w}*pTinted${i});`
     rough+=`if(pRough${i}>=0.)roughnessFactor=mix(roughnessFactor,pRough${i},${w});`
     if(l.normal)normal+=`normal=normalize(normal+pBasis*vec3(texture2D(pNormal${i},pUv).xy*2.-1.,0.)*${w});`
   })
-  const eye=s.role==='eye'&&fine&&!toon?`
+  const eye=s.role==='eye'&&fine&&!toon?/* glsl */ `
     #ifdef USE_MAP
       #ifdef FLAT_SHADED
         vec3 pN=normalize(cross(dFdx(vViewPosition),dFdy(vViewPosition)));
@@ -99,18 +102,23 @@ export function portraitProgram(s:PortraitSurface3D,q:Portrait3D['quality'],hand
     bind(m:Material,toon=false){
       const prior=m.onBeforeCompile,base=m.customProgramCacheKey()
       const {color,normal,rough,eye}=code(s,q,toon)
+      const specular=!!s.specularFilter&&!toon&&q!=='performance'
       m.customProgramCacheKey=()=>base+'-portrait1-'+key
       m.onBeforeCompile=function(shader,renderer){
         prior.call(this,shader,renderer)
         Object.assign(shader.uniforms,u)
         shader.vertexShader='varying vec2 pUv;\n'+shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\npUv=uv;')
+        if(s.coverageFilter)shader.fragmentShader=shader.fragmentShader
+          .replace('#include <alphatest_fragment>','')
+          .replace('#include <alphamap_fragment>',filterCoverage)
         shader.fragmentShader=header+(skin?'\nuniform vec3 pProfile[32];':'')+'\nvarying vec2 pUv;float pThickness,pStrand;vec3 pTangent;\n'+portraitBasis+
+          (specular?strandFunctions:'')+
           shader.fragmentShader.replace('#include <map_fragment>',eye)
             .replace('#include <color_fragment>','#include <color_fragment>\n'+color+'\n')
             .replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\n'+rough+'\n')
-            .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+normal+'\n')
+            .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+normal+(specular?sampleStrands:'')+'\n')
             .replace('#include <lights_physical_pars_fragment>',ShaderChunk.lights_physical_pars_fragment.replace(
-              'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',portraitLight(role,q)))
+              'reflectedLight.directDiffuse += irradiance * BRDF_Lambert( material.diffuseColor );',portraitLight(role,q,specular)))
       }
     }
   }

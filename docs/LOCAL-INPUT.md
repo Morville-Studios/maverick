@@ -41,3 +41,29 @@ leaveVehicle()
 Higher priorities win. For a tie the newest context wins. Controls in one context can intentionally serve more than one action. Action names in a context replace the same names in lower contexts. Keyboard keys, mouse buttons, indexed gamepad buttons and individual touches in overlapping rectangles route to the highest matching context. Ordinary actions can feed composite controls. Bind analog axes and composite rules separately.
 
 Changes apply on the next input tick. Moving ownership of a held control requires release before reuse. Removal is safe in any order and can be repeated. `getProfile()` returns only the saved base profile. Focus loss clears held input and leaves the selected modes active. Remove scene-specific contexts when leaving the scene.
+
+## Player menu bindings
+
+For 1.3.0 candidates enable [player menu navigation](GAME-DISPLAY.md#player-menu-navigation). Use `navigation.mapping(pad)` for a verified raw controller, including 8BitDo controllers running in a nonstandard mode. Return a MenuPadMapping containing up, down, left, right, confirm, back and shortcut button indices. Optional horizontal and vertical axis indices, home button and labels describe the actual device. Return false to ignore a pad. Undefined selects standard positions only when the browser reports standard mapping. The reader waits for neutral after a new connection. Direction repeat starts after 390 ms, then repeats every 110 ms. The menu dead zone is separate from gameplay calibration.
+
+Pass this option alongside navigation after the game has bound its actions. The game owns the profile and save key. Only explicitly enabled actions are shown. The first existing keyboard and matching controller slots are editable. Other bindings stay in the profile.
+
+```ts
+import { SaveManager, saveControlProfile, type PlayerInputMenu } from '@morvillestudios/maverick'
+
+const saves = new SaveManager('example-game')
+const inputMenu: PlayerInputMenu = {
+  read: () => game.Input.getProfile(),
+  apply(profile) {
+    game.Input.applyProfile(profile)
+    saveControlProfile(saves, 'player-one', profile)
+  },
+  actions: [{
+    action: 'jump', label: 'Jump', keys: [' ', 'j'],
+    buttons: [{index: 0, label: 'South'}, {index: 2, label: 'West'}]
+  }],
+  calibration: {deadzone: true, sensitivity: true, invertAxes: [1]}
+}
+```
+
+Load the saved profile through the existing loadControlProfile function before play. Use controls.input set to false to disable the entire section. Offer only keys and buttons that the game can safely reassign. A browser cannot guarantee access to system shortcuts or identify every controller brand.

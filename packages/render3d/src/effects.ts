@@ -11,21 +11,21 @@ function rgb(out:Vector3,hex:number) {
 // The source stays on the GPU. Only two RGBA texels per active light cross
 // the CPU boundary. Apply lighting in screen space before later HUD passes.
 export class ScreenEffectsPass {
-  private source?:FramebufferTexture
-  private lights?:DataTexture
-  private readonly scene=new Scene()
-  private readonly camera=new Camera()
-  private readonly uniforms={
+  #source?:FramebufferTexture
+  #lights?:DataTexture
+  readonly #scene=new Scene()
+  readonly #camera=new Camera()
+  readonly #uniforms={
     frame:{value:null as FramebufferTexture|null}, lights:{value:null as DataTexture|null},
     count:{value:0}, size:{value:new Vector2()}, ambient:{value:new Vector3()},
     tint:{value:new Vector3()}, darkness:{value:0}, glow:{value:0}, vignette:{value:0},
     linearTarget:{value:false}
   }
-  private readonly quad=new Mesh(new PlaneGeometry(2,2),new ShaderMaterial({
-    uniforms:this.uniforms,depthTest:false,depthWrite:false,toneMapped:false,
-    vertexShader:`varying vec2 coord;
+  readonly #quad=new Mesh(new PlaneGeometry(2,2),new ShaderMaterial({
+    uniforms:this.#uniforms,depthTest:false,depthWrite:false,toneMapped:false,
+    vertexShader:/* glsl */ `varying vec2 coord;
       void main(){ coord=uv; gl_Position=vec4(position.xy,0.,1.); }`,
-    fragmentShader:`
+    fragmentShader:/* glsl */ `
       uniform sampler2D frame, lights;
       uniform vec3 tint,ambient;
       uniform float darkness,vignette,glow;
@@ -54,35 +54,35 @@ export class ScreenEffectsPass {
       }`
   }))
   constructor(){
-    this.quad.frustumCulled=false
-    this.scene.add(this.quad)
+    this.#quad.frustumCulled=false
+    this.#scene.add(this.#quad)
   }
   draw(renderer:WebGLRenderer,pass:ScreenPass){
-    const fx=pass.effects!, u=this.uniforms
+    const fx=pass.effects!, u=this.#uniforms
     const target=renderer.getRenderTarget()
     if (!target && renderer.getContext().getContextAttributes()?.alpha === false)
       throw new Error('Screen effects require an RGBA WebGL2 context')
     const {width,height}=target??renderer.domElement
-    if(!this.source||this.source.image.width!==width||this.source.image.height!==height){
-      this.source?.dispose()
-      this.source=new FramebufferTexture(width,height)
+    if(!this.#source||this.#source.image.width!==width||this.#source.image.height!==height){
+      this.#source?.dispose()
+      this.#source=new FramebufferTexture(width,height)
     }
     const lights=fx.lights??[]
     if(lights.length>renderer.capabilities.maxTextureSize)throw new RangeError('Too many lights')
-    if(!this.lights||this.lights.image.height<lights.length){
-      this.lights?.dispose()
+    if(!this.#lights||this.#lights.image.height<lights.length){
+      this.#lights?.dispose()
       const n=Math.max(1,lights.length)
-      this.lights=new DataTexture(new Float32Array(n*8),2,n,RGBAFormat,FloatType)
-      this.lights.needsUpdate=true
+      this.#lights=new DataTexture(new Float32Array(n*8),2,n,RGBAFormat,FloatType)
+      this.#lights.needsUpdate=true
     }
-    const data=this.lights.image.data as unknown as Float32Array
+    const data=this.#lights.image.data as unknown as Float32Array
     lights.forEach(({x,y,radius,intensity,color},i)=>{
       data.set([x,y,radius,intensity,(color>>16)/255,((color>>8)&255)/255,(color&255)/255,1],8*i)
     })
-    if(lights.length)this.lights.needsUpdate=true
+    if(lights.length)this.#lights.needsUpdate=true
     u.linearTarget.value=!!target
-    u.frame.value=this.source
-    u.lights.value=this.lights
+    u.frame.value=this.#source
+    u.lights.value=this.#lights
     u.count.value=lights.length
     u.size.value.set(pass.width,pass.height)
     rgb(u.ambient.value,fx.ambient??0x050814)
@@ -93,16 +93,16 @@ export class ScreenEffectsPass {
     // Three may reuse the cached slot-zero binding while the light sampler
     // remains active. A framebuffer copy always writes to the active unit.
     renderer.state.activeTexture(renderer.getContext().TEXTURE0)
-    renderer.copyFramebufferToTexture(this.source)
+    renderer.copyFramebufferToTexture(this.#source)
     const clear=renderer.autoClear
     renderer.autoClear=false
-    try { renderer.render(this.scene,this.camera) }
+    try { renderer.render(this.#scene,this.#camera) }
     finally { renderer.autoClear=clear }
   }
   dispose(){
-    this.source?.dispose()
-    this.lights?.dispose()
-    this.quad.geometry.dispose()
-    this.quad.material.dispose()
+    this.#source?.dispose()
+    this.#lights?.dispose()
+    this.#quad.geometry.dispose()
+    this.#quad.material.dispose()
   }
 }

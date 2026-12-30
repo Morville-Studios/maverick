@@ -108,7 +108,7 @@ export function emulateHeadset(){
     }
     inputSources=['left','right'].map(handedness=>({handedness,targetRayMode:'tracked-pointer',targetRaySpace:{}}))
     renderState={}
-    visibilityState='visible'
+    visibilityState=result.initialVisibility??'visible'
     environmentBlendMode='opaque'
     updateRenderState(state){Object.assign(this.renderState,state)}
     async requestReferenceSpace(){

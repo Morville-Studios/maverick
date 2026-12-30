@@ -2,7 +2,7 @@ import { screenProjection3D, PreviewQuality3D, Wearable3D, swapWardrobe3D } from
 import { createCameraBank } from '@morvillestudios/maverick/cinematic';
 import { Game, Scene, gamepadStick, LoadingSession, mountGameShell } from '/engine.js';
 import { prepareGLB, prepareFrame, createViewport } from '@morvillestudios/maverick/render3d';
-import { createOffice, DESKS, GUIDE, conversationHeading, nearbyWorker, officeRoster, nextJoke, updateOffice } from '/office-simulation.mjs';
+import { createOffice, DESKS, GUIDE, conversationHeading, nearbyWorker, officeRoster, nextJoke, updateOffice, practiceRoom } from '/office-simulation.mjs';
 
 const worldCanvas = document.getElementById('hud');
 const hud = document.getElementById('hud');
@@ -10,6 +10,15 @@ const status = document.getElementById('status');
 const held = new Set();
 const world = createOffice();
 const roster = officeRoster();
+const portraitLight=document.getElementById('portrait');
+const feed=document.getElementById('feed');
+const guidePortrait={version:1,quality:'balanced',materials:{
+  bodySkin:{role:'skin',thickness:.44,scattering:.67,gloss:.21},
+  inkMat:{role:'hair'} // The exported hair has no coverage or direction maps.
+}};
+const feeds=[{node:'desk-3-screen',width:256,height:144,panel:{
+  id:'ceiling',rect:[0,0,1,1],position:[0,7,4],target:[0,0,0],fov:1.25,look:'realistic'
+}}];
 let viewport, bank;
 let game, observer;
 const controls = new AbortController();
@@ -94,7 +103,7 @@ function dress(index){
   wardrobe.textContent='Outfit · '+name+' (V)';
 }
 function changeOutfit(){
-  if(flat||!game||game.Scenes.HasModal||game.IsPaused)return;
+  if(flat||practice||!game||game.Scenes.HasModal||game.IsPaused)return;
   dress((outfit+1)%outfits.length);
   hud.focus({preventScroll:true});
 }
@@ -112,6 +121,7 @@ function actor(person, asset, id) {
   const talking = world.conversation?.includes(person);
   const voice = state.speaker ?? world.conversation?.[world.chatEnds-world.time>1?0:1]?.id;
   const body = { id, asset, position: [person.x, person.y ?? 0, person.z], rotation: [0, conversationHeading(world,person), 0],
+    portrait:id==='guide'&&portraitLight.checked?guidePortrait:undefined,
     colors: asset==='celia'?undefined:style?.colors ?? {top:0xffb236}, scale:style?.scale ?? 1,
     ...(voice===id ? {morphs:{smile:.55,jawOpen:.1+.09*Math.sin((state.speaker?state.dialogue:world.time)*17)}} : {}),
     ...(id==='guide'||(talking && state.speaker)
@@ -129,6 +139,11 @@ function officeCamera() {
   return {kind:'perspective',position,target,fov:.72};
 }
 function frame() {
+  if(practice){
+    const scene=practice.frame();
+    scene.sun={...scene.sun,shadows:quality.shadows};
+    return scene;
+  }
   const lens=officeCamera(),{position}=lens;
   // Cut away the near wall and its decorations when orbiting behind it.
   const visibleRoom = room.filter(({id}) => {
@@ -160,6 +175,7 @@ function adjustCamera(yawDelta, zoomDelta) {
   camera.distance = Math.max(5, Math.min(27, camera.distance * Math.exp(zoomDelta)));
 }
 const flat = new URLSearchParams(location.search).has('flat');
+const practice=!flat&&new URLSearchParams(location.search).has('room')?practiceRoom():null;
 let overlays = [], speech;
 const speechEngine = window.speechSynthesis;
 function speak() {
@@ -274,9 +290,13 @@ class OfficeGame extends Game {
       else {
         const stick = gamepadStick(this.Input.getGamepadAxis(0,0,0), this.Input.getGamepadAxis(1,0,0));
         const look = gamepadStick(this.Input.getGamepadAxis(2,0,0), this.Input.getGamepadAxis(3,0,0));
-        adjustCamera(look.x * 2 * dt, look.y * dt);
-        updateOffice(world,dt,{...input,stick,run:held.has('run'),
-          jump:jumpQueued || this.Input.isActionJustPressed('hop'),cameraYaw:camera.yaw});
+        const jump=jumpQueued || this.Input.isActionJustPressed('hop');
+        if(practice) practice.step({x:Number(input.right)-Number(input.left)||stick.x,
+          z:Number(input.down)-Number(input.up)||stick.y,run:held.has('run'),jump});
+        else {
+          adjustCamera(look.x * 2 * dt, look.y * dt);
+          updateOffice(world,dt,{...input,stick,run:held.has('run'),jump,cameraYaw:camera.yaw});
+        }
       }
       advanceOutfit();
       jumpQueued=false;
@@ -284,9 +304,9 @@ class OfficeGame extends Game {
     });
     // Leave the fullscreen options button clear, including on narrow displays.
     const talkX=()=>shell.fullscreen?350:20;
-    register('hud',null,()=>pass([...guideItems(),
+    register('hud',null,()=>pass([...(practice?[]:guideItems()),
       rect(talkX(),20,220,44,0x102431,.9),
-      text(talkX()+16,31,188,22,flat?'Play   A / Enter':talkPrompt(),0x99f7dc),
+      text(talkX()+16,31,188,22,practice?'Tick '+practice.tick:flat?'Play   A / Enter':talkPrompt(),0x99f7dc),
       rect(766,20,174,44,0x102431,.9),text(782,31,142,22,'Menu / Esc')]));
     register('monitor',moveTarget,monitorView);
     const dialogue=register('dialogue',dt=>state.dialogue+=dt,portrait);
@@ -301,7 +321,7 @@ class OfficeGame extends Game {
     const route=e=>{
       if(e.repeat) return false;
       const top=stack.LayerIds.at(-1);
-      let person=top==='hud'&&!flat ? nearbyWorker(world) : null;
+      let person=top==='hud'&&!flat&&!practice ? nearbyWorker(world) : null;
       let command=e.type==='keydown'?e.key:e.type==='gamepad'?({0:'Enter',1:'Backspace',9:'Menu'})[e.button]:null;
       if(e.type==='touchstart'||(e.type==='mousedown'&&e.button===0)){
         const point=e.changedTouches?.[0]??e;
@@ -364,10 +384,15 @@ class OfficeGame extends Game {
     const now=performance.now();
     if(preview && lastDraw && now>lastDraw && preview.observe(now-lastDraw,{hidden:document.hidden,synchronized:true,loading:this.IsPaused}))resize();
     lastDraw=now;
-    const scene={...frame(),screens:[monitor()],overlays};
-    if(quality.shading==='realistic')return viewport.render(scene);
+    const scene={...frame(),screens:practice?[]:[monitor()],overlays};
+    const live=!practice&&feed.checked;
+    if(quality.shading==='realistic'&&!live){
+      bank?.dispose();
+      bank=undefined;
+      return viewport.render(scene);
+    }
     bank ??= createCameraBank(viewport);
-    return bank.render(scene,[{...scene.camera,id:'office',rect:[0,0,1,1],look:quality.shading}]);
+    return bank.render(scene,[{...scene.camera,id:'office',rect:[0,0,1,1],look:quality.shading}],live?{feeds}:undefined);
   }
   onDisengaged() {
     this.Scenes.disposeLayers();
@@ -379,7 +404,7 @@ class OfficeGame extends Game {
 const host=hud.parentElement;
 let resume=false;
 const shell=mountGameShell(host,{
-  title:'Maverick Office',storageKey:flat?'office-flat':'office',aspectRatio:3/2,
+  title:practice?'Practice Room':'Maverick Office',storageKey:flat?'office-flat':'office',aspectRatio:3/2,
   independentResolution:true,profile:flat?undefined:'manual',shading:flat?undefined:'anime',brightness:100,shadows:true,
   onSettings(settings){
     if(quality.profile!==settings.profile){
@@ -409,7 +434,7 @@ let quality=shell.settings, preview=PreviewQuality3D.fromProfile(quality.profile
 listen(document,'visibilitychange',()=>{lastDraw=0;});
 shell.surface.append(hud,host.querySelector('[data-maverick-loading]'));
 const loading = new LoadingSession({target:shell.surface,...preview?.loading});
-const testing = new URLSearchParams(location.search).has('test');
+const testing = ['test','qa'].some(key=>new URLSearchParams(location.search).has(key));
 const phases = [];
 function cleanup() {
   loading.dispose();
@@ -440,7 +465,30 @@ function launch() {
       listen(button,'keyup', event => { if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); release(); } });
       listen(button,'blur', release);
     }
-    if(!flat){
+    if(practice){
+      document.title=document.querySelector('h1').textContent='Practice Room';
+      const link=document.getElementById('practice');
+      link.textContent='Return to Office';
+      link.href='?';
+      document.getElementById('checkpoints').hidden=false;
+      const restore=document.getElementById('resume-room'), label=document.getElementById('saved-room');
+      let checkpoint;
+      listen(document.getElementById('save-room'),'click',()=>{
+        checkpoint=practice.snapshot();
+        restore.disabled=false;
+        label.textContent='Saved tick '+practice.tick;
+        hud.focus({preventScroll:true});
+      });
+      listen(restore,'click',()=>{
+        practice.restore(checkpoint);
+        label.textContent='Restored tick '+practice.tick;
+        hud.focus({preventScroll:true});
+      });
+      status.textContent='Move the actor on the left with WASD or arrows. The second actor patrols. Save, move and restore to rewind both actors and the spinning beacon.';
+      hud.setAttribute('aria-label',status.textContent);
+    }else if(!flat){
+      document.getElementById('studio').hidden=false;
+      for(const option of [portraitLight,feed])listen(option,'change',()=>hud.focus({preventScroll:true}));
       wardrobe.hidden=false;
       listen(wardrobe,'click',changeOutfit);
     }
@@ -476,7 +524,8 @@ function launch() {
       if (document.hidden) speechEngine.pause();
       else if (game.Scenes.LayerIds.at(-1)==='dialogue') speechEngine.resume();
     });
-    if (testing) window.__officeTest = { world, game, viewport, camera, frame, workerPoint, state, phases, activated:performance.now() };
+    if (testing) window.__officeTest = { world, game, viewport, camera, frame, workerPoint, state, phases,
+      diagnostics:()=>bank?.diagnostics(),practice,activated:performance.now() };
   } catch (error) {
     cleanup();
     status.textContent = error.message;
@@ -488,9 +537,9 @@ loading.subscribe(({phase}) => {
   if (phase === 'active' && !game) launch();
 });
 loading.run('boot',batch=>{
-  viewport ??= createViewport(worldCanvas, {studio:true,authoredCel:true});
+  viewport ??= createViewport(worldCanvas, {studio:true,authoredCel:true,shareActorMaterials:!!practice});
   status.textContent = 'Loading Avatarium characters...';
-  for (const id of flat ? [] : ['rowan','amara','celia']) {
+  for (const id of flat ? [] : practice ? ['rowan'] : ['rowan','amara','celia']) {
     batch.task(id,async (signal,progress)=>{
       const lease=await prepareGLB(viewport,id,id==='celia'&&document.documentElement.dataset.celia || `./${id}.glb`,{
       signal,progress,clips:id==='rowan'?['idle','walk','run','jump']:['idle','walk']
@@ -501,8 +550,8 @@ loading.run('boot',batch=>{
   }
 },async ()=>{
   resize();
-  if(!flat)dress(0);
-  prepareFrame(viewport,flat ? pass(monitor().items) : {...frame(),screens:[monitor()]});
+  if(!flat&&!practice)dress(0);
+  prepareFrame(viewport,flat ? pass(monitor().items) : practice?frame():{...frame(),screens:[monitor()]});
 }).ready.catch(error=>{
   if (!controls.signal.aborted) status.textContent=error.message;
 });

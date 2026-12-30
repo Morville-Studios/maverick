@@ -54,7 +54,7 @@ export function applyStudio(m: MeshStandardMaterial, surface: Surface, tips = fa
       shader.fragmentShader = shader.fragmentShader.replace(marker, code + '\n' + marker)
     }
     if (tips) hook('roughnessmap_fragment', 'if (diffuseColor.a >= .62) discard; diffuseColor.a = .85*smoothstep(.05,.62,diffuseColor.a);')
-    hook('lights_physical_fragment', `
+    hook('lights_physical_fragment', /* glsl */ `
       #ifdef USE_ROUGHNESSMAP
         vec3 packedMR = texture2D(roughnessMap, vRoughnessMapUv).rgb;
         float cavity = ${surface === 'fabric' ? '1.0' : 'packedMR.r'};
@@ -78,7 +78,7 @@ export function applyStudio(m: MeshStandardMaterial, surface: Surface, tips = fa
     `)
     const spec = surface === 'skin' ? '.32' : surface === 'hair' ? '.035' : surface === 'fabric' ? '.09' : '.65'
     const env = surface === 'skin' ? '.22' : surface === 'hair' ? '.08' : surface === 'fabric' ? '.17' : '1.0'
-    hook('opaque_fragment', `
+    hook('opaque_fragment', /* glsl */ `
       vec3 nWorld = inverseTransformDirection(normal,viewMatrix);
       vec3 reflection = inverseTransformDirection(reflect(-geometryViewDir,normal),viewMatrix);
       float facing = saturate(dot(normal,geometryViewDir));

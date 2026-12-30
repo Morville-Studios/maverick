@@ -10,6 +10,8 @@ export interface SaveSnapshot<T> {
 
 export interface SaveSession<T> {
   readonly slots: readonly SaveSlot[];
+  /** Policy inspection for save menus. Operations still enforce these rules. */
+  allows?(action: 'load'|'write'|'delete', slot: SaveSlot): boolean;
   load(slot: SaveSlot): Promise<SaveResult<SaveSnapshot<T>>>;
   /** Reuse the revision that supplied this game's state. Reload on changed. */
   save(slot: SaveSlot, revision: number, data: T, confirm?: SaveConfirmation): Promise<SaveResult<SaveSnapshot<T>>>;
@@ -93,6 +95,7 @@ export async function openSaveSession<T>(namespace: string, version: number,
   }
   return {ok:true,value:{
     slots:rules.slots,
+    allows:(action,slot) => rules.allows(action,slot),
     load:slot => transact(slot,{action:'load'}),
     save:(slot,revision,data,confirm) => transact(slot,{action:'write',revision,data,confirm}),
     delete:(slot,revision,confirm) => transact(slot,{action:'delete',revision,confirm}),

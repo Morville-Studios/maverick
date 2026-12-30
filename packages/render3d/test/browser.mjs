@@ -1,3 +1,4 @@
+import {withTestBrowser} from '../../../tools/qa/with-test-browser.mjs'
 import {checkPreviewIsolation} from './preview-capture.mjs'
 import {checkRecovery} from './recovery.mjs'
 import {reflectionFixture,checkReflections} from './reflection-fixture.mjs'
@@ -29,28 +30,28 @@ if(process.argv.includes('--actors') && !worker){
   }
   process.exit(0)
 }
-const {server,url:base}=await serve()
-const profile=resolve('.artifacts','edge-'+Date.now())
 let phase='browser startup'
-const timeout=setTimeout(()=>{console.error('Browser regression timed out during: '+phase);edge.kill();process.exit(2)},suite==='crowd'?1800000:600000)
 // Forced context restoration of skinned models can stall on some hardware drivers.
 // Run the extended actor suite on SwiftShader by default; set MAVERICK_TEST_GPU=hardware
 // to exercise the actual GPU. The ordinary browser suite still uses the actual GPU.
 const software=delivery||interchange||suite==='basis'&&process.argv.includes('--software-textures')||
   process.argv.includes('--actors') && process.env.MAVERICK_TEST_GPU!=='hardware'
-const edge=spawn(process.env.EDGE||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+const angles=process.argv.filter(arg=>arg.startsWith('--angle='))
+const angle=angles[0]?.slice('--angle='.length)
+if(angles.length&&(angles.length!==1||suite!=='replay13'||software||!['d3d11','vulkan'].includes(angle)))
+  throw Error('Select one hardware replay13 backend with --angle=d3d11 or --angle=vulkan')
+const {server,url:base}=await serve()
+await withTestBrowser(server,
  ['--headless',...(process.platform==='win32'?['--edge-skip-compat-layer-relaunch']:[]),'--no-first-run','--disable-background-timer-throttling','--disable-renderer-backgrounding',
+ ...(angle?['--use-angle='+angle]:[]),
  ...(suite==='lifespan12'?['--autoplay-policy=no-user-gesture-required']:[]),
  '--enable-gpu',...(suite||repeated||lightGraph?['--enable-webgl-developer-extensions']:[]),...(software?['--use-angle=swiftshader','--enable-unsafe-swiftshader']:[]),
- '--window-size=900,850','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],
- {windowsHide:true,stdio:'ignore'})
-let ws
-try{
+ '--window-size=900,850','--remote-debugging-port=0'],async(profile,track)=>{
   const portFile=profile+'/DevToolsActivePort'
   for(let i=0;i<100&&!fs.existsSync(portFile);i++)await wait(100)
   const port=Number(fs.readFileSync(portFile,'utf8').split('\n')[0])
   const tabs=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json()
-  ws=new WebSocket(tabs.find(t=>t.type==='page').webSocketDebuggerUrl)
+  const ws=track(new WebSocket(tabs.find(t=>t.type==='page').webSocketDebuggerUrl))
   await new Promise(r=>ws.onopen=r)
   ws.addEventListener('message',event=>{
     const msg=JSON.parse(event.data)
@@ -95,14 +96,27 @@ try{
     const isolated=suite==='workers12'&&process.argv.includes('--isolated')
     await page(isolated?'delivery?isolated':'delivery')
     const input=suite==='workers12'?await (await import('./render-workers12.mjs')).fixture(isolated):
+      suite==='geometry-grid13'?Object.fromEntries(fs.readFileSync(
+        new URL('../../../docs/benchmarks/geometry-grid13.csv',import.meta.url),'utf8'
+      ).trim().split(/\r?\n/).slice(1).map(row=>{
+        const [,asset,,,,,,digest]=row.split(',')
+        return [asset,digest]
+      })):
+      suite==='ownership13'?(await import('./render-ownership13.mjs')).fixture():
+      suite==='blend13'?{normalized:process.argv.includes('--normalized')}:
+      suite==='preview13'?{passes:process.argv.includes('--passes'),short:process.argv.includes('--smoke')}:
+      suite==='combined13'?{profile:process.argv.includes('--profile'),compareBatches:process.argv.includes('--compare-batches'),
+        plainBatches:process.argv.includes('--plain-batches'),tints:process.argv.includes('--tint-batches'),
+        count:process.argv.includes('--solo')?1:6,
+        off:process.argv.find(arg=>arg.startsWith('--off='))?.slice(6)}:
       suite==='facial12'?(await import('./render-facial12.mjs')).fixture(process.argv.includes('--baseline11')):
       suite==='overdraw12'?Buffer.from(testGLB(0,0,{name:'card',alphaMode:'BLEND',pbrMetallicRoughness:{metallicFactor:0,baseColorFactor:[.45,.32,.24,.7]}})).toString('base64'):
       suite==='shadow12'?(await import('./render-shadow12.mjs')).fixture():
-      ['video11','take12'].includes(suite)?fs.readFileSync(new URL('./numbered11.webm',import.meta.url)).toString('base64'):
-      suite==='material11'?Buffer.from(testGLB(0,0,{name:'face',doubleSided:true,pbrMetallicRoughness:{metallicFactor:0,baseColorFactor:[.45,.32,.24,1]}})).toString('base64'):
+      ['video11','take12','take13'].includes(suite)?fs.readFileSync(new URL('./numbered11.webm',import.meta.url)).toString('base64'):
+      ['material11','portrait13'].includes(suite)?Buffer.from(testGLB(0,0,{name:'face',doubleSided:true,pbrMetallicRoughness:{metallicFactor:0,baseColorFactor:[.45,.32,.24,1]}})).toString('base64'):
       suite==='attachments11'?Buffer.from(testGLB()).toString('base64'):
       suite==='video19'?fs.readFileSync(new URL('./frames019.webm',import.meta.url)).toString('base64'):
-      (suite==='morph-cost'||suite==='shape-cache')&&process.argv.includes('--all-frames')?true:suite==='deformation'?Buffer.from(testGLB(.2,1)).toString('base64'):suite==='skins'?Buffer.from(testGLB(0,0,{name:'veil',alphaMode:'BLEND',
+      (suite==='morph-cost'||suite==='shape-cache')&&process.argv.includes('--all-frames')?true:['deformation','replay13'].includes(suite)?Buffer.from(testGLB(.2,1)).toString('base64'):suite==='skins'?Buffer.from(testGLB(0,0,{name:'veil',alphaMode:'BLEND',
       pbrMetallicRoughness:{baseColorFactor:[.3,.5,1,.25]}})).toString('base64'):undefined
     const cpu=process.env.MAVERICK_CPU_PROFILE
     if(cpu){
@@ -110,7 +124,14 @@ try{
       await send('Profiler.start')
     }
     const shapes=fs.existsSync(resolve(process.env.MAVERICK_RENDERER_DIST??'dist/render3d','actor-shape-pass.js'))
-    const args=suite==='presentation12'?[!process.argv.includes('--diagnostic-control'),process.argv.includes('--trial12')]:
+    const args=suite==='density13'?[process.argv.includes('--pictures'),
+      process.argv.includes('--time-native')?1:process.argv.includes('--time-half') ? 0.5 : null]:
+      suite==='replay13'?[input,process.argv.includes('--offline-capture'),process.argv.includes('--trace-smoke'),angle]:
+      suite==='portrait13'?[input,process.argv.includes('--baseline11')]:
+      ['shadow13','joint13'].includes(suite)?[process.argv.includes('--baseline11')]:
+      suite==='cost13'?[process.argv.includes('--smoke'),process.argv.includes('--enhanced'),
+        process.argv.find(arg=>arg.startsWith('--clock='))?.slice(8)]:
+      suite==='presentation12'?[!process.argv.includes('--diagnostic-control'),process.argv.includes('--trial12')]:
       suite==='basis'?[process.argv.includes('--native-only'),process.argv.includes('--brotli')]:
       suite==='room-transitions12'?[(await import('./room-character-trace.mjs')).roomCharacterTrace,
       JSON.parse(fs.readFileSync(resolve(process.env.MAVERICK_ROOT??'.','docs/tutorial/town/tiers/manifest.json'),'utf8')),
@@ -131,6 +152,23 @@ try{
       suite==='independent19'?[process.argv.includes('--baseline018'),process.argv.includes('--shadows')]:suite==='morph-cost'?[!!input,null,shapes]:
       suite==='parts'||suite==='local-poses'?[shapes]:input===undefined?[]:[input]
     const report=await evaluate('('+check.toString()+')(...'+JSON.stringify(args)+')')
+    if(suite==='replay13'&&process.argv.includes('--trace-smoke')){
+      console.log(JSON.stringify(report))
+      assert.deepEqual(report.frames.map(frame=>frame.index),[18,40,47,103,3084,3701,1192,213,1132])
+      assert.deepEqual(report.frames.map(frame=>frame.count),[128,128,128,128,128,128,512,512,512])
+      for(const frame of report.frames){
+        assert.equal(frame.before,0,'Inputs changed before smoke at '+frame.index)
+        assert.equal(frame.after,0,'Smoke changed at '+frame.index)
+        assert.equal(frame.final,0,'Final image changed at '+frame.index)
+      }
+      return
+    }
+    if(suite==='density13'&&report.pictures){
+      fs.mkdirSync('.artifacts/density13',{recursive:true})
+      for(const [key,data] of Object.entries(report.pictures))
+        fs.writeFileSync(resolve('.artifacts/density13',key+'.png'),Buffer.from(data.split(',')[1],'base64'))
+      delete report.pictures
+    }
     if(suite==='iris11'&&report.compared){
       const names=['webgl-open','webgl-blink','webgpu-open','webgpu-blink']
       if(report.images.length)fs.mkdirSync('.artifacts',{recursive:true})
@@ -277,9 +315,4 @@ try{
     fs.writeFileSync('.artifacts/bones.png',Buffer.from((await send('Page.captureScreenshot')).data,'base64'))
     }
   }
-} finally {
-  clearTimeout(timeout)
-  ws?.close()
-  edge.kill()
-  server.close()
-}
+}, {timeout:suite==='crowd'?1800000:600000,phase:()=>phase})

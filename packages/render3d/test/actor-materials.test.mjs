@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {Mesh, MeshStandardMaterial, MeshPhysicalMaterial, Scene} from 'three'
 import {bindActorMaterials,releasePool} from '../dist/actor-materials.js'
 import {Cast} from '../dist/actors.js'
+import {studioFringe} from '../dist/studio.js'
 import {testGLB} from './glb-fixture.js'
 
 test('actors share only matching source materials and release private tints independently',()=>{
@@ -58,6 +59,31 @@ test('transparent, physical, studio fringes and groups remain actor-local',()=>{
   tips.addEventListener('dispose',()=>disposed=true)
   actor.dispose()
   assert.ok(disposed)
+})
+
+test('retained and replacement fringes match receivers before batch selection',async()=>{
+  const scene=new Scene(),cast=new Cast(scene,true,false,false,true)
+  const hair=()=>testGLB(1,undefined,{alphaMode:'MASK',extras:{surface:'hair'}})
+  const list=[{id:'a',asset:'first'},{id:'b',asset:'second'}]
+  try{
+    await cast.load('first',hair())
+    await cast.load('second',hair())
+    cast.sync(list)
+    scene.traverse(mesh=>studioFringe(mesh)?.onBeforeRender())
+    list[1].asset='first'
+    for(const receivers of [[true,true],[false,true],[false,false],[true,true]]){
+      cast.sync(list.map((actor,i)=>({...actor,receiveShadow:receivers[i]})))
+      const flags=[]
+      scene.traverse(mesh=>{
+        const fringe=studioFringe(mesh)
+        if(!fringe)return
+        assert.equal(fringe.castShadow,false)
+        assert.equal(fringe.receiveShadow,mesh.receiveShadow)
+        flags.push(fringe.receiveShadow)
+      })
+      assert.deepEqual(flags,receivers)
+    }
+  }finally{cast.reset(true)}
 })
 
 test('loaded actor sharing is opt-in, scoped to an asset and reset on context loss',async()=>{

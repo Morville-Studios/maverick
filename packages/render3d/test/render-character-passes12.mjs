@@ -39,6 +39,27 @@ export async function check(){
         await bank.prepareFrameAsync(frame,panels,{upcomingLooks:['cel','anime','cel','realistic']})
         assert(JSON.stringify(panels)===input,'Look hints changed the visible panel')
         await capture(bank)
+        const direct=[{...camera,id:'display',rect:[0,0,1,1],look:'realistic'}]
+        await bank.prepareFrameAsync(frame,direct,{upcomingLooks:['cel','anime']})
+        const programs=bank.diagnostics().programs
+        for(const look of ['cel','realistic','cel']){
+          const requested=[{...direct[0],look}]
+          await bank.prepareFrameAsync(frame,requested)
+          bank.render(frame,requested)
+          assert(bank.diagnostics().programs===programs,'Added display program after preparation')
+        }
+        const unshadowed={...frame,sun:{...frame.sun,shadows:false}}
+        const expected=bank.capture(unshadowed,direct).rgba.slice()
+        bank.render({...frame,actors:[{...frame.actors[0],rotation:[0,.4,0]}]},direct)
+        const first=bank.capture({...unshadowed},direct).rgba
+        assert(first.every((v,i)=>v===expected[i]),'Stale skin pose after disabling shadows')
+        const moved={...frame,actors:[{...frame.actors[0],rotation:[0,.4,0],castShadow:false}]}
+        for(const pass of ['depth','normal','id']){
+          bank.render(frame,direct)
+          const transition=bank.capture(moved,direct,pass).rgba.slice()
+          const settled=bank.capture(moved,direct,pass).rgba
+          assert(transition.every((v,i)=>v===settled[i]),'Stale '+pass+' after disabling actor shadows')
+        }
       }finally{bank.dispose()}
       await prepareFrameAsync(view,frame)
       assert(view.render(frame).draws>0,'No draw on return')

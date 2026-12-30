@@ -12,8 +12,11 @@ type Draw = {object:Object3D, groupOrder:number, renderOrder:number, material:Ma
 function rank(draw:Draw) {
   const order = ranks.get(draw.object)
   const m:Material = draw.material
+  // Realistic variants are allocated after the base materials. Keep both
+  // groups inside this actor’s reserved ID, including on quality changes.
+  if(order && m.type !== "MeshToonMaterial" && hasPortrait(m))return order.rank+.5
   // Object, depth and normal passes replace materials and keep Three's order.
-  if (order && (m.type === "MeshToonMaterial" || order.slot?.base === m || order.slot?.tint === m || hasPortrait(m) ||
+  if (order && (m.type === "MeshToonMaterial" || order.slot?.base === m || order.slot?.tint === m ||
     order.local === m || Array.isArray(order.local) && order.local.includes(m))) return order.rank
   return draw.material.id
 }
@@ -50,7 +53,7 @@ export function bindActorMaterials(meshes:readonly Mesh[],studio:boolean,pool?:A
   const anchor = pool && meshes.length ? (new Material() as Material & {id:number}).id : 0
   let index = 0
   for(const mesh of meshes){
-    const rank = anchor + index++ / meshes.length
+    const rank = anchor + index++ / (2 * meshes.length)
     const source=mesh.material
     const fringe=studio && source instanceof MeshStandardMaterial &&
       source.alphaTest>0 && inferSurface(source)==='hair'

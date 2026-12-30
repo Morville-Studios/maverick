@@ -53,10 +53,10 @@ class Batch {
     transparent: true, vertexColors: true, depthTest: false, depthWrite: false,
     toneMapped: false, side: DoubleSide, forceSinglePass: true
   }))
-  private capacity = 0
-  private count = 0
-  private readonly tint = new Color()
-  private masks?:ScreenMaskStack
+  #capacity = 0
+  #count = 0
+  readonly #tint = new Color()
+  #masks?:ScreenMaskStack
 
   constructor() {
     this.mesh.frustumCulled = false
@@ -64,11 +64,11 @@ class Batch {
       shader.vertexShader = 'attribute vec4 coverage, clipA, clipB; flat out vec4 boundsA, boundsB; varying vec4 mask; varying vec2 point;\n' +
         shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nmask=coverage; boundsA=clipA; boundsB=clipB; point=position.xy;')
       // A retained material may revisit an earlier shader variant.
-      if(this.masks)Object.assign(shader.uniforms,this.masks.uniforms)
+      if(this.#masks)Object.assign(shader.uniforms,this.#masks.uniforms)
       const masked=!!shader.defines?.SCREEN_MASKS
       shader.fragmentShader = (masked?maskDeclarations:'')+
         'flat in vec4 boundsA, boundsB; varying vec2 point; varying vec4 mask;\n' +
-        shader.fragmentShader.replace('#include <map_fragment>', `
+        shader.fragmentShader.replace('#include <map_fragment>', /* glsl */ `
           #ifdef CANVAS_UPLOAD
             vec4 texel = texture2D(map, vMapUv);
             if (texel.a > 0.) texel.rgb /= texel.a;
@@ -76,7 +76,7 @@ class Batch {
           #else
             #include <map_fragment>
           #endif
-        `).replace('#include <opaque_fragment>', `
+        `).replace('#include <opaque_fragment>', /* glsl */ `
           if(mask.z != 0.){
             float r=length(mask.xy);
             float d=abs(mask.z)-r;
@@ -101,21 +101,21 @@ class Batch {
   begin(map: Texture | null, order: number, blend: ScreenItem['blend'],
     masks:ScreenItem['masks'],texture:(item:ScreenItem)=>Texture|null) {
     this.blend = blend
-    this.count = 0
+    this.#count = 0
     this.mesh.renderOrder = order
     const material = this.mesh.material as MeshBasicMaterial & { defines?: Record<string, number> }
     if (!!material.map !== !!map) material.needsUpdate = true
     material.defines ??= {}
     if(masks?.length){
-      this.masks??=new ScreenMaskStack()
-      this.masks.set(masks,texture)
+      this.#masks??=new ScreenMaskStack()
+      this.#masks.set(masks,texture)
       if(!material.defines.SCREEN_MASKS){
         material.defines.SCREEN_MASKS=1
         material.needsUpdate=true
       }
     }else if(material.defines.SCREEN_MASKS){
       delete material.defines.SCREEN_MASKS
-      this.masks!.uniforms.maskImages.value.fill(null)
+      this.#masks!.uniforms.maskImages.value.fill(null)
       material.needsUpdate=true
     }
     const upload = map?.colorSpace === NoColorSpace
@@ -142,9 +142,9 @@ class Batch {
     const right = clip ? Math.min(x+width,clip[0]+clip[2]) : x+width
     const bottom = clip ? Math.min(y+height,clip[1]+clip[3]) : y+height
     if (left >= right || top >= bottom) return
-    if (this.count === this.capacity) this.grow()
+    if (this.#count === this.#capacity) this.#grow()
     const {position,uv,color} = this.mesh.geometry.attributes
-    const i = this.count++ * 4
+    const i = this.#count++ * 4
     position.setXYZ(i,left,top,0)
     position.setXYZ(i+1,left,bottom,0)
     position.setXYZ(i+2,right,bottom,0)
@@ -182,21 +182,21 @@ class Batch {
     uv.setXY(i+1,u0,v1)
     uv.setXY(i+2,u1,v1)
     uv.setXY(i+3,u1,v0)
-    this.tint.setHex(item.color ?? 0xffffff)
-    for (let k=i;k<i+4;k++) color.setXYZW(k,this.tint.r,this.tint.g,this.tint.b,item.opacity ?? 1)
+    this.#tint.setHex(item.color ?? 0xffffff)
+    for (let k=i;k<i+4;k++) color.setXYZW(k,this.#tint.r,this.#tint.g,this.#tint.b,item.opacity ?? 1)
   }
 
-  private grow() {
-    this.capacity = Math.max(2,this.capacity * 2)
+  #grow() {
+    this.#capacity = Math.max(2,this.#capacity * 2)
     const geometry = new BufferGeometry()
     const prior = this.mesh.geometry
     for (const [key,size] of [['position',3],['color',4],['coverage',4],['clipA',4],['clipB',4],['uv',2]] as const) {
-      const data = new Float32Array(4 * size * this.capacity)
+      const data = new Float32Array(4 * size * this.#capacity)
       if (prior.attributes[key]) data.set(prior.attributes[key].array)
       geometry.setAttribute(key,new BufferAttribute(data,size).setUsage(DynamicDrawUsage))
     }
-    const index = new Uint32Array(6*this.capacity)
-    for (let i=0;i<this.capacity;i++) {
+    const index = new Uint32Array(6*this.#capacity)
+    for (let i=0;i<this.#capacity;i++) {
       const a = 4*i
       index.set([a,a+1,a+2,a,a+2,a+3],6*i)
     }
@@ -207,8 +207,8 @@ class Batch {
 
   finish() {
     const geometry = this.mesh.geometry
-    this.mesh.visible = this.count > 0
-    geometry.setDrawRange(0,6*this.count)
+    this.mesh.visible = this.#count > 0
+    geometry.setDrawRange(0,6*this.#count)
     const {position,color,coverage,uv,clipA,clipB} = geometry.attributes
     clipA.needsUpdate = clipB.needsUpdate = true
     position.needsUpdate = color.needsUpdate = coverage.needsUpdate = uv.needsUpdate = true
@@ -222,34 +222,34 @@ class Batch {
 }
 
 export class ScreenPasses {
-  private readonly scene = new Scene()
-  private readonly camera = new OrthographicCamera(0,1,0,1,0,2)
-  private readonly batches: Batch[] = []
-  private readonly linearKeys = new WeakMap<ImageSource,object>()
-  private readonly textures = new Map<string | object,Texture>()
-  private readonly used = new Set<string | object>()
-  private readonly targets = new Map<string,WebGLRenderTarget>()
-  private readonly surfaces = new Map<Mesh,string>()
-  private readonly ray = new Raycaster()
-  private worldCamera?: Camera
-  private cursor = 0
-  private effects?: ScreenEffectsPass
+  readonly #scene = new Scene()
+  readonly #camera = new OrthographicCamera(0,1,0,1,0,2)
+  readonly #batches: Batch[] = []
+  readonly #linearKeys = new WeakMap<ImageSource,object>()
+  readonly #textures = new Map<string | object,Texture>()
+  readonly #used = new Set<string | object>()
+  readonly #targets = new Map<string,WebGLRenderTarget>()
+  readonly #surfaces = new Map<Mesh,string>()
+  readonly #ray = new Raycaster()
+  #worldCamera?: Camera
+  #cursor = 0
+  #effects?: ScreenEffectsPass
 
   constructor(private readonly renderer: WebGLRenderer) {
-    this.camera.position.z = 1
+    this.#camera.position.z = 1
   }
 
-  private readonly texture=(item: ScreenItem): Texture | null => {
+  readonly #texture=(item: ScreenItem): Texture | null => {
     if (!item.image && item.text === undefined) return null
     let key: string | object = item.image ?? JSON.stringify([item.text,item.font,item.width,item.height,item.smoothing,item.textStyle])
     // One atlas may be drawn with both sampling modes in the same frame.
     if (item.image && item.smoothing) {
-      key = this.linearKeys.get(item.image) ?? {}
-      this.linearKeys.set(item.image,key)
+      key = this.#linearKeys.get(item.image) ?? {}
+      this.#linearKeys.set(item.image,key)
     }
-    const first = !this.used.has(key)
-    this.used.add(key)
-    const previous = this.textures.get(key)
+    const first = !this.#used.has(key)
+    this.#used.add(key)
+    const previous = this.#textures.get(key)
     if (previous) {
       if (item.dynamic && item.image && first) {
         const source = item.image
@@ -287,11 +287,11 @@ export class ScreenPasses {
     texture.generateMipmaps = false
     texture.magFilter = texture.minFilter = item.smoothing ? LinearFilter : NearestFilter
     texture.needsUpdate = true
-    this.textures.set(key,texture)
+    this.#textures.set(key,texture)
     return texture
   }
 
-  private plate?: DataTexture
+  #plate?: DataTexture
 
   // Present the integrated image and graphics together without evaluating the world again.
   compose(width:number,height:number,rgba:Uint8Array|Uint8ClampedArray,screen:ScreenPass|readonly ScreenPass[]) {
@@ -302,77 +302,77 @@ export class ScreenPasses {
     if(width!==gl.drawingBufferWidth||height!==gl.drawingBufferHeight||rgba.length!==width*height*4)
       throw RangeError('Exposure target resized')
     const source=new Uint8Array(rgba.buffer,rgba.byteOffset,rgba.byteLength)
-    if(!this.plate||this.plate.image.width!==width||this.plate.image.height!==height){
-      this.plate?.dispose()
-      this.plate=new DataTexture(source,width,height)
-      this.plate.colorSpace=SRGBColorSpace
-    }else this.plate.image.data=source
-    this.plate.needsUpdate=true
+    if(!this.#plate||this.#plate.image.width!==width||this.#plate.image.height!==height){
+      this.#plate?.dispose()
+      this.#plate=new DataTexture(source,width,height)
+      this.#plate.colorSpace=SRGBColorSpace
+    }else this.#plate.image.data=source
+    this.#plate.needsUpdate=true
     const clear=renderer.autoClear
     const color=renderer.getClearColor(new Color()),alpha=renderer.getClearAlpha()
     try{
       renderer.autoClear=false
       renderer.setClearColor(0,0)
       renderer.clear()
-      this.draw({width,height,items:[{x:0,y:0,width,height}]},this.plate)
-      for(const layer of layers)if(layer.capture!==false)this.draw(layer)
+      this.#draw({width,height,items:[{x:0,y:0,width,height}]},this.#plate)
+      for(const layer of layers)if(layer.capture!==false)this.#draw(layer)
     }finally{
       renderer.autoClear=clear
       renderer.setClearColor(color,alpha)
-      this.end()
+      this.#end()
     }
   }
 
-  private draw(pass: ScreenPass, plate?:Texture, flipTarget = false) {
-    const start = this.cursor
+  #draw(pass: ScreenPass, plate?:Texture, flipTarget = false) {
+    const start = this.#cursor
     let batch: Batch | undefined
     let masks:ScreenItem['masks']
     for (const item of pass.items) {
       if (!item.width || !item.height || item.opacity === 0) continue
-      const map = plate ?? this.texture(item)
+      const map = plate ?? this.#texture(item)
       if (!batch || batch.mesh.material.map !== map || batch.blend !== (item.blend ?? 'normal') || masks!==item.masks) {
-        batch = this.batches[this.cursor] ??= new Batch()
+        batch = this.#batches[this.#cursor] ??= new Batch()
         masks=item.masks
-        batch.begin(map,this.cursor++,item.blend ?? 'normal',masks,this.texture)
-        this.scene.add(batch.mesh)
+        batch.begin(map,this.#cursor++,item.blend ?? 'normal',masks,this.#texture)
+        this.#scene.add(batch.mesh)
       }
       batch.append(item)
     }
-    for (let i=start;i<this.cursor;i++) this.batches[i].finish()
-    this.camera.right = pass.width
-    this.camera.top = flipTarget ? pass.height : 0
-    this.camera.bottom = flipTarget ? 0 : pass.height
-    this.camera.updateProjectionMatrix()
-    try { this.renderer.render(this.scene,this.camera) }
-    finally { this.scene.clear() }
-    if (pass.effects) (this.effects ??= new ScreenEffectsPass()).draw(this.renderer,pass)
+    for (let i=start;i<this.#cursor;i++) this.#batches[i].finish()
+    this.#camera.right = pass.width
+    this.#camera.top = flipTarget ? pass.height : 0
+    this.#camera.bottom = flipTarget ? 0 : pass.height
+    this.#camera.updateProjectionMatrix()
+    try { this.renderer.render(this.#scene,this.#camera) }
+    finally { this.#scene.clear() }
+    if (pass.effects) (this.#effects ??= new ScreenEffectsPass()).draw(this.renderer,pass)
   }
 
   // Only the last presented world can receive pointer input.
   pick(x: number,y: number,scene: Scene) {
-    if (!this.worldCamera || !this.surfaces.size || !(x>=0 && x<=1 && y>=0 && y<=1)) return null
-    this.ray.setFromCamera(new Vector2(2*x-1,1-2*y),this.worldCamera)
-    const hit = this.ray.intersectObjects(scene.children,true).find(hit => hit.object instanceof Mesh && hit.object.visible)
+    if (!this.#worldCamera || !this.#surfaces.size || !(x>=0 && x<=1 && y>=0 && y<=1)) return null
+    this.#ray.setFromCamera(new Vector2(2*x-1,1-2*y),this.#worldCamera)
+    const hit = this.#ray.intersectObjects(scene.children,true).find(hit => hit.object instanceof Mesh && hit.object.visible)
     if (!hit?.uv) return null
-    const node = this.surfaces.get(hit.object as Mesh)
+    const node = this.#surfaces.get(hit.object as Mesh)
     if (!node) return null
-    const target = this.targets.get(node)!
+    const target = this.#targets.get(node)!
     return {node,x:hit.uv.x*target.width,y:(1-hit.uv.y)*target.height}
   }
 
-  private screen(pass: Screen,mesh: Mesh) {
-    let target = this.targets.get(pass.node)
+  #screen(pass: Screen,mesh: Mesh) {
+    let target = this.#targets.get(pass.node)
     if (!target) {
       target = new WebGLRenderTarget(pass.width,pass.height,{depthBuffer:false,magFilter:NearestFilter,minFilter:NearestFilter})
-      this.targets.set(pass.node,target)
+      this.#targets.set(pass.node,target)
     }
     target.setSize(pass.width,pass.height)
-    this.surfaces.set(mesh,pass.node)
+    this.#surfaces.set(mesh,pass.node)
     this.renderer.setRenderTarget(target)
     // WebGPU samples the first row of a render target at v=0. The top of
     // the mesh is v=1 on both backends. Reverse only the offscreen draw so
     // labels line up with pickScreen and leave the on-screen HUD upright.
-    this.draw(pass, undefined, 'isWebGPURenderer' in this.renderer)
+    this.#draw(pass, undefined, 'isWebGPURenderer' in this.renderer)
     this.renderer.setRenderTarget(null)
     const material = mesh.material as MeshStandardMaterial
     if (!material.emissiveMap) material.needsUpdate = true
@@ -383,8 +383,8 @@ export class ScreenPasses {
 
   render(scene: Scene,camera: Camera,frame: Frame3D,object: (id: string) => Mesh,capture: boolean,
     reflection?:import('./reflections.js').SceneReflection) {
-    this.surfaces.clear()
-    this.worldCamera = camera
+    this.#surfaces.clear()
+    this.#worldCamera = camera
     const renderer = this.renderer
     if (!reflection && !frame.overlays?.length && !frame.screens?.length) {
       this.dispose()
@@ -399,12 +399,12 @@ export class ScreenPasses {
       const active = new Set<string>()
       for (const pass of frame.screens ?? []) {
         active.add(pass.node)
-        this.screen(pass,object(pass.node))
+        this.#screen(pass,object(pass.node))
       }
-      for (const [id,target] of this.targets) {
+      for (const [id,target] of this.#targets) {
         if (!active.has(id)) {
           target.dispose()
-          this.targets.delete(id)
+          this.#targets.delete(id)
         }
       }
       // Capture after updating world screens. Keep all six faces in the draw counts.
@@ -413,39 +413,39 @@ export class ScreenPasses {
       renderer.autoClear = false
       if (frame.overlays?.length) renderer.clearDepth()
       for (const pass of frame.overlays ?? []) {
-        if (!capture || pass.capture !== false) this.draw(pass)
+        if (!capture || pass.capture !== false) this.#draw(pass)
       }
     } finally {
       renderer.setRenderTarget(null)
       renderer.autoClear = autoClear
       renderer.info.autoReset = autoReset
-      this.end()
+      this.#end()
     }
   }
 
-  private end() {
-    while (this.batches.length > this.cursor) this.batches.pop()!.dispose()
-    this.cursor = 0
-    for (const [key,texture] of this.textures) {
-      if (!this.used.has(key)) {
+  #end() {
+    while (this.#batches.length > this.#cursor) this.#batches.pop()!.dispose()
+    this.#cursor = 0
+    for (const [key,texture] of this.#textures) {
+      if (!this.#used.has(key)) {
         texture.dispose()
-        this.textures.delete(key)
+        this.#textures.delete(key)
       }
     }
-    this.used.clear()
+    this.#used.clear()
   }
 
   dispose() {
-    this.cursor = 0
-    this.used.clear()
-    this.end()
-    for (const target of this.targets.values()) target.dispose()
-    this.targets.clear()
-    this.surfaces.clear()
-    this.plate?.dispose()
-    this.plate=undefined
-    this.effects?.dispose()
-    this.effects = undefined
-    this.worldCamera = undefined
+    this.#cursor = 0
+    this.#used.clear()
+    this.#end()
+    for (const target of this.#targets.values()) target.dispose()
+    this.#targets.clear()
+    this.#surfaces.clear()
+    this.#plate?.dispose()
+    this.#plate=undefined
+    this.#effects?.dispose()
+    this.#effects = undefined
+    this.#worldCamera = undefined
   }
 }

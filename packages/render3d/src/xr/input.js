@@ -1,6 +1,7 @@
 /** Attach before headset.start so each controller's connection is observed. */
 export function attachXRInput(headset,{press,up,turn,canSqueeze,tracked,grab,release,cancel:lost,menu,sources=new Map()}={}){
   const slots=[],remove=[]
+  let enabled=true
   function listen(target,type,fn){
     target.addEventListener(type,fn)
     remove.push(()=>target.removeEventListener(type,fn))
@@ -12,9 +13,10 @@ export function attachXRInput(headset,{press,up,turn,canSqueeze,tracked,grab,rel
     // A pinch can also fire select. Only the final release ends the press.
     let pendingPinch=false
     function begin(kind){
-      if(!sources.has(pointer)||held.has(kind)||!pointer.visible)return
+      if(!enabled||!sources.has(pointer)||held.has(kind)||!pointer.visible)return
+      if(kind==='squeeze'&&(gripping||(canSqueeze&&!canSqueeze(pointer))))return
       if(kind==='squeeze'&&grab){
-        if(!gripping){gripping=true;grab(pointer)}
+        gripping=true;grab(pointer)
         return
       }
       held.add(kind)
@@ -25,7 +27,8 @@ export function attachXRInput(headset,{press,up,turn,canSqueeze,tracked,grab,rel
       if(held.delete(kind)&&!held.size)up?.(pointer)
     }
     function cancel(){
-      pendingPinch=latched=button=false
+      // Keep physical edge latches across tracking or focus loss until neutral.
+      pendingPinch=false
       if((active||held.size||gripping)&&lost)lost(pointer)
       active=false
       if(gripping){gripping=false;if(!lost)release?.(pointer)}
@@ -34,11 +37,12 @@ export function attachXRInput(headset,{press,up,turn,canSqueeze,tracked,grab,rel
       up?.(pointer)
     }
     function disconnect(){
+      latched=button=false
       sources.delete(pointer)
       cancel()
     }
     listen(pointer,'connected',event=>{
-      if(sources.has(pointer)&&sources.get(pointer)!==event.data)cancel()
+      if(sources.has(pointer)&&sources.get(pointer)!==event.data)disconnect()
       sources.set(pointer,event.data)
     })
     listen(pointer,'disconnected',disconnect)
@@ -47,14 +51,12 @@ export function attachXRInput(headset,{press,up,turn,canSqueeze,tracked,grab,rel
       begin('select')
     })
     listen(pointer,'selectend',()=>end('select'))
-    listen(pointer,'squeezestart',()=>{
-      if(!canSqueeze||canSqueeze(pointer))begin('squeeze')
-    })
+    listen(pointer,'squeezestart',()=>begin('squeeze'))
     listen(pointer,'squeezeend',()=>end('squeeze'))
     // Three emits pinch events before updating the ray for this frame.
-    listen(hand,'pinchstart',()=>{pendingPinch=true})
+    listen(hand,'pinchstart',()=>{pendingPinch=enabled})
     listen(hand,'pinchend',()=>{pendingPinch=false;end('pinch')})
-    slots.push({disconnect,update(){
+    slots.push({disconnect,cancel,update(){
       const source=sources.get(pointer)
       if(!source||!pointer.visible){cancel();return}
       active=true
@@ -73,7 +75,11 @@ export function attachXRInput(headset,{press,up,turn,canSqueeze,tracked,grab,rel
     }})
   }
   return {
-    update(){for(const slot of slots)slot.update()},
+    setEnabled(value){
+      enabled=value
+      if(!enabled)for(const slot of slots)slot.cancel()
+    },
+    update(){if(enabled)for(const slot of slots)slot.update()},
     dispose(){
       for(const off of remove.splice(0))off()
       for(const slot of slots.splice(0))slot.disconnect()

@@ -121,3 +121,33 @@ test('particle centres follow absolute seeks, retaining bounds storage and clear
   e.dispose()
   assert.equal(scene.children.length,0)
 })
+
+test('realistic portrait variants follow base surfaces within their own pooled actor',()=>{
+  const pool=new Map()
+  const make=name=>{
+    const material=new MeshStandardMaterial()
+    material.name=name
+    return new Mesh(undefined,material)
+  }
+  const face=make('face'),fabric=make('fabric'),next=make('next')
+  const meshes=[face,fabric,next],sources=meshes.map(m=>m.material)
+  const first=bindActorMaterials([face,fabric],false,pool)
+  const second=bindActorMaterials([next],false,pool)
+  const portrait=portraitBinding([face,fabric])
+  const order=()=>meshes.map(object=>({object,material:object.material,groupOrder:0,renderOrder:0,z:0,id:object.id}))
+    .sort(actorOpaqueSort).map(d=>d.material.name)
+  try{
+    for(const quality of ['quality','balanced','quality']){
+      first.update({fabric:0x123456})
+      portrait.apply({version:1,quality,materials:{face:{role:'skin'}}})
+      assert.deepEqual(order(),['fabric','face','next'])
+      portrait.reset()
+      assert.deepEqual(order(),['face','fabric','next'])
+    }
+  }finally{
+    portrait.dispose()
+    first.dispose();second.dispose();releasePool(pool)
+    for(const mesh of meshes)mesh.geometry.dispose()
+    for(const material of sources)material.dispose()
+  }
+})

@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>WebGL2 repeatability control</title>
+<h1>WebGL2 repeatability control</h1>
+<p>One draw per frame, eight fixed buffers, 128 reads each. Each buffer's first read is its reference.
+Changed counts exclude the reference. Pixel coordinates start at the lower left.</p>
+<button>Run comparison</button>
+<pre aria-live="polite"></pre>
+<script>
+'use strict'
+const width=320, height=180, triangles=800
+function vertices(phase){
+  const data=new Float32Array(triangles*6)
+  for(let i=0;i<data.length/2;i++){
+    const a=phase*.31+Math.floor(i/3)*1.93
+    const t=i%3*2*Math.PI/3
+    data[2*i]=.09*Math.cos(t)+.34*Math.sin(a)
+    data[2*i+1]=.09*Math.sin(t)+.34*Math.cos(a)
+  }
+  return data
+}
+function measure(gl,phase){
+  gl.bufferData(gl.ARRAY_BUFFER,vertices(phase),gl.STATIC_DRAW)
+  const first=new Uint8Array(width*height*4), pixels=new Uint8Array(first.length)
+  const row={phase,changed:0,peak:0}
+  for(let i=0;i<128;i++){
+    gl.clear(gl.COLOR_BUFFER_BIT)
+    gl.drawArrays(gl.TRIANGLES,0,triangles*3)
+    gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,pixels)
+    if(!i){
+      first.set(pixels)
+      if(!first.some((v,k)=>v!==first[k%4]))throw Error('Blank reference')
+      continue
+    }
+    let changed=false
+    for(let k=0;k<pixels.length;k++)if(pixels[k]!==first[k]){
+      changed=true
+      row.peak=Math.max(row.peak,Math.abs(pixels[k]-first[k]))
+      row.first??={repeat:i,x:(k>>2)%width,y:Math.floor(k/(4*width)),
+        channel:'RGBA'[k%4],expected:first[k],actual:pixels[k]}
+    }
+    if(changed)row.changed++
+  }
+  if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('Invalid WebGL readback')
+  return row
+}
+function check(mode){
+  const canvas=document.createElement('canvas')
+  canvas.width=width
+  canvas.height=height
+  const gl=canvas.getContext('webgl2',{antialias:mode!=='single',alpha:true})
+  if(!gl)throw Error('WebGL2 unavailable')
+  const buffer=gl.createBuffer(), program=gl.createProgram()
+  try{
+    const ext=gl.getExtension('WEBGL_debug_renderer_info')
+    const gpu=ext&&gl.getParameter(ext.UNMASKED_RENDERER_WEBGL)
+    const samples=gl.getParameter(gl.SAMPLES)
+    if(samples!==(mode==='single'?0:4))throw Error(mode+' has unexpected sample count '+samples)
+    for(const [kind,source] of [
+      [gl.VERTEX_SHADER,`#version 300 es
+        layout(location=0) in vec2 position;
+        void main(){gl_Position=vec4(position,0.,1.);}`],
+      [gl.FRAGMENT_SHADER,`#version 300 es
+        precision highp float;
+        uniform float alpha;
+        out vec4 color;
+        void main(){color=vec4(.31,.54,.67,alpha);}`]
+    ]){
+      const shader=gl.createShader(kind)
+      gl.shaderSource(shader,source)
+      gl.compileShader(shader)
+      gl.attachShader(program,shader)
+      gl.deleteShader(shader)
+    }
+    gl.linkProgram(program)
+    if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
+    gl.useProgram(program)
+    gl.enable(gl.BLEND)
+    gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ONE,gl.ONE_MINUS_SRC_ALPHA)
+    gl.clearColor(.02,.02,.067,1)
+    gl.uniform1f(gl.getUniformLocation(program,'alpha'),mode==='opaque'?1:.23)
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffer)
+    gl.enableVertexAttribArray(0)
+    gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0)
+    const rows=Array.from({length:8},(_,i)=>measure(gl,i))
+    return {mode,gpu,samples,changed:rows.reduce((n,r)=>n+r.changed,0),rows}
+  }finally{
+    gl.deleteBuffer(buffer)
+    gl.deleteProgram(program)
+    gl.getExtension('WEBGL_lose_context')?.loseContext()
+  }
+}
+const output=document.querySelector('pre')
+document.querySelector('button').onclick=async function(){
+  this.disabled=true
+  output.textContent='Running…'
+  const report={browser:navigator.userAgent,results:[]}
+  try{
+    for(const mode of ['blended','opaque','single']){
+      await new Promise(requestAnimationFrame)
+      report.results.push(check(mode))
+    }
+  }catch(error){report.error=String(error)}
+  finally{
+    output.textContent=JSON.stringify(report,null,2)
+    this.disabled=false
+  }
+}
+</script>
+</html>

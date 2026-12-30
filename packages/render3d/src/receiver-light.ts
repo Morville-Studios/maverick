@@ -80,7 +80,7 @@ export function bindLighting(material:MeshStandardMaterial,first:ReceiverLightin
   return {uniforms,update}
 }
 
-export const receiverHeader=`
+export const receiverHeader=/* glsl */ `
 uniform highp sampler2D lightTable;
 uniform int lightCount,blockCount;
 uniform vec4 cloudSphere,cloudAxis;
@@ -112,7 +112,7 @@ vec3 localLighting(vec3 n){
   return sum;
 }
 `
-export const receiverBody=`
+export const receiverBody=/* glsl */ `
   vec3 shadowDelta=litWorld-cloudSphere.xyz;
   float radial=length(shadowDelta-dot(shadowDelta,cloudAxis.xyz)*cloudAxis.xyz);
   float visibility=1.-cloudAxis.w*(1.-smoothstep(0.,cloudSphere.w,radial));

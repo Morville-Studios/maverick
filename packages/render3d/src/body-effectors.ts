@@ -4,7 +4,7 @@ import {evaluatePose3D,type LimbConstraint3D} from './pose-evaluation.js'
 import {solveEffectors3D} from './effector-chains.js'
 import {add,clamp,length,sub,vector,zero} from './rig-math.js'
 
-export type BodyEffector3D=Pick<LimbConstraint3D,'id'|'base'|'middle'|'end'|'target'|'pole'|'bend'|'orientation'>&{
+export type BodyEffector3D=Pick<LimbConstraint3D,'id'|'base'|'middle'|'end'|'target'|'pole'|'bend'|'orientation'|'endLimit'>&{
   /** Higher values win first. Equal priorities share a squared error objective. */
   priority:number
   /** Permitted endpoint error in metres. */
@@ -30,7 +30,7 @@ export function solveBodyEffectors3D(info:AssetInfo,source:Actor3D,sample:(a:Act
   const limit=vector(options.maxTranslation)
   if(source.attachedTo||!effectors.length||limit.some(n=>n<0))throw RangeError('Invalid body or translation limit')
   const owners=new Set<string>(),ids=new Set<string>()
-  const constraints=effectors.map(({id,base,middle,end,target,pole,bend,orientation,priority,tolerance})=>{
+  const constraints=effectors.map(({id,base,middle,end,target,pole,bend,orientation,endLimit,priority,tolerance})=>{
     if(!id||ids.has(id)||!Number.isFinite(priority)||!Number.isFinite(tolerance)||tolerance<0)
       throw RangeError('Invalid body effector')
     ids.add(id)
@@ -38,7 +38,7 @@ export function solveBodyEffectors3D(info:AssetInfo,source:Actor3D,sample:(a:Act
       if(owners.has(joint))throw Error('Competing constraints on '+joint)
       owners.add(joint)
     }
-    return {id,base,middle,end,target,pole,bend,orientation}
+    return {id,base,middle,end,target,pole,bend,orientation,endLimit}
   })
   const pose=evaluatePose3D(info,source,sample,{seconds}).pose
   const chains=constraints.map(({id,base,middle,end,target,pole,bend})=>({

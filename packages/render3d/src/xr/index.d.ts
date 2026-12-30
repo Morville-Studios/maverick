@@ -26,7 +26,35 @@ export function attachXRInput<Group extends {visible:boolean}>(headset:{
   /** Positive for left and negative for right, once per stick deflection. */
   turn?:(direction:1|-1)=>void
   tracked?:(pointer:Group,hand:Group,source:XRInputSource3D,index:0|1)=>void
-}):{update():void;dispose():void}
+}):{update():void;dispose():void;setEnabled(enabled:boolean):void}
+
+/** Check immersive VR availability without requesting a session. */
+export function supportsVR3D():Promise<boolean>
+export interface XRSessionOptions3D {
+  optionalFeatures?:string[]
+  /** Separate setup and stereo deadlines in milliseconds. Defaults to 10000. */
+  timeoutMs?:number
+  /** Suspend desktop rendering here. The manager disposes the returned headset.
+   * Release input and application resources on signal abort. */
+  setup(session:EventTarget & {readonly frameRate?:number;readonly enabledFeatures?:readonly string[];readonly visibilityState:string},
+    signal:AbortSignal):XRSessionSetup3D|Promise<XRSessionSetup3D>
+  onReady?(size:[number,number]):void
+  onVisibility?(state:string):void
+  /** Draw synchronously even behind an overlay. Pause gameplay when unfocused. */
+  onFrame(timeMs:number,focused:boolean):void
+  /** Called once, including denied requests. Restore desktop ownership here. */
+  onEnd(error?:Error):void
+}
+export interface XRSessionSetup3D {
+  headset:Pick<ReturnType<typeof createHeadset>,'start'|'prepare'|'stereoDrawn'|'dispose'>
+  input?:{setEnabled(enabled:boolean):void}
+  scale?:number
+  direct?:boolean
+}
+export function startXRSession3D(canvas:HTMLCanvasElement,options:XRSessionOptions3D):{
+  readonly signal:AbortSignal
+  end(error?:Error):void
+}
 
 /** Supply a Three.js group. The host owns the session and frame clock. */
 export function createHeadset<Group extends {isGroup:boolean}>(

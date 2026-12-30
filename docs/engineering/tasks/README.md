@@ -1,5 +1,11 @@
 # Task ledger
 
+[MAV-165 · Next milestone illustration rendering](MAV-165.md) · [CIN-MAV-INK-01](../../SPEC-INK.md). Planned separately from 1.3.0.
+
+[MAV-164 · 1.3.0 release qualification](MAV-164.md) · [R13-01–25](../../SPEC-1.3.0.md). Active. Preserve prior evidence.
+
+[MAV-163 · Concert V1 runtime review](MAV-163.md) · M1–M7, matched controls and [partner handoff](../../HANDOFF-130.md).
+
 [MAV-161 · 1.2.0 character fidelity](MAV-161.md) · Eight supplemental checks including speech contacts and hair coverage.
 
 [1.2.0 combined work order](MAV-159.md) · 74 runtime, integration, testing, compatibility and release checks plus five facial checks in MAV-158. Active. See the combined ledger for baseline and progress.
@@ -201,3 +207,4 @@ The historical Circus delegation order and worker boundaries are in [the 2026-11
 - [MAV-145 – Shared playback and rendering milestone](MAV-145.md)
 
 - [MAV-160 – Signal Run website demo](MAV-160.md)
+- [MAV-162 – Shared VR session recovery](MAV-162.md)

@@ -40,6 +40,39 @@ Keep the revision paired with the state the player actually used. A conflict req
 
 Use `session.delete(slot, revision)` for removal. An empty slot returns a null envelope. Revision zero means it was never written. A deletion preserves its revision to prevent older sessions from restoring deleted progress. Existing slot permissions, checkpoint and autosave identifiers, validation, migrations and synchronous confirmation callbacks apply. Collect user input before starting the transaction. Pass a synchronous confirmation callback after approval. Loading migrates only in memory. Explicitly save with the observed revision to commit migrated data.
 
+## Bind a player menu from 1.3.0
+
+Use `createSessionSaveMenu` for an asynchronous IndexedDB game. Keep `createSaveMenu` for existing synchronous slots. The game owns the session, captures a detached snapshot and restores validated data. Pass the returned menu as the shell's `saves` option. Give one menu responsibility for manual writes. If gameplay has already loaded a manual slot, supply its observed revision. The menu needs read access to verify revisions. Leave write-only slots to game code.
+
+```ts
+import { createSessionSaveMenu, openSaveSession, SaveManager } from '@morvillestudios/maverick'
+
+const policy = {
+  manual: ['campaign'],
+  validate: (v: unknown): v is number => Number.isSafeInteger(v)
+}
+const opened = await openSaveSession('island', 1, policy)
+if (!opened.ok) throw Error(opened.reason)
+const session = opened.value
+const initial = await session.load('campaign')
+if (!initial.ok) {
+  session.close()
+  throw Error(initial.reason)
+}
+let stage = initial.value.envelope?.data ?? 1
+const saves = createSessionSaveMenu(session, () => stage, value => { stage = value }, {
+  loaded: { slot: 'campaign', revision: initial.value.revision },
+  legacy: new SaveManager('island', 1).slots(policy)
+})
+// Supply { shell: { saves } } when mounting the game. Close session at teardown.
+```
+
+The menu reads the current revision on opening and when the selected slot changes. A newer revision disables replacement until the player explicitly loads it, accepts a newly empty slot or selects a different slot. The menu requires read permission to inspect revisions. Automatic slots remain load-only. A failed write keeps local progress intact.
+
+Omit `legacy` unless offering migration. **Import** requires an untouched manual destination and explicit approval. It copies the source without changing the current game or the old slot. Choose **Load** to play the imported progress. A deleted destination is never treated as untouched. Test rollback on the original store before allowing new legacy writes.
+
+Overwrite, deletion and import ask for confirmation before starting a transaction. Supply `confirm(action, slot, savedAt)` for a game-owned prompt returning a boolean or promise. Reject or close the dialog while the prompt is pending to cancel. Once submitted, a transaction can finish even after closing. Duplicate clicks are disabled during the operation. Late reads cannot restore gameplay into a closed dialog. On reopening, the menu reads the committed state.
+
 ## Bring existing saves forward
 
 1. Stop legacy writers and keep a backup. Open both APIs with the same game namespace, current schema and policy. The stores are separate.
@@ -50,5 +83,7 @@ Use `session.delete(slot, revision)` for removal. An empty slot returns a null e
 The browser controls storage availability and retention. A denied or unavailable IndexedDB returns `storage`. Quota exhaustion can return `quota`. Tell players progress is unsaved and retain in-memory progress for recovery. Do not silently create a second save store. Invalid namespace, version or slot declarations reject the opening promise. These sessions coordinate one origin and storage partition, without cross-device synchronization.
 
 ## Verify
+
+After building, with Playwright and its browsers available, run `node tools/qa/browser-matrix12.mjs`. [The session menu browser check](../tools/qa/session-menu13.mjs) uses two same-origin tabs and covers stale writes and deletes, replayed clicks, closure, interruption before consent, migration refusal and acceptance, automatic slots and recovery from a simulated quota failure.
 
 After building, run `node tools/qa/browser-game-shell.mjs`. The concurrent save checks race two sessions across 20 interleavings each with the browser's default capabilities and with Web Locks disabled. They verify migration failure, stale writes and deletes, termination of an active worker and independent progress in a second slot.

@@ -2,6 +2,9 @@ import {safeShader} from '../shader-graph.js'
 import {gatherShader,indirectShader} from './indirect.js'
 import {createPaintMask,brushShader} from './paint.js'
 import {studio} from './lighting.js'
+import {activeAtmosphere,createAtmosphere} from './atmosphere.js'
+import {compositeShader} from './density-shader.js'
+import {softSmokePass} from './soft-particles.js'
 import {kelvin,studioLights} from './finishing.js'
 import * as T from 'three'
 import {RectAreaLightUniformsLib} from 'three/addons/lights/RectAreaLightUniformsLib.js'
@@ -182,8 +185,8 @@ export function projection(lens,view,width,height){
   lens.projectionMatrixInverse.copy(lens.projectionMatrix).invert()
 }
 
-export function createOptics(renderer){
-  let buffer,quad,irradiance,gather
+export function createOptics(renderer,offline=false){
+  let buffer,quad,irradiance,gather,air,smoke
   const materials=[]
   const stage=new T.Scene(),screen=new T.OrthographicCamera(-1,1,1,-1,0,1)
   const hdr=!!renderer.extensions.has('EXT_color_buffer_float')
@@ -192,6 +195,8 @@ export function createOptics(renderer){
   const lamps=new Map()
   function addLight(spec,i,group){
     const {kind,position,color,intensity,target=[0,1,0]}=spec
+    if(spec.normalBias!==undefined&&(!Number.isFinite(spec.normalBias)||spec.normalBias<0||spec.normalBias>.1))
+      throw RangeError('Invalid light normalBias')
     if(!intensity)return
     const id=i+':'+kind
     let l=lamps.get(id)
@@ -219,26 +224,28 @@ export function createOptics(renderer){
       if(l.shadow.mapSize.x!==resolution){
         l.shadow.map?.dispose();l.shadow.map=null;l.shadow.mapSize.set(resolution,resolution)
       }
-      l.shadow.normalBias=.008
+      l.shadow.normalBias=spec.normalBias??.008
       l.shadow.radius=spec.radius??3
     }
     group.add(l)
   }
   function allocate(material){
     buffer=new T.WebGLRenderTarget(1,1,{type:hdr?T.HalfFloatType:T.UnsignedByteType,
-      depthTexture:new T.DepthTexture(1,1),samples:Math.min(4,renderer.capabilities.maxSamples)})
+      depthTexture:new T.DepthTexture(1,1),samples:offline?0:Math.min(4,renderer.capabilities.maxSamples)})
     quad=new T.Mesh(new T.PlaneGeometry(2,2),material)
     stage.add(quad)
   }
   // Keep optional taps out of the default GPU program. Even an inactive
   // uniform branch can change sampling at the edges of existing shots.
-  function lensMaterial(protectedEdges,indirect,post,denoise){
-    const index=(protectedEdges?1:0)+(indirect?2:0)+(post?4:0)+(indirect&&denoise?8:0)
+  function lensMaterial(protectedEdges,indirect,post,denoise,local){
+    const index=(protectedEdges?1:0)+(indirect?2:0)+(post?4:0)+(indirect&&denoise?8:0)+(local?16:0)
     const cached=materials[index]
     if(cached&&cached.userData.postKey===post?.key)return cached
     cached?.dispose()
     let shader=indirect?fragmentShader.replace('void main(){',indirectShader+'\nvoid main(){')
       .replace(' color=mix(color,vec3(.32', ' color+=bounce(coord);\n color=mix(color,vec3(.32'):fragmentShader
+    if(local)shader=shader.replace('void main(){',compositeShader+'\nvoid main(){')
+      .replace(' color+=halation', ' vec4 air=sampleAir(coord,z); color=color*air.a+air.rgb; source.a=1.-(1.-source.a)*air.a;\n color+=halation')
     if(post)shader=post.header+shader.replace(' gl_FragColor=vec4(max(color',' color='+post.rgb+';\n gl_FragColor=vec4(max(color')
     const material=materials[index]=new T.ShaderMaterial({
       defines:{...(indirect&&denoise&&{BOUNCE_DENOISE:1}),...(protectedEdges&&{DEPTH_AWARE_FOCUS:1}),...(indirect&&hdr&&{BOUNCE_VIEW_DEPTH:1})},
@@ -260,13 +267,19 @@ export function createOptics(renderer){
       scene.add(group)
       if(!anime&&!view.settings&&!view.lut)return lighting.apply(scene,lens,view,paint)
       const post=safeShader(s.postShader,true)
-      const material=lensMaterial(s.depthAwareFocus,s.indirect&&(s.indirect.strength??1)>0,post,s.indirect?.denoise)
+      const particles=s.atmosphere?.softParticles?(smoke??=softSmokePass()).collect(scene):null
+      const local=particles?.length||activeAtmosphere(s.atmosphere)
+      const material=lensMaterial(s.depthAwareFocus,s.indirect&&(s.indirect.strength??1)>0,post,s.indirect?.denoise,local)
       if(post)for(const [name,v] of Object.entries(post.values))(material.uniforms[name]??={}).value=v.value
       if(!buffer)allocate(material)
       quad.material=material
       buffer.setSize(width,height)
       renderer.setRenderTarget(buffer)
-      lighting.apply(scene,lens,view,paint)
+      if(particles?.length){
+        for(const mesh of particles)mesh.visible=false
+        try{lighting.apply(scene,lens,view,paint)}
+        finally{for(const mesh of particles)mesh.visible=true}
+      }else lighting.apply(scene,lens,view,paint)
       renderer.setRenderTarget(old)
       const sensor=s.sensorHeight??20.25
       const focal=.001*sensor/(2*Math.tan(T.MathUtils.degToRad(lens.fov)*.5))
@@ -295,6 +308,17 @@ export function createOptics(renderer){
         exposure:s.exposure??0,temperature:((s.temperature??6500)-6500)/6000,tint:s.tint??0,
         contrast:s.contrast??1,saturation:s.saturation??1,bloom:s.bloom??0,contacts:s.contacts??0,
         vignette:s.vignette??0,grain:s.grain??0,fog:s.fog??0,rolloff:s.rolloff??0,seed:view.seed??0,outline:s.outline??0}
+      if(local){
+        air??=createAtmosphere(hdr,material.vertexShader)
+        air.configure(s.atmosphere,group.children,width,height,values)
+        quad.material=air.material
+        renderer.setRenderTarget(air.buffer)
+        draw(screen,stage)
+        if(particles?.length)smoke.render(renderer,lens,particles,draw,air.buffer,values,s.atmosphere.softness??.08)
+        renderer.setRenderTarget(old)
+        quad.material=material
+        values.localAir=air.buffer.texture
+      }
       if(s.indirect&&(s.indirect.strength??1)>0){
         // Only diffuse irradiance is low frequency. Preserve full-resolution
         // MSAA color and depth through every direct, material and lens pass.
@@ -330,7 +354,7 @@ export function createOptics(renderer){
   return {apply,hdr,dispose(){
     for(const l of lamps.values())l.shadow?.dispose()
     for(const material of materials)material?.dispose()
-    irradiance?.dispose();gather?.dispose()
+    irradiance?.dispose();gather?.dispose();air?.dispose();smoke?.dispose()
     masks.dispose();lighting.dispose();lamps.clear();quad?.geometry.dispose();buffer?.dispose()
   }}
 }

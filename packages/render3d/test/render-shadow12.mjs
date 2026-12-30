@@ -68,7 +68,7 @@ export async function check(boxes){
       }
       live.parts=parts.slice(0,1)
       const off=draw(false),on=draw(true,focus)
-      report.removed=on.reduce((count,v,i)=>count+(Math.abs(off[i]-v)>1),0)
+      report.removed=on.reduce((count,v,i)=>count+(off[i]!==v),0)
       assert(!report.removed&&report.focused>report.legacy&&gl.getError()===gl.NO_ERROR,JSON.stringify(report))
       assert(report.frames===48&&report.maxError<=2&&report.maxStepError<=1,
         'Moving shadow exceeded approved edge or motion tolerance '+JSON.stringify(report))

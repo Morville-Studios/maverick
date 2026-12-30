@@ -53,7 +53,7 @@
 
   <div class="layout">
     <aside class="sidebar">
-      <span class="version-pill">v1.2.0 Wiki</span>
+      <span class="version-pill">v1.3.0 Wiki</span>
       <div class="nav-group">
         <div class="nav-label">Beginner</div>
         <ul class="nav-list">
@@ -95,15 +95,15 @@
       <p class="lead">Prevent players from getting stuck on outdated sprites, audio, or builds cached by Cloudflare Pages or other CDNs.</p>
 
       <h2>1. Asset URL Versioning (<code>AssetManifest.version</code> &amp; <code>setCacheBust</code>)</h2>
-      <p>Static CDNs cache images and audio aggressively. Pass <code>version</code> in <code>AssetManifest</code> (or call <code>this.Sprites.setCacheBust('1.2.0')</code> / <code>this.Sounds.setCacheBust('1.2.0')</code>) so URLs automatically resolve to <code>hero.png?v=1.2.0</code> while leaving <code>data:</code> and <code>blob:</code> URIs untouched.</p>
+      <p>Static CDNs cache images and audio aggressively. Pass <code>version</code> in <code>AssetManifest</code> (or call <code>this.Sprites.setCacheBust('1.3.0')</code> / <code>this.Sounds.setCacheBust('1.3.0')</code>) so URLs automatically resolve to <code>hero.png?v=1.3.0</code> while leaving <code>data:</code> and <code>blob:</code> URIs untouched.</p>
       <p>Put the import at the top of your file. Run the loading excerpt in an async game method using your own image and sound paths. Serve the version file from your app for the next example.</p>
       <pre><code>import { AssetManifestLoader, VersionChecker } from '@morvillestudios/maverick';
 
 await AssetManifestLoader.load(
   {
-    version: '1.2.0',
-    images: { hero: './assets/hero.png' }, // -> ./assets/hero.png?v=1.2.0
-    sounds: { bgm: './assets/bgm.mp3' },   // -> ./assets/bgm.mp3?v=1.2.0
+    version: '1.3.0',
+    images: { hero: './assets/hero.png' }, // -> ./assets/hero.png?v=1.3.0
+    sounds: { bgm: './assets/bgm.mp3' },   // -> ./assets/bgm.mp3?v=1.3.0
   },
   this.Sprites,
   this.Sounds
@@ -112,7 +112,7 @@ await AssetManifestLoader.load(
       <h2>2. Live Deploy Detection (<code>VersionChecker</code>)</h2>
       <p><code>VersionChecker</code> polls a tiny <code>version.json</code> file using <code>cache: 'no-store'</code> and a fresh <code>_t=...</code> timestamp query. When a newer build is deployed, prompt the player or call <code>VersionChecker.reloadApp()</code>.</p>
       <pre><code>const checker = new VersionChecker({
-  currentVersion: '1.2.0',
+  currentVersion: '1.3.0',
   versionUrl: './version.json',
   pollIntervalMs: 60_000,
   onUpdateAvailable: (res) =&gt; {
@@ -130,7 +130,7 @@ checker.start(true);</code></pre>
             <button type="button" class="demo-btn primary" id="btn-check-ver">Check for Update (Simulate 1.2.1 Deploy)</button>
           </div>
         </div>
-        <div class="demo-status" id="log-ver">Running build v1.2.0 | Asset URL: ./assets/hero.png?v=1.2.0</div>
+        <div class="demo-status" id="log-ver">Running build v1.3.0 | Asset URL: ./assets/hero.png?v=1.3.0</div>
       </div>
       <div class="pager">
         <a href="./14-save-system.html">← Previous: 14. Save Slots & Migrations</a>
@@ -188,16 +188,16 @@ checker.start(true);</code></pre>
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v1.2.0 • MIT License</span>
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v1.3.0 • MIT License</span>
       <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
     </div>
   </footer>
 <script type="module">
     import { appendCacheBust, VersionChecker } from './maverick.esm.js';
     const logVer = document.getElementById('log-ver');
-    logVer.textContent = 'Running build v1.2.0 | Asset URL: ' + appendCacheBust('./assets/hero.png', '1.2.0');
+    logVer.textContent = 'Running build v1.3.0 | Asset URL: ' + appendCacheBust('./assets/hero.png', '1.3.0');
     const checker = new VersionChecker({
-      currentVersion: '1.2.0',
+      currentVersion: '1.3.0',
       versionUrl: './version.json',
       fetcher: async (url) => ({
         ok: true,

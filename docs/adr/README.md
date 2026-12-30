@@ -1,7 +1,5 @@
 # Architecture decisions
 
-- [0087 – Optional WebGL2 character preparation](0087-character-preparation.md)
-
 Add accepted cross cutting decisions here as `NNNN-short-title.md`. Each record should include status, date, context, decision, alternatives, consequences, and migration or compatibility impact. Proposed choices remain in `docs/ROADMAP.md` until decided. Do not rewrite accepted ADRs silently; supersede them with a new record.
 
 - [0042 – 0.12.0 runtime and editor](0042-runtime-and-editor-012.md)
@@ -49,3 +47,6 @@ Add accepted cross cutting decisions here as `NNNN-short-title.md`. Each record 
 - [0083 · resident leases](0083-resident-leases.md)
 - [0085 · Game compatibility](0085-game-compatibility.md)
 - [0086 · Preview work budgets](0086-preview-budgets.md)
+- [0087 · Character preparation](0087-character-preparation.md)
+- [0088 · Managed immersive VR](0088-managed-vr.md)
+- [0089 · Local atmosphere and auxiliary views](0089-camera-atmosphere.md)

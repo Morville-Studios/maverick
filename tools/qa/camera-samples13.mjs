@@ -1,0 +1,60 @@
+import assert from 'node:assert/strict'
+
+export function stats(raw,index){
+  const sorted=raw.map(row=>row[index]).filter(Number.isFinite).sort((a,b)=>a-b)
+  const at=q=>sorted[Math.ceil(sorted.length*q)-1]??null
+  return {n:sorted.length,p50:at(.5),p95:at(.95),p99:at(.99),peak:at(1)}
+}
+
+// Check resumed measurements as strictly as fresh ones. Keep the benchmark
+// fixture unchanged so old raw observations are still independently testable.
+export function verifyCombined(r){
+  assert.equal(r.sha256,'1b5025406521112875666417610d4d9ee315b28a08c56a509e2f1340ad587522')
+  assert.deepEqual([r.width,r.height,r.shadowSize,r.samples,r.resolution],[1920,1080,1024,12,.5])
+  assert.deepEqual(r.feeds,[[320,180],[320,180]])
+  const {n,p50,p95,p99}=r.offline??{}
+  assert([r.prepareMs,r.firstDrawMs,p50,p95,p99].every(ms=>Number.isFinite(ms)&&ms>=0),
+    'Missing or invalid preparation, first draw or offline timing')
+  // With twelve captures, nearest-rank p95 and p99 both select the slowest.
+  assert(n===12&&p50<=p95&&p95===p99,'Inconsistent offline timing summary')
+  verifyFrames(r,2)
+  for(const [index,key] of ['frame','submit','gpuMs','draws','passes','programs'].entries()){
+    const {peak,...measured}=stats(r.raw,index)
+    assert.deepEqual(r[key],measured,'Inconsistent '+key+' summary')
+  }
+  assert.equal(r.pass,r.frame.p95<=16.67&&r.frame.p99<=25,'Incorrect frame verdict')
+}
+
+export function verifyPreview(r){
+  assert.equal(r.short,false)
+  assert([r.load,r.prepare,r.first,r.total].every(validTime)&&
+    Math.abs(r.load+r.prepare+r.first-r.total)<.001,'Invalid preview startup timing')
+  for(const key of ['geometryBytes','textureBytesRGBA8']){
+    assert(Number.isSafeInteger(r.memory?.[key])&&r.memory[key]>=0,'Missing preview memory')
+  }
+  for(const hashes of [r.pixels,r.geometry]){
+    assert.equal(hashes.length,7)
+    for(const hash of hashes)assert.match(hash,/^[0-9a-f]{64}$/)
+  }
+  const restored=hashes=>hashes[1]===hashes[4]&&hashes[1]===hashes[6]
+  assert(restored(r.geometry),'Geometry did not restore')
+  assert.equal(r.restored,restored(r.pixels),'Incorrect preview restoration verdict')
+  assert.notEqual(r.pixels[4],r.pixels[5],'Missing tint response')
+  verifyFrames(r,3)
+}
+
+const validTime=ms=>Number.isFinite(ms)&&ms>=0
+
+function verifyFrames(r,gpuIndex){
+  assert(Array.isArray(r.raw)&&r.raw.length>0,'Missing frame samples')
+  let elapsed=0
+  for(const row of r.raw){
+    assert.equal(row.length,6)
+    assert(row[0]>0&&row.slice(0,gpuIndex).every(validTime),'Invalid frame timing')
+    assert(row[gpuIndex]===null||validTime(row[gpuIndex]),'Invalid GPU timing')
+    assert(row.slice(gpuIndex+1).every(n=>Number.isSafeInteger(n)&&n>0),'Invalid draw, pass or program count')
+    elapsed+=row[0]
+  }
+  assert(Number.isFinite(r.duration)&&r.duration>=60000&&Math.abs(elapsed-r.duration)<.001,
+    'Incomplete or inconsistent frame duration')
+}

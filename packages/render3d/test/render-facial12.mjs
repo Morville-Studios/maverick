@@ -2,7 +2,7 @@ import {encodeGLB,testGLB} from './glb-fixture.js'
 
 // Three overlapping names, independently driven vowels and a rigid wrist marker.
 // Construct disposable triangles in memory. Never modify a supplied model.
-export function fixture(baseline) {
+export function fixture(baseline,splitDental=false) {
   const names=['jawOpen','mouth_O','mouth_U','smile','seal','blink']
   const parts=['Character_bodySkin','Character_teethMat','tongue']
   const frames=[425,428,430,433,435]
@@ -45,6 +45,12 @@ export function fixture(baseline) {
   const layered=curves.flatMap(([jaw,o,u,smile,seal,blink])=>[.5,o+.125,u+.125,smile+.375,seal,blink+.125])
   doc.animations.push({name:'reference',samplers:[{input,output:add('SCALAR',layered)}],
     channels:[{sampler:0,target:{node:0,path:'weights'}}]})
+  if(splitDental){
+    doc.nodes[1].name='upperDental'
+    doc.scenes[0].nodes.push(doc.nodes.length)
+    doc.nodes.push({name:'lowerDental',mesh:doc.meshes.length,skin:0})
+    doc.meshes.push({...doc.meshes[1],name:'lowerDental'})
+  }
   doc.buffers[0].byteLength=bytes.length
   return {baseline,names,parts,frames,curves,vowels,
     glb:Buffer.from(encodeGLB(doc,Uint8Array.from(bytes))).toString('base64'),

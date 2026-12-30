@@ -105,6 +105,16 @@ export function studio(renderer){
   const blockers=new T.Group(),geo=new T.BoxGeometry()
   const flag=new T.MeshBasicMaterial({colorWrite:false,depthWrite:false})
   function apply(scene,camera,view,paint){
+    // A panel can request local shadows even when its frame has no sun.
+    // Scope the switch to explicit casting lamps, including the fast path.
+    const shadow=renderer.shadowMap
+    if(shadow.enabled||!view.lights?.some(l=>l.shadows&&l.intensity&&(l.kind==='spot'||l.kind==='point')))
+      return compose(scene,camera,view,paint)
+    shadow.enabled=true
+    try{return compose(scene,camera,view,paint)}
+    finally{shadow.enabled=false}
+  }
+  function compose(scene,camera,view,paint){
     const s=view.settings??{}
     const tune=s.shadowStrength!=null||s.shadowBias!=null||s.normalBias!=null
     if(!tune&&!s.detail&&!s.cascades&&!s.environment&&!view.environment&&!view.surfaces&&!view.flags&&s.hour==null)return paint()

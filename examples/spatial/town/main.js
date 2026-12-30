@@ -3,22 +3,21 @@ import {loadCelia} from './celia.js'
 import {poseTime3D,headsetQuality3D,PreviewQuality3D,FrameProfiler3D,ParticleEmitter3D, WaterSurface3D, Breakable3D, mountParticleEditor3D} from '@morvillestudios/maverick/production'
 import * as T from 'three'
 import {LoadingSession,mountGameShell} from '@morvillestudios/maverick'
-import {createCameraBank} from '@morvillestudios/maverick/cinematic'
+import {createCameraBank,rendererVersion3D} from '@morvillestudios/maverick/cinematic'
 import {models,loadModels} from '../models.js'
 import {createViewport} from '@morvillestudios/maverick/render3d'
 import {parade} from './parade.js'
 import {townBoard} from './board.js'
 import {square} from './square.js'
 import {advance,actor,createTown,pads,release,select,setWalkers,timing,turns,home,maxPeople,followDistance,walkRadius,cratePosition,crateSize} from './model.js'
-import {createHeadset,pickScene3D,testHeadset3D} from '@morvillestudios/maverick/xr'
+import {createHeadset,pickScene3D,testHeadset3D,startXRSession3D,supportsVR3D} from '@morvillestudios/maverick/xr'
 import {testDevice3D,describeDevice,inspectDevice3D} from '@morvillestudios/maverick/production'
 import {attachXR} from './xr.js'
 import {townSession} from './report.js'
 
 const $=id=>document.getElementById(id)
 const canvas=document.querySelector('canvas'),note=$('note')
-const vrSupport=isSecureContext&&navigator.xr
-  ?navigator.xr.isSessionSupported('immersive-vr').catch(()=>false):false
+const vrSupport=supportsVR3D()
 // Context attributes lock on first use. Keep the headset configuration if a
 // driver is slow to answer, without blocking desktop startup indefinitely.
 let supportTimer
@@ -144,7 +143,7 @@ function command(action){
           scale=next
         }catch(error){
           capture.failedPreset=preset
-          void fail(active,error)
+          vr.end(error)
         }
       }
       break
@@ -543,7 +542,7 @@ $('left').onclick=()=>turn(1)
 $('right').onclick=()=>turn(-1)
 $('report').onclick=()=>{
   const a=document.createElement('a')
-  a.href=URL.createObjectURL(new Blob([JSON.stringify({agent:navigator.userAgent,headsetAndFirmware:$('firmware').value.trim()||null,build:'1.2.0',modelSet:original?'original':'adaptive',adaptive:celia?.report(),characterQuality:crowdQuality.report(),assetSHA256:__TOWN_MODELS__,desktop:desktopTiming.report(),
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({agent:navigator.userAgent,headsetAndFirmware:$('firmware').value.trim()||null,build:rendererVersion3D,modelSet:original?'original':'adaptive',adaptive:celia?.report(),characterQuality:crowdQuality.report(),assetSHA256:__TOWN_MODELS__,desktop:desktopTiming.report(),
     sessions:sessions.map(session=>session.report())},null,2)],{type:'application/json'}))
   a.download='town-timings.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),500)
 }
@@ -555,10 +554,9 @@ function recordQuality(preset){
   capture.change(preset,{...applied,level:auto?.level,shadowSize:auto?.shadowSize,reason:auto?.reason,targetMs:auto?.targetMs})
   capture.checkFrame=true
 }
-let active=null
+let active=null,vr
 function resume(session){
   if(session!==active)return
-  clearTimeout(capture?.timer)
   profiler?.dispose()
   profiler=undefined
   headsetBudget=undefined
@@ -579,124 +577,85 @@ function resume(session){
   note.textContent=reason?'VR stopped: '+reason:'Desktop preview'
   layout();cancelAnimationFrame(raf);raf=requestAnimationFrame(preview)
 }
-async function fail(session,error){
-  if(active!==session||capture.error)return
-  capture.error=error.message||String(error)
-  note.textContent='VR stopped: '+capture.error
-  try{await session.end()}catch(e){console.warn('VR exit',e)}finally{resume(session)}
-}
-enter.onclick=async()=>{
-  if(active){await active.end();return}
+enter.onclick=()=>{
+  if(vr){vr.end();return}
   enter.disabled=true
   quality.disabled=true
   note.textContent='Starting VR…'
   const attempt=townSession(quality.value)
   sessions.push(attempt)
-  let session
-  try{
-    session=await navigator.xr.requestSession('immersive-vr',{requiredFeatures:['local-floor'],optionalFeatures:attempt.features.requested})
-    if(session.enabledFeatures)attempt.features.granted=Array.from(session.enabledFeatures)
-    if(disposed){await session.end();return}
-    active=session
-    celia?.resetView()
-    session.addEventListener('end',()=>resume(session),{once:true})
-    cancelAnimationFrame(raf);clearCursor();previous=undefined
-    capture=attempt
-    if($('trial').value!==''){
-      const effects=$('trialEffects').value==='on'
-      const detached=[...(!hiddenEffect?[effect,...(effect.preset==='fountain'?[rings]:[])]:[]),
-        weather,fireworks,blast].filter(Boolean)
-      trial={people:Number($('trial').value),effects,detached,temporary:[],
-        saved:{state,effect,rings,weather,hiddenEffect},
-        shadows:$('trialShadows').value?$('trialShadows').value==='on':undefined}
-      state=createTown()
-      board.menu.visible=false
-      for(const emitter of detached)emitter.detach()
-      const fresh=source=>{
-        const emitter=new ParticleEmitter3D(source.settings).attach(view)
-        trial.temporary.push(emitter)
-        return emitter
-      }
-      hiddenEffect=hiddenEffect||!effects
-      if(!hiddenEffect){
-        effect=fresh(effect)
-        if(effect.preset==='fountain')rings=fresh(rings)
-      }
-      weather=effects&&weather?fresh(weather):undefined
-      if(celia){
-        const setup=new AbortController()
-        const cancel=()=>setup.abort()
-        session.addEventListener('end',cancel,{once:true})
-        try{await celia.compare(trial.people,setup.signal)}
-        finally{session.removeEventListener('end',cancel)}
-        if(active!==session)return
-      }
-    }
-    profiler=new FrameProfiler3D(view)
-    headsetBudget=attempt.preset==='auto'?headsetQuality3D(session.frameRate||72):undefined
-    const direct=attempt.preset==='direct'||!!headsetBudget
-    scale=attempt.scale
-    // Reschedule only when the deadline expires. A session can stall after
-    // successful draws, including after switching presets in Town Hall.
-    const timeout=10000
-    let lastDraw
-    function checkTracking(){
-      if(active!==session||session.visibilityState!=='visible')return
-      const remaining=lastDraw+timeout-performance.now()
-      if(remaining>0)attempt.timer=setTimeout(checkTracking,remaining)
-      else {
-        const setup=attempt.phase==='setup'
-        void fail(session,Error(setup?'VR setup timed out. Retry entry.':'No tracked frame received. Recenter and retry.'))
-      }
-    }
-    function guard(){
-      clearTimeout(attempt.timer)
-      previous=undefined
-      lastDraw=performance.now()
-      if(session.visibilityState==='visible')attempt.timer=setTimeout(checkTracking,timeout)
-    }
-    attempt.phase='setup'
-    bank.dispose()
-    headsetView=createHeadset(view,rig,beforeDraw)
-    hovered.clear()
-    headsetView.setLook(shell.settings.shading)
-    xr=attachXR({renderer:{xr:headsetView},rig,press,up,exit:()=>void session.end(),
-      grab:p=>{capture?.event(live.get(p),'squeeze',p);return grab(p)},
-      release:p=>{capture?.event(live.get(p),'release',p);release(state,p)},
-      cancel,menu:toggleBoard,turn,hit,live})
-    guard()
-    session.addEventListener('visibilitychange',()=>{if(session===active){attempt.interrupt();guard()}})
-    const gl=canvas.getContext('webgl2')
-    if(!gl.getContextAttributes()?.xrCompatible)await gl.makeXRCompatible()
-    if(active!==session||attempt.error)return
-    const space=await session.requestReferenceSpace('local-floor')
-    if(active!==session||attempt.error)return
-    capture.size=headsetView.start(session,scale,space,direct)
-    capture.xrCapabilities=headsetView.capabilities
-    recordQuality(attempt.preset)
-    // Device setup has its own deadline. Start tracking time at the first frame request.
-    guard()
-    enter.disabled=false;enter.textContent='Exit VR'
-    note.textContent='VR active · Grip grabs · Trigger selects'
-    function render(ms,xrFrame){
-      if(session!==active||capture.error)return
-      try{
-        if(headsetView.prepare(xrFrame,space)){
-          frame(ms)
-          lastDraw=performance.now()
+  vr=startXRSession3D(canvas,{
+    optionalFeatures:attempt.features.requested,
+    async setup(session,signal){
+      attempt.phase='setup'
+      if(session.enabledFeatures)attempt.features.granted=Array.from(session.enabledFeatures)
+      active=session
+      celia?.resetView()
+      bank.dispose()
+      cancelAnimationFrame(raf);clearCursor();previous=undefined
+      capture=attempt
+      if($('trial').value!==''){
+        const effects=$('trialEffects').value==='on'
+        const detached=[...(!hiddenEffect?[effect,...(effect.preset==='fountain'?[rings]:[])]:[]),
+          weather,fireworks,blast].filter(Boolean)
+        trial={people:Number($('trial').value),effects,detached,temporary:[],
+          saved:{state,effect,rings,weather,hiddenEffect},
+          shadows:$('trialShadows').value?$('trialShadows').value==='on':undefined}
+        state=createTown()
+        board.menu.visible=false
+        for(const emitter of detached)emitter.detach()
+        const fresh=source=>{
+          const emitter=new ParticleEmitter3D(source.settings).attach(view)
+          trial.temporary.push(emitter)
+          return emitter
         }
-        session.requestAnimationFrame(render)
-      }catch(error){fail(session,error)}
+        hiddenEffect=hiddenEffect||!effects
+        if(!hiddenEffect){
+          effect=fresh(effect)
+          if(effect.preset==='fountain')rings=fresh(rings)
+        }
+        weather=effects&&weather?fresh(weather):undefined
+        if(celia){
+          await celia.compare(trial.people,signal)
+          signal.throwIfAborted()
+        }
+      }
+      profiler=new FrameProfiler3D(view)
+      headsetBudget=attempt.preset==='auto'?headsetQuality3D(session.frameRate||72):undefined
+      const direct=attempt.preset==='direct'||!!headsetBudget
+      scale=attempt.scale
+      headsetView=createHeadset(view,rig,beforeDraw)
+      hovered.clear()
+      headsetView.setLook(shell.settings.shading)
+      xr=attachXR({renderer:{xr:headsetView},rig,press,up,exit:()=>vr.end(),
+        grab:p=>{capture?.event(live.get(p),'squeeze',p);return grab(p)},
+        release:p=>{capture?.event(live.get(p),'release',p);release(state,p)},
+        cancel,menu:toggleBoard,turn,hit,live})
+      return {headset:headsetView,input:xr,scale,direct}
+    },
+    onVisibility(){attempt.interrupt();previous=undefined},
+    onReady(size){
+      capture.size=size
+      capture.xrCapabilities=headsetView.capabilities
+      recordQuality(attempt.preset)
+      enter.disabled=false;enter.textContent='Exit VR'
+      note.textContent='VR active · Grip grabs · Trigger selects'
+    },
+    onFrame(ms,focused){
+      if(!focused)previous=undefined
+      frame(ms)
+    },
+    onEnd(error){
+      vr=undefined
+      if(error)attempt.error=error.message
+      if(disposed)return
+      if(active)resume(active)
+      else{
+        quality.disabled=false;enter.disabled=false
+        note.textContent=error?'VR unavailable: '+error.message:'Desktop preview'
+      }
     }
-    session.requestAnimationFrame(render)
-  }catch(error){
-    if(session)await fail(session,error)
-    else{
-      attempt.error=error.message||String(error)
-      quality.disabled=false;enter.disabled=false
-      note.textContent='VR unavailable: '+attempt.error
-    }
-  }
+  })
 }
 function recordTriangles(asset,info){
   if(info.meshes?.every(m=>m.triangles!==undefined))
@@ -705,7 +664,7 @@ function recordTriangles(asset,info){
 async function init(){
   layout()
   const started=performance.now()
-  await loadModels(loading,view,original?undefined:signal=>loadCelia(view,()=>actor(state,0),signal,$('detail')))
+  await loadModels(loading,view,original?undefined:signal=>loadCelia(view,()=>actor(state,0),signal,$('detail'),rendererVersion3D))
   assetLoadMs=performance.now()-started
   if(disposed)return
   if(!original)celia=loading.get('celia')
@@ -724,10 +683,8 @@ window.addEventListener('pagehide',e=>{
   disposed=true
   cancelAnimationFrame(raf)
   observer.disconnect()
-  clearTimeout(capture?.timer)
-  const session=active
+  vr?.end()
   active=null
-  void session?.end().catch(()=>{})
   releaseHeadset()
   bank.dispose()
   window.removeEventListener('keydown',keyboard)

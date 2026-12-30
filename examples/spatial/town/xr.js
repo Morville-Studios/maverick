@@ -61,6 +61,7 @@ export function attachXR({renderer:{xr},rig,press,up,grab,release,cancel,turn,hi
     }
   })
   return {
+    setEnabled:input.setEnabled,
     turning:false,
     update(){
       const camera=xr.getCamera()

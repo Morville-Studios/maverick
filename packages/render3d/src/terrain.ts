@@ -173,6 +173,20 @@ export class TerrainWalker3D {
   }
   get position(): Readonly<Position> { return {x:this.current.x,y:this.current.y,z:this.current.z} }
 
+  /** @internal Room checkpoints reference a segment of the validated route. */
+  get roomSegment(){return this.index}
+  /** @internal Keep the original coordinates to avoid rounding drift at a seam. */
+  resumeRoom(index:number,position:Position){
+    if(!Number.isSafeInteger(index)||index<1||index>=this.route.length)
+      throw RangeError('Invalid terrain segment')
+    const a=this.route[index-1],b=this.route[index],{x,y,z}=position
+    const t=b.x===a.x?(z-a.z)/(b.z-a.z):(x-a.x)/(b.x-a.x)
+    if(!(t>=0&&t<=1)||Math.hypot(x-a.x-t*(b.x-a.x),y-a.y-t*(b.y-a.y),z-a.z-t*(b.z-a.z))>1e-7)
+      throw RangeError('Position outside terrain segment')
+    this.index=index
+    this.current={x,y,z}
+  }
+
   /** A blocked segment stops movement before entering it. Resume after clearance or replace the route. */
   step(seconds: number, dynamic: readonly CharacterObstacle3D[] = []): 'arrived' | 'moving' | 'blocked' {
     if (!Number.isFinite(seconds) || seconds <= 0 || seconds > .25) throw new RangeError('Invalid terrain timestep')

@@ -158,26 +158,30 @@ export function createRoomSimulation(source:Room3D,behavior?:RoomBehavior3D, opt
   }
   freeze(room)
   if(options.actorCollisions&&grid)throw Error('Actor collisions require a painted landscape')
-  const terrain=room.landscape?.length?buildLandscape(room,boxes,options.actorCollisions):undefined
+  const landscapeCollisions=room.landscape?.length ? !!options.actorCollisions : undefined
   const tiles=landscapeNodes(room)
-  const createAgents=()=>room.actors.map(actor=>{
-    const bounds=actor.character?.bounds
-    const body=new CharacterController3D({position:actor.position,radius:bounds?.radius,height:bounds?.height})
-    const nav=grid&&actor.control==='patrol'?new NavigationAgent3D(
-      bounds?new NavigationGrid3D({...grid.options,radius:body.radius,height:body.height}):grid,body):undefined
-    return {actor,body,nav,move:terrain?.(actor,body),index:0,elapsed:0,clip:actor.idle}
-  })
+  const createAgents=(restoring=false)=>{
+    // Staging a checkpoint must never register actors in the live traffic table.
+    const terrain=landscapeCollisions===undefined?undefined:buildLandscape(room,boxes,landscapeCollisions,restoring)
+    return room.actors.map(actor=>{
+      const bounds=actor.character?.bounds
+      const body=new CharacterController3D({position:actor.position,radius:bounds?.radius,height:bounds?.height})
+      const nav=grid&&actor.control==='patrol'?new NavigationAgent3D(
+        bounds?new NavigationGrid3D({...grid.options,radius:body.radius,height:body.height}):grid,body):undefined
+      return {actor,body,nav,move:terrain?.(actor,body),index:0,elapsed:0,clip:actor.idle}
+    })
+  }
   let agents=createAgents(),tick=0,stepping=false
   let identity:string|undefined
   function key(){
     if(stepping)throw Error('Room snapshots require a tick boundary')
     return identity??=roomIdentity(room)
   }
-  const stage=(value:unknown)=>stageRoom(value,key(),createAgents)
+  const stage=(value:unknown)=>stageRoom(value,key(),createAgents,landscapeCollisions)
   return {
     get tick(){return tick},
-    /** Fixed-tick JSON checkpoint. Painted landscapes are unsupported in v1. */
-    snapshot():RoomSnapshot3D{return captureRoom(key(),tick,agents)},
+    /** Fixed-tick JSON checkpoint, including painted terrain and optional actor traffic. */
+    snapshot():RoomSnapshot3D{return captureRoom(key(),tick,agents,landscapeCollisions)},
     /** Use directly as a SaveSlots validator for this room. */
     validateSnapshot(value:unknown):value is RoomSnapshot3D {
       try{stage(value);return true}catch{return false}
@@ -198,7 +202,7 @@ export function createRoomSimulation(source:Room3D,behavior?:RoomBehavior3D, opt
       for(const unit of agents){
         const {actor,body,nav}=unit
         const controls=actor.control==='player'?(behavior?.(actor,tick,input)??input):{}
-        if(unit.move)unit.move(controls)
+        if(unit.move)unit.move.step(controls)
         else if(actor.control==='player')body.step(1/60,controls,boxes)
         else if(nav){
           const route=actor.route!

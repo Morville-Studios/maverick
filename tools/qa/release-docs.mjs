@@ -43,7 +43,7 @@ export function inspectGuide(file,text,pkg){
     text=text.split(/^## /m)[1]
   }
   const pins=[...text.matchAll(/@morvillestudios\/maverick@([\w.+^-]+)/g)]
-  if(['README.md','docs/USAGE.md','docs/HANDOFF-120.md','docs/engineering/npm-release.md',
+  if(['README.md','docs/USAGE.md','docs/HANDOFF-130.md','docs/engineering/npm-release.md',
     'docs/tutorial/01-quick-start.html'].includes(file)){
     assert.ok(pins.length,'Missing install pin in '+file)
   }
@@ -51,7 +51,7 @@ export function inspectGuide(file,text,pkg){
   if(file==='README.md')label(text.match(/These examples target \[([\d.]+)\]/)?.[1])
   if(file==='docs/AI-GUIDE.md')label(text.match(/For the ([\d.]+) release/)?.[1])
   if(file==='docs/USAGE.md')label(text.match(/This guide targets (\d+\.\d+\.\d+)/)?.[1])
-  if(file==='docs/HANDOFF-120.md')label(text.match(/^# Maverick ([\d.]+) developer handoff/)?.[1])
+  if(file==='docs/HANDOFF-130.md')label(text.match(/^# Maverick ([\d.]+) developer handoff/)?.[1])
   if(file==='docs/engineering/npm-release.md')label(text.match(/source version for this release is (\d+\.\d+\.\d+)/)?.[1])
   if(file.startsWith('docs/tutorial/')){
     const versions=[...text.matchAll(/(?:class="(?:hero-eyebrow|version-pill)">|Maverick Game Engine™ )v(\d+\.\d+\.\d+)/g)]

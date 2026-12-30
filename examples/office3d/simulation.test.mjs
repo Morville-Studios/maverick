@@ -1,6 +1,25 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createOffice, GUIDE, conversationHeading, nearbyWorker, nextJoke, officeRoster, updateOffice, DESKS } from './simulation.mjs';
+import { createOffice, GUIDE, conversationHeading, nearbyWorker, nextJoke, officeRoster, practiceRoom, updateOffice, DESKS } from './simulation.mjs';
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+
+test('R13-18 Room restores two independent actors using the same delivered Rowan',()=>{
+  const sim=practiceRoom();
+  const asset=readFileSync(new URL('../../docs/tutorial/office/rowan.glb',import.meta.url));
+  const hash=createHash('sha256').update(asset).digest('hex');
+  for(let i=0;i<20;i++)sim.step({z:-1});
+  const before=sim.frame(),checkpoint=sim.snapshot();
+  assert.ok(JSON.stringify(checkpoint).includes(hash));
+  assert.deepEqual(before.actors.map(a=>a.asset),['rowan','rowan']);
+  for(let i=0;i<45;i++)sim.step({x:-1});
+  const after=sim.frame();
+  for(const [i,actor] of before.actors.entries())assert.notDeepEqual(after.actors[i].position,actor.position);
+  sim.restore(checkpoint);
+  assert.deepEqual(sim.frame(),before);
+  for(let i=0;i<45;i++)sim.step({x:-1});
+  assert.deepEqual(sim.frame(),after);
+});
 
 test('player moves with normalized input and respects furniture and room bounds', () => {
   const world = createOffice(), start = { ...world.player };

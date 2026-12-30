@@ -1,4 +1,9 @@
 import type { GameAccessibility } from './GameAccessibility';
+import { mountMenuNavigation } from './MenuNavigation';
+import type { MenuNavigation } from './MenuPad';
+import { mountPlayerInput, type PlayerInputMenu } from './PlayerInputMenu';
+export type { PlayerInputMenu } from './PlayerInputMenu';
+export type { MenuNavigation, MenuPadMapping } from './MenuPad';
 import type { GameSaveMenu, PlayerControls } from './GameShellSaves';
 import { mountDeviceScore, type DeviceScoreMenu } from './DeviceScoreMenu';
 export type { DeviceScoreDisplay, DeviceScoreMenu } from './DeviceScoreMenu';
@@ -22,6 +27,9 @@ export interface GameDisplaySettings extends GameGraphicsOptions, Partial<GameAc
   renderScale: number;
 }
 export interface GameShellOptions extends GameGraphicsOptions {
+  /** Enable keyboard and gamepad navigation with a timed resolution preview. */
+  navigation?: true | MenuNavigation;
+  inputMenu?: PlayerInputMenu;
   /** Initial display resolution before player preferences. Defaults to high. */
   initialResolution?: 'low' | 'medium' | 'high';
   /** Opt in to a player-initiated benchmark in Graphics. Results are advisory. */
@@ -231,6 +239,7 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
   const store = options.storageKey && preferenceKey(options.storageKey);
   const saved = readGamePreferences(options.storageKey ?? '',doc.defaultView) ?? {};
   const defaults: (()=>void)[] = [];
+  let preview: ((keep:boolean)=>void) | undefined;
   let score: ReturnType<typeof mountDeviceScore> | undefined;
   function applyGraphics(notify = true) {
     if (settings.brightness !== undefined) surface.style.filter = settings.brightness === 100 ? '' : 'brightness('+settings.brightness+'%)';
@@ -246,7 +255,7 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
     }
     if (!notify) return;
     score?.invalidate();
-    if (store) {
+    if (store && !preview) {
       const {renderScale,backend,profile,shading,brightness,shadows,filter} = settings;
       const graphics = controls.graphics === false ? {} : {scale:renderScale,backend,profile,shading,brightness,shadows,filter};
       const access = options.accessibility ? {subtitles:settings.subtitles,uiScale:settings.uiScale,reducedMotion:settings.reducedMotion} : {};
@@ -270,6 +279,27 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
     set(values.find(value=>value===prior) ?? initial);
     if (key !== 'subtitles' && key !== 'reducedMotion' && key !== 'uiScale') defaults.push(()=>set(initial));
     select.onchange = () => {
+      if (options.navigation && key==='renderScale' && !preview && dialog.open) {
+        const previous=settings.renderScale, quality=settings.profile;
+        const row=add(dialog,'div');
+        row.dataset.row='';
+        const keep=button(row,'Keep resolution','Keep resolution',()=>preview?.(true));
+        button(row,'Revert resolution','Revert',()=>preview?.(false));
+        const timer=setTimeout(()=>preview?.(false),15000);
+        preview=accepted=>{
+          clearTimeout(timer);
+          preview=undefined;
+          row.remove();
+          if(!accepted){
+            settings.renderScale=previous;
+            select.value=String(previous);
+            if(profile&&quality){settings.profile=quality;profile.value=quality;}
+          }
+          if(dialog.open)select.focus();
+          applyGraphics();
+        };
+        keep.focus();
+      }
       set(values[select.selectedIndex] ?? initial);
       if (key === 'renderScale' && profile && !(options.independentResolution ?? (options.initialResolution !== undefined))) {
         settings.profile = 'manual';
@@ -294,6 +324,7 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
     if (options.brightness !== undefined) selector('brightness','Brightness',options.brightness,choices.brightness,['85%','100%','115%']);
     if (options.filter) selector('filter','Pixel filtering',options.filter,choices.filter,['Pixelated','Smooth']);
     button(dialog,'Reset graphics','Reset graphics',()=>{
+      preview?.(false);
       defaults.forEach(reset=>reset());
       applyGraphics();
     }).style.marginBottom='16px';
@@ -311,6 +342,8 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
     selector('uiScale','Interface size',uiScale,choices.uiScale,['100%','125%','150%','200%']);
     selector('reducedMotion','Reduced motion',reduced,choices.reducedMotion,['On','Off']);
   }
+  const refreshInput=options.inputMenu && controls.input!==false
+    ? mountPlayerInput(dialog,options.inputMenu) : undefined;
   applyGraphics(false);
   if (options.repair && controls.repair !== false) {
     const repair = options.repair;
@@ -349,6 +382,7 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
   function open() {
     if (disposed || dialog.open) return;
     refreshSaves?.();
+    refreshInput?.();
     launcher.setAttribute('aria-expanded','true');
     dialog.showModal();
     menu = true;
@@ -357,6 +391,7 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
   dialog.onclose = () => {
     score?.cancel();
     if (dialog.open || !menu) return;
+    preview?.(false);
     launcher.setAttribute('aria-expanded','false');
     menu = false;
     options.onMenuChange?.(false);
@@ -388,6 +423,8 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
     }
   };
   doc.addEventListener('fullscreenchange',refresh);
+  const stopNavigation=options.navigation && mountMenuNavigation(root,dialog,
+    options.navigation===true?{}:options.navigation,open,()=>preview?preview(false):dialog.close());
   doc.addEventListener('keydown',escape,true);
   host.appendChild(root);
   return {
@@ -401,6 +438,8 @@ export function mountGameShell(host: HTMLElement, options: GameShellOptions = {}
     dispose() {
       if (disposed) return;
       disposed = true;
+      stopNavigation?.();
+      preview?.(false);
       score?.dispose();
       doc.removeEventListener('fullscreenchange',refresh);
       doc.removeEventListener('keydown',escape,true);

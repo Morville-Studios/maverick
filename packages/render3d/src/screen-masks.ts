@@ -5,13 +5,13 @@ import type {ScreenMask} from './scene.js'
 // and use constant sampler indices for drivers without dynamic indexing.
 export const maskDepth=8
 const slots=Array.from({length:maskDepth},(_,i)=>i)
-export const maskDeclarations=`
+export const maskDeclarations=/* glsl */ `
 uniform sampler2D maskImages[${maskDepth}];
 uniform vec4 maskBounds[${maskDepth}];
 uniform vec3 maskModes[${maskDepth}];
 uniform int maskCount;
 `
-export const maskCoverage=slots.map(i=>`
+export const maskCoverage=slots.map(i=>/* glsl */ `
   if(maskCount>${i}){
     vec4 rect=maskBounds[${i}];
     vec3 mode=maskModes[${i}];
