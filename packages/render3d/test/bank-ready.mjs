@@ -110,6 +110,26 @@ export async function checkCameraPreparation(glb,textured) {
     cancel=null
     const retry=await measure()
     assert(retry.geometries===crossing.geometries&&retry.textures===crossing.textures&&retry.linked===0,'Resources grew on retry')
+    const reference=pixels()
+    const precise=settings=>[{...panels[0],rect:[0,0,1,1],settings:{...settings,float32Blend:true}}]
+    const samples=Math.min(4,gl.getParameter(gl.MAX_SAMPLES))
+    const supported=gl.getExtension('EXT_color_buffer_float')&&gl.getExtension('EXT_float_blend')&&
+      gl.getExtension('OES_texture_float_linear')&&gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA32F,gl.SAMPLES).includes(samples)
+    if(supported){
+      const guide=precise({focusGuide:.01,focus:2})
+      bank.render(frame,guide)
+      const withDepth=pixels()
+      bank.render(frame,precise({}))
+      assert(pixels().some((v,i)=>v!==withDepth[i]),'Missing depth guide')
+      bank.render(frame,guide)
+      assert(pixels().every((v,i)=>v===withDepth[i]),'Lost depth after color-only panel')
+    }else{
+      let rejected=false
+      try{bank.render(frame,precise({}))}catch(error){rejected=/float32Blend unavailable/.test(error.message)}
+      assert(rejected,'Unsupported precision silently accepted')
+    }
+    bank.render(frame,panels)
+    assert(gl.getError()===gl.NO_ERROR&&pixels().every((v,i)=>v===reference[i]),'Precision change leaked into ordinary panels')
     const final=prepare()
     bank.dispose()
     await expectAbort(final)

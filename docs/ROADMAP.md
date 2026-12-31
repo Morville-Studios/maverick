@@ -1,6 +1,12 @@
 # Maverick product roadmap
 
+**1.3.1 patch** · [R13-02, 04, 08 and 09](benchmarks/patch131.md) retain the original preview, combined scene, hair and skin requirements. No change to the independent illustration milestone.
+
 **Next milestone after 1.3.0** · [Professional manga, comic and ink illustration](SPEC-INK.md) · [CIN-MAV-INK-01 delivery order](engineering/tasks/MAV-165.md) · [Shibuya Ink02 page review and published baseline](benchmarks/ink02.md). Clean lines, solid blacks and screentones come first. The active release stays frozen.
+
+**Unscheduled consumer feedback** · [SC-MAV-PRISM-01: reusable prismatic rendering review](engineering/tasks/SC-MAV-PRISM-01.md). Evaluate existing APIs and broadly reusable material primitives; no change to current release gates.
+
+**Unscheduled consumer feedback** · [CF-MAV-ANKLE-01: anatomically bounded foot contact](engineering/tasks/CF-MAV-ANKLE-01.md). Evaluate existing terminal-joint constraints before extending the reusable foot-plant helper.
 
 ## 1.3.0 · Release qualification plan
 

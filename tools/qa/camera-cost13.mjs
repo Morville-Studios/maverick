@@ -1,10 +1,10 @@
 // Run after both isolated installs. Each observation starts a fresh Edge profile.
 import {execFileSync} from 'node:child_process'
 import {createHash} from 'node:crypto'
-import {readFileSync,writeFileSync,mkdirSync,existsSync,readdirSync} from 'node:fs'
+import {readFileSync,writeFileSync,mkdirSync,existsSync} from 'node:fs'
 import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
-import {stats,verifyCombined,verifyPreview} from './camera-samples13.mjs'
+import {installation,stats,verifyCombined,verifyPreview} from './camera-samples13.mjs'
 
 const [oldApp,newApp,folder,mode,...models]=process.argv.slice(2)
 const plain=mode==='--plain-batches'
@@ -15,18 +15,11 @@ if(preview)assert(models.length===4&&new Set(modelHashes).size===4,'Supply four 
 const resolution=mode==='--resolution'
 const clock=mode==='--clock',combined=mode==='--combined'||plain
 if(!folder)throw Error('Supply baseline and candidate consumer folders and a new results directory')
-function installation(app,version){
-  const root=resolve(app,'node_modules/@morvillestudios/maverick')
-  const renderer=resolve(root,'dist/render3d')
-  assert.equal(JSON.parse(readFileSync(resolve(root,'package.json'))).version,version)
-  const hash=createHash('sha256')
-  for(const file of readdirSync(renderer,{recursive:true}).filter(f=>f.endsWith('.js')).sort()){
-    hash.update(file).update(readFileSync(resolve(renderer,file)))
-  }
-  return {renderer,version,hash:hash.digest('hex')}
-}
-const baseline=clock||resolution?undefined:installation(oldApp,combined?'1.3.0':preview?'1.2.1':'1.1.0'),candidate=installation(newApp,'1.3.0')
-if(combined)assert.notEqual(baseline.hash,candidate.hash,'Need distinct before and after renderer builds')
+const baseline=clock||resolution?undefined:await installation(oldApp,combined?'1.3.0':preview?'1.2.1':'1.1.0')
+const expected=process.env.MAVERICK_CAMERA_CANDIDATE??'1.3.0'
+assert.ok(['1.3.0','1.3.1'].includes(expected),'Unexpected camera candidate')
+const candidate=await installation(newApp,expected)
+if(combined)assert.notEqual(baseline.code,candidate.code,'Need distinct before and after renderer builds')
 const target=resolve(folder)
 mkdirSync(target,{recursive:true})
 const runs=[]
@@ -114,7 +107,7 @@ writeFileSync(resolve(target,(mode?.slice(2)??'summary')+'.json'),JSON.stringify
 if(combined&&!plain){
   const misses=runs.filter(r=>r.arm.startsWith('after-')&&r.arm.endsWith('-all')&&!r.pass)
   assert.deepEqual(misses.map(r=>[r.round,r.arm,r.frame.p95,r.frame.p99]),[],
-    'R13-04 candidate exceeded the all-on frame limits. See combined.json for every arm.')
+    'R13-04 candidate exceeded the all-on frame limits. See '+mode.slice(2)+'.json for every arm.')
 }
 if(preview){
   writeFileSync(resolve(target,'image-failures.json'),JSON.stringify(imageFailures,null,2))

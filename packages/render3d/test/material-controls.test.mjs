@@ -3,6 +3,48 @@ import test from 'node:test'
 import {Mesh, MeshStandardMaterial, MeshPhysicalMaterial, Scene} from 'three'
 import {studioLights, temperatureFromWarmth, validateViews} from '../dist/cinematic/index.js'
 import {studio} from '../dist/cinematic/lighting.js'
+import {createOptics} from '../dist/cinematic/optics.js'
+
+test('precision requests preserve sample count and restore the prior target on unsupported devices',()=>{
+  for(const missing of ['EXT_color_buffer_float','EXT_float_blend','OES_texture_float_linear','four samples']){
+    const scene=new Scene(),previous={},restored=[]
+    const optics=createOptics({
+      extensions:{has:name=>name!==missing},capabilities:{maxSamples:4},
+      getContext:()=>({getInternalformatParameter:()=>new Int32Array([2,1])}),
+      getRenderTarget:()=>previous,setRenderTarget:value=>restored.push(value)
+    })
+    try{
+      const panel={settings:{float32Blend:true},lights:[]}
+      assert.throws(()=>optics.apply(scene,null,panel,8,8,assert.fail),/float32Blend unavailable/)
+      assert.deepEqual(restored,[previous])
+      assert.equal(scene.children.length,0)
+    }finally{optics.dispose()}
+  }
+})
+
+test('precision checks follow the restored WebGL extension registry',()=>{
+  const renderer={
+    extensions:{has:()=>true},capabilities:{maxSamples:4},
+    getContext:()=>({getInternalformatParameter:()=>new Int32Array([4,2,1])}),
+    getRenderTarget:()=>null,setRenderTarget:target=>{if(target)throw Error('target bound')}
+  }
+  const optics=createOptics(renderer)
+  const draw=()=>optics.apply(new Scene(),null,{settings:{float32Blend:true},lights:[]},8,8,assert.fail)
+  try{
+    assert.throws(draw,/target bound/)
+    renderer.extensions={has:name=>name!=='EXT_float_blend'}
+    assert.throws(draw,/float32Blend unavailable/)
+    renderer.extensions={has:()=>true}
+    renderer.capabilities.maxSamples=2
+    assert.throws(draw,/float32Blend unavailable/)
+    renderer.capabilities.maxSamples=4
+    assert.throws(draw,/target bound/)
+    renderer.setRenderTarget=()=>{}
+    renderer.getContext=()=>({FRAMEBUFFER_COMPLETE:1,checkFramebufferStatus:()=>0})
+    assert.throws(draw,/float32Blend unavailable at the requested size/)
+    assert.throws(draw,/float32Blend unavailable at the requested size/)
+  }finally{optics.dispose()}
+})
 
 test('normalized warmth is explicit and does not reinterpret legacy panel values',()=>{
   assert.equal(temperatureFromWarmth(0),6500)
@@ -23,7 +65,8 @@ test('camera panels reject invalid light, guide and material overrides before re
   const validate=patch=>validateViews([{...panel,...patch}])
   validate({lightMode:'append',settings:{temperature:.52,focusGuide:.05,depthAwareFocus:true,brushSpace:'surface'}})
   assert.throws(()=>validate({lightMode:'drop'}),/lightMode/)
-  for(const settings of [{focusGuide:0},{focusGuide:NaN},{depthAwareFocus:1},{brushSpace:'world'}])
+  validate({settings:{float32Blend:true}})
+  for(const settings of [{float32Blend:1},{focusGuide:0},{focusGuide:NaN},{depthAwareFocus:1},{brushSpace:'world'}])
     assert.throws(()=>validate({settings}),/Invalid/)
   for(const override of [{roughness:-1},{normalScale:5},{specularIntensity:2},{detail:'no'},{sheen:NaN},
       {anisotropy:1.2},{inkWidth:8},{ink:-1},{brush:2}])

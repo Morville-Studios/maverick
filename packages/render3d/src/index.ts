@@ -42,7 +42,12 @@ export interface Viewport3D {
   readonly status: Status
   /** CSS pixels. For offline frames use the output dimensions and ratio 1. */
   resize(width: number, height: number, pixelRatio?: number): void
-  render(frame: Frame3D, options?: { capture?: boolean, clear?: boolean }): Stats
+  render(frame: Frame3D, options?: {
+    capture?: boolean
+    clear?: boolean
+    /** Update the current scene for pose queries without drawing. Render the final frame normally. */
+    evaluateOnly?: boolean
+  }): Stats
   render2D(pass: ScreenPass, background?: number): Stats
   /** Normalized pointer relative to the viewport, with (0,0) at top left. */
   pickScreen(x: number, y: number): {node:string, x:number, y:number} | null
@@ -371,11 +376,15 @@ export function createSceneViewport(canvas:HTMLCanvasElement,{ studio = false, a
     cast.releaseRetired()
     for(const preview of previews)preview.releaseRetired()
   }
-  function render(frame: Frame3D, {capture = false, clear = true} = {}) {
+  function render(frame: Frame3D, {capture = false, clear = true, evaluateOnly = false} = {}) {
     ensureLive()
     if (status() !== 'ready') return frameStats(renderer,status(),false)
     revision++
-    try{return submit(frame,setup(frame),capture,clear)}
+    try{
+      const camera=setup(frame)
+      if(evaluateOnly)return frameStats(renderer,status(),false)
+      return submit(frame,camera,capture,clear)
+    }
     finally{releaseRetired()}
   }
   function submit(frame:Frame3D,camera:Lens,capture:boolean,clear:boolean){

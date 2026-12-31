@@ -1,5 +1,9 @@
 # Maverick 1.3.0 developer handoff
 
+## 1.3.1 patch for consumers
+
+For intermediate pose queries use [evaluation without a draw](#sampling-poses-between-visible-frames). For camera renders sensitive to small changes at transparent edges, compare [higher blend precision](#precision-for-transparent-layers) against the same scene and device. Avatarium can check the original material maps and Cinemo can repeat its directed frames. Maverick IDE can keep its existing viewport defaults. Preserve the previous settings for rollback. The patch excludes the two pending performance trials. See the [measured limits](benchmarks/patch131.md) before removing any workaround.
+
 1.3.0 candidate · [Controller navigation](GAME-DISPLAY.md#player-menu-navigation) and [editable input profiles](LOCAL-INPUT.md#player-menu-bindings) are opt-in. Physical controller shortcuts require device verification.
 
 Use a clean install of the candidate archive [before publication](USAGE.md#before-publication). After publication install with `npm install --save-exact @morvillestudios/maverick@1.3.0`, substituting the published patch if needed. Keep one Three.js instance. Check `rendererVersion3D` from `@morvillestudios/maverick/cinematic` in the running build. A manifest alone cannot detect an old bundle.
@@ -53,6 +57,55 @@ Budget 16 bytes per pixel for the accumulator plus 149,504 bytes of transfer tab
 - Use [Room snapshots](ROOM-SNAPSHOTS.md) for painted terrain and active reservations. Restore against the same definition and collision mode. Keep script state, callbacks and migrations in the game. Retain compatible saves for rollback.
 - For shared slots, use [createSessionSaveMenu](CONCURRENT-SAVES.md) with `openSaveSession`. Offer explicit migration and preserve synchronous menus for existing projects. Keep the [XR adapter](XR-SESSION.md) for older versions until the published version passes the generated Room check. Preserve the trusted launcher and deployment checkpoints.
 - Keep device qualification separate from debugging. An incomplete capture cannot certify a preset. Use the existing shell settings, fixed-step replay and optional cosmetic cadence without adding duplicate controllers.
+
+## Precision for transparent layers
+
+For a WebGL2 camera bank in 1.3.1, try this when a transparent layer over a bright surface changes one display level on reverse seek. Pass the same settings during preparation, preview and capture.
+
+```ts
+const precise = panels.map(panel => ({
+  ...panel, settings: { ...panel.settings, float32Blend: true }
+}))
+await bank.prepareFrameAsync(frame, precise)
+bank.render(frame, precise)
+```
+
+This requests RGBA32F in the linear camera buffer before display conversion. It preserves actual coverage, depth testing, lighting and the existing sample count. It does not change source textures, the ordinary viewport, XR or the precision of exported image files. Budget about 79.1 MiB extra per active 1920 × 1080 four-sample buffer compared with RGBA16F. Alternating precision on one bank reallocates its buffer. Keep the same setting across panels where practical.
+
+The request requires floating-point color attachments, blending, linear filtering and the panel's multisample count. If preparation reports `float32Blend unavailable`, omit the option and reprepare the original panels. Keep the prior capture fallback and verify repeats on the target hardware. Propagate other errors. Neither speed nor bitwise agreement across adapters is guaranteed. See the [matched measurements](benchmarks/patch131.md#precision-for-transparent-layers).
+
+## Sampling poses between visible frames
+
+The 1.3.1 candidate adds `evaluateOnly` to the viewport's render options. Use it in a synchronous pose sampler when a constraint solver needs several intermediate joint states for a single visible frame. Keep all actors and attachments in the frame. Draw the accepted result once through the viewport or camera bank.
+
+```js
+import { evaluatePose3D } from '@morvillestudios/maverick/production'
+
+// info is the result of loadGLB for the actor being solved.
+export function solveFrame(view, frame, info, id, seconds, constraints) {
+  const actors = frame.actors ?? []
+  const source = actors.find(actor => actor.id === id)
+  if (!source) throw Error('Missing actor ' + id)
+  const replace = next => ({
+    ...frame,
+    actors: actors.map(actor => actor === source ? next : actor)
+  })
+  const sample = next => {
+    const stats = view.render(replace(next), { evaluateOnly: true })
+    if (stats.status !== 'ready') throw Error(stats.status)
+    return view.readPose(id)
+  }
+  const result = evaluatePose3D(info, source, sample, { seconds, constraints })
+  return replace(result.actor)
+}
+
+// At the call site, render the returned frame with the final camera.
+// view.render(solveFrame(view, frame, info, id, seconds, constraints))
+```
+
+Evaluation replaces the viewport's current scene and can supersede pending preparation. It leaves the canvas alone and skips draw callbacks, overlays and capture. Read the pose immediately. Finish with a normal draw before picking or reading pixels. Keep ordinary rendering for callbacks that depend on drawn pixels or GPU effects. Do not change motion timing, authored constraints or the number of solver steps.
+
+On older releases keep the original rendering sampler. Verify the installed version before relying on zero draws. Compare every sampled pose and the first visible image after a seek or recovery. [Portrait measurements](benchmarks/patch131.md#portrait-sampling-cost) separate solver overhead from final rendering.
 
 ## Choosing the runtime path
 

@@ -89,6 +89,13 @@ function code(s:PortraitSurface3D,q:Portrait3D['quality'],toon:boolean){
   `:'#include <map_fragment>'
   return {color,eye,rough,normal:normal?'mat3 pBasis=portraitFrame(normal,-vViewPosition,pUv);'+normal:''}
 }
+// At strand edges an MSAA pixel center can lie outside the triangle. Sampling
+// RGB there can extrapolate valid vertex colors into negative light. Preserve
+// the original interpolation for UV derivatives and authored RGBA coverage.
+const strandRGB=(chunk:string)=>chunk.replace('varying vec3 vColor;','centroid varying vec3 vColor;')
+const strandVertex=strandRGB(ShaderChunk.color_pars_vertex)
+const strandFragment=strandRGB(ShaderChunk.color_pars_fragment)
+
 export function portraitProgram(s:PortraitSurface3D,q:Portrait3D['quality'],handle:MapHandle=map=>map){
   const u:Uniforms={}
   uniforms(u,s,handle)
@@ -106,6 +113,11 @@ export function portraitProgram(s:PortraitSurface3D,q:Portrait3D['quality'],hand
       m.customProgramCacheKey=()=>base+'-portrait1-'+key
       m.onBeforeCompile=function(shader,renderer){
         prior.call(this,shader,renderer)
+        if(role==='hair'&&m.vertexColors&&shader.vertexShader.includes('#include <color_pars_vertex>')&&
+           shader.fragmentShader.includes('#include <color_pars_fragment>')){
+          shader.vertexShader=shader.vertexShader.replace('#include <color_pars_vertex>',strandVertex)
+          shader.fragmentShader=shader.fragmentShader.replace('#include <color_pars_fragment>',strandFragment)
+        }
         Object.assign(shader.uniforms,u)
         shader.vertexShader='varying vec2 pUv;\n'+shader.vertexShader.replace('#include <uv_vertex>','#include <uv_vertex>\npUv=uv;')
         if(s.coverageFilter)shader.fragmentShader=shader.fragmentShader

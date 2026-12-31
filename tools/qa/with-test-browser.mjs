@@ -37,7 +37,9 @@ export async function withTestBrowser(server,args,run,{
         // A broken debugging socket must not strand the owned child.
         try{socket?.close()}catch(error){socketError=error}
         if(child.pid&&child.exitCode===null&&child.signalCode===null)child.kill('SIGKILL')
-        if(!await bounded(closed,5000))throw Error('Test browser still running, retained '+profile)
+        // Under CPU pressure Windows can deliver the child close notification
+        // late. Keep the profile until the owned process confirms shutdown.
+        if(!await bounded(closed,15000))throw Error('Test browser shutdown unconfirmed, retained '+profile)
       }
       if(profile)await rm(profile,{recursive:true,force:true,maxRetries:8,retryDelay:150})
       if(socketError)throw socketError

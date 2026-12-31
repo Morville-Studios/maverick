@@ -18,6 +18,32 @@ export async function check(){
     assert(bytes.some((x,i)=>i%4!==3&&x!==0),'Empty character image')
     hashes.push(Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).join('.'))
   }
+  function verifySolverSamples(view,bank,direct){
+    const gl=session.canvas.getContext('webgl2')
+    function screen(){
+      const data=new Uint8Array(gl.drawingBufferWidth*gl.drawingBufferHeight*4)
+      gl.readPixels(0,0,gl.drawingBufferWidth,gl.drawingBufferHeight,gl.RGBA,gl.UNSIGNED_BYTE,data)
+      assert(gl.getError()===gl.NO_ERROR,'Canvas read failed')
+      return data
+    }
+    const moved={...frame,actors:[{...frame.actors[0],rotation:[0,.4,0],motion:{clip:'walk',seconds:.75}}]}
+    const expected=bank.capture(moved,direct,'depth').rgba.slice()
+    const pose=view.readPose('lead')
+    view.render(frame)
+    const base=screen()
+    assert(base.some((v,i)=>i%4!==3&&v>0),'Missing reference draw')
+    assert(view.readPose('lead').worldMatrices.some((v,i)=>v!==pose.worldMatrices[i]),'No motion in control')
+    for(const input of [moved,frame,moved]){
+      const stats=view.render(input,{evaluateOnly:true})
+      assert(stats.status==='ready'&&stats.draws===0&&stats.triangles===0,'Intermediate pose drew geometry')
+      assert(screen().every((v,i)=>v===base[i]),'Intermediate pose changed the canvas')
+    }
+    const sampled=view.readPose('lead')
+    for(const [key,values] of Object.entries(pose))if(ArrayBuffer.isView(values))
+      assert(values.every((v,i)=>Number.isFinite(v)&&v===sampled[key][i]),'Changed pose '+key)
+    const first=bank.capture(moved,direct,'depth').rgba
+    assert(first.every((v,i)=>v===expected[i]),'First draw after solver changed')
+  }
   async function exercise(){
     const view=session.view
     const queue=new CharacterPreparation3D(view)
@@ -40,6 +66,7 @@ export async function check(){
         assert(JSON.stringify(panels)===input,'Look hints changed the visible panel')
         await capture(bank)
         const direct=[{...camera,id:'display',rect:[0,0,1,1],look:'realistic'}]
+        verifySolverSamples(view,bank,direct)
         await bank.prepareFrameAsync(frame,direct,{upcomingLooks:['cel','anime']})
         const programs=bank.diagnostics().programs
         for(const look of ['cel','realistic','cel']){

@@ -223,7 +223,10 @@ export async function check({profile=false,count=6,off,compareBatches=false,tint
     report.repeats={}
     for(const n of [1,2,6]){
       const base=n===1?solo:draw(n,31),snapshots=Array.from({length:n},(_,i)=>state(i))
-      ok(snapshots[0]===saved&&!diff(solo,base,0),'solo control differs at '+n)
+      const changedPixels=diff(solo,base,0)
+      ok(snapshots[0]===saved&&changedPixels===0,
+        'solo control differs at '+n+' actors: state changed='+ (snapshots[0]!==saved)+
+        ', protected RGB pixels changed='+changedPixels)
       if(n!==2)for(const off of ['hair','fog','shadows','feeds','particles','fallback']){
         if(off==='particles')emit.detach()
         const changed=diff(base,draw(n,31,{off}))

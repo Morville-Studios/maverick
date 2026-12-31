@@ -1,6 +1,31 @@
 import assert from 'node:assert/strict'
 import {test} from 'node:test'
-import {verifyCombined,verifyPreview} from './camera-samples13.mjs'
+import {mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs'
+import {tmpdir} from 'node:os'
+import {join} from 'node:path'
+import {installation,verifyCombined,verifyPreview} from './camera-samples13.mjs'
+
+test('camera comparisons reject mismatched versions and distinguish a stamp from a code change',async t=>{
+  const dir=mkdtempSync(join(tmpdir(),'maverick-camera-'))
+  t.after(()=>rmSync(dir,{recursive:true,force:true}))
+  function fixture(name,version,stamp,code='export const draw=1'){
+    const app=join(dir,name),pkg=join(app,'node_modules/@morvillestudios/maverick')
+    const renderer=join(pkg,'dist/render3d')
+    mkdirSync(join(renderer,'cinematic'),{recursive:true})
+    writeFileSync(join(pkg,'package.json'),JSON.stringify({version,type:'module'}))
+    writeFileSync(join(renderer,'draw.js'),code)
+    if(stamp)writeFileSync(join(renderer,'cinematic/version.js'),'export const rendererVersion3D='+JSON.stringify(stamp))
+    return installation(app,version)
+  }
+  await fixture('historical','1.2.1')
+  await assert.rejects(fixture('stale','1.3.1','1.3.0'),/Renderer version mismatch/)
+  const base=await fixture('base','1.3.0','1.3.0')
+  const stamped=await fixture('stamp','1.3.1','1.3.1')
+  assert.notEqual(base.hash,stamped.hash)
+  assert.equal(base.code,stamped.code)
+  const changed=await fixture('changed','1.3.1','1.3.1','export const draw=2')
+  assert.notEqual(base.code,changed.code)
+})
 
 test('preview comparisons reject missing costs, truncated frames and incorrect restored flags',()=>{
   const a='a'.repeat(64),b='b'.repeat(64)

@@ -1,4 +1,28 @@
 import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
+import {readFileSync,readdirSync} from 'node:fs'
+import {resolve} from 'node:path'
+import {pathToFileURL} from 'node:url'
+
+export async function installation(app,version){
+  const root=resolve(app,'node_modules/@morvillestudios/maverick')
+  const renderer=resolve(root,'dist/render3d')
+  assert.equal(JSON.parse(readFileSync(resolve(root,'package.json'))).version,version)
+  const stamp=resolve(renderer,'cinematic/version.js')
+  // Historical controls predate the renderer version export.
+  if(version.startsWith('1.3.')){
+    const module=await import(pathToFileURL(stamp).href)
+    assert.equal(module.rendererVersion3D,version,'Renderer version mismatch')
+  }
+  // Retain the original receipt hash. A stamp alone cannot qualify a new build.
+  const hash=createHash('sha256'),code=createHash('sha256')
+  for(const file of readdirSync(renderer,{recursive:true}).filter(f=>f.endsWith('.js')).sort()){
+    const path=resolve(renderer,file),bytes=readFileSync(path)
+    hash.update(file).update(bytes)
+    if(path!==stamp)code.update(file).update(bytes)
+  }
+  return {renderer,version,hash:hash.digest('hex'),code:code.digest('hex')}
+}
 
 export function stats(raw,index){
   const sorted=raw.map(row=>row[index]).filter(Number.isFinite).sort((a,b)=>a-b)

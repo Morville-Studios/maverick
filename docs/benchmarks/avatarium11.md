@@ -120,3 +120,7 @@ node tools/qa/portrait11.mjs
 ```
 
 The installed consumer suite exercises the shadow receiver. The cel unit test uses public materials. The original Keynote comparison requires authorized local files. The local review is `.artifacts/av157.html` with measurements in `.artifacts/av157-results.json`. Keep private models, captures and study tools out of npm and hosted demos.
+
+## Archived inZOI/AION 2 research handoff (31 December 2026)
+
+The 27-file original research set was preserved byte-for-byte at `D:\adoni\research-archive\inzoi-research`. Historical plan `23-maverick-implementation-plan.md` M0-M6: pin installed package and exact evidence; retest the four prior Avatarium requests; qualify rendering, cold/preparation stalls and playback/device scheduling; consider independent dye transition width only if measured need is not met by existing controls; verify packed package and consumer adoption. These are mapped to this record, [SPEC-1.1.0](../SPEC-1.1.0.md), [HANDOFF-120](../HANDOFF-120.md), [SPEC-1.3.0](../SPEC-1.3.0.md) and the current roadmap/patch evidence. Keep open failures and conditional improvements, not duplicate historic milestones; do not infer completion of consumer acceptance. Avatarium authoring work A1-A6 remains in its `docs/AUTHORING-GAPS.md`. No distinct Cinemo implementation was assigned by the original plans; it benefits through verified shared assets/engine APIs. Historical archive is local evidence and does not authorize distribution or publishing third-party fixtures.

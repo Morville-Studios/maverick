@@ -1,6 +1,8 @@
 import type {Frame3D,createViewport,PreparationMeasure3D} from '../index.js'
 type Viewport=ReturnType<typeof createViewport>
 export type Settings={
+  /** Require 32-bit floating-point HDR blending for precision-sensitive panels. Throws on unsupported WebGL2 devices. */
+  float32Blend?:boolean
   atmosphere?:import('./atmosphere.js').Atmosphere3D
   look?:'realistic'|'cel'|'anime'
   /** Panel pixels by default. Surface mode follows bind-pose UVs or local coordinates on geometry without UVs. */

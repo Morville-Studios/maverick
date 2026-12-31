@@ -52,8 +52,12 @@ vec3 scatter(vec2 coord,float z){
   return lightTint*acc*volume*lengthRay/24.;
 }
 float metres(vec2 uv){
+#ifdef COLOR_ONLY
+ return 1.;
+#else
  float d=textureLod(depth,uv,0.).r;
  return clip.x*clip.y/(clip.y-d*(clip.y-clip.x));
+#endif
 }
 ${brushShader}
 vec3 paintAnime(vec3 rgb,vec2 uv,float z,vec3 original){
@@ -229,16 +233,36 @@ export function createOptics(renderer,offline=false){
     }
     group.add(l)
   }
-  function allocate(material){
-    buffer=new T.WebGLRenderTarget(1,1,{type:hdr?T.HalfFloatType:T.UnsignedByteType,
-      depthTexture:new T.DepthTexture(1,1),samples:offline?0:Math.min(4,renderer.capabilities.maxSamples)})
-    quad=new T.Mesh(new T.PlaneGeometry(2,2),material)
-    stage.add(quad)
+  const samples=offline?0:Math.min(4,renderer.capabilities.maxSamples)
+  // Three replaces its extension registry when a lost WebGL context returns.
+  let floatExtensions,verifiedBuffer
+  function allocate(material,precise,colorOnly){
+    if(precise&&floatExtensions!==renderer.extensions){
+      const gl=renderer.getContext()
+      if(!renderer.extensions.has('EXT_color_buffer_float')||!renderer.extensions.has('EXT_float_blend')||
+         !renderer.extensions.has('OES_texture_float_linear')||renderer.capabilities.maxSamples<samples||
+         (samples&&!gl.getInternalformatParameter(gl.RENDERBUFFER,gl.RGBA32F,gl.SAMPLES)?.includes(samples)))
+        throw Error('float32Blend unavailable at the requested sample count')
+      floatExtensions=renderer.extensions
+      verifiedBuffer=undefined
+    }
+    const type=precise?T.FloatType:hdr?T.HalfFloatType:T.UnsignedByteType
+    if(buffer?.texture.type!==type){
+      verifiedBuffer=undefined
+      buffer?.dispose()
+      buffer=new T.WebGLRenderTarget(1,1,{type,depthTexture:new T.DepthTexture(1,1),samples})
+    }
+    // Depth testing stays active. Only skip the copy into the lens texture.
+    buffer.resolveDepthBuffer=!colorOnly
+    if(!quad){
+      quad=new T.Mesh(new T.PlaneGeometry(2,2),material)
+      stage.add(quad)
+    }
   }
   // Keep optional taps out of the default GPU program. Even an inactive
   // uniform branch can change sampling at the edges of existing shots.
-  function lensMaterial(protectedEdges,indirect,post,denoise,local){
-    const index=(protectedEdges?1:0)+(indirect?2:0)+(post?4:0)+(indirect&&denoise?8:0)+(local?16:0)
+  function lensMaterial(protectedEdges,indirect,post,denoise,local,colorOnly){
+    const index=(protectedEdges?1:0)+(indirect?2:0)+(post?4:0)+(indirect&&denoise?8:0)+(local?16:0)+(colorOnly?32:0)
     const cached=materials[index]
     if(cached&&cached.userData.postKey===post?.key)return cached
     cached?.dispose()
@@ -252,6 +276,7 @@ export function createOptics(renderer,offline=false){
       vertexShader:'varying vec2 uv0;void main(){uv0=uv;gl_Position=vec4(position.xy,0.,1.);}',
       fragmentShader:shader,depthWrite:false,depthTest:false
     })
+    if(colorOnly)material.defines.COLOR_ONLY=1
     material.userData.postKey=post?.key
     return material
   }
@@ -269,12 +294,21 @@ export function createOptics(renderer,offline=false){
       const post=safeShader(s.postShader,true)
       const particles=s.atmosphere?.softParticles?(smoke??=softSmokePass()).collect(scene):null
       const local=particles?.length||activeAtmosphere(s.atmosphere)
-      const material=lensMaterial(s.depthAwareFocus,s.indirect&&(s.indirect.strength??1)>0,post,s.indirect?.denoise,local)
+      const colorOnly=s.float32Blend&&!anime&&!local&&!post&&!s.indirect&&!s.outline&&!s.focusGuide&&
+        !s.fog&&!s.volume&&!s.contacts&&!s.aperture
+      const material=lensMaterial(s.depthAwareFocus,s.indirect&&(s.indirect.strength??1)>0,post,s.indirect?.denoise,local,colorOnly)
       if(post)for(const [name,v] of Object.entries(post.values))(material.uniforms[name]??={}).value=v.value
-      if(!buffer)allocate(material)
+      allocate(material,s.float32Blend,colorOnly)
       quad.material=material
+      if(buffer.width!==width||buffer.height!==height)verifiedBuffer=undefined
       buffer.setSize(width,height)
       renderer.setRenderTarget(buffer)
+      if(s.float32Blend&&verifiedBuffer!==buffer){
+        const gl=renderer.getContext()
+        if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)
+          throw Error('float32Blend unavailable at the requested size')
+        verifiedBuffer=buffer
+      }
       if(particles?.length){
         for(const mesh of particles)mesh.visible=false
         try{lighting.apply(scene,lens,view,paint)}

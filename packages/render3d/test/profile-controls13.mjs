@@ -1,18 +1,50 @@
 // Optional review harness. The host supplies authorized read-only frames,
 // mesh labels and authored animation samples. No project or asset writes.
-export async function check({bank,view,who,sample,info,kind,partial,coverage:single,filterCheck=true,offline}){
+// Six 16-frame windows. The final two revisit the first times with the
+// relit skin variant. Check every reverse return and a coprime permutation.
+export async function checkPortraitOrder(capture){
+  const starts=[0,1.3,7.4,17.71,0,1.3],digests=[],motion=[],misses=[]
+  let last
+  for(let i=0;i<288;i++){
+    const j=i<96?i:i<192?191-i:(i*19)%96
+    const t=starts[Math.floor(j/16)]+(j%16)/24
+    const pixels=await capture(j,t,i>=96||j%16===0)
+    const bytes=await crypto.subtle.digest('SHA-256',pixels)
+    const digest=Array.from(new Uint8Array(bytes),v=>v.toString(16).padStart(2,'0')).join('')
+    if(i<96){
+      digests.push(digest)
+      if(i%16){
+        let changed=0
+        for(let k=0;k<pixels.length;k++)if(Math.abs(pixels[k]-last[k])>32)changed++
+        motion.push(changed)
+      }
+      last=pixels
+    }else if(digests[j]!==digest)misses.push({i,j,t})
+  }
+  if(misses.length)throw Error('Portrait replay differences '+JSON.stringify(misses))
+  return {digests,motion}
+}
+
+export async function check({bank,view,who,sample,info,kind,partial,coverage:single,filterCheck=true,offline,temporal}){
   const width=1920,height=1080
   const ok=(value,msg)=>{if(!value)throw Error(msg)}
-  const difference=(a,b)=>{
-    let count=0,max=0,outliers=0
+  const hairRegion=[1210,118,480,576],skinRegion=[970,80,880,1000]
+  const difference=(a,b,region)=>{
+    let count=0,max=0,outliers=0,first
     for(let i=0;i<a.length;i++){
       const d=Math.abs(a[i]-b[i])
+      if(d&&region&&!count){
+        const [x,y,cropWidth]=region
+        const pixel=Math.floor(i/4)
+        first={x:x+pixel%cropWidth,y:y+Math.floor(pixel/cropWidth),channel:'RGBA'[i%4],before:a[i],after:b[i]}
+      }
       if(d)count++
       if(d>32)outliers++
       max=Math.max(max,d)
     }
-    return {count,max,outliers}
+    return first?{count,max,outliers,first}:{count,max,outliers}
   }
+  const mismatch=({count,max,first})=>' channels '+count+' max '+max+' first '+JSON.stringify(first)
   function crop(pixels,x,y,w,h){
     const a=new Uint8Array(w*h*4)
     for(let i=0;i<h;i++){
@@ -25,6 +57,28 @@ export async function check({bank,view,who,sample,info,kind,partial,coverage:sin
     const image=offline?await offline.capture(data,panels):bank.capture(data,panels,'beauty',{capture:true})
     ok(image.width===width&&image.height===height,'wrong capture resolution')
     return image.rgba
+  }
+  if(temporal){
+    ok(!offline&&typeof temporal.float32Blend==='boolean'&&['Hair','Arms'].includes(kind),'Expected live hair or skin and explicit precision')
+    const skin=kind==='Arms',original=who.hairPortrait
+    const region=skin?skinRegion:hairRegion
+    if(single)who.hairPortrait={...original,coverage:single}
+    try{
+      return await checkPortraitOrder(async(index,t,reset)=>{
+        const {data,actor,panels}=sample(t,skin&&index>=64)
+        ok(panels.length&&panels.every(p=>p.settings?.float32Blend===temporal.float32Blend),'Wrong panel precision')
+        if(skin){
+          const materials={...actor.portrait.materials}
+          if(index<32)delete materials[who.skinPortrait.material]
+          else materials[who.skinPortrait.material]={role:'skin',scattering:.46,thickness:.38}
+          actor.portrait={...actor.portrait,materials}
+        }
+        if(reset)bank.resetHistory()
+        const image=bank.capture(data,panels,'beauty')
+        ok(image.width===width&&image.height===height&&image.rgba.length===width*height*4,'Wrong temporal capture')
+        return crop(image.rgba,...region)
+      })
+    }finally{if(single)who.hairPortrait=original}
   }
   if(kind==='Hair'){
     const profile=who.hairPortrait
@@ -46,8 +100,8 @@ export async function check({bank,view,who,sample,info,kind,partial,coverage:sin
         const picture=sample(t,false)
         if(previous!==undefined&&Math.abs(t-previous-1/24)>1e-6)bank.resetHistory()
         previous=t
-        const pixels=crop(await render(picture),1210,118,480,576)
-        if(seen.has(t))repeats.push({t,...difference(seen.get(t),pixels)})
+        const pixels=crop(await render(picture),...hairRegion)
+        if(seen.has(t))repeats.push({t,...difference(seen.get(t),pixels,hairRegion)})
         else seen.set(t,pixels)
       }
       const outliers=difference(seen.get(0),seen.get(1/24)).outliers
@@ -73,8 +127,8 @@ export async function check({bank,view,who,sample,info,kind,partial,coverage:sin
     }
     for(const [key,variant] of Object.entries(result)){
       ok(variant.repeats.length===6,'Expected six repeats for '+key)
-      for(const {t,count,max} of variant.repeats)
-        ok(!count,'hair repeat mismatch '+key+' at '+t+' channels '+count+' max '+max)
+      for(const row of variant.repeats)
+        ok(!row.count,'hair repeat mismatch '+key+' at '+row.t+mismatch(row))
       if(filterCheck)ok(variant.reduced.errors.every(n=>n===0),'filter state leaked '+key+' '+variant.reduced.errors)
     }
     return result
@@ -106,7 +160,7 @@ export async function check({bank,view,who,sample,info,kind,partial,coverage:sin
         else delete materials[slot]
         picture.actor.portrait={...picture.actor.portrait,materials}
         bank.resetHistory()
-        const pixels=crop(await render(picture),970,80,880,1000)
+        const pixels=crop(await render(picture),...skinRegion)
         if(name==='source'&&!original.has(t)){
           original.set(t,pixels)
           // For offline beauty, supply a second single-sample bank with the same assets.
@@ -120,7 +174,7 @@ export async function check({bank,view,who,sample,info,kind,partial,coverage:sin
             }):picture.panels
             const ids=bank.capture(picture.data,panels,'id')
             const labels=Object.keys(ids.labels).filter(k=>ids.labels[k].endsWith("_"+who.hairPortrait.material)).map(Number)
-            const mask=crop(ids.rgba,970,80,880,1000)
+            const mask=crop(ids.rgba,...skinRegion)
             for(let p=0;p<covered.length;p++){
               const i=4*p
               if(!labels.includes((mask[i]<<16)|(mask[i+1]<<8)|mask[i+2]))covered[p]=0
@@ -146,11 +200,11 @@ export async function check({bank,view,who,sample,info,kind,partial,coverage:sin
           ok(!changed,'Hair changed '+name+' '+t+' channels '+changed+' max '+max)
         }
         if(name==='removed'){
-          const {count,max}=difference(original.get(t),pixels)
-          ok(!count,'residual skin at '+t+' channels '+count+' max '+max)
+          const delta=difference(original.get(t),pixels,skinRegion)
+          ok(!delta.count,'residual skin at '+t+mismatch(delta))
         }
         if(seen.has(t)){
-          rows[name].find(r=>r.t===t).repeat=difference(seen.get(t),pixels)
+          rows[name].find(r=>r.t===t).repeat=difference(seen.get(t),pixels,skinRegion)
           continue
         }
         seen.set(t,pixels)
@@ -165,15 +219,15 @@ export async function check({bank,view,who,sample,info,kind,partial,coverage:sin
       }
       ok(!difference(control,await sentinel()).count,'Second scene changed after '+name)
     }
-    for(const series of Object.values(rows))
-      ok(series.every(row=>row.repeat.count===0),'unstable skin comparison')
+    for(const [name,series] of Object.entries(rows))for(const {t,repeat} of series)
+      ok(!repeat.count,'unstable skin comparison '+name+' at '+t+mismatch(repeat))
     return rows
   }
   const result={},seen=new Map()
   for(const t of [19.625,24,24-1/24,19.625,19.625-1/24,19.625,24-1/24,24]){
     const picture=sample(t,true)
     bank.resetHistory()
-    const pixels=crop(await render(picture),970,80,880,1000)
+    const pixels=crop(await render(picture),...skinRegion)
     if(![19.625,24].includes(t))continue
     const pose=view.readPose(who.id),morphs=view.readMorphs?.(who.id)
     const meshes=info.meshes.map((m,i)=>view.readGeometry(who.id,i))

@@ -33,6 +33,7 @@ function validateAnime(s={}){
   }
 }
 function validateOptics({settings:s,lightMode,surfaces}){
+  if(s?.float32Blend!==undefined&&typeof s.float32Blend!=='boolean')throw TypeError('Invalid float32Blend')
   if(lightMode!==undefined&&!['append','replace'].includes(lightMode))throw RangeError('Invalid lightMode')
   if(s?.brushSpace!==undefined&&!['panel','surface'].includes(s.brushSpace))throw RangeError('Invalid brushSpace')
   if(s?.focusGuide!==undefined&&(!Number.isFinite(s.focusGuide)||s.focusGuide<=0))throw RangeError('Invalid focusGuide')

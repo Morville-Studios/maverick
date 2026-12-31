@@ -22,6 +22,10 @@ For WebGL2 character scenes with refractive eyes, animated shadows and camera lo
 
 For the 1.3.0 release, see the [developer handoff](https://github.com/Morville-Studios/maverick/blob/master/docs/HANDOFF-130.md) for local atmosphere, camera feeds, material controls, animation constraints and contact diagnostics. Check the installed version before selecting an API.
 
+From 1.3.1, when a pose solver samples intermediate states, call `view.render(frame, { evaluateOnly: true })` and check for ready status before `view.readPose(id)`. This replaces the current scene without drawing it. Render the final result normally. See [sampling poses between visible frames](https://github.com/Morville-Studios/maverick/blob/master/docs/HANDOFF-130.md#sampling-poses-between-visible-frames).
+
+For one-level reverse-seek differences at blended edges, test camera panel `settings.float32Blend` on the target GPU. Leave it off for ordinary gameplay. Check [memory costs, device requirements and fallback](https://github.com/Morville-Studios/maverick/blob/master/docs/HANDOFF-130.md#precision-for-transparent-layers) before adoption.
+
 When upgrading from 1.2.1, use the [migration checks](https://github.com/Morville-Studios/maverick/blob/master/docs/HANDOFF-130.md#migrating-from-121) before retiring an adapter. Read each loaded clip's `morphBindings` to reserve exactly the baked weight vector. Keep ambiguous clips protected. Use the Room simulation's snapshot and restore methods for painted terrain and traffic. Use `createSessionSaveMenu` with `openSaveSession` for concurrent saves. Keep existing slots until the player accepts migration. For repeated camera changes, inspect `FrameProfiler3D.characterPasses()` before and after disposal and retain ordinary preparation unless matched measurements justify opting in.
 
 For “can this device run my game?”, use [Device Score](DEVICE-SCORE.md) in Graphics. Measure each game preset before tagging it. Never infer a VR score from desktop results or guess a grade from a device name.
