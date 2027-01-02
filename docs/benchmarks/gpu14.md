@@ -1,5 +1,13 @@
 # M14-GPU-01 · matched development runs
 
+## Final Windows controls · 2 January 2027
+
+Motion75, Three.js 0.180.0, Edge 159.0.4402.78, RTX 3060 D3D11. Office76–77 enabled existing sharing, skin batches and shadow batching. Anime fell back to individual draws (736). Office78 temporarily allowed eligible opaque anime beauty batches. Five actors in two batches, 592 draws, eight changed pixels, max RGB 5 and none above 12. Office79 paired fixture reduced 51 → 27 draws and 101 → 77 with shadows, matching all eight outputs. The original pair fixture skipped recovery. Session83 now checks interrupted shutter capture and restoration in both modes.
+
+Office80 used that experimental condition on the motion75 archive. Series EzIlq2, 1120 × 860, five alternating 60+ second pairs versus 1.3.1. All gameplay and image limits passed. Median frame p95/p99 went 19.6/67.1 → 18.8/68.8 ms, CPU 11.8/14.1 → 10/12.1 and GPU 8.984/11.118 → 7.429/10.003. Startup 10644.4 → 11503.3 ms, dedicated 995.547 → 1038.715 MiB, shared 513.938 → 512.363 MiB, JS 235.221 → 257.577 MiB and links 81 → 101. Pair five p95 19.2 → 108.4 ms with 405 late intervals over 25 ms. Office81 grouped shadows only, exact image but smoke p95/p99 124.8/183.4 ms. Both rejected. No trial paths in the checkpoint.
+
+Pacing82 stopped after idle. Pacing84 completed all three 60 s controls. Edge RTX idle, retained and transient callback p95 were 8.4 ms each. Chromium on AMD Radeon Graphics measured 33.4, 8.4 and 8.4 ms respectively. These are two different adapters and empty pages, with checkpoint activity during the run. No timing credit or correction to game evidence. Use [the qualification guide](../../tools/qa/gpu14.md) for fresh matched controls.
+
 31 December 2026. Edge 159.0.4402.78, RTX 3060, ANGLE D3D11, Three.js 0.180.0. Run [the local comparison](../../tools/qa/gpu14.md) with five alternating pairs per game, at least 60 seconds per launch. **Exclude Office from this series.** Its folder had no manifest and Vite could resolve the workspace package by name. An attempted 1.2.1 launch then reported surface-busy because the workspace viewport also opened the canvas. The new isolated fixture declares its own package and rejects every loaded file outside its installation. Retain these rows only for diagnosis. The earlier review01 package predates the final control, profiler and overlay changes. Keep these measurements separate from final qualification.
 
 Archive SHA-512 in base64

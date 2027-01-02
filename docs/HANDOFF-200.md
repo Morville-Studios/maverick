@@ -1,5 +1,11 @@
 # Maverick 2.0.0 developer handoff
 
+## Ultron checkpoint
+
+**Unqualified 2.0.0 source checkpoint. Do not publish, tag latest, merge to master or change application pins.** The package version identifies the intended breaking release. Branch `checkpoint/ultron-2.0.0-20270102` preserves Windows work. Use `git rev-parse HEAD` for the handoff tip. Runtime and tests are frozen at `7280afd49a03545380df95726e9163265a2458d4`. Its parent `c5e27953bbf79d6f565919a2590452d364c66c77` is the 1.3.1 reference. Publication on master is automatic. The consumer instructions below apply only after qualification.
+
+Read AGENTS.md and [the Ultron runbook and receipts](https://github.com/Morville-Studios/maverick/blob/checkpoint/ultron-2.0.0-20270102/docs/engineering/tasks/MAV-166.md#ultron-freeze) before running tests. The local file is `docs/engineering/tasks/MAV-166.md`. It includes setup, exact commands, fixture preparation, measured failures and stop conditions. Reproduce first. Feature work is parked. Archive and browser checks passed on Windows, while camera precision, stereo repetition and sustained performance remain open. No consumer upgrade is authorized.
+
 Breaking candidate under evaluation. Keep current product pins until adoption. Use the [clean archive procedure](https://github.com/Morville-Studios/maverick/blob/master/docs/USAGE.md#before-publication) first. After publication verify registry integrity and install with `npm install --save-exact @morvillestudios/maverick@2.0.0`. Roll back by restoring the last approved application build, lockfile and package together.
 
 ## Draw a world and its interface

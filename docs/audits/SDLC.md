@@ -1,5 +1,11 @@
 # Maverick SDLC audit
 
+## Windows migration review · 2 January 2027
+
+Engine scope, c5e2795 → 7280afd, 362 changed files including newly tracked sources and generated site bundles. Ownership and reuse 0 (engine-only changes), maintenance 1 (Windows counters in gpu14-memory.mjs and private fixtures), reading cost 1 (510-line brush.test.mjs, review fixture boundaries on resumption), verification 2 (known frame, memory and exact-image regressions). [Disposition and receipts](../engineering/tasks/MAV-166.md#ultron-freeze). No workflow or dependency change for migration.
+
+The first Husky attempt correctly refused whitespace in generated shader literals. Three mixed line endings were normalized before that attempt. Encoded the 35 affected lines across nine bundles with equivalent JS whitespace escapes. TypeScript parser compared the resulting template values to the originals. No source artwork changed. Eight hook checks then passed. Keep future regenerated shader text equivalent and recheck staged whitespace. CI runs portable checks on pull requests and via the master release workflow. A checkpoint branch alone does not exercise hosted CI.
+
 ## 2027-01-02 · 2.0.0 buf15
 
 The [candidate record](../engineering/tasks/MAV-166.md#buf15--2-january-2027) identifies the tested archive. The installed package passed the size checks at 930,430 archive bytes and 3,530,339 installed bytes. Blank and Room startup measured 613,844 and 729,555 compressed bytes. Clean consumer, portable tests, local browsers, four game smokes and the code-only portal rebuild passed. These results cover package operation. They do not qualify all rendering costs or authorize publication.

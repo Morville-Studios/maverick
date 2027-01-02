@@ -1,5 +1,7 @@
 # Maverick product roadmap
 
+**2 January 2027 · Windows freeze.** All eight groups below remain in scope but development is parked. [Ultron handoff](HANDOFF-200.md#ultron-checkpoint) and [checkpoint ledger](engineering/tasks/MAV-166.md#ultron-freeze) take precedence over earlier activation notes. No stable 2.0 qualification. Next on Ubuntu is baseline reproduction, then M14-01 before any new capability.
+
 All eight M14 groups are active for the 2.0.0 candidate. See [the delivery ledger](engineering/tasks/MAV-166.md) for local results and outstanding checks. The 1.4.0 headings retain the original planning references. No publication or partner upgrades are included.
 
 [Current 1.4 audio scope](engineering/tasks/M14-consumers.md#shared-audio) · M14-AUDIO-01 includes SC-MAV-AUDIO-01 and CIN-AUDIO-01 AU1–AU8 now, including the previously described loop regions. No deferred 2.0 audio milestone. The breaking renderer determines the package major. [Native rendering](engineering/tasks/M14-consumers.md#strict-native-rendering) includes the IDE and MCP workflow.
