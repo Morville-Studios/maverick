@@ -1,3 +1,5 @@
+import { recordSurface } from './gpu-probe';
+recordSurface();
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -97,7 +99,7 @@ test('ParticleEmitter spawns, updates, draws, and expires particles', () => {
     setTransform: () => {},
     fillRect: (...args: number[]) => rects.push(args),
   };
-  const fakeCanvas = { width: 0, height: 0, getContext: () => fakeCtx } as unknown as HTMLCanvasElement;
+  const fakeCanvas = { width: 0, height: 0, commands: () => fakeCtx } as unknown as HTMLCanvasElement;
   const logger = new GameLog('test', GameLogLevels.warn);
   const viewport = new GameViewport(new SpriteManager(logger), logger, { width: 200, height: 200, dpr: 1 });
   viewport.attachCanvas(fakeCanvas);

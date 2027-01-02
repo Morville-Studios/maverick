@@ -11,7 +11,7 @@ export async function check(){
   const frame={camera:{kind:'orthographic',height:2,position:[0,0,2],target:[0,0,0]},background:0,nodes:[]}
   try{
     s.resize(width,height)
-    function capture(){
+    async function capture(){
       const scene=worlds.get(s.view).scene
       const strip=new T.Mesh(geo,mat)
       scene.add(strip)
@@ -19,7 +19,7 @@ export async function check(){
       for(const angle of [.51,-.51,0]){
         strip.rotation.z=angle
         s.render(frame)
-        samples.push(s.capture().data)
+        samples.push((await s.capture()).data)
       }
       scene.remove(strip)
       // Force the regular alpha layers to sort first by distance alone.
@@ -43,10 +43,10 @@ export async function check(){
       return samples
     }
     const gl=s.canvas.getContext('webgl2')
-    const a=capture(),samples=gl.getParameter(gl.SAMPLES)
+    const a=await capture(),samples=gl.getParameter(gl.SAMPLES)
     await s.switchBackend('webgpu')
     if(s.info.actual!=='webgpu')throw Error('WebGPU required')
-    const b=capture()
+    const b=await capture()
     function stats(A,B){
       let n=0,err=0
       for(let y=0;y<height;y++)for(let x=0;x<width;x++){
@@ -60,7 +60,7 @@ export async function check(){
       return {above12:n,totalError:err}
     }
     s.resize(161,123)
-    const resized=capture()
+    const resized=await capture()
     if(resized[0].length!==161*123*4||!resized[0].some((v,i)=>i%4===0&&v>0))throw Error('Empty resized pass')
     return {samples,edges:a.map((image,i)=>stats(image,b[i]))}
   }finally{geo.dispose();mat.dispose();cover.dispose();glass.dispose();s.dispose()}

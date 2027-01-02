@@ -1,3 +1,5 @@
+import { recordSurface } from './gpu-probe';
+recordSurface();
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -31,22 +33,7 @@ class DummyGame extends Game {
 }
 
 test('MAV-001.03: TileMap does not cache blank orthogonal chunks while sprite images are still loading', () => {
-  const origDoc = (globalThis as any).document;
-  let drawCalls = 0;
-  (globalThis as any).document = {
-    createElement: () => ({
-      width: 0,
-      height: 0,
-      getContext: () => ({
-        clearRect: () => {},
-        drawImage: () => {
-          drawCalls += 1;
-        },
-      }),
-    }),
-  };
-
-  try {
+    let drawCalls = 0;
     const logger = new GameLog('tile-cache', GameLogLevels.info);
     const sprites = new SpriteManager(logger);
     const viewport = new GameViewport(sprites, logger, { width: 128, height: 128 });
@@ -54,13 +41,13 @@ test('MAV-001.03: TileMap does not cache blank orthogonal chunks while sprite im
       width: 0,
       height: 0,
       style: {},
-      getContext: () => ({
+      commands: () => ({
         save: () => {},
         restore: () => {},
         setTransform: () => {},
-        clearRect: () => {},
+        clear: () => {},
         fillRect: () => {},
-        drawImage: () => {},
+        drawImage: () => { drawCalls++; },
       }),
     } as any);
 
@@ -87,9 +74,7 @@ test('MAV-001.03: TileMap does not cache blank orthogonal chunks while sprite im
     };
     map.draw(viewport, sprites);
     assert.equal(drawCalls, 1);
-  } finally {
-    (globalThis as any).document = origDoc;
-  }
+    viewport.detachCanvas();
 });
 
 test('MAV-001.04: Camera2D.isVisible accounts for camera rotation and shake offset', () => {
@@ -248,11 +233,11 @@ test('MAV-001.13: TileMap isometric draw anchor aligns visual center (0, 16) wit
     width: 0,
     height: 0,
     style: {},
-    getContext: () => ({
+    commands: () => ({
       save: () => {},
       restore: () => {},
       setTransform: () => {},
-      clearRect: () => {},
+      clear: () => {},
       fillRect: () => {},
       drawImage: (_img: unknown, dx: number, dy: number) => drawn.push({ dx, dy }),
     }),

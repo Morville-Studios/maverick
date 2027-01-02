@@ -443,8 +443,7 @@ export class SceneManager {
     });
     if (!this._transition) return;
 
-    if (game.Viewport.ActiveRenderer === 'external' && !game.Viewport.Config.present2D && !game.Viewport.NativeSurface) return;
-    const ctx = game.Viewport.Canvas2DContext;
+    const ctx = game.Viewport.Draw;
     if (!ctx) return;
 
     const tr = this._transition;

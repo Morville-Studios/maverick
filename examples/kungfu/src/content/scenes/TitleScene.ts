@@ -117,7 +117,7 @@ export class TitleScene extends Scene {
   onDraw(): void {
     if (!this.game) return;
     const vp = this.game.Viewport;
-    const ctx = vp.Canvas2DContext;
+    const ctx = vp.Draw;
     vp.clear();
 
     const titleFrame = this.game.Sprites.getSprite('title-managed/full');

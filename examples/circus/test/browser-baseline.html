@@ -17,6 +17,8 @@
   <script type="module">
     import { CircusGame } from './src/game/CircusGame.js';
 
+    import { drawFrame, readPixels } from './test/frame-probes.mjs';
+
     const checks = [];
     const failures = [];
     const check = (condition, label) => {
@@ -25,15 +27,14 @@
     };
     const key = (canvas, type, value) => canvas.dispatchEvent(new KeyboardEvent(type, { key: value, bubbles: true }));
     const frame = (game) => {
-      game.Scenes.draw(game, 1 / 60);
+      drawFrame(game);
       const canvas = game.Viewport.Canvas;
       check(Boolean(canvas && canvas.width > 0 && canvas.height > 0), `canvas available for ${game.Scenes.Current?.Id}`);
       return canvas;
     };
     const brightSpringPixels = (game) => {
-      const ctx = game.Viewport.Canvas2DContext;
       const dpr = game.Viewport.DevicePixelRatio;
-      const data = ctx.getImageData(240 * dpr, 152 * dpr, 16 * dpr, 16 * dpr).data;
+      const data = readPixels(game, 240 * dpr, 152 * dpr, 16 * dpr, 16 * dpr);
       let count = 0;
       for (let i = 0; i < data.length; i += 4) {
         if (data[i] > 170 && data[i + 1] > 100 && data[i + 2] < 110 && data[i + 3] > 200) count += 1;
@@ -41,8 +42,9 @@
       return count;
     };
 
+    let game;
     try {
-      const game = new CircusGame();
+      game = new CircusGame();
       await game.initialize();
       const canvas = game.mount(document.getElementById('root'));
       game.pause();
@@ -79,11 +81,11 @@
       for (const letter of 'DON') key(canvas, 'keydown', letter);
       check(over.nameInput.value === 'DON', 'name input accepts keyboard text');
       frame(game);
-      const ctx = game.Viewport.Canvas2DContext;
+      const ctx = game.Viewport.Draw;
       ctx.font = 'normal normal normal 14px sans-serif';
       const caretX = Math.floor(52 + 10 + ctx.measureText('DON').width);
       const dpr = game.Viewport.DevicePixelRatio;
-      const caret = ctx.getImageData((caretX + 1) * dpr, 149 * dpr, 1, 1).data;
+      const caret = readPixels(game, (caretX + 1) * dpr, 149 * dpr);
       check(caret[0] > 200 && caret[1] > 150 && caret[2] < 80, 'focused text caret renders in gold');
       key(canvas, 'keydown', 'Enter');
       check(game.getTop10().some((entry) => entry.name === 'DON' && entry.score === 123), 'Top 10 name and score saved');
@@ -97,9 +99,10 @@
       await game.startStage(1, false);
       game.Scenes.update(game, 0.4);
       check(game.Scenes.Current?.Id === 'stage1' && game.store.get('score') === 0 && game.store.get('lives') === 3, 'selecting Stage 1 begins a fresh Stage 1 run');
-      game.unmount();
     } catch (error) {
       failures.push(`${error.stack || error}`);
+    } finally {
+      game?.unmount();
     }
 
     window.__circusBrowserResult = { passed: failures.length === 0, checks, failures };

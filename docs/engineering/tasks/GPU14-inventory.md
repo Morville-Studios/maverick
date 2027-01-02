@@ -1,0 +1,70 @@
+# M14-GPU-01 reference inventory
+
+Frozen at `c5e2795`. Line numbers refer to that revision. Generated distributions are checked separately after build. [Migration ledger](M14-GPU-01.md).
+
+- `docs/tutorial/02-elements-and-sprites.html` 384, 433, 468, 486
+- `docs/tutorial/03-scenes.html` 206
+- `docs/tutorial/07-isometric-and-pathfinding.html` 212, 248
+- `docs/tutorial/09-collisions-and-physics.html` 263
+- `docs/tutorial/13-lighting-and-particles.html` 188
+- `docs/tutorial/18-visual-behavior.html` 258
+- `docs/tutorial/19-loading.html` 113
+- `docs/tutorial/controller/play.js` 1
+- `docs/tutorial/examples/basic/index.html` 200
+- `docs/tutorial/examples/circus/assets/CircusGame-BLQq2Aug.js` 4316, 4317
+- `docs/tutorial/examples/kungfu/assets/index-qhI6jmq5.js` 4354, 4355
+- `docs/tutorial/islands/game.js` 120
+- `docs/tutorial/lesson-assets/esm-Dz3zDyv9.js` 56, 57
+- `docs/tutorial/office/assets/index-jKvY-Y-F.js` 7872, 7873
+- `examples/basic/index.html` 200
+- `examples/circus/src/content/scenes/GameOverScene.js` 93
+- `examples/circus/src/content/scenes/StageSelectScene.js` 170
+- `examples/circus/src/content/scenes/TitleScene.js` 54
+- `examples/circus/src/content/systems/BaseStageScene.js` 278
+- `examples/circus/src/game/CircusGame.js` 245
+- `examples/circus/test/browser-baseline.html` 34, 82
+- `examples/circus/test/mav036-browser.html` 38
+- `examples/circus/test/mav036-dist-browser.html` 36
+- `examples/controller/game.mjs` 50
+- `examples/kungfu/src/content/scenes/FightScene.ts` 186, 301
+- `examples/kungfu/src/content/scenes/GameOverScene.ts` 99
+- `examples/kungfu/src/content/scenes/TitleScene.ts` 120
+- `examples/office3d/benchmark.mjs` 40, 41, 139
+- `examples/office3d/office.mjs` 455
+- `packages/create-maverick/bin/create-maverick.js` 39
+- `packages/render3d/demo.html` 153
+- `src/Game.ts` 283, 647, 655, 834
+- `src/GameViewport.ts` 8, 11, 48, 60, 115, 117, 120, 138, 139, 156, 157, 198, 203, 248, 265, 266, 267, 270, 291, 294, 312, 329, 339, 365, 380, 397, 409, 423, 460, 483, 495, 529, 595, 703
+- `src/Lighting2D.ts` 2, 89, 97, 100
+- `src/ManagedTileMap.ts` 107, 123, 142
+- `src/ManagedUILayout.ts` 190
+- `src/ParallaxLayer.ts` 84
+- `src/Particles.ts` 106
+- `src/PostProcess.ts` 1
+- `src/SceneManager.ts` 446, 447
+- `src/SpriteSkin2D.ts` 40
+- `src/TileMap.ts` 209, 219
+- `src/UIControls.ts` 78, 129, 192, 251
+- `src/UIDialog.ts` 173
+- `src/UIWidgets.ts` 31, 129, 192
+- `src/WebGL2Renderer.ts` 4, 37, 52, 55
+- `src/index.ts` 60
+- `test/managed-map.test.ts` 55
+- `test/post-processing.test.ts` 31
+- `test/scene-layers.test.ts` 154, 155, 162
+- `test/tile-import019.test.ts` 48, 78
+- `test/ui-expanded.test.ts` 155, 218, 220
+- `test/webgl2-and-viewport.test.ts` 24, 25, 73
+- `test/webgl2-facade.browser.mjs` 2, 5, 21, 58
+- `tools/benchmarks/3d-0/bench.js` 16
+- `tools/benchmarks/3d-0/run.mjs` 76
+- `tools/qa/browser-game-shell.mjs` 106, 107
+- `tools/qa/browser-raised-camera.mjs` 122, 136, 141, 143, 151, 167, 188
+- `tools/qa/browser-recovery018.mjs` 32
+- `tools/qa/browser-render-baseline.mjs` 54, 75, 198, 205, 206, 211, 213
+- `tools/qa/check-npm-consumer.mjs` 21
+- `tools/qa/circus-stage-performance.mjs` 61, 64, 105
+- `tools/qa/npm-browser.mjs` 22, 78, 80, 83, 132
+- `tools/qa/npm-isolation.mjs` 39
+- `tools/qa/report-circus-stages.mjs` 47, 136
+- `tools/qa/report-layer-results.mjs` 34

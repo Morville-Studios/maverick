@@ -164,7 +164,7 @@ function renderGeneratedV2(index) {
   }
   if (sounds.length) {
     lines.push('const ownedSounds = new WeakMap<Game, Map<string, object>>();', '');
-    lines.push("export type ManagedSoundCue = { id: string; role: 'sfx' | 'music'; volume: number; loop: boolean; bus?: string; crossfadeSeconds?: number; spatial?: { source: { x: number; y: number }; maxDistance: number; panRange?: number } };", '');
+    lines.push("export type ManagedSoundCue = { id: string; role: 'sfx' | 'music'; volume: number; loop: boolean; bus?: string; crossfadeSeconds?: number; region?: import('@morvillestudios/maverick').MusicLoopRegion; spatial?: { source: { x: number; y: number }; maxDistance: number; panRange?: number } };", '');
     lines.push('export function getManagedSound(id: string): ManagedSoundCue {', '  switch (id) {');
     sounds.forEach((item, i) => lines.push(`    case ${JSON.stringify(item.id)}: return soundData${i} as ManagedSoundCue;`));
     lines.push('    default: throw new Error(`Unknown managed sound: ${id}`);', '  }', '}', '');
@@ -215,7 +215,7 @@ function renderGeneratedV2(index) {
       `    if (scene.Id !== ${id}) throw new Error(${JSON.stringify(`Scene ID mismatch for ${item.id}: `)} + scene.Id);`);
     if (item.mapId) lines.push(`    if (scene.Map) throw new Error(${JSON.stringify(`Scene ${item.id} already owns a map; remove its scripted map before attaching the managed map.`)});`, `    scene.setMap(new ManagedTileMap(getManagedMapData(${JSON.stringify(item.mapId)})));`);
     const soundHost = sounds.length ? `id => { const cue = getManagedSound(id); const pending = game.Sounds.preload(id).then(() => cue.role === 'music'
-      ? cue.crossfadeSeconds ? game.Sounds.crossfadeMusic(id, cue.crossfadeSeconds, { volume: cue.volume, loop: cue.loop }) : game.Sounds.playMusic(id, { volume: cue.volume, loop: cue.loop })
+      ? cue.crossfadeSeconds ? game.Sounds.crossfadeMusic(id, cue.crossfadeSeconds, { volume: cue.volume, loop: cue.loop, region: cue.region }) : game.Sounds.playMusic(id, { volume: cue.volume, loop: cue.loop, region: cue.region })
       : cue.spatial ? game.Sounds.playSpatial(id, cue.spatial.source, scene.Camera ? { x: scene.Camera.x, y: scene.Camera.y } : { x: (game.Viewport.Config.width ?? 360) / 2, y: (game.Viewport.Config.height ?? 270) / 2 },
           { volume: cue.volume, loop: cue.loop, bus: cue.bus ?? 'sfx', maxDistance: cue.spatial.maxDistance, panRange: cue.spatial.panRange })
         : game.Sounds.play(id, { volume: cue.volume, loop: cue.loop, bus: cue.bus ?? 'sfx' }));

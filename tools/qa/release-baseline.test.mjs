@@ -18,7 +18,7 @@ test('standalone examples use the engine release baseline', () => {
 
 test('install commands and public tutorial pages match the release baseline', () => {
   for (const path of ['README.md','CHANGELOG.md','docs/AI-GUIDE.md','docs/DEVICE-SCORE.md',
-    'docs/HANDOFF-130.md','docs/engineering/npm-release.md','docs/USAGE.md']) {
+    'docs/HANDOFF-200.md','docs/engineering/npm-release.md','docs/USAGE.md']) {
     inspectGuide(path,read(path),pkg)
   }
   const dir = 'docs/tutorial/'
@@ -50,7 +50,7 @@ test('REL12-03 enforces installed declarations and runtime coverage for every en
 })
 
 test('REL12-01 verifies every shipped guide against the expected package version',()=>{
-  const files=['README.md','docs/AI-GUIDE.md','docs/DEVICE-SCORE.md']
+  const files=['README.md','docs/AI-GUIDE.md','docs/DEVICE-SCORE.md','docs/HANDOFF-200.md','docs/HANDOFF-audio-life.md','docs/HANDOFF-gpu.md']
   assert(installedGuides('.',{name,version,files}).length>0)
   assert.throws(()=>installedGuides('.',{name,version:'0.0.0',files}),{code:'ERR_ASSERTION'})
   for(const removed of files){

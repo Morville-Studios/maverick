@@ -1,4 +1,5 @@
-// Validate archived MAV-111 desktop captures and print Markdown tables.
+// Default validates the frozen MAV-111 data. For current builds use
+// --gpu <timing-directory> <profile-directory> <heap-directory>.
 import fs from 'node:fs'
 import path from 'node:path'
 import {gunzipSync} from 'node:zlib'
@@ -6,7 +7,8 @@ import assert from 'node:assert/strict'
 import {createHash} from 'node:crypto'
 
 const optimized=process.argv.includes('--optimized')
-const dir=process.argv.slice(2).find(a=>a!=='--optimized')??'docs/benchmarks/mav111/l2'
+const gpu=process.argv[2]==='--gpu'
+const dir=gpu?process.argv[3]:process.argv.slice(2).find(a=>a!=='--optimized')??'docs/benchmarks/mav111/l2'
 const timingDir=optimized?path.join(dir,'optimized'):dir
 const bytes=name=>fs.readFileSync(path.join(dir,name))
 const read=(folder,name)=>{
@@ -18,6 +20,63 @@ const hash=file=>createHash('sha256').update(bytes(file)).digest('hex')
 const quantile=(values,q=.5)=>[...values].sort((a,b)=>a-b)[Math.floor(values.length*q)]
 const rounded=n=>Number(n.toFixed(3))
 const line=(...columns)=>console.log('| '+columns.join(' | ')+' |')
+if(gpu)reportGPU()
+else reportArchive()
+
+function reportGPU(){
+  const capture=data('stages.json.gz')
+  const profile=read(process.argv[4],'stage-profile.json')
+  const heap=read(process.argv[5],'heap.json')
+  assert.equal(capture.samples.length,40)
+  for(const report of [profile,heap]){
+    assert.deepEqual(report.hashes,capture.hashes)
+    assert.equal(report.browser.product,capture.browser.product)
+  }
+  assert.equal(heap.heap.length,8)
+  assert.equal(profile.profiles.length,8)
+  line('Stage','DPR','Build','Frame p50','p95','p99','CPU p95','GPU p95','Peak MB','Released MB','JS gzip B','RGB error','>12 %')
+  line('---','---','---',...Array(10).fill('---:'))
+  for(const stage of [4,5])for(const dpr of [4,2]){
+    const match=s=>s.stage===stage&&s.dpr===dpr
+    const runs=capture.samples.filter(match)
+    assert.equal(new Set(runs.map(r=>r.gpu)).size,1)
+    const refs=runs.filter(r=>r.variant==='before')
+    for(const variant of ['before','after']){
+      const same=s=>match(s)&&s.variant===variant
+      const samples=runs.filter(same)
+      assert.deepEqual(samples.map(s=>s.pair),[0,1,2,3,4])
+      const digest=hash('stage'+stage+'-'+dpr+'-'+variant+'.png')
+      const frames=[],cpu=[]
+      for(const sample of samples){
+        assert.equal(sample.hash,digest)
+        assert.equal(sample.glError,0)
+        assert.ok(sample.rows.slice(1).reduce((t,r)=>t+r[0],0)>=60000)
+        const ref=refs[sample.pair].trace
+        const n=Math.min(ref.length,sample.trace.length)
+        assert.ok(n>=60)
+        assert.deepEqual(ref.slice(0,n),sample.trace.slice(0,n))
+        if(variant==='after')assert.ok(sample.diff.mean<2&&sample.diff.fraction<=.01)
+        const elapsed=sample.rows.map(r=>r[0])
+        frames.push([.5,.95,.99].map(p=>quantile(elapsed,p)))
+        cpu.push(quantile(sample.rows.map(r=>r[1]+r[2]),.95))
+      }
+      const stats=profile.profiles.find(same)
+      const memory=heap.heap.find(same)
+      assert.equal(stats.input.length,20)
+      assert.equal(stats.draws.length,200)
+      assert.equal(memory.readings.length,6)
+      assert.ok(memory.released.usedSize<memory.readings.at(-1).usedSize)
+      line(stage,dpr,variant,...[0,1,2].map(i=>rounded(quantile(frames.map(f=>f[i])))),
+        rounded(quantile(cpu)),stats.gpu.length?rounded(quantile(stats.gpu,.95)):'unavailable',
+        rounded(Math.max(...samples.map(s=>s.peak))/1e6),rounded(memory.released.usedSize/1e6),
+        stats.jsGzip,rounded(Math.max(...samples.map(s=>s.diff?.mean??0))),
+        rounded(100*Math.max(...samples.map(s=>s.diff?.fraction??0))))
+    }
+  }
+}
+
+// The historical labels below belong to immutable result files only.
+function reportArchive(){
 const compat=data('compat.json.gz'),native=data('native.json.gz')
 assert.equal(compat.browser.product,native.browser.product)
 for(const [key,digest] of Object.entries(compat.hashes)){
@@ -140,4 +199,5 @@ for(const template of ['blank','starter','platformer','top-down','isometric','vi
     assert.ok(native.mean<2&&native.fraction<.02)
     line(template,suffix?'yes':'no',canvas.bytes,native.bytes,rounded(native.mean),rounded(100*native.fraction))
   }
+}
 }

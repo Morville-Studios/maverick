@@ -3,6 +3,16 @@ import {updateShape} from './visual-deformation.js'
 import {safeShader,type ShaderGraph3D} from './shader-graph.js'
 
 type Plan=NonNullable<ReturnType<typeof safeShader>>
+// Read the current pass's camera and first directional light. Use the mapped
+// normal after Three has handled tangent space and double-sided materials.
+const surfaceInputs=/* glsl */`
+  vec3 mavView=isOrthographic?vec3(0.,0.,1.):normalize(vViewPosition);
+  vec3 mavLight=vec3(0.),mavIntensity=vec3(0.);
+  #if NUM_DIR_LIGHTS > 0
+    mavLight=directionalLights[0].direction;
+    mavIntensity=directionalLights[0].color;
+  #endif
+`
 function patch(m:Material,source:Material,plan:Plan,surface:boolean){
   const key=source.customProgramCacheKey()+'|maverick|'+plan.key
   const compile=source.onBeforeCompile.bind(source)
@@ -13,8 +23,11 @@ function patch(m:Material,source:Material,plan:Plan,surface:boolean){
     const uv=plan.rgb&&surface?'varying vec2 mavGraphUv;\n':''
     shader.vertexShader=plan.header+uv+shader.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\n'+(uv?'mavGraphUv=uv;':'')+(plan.offset?'transformed+='+plan.offset+';':''))
-    if(uv)shader.fragmentShader=plan.header+uv+shader.fragmentShader.replace('#include <color_fragment>',
-      '#include <color_fragment>\ndiffuseColor.rgb='+plan.rgb+';')
+    if(uv){
+      const anchor=plan.surface?'#include <normal_fragment_maps>':'#include <color_fragment>'
+      shader.fragmentShader=plan.header+uv+shader.fragmentShader.replace(anchor,
+        anchor+'\n'+(plan.surface?surfaceInputs:'')+'diffuseColor.rgb='+plan.rgb+';')
+    }
   }
   return m
 }

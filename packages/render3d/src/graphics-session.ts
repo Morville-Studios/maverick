@@ -2,6 +2,7 @@ import {createViewport,type ActorRenderOptions3D,type Frame3D,type SamplingViewp
 import {forgetClips,rebindClips} from './clip-layers.js'
 import type {AssetInfo} from './scene.js'
 import {surfaces} from './passes.js'
+import {readGLDisplay} from './display-read.js'
 
 export type Backend3D='auto'|'webgpu'|'webgl2'
 export type GraphicsFeature3D='xr'|'cinematic'|'probes'|'shaderGraphs'|'liveSkins'|'screenEffects'|'batching'|'portrait'
@@ -29,8 +30,8 @@ async function negotiate(doc:Document,requested:Backend3D,options:GraphicsOption
       if(!globalThis.isSecureContext || !globalThis.navigator?.gpu)throw Error('WebGPU requires a secure context and available GPU')
       const {openGPU}=await import('./webgpu-surface.js')
       const canvas=doc.createElement('canvas')
-      const {view,features,maxTextureSize}=await openGPU(canvas,options,signal)
-      return {canvas,view,info:{requested,actual:'webgpu' as const,features,maxTextureSize,reason}}
+      const {view,features,maxTextureSize,capture}=await openGPU(canvas,options,signal)
+      return {canvas,view,capture,info:{requested,actual:'webgpu' as const,features,maxTextureSize,reason}}
     }catch(error){
       signal?.throwIfAborted()
       reason=message(error)
@@ -39,7 +40,7 @@ async function negotiate(doc:Document,requested:Backend3D,options:GraphicsOption
   }
   const canvas=doc.createElement('canvas'),view=createViewport(canvas,options)
   const renderer=surfaces.get(view)!
-  return {canvas,view,info:{requested,actual:'webgl2' as const,reason,
+  return {canvas,view,capture:()=>readGLDisplay(renderer.getContext()),info:{requested,actual:'webgl2' as const,reason,
     features:renderer.getContext().getSupportedExtensions()??[],maxTextureSize:renderer.capabilities.maxTextureSize}}
 }
 
@@ -94,17 +95,14 @@ export async function createGraphicsSession3D(host:HTMLElement,options:GraphicsO
     get canvas(){return current.canvas},
     get view():SamplingViewport3D{return current.view},
     get info(){return snapshot()},
-    /** Top-left RGBA8 in display space. Read immediately after render, before yielding. */
-    capture(){
+    /** Top-left straight RGBA8. Start immediately after render and await before switching or disposing. */
+    async capture(){
       live()
-      const {canvas,view}=current
-      if(view.status!=='ready'||!frame)throw Error('Render a frame before capture')
-      const copy=canvas.ownerDocument.createElement('canvas')
-      copy.width=canvas.width;copy.height=canvas.height
-      const ctx=copy.getContext('2d',{willReadFrequently:true})
-      if(!ctx)throw Error('Capture unavailable')
-      ctx.drawImage(canvas,0,0)
-      return ctx.getImageData(0,0,canvas.width,canvas.height)
+      const before=current
+      if(before.view.status!=='ready'||!frame)throw Error('Render a frame before capture')
+      const image=await before.capture()
+      if(disposed||current!==before||before.view.status!=='ready')throw new DOMException('View changed','AbortError')
+      return image
     },
     get retainedBytes(){let n=0;for(const {bytes} of assets.values())n+=bytes.byteLength;return n},
     async loadGLB(id:string,data:ArrayBuffer,signal?:AbortSignal){

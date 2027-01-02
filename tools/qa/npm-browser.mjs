@@ -1,4 +1,4 @@
-import {RuntimeDiagnostics,RuntimeTrace} from '@morvillestudios/maverick'
+import {RuntimeDiagnostics,RuntimeTrace,mountManagedUI,UIVirtualGrid} from '@morvillestudios/maverick'
 import {checkClusters} from './cluster-probe.js'
 import {MeshClusters3D,WorldCells3D,TerrainSurface3D,generateTerrain3D} from '@morvillestudios/maverick/production'
 import {PhysicsWorld3D} from '@morvillestudios/maverick/runtime-physics'
@@ -18,8 +18,8 @@ import {createHeadset} from '@morvillestudios/maverick/xr'
 import {FrameProfiler3D,roomDisplay,performanceTrack,ParticleEmitter3D,WaterSurface3D,Breakable3D} from '@morvillestudios/maverick/production'
 import {Group} from 'three'
 import {checkSkin} from './skin.browser.mjs'
-import {checkQuadFacade} from './quad-check.mjs'
-import {WebGL2Renderer,Game, worldToIso, GameLog, GameLogLevels, LoadingSession, Easing} from '@morvillestudios/maverick'
+import {checkGpuDrawing} from './quad-check.mjs'
+import {Game, worldToIso, GameLog, GameLogLevels, LoadingSession, Easing} from '@morvillestudios/maverick'
 import {mountViewport, prepareGLB, prepareFrame, prepareFrameAsync} from '@morvillestudios/maverick/render3d'
 import {createCameraBank, frameSeconds, passes, scopes} from '@morvillestudios/maverick/cinematic'
 
@@ -75,12 +75,12 @@ function checkGame() {
   const game=new Sample({name:'Unified',viewport:{width:128,height:128}})
   const canvas=game.mount(host,{deferStart:true})
   try{
-    check(game.Viewport.ActiveRenderer==='three' && host.querySelectorAll('canvas').length===1 && game.Viewport.NativeSurface,'Missing Three.js surface')
+    check(host.querySelectorAll('canvas').length===1 && game.Viewport.Draw,'Missing Three.js surface')
     const shared=game.Viewport.Three
-    check(shared && shared===game.Viewport.NativeSurface.view,'Missing shared view')
+    check(shared && shared===game.Viewport.Three,'Missing shared view')
     const gl=canvas.getContext('webgl2')
     check(gl,'Missing WebGL2 context')
-    const draw=game.Viewport.Canvas2DContext
+    const draw=game.Viewport.Draw
     draw.fillStyle='#ff0000'
     draw.fillRect(0,0,128,128)
     const point=worldToIso(1,0)
@@ -113,11 +113,67 @@ function checkGame() {
     check(pixel[1]>pixel[0],'Mixed projected tile missing')
     read(4,4)
     check(pixel[0]>pixel[1],'Mixed HUD missing')
+    checkInterface(game,shared,gl)
     // Loading, camera and effects modules must recognize a view from the root game.
     const bank=createCameraBank(shared)
     bank.dispose()
   }finally{ game.unmount() }
   check(!host.querySelector('canvas'),'Game canvas leaked')
+}
+
+function checkInterface(game,view,gl){
+  const panel=document.createElement('section')
+  document.body.append(panel)
+  const profiler=new FrameProfiler3D(view,4,true)
+  const detach=profiler.observeGame()
+  const original=gl.texSubImage2D
+  const actions=[]
+  const ui=mountManagedUI(game,{schemaVersion:1,id:'settings',modal:true,nodes:[
+    {type:'selection',id:'lang',command:'choose',mode:'dropdown',options:['中文','日本語','한국어'],
+      ariaLabel:'Language',bounds:{x:0,y:0,width:100,height:20}},
+    {type:'text-input',id:'input',command:'type',bounds:{x:0,y:92,width:100,height:22}}
+  ]},{commands:{choose:v=>actions.push(v),type:v=>actions.push(v)},accessibilityHost:panel})
+  try{
+    const select=panel.querySelector('select')
+    check(select.options.length===3 && select.getAttribute('aria-label')==='Language','selection bridge')
+    select.selectedIndex=2
+    select.dispatchEvent(new Event('change'))
+    const field=panel.querySelector('input')
+    field.dispatchEvent(new CompositionEvent('compositionstart'))
+    field.value='日'
+    field.dispatchEvent(new Event('input'))
+    check(actions.length===1,'IME submitted a partial character')
+    field.value='日本語'
+    field.dispatchEvent(new CompositionEvent('compositionend'))
+    check(actions.length===2&&actions[0]===2&&actions[1]==='日本語','IME or selection changed')
+    ui.update(0)
+    game.UI.setFocus(ui.nodes.get('lang'))
+    game.UI.handleKeyDown('Enter')
+    const grid=new UIVirtualGrid({id:'grid',count:10000,columns:3,rowHeight:10,
+      bounds:{x:0,y:80,width:120,height:30},drawItem(v,i,r){v.drawRect(r.x,r.y,8,8,'#ff4411')}})
+    const active=RuntimeDiagnostics.gameActivity([game])
+    check(active.mountedContexts===1&&active.readyContexts===1,'incorrect scope')
+    profiler.noteInput()
+    for(let i=0;i<3;i++){
+      game.Viewport.clear()
+      grid.scrollTo(i*10)
+      grid.draw(game.Viewport)
+      game.UI.draw(game.Viewport)
+      game.Viewport.flush()
+    }
+    const report=profiler.report()
+    check(report.samples.length===3&&report.inputToSubmit.samples===1,'missing measured game submissions')
+    for(const entry of report.samples){
+      check(entry.screenItems>=9&&entry.commands?.fullSizeUploads===0&&entry.draws>0,'unexpected game transfer')
+    }
+    check(gl.texSubImage2D===original,'command instrumentation leaked')
+    check(gl.getError()===gl.NO_ERROR,'UI draw failed')
+  }finally{
+    detach()
+    profiler.dispose()
+    ui.dispose()
+    panel.remove()
+  }
 }
 
 async function probe() {
@@ -129,7 +185,7 @@ async function probe() {
   }]})
   check(world.step()===3 && world.lastSweep.remaining===0,'continuous box ricochet')
   checkGame()
-  checkQuadFacade({WebGL2Renderer,Game})
+  checkGpuDrawing({Game})
   const rigData=validatePhysics(JSON.parse(rigText),binding,'cinematic')
   const opened=await openPhysics(manifest,binding,()=>new TextEncoder().encode(rigText),'cinematic')
   check(opened.profile.id===rigData.profile.id && opened.descriptor.dimension==='3d','Physics validation')

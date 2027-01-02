@@ -18,17 +18,14 @@ export interface VideoSnapshotOptions {
  * returned player. No global loop or second visible canvas is created. */
 export class GameVideo {
   private readonly media=document.createElement('video')
-  private readonly canvas=document.createElement('canvas')
-  private readonly context
+  private readonly frameImage:DecodedImage
   private ownedURL?:string
   private disposed=false
   private presentable=true
   private revision=0
   private cancel?:()=>void
   private constructor(){
-    const context=this.canvas.getContext('2d')
-    if(!context)throw Error('Video upload canvas unavailable')
-    this.context=context
+    this.frameImage=new DecodedImage(this.media)
   }
   static async load(source:string|Blob,options:GameVideoOptions={}):Promise<GameVideo>{
     const {signal}=options
@@ -160,15 +157,11 @@ export class GameVideo {
    * the previous complete pixels. Await seek before capturing a new frame. */
   frame(rect?:Pick<ScreenItem,'x'|'y'|'width'|'height'>):ScreenItem{
     this.check()
-    const {media,canvas,context}=this
-    const w=media.videoWidth,h=media.videoHeight
-    if(this.presentable&&!media.seeking&&media.readyState>=2&&w&&h){
-      if(canvas.width!==w)canvas.width=w
-      if(canvas.height!==h)canvas.height=h
-      context.globalCompositeOperation='copy'
-      context.drawImage(media,0,0)
-    }
-    return {...(rect??{x:0,y:0,width:canvas.width,height:canvas.height}),image:canvas,dynamic:true,smoothing:true}
+    const {media,frameImage}=this
+    const ready=this.presentable&&!media.seeking&&media.readyState>=2&&media.videoWidth>0&&media.videoHeight>0
+    if(ready)frameImage.update(media)
+    return {...(rect??{x:0,y:0,width:frameImage.width,height:frameImage.height}),
+      image:frameImage,dynamic:ready,smoothing:true}
   }
   dispose(){
     if(this.disposed)return
@@ -178,6 +171,38 @@ export class GameVideo {
     this.media.removeAttribute('src')
     this.media.load()
     if(this.ownedURL)URL.revokeObjectURL(this.ownedURL)
-    this.canvas.width=this.canvas.height=0
+    this.frameImage.dispose()
+  }
+}
+
+/** A stable texture key. Keep the last completed decode through a pending or cancelled seek. */
+export interface VideoImage {
+  readonly kind:'video-image'
+  readonly width:number
+  readonly height:number
+  readonly source:HTMLVideoElement|VideoFrame
+}
+
+class DecodedImage implements VideoImage {
+  readonly kind='video-image'
+  width=0
+  height=0
+  source:HTMLVideoElement|VideoFrame
+  private lastTime=-1
+  constructor(media:HTMLVideoElement){this.source=media}
+  update(media:HTMLVideoElement){
+    if(media.paused&&media.currentTime===this.lastTime&&this.width===media.videoWidth&&this.height===media.videoHeight)return
+    const previous=this.source
+    // Direct element uploads work without WebCodecs. In that case a pending
+    // seek keeps the GPU texture unchanged until another decode is ready.
+    this.source=typeof VideoFrame==='function'?new VideoFrame(media):media
+    if('close' in previous)previous.close()
+    this.width=media.videoWidth
+    this.height=media.videoHeight
+    this.lastTime=media.currentTime
+  }
+  dispose(){
+    if('close' in this.source)this.source.close()
+    this.width=this.height=0
   }
 }

@@ -1,8 +1,10 @@
 # Task ledger
 
-[MAV-165 · Next milestone illustration rendering](MAV-165.md) · [CIN-MAV-INK-01](../../SPEC-INK.md). Planned separately from 1.3.0.
+[MAV-166 · 1.4.0 planning ledger](MAV-166.md) · [Eight milestones and acceptance](../../SPEC-1.4.0.md). Planning only.
 
-[MAV-164 · 1.3.0 release qualification](MAV-164.md) · [R13-01–25](../../SPEC-1.3.0.md). Active. Preserve prior evidence.
+[MAV-165 · 1.4.0 illustration rendering](MAV-165.md) · [CIN-MAV-INK-01](../../SPEC-INK.md). One workstream under MAV-166.
+
+[MAV-164 · 1.3.x release qualification](MAV-164.md) · [R13-01–26](../../SPEC-1.3.0.md). Preserve prior evidence.
 
 [MAV-163 · Concert V1 runtime review](MAV-163.md) · M1–M7, matched controls and [partner handoff](../../HANDOFF-130.md).
 

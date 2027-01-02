@@ -12,10 +12,15 @@
     import { KungFuGame } from '../src/game/KungFuGame.ts';
     import { FIGHTER_SCALE } from '../src/content/systems/constants.ts';
     const canvas = document.getElementById('gallery');
-    const ctx = canvas.getContext('2d');
+    const {width,height} = canvas;
     const game = new KungFuGame();
     try {
       await game.initialize();
+      game.mount(canvas, {deferStart:true});
+      game.Viewport.setRenderScale(1 / game.Viewport.DevicePixelRatio);
+      game.Viewport.resize(width, height);
+      const ctx = game.Viewport.Draw;
+      window.addEventListener('pagehide', () => game.unmount(), {once:true});
       const odd = new URLSearchParams(location.search).get('set') === 'odd';
       const poses = odd ? [1, 3, 5, 7] : [0, 2, 4, 6, 8];
       const rows = [
@@ -61,6 +66,7 @@
           ctx.fillText(spriteId, cx - 38, baseline + 19);
         }
       }
+      game.Viewport.flush();
       document.getElementById('status').textContent = 'Alignment ready';
     } catch (error) {
       document.getElementById('status').textContent = `Failed: ${error}`;

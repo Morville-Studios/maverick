@@ -27,9 +27,14 @@ function packCandidate({directory, name, tag}) {
   const paths = files.map(file => file.path)
   inspectFiles(directory,paths)
   const allowed = /^dist\/(?:esm\/TimersAndTweens\.(?:js|d\.ts)|(?:esm|cjs)\/(?:index\.js|package\.json)|index\.d\.ts|physics\/index\.(?:[mc]js|d\.[mc]ts)|render3d\/(?:package\.json|[\w/-]+(?:\.d\.ts|\.js)))$/
-  const required = ['tools/analysis.mjs','tools/desktop/deliver.mjs','tools/desktop/launcher.go','LICENSE','README.md','package.json','docs/AI-GUIDE.md','docs/DEVICE-SCORE.md','dist/index.d.ts']
+  const required = ['tools/strict-build.cjs','tools/strict-build.d.cts','tools/analysis.mjs','tools/desktop/deliver.mjs','tools/desktop/launcher.go','LICENSE','README.md','package.json','docs/AI-GUIDE.md','docs/DEVICE-SCORE.md','docs/HANDOFF-200.md','docs/HANDOFF-audio-life.md','docs/HANDOFF-gpu.md','dist/index.d.ts']
   for (const file of paths) assert.ok(required.includes(file) || allowed.test(file), file)
   for (const file of required) assert.ok(paths.includes(file), file)
+  // Inspect both distribution formats, declarations and optional entry points.
+  for (const file of paths.filter(name => /^dist\/.*\.(?:[cm]?js|[cm]?ts)$/.test(name))) {
+    const body = fs.readFileSync(path.join(directory, file), 'utf8')
+    assert.doesNotMatch(body, /\b(?:Canvas2DContext|canvasTextureSurface|present2D|native2D|ViewportRendererMode|WebGL2Renderer|ActiveRenderer|_overlayCanvas|_canvas2DCtx)\b/, file+' contains a retired drawing path')
+  }
   for(const file of paths.filter(name=>name.endsWith('.js'))){
     const code=fs.readFileSync(path.join(directory,file),'utf8')
     assert.doesNotMatch(code,/^\s*\/\/[#@]\s*sourceMappingURL=/m,file+' references an unpublished source map')
@@ -69,7 +74,7 @@ async function render(dir) {
     fs.copyFileSync('packages/render3d/test/'+file,path.join(dir,file))
   }
   fs.copyFileSync('tools/qa/skin.browser.mjs',path.join(dir,'skin.browser.mjs'))
-  fs.copyFileSync('test/webgl2-facade.browser.mjs',path.join(dir,'quad-check.mjs'))
+  fs.copyFileSync('test/gpu-drawing.browser.mjs',path.join(dir,'quad-check.mjs'))
   await build({root:dir, configFile:false, logLevel:'error', build:{
     outDir:'probe', lib:{entry, formats:['iife'], name:'Probe', fileName:()=>'probe.js'}
   }})
@@ -216,6 +221,13 @@ async function checkConsumer(kind,scratch) {
   fs.writeFileSync(path.join(dir,'check.cts'),`import sdk = require('${base.name}'); import dist = require('${base.name}/dist'); import physics = require('@morvillestudios/maverick/physics'); const s:sdk.PhysicsSnapshot2D=physics.validatePhysics({},{}); const Game: typeof sdk.Game = dist.Game`)
   fs.writeFileSync(path.join(dir,'check.mts'),`import {Game} from '${base.name}'; import {Game as DistGame} from '${base.name}/dist'; import {type PhysicsSnapshot, type PhysicsDescriptor, type PhysicsBinding,validatePhysics} from '@morvillestudios/maverick/physics'; declare const d:PhysicsDescriptor,b:PhysicsBinding; const state:PhysicsSnapshot=validatePhysics(d,b);`+
     (kind==='rig' ? `import {mountViewport,prepareFrame,prepareFrameAsync,prepareGLB} from '${base.name}/render3d'; import {createCameraBank,createOfflineCapture3D,captureSequence} from '${base.name}/cinematic'; import {createHeadset} from '${base.name}/xr'; import {type RigPhysicsSnapshot,type GarmentCorrection3D,ParticleEmitter3D,WaterSurface3D,starterRoom,createRoomSimulation} from '${base.name}/production'; const correction:GarmentCorrection3D={selfContact:true,foldRelaxation:'local'}; declare const game:Game; if(game.Viewport.Three)createCameraBank(game.Viewport.Three).dispose(); const rig:RigPhysicsSnapshot=state; createRoomSimulation(starterRoom()).step(); const view=mountViewport(document.body,{shareActorMaterials:true}); new ParticleEmitter3D({preset:'snow'}).attach(view).update(1); new WaterSurface3D({reflection:256}).attach(view); const bank=createCameraBank(view); bank.dispose(); const offline=createOfflineCapture3D(document.createElement("canvas"),{studio:true}); offline.dispose(); view.dispose()` : ''))
+  fs.writeFileSync(path.join(dir,'shared-draw.mts'),`
+    import type {Game,Draw2D as RootDraw} from '@morvillestudios/maverick'
+    import type {Draw2D,SamplingViewport3D} from '@morvillestudios/maverick/render3d'
+    declare const game:Game, draw:Draw2D, world:SamplingViewport3D
+    const a:RootDraw=draw, b:Draw2D=game.Viewport.Draw
+    const c:SamplingViewport3D|null=game.Viewport.Three, d:typeof game.Viewport.Three=world
+  `)
   const leanTypes = `
     import {TweenManager,Easing} from '@morvillestudios/maverick/tween'
     import {parseCubeData,kelvinSRGB,scopes} from '@morvillestudios/maverick/color'
@@ -286,7 +298,7 @@ async function checkConsumer(kind,scratch) {
   }
   fs.writeFileSync(path.join(dir,'guides.mts'),[...guideImports].join('\n'))
   const tsc = path.join(root,'node_modules/typescript/bin/tsc')
-  run(tsc,'--noEmit','--strict','--target','es2022','--module','nodenext','check.cts','check.mts','guides.mts')
+  run(tsc,'--noEmit','--strict','--target','es2022','--module','nodenext','check.cts','check.mts','guides.mts','shared-draw.mts')
   if (!portable&&kind==='sprite') {
     // Compile and run the CLI's two physics starters against the installed archive.
     for (const template of ['platformer','top-down']) {

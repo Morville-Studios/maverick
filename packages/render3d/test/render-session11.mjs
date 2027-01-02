@@ -103,14 +103,15 @@ export async function check(pair=false){
       const fallback=await take(batched,bank,true,false)
       assert(fallback.actorBatches.fallbacks.shadows&&!fallback.actorBatches.submissions,'Missing shadow fallback')
     }finally{bank.dispose();batched.dispose()}
-    if(pair)return report
-
     const reference=await take(control,baseline,true,false)
-    const session=await open(false)
+    // The two-sample case must recover the batched path, not silently fall
+    // back to individual draws that happen to produce the same image.
+    const session=await open(pair)
     let current=createCameraBank(session.view)
     try{
       for(let cycle=0;cycle<2;cycle++){
-        const before=await take(session,current,true,false)
+        const before=await take(session,current,true,pair)
+        if(pair)assert(before.actorBatches.submissions===1,'Missing batch before loss')
         compare(reference.images,before.images)
         const oldView=session.view,oldCanvas=session.canvas
         const ext=oldCanvas.getContext('webgl2').getExtension('WEBGL_lose_context')
@@ -119,14 +120,15 @@ export async function check(pair=false){
         try{
           await current.expose(shutter,async seconds=>{
             if(++samples===2){ext.loseContext();await lost}
-            return {frame:frame(seconds),views:panels,options:{attachments}}
+            return {frame:frame(seconds),views:panels,options:{attachments,batchShadows:pair}}
           })
         }catch(error){interrupted=error.message}
         assert(interrupted?.includes('interrupted')&&oldView.status==='lost','Capture not interrupted: '+interrupted)
         await session.recover()
         assert(oldView.status==='disposed'&&!oldCanvas.isConnected&&host.children.length===2,'Stale viewport')
         current=createCameraBank(session.view)
-        const next=await take(session,current,true,false)
+        const next=await take(session,current,true,pair)
+        if(pair)assert(next.actorBatches.submissions===1,'Missing batch after recovery')
         same(before.counts,next.counts,'Unexpected resource count after recovery')
         report.recovery.push({interrupted,counts:next.counts,diff:compare(reference.images,next.images)})
       }

@@ -1,4 +1,8 @@
+import {shadowCapture} from './shadow-capture.js'
+import {groupRead} from '../stereo14/readback.js'
 import {cameraDiagnostics} from './bank-diagnostics.js'
+import {sharedViews,eligibleViews} from './shared-views.js'
+import {omitPoseBranches} from '../skin-cache.js'
 import {cameraFeeds,validateFeeds} from './live-feeds.js'
 import {validateAtmosphere} from './atmosphere.js'
 import {beginCharacterBank} from '../character-passes.js'
@@ -83,7 +87,9 @@ export function createCameraBank(viewport, renderer, beforeDraw, offline=false) 
   let overlays,transfer
   let pass='beauty'
   let precompile=false,compiled=false,batchShadows=false
+  let shared,sharing=false
   const materials=captureMaterials(renderer)
+  const shadows=shadowCapture(renderer)
   const optics=createOptics(renderer,offline)
   const cel=createCelPass(viewport.authoredCel)
   let lens=lenses.get(viewport)
@@ -115,6 +121,7 @@ export function createCameraBank(viewport, renderer, beforeDraw, offline=false) 
     const vp=renderer.getViewport(new T.Vector4()), sc=renderer.getScissor(new T.Vector4())
     const clipped=renderer.getScissorTest(),size=renderer.getSize(new T.Vector2())
     const auto=renderer.autoClear
+    const restore=sharing&&omitPoseBranches(scene)
     try{
       if(!queue){renderer.setScissorTest(false);renderer.clear()}
       renderer.autoClear=true
@@ -128,6 +135,13 @@ export function createCameraBank(viewport, renderer, beforeDraw, offline=false) 
       }
       function main(){
         for(const view of active)submit(view,optics)
+      }
+      const surfaces=sharing?[]:undefined
+      const group=sharing&&eligibleViews(renderer,scene,active,feeds,surfaces)
+        ? (shared??=sharedViews(renderer)).begin(scene,size,surfaces) : null
+      if(!group&&shared&&!queue&&pass==='beauty'&&!inspector&&!reference){
+        shared.dispose()
+        shared=undefined
       }
       if(feeds?.length&&pass==='beauty'){
         feedPool??=cameraFeeds(renderer,offline)
@@ -182,11 +196,25 @@ export function createCameraBank(viewport, renderer, beforeDraw, offline=false) 
             compiled=true
           }
           if(view.jitter)return drawPanelActors(scene,'jitter',()=>draw(lens))
+          if(group)return group.paint(!!rect,()=>drawPanelActors(scene,'shared',()=>{
+            if(!queue)return draw(lens)
+            // Three.compile traverses even hidden source meshes. Queue only
+            // the objects the batched draw can actually submit to this lens.
+            drawActors(scene,lens,renderer,()=>{
+              const list=[]
+              scene.traverseVisible(o=>{
+                if((o.isMesh||o.isLine||o.isPoints||o.isSprite)&&o.layers.test(lens.layers))list.push(o)
+              })
+              const visit=fn=>list.forEach(fn)
+              renderer.compile({traverse:visit,traverseVisible:visit},lens,rect?group.feedScene:scene)
+            })
+          }))
           if(batchShadows&&!queue&&!view.surfaces&&!view.settings?.detail&&!view.settings?.cascades&&
              (!view.look||view.look==='realistic'))return drawPanelActors(scene,'shadows',()=>draw(lens))
           return draw(lens)
         }
-        if(pass!=='beauty')materials.draw(pass,scene,lens,draw)
+        if(pass==='shadow')shadows.draw(()=>materials.draw(pass,scene,lens,draw))
+        else if(pass!=='beauty')materials.draw(pass,scene,lens,draw)
         else{
           const bg=scene.background,alpha=renderer.getClearAlpha()
           try{
@@ -196,6 +224,7 @@ export function createCameraBank(viewport, renderer, beforeDraw, offline=false) 
         }
       }
     } finally {
+      if(restore)restore()
       renderer.setViewport(vp);renderer.setScissor(sc);renderer.setScissorTest(clipped)
       renderer.autoClear=auto
     }
@@ -210,6 +239,7 @@ export function createCameraBank(viewport, renderer, beforeDraw, offline=false) 
     attachment=options.attachments??options.attachment
     precompile=!submit&&options.precompile===true
     batchShadows=options.batchShadows===true
+    sharing=share(options)
     feeds=options.feeds;profile=options.profile===true
     checkPresentation=check
     active=views
@@ -229,7 +259,11 @@ export function createCameraBank(viewport, renderer, beforeDraw, offline=false) 
       if(cached)Object.assign(cached,{frame,attachment})
       return stats
     }catch(error){cached=undefined;throw error}
-    finally{info.autoReset=reset;active=null;feeds=null;profile=false;checkPresentation=null;attachment=null}
+    finally{info.autoReset=reset;active=null;feeds=null;profile=false;checkPresentation=null;attachment=null;sharing=false}
+  }
+  function share(options){
+    return options.sharedViewWork===true&&!offline&&!beforeDraw&&!inspector&&!reference&&
+      pass==='beauty'&&!options.attachment&&!options.attachments
   }
   beginCharacterBank(renderer)
   renderer.present=present
@@ -267,7 +301,7 @@ export function createCameraBank(viewport, renderer, beforeDraw, offline=false) 
       checkCapture(generation)
       // Beauty readbacks are bytes. Reuse only the color transfer tables,
       // never a sampled frame or its accumulation buffer.
-      transfer??=exposureCache()
+      if(!transfer||!!transfer.pair!==(marks.length===2))transfer=exposureCache(marks.length)
       const pixels=await integrate(marks,async mark=>{
         signal?.throwIfAborted()
         checkCapture(generation)
@@ -300,7 +334,7 @@ export function createCameraBank(viewport, renderer, beforeDraw, offline=false) 
       try{
         const stats=this.render(frame,views,{...options,capture:true})
         if(stats.status!=='ready')throw Error('Capture unavailable: '+stats.status)
-        return {...readPixels(renderer,channel),labels:channel==='id'?Object.fromEntries(materials.labels):undefined,
+        return {...readPixels(renderer,channel,undefined,options[groupRead]),labels:channel==='id'?Object.fromEntries(materials.labels):undefined,
           ...(channel==='id'?{objects:Object.fromEntries(materials.objects)}:{})}
       }finally{pass='beauty';previous=null}
     },
@@ -332,12 +366,13 @@ export function createCameraBank(viewport, renderer, beforeDraw, offline=false) 
           evaluations++
           feeds=options.feeds
           active=queue
+          sharing=share(options)&&!hints.length
           try{
             // Reuse the actual lenses, light counts, material substitutions,
             // offscreen targets and post passes without clearing or drawing.
             drawPanels(scene,camera,(lens,content=scene)=>
               drawActors(content,lens,renderer,()=>renderer.compile(content,lens)),true)
-          }finally{active=null;feeds=null}
+          }finally{active=null;feeds=null;sharing=false}
         },
         present(submit){return presentFrame(frame,views,options,submit,check)}
       },options.measure)
@@ -349,17 +384,20 @@ export function createCameraBank(viewport, renderer, beforeDraw, offline=false) 
     dispose(){
       if(disposed)return
       disposed=true;cached=undefined;transfer=undefined
+      shared?.dispose();shared=undefined
       if(renderer.present===present){delete renderer.present;delete renderer.releaseBank}
       feedPool?.dispose();diagnostics?.dispose()
       cel.dispose()
       overlays?.dispose()
-      materials.dispose();optics.dispose()
+      materials.dispose();shadows.dispose();optics.dispose()
     }
   }
   renderer.releaseBank=dispose=>{
     cached=undefined
     if(viewport.status==='lost'){
       loss++
+      shadows.dispose()
+      shared?.dispose();shared=undefined
       feedPool?.dispose();feedPool=null
       diagnostics?.dispose();diagnostics=null
     }

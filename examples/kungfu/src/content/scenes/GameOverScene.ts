@@ -96,7 +96,7 @@ export class GameOverScene extends Scene {
   onDraw(): void {
     if (!this.game) return;
     const vp = this.game.Viewport;
-    const ctx = vp.Canvas2DContext;
+    const ctx = vp.Draw;
     vp.clear();
 
     vp.drawRect(18, 68, 220, 128, '#000000', '#ef4444', 2);

@@ -1,3 +1,5 @@
+import { recordSurface } from './gpu-probe';
+recordSurface();
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, GameKeyEvent, GameMouseEvent, SystemPerformance, InputManager } from '../src';
@@ -90,7 +92,7 @@ test('Game scales CSS mouse coordinates to logical viewport coordinates and trac
     style: {} as Record<string, string>,
     tabIndex: 0,
     parentNode: null as unknown,
-    getContext: () => ({
+    commands: () => ({
       setTransform: () => {},
     }),
     // CSS size is 720x540 (2x of logical 360x270), offset at (100, 50)

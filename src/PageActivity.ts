@@ -26,3 +26,61 @@ export function watchPageActivity(change:(suspended:boolean)=>void):()=>void {
     view?.removeEventListener('pageshow',show);
   };
 }
+
+/** One activity subscription per managed request, shared by its parallel workers. */
+export function loadingActivity(signal: AbortSignal) {
+  let paused = false;
+  const timers = new Set<(hidden:boolean)=>void>();
+  let resume: (()=>void) | undefined;
+  let waiting: Promise<void> | undefined;
+  const stop = typeof document === 'undefined' || !document.addEventListener ? undefined :
+    watchPageActivity(hidden => {
+      paused = hidden;
+      timers.forEach(toggle => toggle(hidden));
+      if (!hidden) {
+        resume?.();
+        resume = waiting = undefined;
+      }
+    });
+  const wake = () => resume?.();
+  signal.addEventListener('abort',wake);
+  return {
+    get paused() { return paused; },
+    // The caller checks cancellation immediately after waking.
+    wait() {
+      if (paused && !signal.aborted) return waiting ??= new Promise<void>(resolve => { resume = resolve; });
+    },
+    deadline(timeout:number, expire:()=>void) {
+      let remaining = timeout, start = 0;
+      let timer:ReturnType<typeof setTimeout> | undefined;
+      const arm = () => {
+        start = performance.now();
+        timer = setTimeout(expire,remaining);
+      };
+      const toggle = (hidden:boolean) => {
+        if (hidden) {
+          clearTimeout(timer);
+          remaining = Math.max(0, remaining - (performance.now()-start));
+        } else arm();
+      };
+      timers.add(toggle);
+      if (!paused) arm();
+      return {
+        pulse() {
+          if (!timers.has(toggle)) return;
+          clearTimeout(timer);
+          remaining = timeout;
+          if (!paused) arm();
+        },
+        dispose() {
+          timers.delete(toggle);
+          clearTimeout(timer);
+        }
+      };
+    },
+    release() {
+      signal.removeEventListener('abort',wake);
+      stop?.();
+    }
+  };
+}

@@ -36,8 +36,8 @@ export function sampleSpriteSkin2D(skin:SpriteSkin2D,time:number,mirror=false){
 }
 
 /** UVs are source-image pixels. Draw into the existing viewport texture. */
-export function drawSpriteSkin2D(viewport:GameViewport,image:CanvasImageSource,skin:SpriteSkin2D,time:number,mirror=false){
-  const result=sampleSpriteSkin2D(skin,time,mirror),ctx=viewport.Canvas2DContext;
+export function drawSpriteSkin2D(viewport:GameViewport,image:NonNullable<import('@morvillestudios/maverick/render3d').ScreenItem['image']>,skin:SpriteSkin2D,time:number,mirror=false){
+  const result=sampleSpriteSkin2D(skin,time,mirror),ctx=viewport.Draw;
   for(const indices of skin.triangles){
     const [p,q,r]=indices.map(i=>result.vertices[i]),[u,v,w]=indices.map(i=>skin.vertices[i].uv);
     const vx=v.x-u.x,vy=v.y-u.y,wx=w.x-u.x,wy=w.y-u.y,det=vx*wy-vy*wx;

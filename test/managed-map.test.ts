@@ -52,7 +52,7 @@ test('base scene draws managed ground map before indexed elements', () => {
   scene.Elements.add(new Actor(logger, { name: 'actor' }));
   const sprites = { hasSprite: () => false, getSource: () => ({ complete: true, naturalWidth: 64 }) };
   const context = { globalAlpha: 1, drawImage: () => events.push('tile') };
-  const game = { Sprites: sprites, Viewport: { Canvas2DContext: context } } as unknown as Game;
+  const game = { Sprites: sprites, Viewport: { Draw: context } } as unknown as Game;
   scene.onDraw(game, 0);
   assert.equal(events.at(-1), 'actor');
   assert.ok(events.includes('tile'));

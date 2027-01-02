@@ -1,9 +1,10 @@
 import type { GameViewport } from './GameViewport';
 import type { UINode } from './UINode';
+import { UISelection } from './UISelection';
 import { UIStack } from './UIWidgets';
 import { UIScrollView } from './UIControls';
 
-/** Manages retained Canvas UI nodes, z-ordered hit testing, focus, and pointer consumption. */
+/** Manages retained GPU UI nodes, z-ordered hit testing, focus, and pointer consumption. */
 export class UIManager {
   private _nodes: Map<string, UINode> = new Map();
   private _focusedNode: UINode | null = null;
@@ -17,7 +18,8 @@ export class UIManager {
   pushModal(nodes: readonly UINode[]): () => void {
     if (!nodes.length || nodes.some(node => this._nodes.get(node.id) !== node)) throw new Error('Modal nodes must be registered UI roots.');
     const scope = { nodes: new Set(nodes), previous: this._focusedNode };
-    for (const node of this.getSortedNodesTopFirst()) { node.isPressed = false; node.isHovered = false; }
+    this.cancelPointer();
+    for (const node of this.getSortedNodesTopFirst()) node.isHovered = false;
     this._modals.push(scope);
     if (this._modals.length === 1) this.onModalChange?.(true);
     this.setFocus(null);
@@ -77,18 +79,22 @@ export class UIManager {
     if (!existing) return false;
     const ownsFocus = (node: UINode): boolean => node === this._focusedNode ||
       ((node instanceof UIStack || node instanceof UIScrollView) && node.Children.some(ownsFocus));
+    if (existing.isPressed) {
+      existing.isPressed = false;
+      existing.onPointerCancel?.();
+    }
     if (ownsFocus(existing)) this.setFocus(null);
     return this._nodes.delete(id);
   }
 
   /** Removes all UI nodes and clears focus. */
   clear() {
-    if (this._focusedNode) this._focusedNode.isFocused = false;
+    this.cancelPointer();
+    this.setFocus(null);
     this._nodes.clear();
     const hadModal = this.HasModal;
     this._modals = [];
     if (hadModal) this.onModalChange?.(false);
-    this._focusedNode = null;
   }
 
   /** Sets keyboard focus to `node` (or clears focus when `null`). */
@@ -105,6 +111,7 @@ export class UIManager {
     }
     if (this._focusedNode && this._focusedNode !== node) {
       this._focusedNode.isFocused = false;
+      this._focusedNode.onBlur?.();
     }
     this._focusedNode = node;
     if (node) {
@@ -126,7 +133,11 @@ export class UIManager {
     for (const root of roots) {
       collect(root);
     }
-    return all.sort((a, b) => b.zIndex - a.zIndex);
+    return all.sort((a, b) => this.order(b) - this.order(a));
+  }
+
+  private order(node: UINode) {
+    return node instanceof UISelection && node.expanded ? Infinity : node.zIndex;
   }
 
   /** Updates hover states for pointer movement at logical `(x, y)`. Returns `true` if a node consumed the pointer. */
@@ -178,7 +189,11 @@ export class UIManager {
     for (const node of nodes) {
       const wasPressed = node.isPressed;
       node.isPressed = false;
-      if (wasPressed && node.visible && node.enabled && node.containsPoint(x, y)) {
+      if (!wasPressed) continue;
+      if (!node.visible || !node.enabled || !node.containsPoint(x, y)) {
+        node.onPointerCancel?.();
+        consumed ||= node.consumePointer;
+      } else {
         node.onPointerUp?.(x, y);
         node.onClick?.();
         if (node.consumePointer) {
@@ -190,7 +205,12 @@ export class UIManager {
   }
 
   /** Cancel a pointer gesture without activating a widget. */
-  cancelPointer(): void { for (const node of this.getSortedNodesTopFirst()) node.isPressed = false; }
+  cancelPointer(): void {
+    for (const node of this.getSortedNodesTopFirst()) {
+      if (node.isPressed) node.onPointerCancel?.();
+      node.isPressed = false;
+    }
+  }
 
   /** Moves focus through visible, enabled keyboard widgets in registration order. */
   focusNext(reverse = false): boolean {
@@ -224,7 +244,7 @@ export class UIManager {
 
   /** Draws all registered UI nodes ordered by `zIndex` ascending. */
   draw(viewport: GameViewport) {
-    const nodes = Array.from(this._nodes.values()).sort((a, b) => a.zIndex - b.zIndex);
+    const nodes = Array.from(this._nodes.values()).sort((a, b) => this.order(a) - this.order(b));
     for (const node of nodes) {
       node.draw(viewport);
     }

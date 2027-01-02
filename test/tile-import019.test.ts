@@ -45,7 +45,7 @@ test('G117 exact sloping edges, corners and centers use the declared hex side le
 test('G117 paint order and culling reflect row offsets and shifted columns', () => {
   const map = TileMap.fromTiled({ ...input, orientation: 'hexagonal', staggeraxis: 'x', hexsidelength: 8 });
   const drawn: unknown[] = [];
-  const viewport = { NativeSurface: true, Canvas2DContext: { drawImage: (...args: unknown[]) => drawn.push(args) } } as unknown as GameViewport;
+  const viewport = { Draw: { drawImage: (...args: unknown[]) => drawn.push(args) } } as unknown as GameViewport;
   const sprites = { hasSprite: () => false, getSource: (key: string) => key } as unknown as SpriteManager;
   map.draw(viewport, sprites);
   assert.deepEqual(drawn, [['1', 0, 0, 40, 24], ['3', 48, 0, 40, 24], ['2', 24, 12, 40, 24]]);
@@ -71,14 +71,12 @@ test('G118 only changed atlas chunks redraw and cell removal drops cache depende
   const map = TileMap.fromTiled({ ...animated, width: 17, layers: [
     { name: 'floor', type: 'tilelayer', data: [5, ...Array(15).fill(0), 2] }] });
   const draws: number[] = [];
-  const ctx = { clearRect() {}, drawImage(_source: unknown, sx: number) { draws.push(sx); } };
-  const previous = Object.getOwnPropertyDescriptor(globalThis, 'document');
-  Object.defineProperty(globalThis, 'document', { configurable: true, value: { createElement: () => ({ getContext: () => ctx }) } });
-  try {
-    const viewport = { Canvas2DContext: { drawImage() {} } } as unknown as GameViewport;
-    const sprites = { hasSprite: () => true, getSource: () => ({}), getSprite: (key: string) => ({
+  const viewport = { Draw: { drawImage() {} } } as unknown as GameViewport;
+  const sprites = { hasSprite: () => true, getSource: () => ({}), getSprite: (key: string) => {
+    draws.push(Number(key) * 40);
+    return {
       spriteCoordinates: { x: Number(key) * 40, y: 0, width: 40, height: 24 }, renderOffset: { x: 0, y: 0 }
-    }) } as unknown as SpriteManager;
+    }; } } as unknown as SpriteManager;
     for (const ms of [0, 20, 60, 99, 100, 0]) {
       map.setAnimationTime(ms);
       map.draw(viewport, sprites);
@@ -89,10 +87,6 @@ test('G118 only changed atlas chunks redraw and cell removal drops cache depende
     map.setAnimationTime(60);
     map.draw(viewport, sprites);
     assert.deepEqual(draws, [200, 80, 280, 240, 200, 120]);
-  } finally {
-    if (previous) Object.defineProperty(globalThis, 'document', previous);
-    else Reflect.deleteProperty(globalThis, 'document');
-  }
 });
 
 test('G117/G118 reject malformed projection metadata, atlas references and time entries', () => {

@@ -167,7 +167,7 @@ export class StageSelectScene extends Scene {
   onDraw() {
     this.syncButtonStyles();
     const vp = this.game.Viewport;
-    const ctx = vp.Canvas2DContext;
+    const ctx = vp.Draw;
     vp.clear();
     this.game.drawHud();
 

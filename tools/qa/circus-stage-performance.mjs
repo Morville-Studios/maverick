@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import {createHash} from 'node:crypto'
-import {gzipSync,gunzipSync} from 'node:zlib'
+import {gzipSync} from 'node:zlib'
 
 // Run inside a fresh tab document. Drive the public step method from one RAF.
 async function measure(stage,dpr,quick) {
@@ -33,21 +33,19 @@ async function measure(stage,dpr,quick) {
     if(game.Scenes.Current.Id!==id)throw Error('Stage changed at tick '+ticks)
   }
   const rows=[]
-  let first,previous,begin,png,source,load
+  let first,previous,begin,png,load
   for(;;){
     const now=await new Promise(raf)
     first??=now
     simulation=0
     const capture=!png&&ticks===119
-    window.captureNext=capture
     const start=performance.now()
     // Make the reference frame deterministic, then resume real elapsed time.
     game.step(png?(now-previous)/1000:1/60)
     const cpu=performance.now()-start
     load??=performance.now()
     if(capture){
-      png=window.actual??canvas.toDataURL()
-      source=window.expected
+      png=canvas.toDataURL()
       if(canvas.width!==256*dpr||canvas.height!==240*dpr)throw Error('DPR mismatch '+canvas.width)
     }
     if(png&&now-first>=(quick?1500:10000)){
@@ -58,83 +56,59 @@ async function measure(stage,dpr,quick) {
     }
     previous=now
   }
-  const gl=game.Viewport.ActiveRenderer==='external'?canvas.getContext('webgl2'):null
-  const debug=gl?.getExtension('WEBGL_debug_renderer_info')
+  const gl=canvas.getContext('webgl2')
+  if(!gl||!game.Viewport.Three||host.querySelectorAll('canvas').length!==1)throw Error('Expected one shared WebGL2 surface')
+  const debug=gl.getExtension('WEBGL_debug_renderer_info')
   const gpu=debug&&gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)
-  const renderer=game.Viewport.ActiveRenderer
+  const glError=gl.getError()
   game.unmount()
-  return {rows,trace,peak,load,png,source,gpu,renderer}
+  return {rows,trace,peak,load,png,gpu,glError}
 }
 
 export async function runStages(options){
   if(process.argv.includes('--stage-heap'))return retainedHeap(options)
   if(process.argv.includes('--stage-profile'))return profileStages(options)
   const {open,evaluate,results,out,errors}=options
-  const native=process.argv.includes('--native')
   const quick=process.argv.includes('--quick')
-  const baseline=process.env.MAVERICK_STAGE_REFERENCE
-  const pinned=baseline&&JSON.parse(gunzipSync(fs.readFileSync(path.join(baseline,fs.existsSync(path.join(baseline,'compat.json.gz'))?'compat.json.gz':'stages.json.gz'))))
-  if(pinned){
-    assert.ok(!quick)
-    assert.equal(results.browser.product,pinned.browser.product)
-    assert.equal(results.hashes['baseline.mjs'],pinned.hashes['baseline.mjs'])
-    for(const [key,digest] of Object.entries(pinned.hashes)){
-      if(key.startsWith('/circus-before/'))assert.equal(results.hashes[key],digest,key)
-    }
-  }
   const samples=results.samples=[]
   const digest=bytes=>createHash('sha256').update(bytes).digest('hex')
   for(const stage of [4,5])for(const dpr of [4,2])for(let pair=0;pair<(quick?1:5);pair++){
     const name='stage'+stage+'-'+dpr
-    let reference
-    for(const variant of ['before','compat']){
-      if(pinned&&variant==='before'){
-        const ref=pinned.samples.find(s=>s.pair===pair&&s.stage===stage&&s.dpr===dpr&&s.variant==='before')
-        assert.ok(ref&&ref.rows.reduce((sum,row)=>sum+row[0],0)>=60000)
-        const buffer=fs.readFileSync(path.join(baseline,name+'.png'))
-        assert.equal(digest(buffer),ref.hash)
-        reference='data:image/png;base64,'+buffer.toString('base64')
-        results.frames[name]=ref.hash
-        samples.push(ref)
-        continue
-      }
+    const captures={}
+    for(const variant of pair%2?['after','before']:['before','after']){
+      const key=name+'-'+variant
       await open('/circus-'+variant+'/index.html?'+name+'-'+pair)
-      const {png,source,...sample}=await evaluate('('+measure.toString()+')('+[stage,dpr,quick].join(',')+')')
+      const {png,...sample}=await evaluate('('+measure.toString()+')('+[stage,dpr,quick].join(',')+')')
       const bytes=Buffer.from(png.split(',')[1],'base64')
       const hash=digest(bytes)
-      assert.equal(sample.renderer,variant==='before'?'canvas2d':'external')
-      if(!results.frames[name]){
-        fs.writeFileSync(path.join(out,name+'.png'),bytes)
-        results.frames[name]=hash
+      assert.equal(sample.glError,0,key+' WebGL error')
+      if(!results.frames[key]){
+        fs.writeFileSync(path.join(out,key+'.png'),bytes)
+        results.frames[key]=hash
       }
-      if(native&&variant==='compat'){
-        const diff=await evaluate('('+compare.toString()+')('+JSON.stringify(reference)+','+JSON.stringify(png)+')')
-        sample.diff=diff
-        console.log('Native comparison',diff)
-        fs.writeFileSync(path.join(out,name+'-native.png'),bytes)
-        assert.ok(diff.mean<2&&diff.fraction<.02,name+' native pixels')
-      }else{
-        assert.equal(hash,results.frames[name],name+' tick 120')
-        reference=png
-      }
-      if(source)assert.equal(source,png)
-      if(variant==='compat'){
-        const ref=samples.at(-1).trace
-        const n=Math.min(ref.length,sample.trace.length)
-        assert.deepEqual(sample.trace.slice(0,n),ref.slice(0,n))
-      }
+      assert.equal(hash,results.frames[key],key+' at tick 120')
       const metrics=[0,1,2].map(i=>{
         const sorted=sample.rows.map(r=>r[i]).sort((a,b)=>a-b)
         return [.5,.95,.99].map(p=>+sorted[Math.floor(p*sorted.length)].toFixed(3))
       })
-      samples.push({stage,dpr,pair,variant:native&&variant==='compat'?'native':variant,hash,metrics,...sample})
-      console.log(name,pair,samples.at(-1).variant,metrics[0],sample.trace.length)
+      captures[variant]={png,result:{stage,dpr,pair,variant,hash,metrics,...sample}}
+      console.log(name,pair,variant,metrics[0],sample.trace.length)
       assert.deepEqual(errors,[])
-      fs.writeFileSync(path.join(out,'stages.json.gz'),gzipSync(JSON.stringify(results)))
     }
+    const {before,after}=captures
+    const diff=await evaluate('('+compare.toString()+')('+JSON.stringify(before.png)+','+JSON.stringify(after.png)+')')
+    after.result.diff=diff
+    samples.push(before.result,after.result)
+    fs.writeFileSync(path.join(out,'stages.json.gz'),gzipSync(JSON.stringify(results)))
+    assert.equal(before.result.gpu,after.result.gpu)
+    const n=Math.min(before.result.trace.length,after.result.trace.length)
+    assert.ok(n>=(quick?1:60),name+' trace too short')
+    assert.deepEqual(before.result.trace.slice(0,n),after.result.trace.slice(0,n))
+    assert.ok(diff.mean<2&&diff.fraction<=.01,name+' changed pixels '+JSON.stringify(diff))
   }
 }
 
+// Decode two saved screenshots after timing. No game frame passes through this surface.
 async function compare(before,after){
   const pixels=async source=>{
     const image=new Image()
@@ -147,6 +121,7 @@ async function compare(before,after){
     return context.getImageData(0,0,image.width,image.height).data
   }
   const [a,b]=await Promise.all([pixels(before),pixels(after)])
+  if(a.length!==b.length)throw Error('Mismatched screenshot dimensions')
   let sum=0,large=0
   for(let i=0;i<a.length;i+=4){
     let peak=0
@@ -179,12 +154,11 @@ async function profileStage(stage,dpr) {
   const gl=canvas.getContext('webgl2')
   const api=gl?.getExtension('EXT_disjoint_timer_query_webgl2')
   let calls=0
-  const proto=gl?WebGL2RenderingContext.prototype:CanvasRenderingContext2D.prototype
-  const methods=gl?['drawElements','drawArrays','drawArraysInstanced','drawElementsInstanced']:
-    ['fillRect','strokeRect','clearRect','drawImage','fillText','strokeText','fill','stroke']
+  if(!gl||!game.Viewport.Three)throw Error('Missing shared GPU viewport')
+  const methods=['drawElements','drawArrays','drawArraysInstanced','drawElementsInstanced']
   for(const key of methods){
-    const draw=proto[key]
-    proto[key]=function(...args){calls++;return draw.apply(this,args)}
+    const draw=gl[key]
+    gl[key]=function(...args){calls++;return draw.apply(this,args)}
   }
   const pending=[],gpu=[],draws=[],input=[]
   let load
@@ -230,7 +204,7 @@ async function profileStages({open,send,evaluate,results,out,errors,routes}){
   await send('Network.enable')
   await send('Network.setCacheDisabled',{cacheDisabled:true})
   const profiles=results.profiles=[]
-  for(const stage of [4,5])for(const dpr of [4,2])for(const key of ['before','compat']){
+  for(const stage of [4,5])for(const dpr of [4,2])for(const key of ['before','after']){
     const prefix='/circus-'+key+'/'
     await open(prefix+'index.html')
     await send('HeapProfiler.startSampling',{samplingInterval:32768,includeObjectsCollectedByMajorGC:true,includeObjectsCollectedByMinorGC:true})
@@ -239,7 +213,7 @@ async function profileStages({open,send,evaluate,results,out,errors,routes}){
     const allocations=profile.samples.reduce((sum,s)=>sum+s.size,0)
     const jsGzip=[...routes].filter(([url])=>url.startsWith(prefix)&&url.endsWith('.js'))
       .reduce((sum,[,bytes])=>sum+gzipSync(bytes).length,0)
-    const variant=key==='compat'&&process.argv.includes('--native')?'native':key
+    const variant=key
     profiles.push({stage,dpr,variant,allocations,jsGzip,...data})
     assert.deepEqual(errors,[])
     console.log(stage,dpr,variant,data.gpu.length,jsGzip)
@@ -248,24 +222,9 @@ async function profileStages({open,send,evaluate,results,out,errors,routes}){
 }
 
 // A separate diagnostic. Collection and heap inspection never run during
-// frame measurements. The optional prior build must match the archive.
-async function retainedHeap({open,send,evaluate,results,out,routes,errors,root}){
-  assert.ok(process.argv.includes('--native'))
-  const prior=process.env.MAVERICK_PRIOR_BUILD
-  const paths=['before','compat']
-  if(prior){
-    const baseline=JSON.parse(gunzipSync(fs.readFileSync(path.join(root,'docs/benchmarks/mav111/l2/native.json.gz'))))
-    assert.equal(results.browser.product,baseline.browser.product)
-    for(const [url,digest] of Object.entries(baseline.hashes)){
-      if(!url.startsWith('/circus-compat/'))continue
-      const data=fs.readFileSync(path.join(prior,url.slice(1)))
-      assert.equal(createHash('sha256').update(data).digest('hex'),digest)
-      const key=url.replace('/circus-compat/','/circus-prior/')
-      routes.set(key,data)
-      results.hashes[key]=digest
-    }
-    paths.splice(1,0,'prior')
-  }
+// frame measurements. Both builds are checked against their own digests.
+async function retainedHeap({open,send,evaluate,results,out,errors}){
+  const paths=['before','after']
   const sample=async()=>{
     await send('HeapProfiler.collectGarbage')
     const {usedSize,backingStorageSize}=await send('Runtime.getHeapUsage')
@@ -305,7 +264,7 @@ async function retainedHeap({open,send,evaluate,results,out,routes,errors,root})
     }
     await evaluate("testGame.unmount();delete window.testGame")
     const released=await sample()
-    const variant=key==='compat'?'native':key
+    const variant=key
     heap.push({stage,dpr,variant,loaded,readings,released})
     assert.deepEqual(errors,[])
     console.log(stage,dpr,variant,readings[0].usedSize,readings.at(-1).usedSize,released.usedSize)

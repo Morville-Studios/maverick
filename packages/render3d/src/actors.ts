@@ -4,7 +4,8 @@ import {SmallMorphs} from './small-morphs.js'
 import {ActorBatches} from './actor-batches.js'
 import {studioFringe} from './studio.js'
 import {bindGraph} from './shader-binding.js'
-import {cacheSkinUpdates} from './skin-cache.js'
+import {cacheSkinUpdates,registerPoseBranches,viewScope} from './skin-cache.js'
+import {sparsePreview} from './studio-preview.js'
 import {clipMorphBindings} from './clip-morph-bindings.js'
 import {applyMorphs} from './mesh-morphs.js'
 import { applyLayers, clipTime, forgetClips, registerClips } from './clip-layers.js'
@@ -102,6 +103,7 @@ export function shareActorSkins(meshes:readonly Mesh[]){
 // every copy of the same clip. Traversals, new samples and public reads
 // always resolve the current action before inspecting the rig.
 class ActorRoot extends Group {
+  private previousView?:object
   pending?:AnimationMixer
   resolvePose(){
     if(this.pending){
@@ -110,13 +112,16 @@ class ActorRoot extends Group {
     }
   }
   override updateMatrixWorld(force?:boolean){
+    const token=viewScope(this.parent)
+    if(token&&token===this.previousView&&!this.pending)return
+    this.previousView=token
     this.resolvePose()
     super.updateMatrixWorld(force)
   }
 }
 
 function instantiate(asset: Asset, scene: Scene, studio: boolean, cachePoses:boolean,batch:boolean,cachePasses:boolean,
-  shadowExits?:Set<Skeleton>) {
+  shadowExits?:Set<Skeleton>,stablePreview=false) {
   const root = asset.clone(asset.model.scene)
   const parent = new ActorRoot()
   parent.add(root)
@@ -124,7 +129,8 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean, cachePoses:boo
   const actions = new Map<string, AnimationAction>()
   let reports:ReturnType<typeof applyMorphs>
   const { meshes, bones, skins } = resources(root,true)
-  if(cachePoses)for(const skin of skins)cacheSkinUpdates(skin)
+  if(stablePreview||batch&&asset.pool)registerPoseBranches(parent,bones)
+  if(cachePoses)for(const skin of skins)cacheSkinUpdates(skin,scene)
   let held:Motion|undefined
   let simpleClip:string|undefined
   const byName=new Map(bones.map(b=>[b.name,b]))
@@ -134,7 +140,11 @@ function instantiate(asset: Asset, scene: Scene, studio: boolean, cachePoses:boo
   // Disable rest-pose culling before studio hair clones inherit the mesh flags.
   for(const mesh of meshes)if(mesh instanceof SkinnedMesh)mesh.frustumCulled=false
   let portrait:ReturnType<typeof portraitBinding>|undefined
-  const materials=bindActorMaterials(meshes,studio,asset.pool,cachePasses&&!asset.animatedMaterial)
+  // Both pass preparation and shared camera feeds use managed variants.
+  // Animated material tracks retain their original writer.
+  const managed=(cachePasses||batch&&!!asset.pool)&&!asset.animatedMaterial
+  const materials=bindActorMaterials(meshes,studio,asset.pool,managed)
+  if(stablePreview&&!asset.animatedMaterial)for(const mesh of meshes)sparsePreview(mesh)
   scene.add(parent)
   let bounds: AnimatedBounds | undefined
   let helper: SkeletonHelper | undefined
@@ -318,12 +328,13 @@ export class Cast {
   readonly #shapes?:SmallMorphs
   readonly #batches?:ActorBatches
   constructor(private readonly scene: Scene, private readonly studio: boolean, private readonly shareMaterials=false,
-      private readonly cachePoses=false,batch=false,webgl=false,private readonly cachePasses=false) {
+      private readonly cachePoses=false,batch=false,webgl=false,private readonly cachePasses=false,
+      private readonly stablePreview=false) {
     if(webgl){
       this.#retiring=[]
       this.shadowExits=new Set()
     }
-    if(batch)this.#batches=new ActorBatches(scene)
+    if(batch)this.#batches=new ActorBatches(scene,shareMaterials)
     else if(webgl&&!studio)this.#shapes=new SmallMorphs(scene)
   }
 
@@ -430,7 +441,7 @@ export class Cast {
       const asset = this.#assets.get(spec.asset)!
       let actor = this.#actors.get(spec.id)
       if (actor?.asset !== asset) {
-        const next = instantiate(asset, this.scene, this.studio, this.cachePoses,!!this.#batches,this.cachePasses,this.shadowExits)
+        const next = instantiate(asset, this.scene, this.studio, this.cachePoses,!!this.#batches,this.cachePasses,this.shadowExits,this.stablePreview)
         actor?.dispose(this.#retiring)
         this.#actors.set(spec.id, next)
         actor = next

@@ -3,7 +3,25 @@ import {test} from 'node:test'
 import {mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs'
 import {tmpdir} from 'node:os'
 import {join} from 'node:path'
-import {installation,verifyCombined,verifyPreview} from './camera-samples13.mjs'
+import {installation,verifyCombined,verifyPreview,previewDrawCosts} from './camera-samples13.mjs'
+
+test('warm preview costs keep actors, preparation, order and five rounds separate',()=>{
+  const runs=[]
+  for(let round=1;round<=5;round++)for(let i=0;i<4;i++)for(const mode of ['off','on'])
+    for(const order of ['forward','reverse'])for(const side of ['before','after']){
+      const arm=[side,i,mode,order].join('-')
+      const slower=arm==='after-1-off-reverse'&&round!==2||arm==='after-2-on-forward'&&round===5
+      runs.push({round,arm,warm:{p95:slower?1.25:1}})
+    }
+  const rows=previewDrawCosts(runs.reverse())
+  assert.equal(rows.length,16)
+  assert.deepEqual(rows.filter(r=>r.regressed).map(r=>r.profile),['1-off-reverse'])
+  assert.deepEqual(rows.find(r=>r.profile==='2-on-forward').slowerRounds,[5])
+  assert.throws(()=>previewDrawCosts(runs.slice(1)),/Missing/)
+  assert.throws(()=>previewDrawCosts([...runs,runs[0]]),/duplicate/)
+  runs[0].warm.p95=null
+  assert.throws(()=>previewDrawCosts(runs),/Invalid draw/)
+})
 
 test('camera comparisons reject mismatched versions and distinguish a stamp from a code change',async t=>{
   const dir=mkdtempSync(join(tmpdir(),'maverick-camera-'))

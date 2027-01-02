@@ -174,6 +174,21 @@ test('managed PCM sound validates before write and generates registration', t =>
   assert.throws(() => applyOperation(root, bundle), /Project index changed/);
 });
 
+test('SC-MAV-AUDIO-01 generated music preserves exclusive loop markers against PCM metadata', t => {
+  const root = project(t);
+  const region = { version:1, sampleRate:8000, startFrame:100, endFrame:800, crossfadeFrames:32 };
+  const cue = { schemaVersion:1, id:'theme', role:'music', volume:0.5, loop:true, region };
+  for (const invalid of [{loop:false},{role:'sfx'},{region:null},
+      ...[{version:2},{sampleRate:44100},{startFrame:-1},{endFrame:801},{crossfadeFrames:101},
+        {crossfadeFrames:1},{endFrame:132},{startFrame:100.5}].map(change=>({region:{...region,...change}}))]) {
+    assert.throws(()=>applyOperation(root,managedSoundBundle(root,{...cue,...invalid})),/invalid music region/);
+  }
+  applyOperation(root,managedSoundBundle(root,cue));
+  const text = validate(root).generated;
+  assert.match(text,/MusicLoopRegion/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(root,'src/content/audio/theme.sound.json'))).region,region);
+});
+
 test('managed sound cue accepts routing defaults and rejects invalid spatial or music metadata', t => {
   const root = project(t);
   const cue = { schemaVersion: 1, id: 'market', role: 'sfx', volume: 0.8, loop: false, bus: 'ambience',

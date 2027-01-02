@@ -65,7 +65,7 @@ export async function check(aligned=true,sustained=false){
       pass.draw=draw
       pass.drawIndexed=indexed
       encoder.copyTextureToTexture=copy
-      const pixels=session.capture().data
+      const pixels=(await session.capture()).data
       const channel=(x,y,c)=>pixels[(Math.floor(y*height)*width+Math.floor(x*width))*4+c]
       assert(channel(.32,.405,0)>channel(.68,.405,0)+50,'Orientation mismatch')
       assert(draws===1+Number(aligned)&&copies===Number(aligned),'Unexpected draws or copies '+draws+'/'+copies)

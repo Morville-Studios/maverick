@@ -93,6 +93,7 @@ for(let j=0;j<4;j++){
   }
 }
 const reactions={}
+let precisePortrait=true
 let gradeLut,sample,count=0,playing=false,start=0,request
 function performanceAt(frame,seconds=frameSeconds(frame,rate)){
   count++
@@ -117,7 +118,7 @@ function present(index,choice=$('shot').value,reverse=false,cel=$('cel').checked
     lamp:grade==='window'?0:6,window:grade==='lamp'?0:4,contacts:.52,fill:.55,
     rolloff:.9,exposure:-.42,focus:panel.id==='wide'?4:1.65,aperture:2.4,vignette:.19}
   for(const panel of views){
-    if(grade==='portrait')Object.assign(panel.settings,{detail:true,environment:.42,volume:.062,key:4,halation:.2,squeeze:1.4,breathing:.04})
+    if(grade==='portrait')Object.assign(panel.settings,{float32Blend:precisePortrait,detail:true,environment:.42,volume:.062,key:4,halation:.2,squeeze:1.4,breathing:.04})
     if(grade==='sun')Object.assign(panel.settings,{environment:.3,hour:16.5,cascades:true})
     if($('subject').value){
       panel.focusOn={actor:$('subject').value,joint:'head'}
@@ -139,7 +140,16 @@ function present(index,choice=$('shot').value,reverse=false,cel=$('cel').checked
     sample.frame={...sample.frame,sun:{...sample.frame.sun,shadowSize}}
   }
   const frame=preview&&!capture&&reference?.loaded?reference.preview(sample.frame):sample.frame
-  const result=profiler.measure(sample.index,()=>bank.render(frame,views),index)
+  const result=profiler.measure(sample.index,()=>{
+    try{return bank.render(frame,views)}
+    catch(error){
+      // Some WebGL2 devices cannot blend four-sample floating-point portraits.
+      if(grade!=='portrait'||!precisePortrait||!error.message?.startsWith('float32Blend unavailable'))throw error
+      precisePortrait=false
+      for(const panel of views)delete panel.settings.float32Blend
+      return bank.render(frame,views)
+    }
+  },index)
   const report=profiler.report(),last=report.samples.at(-1)
   const gpu=report.samples.findLast(s=>s.gpuMs!==null)
   $('timing').textContent=views.length+' view'+(views.length===1?'':'s')+' · '+last.draws+' draws · '+last.submitMs.toFixed(1)+' ms CPU · p95 '+report.p95Ms.toFixed(1)+' ms · '+(gpu?gpu.gpuMs.toFixed(1)+' ms GPU':'GPU n/a')

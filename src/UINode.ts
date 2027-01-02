@@ -73,6 +73,10 @@ export abstract class UINode {
     );
   }
 
+  /** Called when keyboard focus moves or a modal takes over. */
+  onBlur?(): void;
+  /** Clear an insertion preview or other captured gesture without committing. */
+  onPointerCancel?(): void;
   /** Called when the pointer enters this node. */
   onPointerEnter?(): void;
   /** Called when the pointer leaves this node. */

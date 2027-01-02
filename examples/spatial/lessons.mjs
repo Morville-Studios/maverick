@@ -6,7 +6,7 @@ import {installed} from './build.mjs'
 
 // These pages share one runtime and load only their own entry point.
 // Leave absolute and relative project imports alone. Only the npm package is shared.
-export async function buildLessons(dest) {
+export async function buildLessons(dest,codeOnly=false) {
   installed(false)
   const root=fileURLToPath(new URL('../', import.meta.url))
   const routes={management:'market',mission:'mission','spatial/beacon':'beacon','device-score':'device-score'}
@@ -30,7 +30,11 @@ export async function buildLessons(dest) {
     }
     const target=path.join(dest,file)
     fs.mkdirSync(path.dirname(target),{recursive:true})
-    fs.writeFileSync(target,data)
+    if(codeOnly&&!/\.(?:html|m?js|css)$/i.test(file)){
+      if(!fs.readFileSync(target).equals(Buffer.from(data)))throw Error('Existing lesson asset differs: '+file)
+    }else fs.writeFileSync(target,data)
   }
-  fs.copyFileSync(path.join(root,'mission/public/observatory.json'),path.join(dest,'mission/observatory.json'))
+  const source=path.join(root,'mission/public/observatory.json'),target=path.join(dest,'mission/observatory.json')
+  if(!codeOnly)fs.copyFileSync(source,target)
+  else if(!fs.readFileSync(target).equals(fs.readFileSync(source)))throw Error('Existing mission data differs')
 }

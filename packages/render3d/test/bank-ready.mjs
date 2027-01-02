@@ -123,6 +123,24 @@ export async function checkCameraPreparation(glb,textured) {
       assert(pixels().some((v,i)=>v!==withDepth[i]),'Missing depth guide')
       bank.render(frame,guide)
       assert(pixels().every((v,i)=>v===withDepth[i]),'Lost depth after color-only panel')
+      // Reuse the same panel ID across a direct beauty and an HDR anime shot.
+      // A precision change must not affect the next shot or its exposure.
+      const direct=[{...camera,id:'portrait',look:'realistic',rect:[0,0,1,1]}]
+      const anime=[{...direct[0],look:'anime',settings:{float32Blend:true}}]
+      const capture=async views=>{
+        bank.resetHistory()
+        const beauty=bank.capture(frame,views).rgba
+        const exposure=await bank.expose({frame:12,rate:24,seed:11,count:2},()=>({frame,views}))
+        return [beauty,exposure.rgba]
+      }
+      const normal=await capture(direct),ink=await capture(anime)
+      assert(normal[0].some((v,i)=>v!==ink[0][i]),'Camera look did not change')
+      for(const [views,expected] of [[direct,normal],[anime,ink]]){
+        const actual=await capture(views)
+        for(const [i,pass] of ['beauty','exposure'].entries())
+          assert(actual[i].length===expected[i].length&&actual[i].every((v,j)=>v===expected[i][j]),
+            views[0].look+' '+pass+' changed on return')
+      }
     }else{
       let rejected=false
       try{bank.render(frame,precise({}))}catch(error){rejected=/float32Blend unavailable/.test(error.message)}

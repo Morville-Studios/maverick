@@ -1,22 +1,21 @@
 export async function twoD(){
   const {GameViewport,GameLog,GameLogLevels,SpriteManager}=await import('./engine.js')
-  const results=[]
-  for(const mode of ['default','webgl2','fallback']){
-    const logger=new GameLog('probe',GameLogLevels.info)
-    const vp=new GameViewport(new SpriteManager(logger),logger,{width:128,height:128,dpr:1,
-      ...(mode==='default'?{}:{renderer:'webgl2'})})
-    const c=document.createElement('canvas')
-    if(mode==='fallback')c.getContext('2d')
-    vp.attachCanvas(c)
+  const logger=new GameLog('probe',GameLogLevels.info)
+  const vp=new GameViewport(new SpriteManager(logger),logger,{width:128,height:128,dpr:1})
+  const canvas=document.querySelector('canvas')
+  vp.attachCanvas(canvas)
+  try {
     vp.drawRect(0,0,128,128,'#00ff00')
     vp.flush()
-    const copy=document.createElement('canvas').getContext('2d')
-    copy.drawImage(c,0,0)
-    const pixel=Array.from(copy.getImageData(64,64,1,1).data)
-    results.push({mode,renderer:vp.ActiveRenderer,pixel})
+    const gl=canvas.getContext('webgl2')
+    if(!gl)throw Error('Missing GPU game surface')
+    const pixel=new Uint8Array(4)
+    gl.readPixels(64,64,1,1,gl.RGBA,gl.UNSIGNED_BYTE,pixel)
+    if(gl.getError()||gl.isContextLost())throw Error('Readback failed')
+    return [{mode:'default',renderer:'three',pixel:Array.from(pixel)}]
+  } finally {
     vp.detachCanvas()
   }
-  return results
 }
 
 export async function test(name,id,clip,warm,measure){

@@ -22,7 +22,7 @@ export async function check(base64){
   try{
     const reused=player.frame().image
     await player.seek(.5)
-    assert(player.frame().image===reused&&decode(reused)===12,'Live frame control')
+    assert(player.frame().image===reused&&panels([player.frame(),player.frame()]).join()==='12,12','Live frame control')
     const pairs=[]
     for(const [a,b,expected] of [[0,.5,[0,12]],[17/24,5.75/24,[17,5]],[1,1.25,[0,6]],[23/24,1/24,[23,1]],[.5,0,[12,0]],[2+1/24,1/24-.0001,[1,0]]]){
       const left=await player.snapshotAt(a,{fps:24})
@@ -60,7 +60,7 @@ export async function check(base64){
     abort.abort()
     await pending.then(()=>{throw Error('Cancelled seek completed')},e=>assert(e.name==='AbortError','Abort error'))
     await new Promise(resolve=>setTimeout(resolve,100))
-    assert(decode(player.frame().image)===12,'Cancelled pixels presented')
+    assert(panels([player.frame(),player.frame()]).join()==='12,12','Cancelled pixels presented')
     const retry=await player.snapshotAt(.125,{fps:24})
     const old=player.snapshotAt(.125,{fps:24})
     const newer=player.snapshotAt(.25,{fps:24})

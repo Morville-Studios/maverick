@@ -129,7 +129,8 @@ export function preflight(bytes: ArrayBuffer, {metadata = false} = {}) {
     if (tex.sampler !== undefined) ref(doc.samplers,tex.sampler,'texture sampler')
   }
   for (const mat of doc.materials ?? []) {
-    for (const group of [mat,mat.pbrMetallicRoughness ?? {}]) {
+    const ext=mat.extensions as Record<string,unknown>|undefined
+    for (const group of [mat,mat.pbrMetallicRoughness ?? {},ext?.KHR_materials_clearcoat??{},ext?.KHR_materials_iridescence??{}]) {
       for (const [key,info] of Object.entries(group)) {
         if (key.endsWith('Texture')) ref(doc.textures,(info as {index:number})?.index,key)
       }

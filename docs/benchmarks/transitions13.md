@@ -119,3 +119,63 @@ See the [shadow and lens sequence trials](shadow-mask13.md#full-camera-sequence)
 All three controls with casting already disabled matched every data pass. Beauty peak difference fell from 212 to 1. The corrected casting-disabled beauty control also varied by up to 26 channels at peak 1. Only three of six corrected beauty transitions matched exactly. This fixes the stale pose while leaving ordinary color repeatability open. No performance claim.
 
 The [public regression](../../packages/render3d/test/render-character-passes12.mjs) uses the repository crowd GLB and walk clip at 320 × 320. It failed first-frame depth on bf08e7eb and passed all three data checks before and after WebGL recovery on the corrected archive. Keep the separate whole-scene shadow test. Revisit the r180 workaround when qualifying an upstream version with the frame counter fix.
+
+## clean04 · 1 January 2027
+
+Same 1080p 60-second fixture 880f7c1e, ca61682c model, Edge 159 RTX 3060 D3D11, Five alternating pairs per configuration and load order. Baseline 1.2.1 and installed 2.0.0. Local .artifacts/preview14/logs/pair* and t-summary.log. Times in ms. Each row lists the 1.2.1 measurement first and candidate second. Warm is the worst run p95, cold includes transition. Two interrupted attempts failed focus removal, baseline forward prepared in pair one and candidate reverse in pair four. Stored separately from 80 completed arms. No failed result discarded.
+
+| Order | Mode | Exact / 200 | Cold p95 | Transition p95 | Warm |
+| --- | --- | ---: | --- | --- | --- |
+| Forward | ordinary | 175 | 13452.5 → 9849.4 | 8497.2 → 5680.2 | 18.3 → 18.2 |
+| Forward | hints | 174 | 13061.7 → 11768.1 | 8204.6 → 6783.1 | 18.3 → 18.4 |
+| Forward | prepared-only | 173 | 10683.1 → 10678.7 | 9497.1 → 9288.4 | 18.2 → 18.3 |
+| Forward | prepared | 175 | 10318.8 → 12053.7 | 9230.8 → 10620.2 | 18.2 → 18.4 |
+| Reverse | ordinary | 178 | 13801.0 → 11641.3 | 8734.4 → 6383.9 | 18.3 → 18.2 |
+| Reverse | hints | 176 | 11754.2 → 10244.3 | 8061.0 → 6484.3 | 18.3 → 18.2 |
+| Reverse | prepared-only | 175 | 10612.7 → 10809.9 | 9371.5 → 9668.6 | 18.2 → 18.3 |
+| Reverse | prepared | 176 | 13165.6 → 9756.2 | 11657.9 → 8530.7 | 18.2 → 18.3 |
+
+**Failed exact comparison.** 1402/1600 matched. Each of the four shadow poses had 40 different reference hashes across the 40 baseline launches. Each pose had a single distinct candidate hash. Thus restoring deterministic shadows cannot reproduce the full set of differing baseline bytes at identical poses. Keep the precision fix, the original failure and the exact gate. Any replacement with a fixed canonical reference needs an owner decision. Other differences were realistic beauty (2), realistic exposure (1), anime beauty (19) and anime exposure (16). Keep ordinary repeatability and the listed timing regressions open independently.
+
+### Evidence review · 2 January 2027
+
+Rechecked all 80 saved pair receipts against order, mode, round, app, package version, duration, browser, renderer, fixture and asset. Each contained the same 40 named SHA-256 results. Group the hashes by output name across the five rounds, two orders and four modes. Intersection counts below measure distinct hashes present in both sets, independent of pairing.
+
+| Output | Distinct 1.2.1 | Distinct clean04 | Intersection | Failed pairs |
+| --- | ---: | ---: | ---: | ---: |
+| Each of 0shadow through 3shadow | 40 | 1 | 0 | 40 each |
+| 0realistic | 2 | 2 | 1 | 2 |
+| 0exposure | 1 | 2 | 1 | 1 |
+| 2anime | 5 | 4 | 4 | 19 |
+| 2exposure | 10 | 8 | 6 | 16 |
+
+The other 32 outputs each matched all 40 times. Even reordering the launches cannot give a shadow match. These receipts retain hashes only, so they cannot measure the visible size of an error. The 38 beauty and exposure failures remain separate. Keep the original requirement open and preserve the control captures.
+
+### Pixel review · 2 January 2027
+
+Fresh installed captures, ordinary mode, forward order, 1920 × 1080, same fixture 880f7c1e and GLB ca61682c, Edge 159 RTX 3060 D3D11. Capture all four shadow RGBA arrays before hashing and verify their SHA-256 against the returned values. Use two fresh launches for each version in the order 1.2.1, buf15, buf15, 1.2.1. For this diagnostic only shorten the post-capture warm loop to 100 ms. No timing result. Local receipt set .artifacts/preview14/shadow17/raw1–4. An initial instrumentation attempt produced no arrays and failed the file check. The corrected instrumentation saves each hash-loop entry independently.
+
+| Turn (radians) | Changed pixels across 1.2.1 launches | Across buf15 launches | 1.2.1 → buf15 changed pixels, first / second pair | Peak channel difference | Pixels above 12 per pair |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 0 | 496 | 0 | 20,418 / 20,468 | 14 | 1 |
+| 0.1 | 936 | 0 | 22,845 / 22,745 | 18 | 1 |
+| 0.2 | 1,158 | 0 | 27,571 / 27,609 | 12 | 0 |
+| return to 0 | 650 | 0 | 20,421 / 20,375 | 14 | 1 |
+
+Across versions the full-frame mean absolute RGB error ranged from 0.010099 to 0.014091 levels out of 255. Alpha was unchanged. The cropped 0.1 shadow masks showed the same broad shape and strand detail at review size. These are shadow masks only. Buf15 returned to the exact opening hash on both launches. Keep the failed exact gate and 38 separate beauty and exposure misses. Stable repetition cannot simultaneously match the varying published values.
+
+### Camera precision controls · 2 January 2027
+
+Repeat the pixel review with the same device, GLB, fixture and shortened post-capture loop. Save the initial realistic and anime images and exposures, default lighting and restored lighting as RGBA8. Check their digests against the 40 recorded results before comparison. Local receipts under .artifacts/preview14. These are diagnostic runs only.
+
+Cam47 stopped on the published focus reset assertion. Cam48 records the images before evaluating the same assertion. Use A for 1.2.1 and B for installed ink42. In ABBABAAB order all 16 paired shadow hashes differed. Against the first launch, A6 varied in three anime exposure pixels and A7 failed lighting reset by three pixels. B8 varied in six anime pixels and the focused frame digest. Each available changed color channel moved by one level. The alternate B8 anime hash also occurred in six original 1.2.1 launches. Id49 matched the object IDs and labels. All six anime and three lighting pixels lay on the transparent eyebrow fringe. The unjittered IDs cannot establish the responsible shutter sample.
+
+| Four fresh launches each | Focus resets | Outputs differing from B2 on first launch | Repeat variation within trial |
+| --- | ---: | ---: | --- |
+| Cam50, float32Blend throughout | 4/4 | 12 | none |
+| Cam51, float32Blend only on anime | 2/4 | 2 | default lighting |
+| Cam53, Cam51 plus experimental realistic Studio transfer | 4/4 | 10 | none |
+
+Reject Cam50 for this sequence. Against A1, the realistic image peaked at 58 levels with 10,165 pixels above 12 and a worst 64 × 64 mean of 8.898. Cam51 preserved the initial realistic pair exactly. Cam53 used 16 display transfers per launch. Across the six saved outputs the peak was two levels, maximum full mean 0.02064, maximum crop mean 0.33008, no alpha changes. These are supplemental comparisons against A1, with 32-pixel crop stride. Other outputs have digest evidence only.
+
+Cam53 temporarily extended the Studio pixel and shadow eligibility limits in an isolated install for single realistic panels with no settings. Its four-sample RGBA16 color, depth and resolve storage alone require approximately 110.74 MiB at 1080p. No release change. Keep the original timing, cross-version and reset failures open. The installed bank-ready regression exercises direct to precise look changes on one reused panel for both capture and two-sample exposure.

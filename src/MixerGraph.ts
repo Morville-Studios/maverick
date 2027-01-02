@@ -1,10 +1,10 @@
 import {dependencyOrder} from './DependencyOrder';
 
 export type BusEffect=
-  | {kind:'eq';hz:number;db:number}
+  | {kind:'eq';hz:number;db:number;mode?:'peaking'|'lowshelf'|'highshelf';q?:number}
   | {kind:'delay';seconds:number}
   | {kind:'reverb';impulse:AudioBuffer}
-  | {kind:'compressor'|'limiter';threshold:number;ratio?:number;attack?:number;release?:number};
+  | {kind:'compressor'|'limiter';threshold:number;knee?:number;ratio?:number;attack?:number;release?:number};
 export interface MixerRoute {
   id:string;
   destination?:string;
@@ -17,25 +17,12 @@ function within(n:number,min:number,max:number){
   return n;
 }
 
-/** Post-fader sends. Snapshot and duck gains are separate from saved user levels. */
-export function createMixerGraph(ctx:BaseAudioContext,routes:readonly MixerRoute[],out:AudioNode=ctx.destination){
-  const {order}=dependencyOrder(routes,r=>r.id,r=>[
-    ...(r.destination===undefined?[]:[r.destination]),...(r.sends??[]).map(s=>s.to)
-  ]);
-  const buses=new Map<string,{input:GainNode;level:GainNode;duck:GainNode}>();
-  const owned:AudioNode[]=[];
-  const own=<T extends AudioNode>(node:T)=>{owned.push(node);return node;};
-  const get=(id:string)=>{
-    const bus=buses.get(id);
-    if(!bus)throw Error('Unknown or disposed mixer bus '+id);
-    return bus;
-  };
-  function dispose(){owned.splice(0).forEach(node=>node.disconnect());buses.clear();}
-  function stage(effect:BusEffect){
+export function createAudioEffect(ctx:BaseAudioContext,effect:BusEffect,own:<T extends AudioNode>(node:T)=>T = node=>node){
     switch(effect.kind){
       case 'eq':{
         const n=own(ctx.createBiquadFilter());
-        n.type='peaking';
+        n.type=effect.mode??'peaking';
+        if(effect.q!==undefined)n.Q.value=within(effect.q,.0001,1000);
         n.frequency.value=within(effect.hz,1,ctx.sampleRate/2);
         n.gain.value=within(effect.db,-40,40);
         return n;
@@ -55,7 +42,7 @@ export function createMixerGraph(ctx:BaseAudioContext,routes:readonly MixerRoute
         const n=own(ctx.createDynamicsCompressor());
         n.threshold.value=within(effect.threshold,-100,0);
         n.ratio.value=effect.kind==='limiter'?20:within(effect.ratio??4,1,20);
-        n.knee.value=0;
+        n.knee.value=within(effect.knee??0,0,40);
         n.attack.value=within(effect.attack??.003,0,1);
         n.release.value=within(effect.release??.25,0,1);
         return n;
@@ -63,11 +50,26 @@ export function createMixerGraph(ctx:BaseAudioContext,routes:readonly MixerRoute
       default:throw Error('Unknown mixer stage');
     }
   }
+
+/** Post-fader sends. Snapshot and duck gains are separate from saved user levels. */
+export function createMixerGraph(ctx:BaseAudioContext,routes:readonly MixerRoute[],out:AudioNode=ctx.destination){
+  const {order}=dependencyOrder(routes,r=>r.id,r=>[
+    ...(r.destination===undefined?[]:[r.destination]),...(r.sends??[]).map(s=>s.to)
+  ]);
+  const buses=new Map<string,{input:GainNode;level:GainNode;duck:GainNode}>();
+  const owned:AudioNode[]=[];
+  const own=<T extends AudioNode>(node:T)=>{owned.push(node);return node;};
+  const get=(id:string)=>{
+    const bus=buses.get(id);
+    if(!bus)throw Error('Unknown or disposed mixer bus '+id);
+    return bus;
+  };
+  function dispose(){owned.splice(0).forEach(node=>node.disconnect());buses.clear();}
   try{
     for(const route of order){
       const input=own(ctx.createGain()),level=own(ctx.createGain()),duck=own(ctx.createGain());
       let tail:AudioNode=input;
-      for(const fx of route.effects??[])tail=tail.connect(stage(fx));
+      for(const fx of route.effects??[])tail=tail.connect(createAudioEffect(ctx,fx,own));
       tail.connect(level).connect(duck).connect(route.destination===undefined?out:get(route.destination).input);
       for(const send of route.sends??[]){
         const tap=own(ctx.createGain());

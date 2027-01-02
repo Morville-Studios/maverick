@@ -1,4 +1,6 @@
-import {browserFixture} from './browser-installed018.mjs'
+import {withGameBrowser} from './with-game-browser.mjs'
+import {createServer} from 'node:http'
+import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 
 async function check(url){
@@ -29,7 +31,7 @@ async function check(url){
     onDisengaged(){}
     onKeyDown(){keys++}
     onDraw(){
-      const ctx=this.Viewport.Canvas2DContext
+      const ctx=this.Viewport.Draw
       if(fail){
         fail=false
         ctx.save();ctx.translate(200,200);ctx.fillRect(0,0,10,10)
@@ -103,6 +105,16 @@ async function check(url){
   ok(!scheduled.size&&!g.IsLoopActive&&leases===0,'stale lease or loop')
   return {failures:20,losses:20,permanent:1,worst,keys,leases,agent:navigator.userAgent}
 }
-const report=await browserFixture(check)
+const engine=readFileSync(process.argv[2]??'dist/browser/index.js')
+const server=createServer((req,res)=>{
+  if(req.url==='/engine.js')res.writeHead(200,{'Content-Type':'text/javascript'}).end(engine)
+  else res.writeHead(200,{'Content-Type':'text/html'}).end('<!doctype html><title>GPU recovery</title>')
+})
+const report=await withGameBrowser(server,async({open,evaluate,errors})=>{
+  await open('/')
+  const result=await evaluate('('+check.toString()+')("/engine.js")')
+  assert.deepEqual(errors,[])
+  return result
+},{requestTimeout:120000})
 assert.equal(report.keys,40)
 console.log(report)

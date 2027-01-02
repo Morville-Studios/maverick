@@ -31,7 +31,7 @@ export interface SpatialSound3D {
   stop(): void;
 }
 
-function checkPoint(p: SoundPoint3D) {
+export function checkPoint(p: SoundPoint3D) {
   if (!Array.isArray(p) || p.length !== 3 || !Number.isFinite(p[0]) ||
       !Number.isFinite(p[1]) || !Number.isFinite(p[2])) throw new RangeError('Invalid audio vector');
 }
@@ -70,6 +70,15 @@ function checkZone(zone: AcousticZone) {
   if (!Number.isFinite(gain) || gain < 0 || gain > 1 || !Number.isFinite(lowpassHz) || lowpassHz <= 0) {
     throw new RangeError('Invalid acoustic zone');
   }
+}
+
+export function configurePanner(pan:PannerNode,near=1,far=50,panning:PanningModelType='equalpower') {
+  if(!Number.isFinite(near)||!Number.isFinite(far)||near<=0||far<=near)throw RangeError('Invalid sound distances');
+  pan.panningModel = panning;
+  pan.distanceModel = 'linear';
+  pan.refDistance = near;
+  pan.maxDistance = far;
+  pan.rolloffFactor = 1;
 }
 
 export function spatialVoice(ctx: AudioContext, buffer: AudioBuffer, destination: AudioNode,
@@ -119,11 +128,7 @@ export function spatialVoice(ctx: AudioContext, buffer: AudioBuffer, destination
     source.buffer = buffer;
     source.loop = Boolean(options.loop);
     source.playbackRate.value = rate;
-    pan.panningModel = panning;
-    pan.distanceModel = 'linear';
-    pan.refDistance = near;
-    pan.maxDistance = far;
-    pan.rolloffFactor = 1;
+    configurePanner(pan,near,far,panning);
     filter.type = 'lowpass';
     filter.Q.value = -3;
     voice.move(position);

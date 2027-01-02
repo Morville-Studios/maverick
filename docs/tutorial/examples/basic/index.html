@@ -197,7 +197,7 @@
           sun: { position: [Math.sin(angle), .32, Math.cos(angle)], intensity: 3.4 }
         });
         // The fireworks and reflections are 2D commands over the same Three.js frame.
-        const ctx = this.Viewport.Canvas2DContext;
+        const ctx = this.Viewport.Draw;
         ctx.save();
         ctx.globalCompositeOperation = 'lighter';
         for (const emitter of this.emitters) {
@@ -220,7 +220,7 @@
 
     const game = new LanternLake({
       name: 'Lantern Lake',
-      viewport: { renderer: 'three', width, height, fps: 60, showPerfStats: false, showFocusIndicator: false }
+      viewport: { width, height, fps: 60, showPerfStats: false, showFocusIndicator: false }
     });
     game.mount(document.getElementById('game-root'), { shell: { title: 'Lantern Lake', storageKey: 'basic' } });
     pause.addEventListener('click', () => {

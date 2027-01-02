@@ -10,7 +10,7 @@ export async function installation(app,version){
   assert.equal(JSON.parse(readFileSync(resolve(root,'package.json'))).version,version)
   const stamp=resolve(renderer,'cinematic/version.js')
   // Historical controls predate the renderer version export.
-  if(version.startsWith('1.3.')){
+  if(version.startsWith('1.3.')||version.startsWith('2.')){
     const module=await import(pathToFileURL(stamp).href)
     assert.equal(module.rendererVersion3D,version,'Renderer version mismatch')
   }
@@ -47,6 +47,27 @@ export function verifyCombined(r){
     assert.deepEqual(r[key],measured,'Inconsistent '+key+' summary')
   }
   assert.equal(r.pass,r.frame.p95<=16.67&&r.frame.p99<=25,'Incorrect frame verdict')
+}
+
+// Keep preparation and order independent. Retain all five pairs even when
+// the median passes so individual regressions remain visible.
+export function previewDrawCosts(runs){
+  const rows=[]
+  for(let actor=0;actor<4;actor++)for(const passes of ['off','on'])for(const order of ['forward','reverse']){
+    const profile=[actor,passes,order].join('-')
+    const arm=side=>[1,2,3,4,5].map(round=>{
+      const match=runs.filter(r=>r.round===round&&r.arm===side+'-'+profile)
+      assert.equal(match.length,1,'Missing or duplicate preview run '+profile+' '+round)
+      const value=match[0].warm.p95
+      assert(validTime(value),'Invalid draw p95')
+      return value
+    })
+    const before=arm('before'),after=arm('after')
+    const median=values=>[...values].sort((a,b)=>a-b)[2]
+    const slowerRounds=before.flatMap((value,i)=>after[i]>value?[i+1]:[])
+    rows.push({profile,before,after,slowerRounds,regressed:median(after)>median(before)})
+  }
+  return rows
 }
 
 export function verifyPreview(r){

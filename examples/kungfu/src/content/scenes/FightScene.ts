@@ -1,3 +1,4 @@
+import type { Draw2D } from '@morvillestudios/maverick/render3d';
 import { Camera2D, Scene, type Game, type GameLog } from '@morvillestudios/maverick';
 import type { KungFuGame } from '../../game/KungFuGame';
 import { FighterElement } from '../objects/FighterElement.js';
@@ -183,7 +184,7 @@ export class FightScene extends Scene {
   onDraw(): void {
     if (!this.game) return;
     const vp = this.game.Viewport;
-    const ctx = vp.Canvas2DContext;
+    const ctx = vp.Draw;
     const run = this.game.getRun();
     vp.clear();
 
@@ -251,7 +252,7 @@ export class FightScene extends Scene {
     }
   }
 
-  private drawHammerChain(ctx: CanvasRenderingContext2D, startX: number, y: number, tipX: number): void {
+  private drawHammerChain(ctx: Draw2D, startX: number, y: number, tipX: number): void {
     ctx.save();
     ctx.strokeStyle = '#cbd5e1';
     ctx.lineWidth = combatPx(2);
@@ -264,7 +265,7 @@ export class FightScene extends Scene {
     ctx.restore();
   }
 
-  private drawWangStaffExtension(ctx: CanvasRenderingContext2D, x: number, y: number, facing: number): void {
+  private drawWangStaffExtension(ctx: Draw2D, x: number, y: number, facing: number): void {
     // The illustrated staff ends ~24 base pixels from Wang's pivot; its hit reaches 44.
     ctx.save();
     ctx.strokeStyle = '#c53f32';
@@ -276,7 +277,7 @@ export class FightScene extends Scene {
     ctx.restore();
   }
 
-  private drawSmackEffect(ctx: CanvasRenderingContext2D, x: number, y: number, timer: number): void {
+  private drawSmackEffect(ctx: Draw2D, x: number, y: number, timer: number): void {
     const r = timer > 5 ? 9 : 6;
     ctx.save();
     ctx.translate(Math.round(x), Math.round(y));
@@ -298,7 +299,7 @@ export class FightScene extends Scene {
 
   private drawHud(): void {
     if (!this.game) return;
-    const ctx = this.game.Viewport.Canvas2DContext;
+    const ctx = this.game.Viewport.Draw;
     const run = this.game.getRun();
     const oppName = run.isBonusStage ? 'BONUS' : (OPPONENTS[run.opponentIndex]?.name ?? 'WANG');
 

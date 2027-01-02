@@ -1,3 +1,5 @@
+import { recordSurface } from './gpu-probe';
+recordSurface();
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { GameLog, GameLogLevels, GameViewport, SoundMixer, SpriteManager } from '../src';
@@ -6,7 +8,7 @@ test('render scale preserves logical size and pointer mapping across resizes', (
   const log = new GameLog('display', GameLogLevels.warn);
   const view = new GameViewport(new SpriteManager(log), log, {width:320,height:180,dpr:2});
   const canvas = {
-    width:0, height:0, getContext:()=>({setTransform(){}}),
+    width:0, height:0, commands:()=>({setTransform(){}}),
     getBoundingClientRect:()=>({left:10,top:20,width:640,height:360})
   } as unknown as HTMLCanvasElement;
   view.attachCanvas(canvas);

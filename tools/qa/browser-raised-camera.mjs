@@ -1,13 +1,10 @@
 // Run after the root build. Use the same engine bundle as the tutorials.
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
-import {once} from 'node:events'
 import {createServer} from 'node:http'
-import {browserSession} from './browser-session.mjs'
+import {withGameBrowser} from './with-game-browser.mjs'
 
 const engine=readFileSync(new URL('../../docs/tutorial/maverick.esm.js',import.meta.url))
-const {socket,close}=await browserSession(process.env.MAVERICK_CHROMIUM_PATH??process.env.EDGE??
-  (process.platform==='win32'?'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe':'google-chrome'))
 const server=createServer((req,res)=>{
   if(req.url==='/maverick.esm.js') {
     res.writeHead(200,{'Content-Type':'text/javascript'})
@@ -17,44 +14,9 @@ const server=createServer((req,res)=>{
     res.end('<!doctype html><title>Raised map test</title>')
   }
 })
-try {
-  server.listen(0,'127.0.0.1')
-  await once(server,'listening')
-  const origin='http://127.0.0.1:'+server.address().port
-  const errors=[]
-  let serial=0
-  let signalReady
-  const loaded=new Promise(resolve=>{signalReady=resolve})
-  const replies=new Map()
-  socket.onmessage=({data})=>{
-    const message=JSON.parse(data)
-    if(message.method==='Runtime.exceptionThrown')errors.push(message.params.exceptionDetails.text)
-    if(message.method==='Page.loadEventFired')signalReady()
-    replies.get(message.id)?.(message)
-  }
-  function send(method,params={}){
-    return new Promise((resolve,reject)=>{
-      const id=++serial
-      const timeout=setTimeout(()=>reject(Error(method+' timed out')),60000)
-      replies.set(id,message=>{
-        clearTimeout(timeout)
-        replies.delete(id)
-        if(message.error)reject(Error(message.error.message))
-        else resolve(message.result)
-      })
-      socket.send(JSON.stringify({id,method,params}))
-    })
-  }
-  await send('Runtime.enable')
-  await send('Page.enable')
-  await send('Page.navigate',{url:origin})
-  let timeout
-  try {
-    await Promise.race([loaded,new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('Game page failed to load')),15000)})])
-  } finally {clearTimeout(timeout)}
-  const response=await send('Runtime.evaluate',{expression:'('+exercise.toString()+')()',awaitPromise:true,returnByValue:true})
-  if(response.exceptionDetails)throw Error(response.exceptionDetails.exception?.description??response.exceptionDetails.text)
-  const result=response.result.value
+await withGameBrowser(server,async({open,evaluate,errors})=>{
+  await open('/')
+  const result=await evaluate('('+exercise.toString()+')()')
   assert.equal(result.authored.height, 2);
   assert.equal(result.authored.footprint, 4);
   assert.deepEqual(result.authored.placement, { col: 1, row: 0, quarterTurns: 1 });
@@ -77,10 +39,7 @@ try {
   assert.deepEqual(result.switching, { disposed: 2, current: null, firstMap: null, nextMap: null });
   assert.deepEqual(errors, []);
   console.log(JSON.stringify({ result, errors }, null, 2));
-}finally{
-  close()
-  server.close()
-}
+},{requestTimeout:60000})
 
 async function exercise(){
   const {Camera2D,GameElement,GameLog,GameLogLevels,GameViewport,ManagedTileMap,PrefabRegistry,
@@ -119,7 +78,7 @@ async function exercise(){
   scene.setMap(new ManagedTileMap(mapData));
   const camera = new Camera2D({ viewportWidth: 640, viewportHeight: 360, x: 352, y: 24, zoom: 2 });
   scene.setCamera(camera);
-  class Actor extends GameElement { onUpdate() {} onDraw() { const ctx = viewport.Canvas2DContext; ctx.fillStyle = '#ff0000'; ctx.fillRect(347, 19, 10, 10); } }
+  class Actor extends GameElement { onUpdate() {} onDraw() { const ctx = viewport.Draw; ctx.fillStyle = '#ff0000'; ctx.fillRect(347, 19, 10, 10); } }
   scene.Elements.add(new Actor(logger, { name: 'actor', pos: { x: 352, y: 24 } }));
   const game = { Viewport: viewport, Sprites: mockSprites };
   const gl = canvas.getContext('webgl2')
@@ -133,14 +92,14 @@ async function exercise(){
   const first = { actor: pixel(320, 180), ground: pixel(256, 228) };
   const pointer = camera.worldToScreen({ x: 352, y: 24 });
   const picked = scene.pickMapSurface(pointer.x, pointer.y);
-  viewport.Canvas2DContext.clearRect(0, 0, 640, 360);
+  viewport.Draw.clear();
   camera.x = 372;
   scene.onDraw(game, 0);
   viewport.flush()
   const second = { actor: pixel(280, 180), oldActor: pixel(320, 180), ground: pixel(216, 228) };
-  class BlueActor extends GameElement { onUpdate() {} onDraw() { const ctx = viewport.Canvas2DContext; ctx.fillStyle = '#0000ff'; ctx.fillRect(347, 19, 10, 10); } }
+  class BlueActor extends GameElement { onUpdate() {} onDraw() { const ctx = viewport.Draw; ctx.fillStyle = '#0000ff'; ctx.fillRect(347, 19, 10, 10); } }
   scene.Elements.add(new BlueActor(logger, { name: 'front-blue', pos: { x: 352, y: 56 } }));
-  viewport.Canvas2DContext.clearRect(0, 0, 640, 360);
+  viewport.Draw.clear();
   scene.onDraw(game, 0);
   viewport.flush()
   const blueInFront = pixel(280, 180);
@@ -148,7 +107,7 @@ async function exercise(){
   reverse.setMap(new ManagedTileMap(mapData)); reverse.setCamera(camera);
   reverse.Elements.add(new BlueActor(logger, { name: 'back-blue', pos: { x: 352, y: 24 } }));
   reverse.Elements.add(new Actor(logger, { name: 'front-red', pos: { x: 352, y: 56 } }));
-  viewport.Canvas2DContext.clearRect(0, 0, 640, 360);
+  viewport.Draw.clear();
   reverse.onDraw(game, 0);
   viewport.flush()
   const redInFront = pixel(280, 180);
@@ -164,8 +123,8 @@ async function exercise(){
     benchScene.setMap(new ManagedTileMap(benchData(schemaVersion)));
     const samples = [];
     for (let i = 0; i < 8; i++) {
-      viewport.Canvas2DContext.clearRect(0, 0, 640, 360);
-      const started = performance.now(); benchScene.onDraw(game, 0);
+      viewport.Draw.clear();
+      const started = performance.now(); benchScene.onDraw(game, 0); viewport.flush();
       if (i >= 2) samples.push(performance.now() - started);
     }
     samples.sort((a, b) => a - b);
@@ -185,7 +144,7 @@ async function exercise(){
   const faceSprites = { hasSprite: () => true,
     getSprite: key => ({ source: key, spriteCoordinates: { x: 0, y: 0, width: key.includes('face') ? 32 : 64, height: key.includes('face') ? 64 : 32 }, renderOffset: { x: 0, y: 0 }, scale: 1 }),
     getSource: key => faceImages[key] ?? tile };
-  viewport.Canvas2DContext.clearRect(0, 0, 640, 360);
+  viewport.Draw.clear();
   new ManagedTileMap(faceData).draw(viewport, faceSprites);
   viewport.flush()
   const facePixels = { west: pixel(144, 40), east: pixel(176, 40), outside: pixel(128, 72) };

@@ -1,18 +1,21 @@
 # Maverick npm release guide
 
-The [1.3.0 milestone](tasks/MAV-163.md) extends the [1.0.0 release](../SPEC-019.md). A master push still triggers automated publication after CI. Keep unreleased work off master until ready. Ship reusable runtime features in one MIT-licensed package. The root declares Three.js 0.180.0. Keep applicable license notices when bundling. The private compiler workspace under packages/render3d supplies the implementation. Only the engine is published. The archive excludes demos, character models, authoring tools and test data.
+The [2.0.0 milestone](tasks/MAV-166.md) retains the M14 planning IDs. See the [migration guide](../HANDOFF-200.md) before upgrading a game. A master push triggers automated publication after CI. Keep unreleased work off master until ready. Ship reusable runtime features in one MIT-licensed package. The root declares Three.js 0.180.0. Keep applicable license notices when bundling. The private compiler workspace under packages/render3d supplies the implementation. Only the engine is published. The archive excludes demos, character models, authoring tools and test data.
 
-The source version for this release is 1.3.0. CI checks that both standalone examples, install commands and tutorial pages use that baseline before assigning a patch. The prepare job records the tested version, filename, size and integrity in the run summary. The publish job verifies the archive against the same commit. A following master commit on this baseline becomes 1.3.1. Change the baseline explicitly for a new minor or major release.
+The source version for this release is 2.0.0. CI checks that both standalone examples, install commands and tutorial pages use that baseline before assigning a patch. The next first-parent master commit on this baseline becomes 2.0.1. The prepare job updates current install pins and labels in the packaged guides, then records the tested version, filename, size and integrity in the run summary. The publish job verifies the archive against the same commit. Change the baseline explicitly for a new minor or major release.
 
 | Entry under @morvillestudios/maverick | Modules | Purpose |
 | --- | --- | --- |
 | Root and /dist | ESM and CommonJS | Games, unified rendering, sprites, TileMap.fromTiled, isometric worlds, UI and sound |
+| /strict-build | ESM and CommonJS | Node build plugin for the [strict GPU path](../HANDOFF-gpu.md#strict-gpu-games) |
+| /analysis | ESM and CommonJS | Game benchmarking, requirements, scene analysis and report comparison |
+| /compatibility | ESM and CommonJS | Device compatibility scoring and game preset selection |
 | /screen | ESM and CommonJS | Screen-only Three.js surface and isometric coordinates |
 | /runtime-physics | ESM and CommonJS | Character, contact and secondary physics without Three.js |
 | /physics | ESM and CommonJS | Asset validation and schemas |
 | /render3d | ESM and CommonJS | Standalone viewports, characters, GLB loading and scene drawing |
-| /production | ESM and CommonJS | Room simulation, assets, terrain, character physics, particles, crowds, GameVideo, StaticLightmap3D, VisibilityCells3D and OcclusionQueries3D |
-| /cinematic | ESM and CommonJS | Camera controls and capture |
+| /production | ESM and CommonJS | Room simulation, assets, terrain, character physics, joint and contact diagnostics, particles, crowds, GameVideo, StaticLightmap3D, VisibilityCells3D and OcclusionQueries3D |
+| /cinematic | ESM and CommonJS | Camera controls, stereo capture and ink illustration |
 | /xr | ESM and CommonJS | Headsets and hand input |
 | /pose | ESM and CommonJS | Bind and sample existing skeletal clips |
 | /cast | ESM and CommonJS | Inspect GLB assets and manage cast entries |
@@ -39,7 +42,7 @@ node .artifacts/browser-qa/node_modules/playwright/cli.js install chromium firef
 npm run qualify:local
 ```
 
-The local command runs the full offline-publication package checks, then tutorial navigation, installed Chromium and the Chromium, Firefox and WebKit matrix. It can fetch dependencies. Retain the source revision, candidate integrity, dirty-tree status, Node/browser versions, GPU and driver, enabled features, exact commands and results in the release ledger. Repeat on the actual release candidate if the source or archive changes. Record unavailable backends separately. Software smoke checks cannot approve hardware rendering, playback, physics, visual quality, performance or headset use. Run those checks locally under the [release criteria](../SPEC-1.3.0.md) before release.
+The local command runs the full offline-publication package checks, then tutorial navigation, installed Chromium and the Chromium, Firefox and WebKit matrix. It can fetch dependencies. Retain the source revision, candidate integrity, dirty-tree status, Node/browser versions, GPU and driver, enabled features, exact commands and results in the release ledger. Repeat on the actual release candidate if the source or archive changes. Record unavailable backends separately. Software smoke checks cannot approve hardware rendering, playback, physics, visual quality, performance or headset use. Run those checks locally under the [release criteria](../SPEC-1.4.0.md) before release.
 
 Hosted workflows use `npm run test:portable` for build and unit checks and pass `--portable` to the archive checker in CI, release preparation and minimum-Node verification. This keeps archive validation, ESM, CJS, declarations and representative build checks on hosted runners. Full generated project tests remain in `npm test`. The portable archive check omits browser launches, runtime qualification and startup measurements. A green hosted job cannot establish these local results.
 
@@ -71,13 +74,13 @@ For mixed scenes let Game mount the shared viewport. Load assets through game.Vi
 Before publication install the workflow archive for local testing in a clean consumer. Keep the temporary file pin out of the final lockfile.
 
 ```sh
-npm install --no-save ./morvillestudios-maverick-1.3.0.tgz
+npm install --no-save ./morvillestudios-maverick-2.0.0.tgz
 ```
 
 After publication install the exact registry version from the approved release manifest. For a bundled build use the following command for the baseline.
 
 ```sh
-npm install --save-dev --save-exact @morvillestudios/maverick@1.3.0
+npm install --save-dev --save-exact @morvillestudios/maverick@2.0.0
 ```
 
 Commit the consumer manifest and regenerated lockfile together after verifying the integration. For a coordinated baseline change, update the manifests, locks, and CLI pin together. Regenerate the headless validator with `node tools/qa/sync-headless.mjs --write`.
@@ -86,9 +89,9 @@ Commit the consumer manifest and regenerated lockfile together after verifying t
 
 Each [master push](../../.github/workflows/publish-npm.yml) queues the entire CI and release sequence. Pull requests run CI only. GitHub's maximum concurrency queue holds up to 100 pending runs. Configure npm-production to restrict deployments to master with no reviewers. Local checks cannot verify hosted settings. Keep the engine npm trusted publisher bound to Morville-Studios/maverick, publish-npm.yml and npm-production. Only the publish job receives OIDC permission.
 
-[Run 11](https://github.com/Morville-Studios/maverick/actions/runs/50743017228) published the historical 0.10.0 engine and separate renderer. The independent IDE consumes a published engine and is outside the engine release workflow. The commit that changes the root version to 1.3.0 publishes 1.3.0 when pushed as the master tip. Each subsequent first-parent commit adds one patch until the next version change. All versioning jobs use full Git history so reruns select the same version. Pushing multiple commits together publishes only the tip and may leave gaps. The runner stamps the manifest, lock, packaged guide labels and scaffold in its checkout without committing.
+[Run 11](https://github.com/Morville-Studios/maverick/actions/runs/50743017228) published the historical 0.10.0 engine and separate renderer. The independent IDE consumes a published engine and is outside the engine release workflow. The commit that changes the root version to 2.0.0 publishes 2.0.0 when pushed as the master tip. Each subsequent first-parent commit adds one patch until the next version change. All versioning jobs use full Git history so reruns select the same version. Pushing multiple commits together publishes only the tip and may leave gaps. The runner stamps the manifest, lock, packaged guide labels and scaffold in its checkout without committing.
 
-After CI passes, the prepare job checks the stamped package and builds demos using the archive. It uploads the archive and release.json for 14 days. The minimum-node job checks the manifest digest and runs the exact archive on Node 20.19.0 without repacking. The publication job verifies manifest and archive hashes, publishes to latest, waits for matching registry metadata and installs the exact version with a fresh cache. If the npm CLI reports ETARGET for that exact release while metadata is still propagating, verification rechecks the tag and integrity and retries installation with another empty cache within the same 15-minute window. It never repeats the upload. Dependency failures and integrity mismatches stop verification. Both local archive checks and registry checks use [the same required API list](../../tools/qa/check-npm-consumer.mjs) for all 16 public imports. Retain workflow and registry evidence before declaring success.
+After CI passes, the prepare job checks the stamped package and builds demos using the archive. It uploads the archive and release.json for 14 days. The minimum-node job checks the manifest digest and runs the exact archive on Node 20.19.0 without repacking. The publication job verifies manifest and archive hashes, publishes to latest, waits for matching registry metadata and installs the exact version with a fresh cache. If the npm CLI reports ETARGET for that exact release while metadata is still propagating, verification rechecks the tag and integrity and retries installation with another empty cache within the same 15-minute window. It never repeats the upload. Dependency failures and integrity mismatches stop verification. Both local archive checks and registry checks use [the same required API list](../../tools/qa/check-npm-consumer.mjs) for all 17 public imports. Retain workflow and registry evidence before declaring success.
 
 ## Rebuild and review the playable gallery
 
@@ -119,6 +122,6 @@ Before publication, the isolated install checks the packaged README, AI guide an
 
 ## Recovery and host acceptance
 
-A fresh push fails on a version collision. For an interrupted publication, compare the registry integrity from `npm view @morvillestudios/maverick@1.3.0 dist.integrity` with the manifest, substituting the run's actual version. Rerun the failed publish job with the original artifacts. A matching version can be verified again. Conflicting bytes block publication. Never overwrite or unpublish an existing release to retry.
+A fresh push fails on a version collision. For an interrupted publication, compare the registry integrity from `npm view @morvillestudios/maverick@2.0.0 dist.integrity` with the manifest, substituting the run's actual version. Rerun the failed publish job with the original artifacts. A matching version can be verified again. Conflicting bytes block publication. Never overwrite or unpublish an existing release to retry.
 
-Keep both original projects on their published stable dependency until approval and publication. Verify the candidate with Maverick’s clean package consumers. Avatarium and Cinemo own [adoption and product checks](../MAVERICK-016.md) after release.
+Keep consumer projects on their published stable dependencies until approval and publication. Verify the candidate with Maverick’s clean package consumers. Avatarium, Cinemo and Maverick IDE own [adoption and product checks](../MAVERICK-016.md) after release.

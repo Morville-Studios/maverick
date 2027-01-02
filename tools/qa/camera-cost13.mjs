@@ -4,26 +4,29 @@ import {createHash} from 'node:crypto'
 import {readFileSync,writeFileSync,mkdirSync,existsSync} from 'node:fs'
 import {resolve} from 'node:path'
 import assert from 'node:assert/strict'
-import {installation,stats,verifyCombined,verifyPreview} from './camera-samples13.mjs'
+import {installation,stats,verifyCombined,verifyPreview,previewDrawCosts} from './camera-samples13.mjs'
 
 const [oldApp,newApp,folder,mode,...models]=process.argv.slice(2)
+const stable=mode==='--stable-preview'
 const plain=mode==='--plain-batches'
-if(mode&&!plain&&!['--resolution','--clock','--combined','--preview'].includes(mode))throw Error('Unknown comparison')
-const preview=mode==='--preview'
+const allOn=mode==='--shared-all-on'
+const shared=allOn||mode==='--shared-view-work'
+if(mode&&!stable&&!plain&&!shared&&!['--resolution','--clock','--combined','--preview'].includes(mode))throw Error('Unknown comparison')
+const preview=stable||mode==='--preview'
 const modelHashes=models.map(path=>createHash('sha256').update(readFileSync(path)).digest('hex'))
 if(preview)assert(models.length===4&&new Set(modelHashes).size===4,'Supply four different preview GLBs')
 const resolution=mode==='--resolution'
-const clock=mode==='--clock',combined=mode==='--combined'||plain
+const clock=mode==='--clock',combined=mode==='--combined'||plain||shared
 if(!folder)throw Error('Supply baseline and candidate consumer folders and a new results directory')
 const baseline=clock||resolution?undefined:await installation(oldApp,combined?'1.3.0':preview?'1.2.1':'1.1.0')
 const expected=process.env.MAVERICK_CAMERA_CANDIDATE??'1.3.0'
-assert.ok(['1.3.0','1.3.1'].includes(expected),'Unexpected camera candidate')
+assert.ok(['1.3.0','1.3.1','2.0.0'].includes(expected),'Unexpected camera candidate')
 const candidate=await installation(newApp,expected)
 if(combined)assert.notEqual(baseline.code,candidate.code,'Need distinct before and after renderer builds')
 const target=resolve(folder)
 mkdirSync(target,{recursive:true})
 const runs=[]
-const imageFailures=[]
+const imageFailures=[],memoryFailures=[]
 const suite=preview?'preview13':combined?'combined13':resolution?'density13':'cost13'
 const fixture=createHash('sha256').update(readFileSync('packages/render3d/test/render-'+suite+'.mjs')).digest('hex')
 // In a fresh browser the module graph can fail to fetch before any frame is
@@ -44,7 +47,7 @@ const references=new Map()
 for(let round=1;round<=5;round++){
   const arms=preview?['forward','reverse'].flatMap(order=>['before','after'].flatMap(side=>
     (order==='forward'?['off','on']:['on','off']).flatMap(state=>models.map((_,i)=>[side,i,state,order].join('-'))))):
-    combined?[1,6].flatMap(n=>(plain?['all']:['all','hair','fog','shadows','feeds','particles','fallback'])
+    combined?[1,6].flatMap(n=>(plain||allOn?['all']:['all','hair','fog','shadows','feeds','particles','fallback'])
     .flatMap(off=>['before','after'].map(side=>[side,n,off].join('-')))):
     clock?['idle','simulation','draw','finish']:resolution?['native','half']:['baseline','fallback','local']
   if(round%2===0){
@@ -57,8 +60,9 @@ for(let round=1;round<=5;round++){
     const [,count,off]=arm.split('-')
     const file=resolve(target,round+'-'+arm+'.json')
     if(!existsSync(file)){
-      const flags=preview?(off==='on'?['--passes']:[]):
-        combined?['--profile',...(plain?['--plain-batches']:[]),...(count==='1'?['--solo']:[]),...(off==='all'?[]:['--off='+off])]:
+      const flags=preview?[...(off==='on'?['--passes']:[]),...(stable&&arm.startsWith('after-')?['--stable-preview']:[])]:
+        combined?['--profile',...(plain?['--plain-batches']:[]),...(shared&&arm.startsWith('after-')?['--shared-view-work']:[]),
+          ...(count==='1'?['--solo']:[]),...(off==='all'?[]:['--off='+off])]:
         clock?['--clock='+arm]:resolution?['--time-'+arm]:arm==='local'?['--enhanced']:[]
       const raw=launch(flags,{...process.env,MAVERICK_RENDERER_DIST:renderer,
         ...(preview?{MAVERICK_SPEECH_FIXTURE:resolve(models[count])}:{})},file)
@@ -75,18 +79,26 @@ for(let round=1;round<=5;round++){
     if(preview){
       assert.equal(r.digest,modelHashes[count])
       assert.equal(r.passes,off==='on')
+      assert.equal(r.stable??false,stable&&arm.startsWith('after-'))
       verifyPreview(r)
       const reference={pixels:r.pixels,geometry:r.geometry,memory:r.memory}
       if(!references.has(count))references.set(count,reference)
       const first=references.get(count)
       assert.deepEqual(r.geometry,first.geometry,'Changed geometry '+arm)
-      assert.deepEqual(r.memory,first.memory,'Changed memory '+arm)
+      // Collect all observations before failing so a new vertex allocation
+      // cannot hide timing, image, or resource regressions in later arms.
+      if(r.memory.geometryBytes!==first.memory.geometryBytes||
+         r.memory.textureBytesRGBA8!==first.memory.textureBytesRGBA8)
+        memoryFailures.push({round,arm,expected:first.memory,actual:r.memory,displayBytes:r.display?.bytes??0})
+      else assert.deepEqual(r.memory,first.memory,'Changed memory '+arm)
       const changed=r.pixels.flatMap((hash,i)=>hash===first.pixels[i]?[]:[i])
-      if(!r.restored||changed.length)imageFailures.push({round,arm,changed,restored:r.restored})
+      if(!r.restored||changed.length)imageFailures.push({round,arm,changed,restored:r.restored,differences:r.differences})
       for(const [i,key] of ['frame','warm','submit','gpuMs','draws','programs'].entries())r[key]=stats(r.raw,i)
     }else if(clock)assert.equal(r.control,arm)
     else if(combined){
       verifyCombined(r)
+      assert.equal(r.sharedViewWork??false,shared&&arm.startsWith('after-'))
+      if(r.sharedViewWork&&count==='6'&&off==='all')assert(r.draws.p95<1000,'Shared camera work did not reduce submissions')
       assert.equal(r.plainBatches??false,plain)
       if(plain&&count==='6')assert(r.draws.p95<1000,'Expected instanced character submissions')
       assert.equal(r.count,Number(count))
@@ -111,5 +123,9 @@ if(combined&&!plain){
 }
 if(preview){
   writeFileSync(resolve(target,'image-failures.json'),JSON.stringify(imageFailures,null,2))
-  assert.equal(imageFailures.length,0,'Preview pixel mismatch, see image-failures.json')
+  writeFileSync(resolve(target,'memory-failures.json'),JSON.stringify(memoryFailures,null,2))
+  const costs=previewDrawCosts(runs)
+  writeFileSync(resolve(target,'warm-draw.json'),JSON.stringify(costs,null,2))
+  assert.equal(memoryFailures.length+imageFailures.length+costs.filter(row=>row.regressed).length,0,
+    'Preview mismatch, see image-failures.json, memory-failures.json and warm-draw.json')
 }

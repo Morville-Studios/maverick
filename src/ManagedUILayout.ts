@@ -1,10 +1,11 @@
+import { UISelection, validateSelection, type UISelectionMode } from './UISelection';
 import type { Game } from './Game';
 import { mountManagedUIAccessibility } from './ManagedUIAccessibility';
 import { UIButton, UICheckbox, UIDialogBox, UILabel, UIPanel, UIProgressBar, UIScrollView, UISlider, UITextInput, drawNineSlice, type UINode } from './UI';
 
 export type ManagedUIValue = string | number | boolean | undefined;
 export type ManagedUICommand = (value: ManagedUIValue, nodeId: string) => void;
-export type ManagedUINodeType = 'panel' | 'label' | 'button' | 'progress' | 'slider' | 'checkbox' | 'text-input' | 'scroll' | 'dialog';
+export type ManagedUINodeType = 'panel' | 'label' | 'button' | 'progress' | 'slider' | 'checkbox' | 'text-input' | 'scroll' | 'dialog' | 'selection';
 export interface ManagedUIAnchors {
   horizontal?: 'left' | 'center' | 'right' | 'stretch';
   vertical?: 'top' | 'center' | 'bottom' | 'stretch';
@@ -32,6 +33,8 @@ export interface ManagedUINodeData {
   max?: number;
   step?: number;
   checked?: boolean;
+  options?: string[];
+  mode?: UISelectionMode;
   placeholder?: string;
   maxLength?: number;
   /** Child IDs in this layout, drawn and hit-tested inside a scroll viewport. */
@@ -63,8 +66,8 @@ export interface ManagedUIBindings {
 
 const idPattern = /^[a-z][a-z0-9-]*$/;
 const keyPattern = /^[a-z][a-z0-9.-]*$/;
-const widgetTypes = new Set<ManagedUINodeType>(['panel', 'label', 'button', 'progress', 'slider', 'checkbox', 'text-input', 'scroll', 'dialog']);
-const interactive = new Set<ManagedUINodeType>(['button', 'slider', 'checkbox', 'text-input', 'scroll', 'dialog']);
+const widgetTypes = new Set<ManagedUINodeType>(['panel', 'label', 'button', 'progress', 'slider', 'checkbox', 'text-input', 'scroll', 'dialog', 'selection']);
+const interactive = new Set<ManagedUINodeType>(['button', 'slider', 'checkbox', 'text-input', 'scroll', 'dialog', 'selection']);
 
 /** Validates a versioned layout without executing authored strings. */
 export function validateManagedUILayout(value: unknown): ManagedUILayoutData {
@@ -96,12 +99,16 @@ export function validateManagedUILayout(value: unknown): ManagedUILayoutData {
     if (node.variableBinding !== undefined && (node.type !== 'label' || typeof node.variableBinding !== 'string' || !/^[a-z][a-z0-9-]*\.[a-z][a-z0-9-]*$/.test(node.variableBinding) || node.text === undefined)) throw new Error(`${label}: variableBinding needs a label text prefix and behavior.variable ID`);
     if (node.textKey !== undefined && (typeof node.textKey !== 'string' || !keyPattern.test(node.textKey))) throw new Error(`${label}: invalid localization key`);
     if (node.text !== undefined && node.textKey !== undefined) throw new Error(`${label}: use text or textKey, not both`);
-    if (node.fontId !== undefined && (typeof node.fontId !== 'string' || !idPattern.test(node.fontId) || !['label', 'button', 'dialog'].includes(node.type))) throw new Error(`${label}: invalid font ID`);
+    if (node.fontId !== undefined && (typeof node.fontId !== 'string' || !idPattern.test(node.fontId) || !['label', 'button', 'dialog', 'selection'].includes(node.type))) throw new Error(`${label}: invalid font ID`);
     if (node.color !== undefined && (typeof node.color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(node.color) || !['panel', 'progress'].includes(node.type))) throw new Error(`${label}: invalid color`);
-    if (['button', 'slider', 'checkbox', 'text-input'].includes(node.type) && (typeof node.command !== 'string' || !idPattern.test(node.command))) throw new Error(`${label}: interactive widget requires a command ID`);
-    if (!['button', 'slider', 'checkbox', 'text-input', 'dialog'].includes(node.type) && node.command !== undefined) throw new Error(`${label}: command is not supported on ${node.type}`);
+    if (['button', 'slider', 'checkbox', 'text-input', 'selection'].includes(node.type) && (typeof node.command !== 'string' || !idPattern.test(node.command))) throw new Error(`${label}: interactive widget requires a command ID`);
+    if (!['button', 'slider', 'checkbox', 'text-input', 'dialog', 'selection'].includes(node.type) && node.command !== undefined) throw new Error(`${label}: command is not supported on ${node.type}`);
     if (node.type === 'dialog' && node.command !== undefined && (typeof node.command !== 'string' || !idPattern.test(node.command))) throw new Error(`${label}: invalid dialog advance command`);
     if (['label', 'button', 'dialog'].includes(node.type) && node.text === undefined && node.textKey === undefined) throw new Error(`${label}: text or textKey is required`);
+    if (node.type === 'selection') {
+      if (!node.mode || !node.options || (node.value !== undefined && typeof node.value !== 'number')) throw Error(`${label}: invalid selection`);
+      validateSelection(node.options, node.mode, node.value);
+    } else if (node.options !== undefined || node.mode !== undefined) throw Error(`${label}: selection fields require a selection widget`);
     if (node.type === 'slider' && ((node.min !== undefined && !Number.isFinite(node.min)) || (node.max !== undefined && !Number.isFinite(node.max)) || (node.step !== undefined && (!Number.isFinite(node.step) || node.step < 0)) || (node.value !== undefined && (typeof node.value !== 'number' || !Number.isFinite(node.value))) || (node.min ?? 0) >= (node.max ?? 1))) throw new Error(`${label}: invalid slider range`);
     if (node.type === 'progress' && (node.value !== undefined && (typeof node.value !== 'number' || !Number.isFinite(node.value) || node.value < 0 || node.value > 1))) throw new Error(`${label}: progress value must be 0..1`);
     if (node.type === 'checkbox' && node.checked !== undefined && typeof node.checked !== 'boolean') throw new Error(`${label}: invalid checked flag`);
@@ -115,7 +122,7 @@ export function validateManagedUILayout(value: unknown): ManagedUILayoutData {
   const childOwners = new Set<string>();
   for (const node of data.nodes) if (node.type === 'scroll') for (const id of node.children!) {
     const child = data.nodes.find(candidate => candidate.id === id);
-    if (!child || child.type === 'scroll' || id === node.id || childOwners.has(id)) throw new Error(`ui:${data.id}:${node.id}: invalid or multiply owned scroll child ${id}`);
+    if (!child || child.type === 'scroll' || child.mode === 'dropdown' || id === node.id || childOwners.has(id)) throw new Error(`ui:${data.id}:${node.id}: invalid or multiply owned scroll child ${id}`);
     childOwners.add(id);
   }
   return data;
@@ -187,7 +194,7 @@ export function mountManagedUI(game: Game, source: unknown, bindings: ManagedUIB
               const frame = game.Sprites.getSprite(skin.frame);
               const image = game.Sprites.getSource(frame.source);
               if (!image) { super.draw(viewport); return; }
-              drawNineSlice(viewport.Canvas2DContext, { image, border: skin.border, source: frame.spriteCoordinates }, this.bounds);
+              drawNineSlice(viewport.Draw, { image, border: skin.border, source: frame.spriteCoordinates }, this.bounds);
             }
           }({ ...base, consumePointer: false, backgroundColor: item.color });
         }
@@ -196,6 +203,7 @@ export function mountManagedUI(game: Game, source: unknown, bindings: ManagedUIB
       case 'label': node = new UILabel({ ...base, text: caption(item), font }); break;
       case 'button': node = new UIButton({ ...base, label: caption(item), font, onClick: () => run(undefined) }); break;
       case 'progress': node = new UIProgressBar({ ...base, value: item.value as number | undefined, fillColor: item.color }); break;
+      case 'selection': node = new UISelection({ ...base, mode: item.mode!, options: item.options!, selected: item.value as number | undefined, font, onChange: run }); break;
       case 'slider': node = new UISlider({ ...base, min: item.min, max: item.max, step: item.step, value: item.value as number | undefined, onChange: run }); break;
       case 'checkbox': node = new UICheckbox({ ...base, label: caption(item), checked: item.checked, onChange: run }); break;
       case 'text-input': node = new UITextInput({ ...base, value: item.value as string | undefined, placeholder: item.placeholder, maxLength: item.maxLength, onChange: run }); break;

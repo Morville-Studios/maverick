@@ -60,6 +60,11 @@ export function stamp(distance,root='.') {
   update('README.md',text=>text.replace('These examples target ['+version+']','These examples target ['+next+']')
     .replaceAll(name+'@'+version,name+'@'+next))
   update('docs/AI-GUIDE.md',text=>text.replace('For the '+version+' ','For the '+next+' '))
+  update('docs/HANDOFF-200.md',text=>text
+    .replace('# Maverick '+version+' developer handoff','# Maverick '+next+' developer handoff')
+    .replaceAll(name+'@'+version,name+'@'+next))
+  for(const file of ['docs/HANDOFF-gpu.md','docs/HANDOFF-audio-life.md'])
+    update(file,text=>text.replace(version+' candidate',next+' candidate'))
 }
 
 if (process.argv[1] && import.meta.url===pathToFileURL(fs.realpathSync.native(process.argv[1])).href) {

@@ -22,24 +22,10 @@ export async function benchmark({send,evaluate,profile,server,errors}){
     canvas.width=640;canvas.height=360;
     document.body.replaceChildren(canvas);
     const {GameViewport,GameLog,SpriteManager,ManagedTileMap}=await import('/engine.js');
-    let view,ctx;
-    if(backend==='three'||mixed){
-      const {createViewport}=await import('@morvillestudios/maverick/render3d');
-      view=createViewport(canvas);
-      if(backend==='stacked'){
-        const layer=document.createElement('canvas');
-        layer.width=640;layer.height=360;
-        layer.style='position:absolute;top:0;left:0';
-        document.body.append(layer);
-        ctx=layer.getContext('2d');
-      }
-    }else{
-      const log=new GameLog('baseline',0);
-      view=new GameViewport(new SpriteManager(log),log,{renderer:backend,width:640,height:360,dpr:1,bgColor:'#142237'});
-      view.attachCanvas(canvas);
-      if(view.ActiveRenderer!==backend)throw Error('Unexpected fallback');
-      ctx=view.Canvas2DContext;
-    }
+    const log=new GameLog('benchmark',0);
+    const viewport=new GameViewport(new SpriteManager(log),log,{width:640,height:360,dpr:1,bgColor:'#142237'});
+    viewport.attachCanvas(canvas);
+    const view=viewport.Three;
     const map=iso&&new ManagedTileMap({schemaVersion:2,id:'iso',orientation:'isometric',origin:{x:320,y:60},
       columns:8,rows:8,tileWidth:64,tileHeight:32,elevationStepPixels:8,elevationSteps:Array.from({length:64},(_,i)=>i%3),layers:[],palette:[]});
     const world=mixed&&{camera:{kind:'perspective',position:[0,0,4],target:[0,0,0],fov:1},
@@ -62,17 +48,13 @@ export async function benchmark({send,evaluate,profile,server,errors}){
       }
       if(mixed)world.camera.position[0]=Math.sin(tick/60);
       const u=performance.now();
-      if(mixed){
-        stats=view.render(backend==='three'?{...world,overlays:[pass]}:world);
-        if(ctx){
-          ctx.clearRect(0,0,640,360);
-          items.forEach((item,i)=>{ctx.fillStyle=colors[i%2];ctx.fillRect(item.x,item.y,item.width,item.height)});
-        }
-      }else if(backend==='three')stats=view.render2D(pass,0x142237);
-      else {
-        view.clear();
-        for(let i=0;i<items.length;i++)view.drawRect(items[i].x,items[i].y,items[i].width,items[i].height,colors[i%2]);
-        view.flush();
+      if(backend==='screen') {
+        stats=mixed?view.render({...world,overlays:[pass]}):view.render2D(pass,0x142237);
+      } else {
+        if(mixed)viewport.draw3D(world);
+        else viewport.clear();
+        for(let i=0;i<items.length;i++)viewport.drawRect(items[i].x,items[i].y,items[i].width,items[i].height,colors[i%2]);
+        viewport.flush();
       }
       return [u-t,performance.now()-u];
     }
@@ -115,15 +97,8 @@ export async function benchmark({send,evaluate,profile,server,errors}){
     for(const query of queries)gl.deleteQuery(query);
     draw(120);
     const bytes=new Uint8Array(640*360*4);
-    if(gl)gl.readPixels(0,0,640,360,gl.RGBA,gl.UNSIGNED_BYTE,bytes);
-    else {
-      const image=ctx.getImageData(0,0,640,360).data;
-      for(let row=0;row<360;row++)bytes.set(image.subarray(row*2560,(row+1)*2560),(359-row)*2560);
-    }
-    if(backend==='stacked'){
-      const top=ctx.getImageData(0,0,640,360).data;
-      for(let i=0;i<640*360;i++)if(top[4*i+3])bytes.set(top.subarray(i*4,i*4+4),((359-Math.floor(i/640))*640+i%640)*4);
-    }
+    gl.readPixels(0,0,640,360,gl.RGBA,gl.UNSIGNED_BYTE,bytes);
+    viewport.detachCanvas();
     const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).join('-');
     const metrics=values=>{
       const sorted=values.slice().sort((a,b)=>a-b);
@@ -136,7 +111,7 @@ export async function benchmark({send,evaluate,profile,server,errors}){
     }:{};
     return {...extras,mode,backend,gpu,startup,stats,peakHeap,digest,frame:metrics(dt),draw:metrics(cpu),update:metrics(update),misses:dt.filter(t=>t>16.67).length,dt,cpu};
   }
-  for(const mode of modes)for(let pair=0;pair<(profiling?1:5);pair++)for(const backend of mode==='mixed'?['stacked','three']:['canvas2d','webgl2','three']){
+  for(const mode of modes)for(let pair=0;pair<(profiling?1:5);pair++)for(const backend of ['commands','screen']){
     const url='http://127.0.0.1:'+server.address().port+'/?'+(profiling?'profile':'bench')+'='+mode+pair+backend;
     await send('Page.navigate',{url});
     for(let i=0;i<150&&!await evaluate('location.href==='+JSON.stringify(url)+'&&document.readyState==="complete"');i++)await new Promise(r=>setTimeout(r,50));

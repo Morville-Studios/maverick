@@ -103,7 +103,7 @@ export class ParticleEmitter {
 
   /** Renders active particles with alpha fade-out onto `viewport`. */
   draw(viewport: GameViewport) {
-    const ctx = viewport.Canvas2DContext;
+    const ctx = viewport.Draw;
     const prevAlpha = ctx.globalAlpha;
     ctx.fillStyle = this._config.color;
     const half = this._config.size / 2;

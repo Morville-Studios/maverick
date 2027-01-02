@@ -1,13 +1,16 @@
+import {shaderTexture} from './shader-image.js'
+import {atlasItems,strictScreens} from './glyph-atlas.js'
 import {drawActors} from './actor-batches.js'
+import {writeBrush,brushVertex,brushFragment,brushSample,brushCoverage,brushColor} from './brush-shader.js'
 import {drawGraphs} from './shader-binding.js'
 import { ScreenEffectsPass } from './effects.js'
-import { ScreenMaskStack, maskDeclarations, maskCoverage } from './screen-masks.js'
+import { ScreenMaskStack, maskDeclarations, maskCoverage, quadCoverage } from './screen-masks.js'
 import { drawLabel } from './screen-text.js'
 import { imageWidth, imageHeight, validateScreen } from './scene.js'
 import {
   AdditiveBlending, NormalBlending, CustomBlending, DstColorFactor, OneMinusSrcAlphaFactor, OneFactor, DoubleSide,
   BufferAttribute, BufferGeometry, Color, DataTexture, DynamicDrawUsage, Mesh, MeshBasicMaterial,
-  LinearFilter, NearestFilter, OrthographicCamera, Raycaster, Scene, NoColorSpace, SRGBColorSpace, Texture,
+  LinearFilter, LinearMipmapLinearFilter, NearestFilter, OrthographicCamera, Raycaster, Scene, NoColorSpace, SRGBColorSpace, Texture,
   Vector2, WebGLRenderTarget, type Camera, type MeshStandardMaterial, type WebGLRenderer
 } from 'three'
 import type { Frame3D, ScreenItem, ScreenPass } from './scene.js'
@@ -27,7 +30,10 @@ type WorldRenderer = WebGLRenderer & {
 // Optional world effects share the viewport lifecycle without owning a frame loop.
 export const worlds = new WeakMap<object,{
   scene:Scene
+  passes:ScreenPasses
   leases:Set<{dispose():void}>
+  /** Lifecycle only. Observers do not add scene content or invalidate static lighting. */
+  observers?:Set<{dispose():void}>
   reflection:import('./reflections.js').SceneReflection
   jointMatrix(actor:string,joint:string):import('three').Matrix4
 }>()
@@ -57,40 +63,48 @@ class Batch {
   #count = 0
   readonly #tint = new Color()
   #masks?:ScreenMaskStack
+  #detail=false
 
-  constructor() {
+  constructor(layer:boolean) {
     this.mesh.frustumCulled = false
+    if(layer)Object.assign(this.mesh.material,{defines:{SCREEN_LAYER:1}})
     this.mesh.material.onBeforeCompile = shader => {
-      shader.vertexShader = 'attribute vec4 coverage, clipA, clipB; flat out vec4 boundsA, boundsB; varying vec4 mask; varying vec2 point;\n' +
-        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nmask=coverage; boundsA=clipA; boundsB=clipB; point=position.xy;')
+      const detail=!!shader.defines?.SCREEN_BRUSH
+      shader.vertexShader = (detail?brushVertex:'')+
+        'attribute vec4 coverage, clipA, clipB; flat out vec4 boundsA, boundsB; varying vec4 mask; varying vec2 point;\n' +
+        shader.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nmask=coverage; boundsA=clipA; boundsB=clipB; point=position.xy;'+
+          (detail?'boxCoords=brushBox;shapeParams=brushShape;displayParams=brushFx;':''))
       // A retained material may revisit an earlier shader variant.
       if(this.#masks)Object.assign(shader.uniforms,this.#masks.uniforms)
       const masked=!!shader.defines?.SCREEN_MASKS
-      shader.fragmentShader = (masked?maskDeclarations:'')+
+      shader.fragmentShader = quadCoverage+(detail?brushFragment:'')+(masked?maskDeclarations:'')+
         'flat in vec4 boundsA, boundsB; varying vec2 point; varying vec4 mask;\n' +
-        shader.fragmentShader.replace('#include <map_fragment>', /* glsl */ `
+        shader.fragmentShader.replace('#include <colorspace_fragment>',(layer?
+          'gl_FragColor=sRGBTransferOETF(gl_FragColor);\n':'#include <colorspace_fragment>\n')+(detail?brushColor:''))
+        .replace('#include <map_fragment>', /* glsl */ `
+          ${detail?brushSample:''}
+          {
           #ifdef CANVAS_UPLOAD
             vec4 texel = texture2D(map, vMapUv);
-            if (texel.a > 0.) texel.rgb /= texel.a;
+            #ifndef GPU_IMAGE
+              if (texel.a > 0.) texel.rgb /= texel.a;
+            #endif
             diffuseColor *= sRGBTransferEOTF(texel);
           #else
             #include <map_fragment>
           #endif
+          }
         `).replace('#include <opaque_fragment>', /* glsl */ `
+          ${detail?brushCoverage:''}
           if(mask.z != 0.){
             float r=length(mask.xy);
             float d=abs(mask.z)-r;
-            if(mask.w>0.) d=min(d,mask.w-d);
-            diffuseColor.a*=clamp(.5+sign(mask.z)*d/max(fwidth(r),.0001),0.,1.);
+            float pixelWidth=max(fwidth(r),.0001);
+            float discAlpha=clamp(.5+d/pixelWidth,0.,1.);
+            if(mask.w>0.)discAlpha-=clamp(.5+(d-mask.w)/pixelWidth,0.,1.);
+            diffuseColor.a*=mask.z>0.?discAlpha:1.-discAlpha;
           }
-          vec2 clipQuad[4]=vec2[4](boundsA.xy,boundsA.zw,boundsB.xy,boundsB.zw);
-          bool pos=false,neg=false;
-          for(int i=0;i<4;i++){
-            vec2 a=clipQuad[i], b=clipQuad[(i+1)%4];
-            float crossZ=(b.x-a.x)*(point.y-a.y)-(b.y-a.y)*(point.x-a.x);
-            pos=pos||crossZ>0.; neg=neg||crossZ<0.;
-          }
-          if(pos&&neg) discard;
+          if(!insideScreenQuad(point,boundsA,boundsB))discard;
           ${masked?maskCoverage:''}
           #include <opaque_fragment>
         `)
@@ -98,14 +112,21 @@ class Batch {
   }
 
   blend: ScreenItem['blend']
+  get detail(){return this.#detail}
   begin(map: Texture | null, order: number, blend: ScreenItem['blend'],
-    masks:ScreenItem['masks'],texture:(item:ScreenItem)=>Texture|null) {
+    masks:ScreenItem['masks'],texture:(item:ScreenItem)=>Texture|null,detail:boolean) {
     this.blend = blend
     this.#count = 0
     this.mesh.renderOrder = order
     const material = this.mesh.material as MeshBasicMaterial & { defines?: Record<string, number> }
     if (!!material.map !== !!map) material.needsUpdate = true
     material.defines ??= {}
+    if(this.#detail!==detail){
+      this.#detail=detail
+      if(detail)material.defines.SCREEN_BRUSH=1
+      else delete material.defines.SCREEN_BRUSH
+      material.needsUpdate=true
+    }
     if(masks?.length){
       this.#masks??=new ScreenMaskStack()
       this.#masks.set(masks,texture)
@@ -117,6 +138,12 @@ class Batch {
       delete material.defines.SCREEN_MASKS
       this.#masks!.uniforms.maskImages.value.fill(null)
       material.needsUpdate=true
+    }
+    const gpuImage = !!map?.isRenderTargetTexture && map.colorSpace === NoColorSpace && !map.userData.screenLayer
+    if (gpuImage !== !!material.defines.GPU_IMAGE) {
+      if (gpuImage) material.defines.GPU_IMAGE = 1
+      else delete material.defines.GPU_IMAGE
+      material.needsUpdate = true
     }
     const upload = map?.colorSpace === NoColorSpace
     if (upload !== !!material.defines.CANVAS_UPLOAD) {
@@ -137,12 +164,19 @@ class Batch {
 
   append(item: ScreenItem) {
     const {x,y,width,height,clip,crop,image} = item
-    const left = clip ? Math.max(x,clip[0]) : x
-    const top = clip ? Math.max(y,clip[1]) : y
-    const right = clip ? Math.min(x+width,clip[0]+clip[2]) : x+width
-    const bottom = clip ? Math.min(y+height,clip[1]+clip[3]) : y+height
+    // Include the outside half of the analytic coverage ramp. Otherwise subpixel
+    // edges are cut off by the quad before the distance shader can shade them.
+    const edge=(item.box||item.circle&&item.circle[2]>0)&&(!image||item.gradient)&&item.blur===undefined
+    const t=edge&&item.transform
+    const padX=t?1/Math.max(.01,Math.hypot(t[0],t[1])):edge?1:0
+    const padY=t?1/Math.max(.01,Math.hypot(t[2],t[3])):edge?1:0
+    const left = clip ? Math.max(x-padX,clip[0]) : x-padX
+    const top = clip ? Math.max(y-padY,clip[1]) : y-padY
+    const right = clip ? Math.min(x+width+padX,clip[0]+clip[2]) : x+width+padX
+    const bottom = clip ? Math.min(y+height+padY,clip[1]+clip[3]) : y+height+padY
     if (left >= right || top >= bottom) return
     if (this.#count === this.#capacity) this.#grow()
+    if(this.#detail&&!this.mesh.geometry.attributes.brushBox)this.#brushAttributes(this.mesh.geometry)
     const {position,uv,color} = this.mesh.geometry.attributes
     const i = this.#count++ * 4
     position.setXYZ(i,left,top,0)
@@ -164,6 +198,24 @@ class Batch {
       if(c) coverage.setXYZW(k,position.getX(k)-c[0],position.getY(k)-c[1],c[2],c[3])
       else coverage.setXYZW(k,0,0,0,0)
     }
+    const iw = image ? imageWidth(image) : 1
+    const ih = image ? imageHeight(image) : 1
+    const sx = crop?.[0] ?? 0, sy = crop?.[1] ?? 0
+    const sw = crop?.[2] ?? iw, sh = crop?.[3] ?? ih
+    const u0 = (sx + (left-x)/width * sw) / iw, u1 = (sx + (right-x)/width * sw) / iw
+    const v0 = (sy + (top-y)/height * sh) / ih, v1 = (sy + (bottom-y)/height * sh) / ih
+    if (image && 'kind' in image && image.kind==='gpu-image') {
+      uv.setXY(i,u0,1-v0)
+      uv.setXY(i+1,u0,1-v1)
+      uv.setXY(i+2,u1,1-v1)
+      uv.setXY(i+3,u1,1-v0)
+    } else {
+    uv.setXY(i,u0,v0)
+    uv.setXY(i+1,u0,v1)
+    uv.setXY(i+2,u1,v1)
+    uv.setXY(i+3,u1,v0)
+    }
+    if(this.#detail)writeBrush(this.mesh.geometry,i,item)
     if (item.transform) {
       const t = item.transform
       const a=t[0], b=t[1], c=t[2], d=t[3], e=t[4], f=t[5]
@@ -172,24 +224,22 @@ class Batch {
         position.setXY(k,a*px+c*py+e,b*px+d*py+f)
       }
     }
-    const iw = image ? imageWidth(image) : 1
-    const ih = image ? imageHeight(image) : 1
-    const sx = crop?.[0] ?? 0, sy = crop?.[1] ?? 0
-    const sw = crop?.[2] ?? iw, sh = crop?.[3] ?? ih
-    const u0 = (sx + (left-x)/width * sw) / iw, u1 = (sx + (right-x)/width * sw) / iw
-    const v0 = (sy + (top-y)/height * sh) / ih, v1 = (sy + (bottom-y)/height * sh) / ih
-    uv.setXY(i,u0,v0)
-    uv.setXY(i+1,u0,v1)
-    uv.setXY(i+2,u1,v1)
-    uv.setXY(i+3,u1,v0)
     this.#tint.setHex(item.color ?? 0xffffff)
     for (let k=i;k<i+4;k++) color.setXYZW(k,this.#tint.r,this.#tint.g,this.#tint.b,item.opacity ?? 1)
   }
 
+  #brushAttributes(geometry:BufferGeometry,prior?:BufferGeometry){
+    for(const name of ['brushBox','brushShape','brushFx']){
+      const data=new Float32Array(this.#capacity*16)
+      if(prior?.attributes[name])data.set(prior.attributes[name].array)
+      geometry.setAttribute(name,new BufferAttribute(data,4).setUsage(DynamicDrawUsage))
+    }
+  }
   #grow() {
     this.#capacity = Math.max(2,this.#capacity * 2)
     const geometry = new BufferGeometry()
     const prior = this.mesh.geometry
+    if(this.#detail)this.#brushAttributes(geometry,prior)
     for (const [key,size] of [['position',3],['color',4],['coverage',4],['clipA',4],['clipB',4],['uv',2]] as const) {
       const data = new Float32Array(4 * size * this.#capacity)
       if (prior.attributes[key]) data.set(prior.attributes[key].array)
@@ -209,7 +259,13 @@ class Batch {
     const geometry = this.mesh.geometry
     this.mesh.visible = this.#count > 0
     geometry.setDrawRange(0,6*this.#count)
+    // Clipping can reject the entire batch before its first allocation.
+    if(!this.#count)return
     const {position,color,coverage,uv,clipA,clipB} = geometry.attributes
+    if(this.#detail){
+      const {brushBox,brushShape,brushFx}=geometry.attributes
+      brushBox.needsUpdate=brushShape.needsUpdate=brushFx.needsUpdate=true
+    }
     clipA.needsUpdate = clipB.needsUpdate = true
     position.needsUpdate = color.needsUpdate = coverage.needsUpdate = uv.needsUpdate = true
   }
@@ -226,13 +282,16 @@ export class ScreenPasses {
   readonly #camera = new OrthographicCamera(0,1,0,1,0,2)
   readonly #batches: Batch[] = []
   readonly #linearKeys = new WeakMap<ImageSource,object>()
+  readonly #mipKeys = new WeakMap<ImageSource,object>()
   readonly #textures = new Map<string | object,Texture>()
   readonly #used = new Set<string | object>()
+  readonly #updated = new Set<string | object>()
   readonly #targets = new Map<string,WebGLRenderTarget>()
   readonly #surfaces = new Map<Mesh,string>()
   readonly #ray = new Raycaster()
   #worldCamera?: Camera
   #cursor = 0
+  #split = false
   #effects?: ScreenEffectsPass
 
   constructor(private readonly renderer: WebGLRenderer) {
@@ -240,22 +299,36 @@ export class ScreenPasses {
   }
 
   readonly #texture=(item: ScreenItem): Texture | null => {
+    let image: ScreenItem['image'] | HTMLVideoElement = item.image
+    if(image&&strictScreens.has(this.renderer)){
+      const limit=this.renderer.capabilities.maxTextureSize
+      if(imageWidth(image)>limit||imageHeight(image)>limit)throw RangeError('Image exceeds strict GPU texture limit')
+    }
+    if (image && 'kind' in image) {
+      if(image.kind==='gpu-image')return shaderTexture(image,this.renderer)
+      if(!image.width||!image.height)throw Error('Video frame unavailable')
+      image=image.source
+    }
     if (!item.image && item.text === undefined) return null
     let key: string | object = item.image ?? JSON.stringify([item.text,item.font,item.width,item.height,item.smoothing,item.textStyle])
-    // One atlas may be drawn with both sampling modes in the same frame.
+    const mipmaps=!!item.mipmaps&&!!item.smoothing&&!item.crop
+    // Atlas regions never use downsampled neighbors.
     if (item.image && item.smoothing) {
-      key = this.#linearKeys.get(item.image) ?? {}
-      this.#linearKeys.set(item.image,key)
+      const keys=mipmaps?this.#mipKeys:this.#linearKeys
+      key = keys.get(item.image) ?? {}
+      keys.set(item.image,key)
     }
-    const first = !this.#used.has(key)
+    const first = item.dynamic && !this.#updated.has(key)
+    if(first)this.#updated.add(key)
     this.#used.add(key)
     const previous = this.#textures.get(key)
     if (previous) {
-      if (item.dynamic && item.image && first) {
+      if (first && item.image) {
         const source = item.image
         if (previous.userData.width !== imageWidth(source) || previous.userData.height !== imageHeight(source)) {
           previous.dispose()
         }
+        if('kind' in source && source.kind==='video-image')previous.image=source.source
         previous.needsUpdate = true
       }
       if (item.image) {
@@ -264,8 +337,8 @@ export class ScreenPasses {
       }
       return previous
     }
-    let image = item.image
     if (!image) {
+      if(strictScreens.has(this.renderer))throw Error('Strict GPU text requires an atlas')
       // Rasterize the individual label once, never the whole HUD.
       const label = this.renderer.domElement.ownerDocument.createElement('canvas')
       label.width = Math.ceil(item.width)
@@ -277,21 +350,44 @@ export class ScreenPasses {
       image = label
     }
     const texture = new Texture(image)
-    texture.userData.width = imageWidth(image)
-    texture.userData.height = imageHeight(image)
+    texture.userData.width = item.image ? imageWidth(item.image) : item.width
+    texture.userData.height = item.image ? imageHeight(item.image) : item.height
     texture.flipY = false
     // A premultiplied RGBA8 canvas can stay on Chromium's GPU copy path.
     // Undo premultiplication and decode sRGB on sample for the material.
-    texture.premultiplyAlpha = !!item.dynamic && !item.smoothing
+    // Filter covered display colors for high-quality minification. Averaging
+    // straight alpha mixes unused transparent RGB into thin outlined artwork.
+    texture.premultiplyAlpha = !!item.dynamic && !item.smoothing || mipmaps
     texture.colorSpace = texture.premultiplyAlpha ? NoColorSpace : SRGBColorSpace
-    texture.generateMipmaps = false
-    texture.magFilter = texture.minFilter = item.smoothing ? LinearFilter : NearestFilter
+    texture.generateMipmaps = mipmaps
+    texture.magFilter = item.smoothing ? LinearFilter : NearestFilter
+    texture.minFilter = mipmaps?LinearMipmapLinearFilter:texture.magFilter
     texture.needsUpdate = true
     this.#textures.set(key,texture)
     return texture
   }
 
   #plate?: DataTexture
+
+  /** Keep the same display-space alpha and blending as a visible 2D layer. */
+  layer(pass:ScreenPass,target:WebGLRenderTarget){
+    const renderer=this.renderer
+    validateScreen(pass,renderer.capabilities.maxTextureSize)
+    const clear=renderer.autoClear,previous=renderer.getRenderTarget()
+    const color=renderer.getClearColor(new Color()),alpha=renderer.getClearAlpha()
+    try{
+      renderer.autoClear=false
+      renderer.setRenderTarget(target)
+      renderer.setClearColor(0,0)
+      renderer.clear()
+      this.#draw(pass)
+    }finally{
+      renderer.setRenderTarget(previous)
+      renderer.autoClear=clear
+      renderer.setClearColor(color,alpha)
+      this.#end()
+    }
+  }
 
   // Present the integrated image and graphics together without evaluating the world again.
   compose(width:number,height:number,rgba:Uint8Array|Uint8ClampedArray,screen:ScreenPass|readonly ScreenPass[]) {
@@ -327,13 +423,15 @@ export class ScreenPasses {
     const start = this.#cursor
     let batch: Batch | undefined
     let masks:ScreenItem['masks']
-    for (const item of pass.items) {
+    const strict=strictScreens.get(this.renderer)
+    for (const item of strict?atlasItems(strict,pass.items):pass.items) {
       if (!item.width || !item.height || item.opacity === 0) continue
       const map = plate ?? this.#texture(item)
-      if (!batch || batch.mesh.material.map !== map || batch.blend !== (item.blend ?? 'normal') || masks!==item.masks) {
-        batch = this.#batches[this.#cursor] ??= new Batch()
+      const detail=!!(item.box||item.adjust||item.gradient)
+      if (!batch || batch.detail!==detail || batch.mesh.material.map !== map || batch.blend !== (item.blend ?? 'normal') || masks!==item.masks) {
+        batch = this.#batches[this.#cursor] ??= new Batch(!!this.renderer.getRenderTarget()?.texture.userData.screenLayer)
         masks=item.masks
-        batch.begin(map,this.#cursor++,item.blend ?? 'normal',masks,this.#texture)
+        batch.begin(map,this.#cursor++,item.blend ?? 'normal',masks,this.#texture,detail)
         this.#scene.add(batch.mesh)
       }
       batch.append(item)
@@ -391,11 +489,7 @@ export class ScreenPasses {
       drawWorld(renderer,scene,camera,!capture&&!frame.actors?.some(a=>a.attachedTo))
       return
     }
-    const autoClear = renderer.autoClear
-    const autoReset = renderer.info.autoReset
-    renderer.info.autoReset = false
-    if (autoReset) renderer.info.reset()
-    try {
+    this.overlay(frame.overlays,capture,()=>{
       const active = new Set<string>()
       for (const pass of frame.screens ?? []) {
         active.add(pass.node)
@@ -410,9 +504,22 @@ export class ScreenPasses {
       // Capture after updating world screens. Keep all six faces in the draw counts.
       if(reflection)drawGraphs(scene,()=>reflection.capture(renderer,scene))
       drawWorld(renderer,scene,camera)
+    })
+  }
+
+  // A snapshot splits one frame into submissions. A subsequent HUD pass must
+  // leave the presented meshes, screen targets and picking camera intact.
+  overlay(layers:Frame3D['overlays'],capture=false,world?:()=>void) {
+    const renderer=this.renderer
+    const autoClear = renderer.autoClear
+    const autoReset = renderer.info.autoReset
+    renderer.info.autoReset = false
+    if (autoReset) renderer.info.reset()
+    try {
+      world?.()
       renderer.autoClear = false
-      if (frame.overlays?.length) renderer.clearDepth()
-      for (const pass of frame.overlays ?? []) {
+      if (layers?.length) renderer.clearDepth()
+      for (const pass of layers ?? []) {
         if (!capture || pass.capture !== false) this.#draw(pass)
       }
     } finally {
@@ -423,7 +530,19 @@ export class ScreenPasses {
     }
   }
 
+  // Keep earlier batches and their textures until the last overlay has been submitted.
+  split(){this.#split=true}
+  finishSplit(){
+    if(!this.#split)return
+    this.#split=false
+    this.#end()
+  }
+
   #end() {
+    // A rejected sprite can interrupt encoding before #draw reaches render().
+    this.#scene.clear()
+    this.#updated.clear()
+    if(this.#split)return
     while (this.#batches.length > this.#cursor) this.#batches.pop()!.dispose()
     this.#cursor = 0
     for (const [key,texture] of this.#textures) {
@@ -436,6 +555,7 @@ export class ScreenPasses {
   }
 
   dispose() {
+    this.#split = false
     this.#cursor = 0
     this.#used.clear()
     this.#end()

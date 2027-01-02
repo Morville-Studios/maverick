@@ -17,6 +17,8 @@
   <div id="status">Loading built dist...</div>
   <pre id="result">Running MAV-036 built dist checks…</pre>
   <script type="module">
+    import { drawFrame, pixelAt, recordText } from '../test/frame-probes.mjs';
+
     const checks = [];
     const failures = [];
     const check = (condition, label) => {
@@ -32,22 +34,11 @@
       canvas.dispatchEvent(new MouseEvent('mouseup', { clientX, clientY, button: 0, bubbles: true }));
       canvas.dispatchEvent(new MouseEvent('click', { clientX, clientY, button: 0, bubbles: true }));
     };
-    const pixelAt = (game, lx, ly) => {
-      const ctx = game.Viewport.Canvas2DContext;
-      const dpr = game.Viewport.DevicePixelRatio;
-      return Array.from(ctx.getImageData(lx * dpr, ly * dpr, 1, 1).data);
-    };
     const flushTransition = (game, duration = 0.5) => {
       game.Scenes.update(game, duration);
     };
 
-    const renderedTexts = [];
-    const origFillText = CanvasRenderingContext2D.prototype.fillText;
-    CanvasRenderingContext2D.prototype.fillText = function(text, ...rest) {
-      renderedTexts.push(String(text));
-      return origFillText.call(this, text, ...rest);
-    };
-
+    let game;
     try {
       const distHtml = await fetch('../dist/index.html').then((r) => r.text());
       const match = distHtml.match(/<script[^>]+type="module"[^>]+src="([^"]+)"/);
@@ -57,16 +48,17 @@
       await import(bundleUrl.href);
 
       const deadline = Date.now() + 10000;
-      while ((!window.__circusDistGame?.assetsReady || !window.__circusDistGame?.Viewport?.Canvas) && Date.now() < deadline) {
+      while ((!window.__circusDistGame?.assetsReady || window.__circusDistGame.IsLoading || !window.__circusDistGame?.Viewport?.Canvas) && Date.now() < deadline) {
         await new Promise((r) => setTimeout(r, 20));
       }
-      const game = window.__circusDistGame;
+      game = window.__circusDistGame;
       if (!game || !game.assetsReady || !game.Viewport?.Canvas) {
         throw new Error('Built dist CircusGame did not finish initializing');
       }
 
       game.Sounds.unlock = async () => {};
       game.pause();
+      const renderedTexts = recordText(game);
       const canvas = game.Viewport.Canvas;
       const statusEl = document.getElementById('status');
 
@@ -81,7 +73,7 @@
       flushTransition(game);
       check(game.Scenes.Current?.Id === 'stage-select', 'Built dist Title Space opens stage-select');
       renderedTexts.length = 0;
-      game.Scenes.draw(game, 1 / 60);
+      drawFrame(game);
       check(renderedTexts.includes('SELECT STAGE'), 'Built dist renders SELECT STAGE header');
 
       // 2. Choose Stage 5 first via ArrowUp + Enter
@@ -100,7 +92,7 @@
       flushTransition(game);
       check(game.Scenes.Current?.Id === 'stage-select', 'Built dist clearing Stage 5 returns to stage-select');
       renderedTexts.length = 0;
-      game.Scenes.draw(game, 1 / 60);
+      drawFrame(game);
 
       const btn5 = game.UI.get('circus-stage-5');
       check(
@@ -144,7 +136,7 @@
       check(game.store.get('runWon') === true && game.areAllStagesCompleted() === true, 'Built dist sets runWon and all 5 completion flags');
 
       renderedTexts.length = 0;
-      game.Scenes.draw(game, 1 / 60);
+      drawFrame(game);
       const winBorder = pixelAt(game, 18, 68);
       check(
         renderedTexts.includes('CONGRATULATIONS!') &&
@@ -157,6 +149,8 @@
       );
     } catch (error) {
       failures.push(`${error.stack || error}`);
+    } finally {
+      game?.unmount();
     }
 
     window.__circusDistResult = { passed: failures.length === 0, checks, failures };

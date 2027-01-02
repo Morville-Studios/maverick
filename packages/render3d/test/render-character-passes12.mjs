@@ -13,6 +13,18 @@ export async function check(){
   const panels=[{...camera,id:'main',rect:[0,0,1,1],settings:{look:'realistic'}}]
   const input=JSON.stringify(panels)
   const hashes=[]
+  let referenceShadow
+  function shadowRetry(bank){
+    // Unequal panels exercise target resize, scissor and recovery on a shared surface.
+    const views=[{...camera,id:'left',rect:[0,0,.6,1]},
+      {...camera,id:'right',position:[1,1.4,4],rect:[.6,0,.4,1]}]
+    const input={...frame,nodes:[{id:'receiver',shape:'box',position:[0,.8,-.5],
+      scale:[10,10,.04],castShadow:false,receiveShadow:true}]}
+    const bytes=bank.capture(input,views,'shadow').rgba.slice()
+    assert(bytes.some((x,i)=>i%4!==3&&x>0),'Empty shadow')
+    referenceShadow??=bytes
+    assert(bytes.every((x,i)=>x===referenceShadow[i]),'Shadow changed across panel resize or recovery')
+  }
   async function capture(bank){
     const bytes=bank.capture(frame,panels,'beauty').rgba
     assert(bytes.some((x,i)=>i%4!==3&&x!==0),'Empty character image')
@@ -52,6 +64,7 @@ export async function check(){
       const bank=createCameraBank(view)
       try{
         await capture(bank)
+        shadowRetry(bank)
         for(const upcomingLooks of [['unknown'],'cel']){
           let rejected=false
           try{await bank.prepareFrameAsync(frame,panels,{upcomingLooks})}catch{rejected=true}
@@ -67,6 +80,7 @@ export async function check(){
         await capture(bank)
         const direct=[{...camera,id:'display',rect:[0,0,1,1],look:'realistic'}]
         verifySolverSamples(view,bank,direct)
+        shadowRetry(bank)
         await bank.prepareFrameAsync(frame,direct,{upcomingLooks:['cel','anime']})
         const programs=bank.diagnostics().programs
         for(const look of ['cel','realistic','cel']){

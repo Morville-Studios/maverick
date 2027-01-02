@@ -1,6 +1,16 @@
 ## Consumer checkpoint · 30 December 2026
 
-Applies at each milestone and release under [AGENTS](../../../AGENTS.md#mandatory-cross-product-ownership-and-feedback-owner-decision-2026-12-30). This is the next milestone's coordination record. The [25 checks](../../SPEC-1.3.0.md), M1–M7, hardware gates, failed measurements and visual approvals retain their original scope. Keep previous [dispositions](MAV-164.md#r13-20-decisions-by-finding) under their existing IDs.
+Applies at each milestone and release under [AGENTS](../../../AGENTS.md#mandatory-cross-product-ownership-and-feedback-owner-decision-2026-12-30). This is the next milestone's coordination record. The [26 checks](../../SPEC-1.3.0.md), M1–M7, hardware gates, failed measurements and visual approvals retain their original scope. Keep previous [dispositions](MAV-164.md#r13-20-decisions-by-finding) under their existing IDs.
+
+### 1.4.0 planning snapshot
+
+31 December 2026. [MAV-166](MAV-166.md) tracks 1.4.0. All three local manifests, lockfiles and installed packages now report Maverick 1.3.1 (lock integrity prefix `sha512-GVHEhTtSeaEI53lGf`). This snapshot supersedes earlier pin descriptions for current planning only. Record each partner's actual production decision separately.
+
+| Producer | Existing request and evidence | Disposition |
+| --- | --- | --- |
+| Cinemo 0.4.0 | MAVERICK-HANDOFF, MAVERICK-NEXT-RELEASE and VR130. Rechecked the 11/11 matching 1.2.1 and isolated 1.3.0 PNG pairs. The recorded surface and layer results predate the local 1.3.1 installation. | CIN-MAV-INK-01 remains with MAV-165. Link CIN-MOTION-01 to M14-05/06. VR-SEAT-01 uses M14-07. Concert controls and retirement decisions use M14-08. Keep Ink02, approved actors and delivery fallbacks. |
+| Avatarium | MAVERICK-REQUEST, CIN-AVA-INK-01 and MOTION-EXCHANGE. Preserve the contrast, Rowan, Clean, Jacket-34, ankle and Round413 records. | M14-01, 02, 04 and 06 carry the matching controls. M14-05 consumes authored rigs and captured takes. Keep original assets and uncorrected controls for rollback. |
+| Maverick IDE | MAVERICK-1.2, stabilization and cinematic handoffs. Existing starter results alone cannot prove generated project and delivery parity. | M14-08 owns IDE and standalone checks. Reuse the same M14-05/06 motion and MAV-165 fixtures. Retain compatible templates, adapters and project pins until the installed comparison passes. |
 
 ### Dependency evidence
 

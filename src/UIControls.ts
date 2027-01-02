@@ -1,3 +1,4 @@
+/// <reference lib="es2022.intl" />
 import { UINode, type UINodeConfig } from './UINode';
 import type { GameViewport } from './GameViewport';
 
@@ -75,7 +76,7 @@ export class UISlider extends UINode {
 
   draw(viewport: GameViewport) {
     if (!this.visible) return;
-    const ctx = viewport.Canvas2DContext;
+    const ctx = viewport.Draw;
     const cy = this.bounds.y + this.bounds.height / 2;
     ctx.fillStyle = '#1e293b';
     ctx.fillRect(this.bounds.x, cy - 3, this.bounds.width, 6);
@@ -126,7 +127,7 @@ export class UICheckbox extends UINode {
 
   draw(viewport: GameViewport) {
     if (!this.visible) return;
-    const ctx = viewport.Canvas2DContext;
+    const ctx = viewport.Draw;
     const boxSize = Math.min(20, this.bounds.height);
     const bx = this.bounds.x;
     const by = this.bounds.y + (this.bounds.height - boxSize) / 2;
@@ -170,7 +171,12 @@ export class UITextInput extends UINode {
   onKeyDown(key: string): boolean {
     if (key === 'Backspace') {
       if (this.value.length > 0) {
-        this.value = this.value.slice(0, -1);
+        // Keep combining marks, surrogate pairs and joined emoji together.
+        const end = this.value.length - 1;
+        const index = typeof Intl.Segmenter === 'function'
+          ? new Intl.Segmenter().segment(this.value).containing(end)?.index
+          : undefined;
+        this.value = index === undefined ? Array.from(this.value).slice(0, -1).join('') : this.value.slice(0, index);
         this.onChange?.(this.value);
       }
       return true;
@@ -179,7 +185,7 @@ export class UITextInput extends UINode {
       this.onSubmit?.(this.value);
       return true;
     }
-    if (key.length === 1 && this.value.length < this.maxLength) {
+    if (Array.from(key).length === 1 && this.value.length + key.length <= this.maxLength) {
       this.value += key;
       this.onChange?.(this.value);
       return true;
@@ -189,7 +195,7 @@ export class UITextInput extends UINode {
 
   draw(viewport: GameViewport) {
     if (!this.visible) return;
-    const ctx = viewport.Canvas2DContext;
+    const ctx = viewport.Draw;
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(this.bounds.x, this.bounds.y, this.bounds.width, this.bounds.height);
     ctx.strokeStyle = this.isFocused ? '#00d4ff' : '#475569';
@@ -248,7 +254,7 @@ export class UIScrollView extends UINode {
 
   draw(viewport: GameViewport) {
     if (!this.visible) return;
-    const ctx = viewport.Canvas2DContext;
+    const ctx = viewport.Draw;
     ctx.save();
     ctx.beginPath();
     ctx.rect(this.bounds.x, this.bounds.y, this.bounds.width, this.bounds.height);

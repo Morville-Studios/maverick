@@ -1,3 +1,5 @@
+import { recordSurface } from './gpu-probe';
+recordSurface();
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -67,7 +69,7 @@ test('GameViewport applies DPR, SpriteConfig crop/scale/offset, font style, and 
     strokeStyle: '',
     lineWidth: 1,
     setTransform: (...args: unknown[]) => calls.push({ op: 'setTransform', args }),
-    clearRect: (...args: unknown[]) => calls.push({ op: 'clearRect', args }),
+    clear: (...args: unknown[]) => calls.push({ op: 'clearRect', args }),
     fillRect: (...args: unknown[]) => calls.push({ op: 'fillRect', args }),
     drawImage: (...args: unknown[]) => calls.push({ op: 'drawImage', args }),
     beginPath: () => calls.push({ op: 'beginPath', args: [] }),
@@ -80,7 +82,7 @@ test('GameViewport applies DPR, SpriteConfig crop/scale/offset, font style, and 
   const fakeCanvas = {
     width: 0,
     height: 0,
-    getContext: () => fakeCtx,
+    commands: () => fakeCtx,
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 360, height: 270 }),
   } as unknown as HTMLCanvasElement;
 
@@ -115,7 +117,7 @@ test('GameViewport applies DPR, SpriteConfig crop/scale/offset, font style, and 
 
     assert.equal(fakeCanvas.width, 720);
     assert.equal(fakeCanvas.height, 540);
-    assert.deepEqual(calls[0], { op: 'setTransform', args: [2, 0, 0, 2, 0, 0] });
+    assert.equal(calls.length, 0); // The viewport applies DPR only at GPU submission.
 
     const collisions = new CollisionSets();
     collisions.Active = true;

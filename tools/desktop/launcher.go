@@ -13,6 +13,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"sync"
 	"time"
 )
 
@@ -22,6 +23,15 @@ var title string
 var port string
 
 func main() {
+	started := time.Now()
+	trace := len(os.Args) == 1 && os.Getenv("MAVERICK_DESKTOP_TRACE") == "1"
+	var first sync.Once
+	var events sync.Mutex
+	// Emit only fixed event names and elapsed monotonic time. Serialise the
+	// first request with Start so a fast browser cannot appear to predate it.
+	record := func(event string) {
+		fmt.Fprintf(os.Stderr, "maverick-desktop %s elapsed_us=%d\n", event, time.Since(started).Microseconds())
+	}
 	root, err := fs.Sub(game, "public")
 	if err != nil {
 		log.Fatal(err)
@@ -41,6 +51,13 @@ func main() {
 		if r.Host != address || (r.Method != "GET" && r.Method != "HEAD") {
 			http.Error(w, "Forbidden", 403)
 			return
+		}
+		if trace && r.Method == "GET" && r.URL.Path == "/" {
+			first.Do(func() {
+				events.Lock()
+				defer events.Unlock()
+				record("first_game_get")
+			})
 		}
 		w.Header().Set("X-Content-Type-Options", "nosniff")
 		w.Header().Set("Cache-Control", "no-store")
@@ -95,8 +112,25 @@ func main() {
 	}
 	launch := func(binary string) {
 		cmd := exec.Command(binary, "--user-data-dir="+filepath.Join(profile, "Maverick", title), "--no-first-run", "--disable-background-mode", "--disable-background-networking", "--app="+origin+"/")
-		if err := cmd.Run(); err != nil {
-			log.Fatal(err)
+		if !trace {
+			if err := cmd.Run(); err != nil {
+				log.Fatal(err)
+			}
+			return
+		}
+		events.Lock()
+		if err := cmd.Start(); err != nil {
+			record("browser_start_failed")
+			os.Exit(1)
+		}
+		record("browser_started")
+		events.Unlock()
+		err := cmd.Wait()
+		events.Lock()
+		record("browser_exit")
+		events.Unlock()
+		if err != nil {
+			os.Exit(1)
 		}
 	}
 	if runtime.GOOS == "linux" {

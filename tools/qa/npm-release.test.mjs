@@ -3,6 +3,7 @@ import './comparison.test.mjs'
 import {requiredAPIs} from './check-npm-consumer.mjs'
 import {assertEngineOnly, inspectGraph, inspectGuideLinks} from './npm-boundary.mjs'
 import {advance,releaseDistance,stamp} from './npm-version.mjs'
+import {installedGuides} from './release-docs.mjs'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import fs from 'node:fs'
@@ -39,10 +40,11 @@ test('consumer checker accepts pinned fixture metadata and rejects local paths a
   const write = (file,data) => fs.writeFileSync(path.join(cwd,file),JSON.stringify(data))
   const packages = [], devDependencies = {}, lock = {}
   for (const {name,directory} of candidates) {
-    const {version} = JSON.parse(fs.readFileSync(path.join(directory,'package.json'),'utf8'))
+    const {version,exports} = JSON.parse(fs.readFileSync(path.join(directory,'package.json'),'utf8'))
     const key = 'node_modules/'+name
     fs.mkdirSync(path.join(cwd,key),{recursive:true})
-    write(key+'/package.json',{name,version,type:'module',exports:{'./analysis':'./index.js','./compatibility':'./index.js','.':'./index.js','./render3d':'./index.js','./physics':'./index.js','./dist':'./index.js','./cinematic':'./index.js','./production':'./index.js','./tween':'./index.js','./color':'./index.js','./cast':'./index.js','./screen':'./index.js','./runtime-physics':'./index.js','./pose':'./index.js','./crowd':'./index.js','./xr':'./index.js'}})
+    write(key+'/package.json',{name,version,type:'module',
+      exports:Object.fromEntries(Object.keys(exports).map(entry=>[entry,'./index.js']))})
     fs.writeFileSync(path.join(cwd,key,'index.js'),[
       'export const rendererVersion3D='+JSON.stringify(version),
       'export async function openPhysics(){return null}',
@@ -189,28 +191,34 @@ test('master version changes reset the patch, unrelated manifest edits and rerun
   assert.throws(()=>advance('0.9.0',-1))
 })
 
-test('a rerun stamps identical manifests, locks and scaffold pins from a fresh checkout', t=>{
+test('a rerun stamps identical manifests, scaffold pins and installed guides from a fresh checkout', t=>{
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'stamp-'))
   t.after(()=>fs.rmSync(root,{recursive:true,force:true}))
+  const pkg=JSON.parse(fs.readFileSync('package.json','utf8'))
   const files=['package.json','package-lock.json','packages/create-maverick/bin/create-maverick.js',
-    'README.md','docs/AI-GUIDE.md']
-  function rehearse(){
+    'README.md',...pkg.files.filter(file=>file.endsWith('.md'))]
+  function rehearse(distance){
     for(const file of files){
       fs.mkdirSync(path.dirname(path.join(root,file)),{recursive:true})
       fs.copyFileSync(file,path.join(root,file))
     }
-    stamp(2,root)
+    stamp(distance,root)
     const entries=files.map(file=>fs.readFileSync(path.join(root,file),'utf8'))
-    const version=advance(JSON.parse(fs.readFileSync(files[0])).version,2)
+    const version=advance(pkg.version,distance)
     assert.equal(JSON.parse(entries[0]).version,version)
     assert.equal(JSON.parse(entries[1]).packages[''].version,version)
     assert.ok(entries[2].includes("'"+version+"'"))
     assert.ok(entries[3].includes('@morvillestudios/maverick@'+version))
     assert.ok(entries[3].includes('These examples target ['+version+']'))
-    assert.ok(entries[4].includes('For the '+version+' '))
+    installedGuides(root,{name:pkg.name,version,files})
+    for(const file of files.filter(file=>file.startsWith('docs/HANDOFF-'))){
+      if(distance)assert.ok(!fs.readFileSync(path.join(root,file),'utf8').includes(pkg.version+' candidate'),file)
+    }
     return entries
   }
-  assert.deepEqual(rehearse(),rehearse())
+  rehearse(0)
+  rehearse(1)
+  assert.deepEqual(rehearse(2),rehearse(2))
 })
 
 test('headless release rejects a test-only IDE import, hidden bundle dependency or service request',()=>{

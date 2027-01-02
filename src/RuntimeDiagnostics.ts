@@ -126,6 +126,16 @@ export class RuntimeDiagnostics {
     };
   }
 
+  /** Count only the mounted games supplied by the host. Never inspect unrelated pages or contexts. */
+  static gameActivity(games: Iterable<{readonly IsLoopActive:boolean; readonly Viewport:{readonly Three:{readonly status:string}|null}}>) {
+    const unique = new Set(games);
+    const views = new Set(Array.from(unique, game=>game.Viewport.Three).filter(view=>view && view.status!=='disposed'));
+    return {
+      games:unique.size, activeLoops:Array.from(unique).filter(game=>game.IsLoopActive).length,
+      mountedContexts:views.size, readyContexts:Array.from(views).filter(view=>view?.status==='ready').length,
+    };
+  }
+
   /** Compare the same profiler and scope before acquisition and after teardown. */
   retained(before: DiagnosticSnapshot, profiler?: FrameDiagnostics) {
     const baseline = new Set(before.live.map(item=>item.id));

@@ -141,30 +141,3 @@ test('a consumed gamepad button stays blocked until released', () => {
     else Reflect.deleteProperty(globalThis, 'navigator');
   }
 });
-
-test('external compatibility drawing detaches the 2D context and retains logical sizing', () => {
-  const ctx = {setTransform() {}};
-  const source = { width: 0, height: 0, getContext: () => ctx };
-  const visible = {
-    width: 1, height: 1, ownerDocument: {createElement: () => source},
-    getContext() { throw Error('visible context acquired'); }
-  } as unknown as HTMLCanvasElement;
-  let presented = 0;
-  const {Viewport: view} = new LayerGame({name: 'Adapter', viewport: {
-    renderer: 'external', width: 12, height: 8, dpr: 2,
-    present2D(buffer, target) {
-      assert.equal(buffer, source);
-      assert.equal(target, visible);
-      presented++;
-    }
-  }});
-  view.attachCanvas(visible);
-  assert.equal(view.Canvas2DContext, ctx);
-  assert.equal(source.width, 24);
-  view.resize(20, 10);
-  view.flush();
-  assert.deepEqual([source.width, source.height, visible.width, presented], [40, 20, 1, 1]);
-  view.detachCanvas();
-  view.flush();
-  assert.equal(presented, 1);
-});

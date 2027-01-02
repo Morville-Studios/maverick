@@ -1,3 +1,4 @@
+import { recordSurface } from './gpu-probe';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { GameLog, GameLogLevels, GameViewport, parseCssColorRgba, SpriteManager } from '../src';
@@ -10,7 +11,6 @@ test('Three is the default and a missing WebGL2 context never switches the visib
     ownerDocument: { createElement: () => ({ getContext: () => ({}) }) },
     getContext: (type: string) => { requested.push(type); return null; },
   } as unknown as HTMLCanvasElement;
-  assert.equal(vp.Config.renderer, 'three');
   assert.throws(() => vp.attachCanvas(canvas), /webgl2-unavailable/);
   assert.deepEqual(requested, ['webgl2']);
   assert.equal(vp.Canvas, null);
@@ -20,31 +20,28 @@ test('Three is the default and a missing WebGL2 context never switches the visib
 test('a single surface receives the world before the interface and owns its teardown', () => {
   const log = new GameLog('mixed', GameLogLevels.info);
   const calls: string[] = [];
-  const vp = new GameViewport(new SpriteManager(log), log, {
-    renderer: 'external',
-    native2D: () => ({
-      resize() { calls.push('resize'); },
-      draw3D(frame) { calls.push(frame.camera.kind); },
-      context: { fillRect() { calls.push('overlay'); } } as unknown as CanvasRenderingContext2D,
-      lighting() {},
-      flush() { calls.push('flush'); },
-      dispose() { calls.push('dispose'); },
-    }),
-  });
+  const vp = new GameViewport(new SpriteManager(log), log);
+  recordSurface();
   const frame = { nodes: [], camera: { kind: 'perspective', fov: 1, position: [0,0,4], target: [0,0,0] } } as const;
-  vp.attachCanvas({} as HTMLCanvasElement);
+  vp.attachCanvas({ commands: () => ({
+    draw3D: (f: typeof frame) => calls.push(f.camera.kind),
+    fillRect: () => calls.push('overlay'),
+    flush: () => calls.push('flush'),
+    dispose: () => calls.push('dispose'),
+  }) } as unknown as HTMLCanvasElement);
   vp.draw3D(frame);
   vp.drawRect(0, 0, 8, 8, 'blue');
   vp.flush();
   vp.detachCanvas();
-  assert.deepEqual(calls, ['resize', 'perspective', 'overlay', 'flush', 'dispose']);
+  assert.deepEqual(calls, ['perspective', 'overlay', 'flush', 'dispose']);
   assert.throws(() => vp.draw3D(frame), /mounted Three/);
 });
 
-test('MAV-011: document-free canvas stubs support draw primitives without a device', () => {
+test('MAV-011: recorded GPU commands support draw primitives without a device', () => {
+  recordSurface();
   const logger = new GameLog('vp-gl', GameLogLevels.info);
   const sprites = new SpriteManager(logger);
-  const vp = new GameViewport(sprites, logger, { width: 320, height: 240, renderer: 'webgl2' });
+  const vp = new GameViewport(sprites, logger, { width: 320, height: 240 });
 
   const calls: string[] = [];
   const fakeCtx2d: any = {
@@ -67,10 +64,9 @@ test('MAV-011: document-free canvas stubs support draw primitives without a devi
   vp.attachCanvas({
     width: 0,
     height: 0,
-    getContext: (type: string) => (type === '2d' ? fakeCtx2d : null),
+    commands: () => fakeCtx2d,
   } as any);
 
-  assert.equal(vp.ActiveRenderer, 'canvas2d');
   vp.setBlendMode('additive');
   assert.equal(fakeCtx2d.globalCompositeOperation, 'lighter');
   vp.setBlendMode('normal');

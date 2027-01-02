@@ -28,9 +28,8 @@ export function beginCharacterBank(renderer:WebGLRenderer){banks.get(renderer)?.
 
 export function characterPasses(renderer:WebGLRenderer,scene:Scene){
   const held=new Set<Material>(),pending=new Set<Material>()
-  const copies=new Map<MeshStandardMaterial,{copy:MeshStandardMaterial,version:number}>()
-  let allocations=0,reuses=0,releases=0,peak=0
-  counters.set(renderer,()=>snapshot(allocations,reuses,releases,peak,held.size,pending.size))
+  const copies=materialVariants()
+  counters.set(renderer,()=>copies.stats(held.size,pending.size))
   function release(){
     for(const m of held)leases.delete(m)
     held.clear()
@@ -58,45 +57,13 @@ export function characterPasses(renderer:WebGLRenderer,scene:Scene){
     })
   }
   banks.set(renderer,begin)
-  function remove({target}: {target:Material}){
-    if(!(target instanceof MeshStandardMaterial))return
-    target.removeEventListener('dispose',remove)
-    const entry=copies.get(target)
-    if(!entry)return
-    copies.delete(target)
-    releases++
-    entry.copy.dispose()
-  }
-  function transmission(source:MeshStandardMaterial){
-    let entry=copies.get(source)
-    if(entry&&entry.version!==source.version){
-      remove({target:source})
-      entry=undefined
-    }
-    if(!entry){
-      if(copies.size>=512)return source
-      const copy=source.clone()
-      copy.onBeforeCompile=source.onBeforeCompile
-      copy.customProgramCacheKey=source.customProgramCacheKey
-      copies.set(source,entry={copy,version:source.version})
-      allocations++
-      peak=Math.max(peak,copies.size)
-      source.addEventListener('dispose',remove)
-    }else reuses++
-    const {copy}=entry
-    copy.color.copy(source.color)
-    copy.opacity=source.opacity
-    copy.alphaMap=source.alphaMap
-    copy.alphaTest=source.alphaTest
-    return copy
-  }
   const direct=renderer.renderBufferDirect
   const submit:typeof direct=function(camera,world,geometry,source,object,group){
     const target=renderer.getRenderTarget()
     const separate=object instanceof SkinnedMesh&&source instanceof MeshStandardMaterial&&
       source.type==='MeshStandardMaterial'&&managed.has(source)&&!source.transparent&&renderer.toneMapping===NoToneMapping&&
       target?.texture.generateMipmaps&&!('isWebGLCubeRenderTarget' in target)
-    direct.call(renderer,camera,world,geometry,separate?transmission(source):source,object,group)
+    direct.call(renderer,camera,world,geometry,separate?copies.variant(source):source,object,group)
   }
   return {
     release,
@@ -108,7 +75,69 @@ export function characterPasses(renderer:WebGLRenderer,scene:Scene){
     },
     reset(){
       release()
-      for(const target of copies.keys())remove({target})
+      copies.reset()
     }
+  }
+}
+
+// Keep independent program bindings for lighting layouts that alternate in one draw.
+export function materialVariants(fullSurface=false){
+  const copies=new Map<MeshStandardMaterial,{copy:MeshStandardMaterial,version:number,scope?:object}>()
+  let allocations=0,reuses=0,releases=0,peak=0
+  function remove({target}: {target:Material}){
+    if(!(target instanceof MeshStandardMaterial))return
+    target.removeEventListener('dispose',remove)
+    const entry=copies.get(target)
+    if(!entry)return
+    copies.delete(target)
+    releases++
+    entry.copy.dispose()
+  }
+  function copyDefines(source:MeshStandardMaterial,copy:MeshStandardMaterial){
+    if('defines' in source&&source.defines&&typeof source.defines==='object')
+      Object.assign(copy,{defines:{...source.defines}})
+  }
+  function variant(source:MeshStandardMaterial,scope?:object){
+    if(fullSurface&&!managed.has(source))return source
+    let entry=copies.get(source)
+    if(entry&&entry.version!==source.version){
+      remove({target:source})
+      entry=undefined
+    }
+    if(!entry){
+      if(copies.size>=512)return source
+      const copy=source.clone()
+      copyDefines(source,copy)
+      copy.onBeforeCompile=source.onBeforeCompile
+      copy.customProgramCacheKey=source.customProgramCacheKey
+      copies.set(source,entry={copy,version:source.version,scope})
+      allocations++
+      peak=Math.max(peak,copies.size)
+      source.addEventListener('dispose',remove)
+      if(fullSurface)return copy
+    }else reuses++
+    const {copy}=entry
+    // Feeds can render animated surface values (e.g. roughness and maps)
+    // that change without a program version bump.
+    if(fullSurface){
+      if(scope&&entry.scope===scope)return copy
+      copy.copy(source)
+      copyDefines(source,copy)
+      entry.scope=scope
+      return copy
+    }
+    copy.color.copy(source.color)
+    copy.emissive.copy(source.emissive)
+    copy.emissiveIntensity=source.emissiveIntensity
+    copy.side=source.side
+    copy.opacity=source.opacity
+    copy.alphaMap=source.alphaMap
+    copy.alphaTest=source.alphaTest
+    return copy
+  }
+  return {
+    variant,
+    stats:(held:number,pending:number)=>snapshot(allocations,reuses,releases,peak,held,pending),
+    reset(){for(const target of copies.keys())remove({target})}
   }
 }

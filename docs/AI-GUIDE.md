@@ -1,5 +1,9 @@
 # AI guide for projects that use Maverick
 
+For imported Avatarium packages, read their generated README first and consume the matching manifest/sidecars through published APIs. Distinguish actual per-tier capabilities, baked versus live motion and unsupported runtime features. Never infer simulation from bone names; use one writer per channel and route generic runtime gaps to Maverick. Legacy packages without the guide require manifest inspection. See [producer contract](https://github.com/adonisv79/avatarium/blob/main/docs/CHARACTER_PROJECT.md#exported-asset-quick-start-required-next-delivery) (next-delivery requirement).
+
+Use one engine-owned GPU rendering path for 2D, isometric, 3D, HUD and effects. Do not introduce a live Canvas 2D renderer, custom external presenter, cross-context frame copy or compatibility shim; use bounded cached artwork generation only where justified. Keep the exact installed engine pin until an explicitly approved upgrade; report real missing GPU capabilities to Maverick and migrate to the new documented APIs rather than maintaining a legacy rendering fork.
+
 ## Morville consumer capability brief
 
 **Read before design or implementation.** These tools exist to eliminate repeated engineering, not merely provide examples. Choose the owner and existing public operation first. Capabilities below are discoverability pointers, not a promise that every version, asset or device qualifies. Check the actual installed package declarations, current producer documentation, delivered manifest/sidecars and supported configuration. Record a brief reuse decision (requirement, owner, concrete API/asset/clip/metadata used, version/hash, validation and only the game-specific work left). Missing evidence means unknown; inspect it before creating a fallback. Never promote a gray-box approximation over a delivered reusable capability.
@@ -20,7 +24,9 @@
 
 For WebGL2 character scenes with refractive eyes, animated shadows and camera look changes, measure `prepareCharacterPasses: true` on the viewport and supply `upcomingLooks` to the first camera bank preparation when the next looks are known. Leave both omitted for the ordinary path. Compare first interaction, full capture time, frame times, memory and images on the target device. See the [preparation example](https://github.com/Morville-Studios/maverick/blob/master/docs/HANDOFF-120.md#preparing-character-scenes).
 
-For the 1.3.0 release, see the [developer handoff](https://github.com/Morville-Studios/maverick/blob/master/docs/HANDOFF-130.md) for local atmosphere, camera feeds, material controls, animation constraints and contact diagnostics. Check the installed version before selecting an API.
+For the 2.0.0 release, follow the [GPU migration guide](https://github.com/Morville-Studios/maverick/blob/master/docs/HANDOFF-200.md). Mount one Game and load models through game.Viewport.Three. Queue the world with draw3D before screen commands on game.Viewport.Draw. Game submits once. Never request another drawing context or copy a live canvas. Keep model creation and motion authoring with Avatarium, shot direction with Cinemo and editor tools with Maverick IDE.
+
+For the earlier 1.3.0 release, see the [developer handoff](https://github.com/Morville-Studios/maverick/blob/master/docs/HANDOFF-130.md) for local atmosphere, camera feeds, material controls, animation constraints and contact diagnostics. Check the installed version before selecting an API.
 
 From 1.3.1, when a pose solver samples intermediate states, call `view.render(frame, { evaluateOnly: true })` and check for ready status before `view.readPose(id)`. This replaces the current scene without drawing it. Render the final result normally. See [sampling poses between visible frames](https://github.com/Morville-Studios/maverick/blob/master/docs/HANDOFF-130.md#sampling-poses-between-visible-frames).
 
@@ -29,6 +35,17 @@ For one-level reverse-seek differences at blended edges, test camera panel `sett
 When upgrading from 1.2.1, use the [migration checks](https://github.com/Morville-Studios/maverick/blob/master/docs/HANDOFF-130.md#migrating-from-121) before retiring an adapter. Read each loaded clip's `morphBindings` to reserve exactly the baked weight vector. Keep ambiguous clips protected. Use the Room simulation's snapshot and restore methods for painted terrain and traffic. Use `createSessionSaveMenu` with `openSaveSession` for concurrent saves. Keep existing slots until the player accepts migration. For repeated camera changes, inspect `FrameProfiler3D.characterPasses()` before and after disposal and retain ordinary preparation unless matched measurements justify opting in.
 
 For “can this device run my game?”, use [Device Score](DEVICE-SCORE.md) in Graphics. Measure each game preset before tagging it. Never infer a VR score from desktop results or guess a grade from a device name.
+
+### M14 migration for a 2.0 package
+
+Read the installed [game and UI migration](HANDOFF-200.md), [GPU examples](HANDOFF-gpu.md) and [audio and loading contracts](HANDOFF-audio-life.md). For 1.x installs use the guide shipped with that version. Never switch pins merely to make an example compile.
+
+- A world and HUD share one mounted view. Submit the world first, then draw the interface. Keep dynamic layers on the GPU. Use an ellipse mask or the native circular clip for round art. Reuse authored images and dispose retained GPU layers.
+- Prefer a managed selection for a fixed set of choices, a virtual grid for long lists and bindComposedText for IME. Keep item ordering, drop legality, prompts and input policy in the game. Supply appropriate local fonts.
+- For a strict no-raster game, use the [strict build and prepared glyphs](HANDOFF-gpu.md#strict-gpu-games) together. Count both HTML and offscreen context requests from startup.
+- Use SoundMixer with a versioned region for music, AudioTransport for seeking and renderAudioMix for a common offline clock and stems. Keep theme choice and editorial timing outside the engine.
+- For editable ink or synchronized stereo output, use the [camera bank workflows](HANDOFF-200.md#camera-output-and-illustration). For signed constraints and contact use the [motion diagnostics](HANDOFF-200.md#motion-and-support). Keep these optional imports out of games that do not use them.
+- Use the foreground loader. Store sample markers with the track. Use FrameProfiler3D on the mounted view and RuntimeDiagnostics for owned resources. Record missing timer samples as unknown.
 
 ## First step for every task
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.0 · breaking candidate
+
+- One engine-owned GPU viewport for gameplay, overlays and effects. See [the migration guide](docs/HANDOFF-200.md) for command, sizing, texture and lifecycle changes.
+- Removed independent game presentation and old backend switches. Existing releases remain available for pinned projects.
+
 ## 1.3.0 (in development)
 
 - [Camera, atmosphere, character and contact updates](docs/HANDOFF-130.md).

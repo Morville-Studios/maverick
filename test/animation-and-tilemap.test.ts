@@ -1,3 +1,5 @@
+import { recordSurface } from './gpu-probe';
+recordSurface();
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -76,7 +78,7 @@ test('TileMap supports orthogonal/isometric coordinates, setTile/getTile, and cu
     setTransform: () => {},
     drawImage: (_img: unknown, dx: number, dy: number) => drawn.push({ dx, dy }),
   };
-  const fakeCanvas = { width: 0, height: 0, getContext: () => fakeCtx } as unknown as HTMLCanvasElement;
+  const fakeCanvas = { width: 0, height: 0, commands: () => fakeCtx } as unknown as HTMLCanvasElement;
 
   const prevImage = (globalThis as any).Image;
   class ReadyImage {
@@ -100,6 +102,13 @@ test('TileMap supports orthogonal/isometric coordinates, setTile/getTile, and cu
     ortho.draw(viewport, sprites, cam);
     assert.equal(drawn.length, 4);
     assert.equal(drawn.some((d) => d.dx === 96 && d.dy === 96), false);
+    sprites.unload('grass');
+    drawn.length = 0;
+    ortho.draw(viewport, sprites, cam);
+    assert.equal(drawn.length, 0);
+    sprites.addSource('grass', 'replacement.png');
+    ortho.draw(viewport, sprites, cam);
+    assert.equal(drawn.length, 4);
   } finally {
     (globalThis as any).Image = prevImage;
   }

@@ -19,6 +19,8 @@
   <script type="module">
     import { CircusGame } from './src/game/CircusGame.js';
 
+    import { drawFrame, pixelAt, recordText } from './test/frame-probes.mjs';
+
     const checks = [];
     const failures = [];
     const check = (condition, label) => {
@@ -34,34 +36,24 @@
       canvas.dispatchEvent(new MouseEvent('mouseup', { clientX, clientY, button: 0, bubbles: true }));
       canvas.dispatchEvent(new MouseEvent('click', { clientX, clientY, button: 0, bubbles: true }));
     };
-    const pixelAt = (game, lx, ly) => {
-      const ctx = game.Viewport.Canvas2DContext;
-      const dpr = game.Viewport.DevicePixelRatio;
-      return Array.from(ctx.getImageData(lx * dpr, ly * dpr, 1, 1).data);
-    };
     const flushTransition = (game, duration = 0.5) => {
       game.Scenes.update(game, duration);
     };
-    const renderedTexts = [];
-    const origFillText = CanvasRenderingContext2D.prototype.fillText;
-    CanvasRenderingContext2D.prototype.fillText = function(text, ...rest) {
-      renderedTexts.push(String(text));
-      return origFillText.call(this, text, ...rest);
-    };
-
+    let game;
     try {
       const statusEl = document.getElementById('status');
-      const game = new CircusGame((msg) => { statusEl.textContent = msg; });
+      game = new CircusGame((msg) => { statusEl.textContent = msg; });
       game.Sounds.unlock = async () => {};
       await game.initialize();
       const canvas = game.mount(document.getElementById('root'));
       game.pause();
+      const renderedTexts = recordText(game);
 
       // 1. Title -> Start -> stage-select (not Stage 1)
       game.restartRun();
       flushTransition(game);
       check(game.Scenes.Current?.Id === 'stage-select', 'Title Start opens stage-select');
-      game.Scenes.draw(game, 1 / 60);
+      drawFrame(game);
 
       // 2. Choose Stage 5 first via ArrowUp + Enter
       key(canvas, 'keydown', 'ArrowUp');
@@ -78,7 +70,7 @@
       stage5.fsm.update(2.1);
       flushTransition(game);
       check(game.Scenes.Current?.Id === 'stage-select', 'Clearing Stage 5 returns to stage-select');
-      game.Scenes.draw(game, 1 / 60);
+      drawFrame(game);
 
       const btn5 = game.UI.get('circus-stage-5');
       check(btn5.enabled === false && btn5.label.includes('[DONE]'), 'Stage 5 button is disabled and marked [DONE]');
@@ -116,7 +108,7 @@
       check(game.Scenes.Current?.Id === 'gameover', 'Clearing all 5 distinct stages transitions to gameover');
       check(game.store.get('runWon') === true && game.areAllStagesCompleted() === true, 'runWon and all 5 completion flags are true');
       renderedTexts.length = 0;
-      game.Scenes.draw(game, 1 / 60);
+      drawFrame(game);
       const winBorder = pixelAt(game, 18, 68);
       check(
         renderedTexts.includes('CONGRATULATIONS!') &&
@@ -128,6 +120,8 @@
       );
     } catch (error) {
       failures.push(`${error.stack || error}`);
+    } finally {
+      game?.unmount();
     }
 
     const result = document.getElementById('result');

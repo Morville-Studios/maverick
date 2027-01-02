@@ -51,7 +51,7 @@ export class TitleScene extends Scene {
 
   onDraw() {
     const vp = this.game.Viewport;
-    const ctx = vp.Canvas2DContext;
+    const ctx = vp.Draw;
     vp.clear();
 
     const drawCentered = (text, y, { size = '9px', weight = 'normal', color = '#f8fafc' } = {}) => {

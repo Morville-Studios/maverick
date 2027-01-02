@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import {FrameProfiler3D} from '@maverick/renderer-internal/production'
 import {surfaces,worlds} from '../dist/passes.js'
 
-function fixture(){
+function fixture(commands=false){
   const view={status:'ready'},canvas=new EventTarget(),leases=new Set()
   let supported=true,current=null,deleted=0
   const timer={TIME_ELAPSED_EXT:1,GPU_DISJOINT_EXT:2}
@@ -18,7 +18,7 @@ function fixture(){
   const scene={overrideMaterial:null}
   surfaces.set(view,{domElement:canvas,getContext:()=>gl,info,capabilities:{}})
   worlds.set(view,{scene,leases})
-  const meter=new FrameProfiler3D(view,2)
+  const meter=new FrameProfiler3D(view,2,commands)
   const draw=()=>{info.render.frame++;return {status:'ready'}}
   return {meter,gl,canvas,info,draw,view,scene,leases,get deleted(){return deleted},
     disable:()=>{supported=false}}
@@ -43,6 +43,16 @@ test('GPU readback is deferred, disjoint results are rejected and history is bou
   assert.equal(f.info.autoReset,true)
 })
 
+test('profiling is lifecycle-bound without turning off the static-light cache',()=>{
+  const {meter,view,draw,leases}=fixture()
+  const {observers}=worlds.get(view)
+  assert.equal(observers.has(meter),true)
+  meter.measure(1,draw)
+  assert.equal(leases.size,0)
+  meter.dispose()
+  assert.equal(observers.size,0)
+})
+
 test('failed and nested frames release timers, scene overrides and viewport leases',()=>{
   const f=fixture(),{meter,draw,canvas,view}=f
   assert.throws(()=>meter.measure(1,()=>meter.measure(2,draw)),/unavailable/)
@@ -61,4 +71,50 @@ test('failed and nested frames release timers, scene overrides and viewport leas
   meter.dispose()
   assert.equal(f.leases.size,0)
   assert.throws(()=>meter.measure(3,draw))
+})
+
+test('managed measurements count transfers and bindings only inside the observed frame',async()=>{
+  const {submissions}=await import('../dist/submission.js')
+  const {gl,draw,view,meter}=fixture(true)
+  const renderer=surfaces.get(view)
+  const noop=()=>{}
+  renderer.renderBufferDirect=noop
+  Object.assign(gl,{drawingBufferWidth:128,drawingBufferHeight:64,texImage2D:noop,texSubImage2D:noop,
+    useProgram:noop,compileShader:noop,linkProgram:noop,createTexture:noop,deleteTexture:noop,
+    createFramebuffer:noop,deleteFramebuffer:noop})
+  meter.noteInput()
+  const detach=meter.observeGame()
+  assert.throws(()=>meter.observeGame())
+  const submit=submissions.get(view)
+  submit(()=>{
+    gl.texImage2D(0,0,0,0,0,{width:128,height:64})
+    gl.texImage2D(0,0,0,128,64,0,0,0,null)
+    gl.texSubImage2D(0,0,0,0,0,0,{videoWidth:128,videoHeight:64})
+    gl.texSubImage2D(0,0,0,0,8,4,0,0,new Uint8Array(128))
+    gl.createFramebuffer()
+    gl.deleteFramebuffer()
+    gl.useProgram()
+    gl.compileShader()
+    gl.linkProgram()
+    for(const id of [1,1,2])renderer.renderBufferDirect(null,null,null,id)
+    return draw()
+  },5)
+  const sample=meter.latest()
+  assert.equal(sample.screenItems,5)
+  assert.deepEqual(sample.commands,{uploads:3,fullSizeUploads:2,uploadedBytesRGBA8:65664,unknownDimensions:0,
+    materialSwitches:1,textureCreates:0,textureDeletes:0,framebufferCreates:1,framebufferDeletes:1,
+    programBinds:1,shaderCompiles:1,programLinks:1})
+  assert.equal(meter.report().gpu.p99Ms,null)
+  assert.equal(meter.report().inputToSubmit.samples,1)
+  assert.throws(()=>submit(()=>{throw Error('draw')},0),/draw/)
+  assert.equal(gl.texImage2D,noop)
+  assert.equal(renderer.renderBufferDirect,noop)
+  detach()
+  assert.equal(submissions.has(view),false)
+  Object.freeze(gl)
+  meter.observeGame()
+  submissions.get(view)(draw,1)
+  assert.equal(meter.latest().commands,null)
+  meter.dispose()
+  assert.equal(submissions.has(view),false)
 })

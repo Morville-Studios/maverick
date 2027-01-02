@@ -1,24 +1,20 @@
 import {crowdPass,requireCrowdData} from './crowd.js'
+import {readDisplayBytes} from '../display-read.js'
 import * as T from 'three'
 import {portraitPass} from '../portrait-binding.js'
 
 export const passes=['beauty','alpha','depth','normal','id','shadow','motion']
 
 // WebGL readback is deliberately synchronous so a resolved frame owns its pixels.
-export function readPixels(renderer,pass='beauty',target){
+export function readPixels(renderer,pass='beauty',target,transfer){
   const gl=renderer.getContext()
   if(gl.isContextLost())throw Error('WebGL context lost during capture')
   const w=gl.drawingBufferWidth,h=gl.drawingBufferHeight
   if(target&&(target.width!==w||target.height!==h||target.rgba.length!==w*h*4))
     throw RangeError('Invalid capture target')
   const rgba=target?.rgba??new Uint8Array(w*h*4)
-  gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(rgba.buffer,rgba.byteOffset,rgba.byteLength))
-  if(gl.getError()!==gl.NO_ERROR||gl.isContextLost())throw Error('WebGL capture failed')
-  const row=w*4,tmp=new Uint8Array(row)
-  for(let y=0;y<Math.floor(h/2);y++){
-    const a=y*row,b=(h-1-y)*row
-    tmp.set(rgba.subarray(a,a+row));rgba.copyWithin(a,b,b+row);rgba.set(tmp,b)
-  }
+  if(transfer)transfer.read(gl,rgba)
+  else readDisplayBytes(gl,rgba)
   if(pass==='alpha'||pass==='shadow')for(let i=0;i<rgba.length;i+=4){
     rgba[i]=rgba[i+1]=rgba[i+2]=rgba[i+3];rgba[i+3]=255
   }
@@ -288,8 +284,21 @@ const decode=v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4
 const encode=v=>255*(v<=.0031308?12.92*v:1.055*v**(1/2.4)-.055)
 
 // Exact keys avoid rounding neighboring colors into a shared bin.
-export function exposureCache(){
+export function exposureCache(count=0){
   const linear=Float64Array.from({length:256},(_,i)=>decode(i/255))
+
+  if(count===2){
+    // Ordered RGBA8 pairs fit in two byte tables. Match the Float32
+    // accumulator's rounding after each addition, including linear alpha.
+    const pair=new Uint8ClampedArray(131072)
+    const {fround}=Math
+    for(let a=0;a<256;a++)for(let b=0;b<256;b++){
+      const i=a*256+b
+      pair[i]=encode(fround(fround(linear[a])+linear[b])/2)
+      pair[i+65536]=255*(fround(fround(a/255)+b/255)/2)
+    }
+    return {pair}
+  }
   const keys=new Float64Array(16384),values=new Uint8ClampedArray(keys.length)
   return {linear,display(v){
     const key=(v*16383)|0
@@ -307,6 +316,22 @@ export function accumulate(samples,draw){
 
 export async function integrate(samples,draw,cache){
   if(!samples.length)throw Error('Empty exposure')
+  if(cache?.pair&&samples.length===2){
+    const {pair}=cache
+    const first=await draw(samples[0])
+    const {width,height}=first
+    if(first.rgba.length!==width*height*4)throw Error('Exposure dimensions changed')
+    const rgba=new Uint8ClampedArray(first.rgba)
+    const second=await draw(samples[1]),b=second.rgba
+    if(second.width!==width||second.height!==height||b.length!==rgba.length)throw Error('Exposure dimensions changed')
+    for(let i=0;i<rgba.length;i+=4){
+      rgba[i]=pair[rgba[i]*256+b[i]]
+      rgba[i+1]=pair[rgba[i+1]*256+b[i+1]]
+      rgba[i+2]=pair[rgba[i+2]*256+b[i+2]]
+      rgba[i+3]=pair[65536+rgba[i+3]*256+b[i+3]]
+    }
+    return {rgba,width,height}
+  }
   let sum,w,h
   for(const mark of samples){
     const {rgba,width,height}=await draw(mark)

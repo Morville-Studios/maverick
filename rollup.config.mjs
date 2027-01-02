@@ -28,7 +28,7 @@ export default [
       commonjs(),
       // Preserve classes so consumers can drop unused exports without declaring
       // all downlevel class factories free of side effects.
-      typescript({ tsconfig: "./tsconfig.json", compilerOptions: { target: "ES2022", useDefineForClassFields: false } }),
+      typescript({ tsconfig: "./tsconfig.json", compilerOptions: { target: "ES2022", removeComments: true, useDefineForClassFields: false } }),
     ],
   },
 ];

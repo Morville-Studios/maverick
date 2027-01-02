@@ -1,7 +1,7 @@
 import {Euler,Matrix4,Quaternion,Vector3} from 'three'
 import {clipChannels,clipTime} from './clip-layers.js'
 import {validateLayers} from './clip-ownership.js'
-import {constrainLimb3D,layerPose3D} from './pose.js'
+import {constrainLimb3D,layerPose3D,limitJointRotation3D,type JointLimit3D} from './pose.js'
 import {vector,zero,clamp} from './rig-math.js'
 import type {Actor3D,AssetInfo,Motion} from './scene.js'
 import type {PoseSample3D} from './pose-sample.js'
@@ -25,6 +25,9 @@ export interface PoseEvaluation3D {
   seconds:number
   layers?:readonly JointLayer3D[]
   constraints?:readonly LimbConstraint3D[]
+  /** Project sampled local frames after all layers and reaches. Does not
+   * take ownership of baked or exclusively masked clip channels. */
+  limits?:Readonly<Record<string,JointLimit3D>>
   /** Supply the final actor inputs of rigid props attached via Actor3D.attachedTo. */
   attachments?:readonly Actor3D[]
   /** Collect snapshots and channel writers only when requested. */
@@ -131,20 +134,50 @@ export function evaluatePose3D(info:AssetInfo,source:Actor3D,
   }
   let pose=evaluate()
   const before=options.diagnostics?structuredClone(pose):undefined
-  const claimed=new Set<string>()
+  const claimed=new Map<string,string[]>()
+  const active=[]
   for(const constraint of options.constraints??[]){
     reserve(constraint.id)
     const weight=strength(constraint,options.seconds)
     if(!weight)continue
+    active.push({constraint,weight})
+    const joints=[constraint.base,constraint.middle]
+    if(constraint.endLimit||constraint.orientation)joints.push(constraint.end)
+    for(const joint of joints){
+      const list=claimed.get(joint)??[]
+      list.push(constraint.id)
+      claimed.set(joint,list)
+    }
+  }
+  const conflicts=[...claimed].filter(([,ids])=>ids.length>1)
+  if(conflicts.length)throw Error('Competing constraints on '+conflicts.map(([name,ids])=>name+' ('+ids.join(', ')+')').join(', '))
+  for(const {constraint,weight} of active){
     const delta=constrainLimb3D(pose,{...constraint,weight})
     for(const joint of Object.keys(delta)){
-      if(claimed.has(joint))throw Error('Competing constraints on '+joint)
-      claimed.add(joint)
       if(options.diagnostics)write({id:constraint.id,mode:'constraint',channel:joint+'.quaternion',
         weight,mask:1,effectiveWeight:weight,seconds:options.seconds})
     }
     actor={...actor,jointOffsets:layerPose3D(actor.jointOffsets??{},delta,1,undefined,'additive')}
     pose=evaluate()
+  }
+  if(options.limits){
+    const corrections:Record<string,[number,number,number]>=Object.create(null)
+    for(const [joint,limit] of Object.entries(options.limits)){
+      const index=pose.joints.indexOf(joint)
+      if(index<0)throw RangeError('Missing limited joint '+joint)
+      const frame=pose.rotations.subarray(4*index,4*index+4)
+      const bounded=new Quaternion(...limitJointRotation3D(frame,limit))
+      const correction=new Quaternion().fromArray(frame).normalize().invert().multiply(bounded)
+      if(Math.hypot(correction.x,correction.y,correction.z)<1e-10)continue
+      const {x,y,z}=new Euler().setFromQuaternion(correction)
+      corrections[joint]=[x,y,z]
+      if(options.diagnostics)write({id:'limit/'+joint,mode:'constraint',channel:joint+'.quaternion',
+        mask:1,weight:1,effectiveWeight:1,seconds:options.seconds})
+    }
+    if(Object.keys(corrections).length){
+      actor={...actor,jointOffsets:layerPose3D(actor.jointOffsets??{},corrections,1,undefined,'additive')}
+      pose=evaluate()
+    }
   }
   const diagnostics=before?{before,after:structuredClone(pose),writers,
     overlaps:[...owners].filter(([,ids])=>ids.length>1).map(([channel,ids])=>({channel,ids})),

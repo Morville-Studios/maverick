@@ -1,3 +1,4 @@
+import type { Draw2D } from './GameViewport';
 import { Camera2D } from './Camera2D';
 import { DrawPositions, GameViewport } from './GameViewport';
 import { SpriteManager } from './SpriteManager';
@@ -104,7 +105,7 @@ export class ManagedTileMap {
   drawGroundCell(col: number, row: number, viewport: GameViewport, sprites: SpriteManager): void {
     if (!this.elevated) return;
     const top = raisedTopVertex(this.elevated, col, row);
-    const ctx = viewport.Canvas2DContext;
+    const ctx = viewport.Draw;
     const { tileWidth: width, tileHeight: height, orientation } = this.elevated;
     const x = top.x - (orientation === 'isometric' ? width / 2 : 0);
     this.drawFaces(col, row, viewport, sprites);
@@ -120,7 +121,7 @@ export class ManagedTileMap {
   }
   drawForeground(viewport: GameViewport, sprites: SpriteManager): void {
     if (!this.elevated) return;
-    const ctx = viewport.Canvas2DContext;
+    const ctx = viewport.Draw;
     for (const layer of this.layers) {
       if (!layer.visible || layer.pass !== 'foreground') continue;
       const alpha = ctx.globalAlpha;
@@ -139,7 +140,7 @@ export class ManagedTileMap {
     if (!grid || grid.orientation !== 'isometric' || !grid.cliffFaceFrames) return;
     const top = raisedTopVertex(grid, col, row);
     const height = grid.elevationSteps[row * grid.columns + col];
-    const ctx = viewport.Canvas2DContext;
+    const ctx = viewport.Draw;
     for (const [side, neighborCol, neighborRow] of [['west', col - 1, row], ['east', col, row + 1]] as const) {
       const frame = grid.cliffFaceFrames[side];
       if (!frame) continue;
@@ -161,7 +162,7 @@ export class ManagedTileMap {
       ctx.restore();
     }
   }
-  private drawSprite(key: string, x: number, y: number, width: number, height: number, ctx: CanvasRenderingContext2D, sprites: SpriteManager): void {
+  private drawSprite(key: string, x: number, y: number, width: number, height: number, ctx: Draw2D, sprites: SpriteManager): void {
     if (sprites.hasSprite(key)) {
       const sprite = sprites.getSprite(key);
       const image = sprites.getSource(sprite.source);

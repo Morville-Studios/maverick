@@ -18,11 +18,11 @@ export async function check(pictures=false){
       if(!session.render(frame).draws)throw Error('Empty face')
       return session.capture()
     }
-    function playback(){
-      const images=[draw({morphs:{blink:0}}),draw({morphs:{blink:1}})]
+    async function playback(){
+      const images=[await draw({morphs:{blink:0}}),await draw({morphs:{blink:1}})]
       const geometry=[]
       for(const fraction of [0,.12,.16,.24,.43,.9]){
-        images.push(draw({motion:{clip:'idle',seconds:fraction*idle.duration}}))
+        images.push(await draw({motion:{clip:'idle',seconds:fraction*idle.duration}}))
         const {positions,weights,morphs}=session.view.readGeometry('face',body)
         const {worldMatrices,joints}=session.view.readPose('face',body)
         const centers=['eye_r','eye_l'].map(name=>{
@@ -36,10 +36,10 @@ export async function check(pictures=false){
       }
       return {images,geometry}
     }
-    const before=playback(),gl=before.images
+    const before=await playback(),gl=before.images
     await session.switchBackend('auto')
     if(session.info.actual!=='webgpu')return {compared:false,reason:session.info.reason}
-    const after=playback(),gpu=after.images
+    const after=await playback(),gpu=after.images
     const images=[]
     if(pictures)for(const frame of [...gl.slice(0,2),...gpu.slice(0,2)]){
       const canvas=document.createElement('canvas')

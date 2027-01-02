@@ -3,19 +3,21 @@ import {
   RGBAFormat, Scene, ShaderMaterial, Vector2, Vector3, type WebGLRenderer
 } from 'three'
 import type {ScreenPass} from './scene.js'
+import {ScreenShadowFields,shadowCoverage} from './screen-shadows.js'
 
 function rgb(out:Vector3,hex:number) {
   return out.set(hex>>16,(hex>>8)&255,hex&255).divideScalar(255)
 }
 
-// The source stays on the GPU. Only two RGBA texels per active light cross
-// the CPU boundary. Apply lighting in screen space before later HUD passes.
+// Apply lighting in screen space before later HUD passes, keeping the source on the GPU.
 export class ScreenEffectsPass {
   #source?:FramebufferTexture
   #lights?:DataTexture
+  readonly #shadows=new ScreenShadowFields()
   readonly #scene=new Scene()
   readonly #camera=new Camera()
   readonly #uniforms={
+    ...this.#shadows.uniforms,
     frame:{value:null as FramebufferTexture|null}, lights:{value:null as DataTexture|null},
     count:{value:0}, size:{value:new Vector2()}, ambient:{value:new Vector3()},
     tint:{value:new Vector3()}, darkness:{value:0}, glow:{value:0}, vignette:{value:0},
@@ -26,6 +28,7 @@ export class ScreenEffectsPass {
     vertexShader:/* glsl */ `varying vec2 coord;
       void main(){ coord=uv; gl_Position=vec4(position.xy,0.,1.); }`,
     fragmentShader:/* glsl */ `
+      ${shadowCoverage}
       uniform sampler2D frame, lights;
       uniform vec3 tint,ambient;
       uniform float darkness,vignette,glow;
@@ -42,10 +45,15 @@ export class ScreenEffectsPass {
         for(int i=0;i<count;i++){
           vec4 light=texelFetch(lights,ivec2(0,i),0);
           float d=distance(p,light.xy)/light.z;
-          shade*=1.-light.w*max(0.,1.-d);
-          if(d<.65) emission+=texelFetch(lights,ivec2(1,i),0).rgb*.22*light.w;
+          if(d>=1.)continue;
+          vec4 tintHeight=texelFetch(lights,ivec2(1,i),0);
+          float f=light.w*(1.-d);
+          if(shadowed) f*=visibility(p,light.xy,tintHeight.a);
+          shade*=1.-f;
+          if(shadowed||d<.65) emission+=tintHeight.rgb*.22*(shadowed?f:light.w);
         }
-        vec3 c=clamp(mix(src.rgb,ambient,shade)+emission,0.,1.);
+        float coverage=shadowed?min(1.,shade+max(emission.r,max(emission.g,emission.b))):shade;
+        vec3 c=clamp(src.rgb*(1.-coverage)+ambient*shade+emission,0.,1.);
         float r=min(size.x,size.y);
         float edge=clamp((length(p-.5*size)-.25*r)/(.72*max(size.x,size.y)-.25*r),0.,1.);
         c=clamp(c*tint*(1.+glow),0.,1.)*(1.-.85*vignette*edge);
@@ -76,11 +84,12 @@ export class ScreenEffectsPass {
       this.#lights.needsUpdate=true
     }
     const data=this.#lights.image.data as unknown as Float32Array
-    lights.forEach(({x,y,radius,intensity,color},i)=>{
-      data.set([x,y,radius,intensity,(color>>16)/255,((color>>8)&255)/255,(color&255)/255,1],8*i)
+    this.#shadows.set(fx.shadows,pass.width,pass.height,renderer.capabilities.maxTextureSize)
+    lights.forEach(({x,y,radius,intensity,color,height},i)=>{
+      data.set([x,y,radius,intensity,(color>>16)/255,((color>>8)&255)/255,(color&255)/255,height??radius/4],8*i)
     })
     if(lights.length)this.#lights.needsUpdate=true
-    u.linearTarget.value=!!target
+    u.linearTarget.value=!!target&&!target.texture.userData.screenLayer
     u.frame.value=this.#source
     u.lights.value=this.#lights
     u.count.value=lights.length
@@ -100,6 +109,7 @@ export class ScreenEffectsPass {
     finally { renderer.autoClear=clear }
   }
   dispose(){
+    this.#shadows.dispose()
     this.#source?.dispose()
     this.#lights?.dispose()
     this.#quad.geometry.dispose()

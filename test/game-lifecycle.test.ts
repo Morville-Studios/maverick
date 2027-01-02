@@ -1,3 +1,5 @@
+import { recordSurface } from './gpu-probe';
+recordSurface();
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, SystemPerformance } from '../src';
@@ -42,7 +44,7 @@ test('Game mount and unmount manage DOM listeners cleanly', () => {
     style: {} as Record<string, string>,
     tabIndex: 0,
     parentNode: null as unknown,
-    getContext: () => ({} as CanvasRenderingContext2D),
+    commands: () => ({} as CanvasRenderingContext2D),
     getBoundingClientRect: () => ({ left: 10, top: 20 }),
     addEventListener: (ev: string, fn: Function) => {
       (listeners[ev] ??= new Set()).add(fn);

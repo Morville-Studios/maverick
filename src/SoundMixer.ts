@@ -3,6 +3,13 @@ import { setListener, spatialVoice, type Listener3D, type SoundPoint3D, type Spa
 import { appendCacheBust } from './CacheBust';
 import { GameLog } from './GameLog';
 import { SoundChannel } from './SoundChannel';
+import { MusicLoops, type MusicLoopRegion } from './MusicLoop';
+export type { MusicLoopRegion } from './MusicLoop';
+
+export interface MusicOptions extends Omit<SoundPlayOptions,'bus'> {
+  /** Play from zero once, then repeat the authored frame interval. Requires preloaded Web Audio. */
+  region?: MusicLoopRegion;
+}
 
 /** Options for `SoundMixer.addSource`. */
 export interface SoundSourceOptions {
@@ -33,6 +40,8 @@ export interface SoundPlayOptions {
 export interface ScheduledSound {
   readonly startTime: number;
   readonly elapsed: number;
+  /** Source seconds including the starting offset, wrapped at the loop end. */
+  readonly position: number;
   readonly finished: Promise<'ended' | 'cancelled'>;
   cancel(): void;
 }
@@ -67,6 +76,12 @@ export class SoundMixer {
   private buses: { [name: string]: BusState };
   private spatialVoices = new Set<SpatialSound3D>();
   private scheduled = new Set<ScheduledSound>();
+  private transports = new Set<() => void>();
+  private loops = new MusicLoops();
+  private musicGeneration = 0;
+  private musicSources = new Set<AudioBufferSourceNode>();
+  private activeDecodes = new WeakMap<object,number>();
+  private decodes = new WeakMap<object,Promise<void>>();
   private activeWebSources: Set<AudioBufferSourceNode>;
   private activeMusicSource: AudioBufferSourceNode | null;
   private activeMusicGain: GainNode | null = null;
@@ -102,27 +117,30 @@ export class SoundMixer {
     }
   }
 
-  private routeBuffer(ctx: AudioContext, buffer: AudioBuffer, busName: string, options: SoundPlayOptions) {
+  private routeBuffer(ctx: AudioContext, buffer: AudioBuffer, busName: string, options: SoundPlayOptions & {region?:MusicLoopRegion}) {
     const source = ctx.createBufferSource();
-    source.buffer = buffer;
     source.loop = Boolean(options.loop);
+    this.loops.configure(ctx,source,buffer,options.region);
     if (options.rate !== undefined) {
       source.playbackRate.value = options.rate;
     }
     const gain = ctx.createGain();
     gain.gain.value = Math.min(1, Math.max(0, options.volume ?? 1));
+    this.connectSource(ctx,source,gain,busName,options.pan);
+    return source;
+  }
+
+  private connectSource(ctx:AudioContext,source:AudioBufferSourceNode,gain:GainNode,busName:string,pan?:number) {
     source.connect(gain);
-    const busGain = this.buses[busName].gainNode;
-    const dest: AudioNode = busGain ?? ctx.destination;
-    if (options.pan !== undefined && typeof ctx.createStereoPanner === 'function') {
+    const dest = this.buses[busName].gainNode ?? ctx.destination;
+    if (pan !== undefined && typeof ctx.createStereoPanner === 'function') {
       const panner = ctx.createStereoPanner();
-      panner.pan.value = Math.min(1, Math.max(-1, options.pan));
+      panner.pan.value = Math.min(1, Math.max(-1, pan));
       gain.connect(panner);
       panner.connect(dest);
-    } else {
-      gain.connect(dest);
+      return panner;
     }
-    return source;
+    gain.connect(dest);
   }
 
   /** Update the listener once per camera frame. False means Web Audio is unavailable. */
@@ -145,33 +163,53 @@ export class SoundMixer {
   /** Absolute Web Audio time, frozen during suspension. Call unlock from a user gesture. */
   get audioTime(): number | null { return this.audioCtx?.currentTime ?? null; }
 
-  /** Schedule a supplied buffer, without changing any other playback or resuming the context. */
-  schedule(buffer: AudioBuffer, options: Omit<SoundPlayOptions,'loop'> & { at?: number } = {}): ScheduledSound | null {
+  /** @internal Include pending loads and paused cues in stopAll, even without a live voice. */
+  onTransportStop(stop: () => void) {
+    this.transports.add(stop);
+    return () => this.transports.delete(stop);
+  }
+
+  /** Schedule a decoded source. Offset and exclusive endOffset use source seconds. Loops repeat until cancelled. */
+  schedule(input: AudioBuffer | string, options: SoundPlayOptions & { at?: number, offset?: number, endOffset?: number, region?:MusicLoopRegion } = {}): ScheduledSound | null {
     const ctx = this.audioCtx;
     if (!ctx || ctx.state === 'closed') return null;
+    const buffer = typeof input === 'string' ? this.buffers[input] : input;
+    if (!buffer) return null;
     const bus = options.bus ?? 'sfx', rate = options.rate ?? 1, at = options.at ?? ctx.currentTime;
-    if (!Number.isFinite(at) || at < 0 || !Number.isFinite(rate) || rate <= 0 ||
+    const offset = options.offset ?? 0, limit = options.endOffset ?? buffer.duration;
+    if (!Number.isFinite(at) || at < 0 || !Number.isFinite(rate) || rate <= 0 || !Number.isFinite(offset) || offset < 0 ||
+        (options.region && options.loop === false) ||
+        (options.endOffset !== undefined && (options.loop || options.region || !Number.isFinite(limit) ||
+          limit <= offset || limit > buffer.duration)) ||
         !Number.isFinite(buffer.duration) || buffer.duration <= 0) throw new RangeError('Invalid sound timing');
     if (!Object.prototype.hasOwnProperty.call(this.buses,bus)) this.initBus(bus, 1);
-    const source = this.routeBuffer(ctx, buffer, bus, {...options, loop:false});
+    const source = this.routeBuffer(ctx, buffer, bus, options);
+    const first = source.loopStart || 0, last = source.loopEnd || limit;
+    const position = (time:number) => !source.loop ? Math.min(time,last)
+      : time < last ? time : first + (time - last) % (last - first);
     const startTime = Math.max(ctx.currentTime, at);
     let settle!: (state:'ended'|'cancelled') => void;
     const finished = new Promise<'ended'|'cancelled'>(resolve => { settle = resolve; });
-    const elapsed = () => Math.min(buffer.duration, Math.max(0, ctx.currentTime-startTime)*rate);
+    const duration = source.loop ? Infinity : Math.max(0, limit - offset);
+    const elapsed = () => Math.min(duration, Math.max(0, ctx.currentTime-startTime)*rate);
     let end: number | undefined;
     const finish = (cancel: boolean) => {
       if (end !== undefined) return;
-      end = cancel ? elapsed() : buffer.duration;
+      end = cancel || source.loop ? elapsed() : duration;
       this.scheduled.delete(handle);
       source.onended = null;
       if (cancel) source.stop();
       source.disconnect();
-      settle(cancel && end < buffer.duration ? 'cancelled' : 'ended');
+      settle(cancel && end < duration ? 'cancelled' : 'ended');
     };
-    const handle = {startTime, finished, get elapsed() { return end ?? elapsed(); }, cancel: () => finish(true)};
+    const handle = {startTime, finished, get elapsed() { return end ?? elapsed(); },
+      get position() { return position(offset + this.elapsed); }, cancel: () => finish(true)};
     source.onended = () => finish(false);
     this.scheduled.add(handle);
-    try { source.start(startTime); }
+    try {
+      if (options.endOffset === undefined) source.start(startTime, position(offset));
+      else source.start(startTime, offset, duration);
+    }
     catch (error) { this.scheduled.delete(handle); source.disconnect(); throw error; }
     return handle;
   }
@@ -283,7 +321,7 @@ export class SoundMixer {
    */
   async unlock(): Promise<void> {
     if (this.pageSuspended) return;
-    if (this.audioCtx && this.audioCtx.state === 'suspended' && typeof this.audioCtx.resume === 'function') {
+    if (this.audioCtx && ['suspended','interrupted'].includes(this.audioCtx.state) && typeof this.audioCtx.resume === 'function') {
       try {
         await this.audioCtx.resume();
       } catch {
@@ -402,22 +440,45 @@ export class SoundMixer {
         this.sourceStates[targetId] = 'ready';
         continue;
       }
-      this.sourceStates[targetId] = 'loading';
-      try {
-        const res = signal ? await fetch(path,{cache:this.fetchCacheMode,signal}) : this.fetchCacheMode
-          ? await fetch(path, { cache: this.fetchCacheMode })
-          : await fetch(path);
-        if (res.ok === false) throw Error('Audio unavailable')
-        const arrayBuf = await res.arrayBuffer();
-        const decoded = await this.audioCtx.decodeAudioData(arrayBuf);
-        if (signal?.aborted) return;
-        this.buffers[targetId] = decoded;
-        this.sourceStates[targetId] = 'ready';
-      } catch (err) {
-        if (signal?.aborted) return;
-        this.sourceStates[targetId] = 'error';
-        this.logger.warn(`Failed to preload sound '${targetId}' from '${path}'.`);
-        throw err;
+      const registration = this.sourceRegistrations[targetId];
+      const cache = this.decodes;
+      const pending = !signal && cache.get(registration);
+      if (pending) { await pending; continue; }
+      const load = this.decode(targetId,registration,this.audioCtx,path,signal);
+      if (!signal) cache.set(registration,load);
+      try { await load; }
+      finally { if (!signal) cache.delete(registration); }
+    }
+  }
+
+  private async decode(targetId:string,registration:object,ctx:AudioContext,path:string,signal?:AbortSignal) {
+    const stale = () => signal?.aborted || this.audioCtx !== ctx || this.sourceRegistrations[targetId] !== registration;
+    const active = this.activeDecodes;
+    active.set(registration, (active.get(registration) ?? 0) + 1);
+    this.sourceStates[targetId] = 'loading';
+    try {
+      const res = signal ? await fetch(path,{cache:this.fetchCacheMode,signal}) : this.fetchCacheMode
+        ? await fetch(path, { cache: this.fetchCacheMode })
+        : await fetch(path);
+      if (res.ok === false) throw Error('Audio unavailable')
+      const arrayBuf = await res.arrayBuffer();
+      if (stale()) return;
+      const decoded = await ctx.decodeAudioData(arrayBuf);
+      if (stale()) return;
+      this.buffers[targetId] = decoded;
+      this.sourceStates[targetId] = 'ready';
+    } catch (err) {
+      if (stale()) return;
+      if (!this.buffers[targetId]) this.sourceStates[targetId] = 'error';
+      this.logger.warn(`Failed to preload sound '${targetId}' from '${path}'.`);
+      throw err;
+    } finally {
+      const remaining = active.get(registration)! - 1;
+      if (remaining) active.set(registration, remaining);
+      else {
+        active.delete(registration);
+        if (active === this.activeDecodes && this.sourceRegistrations[targetId] === registration &&
+            this.sourceStates[targetId] === 'loading') this.sourceStates[targetId] = 'idle';
       }
     }
   }
@@ -479,22 +540,8 @@ export class SoundMixer {
    * @param id - Registered sound identifier.
    * @param options - Optional volume/loop overrides (`loop` defaults to `true`).
    */
-  async playMusic(id: string, options: Omit<SoundPlayOptions, 'bus'> = {}): Promise<boolean> {
-    this.stopMusic();
-    if (typeof window === 'undefined') {
-      return false;
-    }
-    if (this.audioCtx && this.buffers[id]) {
-      await this.unlock();
-      const source = this.audioCtx.createBufferSource();
-      source.buffer = this.buffers[id];
-      source.loop = options.loop ?? true;
-      const gain = this.audioCtx.createGain();
-      gain.gain.value = Math.min(1, Math.max(0, options.volume ?? 1));
-      this.startMusicSource(source, gain, this.audioCtx.destination);
-      return true;
-    }
-    return this.play(id, { ...options, bus: 'music' });
+  async playMusic(id: string, options: MusicOptions = {}): Promise<boolean> {
+    return this.crossfadeMusic(id,0,options);
   }
 
   /**
@@ -549,74 +596,76 @@ export class SoundMixer {
   /**
    * Smoothly crossfades from the active Web Audio music track to `id` over `durationSeconds`.
    */
-  async crossfadeMusic(
-    id: string,
-    durationSeconds = 1,
-    options: Omit<SoundPlayOptions, 'bus'> = {}
-  ): Promise<boolean> {
-    if (typeof window === 'undefined') {
-      return false;
+  async crossfadeMusic(id:string, durationSeconds = 1, options:MusicOptions = {}): Promise<boolean> {
+    if (typeof window === 'undefined' || this.pageSuspended) return false;
+    if (options.region && options.loop === false) throw new RangeError('A music loop region requires looping');
+    if (!Number.isFinite(durationSeconds) || (options.rate !== undefined && (!Number.isFinite(options.rate) || options.rate <= 0)))
+      throw new RangeError('Invalid music timing');
+    const ctx = this.audioCtx, buffer = this.buffers[id];
+    if (!ctx || !buffer) {
+      if (options.region) return false;
+      this.stopMusic();
+      return this.play(id,{...options,bus:'music'});
     }
-    if (!this.audioCtx || !this.buffers[id] || durationSeconds <= 0) {
-      return this.playMusic(id, options);
-    }
-
+    const generation = ++this.musicGeneration;
     await this.unlock();
-    const now = this.audioCtx.currentTime;
-    const fadeSec = Math.max(0.02, durationSeconds);
-    const oldSource = this.activeMusicSource;
-    const oldGain = this.activeMusicGain;
-
-    if (oldSource && oldGain) {
-      try {
-        oldGain.gain.setValueAtTime(oldGain.gain.value, now);
-        oldGain.gain.linearRampToValueAtTime(0, now + fadeSec);
-        oldSource.stop(now + fadeSec + 0.02);
-      } catch {
-        // Ignore if already stopped.
-      }
-    }
-
-    const source = this.audioCtx.createBufferSource();
-    source.buffer = this.buffers[id];
+    if (generation !== this.musicGeneration || this.audioCtx !== ctx || this.pageSuspended || buffer !== this.buffers[id]) return false;
+    const source = ctx.createBufferSource();
     source.loop = options.loop ?? true;
-    const targetVol = Math.min(1, Math.max(0, options.volume ?? 1));
-    const gain = this.audioCtx.createGain();
-    gain.gain.setValueAtTime(0, now);
-    gain.gain.linearRampToValueAtTime(targetVol, now + fadeSec);
-
-    this.startMusicSource(source, gain, this.audioCtx.destination);
-    return true;
-  }
-
-  private startMusicSource(source: AudioBufferSourceNode, gain: GainNode, destination: AudioNode): void {
-    source.connect(gain);
-    gain.connect(this.buses.music?.gainNode ?? destination);
+    this.loops.configure(ctx,source,buffer,options.region);
+    if (options.rate !== undefined) source.playbackRate.value = options.rate;
+    const now = ctx.currentTime, gain = ctx.createGain();
+    const volume = Math.min(1,Math.max(0,options.volume ?? 1));
+    if (durationSeconds > 0) {
+      const until = now + Math.max(.02,durationSeconds);
+      gain.gain.setValueAtTime(0,now);
+      gain.gain.linearRampToValueAtTime(volume,until);
+      const old = this.activeMusicGain?.gain;
+      if (old && this.activeMusicSource) {
+        old.cancelScheduledValues(now);
+        old.setValueAtTime(old.value,now);
+        old.linearRampToValueAtTime(0,until);
+        this.activeMusicSource.stop(until + .02);
+      }
+    } else {
+      this.stopMusic();
+      gain.gain.value = volume;
+    }
+    const pan = this.connectSource(ctx,source,gain,'music',options.pan);
     this.activeMusicSource = source;
     this.activeMusicGain = gain;
-    this.activeWebSources.add(source);
-    source.onended = () => {
-      this.activeWebSources.delete(source);
+    this.musicSources.add(source);
+    const release = () => {
+      this.musicSources.delete(source);
+      source.disconnect?.();
+      gain.disconnect?.();
+      pan?.disconnect();
       if (this.activeMusicSource === source) {
         this.activeMusicSource = null;
         this.activeMusicGain = null;
       }
     };
-    source.start(0);
+    source.onended = release;
+    try { source.start(0); }
+    catch (error) { release(); throw error; }
+    return true;
   }
 
-  /** Stops the currently playing Web Audio music track, if any. */
+  /** Stop the music track and fading predecessors. Independent scheduled cues retain their handles. */
   stopMusic() {
-    if (this.activeMusicSource) {
-      try {
-        this.activeMusicSource.stop();
-      } catch {
-        // Ignore if already stopped.
-      }
-      this.activeWebSources.delete(this.activeMusicSource);
-      this.activeMusicSource = null;
-      this.activeMusicGain = null;
+    ++this.musicGeneration;
+    for (const source of this.musicSources) {
+      try { source.stop(); } catch { /* Already stopped. */ }
+      source.disconnect?.();
     }
+    this.musicSources.clear();
+    this.activeMusicSource = this.activeMusicGain = null;
+    this.routes.forEach((route,channel) => {
+      if (route.bus !== 'music') return;
+      this.pausedChannels.delete(channel);
+      channel.stop();
+      this.routes.delete(channel);
+    });
   }
 
   /** Stops all Web Audio sources and fallback channels, returning every channel to `'ready'`. */
@@ -624,6 +673,7 @@ export class SoundMixer {
     this.pageSuspended = this.resumeContext = false;
     this.pausedChannels.clear();
     this.logger.info('Stopping audio channels');
+    for (const stop of Array.from(this.transports)) stop();
     this.stopMusic();
     for (const voice of Array.from(this.spatialVoices)) voice.stop();
     for (const playback of Array.from(this.scheduled)) playback.cancel();
@@ -709,6 +759,12 @@ export class SoundMixer {
       void this.audioCtx.close().catch(() => {});
     }
     this.audioCtx = null;
+    this.loops = new MusicLoops();
+    this.decodes = new WeakMap();
+    this.activeDecodes = new WeakMap();
+    for (const id of Object.keys(this.sourceStates)) {
+      if (this.sourceStates[id] === 'loading') this.sourceStates[id] = 'idle';
+    }
   }
 
   /** Recreates the Web Audio context after disposal, preserving registered assets and bus settings. */

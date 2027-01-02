@@ -1,6 +1,12 @@
 # SC-MAV-PRISM-01 — Reusable prismatic material/render-to-sprite review
 
-**Proposed, unscheduled — 2026-12-31.** Consumer evidence, not a release blocker or authorization to rewrite the renderer. Preserve the active 1.3.1 qualification and MAV-165 illustration milestone.
+**Active review · [1.4.0 M14-03](../../SPEC-1.4.0.md#m14-03).** Validate reuse first. Preserve 1.3.1 evidence and the MAV-165 illustration criteria. No renderer rewrite authorized.
+
+## Current evaluation
+
+The [2.0 candidate example](../../HANDOFF-gpu.md) uses a shader image and a shared depth group. Standard physical materials and authored GLB slots already handle independent faces, edges, normal maps and clearcoat. The consumer supplies the actual mesh and selective foil program. A reflection probe supplies environmental lighting but cannot specify the bespoke print mask or replace shared depth. No dedicated card effect belongs in the engine.
+
+The original disposable cards trial exceeded the image limit in two views. Keep it separate from the later arena revision with different surface code. See [qualification instructions](../../../tools/qa/gpu14.md). Do not remove the game's working fallback until matched comparisons, independent visual review and adoption.
 
 ## Evidence and boundary
 
@@ -8,7 +14,7 @@ SalamanCards arena pins Maverick 1.2.1. `salamancards-webapp/arena/src/game/Card
 
 Maverick owns a reusable configurable iridescent/prismatic surface effect and/or generic material-to-sprite composition **only if** the current API cannot already cover it and it benefits other games (e.g. holographic props, reflective armor, collectible effects). SalamanCards owns card dimensions, rosette pattern/artwork, printed masks, rarity, card/pack choreography and UI. Do not transfer card rules, hard-coded stock dimensions or an independent game renderer into the engine. Compare the smallest extension/reuse option first.
 
-## Acceptance for a future approved implementation
+## Acceptance for the candidate
 
 - Freeze current card front/back/edge/tilt and light positions, source revision, textures, GPU/backend and visual/capture tolerances. Compare equivalent current-engine output before designing a new API.
 - Show a second non-card fixture using the same public parameters; no Salaman-specific branches or engine import from the game. Preserve masks, readable art, alpha, lighting response and fallback; verify color/geometry and artist review.

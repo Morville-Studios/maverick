@@ -27,9 +27,9 @@ export function translationOnly(matrix:Matrix4){
 
 // Immutable GLB attributes are shared by all instances. A mask costs one
 // additional vertex input alongside the ten reserved for instance data.
-export function morphMask(geometry:BufferGeometry){
+export function morphMask(geometry:BufferGeometry,limit=6){
   const morphs=geometry.morphAttributes
-  if(!geometry.morphTargetsRelative||Object.keys(geometry.attributes).length>=6||
+  if(!geometry.morphTargetsRelative||Object.keys(geometry.attributes).length>=limit||
     (morphs.position?.length??0)<4)return
   // Three supplies alpha 1 for RGB morphs, even when their RGB delta is zero.
   if(geometry.attributes.color?.itemSize===4&&morphs.color?.some(c=>c.itemSize!==4))return

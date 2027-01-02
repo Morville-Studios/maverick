@@ -20,6 +20,7 @@ try{
   const lock=read(join(consumer,'package-lock.json'))
   assert.equal(lock.packages['node_modules/'+pkg.name].integrity,pkg.integrity)
   console.log('Local browser smoke',revision,pkg.version,pkg.integrity)
+  run('tools/qa/installed-browser14.mjs',consumer)
   run('tools/qa/tutorial-smoke.mjs')
   run('tools/qa/browser-matrix12.mjs','--installed13',consumer)
   run('tools/qa/browser-matrix12.mjs')

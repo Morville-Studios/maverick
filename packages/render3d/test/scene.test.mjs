@@ -8,6 +8,20 @@ const body={id:'body',shape:'group'}
 test('nodes may precede parents and share an ancestor',()=>{
   validateFrame({camera,nodes:[arm,{...arm,id:'other'},body]})
 })
+test('empty stages still validate overlays, receiver nodes and actor transforms',()=>{
+  const overlay={width:16,height:16,items:[]}
+  validateFrame({camera,nodes:[],overlays:[overlay]},16)
+  assert.throws(()=>validateFrame({camera,nodes:[],overlays:[overlay]},8),/screen dimensions/)
+  assert.throws(()=>validateFrame({camera,nodes:[],screens:[{...overlay,node:'gone'}]}),/screen node/)
+  assert.throws(()=>validateFrame({camera,nodes:[],actors:[{scale:0}]}),/actor scale/)
+})
+test('deep chains can share an ancestor but cannot enter an indirect cycle',()=>{
+  const nodes=Array.from({length:4096},(_,i)=>({id:'n'+i,parent:'n'+(i+1),shape:'group'}))
+  nodes.push({id:'n4096',shape:'group'},{id:'other',shape:'box',parent:'n321'})
+  validateFrame({camera,nodes})
+  nodes[3000].parent='n2980'
+  assert.throws(()=>validateFrame({camera,nodes}),/parent cycle/)
+})
 test('reject duplicate, cyclic and missing parent links',()=>{
   for(const nodes of [[arm],[body,body],[arm,{...body,parent:'arm'}]])
     assert.throws(()=>validateFrame({camera,nodes}),RangeError)

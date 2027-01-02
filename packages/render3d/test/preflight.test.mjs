@@ -31,6 +31,8 @@ test('GLB rejects external resources, unavailable extensions and missing texture
   assert.throws(()=>preflight(fixture(d=>d.buffers[0].uri='mesh.bin')),/external/)
   assert.throws(()=>preflight(fixture(d=>d.images=[{uri:'photo.png'}])),/image/)
   assert.throws(()=>preflight(fixture(d=>d.extensionsRequired=['unknown'])),/extensions/)
+  for(const [ext,key] of [['KHR_materials_clearcoat','clearcoatNormalTexture'],['KHR_materials_iridescence','iridescenceThicknessTexture']])
+    assert.throws(()=>preflight(fixture(d=>{d.materials=[{extensions:{[ext]:{[key]:{index:9}}}}]})),/Texture index/)
   assert.throws(()=>preflight(fixture(d=>d.materials[0].normalTexture={index:0})),/normalTexture/)
   assert.throws(()=>preflight(fixture(d=>d.textures=[{source:42}])),/texture image/)
 })

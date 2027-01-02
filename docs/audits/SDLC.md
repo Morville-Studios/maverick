@@ -1,5 +1,25 @@
 # Maverick SDLC audit
 
+## 2027-01-02 · 2.0.0 buf15
+
+The [candidate record](../engineering/tasks/MAV-166.md#buf15--2-january-2027) identifies the tested archive. The installed package passed the size checks at 930,430 archive bytes and 3,530,339 installed bytes. Blank and Room startup measured 613,844 and 729,555 compressed bytes. Clean consumer, portable tests, local browsers, four game smokes and the code-only portal rebuild passed. These results cover package operation. They do not qualify all rendering costs or authorize publication.
+
+The [game measurements](../benchmarks/gpu14.md#buf15--2-january-2027), [shadow pixels](../benchmarks/transitions13.md#pixel-review--2-january-2027) and [stereo checks](../engineering/tasks/M14-07.md) remain release blockers. A traced stereo test previously used the selected transfer method for both sides of its initial comparison. The corrected test always takes the first image from direct readback. Untraced failures are unaffected. Partner approvals, headset measurements and post-publication checks remain separate.
+
+## 2026-12-31 · M14 consumer and GPU cutover checkpoint
+
+Base c5e2795 plus local changes, Windows, Node 22.12, npm 10.9. No staged changes at entry. Scope includes the engine, standalone exports, package guides, gate scripts and hosted workflow call chains. Partner checkouts are read-only. See [consumer ledger](../engineering/tasks/M14-consumers.md) for fixed inputs, acceptance and rollback. Scores apply to this checkpoint only.
+
+| Area and owner | Score | Evidence and disposition |
+| --- | --- | --- |
+| Rendering and migration · engine | 2 blocking | M14-GPU-01 and SC-MAV-PRISM-01. Partial game comparisons cannot qualify the release. Require matched mixed-game images, resource lifetime and timing plus the entire [migration ledger](../engineering/tasks/M14-GPU-01.md). Corrected the conflicting legacy adapter instruction. An older Office measurement could resolve a self-reference from the workspace. Exclude it. The corrected isolated builder enforces a manifest and rejects outside modules. |
+| Reuse · engine | 1 attention | M14-UI-01 shares text wrapping through layoutScreenText. M14-AUDIO-01 uses SoundMixer, M14-LIFE-01 the existing game lifecycle and M14-DIAG-01 the existing profiler. Require browser and packed checks before adoption. |
+| Packaging · engine | 1 attention | Isolate temporary TypeScript consumers from ambient repository types. Assert that all three migration guides ship and compile their public imports. Require a clean package build and the frozen size checks. |
+| Local and hosted checks · tooling | 0 clear | Husky at .husky/_ runs check:commit. Hosted CI and publish checks stay portable. The initial shell sandbox prevented one hook test. The separate local hook and release checks passed 7/7 including rejection of a deliberate failure in a disposable repository. No bypass. |
+| Dependency scope · engine | 0 clear | Root npm audit reported zero advisories on this lock. Dependency license check passed. No new runtime package. |
+
+Keep prior release evidence intact. Repeat the relevant browser checks on the exact archive after any renderer or build change. Ownership and architecture scores do not grant visual approval.
+
 ## 2026-12-30 · 1.3.0 working tree
 
 At entry b7092e2b5a1c5ebcb4b8c4b0956655f42e4770fe on Windows, Node 22.12.0 and npm 10.9.0. No staged changes. Reviewed the inventory of 184 changed tracked paths and 145 untracked entries, release scripts, workflow, runtime and QA diffs, imports and affected callers. Independent reviews covered XR, sessions and CI. Preserve unrelated changes, the [existing acceptance matrix](../SPEC-1.3.0.md) and [consumer checkpoint](../engineering/tasks/CONSUMER-CHECKPOINT.md).

@@ -86,14 +86,9 @@ get('next').onclick = () => { stage = (stage+1) % stages.length; reset() }
 get('save').onclick = () => {
   if (busy) return
   draw()
-  const image = session.capture()
   const link = document.createElement('a')
   link.download = 'beacon-' + (stage+1) + '.png'
-  const snapshot = document.createElement('canvas')
-  snapshot.width = image.width
-  snapshot.height = image.height
-  snapshot.getContext('2d').putImageData(image,0,0)
-  snapshot.toBlob(blob => {
+  session.canvas.toBlob(blob => {
     if (!blob) return
     link.href = URL.createObjectURL(blob)
     link.click()

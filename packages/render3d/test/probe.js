@@ -253,7 +253,7 @@ export async function verify(){
   tile.width=8
   paint.fillStyle='blue';paint.fillRect(0,0,8,2)
   view.render2D({...flat,items:[changing]})
-  assert(pixel()[2]>245&&pixel()[1]<5&&!gl.getError(),'resized compatibility texture')
+  assert(pixel()[2]>245&&pixel()[1]<5&&!gl.getError(),'resized mutable artwork')
   assert(view.status==='ready'&&identical(reference,capture(sceneAt(.5))),'recovery')
   view.dispose()
   view.dispose()
@@ -261,17 +261,85 @@ export async function verify(){
   assert(!gl.getError(),'dispose after restore')
   const native=createNative2D(c)
   native.resize(128,128,2)
-  const brush=native.context
+  const brush=native.draw
   brush.fillStyle='#808080';brush.fillRect(0,0,128,128)
   native.lighting('#000',1,[{x:64,y:64,radius:30,color:'#000',intensity:1}])
   brush.fillStyle='#00ff00';brush.fillRect(0,0,10,10)
   native.flush({vignette:0,tint:'#fff',glow:0})
   assert(pixel()[0]>120&&pixel(8,248)[1]>245&&pixel(8,8)[0]<3,'unlit HUD '+pixel())
   const neutral={vignette:0,tint:'#fff',glow:0}
+  brush.clear()
+  brush.fillStyle='#fff'
+  brush.fillRect(0,0,128,128)
+  native.lighting('#000',1,[{x:32,y:64,radius:128,height:128,color:'#000',intensity:1}],{
+    blockers:[[{x:48,y:0},{x:48,y:128}]],normalAt:()=>[0,0,1]
+  })
+  native.flush(neutral)
+  assert(pixel(64,128)[0]>245&&pixel(128,128)[0]<3,'GPU blocker and normal field '+pixel())
+  brush.clear()
+  const ramp=brush.createLinearGradient(0,0,128,0)
+  ramp.addColorStop(0,'#f00')
+  ramp.addColorStop(1,'#00f')
+  brush.fillStyle=ramp
+  brush.fillRect(0,0,128,128)
+  const halo=brush.createRadialGradient(64,64,0,64,64,40)
+  halo.addColorStop(0,'#0f0')
+  halo.addColorStop(1,'#000')
+  brush.save()
+  brush.beginPath()
+  brush.roundRect(24,24,80,80,20)
+  brush.clip()
+  brush.fillStyle=halo
+  brush.fillRect(0,0,128,128)
+  brush.restore()
+  native.flush(neutral)
+  assert(pixel()[1]>240&&pixel(2,128)[0]>245&&pixel(252,128)[2]>245&&
+    pixel(50,204)[0]>180,'color ramps and rounded clipping '+pixel())
+  brush.clear()
+  brush.save()
+  brush.fillStyle='#000'
+  brush.fillRect(0,0,128,128)
+  brush.fillStyle='#fff'
+  brush.shadowBlur=8
+  brush.shadowColor='#f00'
+  brush.beginPath()
+  brush.roundRect(32,32,64,64,16)
+  brush.fill()
+  brush.restore()
+  native.flush(neutral)
+  assert(pixel()[1]>245&&pixel(60,128)[0]>20&&pixel(60,128)[1]<4,'shape shadow')
+  brush.clear()
+  brush.save()
+  brush.fillStyle='#000'
+  brush.fillRect(0,0,128,128)
+  brush.strokeStyle='#fff'
+  brush.lineWidth=1
+  brush.shadowColor='#f00'
+  brush.shadowBlur=12
+  brush.strokeRect(32,32,64,64)
+  brush.restore()
+  native.flush(neutral)
+  const edgeGlow=pixel(58,128)
+  assert(edgeGlow[0]>6&&edgeGlow[0]<23&&edgeGlow[1]<4,'bounded thin stroke shadow '+edgeGlow)
+  brush.clear()
+  brush.save()
+  brush.fillStyle='#000'
+  brush.fillRect(0,0,128,128)
+  brush.beginPath()
+  brush.moveTo(0,0);brush.lineTo(128,0);brush.lineTo(0,128);brush.closePath()
+  brush.clip()
+  brush.transform(16,0,0,64,0,0)
+  brush.filter='grayscale(100%)'
+  brush.drawImage(tile,0,0)
+  brush.restore()
+  native.flush(neutral)
+  assert(pixel(16,240)[0]>5&&Math.abs(pixel(16,240)[0]-pixel(16,240)[2])<3&&
+    pixel(230,30)[2]<4&&!gl.getError(),'sprite skin triangle clip and grayscale')
   paint.fillStyle='#00ff00';paint.fillRect(2,0,2,2)
+  brush.clear()
   const idleTextures=native.flush(neutral).textures
   for(let frame=0;frame<4;frame++){
-    brush.clearRect(0,0,128,128)
+    brush.clear()
     brush.save()
     brush.translate(40,40)
     brush.drawImage(tile,2,0,2,2,0,0,48,48)
@@ -281,7 +349,7 @@ export async function verify(){
     brush.fillStyle='#ff0000';brush.fill()
     native.flush(neutral)
     assert(pixel()[1]>245&&pixel(8,248)[0]>245,'saved transform and triangle')
-    brush.clearRect(0,0,128,128)
+    brush.clear()
     brush.fillStyle='#0000ff'
     for(let n=0;n<4100;n++)brush.fillRect(0,0,1,1)
     brush.fillRect(0,0,128,128)
@@ -289,11 +357,75 @@ export async function verify(){
     assert(pixel()[2]>245&&pixel(8,248)[2]>245&&!gl.getError(),'command overflow and recycling')
     assert(reused.textures===idleTextures,'pooled commands released image')
   }
+  brush.clear()
+  brush.fillStyle='#f00';brush.fillRect(0,0,128,64)
+  brush.fillStyle='#000';brush.fillRect(0,64,128,64)
+  const frozen=brush.snapshot({width:43,height:43,grayscale:true,blur:1.2})
+  brush.clear()
+  brush.drawImage(frozen,0,0,128,128)
+  native.flush(neutral)
+  const upper=pixel(128,200)
+  assert(frozen.valid&&Math.abs(upper[0]-76)<4&&Math.abs(upper[0]-upper[2])<2&&
+    pixel(128,16)[0]<3&&pixel()[0]>10&&pixel()[0]<70,'same-context grayscale snapshot '+upper+' '+pixel())
+  frozen.dispose()
+  assert(!frozen.valid,'disposed snapshot')
+  const generated=native.view.createShaderImage({
+    width:32,height:32,count:3,nearest:true,
+    vertex:`#version 300 es
+      uniform mat3 placement;
+      void main(){
+        vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);
+        gl_Position=vec4((placement*vec3(p*2.-1.,1.)).xy,0.,1.);
+      }`,
+    fragment:`#version 300 es
+      precision highp float;
+      uniform sampler2D sheet;
+      uniform vec4 tint;
+      out vec4 color;
+      void main(){
+        color=gl_FragCoord.y>16.?texture(sheet,vec2(.4,.5)):tint;
+      }`
+  })
+  const generatedImage=generated.render(tile,{placement:[1,0,0,0,1,0,0,0,1],tint:[.5,0,0,1]})
+  brush.clear()
+  brush.drawImage(generatedImage,0,0,128,128)
+  native.flush(neutral)
+  assert(pixel(128,200)[1]>240&&Math.abs(pixel(128,48)[0]-128)<3&&!gl.getError(),
+    'GPU procedural source '+pixel(128,200)+' '+pixel(128,48))
+  const layer=native.view.createScreenImage(256,256)
+  const layerImage=layer.render({width:128,height:128,items:[
+    {image:generatedImage,x:0,y:0,width:64,height:128,opacity:.5},
+    {x:64,y:0,width:64,height:128,color:0x5588aa,opacity:.5}
+  ]})
+  brush.clear()
+  brush.fillStyle='#000'
+  brush.fillRect(0,0,128,128)
+  brush.drawImage(layerImage,0,0,128,128)
+  native.flush(neutral)
+  assert(Math.abs(pixel(32,8)[0]-64)<3&&Math.abs(pixel(32,192)[1]-128)<3&&
+    Math.abs(pixel(202,128)[2]-85)<3&&!gl.getError(),
+    'screen layer opacity and orientation '+pixel(32,8)+' '+pixel(32,192)+' '+pixel(202,128))
+  let feedbackRejected=false
+  try{layer.render({width:128,height:128,items:[{image:layerImage,x:0,y:0,width:64,height:64}]})}
+  catch(error){feedbackRejected=/own target/.test(error.message)}
+  assert(feedbackRejected,'screen layer feedback rejected')
+  layer.dispose()
+  generated.dispose()
+  const noGLError=label=>{const code=gl.getError();assert(!code,label+' '+code)}
+  noGLError('procedural disposal')
+  const ownedSnapshot=brush.snapshot()
+  noGLError('snapshot at original resolution')
   native.dispose()
+  noGLError('snapshot ownership disposal')
+  assert(!ownedSnapshot.valid,'snapshot released by owner')
   const counts=new Set()
   for(let n=0;n<50;n++){
+    if(n===1){
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true)
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,true)
+    }
     const temp=createViewport(c)
-    assert(!gl.getError(),'create '+n)
+    noGLError('create '+n)
     const s=temp.sample(n/24,sceneAt)
     counts.add([s.geometries,s.textures,s.draws].join('/'))
     const code=gl.getError()

@@ -11,3 +11,5 @@ import type {createCameraBank as bind} from './views.js'
 /** beforeDraw may attach host objects once per presentation. Return a cleanup function to undo transient edits after all panels. */
 export function createCameraBank(viewport:Viewport3D,beforeDraw?:(scene:unknown,camera:unknown)=>void|(()=>void)):ReturnType<typeof bind>
 export {createOfflineCapture3D} from './offline.js'
+export * from '../ink14/index.js'
+export * from '../stereo14/index.js'

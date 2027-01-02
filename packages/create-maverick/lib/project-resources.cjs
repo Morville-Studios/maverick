@@ -28,6 +28,7 @@ function validatePcmWav(bytes, label) {
     if (offset > bytes.length) fail(`${label}: truncated WAV padding`);
   }
   if (!format || format.codec !== 1 || ![1, 2].includes(format.channels) || ![8, 16].includes(format.bits) || format.rate < 8000 || format.rate > 192000 || format.align !== format.channels * format.bits / 8 || format.byteRate !== format.rate * format.align || dataSize < format.align || dataSize % format.align !== 0) fail(`${label}: only mono/stereo 8/16-bit PCM WAV with audio data is supported`);
+  return { sampleRate: format.rate, frames: dataSize / format.align };
 }
 
 function validateManagedSound(root, item, options) {
@@ -40,7 +41,14 @@ function validateManagedSound(root, item, options) {
   if (data.crossfadeSeconds !== undefined && (data.role !== 'music' || !Number.isFinite(data.crossfadeSeconds) || data.crossfadeSeconds < 0 || data.crossfadeSeconds > 30)) fail(`${label}: invalid music crossfade`);
   const spatial = data.spatial;
   if (spatial !== undefined && (data.role !== 'sfx' || !spatial || !spatial.source || !Number.isFinite(spatial.source.x) || !Number.isFinite(spatial.source.y) || !Number.isFinite(spatial.maxDistance) || spatial.maxDistance <= 0 || spatial.panRange !== undefined && (!Number.isFinite(spatial.panRange) || spatial.panRange <= 0))) fail(`${label}: invalid spatial source`);
-  validatePcmWav(bytes, `${label}:${item.asset}`);
+  const wav = validatePcmWav(bytes, `${label}:${item.asset}`);
+  if (data.region !== undefined) {
+    const { version, sampleRate, startFrame, endFrame, crossfadeFrames = 0 } = data.region ?? {};
+    if (data.role !== 'music' || !data.loop || version !== 1 || sampleRate !== wav.sampleRate ||
+        ![startFrame,endFrame,crossfadeFrames].every(Number.isSafeInteger) || crossfadeFrames < 0 ||
+        crossfadeFrames === 1 || startFrame < crossfadeFrames || startFrame + crossfadeFrames >= endFrame ||
+        endFrame > wav.frames) fail(`${label}: invalid music region or lead-in`);
+  }
   return data;
 }
 

@@ -74,10 +74,10 @@ export async function check(baseline=false){
       await session.loadGLB('celia',bytes.slice(0))
       const frame=scene(shots.medium).frame
       session.render(frame)
-      const gpu=session.capture().data.slice()
+      const gpu=(await session.capture()).data.slice()
       await session.switchBackend('webgl2')
       session.render(frame)
-      const gl=session.capture().data
+      const gl=(await session.capture()).data
       return {actual,compared:true,...assertParity(gpu,gl,'Celia WebGPU/WebGL2')}
     }finally{session?.dispose();host.remove()}
   }

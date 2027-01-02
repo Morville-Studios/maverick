@@ -18,7 +18,6 @@ Use [the 0.16.0 guide](../../docs/MAVERICK-016.md) for a complete workflow. Keep
 | --input-preset | keyboard, keyboard-gamepad |
 | --startup-scene | starter, title |
 | --base-path | ./, / or an absolute URL path ending in / |
-| --renderer | three by default. Older canvas2d and webgl2 settings select the same renderer. |
 
 ## Managed content
 

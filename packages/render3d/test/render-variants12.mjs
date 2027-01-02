@@ -1,6 +1,7 @@
 // Static lighting and shader reuse. Supply the original renderer as a control.
 export async function check(baseline=false,trial=false){
   const {createViewport,prepareFrameAsync}=await import('@morvillestudios/maverick/render3d')
+  const {FrameProfiler3D}=await import('@morvillestudios/maverick/production')
   const {surfaces}=await import('/dist/passes.js')
   const assert=(value,message)=>{if(!value)throw Error(message)}
   const size=192
@@ -90,6 +91,15 @@ export async function check(baseline=false,trial=false){
       const fixed={shadows:test.counters.shadows-before.shadows,faces:test.counters.faces-before.faces}
       assert(same(first,test.read()),'Static frame changed')
       if(!baseline)assert(!fixed.shadows&&!fixed.faces,'Redundant updates '+JSON.stringify(fixed))
+      if(!baseline){
+        const meter=new FrameProfiler3D(test.view)
+        try{
+          meter.measure(1,()=>test.view.render(lighting(true)))
+          assert(before.shadows===test.counters.shadows&&before.faces===test.counters.faces,
+            'Profiler disabled static lighting reuse')
+          assert(same(first,test.read()),'Profiler changed static lighting')
+        }finally{meter.dispose()}
+      }
       const effects={}
       for(const kind of ['caster','light','receiver','subject','camera']){
         const after=draw(kind)

@@ -1,4 +1,4 @@
-/** Post-processing effect settings for `WebGL2Renderer` and `GameViewport.setPostProcess`. */
+/** Post-processing effect settings for `GameViewport.setPostProcess`. */
 export interface PostProcessConfig {
   /** Vignette edge darkening intensity in `0..1` (default `0`). */
   vignette?: number;

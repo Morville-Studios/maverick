@@ -90,7 +90,7 @@ export class GameOverScene extends Scene {
 
   onDraw() {
     const vp = this.game.Viewport;
-    const ctx = vp.Canvas2DContext;
+    const ctx = vp.Draw;
     vp.clear();
     this.game.drawHud();
 

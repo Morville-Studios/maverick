@@ -1,7 +1,13 @@
 import assert from 'node:assert/strict'
+import {readFileSync} from 'node:fs'
 import {test} from 'node:test'
 import {KinematicBody,CollisionSystem} from '@morvillestudios/maverick'
 import {Playground} from './game.mjs'
+
+test('portal playground draws through the current viewport',()=>{
+  const page=readFileSync(new URL('../../docs/tutorial/controller/play.js',import.meta.url),'utf8')
+  assert.match(page,/\.Viewport\.Draw\b/,'Run npm run build:controller before updating the portal')
+})
 
 function setup(){
   const game=new Playground()

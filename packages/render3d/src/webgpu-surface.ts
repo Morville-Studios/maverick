@@ -5,6 +5,7 @@ import {ViewportError} from './viewport-error.js'
 import {acquireDevice} from './gpu-device.js'
 import {attachDeviceClock} from './device-timestamps.js'
 import {webgpuPresentation} from './webgpu-presentation.js'
+import {readGPUDisplay} from './display-read.js'
 import type {GraphicsOptions3D} from './graphics-session.js'
 
 // The screen already contains encoded RGB. For optically clear, thin covers,
@@ -34,7 +35,8 @@ function check(frame:Frame3D){
   const layers=[...frame.overlays??[],...frame.screens??[]]
   if(frame.reflectionProbe || frame.reflectionProbes?.length || frame.live || frame.liveGroups?.length ||
     frame.actors?.some(a=>a.shader||a.portrait) || frame.nodes.some(({materialProgram:p})=>p?.enabled!==false&&(p?.layers.length||p?.lighting||p?.shader)) ||
-    layers.some(p=>p.effects || p.items.some(i=>i.circle || i.polygon || i.dynamic || i.masks?.length)))
+    layers.some(p=>p.effects || p.items.some(i=>i.circle || i.polygon || i.dynamic || i.masks?.length ||
+      i.box || i.adjust || i.gradient || (i.image&&'kind' in i.image&&i.image.kind==='gpu-image'))))
     throw Error('This frame requires WebGL2. Request the compatible graphics features before opening the session.')
 }
 
@@ -42,7 +44,9 @@ export async function openGPU(canvas:HTMLCanvasElement,options:GraphicsOptions3D
   const {device}=await acquireDevice((options.requiredFeatures??[]) as readonly GPUFeatureName[],signal)
   let renderer:WebGPURenderer|undefined
   try{
-    const gpu=renderer=new WebGPURenderer({canvas,device,alpha:true,antialias:true})
+    const context=canvas.getContext('webgpu')
+    if(!context)throw Error('WebGPU canvas unavailable')
+    const gpu=renderer=new WebGPURenderer({canvas,context,device,alpha:true,antialias:true})
     // Match the existing framebuffer. Encode before blending transparent surfaces,
     // keeping intermediate texture targets linear.
     gpu.outputColorSpace=LinearSRGBColorSpace
@@ -101,7 +105,7 @@ export async function openGPU(canvas:HTMLCanvasElement,options:GraphicsOptions3D
       gpu._nodes?.nodeFrame.update()
     },compile:screen.compile})
     attachDeviceClock(view,device,gpu.backend)
-    return {view,features:Array.from(device.features),maxTextureSize:limit}
+    return {view,features:Array.from(device.features),maxTextureSize:limit,capture:()=>readGPUDisplay(device,context)}
   }catch(error){
     try{renderer?.dispose()}finally{device.destroy()}
     throw error

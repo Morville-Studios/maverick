@@ -27,9 +27,9 @@ export async function check(visualOnly=false){
     times.sort((a,b)=>a-b)
     return {submitP95:times[113],submitP99:times[118],samples:times.length}
   }
-  function sample(){
+  async function sample(){
     const stats=session.render(frame)
-    const pixels=session.capture().data
+    const pixels=(await session.capture()).data
     const pick=session.view.pickScreen(.5,.5)
     if(pick?.node!=='screen'||Math.abs(pick.x-64)>1||Math.abs(pick.y-64)>1)throw Error('Picking '+JSON.stringify(pick))
     for(const y of [500,580]){
@@ -46,9 +46,9 @@ export async function check(visualOnly=false){
     session.resize(1920,1080)
     const bytes=await (await fetch('/rowan.glb')).arrayBuffer()
     await session.loadGLB('rowan',bytes)
-    const a=sample(),gpuTime=visualOnly?undefined:await measure()
+    const a=await sample(),gpuTime=visualOnly?undefined:await measure()
     await session.switchBackend('webgl2')
-    const b=sample(),glTime=visualOnly?undefined:await measure()
+    const b=await sample(),glTime=visualOnly?undefined:await measure()
     if(JSON.stringify(a.joints)!==JSON.stringify(b.joints))throw Error('Pose changed')
     let total=0,large=0,peak=0
     for(let i=0;i<a.pixels.length;i+=4){

@@ -1,3 +1,5 @@
+import { recordSurface } from './gpu-probe';
+recordSurface();
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -83,20 +85,7 @@ test('TileMap chunk caching and error guards work with DOM canvas', () => {
     src = '';
   }
 
-  const fakeChunkCtx = {
-    clearRect: () => {},
-    drawImage: () => {},
-  };
-
   (globalThis as any).Image = ReadyImage;
-  (globalThis as any).document = {
-    createElement: () => ({
-      width: 0,
-      height: 0,
-      getContext: () => fakeChunkCtx,
-    }),
-  };
-
   try {
     const map = new TileMap({
       columns: 2,
@@ -121,7 +110,7 @@ test('TileMap chunk caching and error guards work with DOM canvas', () => {
     viewport.attachCanvas({
       width: 0,
       height: 0,
-      getContext: () => ({
+      commands: () => ({
         globalAlpha: 1,
         setTransform: () => {},
         drawImage: (...args: unknown[]) => drawCalls.push(args),
@@ -129,10 +118,10 @@ test('TileMap chunk caching and error guards work with DOM canvas', () => {
     } as unknown as HTMLCanvasElement);
 
     map.draw(viewport, sprites);
-    assert.equal(drawCalls.length, 1); // 1 cached chunk blitted
+    assert.equal(drawCalls.length, 2); // Two occupied cells in the cached command list
     map.setTile('base', 0, 1, 1);
     map.draw(viewport, sprites);
-    assert.equal(drawCalls.length, 2); // rebuilt dirty chunk and blitted
+    assert.equal(drawCalls.length, 5); // Rebuilt dirty chunk now contains three draws
   } finally {
     (globalThis as any).document = prevDoc;
     (globalThis as any).Image = prevImage;
@@ -156,7 +145,7 @@ test('UIManager and widgets draw and manage removal/clear', () => {
 
   const logger = new GameLog('test', GameLogLevels.warn);
   const viewport = new GameViewport(new SpriteManager(logger), logger, { width: 320, height: 240, dpr: 1 });
-  viewport.attachCanvas({ width: 0, height: 0, getContext: () => fakeCtx } as unknown as HTMLCanvasElement);
+  viewport.attachCanvas({ width: 0, height: 0, commands: () => fakeCtx } as unknown as HTMLCanvasElement);
 
   const ui = new UIManager();
   const panel = new UIPanel({ id: 'p', bounds: { x: 0, y: 0, width: 200, height: 150 }, borderColor: '#fff' });

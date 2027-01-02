@@ -80,3 +80,24 @@ In all ten no-draw controls, the first interval above 25 ms occurred at zero-bas
 The largest spikes show distinct signatures. In baseline round 4 at index 2782, the animation span measured 108.9 ms. In local round 2 at 2871 submission took 157.1 ms and the GPU timer measured 164.4 ms. These may overlap. In fallback round 2 at 4179 the 183.3 ms gap coincided with just 0.4 ms animation, 2.7 ms submission and 3.5 ms GPU. The latter gap remains unattributed. Neither GPU queries nor wall-clock spans prove exclusive GPU or CPU work.
 
 The three active profiles pass in Chromium on this adapter. Preserve the earlier Edge misses, idle results and individual stalls. Browser builds and measurement conditions changed. No engine speedup, physical presentation guarantee or six-actor qualification follows.
+
+## R13-04 · 2.0.0 clean04 · 1 January 2027
+
+Matched Edge 159, RTX 3060. Use `MAVERICK_CAMERA_CANDIDATE=2.0.0`, `MAVERICK_TEST_GPU=hardware` and `node tools/qa/camera-cost13.mjs prior130 clean04 results --shared-view-work` with absolute paths to the isolated installs in [MAV-166](../engineering/tasks/MAV-166.md). Local report .artifacts/camera4/shared-view-work.json. All 140 timed arms completed. The final assertion failed. Rows below show all-enabled p95 and p99 frame times in ms by round and p95 submissions. The six-actor scene retained the two feeds, shadows, particles, filtered hair and fog.
+
+| Version | Actors | Frame p95 | Frame p99 | Draws |
+| --- | ---: | --- | --- | ---: |
+| 1.3.0 | 1 | 8.5, 16.8, 16.8, 18.2, 18.2 | 8.6, 16.8, 16.8, 18.6, 18.6 | 238 |
+| 2.0.0 | 1 | 8.5, 16.8, 16.8, 18.2, 18.1 | 8.6, 16.8, 16.8, 18.6, 18.5 | 114 |
+| 1.3.0 | 6 | 25.1, 33.4, 18.4, 35.6, 35 | 33.4, 50, 35.6, 38.1, 35.8 | 1228 |
+| 2.0.0 | 6 | 16.5, 16.8, 18.2, 18.2, 18.2 | 16.8, 16.8, 18.6, 18.6, 18.6 | 179 |
+
+Six-actor GPU p95 ranged from 6.35 to 6.73 ms versus 21.27 to 29.43 ms. One actor ranged from 2.81 to 8.14 ms versus 6.61 to 7.58 ms. Eight of ten candidate all-on runs exceeded 16.67 ms. No p99 exceeded 25 ms on the candidate. Preserve every miss. The single-actor control also changed from 7178 frames to 3408 in one minute. Isolate idle scheduling before interpreting a rendering cause.
+
+Immediately following this series, `cost13 --clock=idle` on the same installed build with neither simulation nor drawing delivered 3394 intervals over 60003.2 ms. Median 17.6 ms, p95 18.1 ms, p99 18.6 ms. This exceeds the frame target independently of scene cost. Keep the timing failure and repeat qualification in an environment with adequate idle presentation cadence. Do not modify the display or substitute GPU time for frame time.
+
+### clean06 · 2 January 2027
+
+[All 20 sustained runs](camera-clean06.csv) on Edge 159.0.4402.78 and RTX 3060 D3D11. Reproduce with tools/qa/camera-cost13.mjs, installed prior130 and clean06, a fresh output folder, --shared-all-on, MAVERICK_CAMERA_CANDIDATE=2.0.0 and MAVERICK_TEST_GPU=hardware. Original fixture 1b5025406521, 1920 × 1080, resolution 0.5, two 320 × 180 feeds, 1024 shadow, 12 offline samples. Time in milliseconds. Memory fields estimate geometry and decoded RGBA8 textures, not peak device residency.
+
+All 10 candidate runs met p95 ≤16.67 and p99 ≤25 ms. Worst candidate p95 was 11.9 ms and p99 was 19.9 ms. Single actor p95 draws fell from 238 to 114 and six actors from 1,228 to 179. No clock or display settings changed. Keep the earlier timing misses and the separate effect-off and fallback controls. This result applies to the measured session. The stable Studio preparation change bypasses the camera bank and cannot explain different display cadence.

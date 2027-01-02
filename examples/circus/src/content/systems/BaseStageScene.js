@@ -275,7 +275,7 @@ export class BaseStageScene extends Scene {
 
   onDraw() {
     this.game.Viewport.clear();
-    const ctx = this.game.Viewport.Canvas2DContext;
+    const ctx = this.game.Viewport.Draw;
     const skyGrad = ctx.createLinearGradient(0, 38, 0, this.grassY - 32);
     skyGrad.addColorStop(0, '#020617');
     skyGrad.addColorStop(0.65, '#0f172a');

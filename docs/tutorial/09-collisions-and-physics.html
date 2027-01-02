@@ -45,7 +45,8 @@
         <a href="./index.html#features">Features</a>
         <a class="active" href="./01-quick-start.html">Tutorials</a>
         <a href="./examples.html">Examples</a>
-        <a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://www.npmjs.com/package/@morvillestudios/maverick" target="_blank" rel="noopener">Install via npm</a>
+        <a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">Fork on GitHub</a>
         <a class="header-cta" href="./01-quick-start.html">Start Building →</a>
       </nav>
     </div>
@@ -53,7 +54,7 @@
 
   <div class="layout">
     <aside class="sidebar">
-      <span class="version-pill">v1.3.0 Wiki</span>
+      <span class="version-pill">v2.0.0 Wiki</span>
       <div class="nav-group">
         <div class="nav-label">Beginner</div>
         <ul class="nav-list">
@@ -195,7 +196,7 @@ const move = body.step(hero, solidWalls, dt, collisions);</code></pre>
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v1.3.0 • MIT License</span>
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v2.0.0 • MIT License</span>
       <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
     </div>
   </footer>
@@ -260,7 +261,7 @@ const move = body.step(hero, solidWalls, dt, collisions);</code></pre>
     class Block extends GameElement {
       onUpdate() {}
       onDraw(g) {
-        const ctx = g.Viewport.Canvas2DContext;
+        const ctx = g.Viewport.Draw;
         const { x, y } = this.Config.pos;
         const { w, h, slope, oneWay, color } = this.State;
         if (slope === 'right') {

@@ -1,14 +1,16 @@
 import { Scene, OrthographicCamera, Color } from 'three'
 import {openSurface} from './surface.js'
+import {strictScreens,type ScreenOptions} from './glyph-atlas.js'
 import {ScreenPasses,frameStats} from './passes.js'
 import {validateScreen,type ScreenPass} from './scene.js'
 export {ViewportError} from './viewport-error.js'
 export type {ScreenPass, ScreenItem, ScreenEffects} from './scene.js'
 
 /** Screen-only projects can omit model loading, world lighting and animation. */
-export function createScreenViewport(canvas:HTMLCanvasElement){
+export function createScreenViewport(canvas:HTMLCanvasElement,options?:ScreenOptions){
   const surface=openSurface(canvas,true,()=>passes.dispose())
   const {renderer,status,resize}=surface
+  if(options?.strictGPU)strictScreens.set(renderer,{glyphs:options.glyphs})
   const passes=new ScreenPasses(renderer)
   const scene=new Scene(), camera=new OrthographicCamera(), color=new Color()
   scene.background=color
@@ -25,7 +27,7 @@ export function createScreenViewport(canvas:HTMLCanvasElement){
       }},()=>{throw Error('Unexpected world surface')},false)
       return frameStats(renderer,status(),true)
     },
-    dispose(){surface.dispose()}
+    dispose(){surface.dispose(()=>strictScreens.delete(renderer))}
   }
 }
 

@@ -5,7 +5,7 @@ import {fileURLToPath} from 'node:url'
 import {setTimeout as wait} from 'node:timers/promises'
 import {spawn} from 'node:child_process'
 import {gzipSync} from 'node:zlib'
-const engine=resolve(process.argv[2],'dist/esm/index.js')
+const engine=resolve(process.argv[2],'dist/browser/index.js')
 process.chdir(fileURLToPath(new URL('.',import.meta.url)))
 const quick=process.argv.includes('--quick')
 const out=quick?'data/check':'data/results'
@@ -73,7 +73,7 @@ try{
   const smoke=await page('twoD()')
   console.log(smoke)
   fs.writeFileSync(out+'/2d.json',JSON.stringify(smoke,null,2))
-  if(smoke.some(r=>r.pixel[1]<240||r.renderer!==(r.mode==='webgl2'?'webgl2':'canvas2d')))process.exitCode=1
+  if(smoke.some(r=>r.pixel[1]<240||r.renderer!=='three'))process.exitCode=1
   const results=[]
   const names=['custom','three','babylon']
   for(let round=0;round<(quick?1:3);round++){

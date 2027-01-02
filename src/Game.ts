@@ -280,7 +280,7 @@ export abstract class Game {
       this._viewport.attachCanvas(canvas);
       if(this._viewport.Three&&this._config.recoverDraws!==false){
         const recovery=this.recovery=new DrawRecovery(canvas,
-          ()=>this.Viewport.NativeSurface?.discard?.(),this._config.onDrawIssue);
+          ()=>this.Viewport.discardFrame(),this._config.onDrawIssue);
         this._cleanupListeners.push(()=>{recovery.dispose();this.recovery=undefined;});
       }
       if (this.shell) this.Viewport.setRenderScale(this.shell.settings.renderScale);
@@ -644,7 +644,7 @@ export abstract class Game {
   private paintFrame(deltaSeconds:number,perf:SystemPerformance) {
     this.onDraw(deltaSeconds, perf);
 
-    if ((this._viewport.ActiveRenderer !== 'external' || this._viewport.Config.present2D || this._viewport.NativeSurface) && this._viewport.Config.showPerfStats && this._viewport.Canvas) {
+    if (this._viewport.Config.showPerfStats && this._viewport.Canvas) {
       this._viewport.drawText(
         `FPS: ${perf.fps} (${perf.frameCurrent}/${perf.frameMax})`,
         { x: 8, y: 8 },
@@ -652,7 +652,7 @@ export abstract class Game {
       );
     }
 
-    if ((this._viewport.ActiveRenderer !== 'external' || this._viewport.Config.present2D || this._viewport.NativeSurface) && this._viewport.Config.showFocusIndicator !== false && this._viewport.Canvas) {
+    if (this._viewport.Config.showFocusIndicator !== false && this._viewport.Canvas) {
       this.drawFocusIndicator();
     }
 
@@ -777,7 +777,7 @@ export abstract class Game {
   /** Shared mutable game state dictionary. */
   get State() { return this._state; }
 
-  /** Canvas 2D viewport managing DPR scaling, coordinate mapping, and rendering. */
+  /** GPU viewport managing DPR scaling, coordinate mapping, and rendering. */
   get Viewport() { return this._viewport; }
 
   /**
@@ -829,13 +829,7 @@ export abstract class Game {
   private drawFocusIndicator() {
     const canvas = this._viewport.Canvas;
     if (!canvas) return;
-    let ctx: CanvasRenderingContext2D | null = null;
-    try {
-      ctx = this._viewport.Canvas2DContext;
-    } catch {
-      ctx = canvas.getContext('2d');
-    }
-    if (!ctx || typeof ctx.save !== 'function') return;
+    const ctx = this._viewport.Draw;
     const width = this._viewport.Config.width ?? 360;
     const height = this._viewport.Config.height ?? 270;
     const label = this._isFocused ? '● FOCUSED' : '○ CLICK CANVAS TO FOCUS';

@@ -38,8 +38,8 @@ const software=delivery||interchange||suite==='basis'&&process.argv.includes('--
   process.argv.includes('--actors') && process.env.MAVERICK_TEST_GPU!=='hardware'
 const angles=process.argv.filter(arg=>arg.startsWith('--angle='))
 const angle=angles[0]?.slice('--angle='.length)
-if(angles.length&&(angles.length!==1||suite!=='replay13'||software||!['d3d11','vulkan'].includes(angle)))
-  throw Error('Select one hardware replay13 backend with --angle=d3d11 or --angle=vulkan')
+if(angles.length&&(angles.length!==1||!['replay13','stereo14'].includes(suite)||software||!['d3d11','vulkan'].includes(angle)))
+  throw Error('Select one hardware replay13 or stereo14 backend with --angle=d3d11 or --angle=vulkan')
 const {server,url:base}=await serve()
 await withTestBrowser(server,
  ['--headless',...(process.platform==='win32'?['--edge-skip-compat-layer-relaunch']:[]),'--no-first-run','--disable-background-timer-throttling','--disable-renderer-backgrounding',
@@ -57,7 +57,7 @@ await withTestBrowser(server,
     const msg=JSON.parse(event.data)
     if(msg.method!=='Runtime.consoleAPICalled') return
     const message=msg.params.args[0]?.value
-    if(suite&&msg.params.type==='error')console.error(msg.params.args.map(a=>a.value).join(' '))
+    if(msg.params.type==='error')console.error(msg.params.args.map(a=>a.value).join(' '))
     if(typeof message==='string' && message.startsWith('[actor-test] ')) {
       phase=message.slice('[actor-test] '.length)
       console.log('  '+phase)
@@ -104,8 +104,10 @@ await withTestBrowser(server,
       })):
       suite==='ownership13'?(await import('./render-ownership13.mjs')).fixture():
       suite==='blend13'?{normalized:process.argv.includes('--normalized')}:
-      suite==='preview13'?{passes:process.argv.includes('--passes'),short:process.argv.includes('--smoke')}:
+      suite==='preview13'?{passes:process.argv.includes('--passes'),short:process.argv.includes('--smoke'),
+        stable:process.argv.includes('--stable-preview'),replay:process.argv.includes('--preview-replay')}:
       suite==='combined13'?{profile:process.argv.includes('--profile'),compareBatches:process.argv.includes('--compare-batches'),
+        sharedViewWork:process.argv.includes('--shared-view-work'),
         plainBatches:process.argv.includes('--plain-batches'),tints:process.argv.includes('--tint-batches'),
         count:process.argv.includes('--solo')?1:6,
         off:process.argv.find(arg=>arg.startsWith('--off='))?.slice(6)}:
@@ -116,7 +118,9 @@ await withTestBrowser(server,
       ['material11','portrait13'].includes(suite)?Buffer.from(testGLB(0,0,{name:'face',doubleSided:true,pbrMetallicRoughness:{metallicFactor:0,baseColorFactor:[.45,.32,.24,1]}})).toString('base64'):
       suite==='attachments11'?Buffer.from(testGLB()).toString('base64'):
       suite==='video19'?fs.readFileSync(new URL('./frames019.webm',import.meta.url)).toString('base64'):
-      (suite==='morph-cost'||suite==='shape-cache')&&process.argv.includes('--all-frames')?true:['deformation','replay13'].includes(suite)?Buffer.from(testGLB(.2,1)).toString('base64'):suite==='skins'?Buffer.from(testGLB(0,0,{name:'veil',alphaMode:'BLEND',
+      suite==='stereo14'?Buffer.from(testGLB(.2,1,{name:'card',alphaMode:'BLEND',doubleSided:true,
+        pbrMetallicRoughness:{baseColorFactor:[.55,.25,.08,.7],metallicFactor:0,roughnessFactor:.38}})).toString('base64'):
+      (suite==='morph-cost'||suite==='shape-cache')&&process.argv.includes('--all-frames')?true:['deformation','replay13','ink14'].includes(suite)?Buffer.from(testGLB(.2,1)).toString('base64'):suite==='skins'?Buffer.from(testGLB(0,0,{name:'veil',alphaMode:'BLEND',
       pbrMetallicRoughness:{baseColorFactor:[.3,.5,1,.25]}})).toString('base64'):undefined
     const cpu=process.env.MAVERICK_CPU_PROFILE
     if(cpu){
@@ -124,7 +128,9 @@ await withTestBrowser(server,
       await send('Profiler.start')
     }
     const shapes=fs.existsSync(resolve(process.env.MAVERICK_RENDERER_DIST??'dist/render3d','actor-shape-pass.js'))
-    const args=suite==='density13'?[process.argv.includes('--pictures'),
+    const args=suite==='ink14'?[input,process.argv.find(arg=>arg.startsWith('--ink-cost='))?.slice(11)]:
+      suite==='stereo14'?[input,process.argv.includes('--delivery-size')?1920:192,process.argv.includes('--stereo-forward')?'forward':process.argv.includes('--stereo-reverse')?'reverse':null,angle,process.argv.includes('--precise-stereo'),process.argv.includes('--trace-stereo'),process.argv.includes('--buffered-stereo')]:
+      suite==='density13'?[process.argv.includes('--pictures'),
       process.argv.includes('--time-native')?1:process.argv.includes('--time-half') ? 0.5 : null]:
       suite==='replay13'?[input,process.argv.includes('--offline-capture'),process.argv.includes('--trace-smoke'),angle]:
       suite==='portrait13'?[input,process.argv.includes('--baseline11')]:

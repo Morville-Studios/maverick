@@ -1,3 +1,5 @@
+import { recordSurface } from './gpu-probe';
+recordSurface();
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Camera2D, GameLog, GameLogLevels, GameViewport, Lighting2D, SpriteManager } from '../src';
@@ -15,23 +17,19 @@ test('MAV-012: Lighting2D manages point lights, culls offscreen lights, and disp
   const logger = new GameLog('light', GameLogLevels.info);
   const sprites = new SpriteManager(logger);
   const vp = new GameViewport(sprites, logger, { width: 320, height: 240 });
-  let fillRects = 0;
+  const calls: {x:number,y:number,radius:number}[][] = [];
   vp.attachCanvas({
-    width: 0,
-    height: 0,
-    getContext: () => ({
-      save: () => {},
-      restore: () => {},
-      setTransform: () => {},
-      fillRect: () => { fillRects += 1; },
-      globalAlpha: 1,
-      fillStyle: '',
+    commands: () => ({
+      lighting(_ambient:string, _alpha:number, lights: typeof calls[number]) { calls.push(lights); },
     }),
-  } as any);
+  } as unknown as HTMLCanvasElement);
 
   const cam = new Camera2D({ viewportWidth: 320, viewportHeight: 240, x: 160, y: 120 });
   lighting.draw(vp, cam);
-  assert.equal(fillRects, 1);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].length, 1);
+  assert.equal(calls[0][0].x, 120);
+  assert.equal(calls[0][0].radius, 80);
 
   assert.equal(lighting.removeLight('far'), true);
   assert.equal(lighting.Lights.length, 1);

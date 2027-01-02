@@ -1,10 +1,9 @@
 // Run with Node 22.12 or Node 20.19 --experimental-websocket after building root and both examples.
 import fs from 'node:fs'
-import {execFileSync} from 'node:child_process'
+import {withGameBrowser} from './with-game-browser.mjs'
 import {pathToFileURL} from 'node:url'
 import path from 'node:path'
 import {createServer} from 'node:http'
-import {spawn} from 'node:child_process'
 import {createHash} from 'node:crypto'
 import {setTimeout as wait} from 'node:timers/promises'
 import {tmpdir} from 'node:os'
@@ -23,72 +22,35 @@ function add(url,file){
 }
 add('/runtime.js','dist/browser/index.js')
 const handoff=process.argv.includes('--handoff')
-const exportsQA=process.argv.includes('--exports')
-if(!handoff&&!exportsQA&&!process.argv.includes('--stages'))for(const pilot of ['circus','kungfu']){
+const stages=process.argv.includes('--stages')
+const compare=stages||process.argv.includes('--compare')
+if(!handoff&&!compare)for(const pilot of ['circus','kungfu']){
   const base='examples/'+pilot+'/dist/'
   for(const file of fs.readdirSync(path.join(root,base),{recursive:true})){
     if(!fs.lstatSync(path.join(root,base,file)).isFile())continue
     add('/'+pilot+'/'+file.replaceAll('\\','/'),base+file.replaceAll('\\','/'))
   }
 }
-const stages=process.argv.includes('--stages')
-const compare=stages||process.argv.includes('--compare')
 if(compare){
-  // Build both games with identical source and assets, varying only the SDK.
-  const ref='a4ca470f101213333e5e9df55690079d0d4c845e'
-  const old=execFileSync('git',['show',ref+':examples/circus/maverick.esm.js'],{cwd:process.env.MAVERICK_REFERENCE_ROOT??root,maxBuffer:8*1024*1024})
-  assert.equal(hash(old),'9e0d498abb4185d4429458878142e825f66d12a0c5d58e2e110474711756bb5c')
-  const sdk=path.join(out,'baseline.mjs')
-  fs.writeFileSync(sdk,old)
-  hashes['baseline.mjs']=hash(old)
-  const compatibility=path.join(out,'compatibility.mjs')
-  const runtime=JSON.stringify(path.join(root,'dist/browser/index.js').split(path.sep).join('/'))
-  const renderer=JSON.stringify(path.join(root,'packages/render3d/dist/index.js').split(path.sep).join('/'))
-  fs.writeFileSync(compatibility,`
-    export * from ${runtime}
-    import { Game as Original } from ${runtime}
-    import { createViewport } from ${renderer}
-    export class Game extends Original {
-      constructor(config){
-        let view
-        super({...config,viewport:{...config.viewport,renderer:'external',present2D(source,canvas){
-          view??=createViewport(canvas)
-          const {width,height}=source
-          view.resize(width,height)
-          view.render2D({width,height,items:[{x:0,y:0,width,height,image:source,dynamic:true}]})
-          if(window.captureNext){
-            window.captureNext=false
-            window.actual=canvas.toDataURL()
-            window.expected=source.toDataURL()
-          }
-        }}})
-      }
-    }
-  `)
-  if(stages&&process.argv.includes('--native')){
-    fs.writeFileSync(compatibility,`
-      export * from ${runtime}
-      import {Game as Original} from ${runtime}
-      import {createNative2D} from ${renderer}
-      export class Game extends Original {
-        constructor(config){
-          super({...config,viewport:{...config.viewport,renderer:'external',native2D:createNative2D}})
-        }
-      }
-    `)
-  }
+  // Use an isolated, built reference checkout. Never inject an old API into the candidate.
+  const reference=process.env.MAVERICK_REFERENCE_ROOT
+  assert.ok(reference,'Set MAVERICK_REFERENCE_ROOT to the pre-migration checkout with its own dist/browser bundle.')
+  const referenceRuntime=fs.readFileSync(path.resolve(reference,'dist/browser/index.js'))
+  hashes['baseline.mjs']=hash(referenceRuntime)
+  assert.notEqual(hashes['baseline.mjs'],hashes['dist/browser/index.js'],'Candidate and reference bundles are identical')
   const {build}=await import(pathToFileURL(path.join(root,'node_modules/vite/dist/node/index.js')).href)
   for(const game of stages?['circus']:['circus','kungfu']){
-    for(const variant of stages?['before','compat']:['before','after','compat']){
+    for(const variant of ['before','after']){
+      const project=variant==='before'?path.resolve(reference):root
       const name=game+'-'+variant
       const dir=path.join(out,name)
-      await build({root:path.join(root,'examples',game),configFile:false,base:'./',logLevel:'error',
+      await build({root:path.join(project,'examples',game),configFile:false,base:'./',logLevel:'error',
         plugins:[{name:'pin-maverick',enforce:'pre',transform(code,id){
           if(!stages)return
           if(id.endsWith('/src/main.ts'))return "import {CircusGame} from './game/CircusGame.js';window.CircusGame=CircusGame"
           if(id.endsWith('/src/game/CircusGame.js'))return code.replace('dpr: 4','dpr: window.stageDpr')
         },resolveId(id){
-          if(id==='@morvillestudios/maverick'||id.endsWith('/maverick.esm.js'))return (variant==='before'?sdk:variant==='compat'?compatibility:path.join(root,'dist/browser/index.js')).split(path.sep).join('/')
+          if(id==='@morvillestudios/maverick')return path.join(project,'dist/browser/index.js').split(path.sep).join('/')
         }}],
         build:{outDir:dir}})
       for(const file of fs.readdirSync(dir,{recursive:true})){
@@ -110,76 +72,27 @@ const server=createServer((req,res)=>{
   res.setHeader('Content-Type',mime[path.extname(url)]||'application/octet-stream')
   res.end(routes.get(url))
 })
-await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
-const base='http://127.0.0.1:'+server.address().port
-const profile=path.join(out,'profile')
-const edge=spawn(process.env.EDGE||'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
-  ['--headless',...(process.argv.includes('--stage-heap')?['--disable-features=BackForwardCache','--enable-precise-memory-info']:[]),'--no-first-run','--remote-debugging-port=0','--user-data-dir='+profile,'about:blank'],{windowsHide:true,stdio:'ignore'})
-let ws
-try{
-  const file=path.join(profile,'DevToolsActivePort')
-  for(let i=0;i<150&&!fs.existsSync(file);i++)await wait(100)
-  const port=Number(fs.readFileSync(file,'utf8').split('\n')[0])
-  const tabs=await (await fetch('http://127.0.0.1:'+port+'/json/list')).json()
-  ws=new WebSocket(tabs.find(t=>t.type==='page').webSocketDebuggerUrl)
-  await new Promise((resolve,reject)=>{ws.onopen=resolve;ws.onerror=reject})
-  let serial=0
-  const errors=[],pending=new Map()
-  ws.onmessage=event=>{
-    const msg=JSON.parse(event.data)
-    if(msg.method==='Runtime.exceptionThrown')errors.push(msg.params.exceptionDetails.text)
-    pending.get(msg.id)?.(msg)
-  }
-  const send=(method,params={})=>new Promise((resolve,reject)=>{
-    const id=++serial
-    const timer=setTimeout(()=>reject(new Error('Timeout '+method)),stages||handoff?150000:30000)
-    pending.set(id,msg=>{
-      clearTimeout(timer)
-      pending.delete(id)
-      if(msg.error||msg.result.exceptionDetails)reject(new Error(JSON.stringify(msg.error||msg.result.exceptionDetails)))
-      else resolve(msg.result)
-    })
-    ws.send(JSON.stringify({id,method,params}))
-  })
-  const evaluate=async expression=>(await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true})).result.value
-  await send('Runtime.enable')
-  await send('Page.enable')
+const flags=process.argv.includes('--stage-heap')?['--disable-features=BackForwardCache','--enable-precise-memory-info']:[]
+await withGameBrowser(server,async({open,send,evaluate,errors})=>{
   await send('Emulation.setDeviceMetricsOverride',{width:800,height:820,deviceScaleFactor:1,mobile:false})
   const results={browser:await send('Browser.getVersion'),hashes,viewport:[800,820,1],frames:{},workloads:{}}
-  async function open(url){
-    await send('Page.navigate',{url:base+url})
-    for(let i=0;i<160;i++){
-      await wait(100)
-      if(await evaluate('location.href==='+JSON.stringify(base+url)+'&&document.readyState==="complete"'))return
-    }
-    throw Error('Failed navigation '+url)
-  }
   if(handoff){
     const {verifyHandoff}=await import('./avatarium-handoff.mjs')
     await verifyHandoff({root,out,open,evaluate,send,routes,errors})
-  }else if(exportsQA){
-    const {verifyExports}=await import('./verify-native-exports.mjs')
-    await verifyExports({root,out,open,evaluate,send,routes,results,errors})
   }else if(stages){
     const {runStages}=await import('./circus-stage-performance.mjs')
     await runStages({open,send,evaluate,results,out,errors,routes,root})
   }else{
   async function capture(name){
-    const content=compare
-      ?await evaluate("(window.actual??document.querySelector('canvas').toDataURL()).split(',')[1]")
-      :(await send('Page.captureScreenshot')).data
-    if(name.includes('-compat-')){
-      const expected=await evaluate("window.expected.split(',')[1]")
-      results.frames[name+'-source']=hash(Buffer.from(expected,'base64'))
-    }
+    const content=(await send('Page.captureScreenshot')).data
     const png=Buffer.from(content,'base64')
     fs.writeFileSync(path.join(out,name+'.png'),png)
     results.frames[name]=hash(png)
   }
-  async function exercise(renderer,iso){
+  async function exercise(iso){
     const {GameViewport,GameLog,SpriteManager,ManagedTileMap}=await import('/runtime.js')
     const logger=new GameLog('reference',0), sprites=new SpriteManager(logger)
-    const view=new GameViewport(sprites,logger,{renderer,width:640,height:360,dpr:1,bgColor:'#142237'})
+    const view=new GameViewport(sprites,logger,{width:640,height:360,dpr:1,bgColor:'#142237'})
     const canvas=document.querySelector('canvas')
     view.attachCanvas(canvas)
     const gl=canvas.getContext('webgl2'),debug=gl&&gl.getExtension('WEBGL_debug_renderer_info')
@@ -195,26 +108,26 @@ try{
       if(iso){
         for(let i=0;i<64;i++){
           const {x,y}=map.tileToWorld(i%8,i>>3)
-          const ctx=view.Canvas2DContext
+          const ctx=view.Draw
           ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+32,y+16);ctx.lineTo(x,y+32);ctx.lineTo(x-32,y+16)
           ctx.fillStyle=i%2?'#439383':'#a4cf87';ctx.fill()
         }
       }else{
         for(let i=0;i<1000;i++)view.drawRect((i*37+tick)%630,(i*23)%350,8,8,i%2?'#439383':'#a4cf87')
       }
-      view.Canvas2DContext.fillStyle='white'
-      view.Canvas2DContext.fillText('Maverick · 日本語 · '+tick,10,20)
+      view.Draw.fillStyle='white'
+      view.Draw.fillText('Maverick · 日本語 · '+tick,10,20)
       view.flush()
       if(tick>=30){elapsed.push(frame-previous);cpu.push(performance.now()-start)}
       var previous=frame
     }
-    return {renderer:view.ActiveRenderer,gpu,elapsed,cpu,anchor:map.groundAnchor(3,4)}
+    if(!view.Three||!gl||gl.getError()!==gl.NO_ERROR)throw Error('Missing shared WebGL2 view or GL error')
+    return {gpu,elapsed,cpu,anchor:map.groundAnchor(3,4)}
   }
-  if(!compare)for(const renderer of ['canvas2d','webgl2'])for(const iso of [false,true]){
-    const name=renderer+(iso?'-iso':'-rect')
+  if(!compare)for(const iso of [false,true]){
+    const name='three'+(iso?'-iso':'-rect')
     await open('/?'+name)
-    const result=await evaluate('('+exercise.toString()+')('+JSON.stringify(renderer)+','+iso+')')
-    assert.equal(result.renderer,'three')
+    const result=await evaluate('('+exercise.toString()+')('+iso+')')
     assert.equal(result.elapsed.length,120)
     results.workloads[name]=result
     await capture(name)
@@ -230,7 +143,6 @@ try{
       window.cancelAnimationFrame=id=>queue.delete(id);
       window.advance=frames=>{
         for(let i=0;i<frames;i++){
-          window.captureNext=i===frames-1;
           time+=1000/60;
           const callbacks=[...queue.values()];
           queue.clear();
@@ -240,7 +152,7 @@ try{
       };
     })()
   `})
-  for(const pilot of ['circus','kungfu'])for(const variant of compare?['-before','-after','-compat']:['']){
+  for(const pilot of ['circus','kungfu'])for(const variant of compare?['-before','-after']:['']){
     const name=pilot+variant
     await open('/'+name+'/index.html')
     const status=()=>evaluate('document.querySelector("#status").textContent')
@@ -268,11 +180,6 @@ try{
   assert.deepEqual(errors,[])
   fs.writeFileSync(path.join(out,'reference.json'),JSON.stringify(results,null,2))
   if(compare)for(const game of ['circus','kungfu'])for(const phase of ['title','interaction'])
-    for(const version of ['after-'+phase,'compat-'+phase+'-source','compat-'+phase])
-      assert.equal(results.frames[game+'-before-'+phase],results.frames[game+'-'+version],game+' '+version)
+    assert.equal(results.frames[game+'-before-'+phase],results.frames[game+'-after-'+phase],game+' '+phase)
   }
-}finally{
-  ws?.close()
-  edge.kill()
-  server.close()
-}
+},{flags,timeout:stages?5400000:1800000,requestTimeout:stages||handoff?150000:30000})

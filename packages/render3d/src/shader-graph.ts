@@ -1,6 +1,8 @@
 import {textureHandles,type TextureHandle3D} from './material-program.js'
 
-export type ShaderScalar3D=number|'u'|'v'|'x'|'y'|'z'|'r'|'g'|'b'|
+/** Material fragment inputs. Directions and mapped normals use view space. */
+type SurfaceInput='facing'|'lightFacing'|`${'view'|'normal'|'light'}.${'x'|'y'|'z'}`|`light.${'r'|'g'|'b'}`
+export type ShaderScalar3D=number|'u'|'v'|'x'|'y'|'z'|'r'|'g'|'b'|SurfaceInput|
   {parameter:string}|{texture:string;channel:'r'|'g'|'b'|'a'}|
   readonly ['sin'|'cos'|'abs'|'saturate',ShaderScalar3D]|
   readonly ['+'|'-'|'*'|'min'|'max',ShaderScalar3D,ShaderScalar3D]
@@ -42,7 +44,7 @@ export function shaderPlan(graph:ShaderGraph3D,post=false){
     declarations.push('uniform sampler2D '+id+';')
     values[id]={value:image}
   }
-  let count=0
+  let count=0,surface=false
   function scalar(e:ShaderScalar3D,vertex:boolean,depth:number):string{
     if(++count>96||depth>12)throw RangeError('Shader expression budget exceeded')
     const uv=vertex?'uv':post?'uv0':'mavGraphUv'
@@ -51,6 +53,19 @@ export function shaderPlan(graph:ShaderGraph3D,post=false){
       if(e==='u'||e==='v')return uv+(e==='u'?'.x':'.y')
       if(vertex&&['x','y','z'].includes(e))return 'position.'+e
       if(!vertex&&names.includes(e))return (post?'color.':'diffuseColor.')+e
+      if(!vertex&&!post){
+        if(e==='facing'||e==='lightFacing'){
+          surface=true
+          return 'max(0.,dot(normal,'+(e==='facing'?'mavView':'mavLight')+'))'
+        }
+        const match=/^(view|normal|light)\.([xyzrgb])$/.exec(e)
+        if(match&&(match[1]==='light'||!names.includes(match[2]))){
+          surface=true
+          const input=match[1]==='normal'?'normal':match[1]==='view'?'mavView':
+            names.includes(match[2])?'mavIntensity':'mavLight'
+          return input+'.'+match[2]
+        }
+      }
     }else if(Array.isArray(e)){
       const [op,a,b]=e
       if(e.length===2&&unary.has(op)){
@@ -84,7 +99,7 @@ export function shaderPlan(graph:ShaderGraph3D,post=false){
   if(!offset&&!rgb)throw TypeError('Expected offset or rgb shader output')
   if(declarations.length>48)throw RangeError('Shader uniform budget exceeded')
   const header=declarations.join('\n')+'\n'
-  return {header,offset,rgb,values,key:header+'|'+offset+'|'+rgb}
+  return {header,offset,rgb,values,surface,key:header+'|'+offset+'|'+rgb}
 }
 
 /** Invalid graphs are ignored at draw time. Call this first for an actionable diagnostic. */

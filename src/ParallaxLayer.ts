@@ -1,3 +1,4 @@
+import type { Draw2D } from './GameViewport';
 import { Camera2D } from './Camera2D';
 import { GameViewport } from './GameViewport';
 import { SpriteManager } from './SpriteManager';
@@ -23,7 +24,7 @@ export interface ParallaxLayerConfig {
   /** Registered `SpriteManager` source ID to tile. */
   sourceId?: string;
   /** Optional procedural tile painter when no `sourceId` image is used. */
-  onDrawTile?: (ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number) => void;
+  onDrawTile?: (ctx: Draw2D, x: number, y: number, width: number, height: number) => void;
 }
 
 /**
@@ -40,7 +41,7 @@ export class ParallaxLayer {
   repeatX: boolean;
   repeatY: boolean;
   sourceId?: string;
-  onDrawTile?: (ctx: CanvasRenderingContext2D, x: number, y: number, width: number, height: number) => void;
+  onDrawTile?: (ctx: Draw2D, x: number, y: number, width: number, height: number) => void;
 
   private _driftX = 0;
   private _driftY = 0;
@@ -81,7 +82,7 @@ export class ParallaxLayer {
 
   /** Draws the parallax layer across `viewport`. */
   draw(viewport: GameViewport, camera?: Camera2D | null, sprites?: SpriteManager) {
-    const ctx = viewport.Canvas2DContext;
+    const ctx = viewport.Draw;
     if (!ctx) return;
 
     const img = this.sourceId && sprites ? sprites.getSource(this.sourceId) : null;

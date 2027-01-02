@@ -140,7 +140,17 @@ function draw(){
   el('stats').textContent='Frame '+frame+' / 239 · '+info.status+' · '+info.draws+' draws · '+info.triangles+' triangles'
 }
 function resize(){if(verification)return;view.resize(world.clientWidth,world.clientHeight,devicePixelRatio*shell.settings.renderScale)}
-function setup(){view=createViewport(world,{studio:options.has('studio')});resize()}
+const viewOptions={studio:options.has('studio')}
+function setup(){
+  view=game?game.Viewport.Three:createViewport(world,viewOptions)
+  resize()
+}
+function release(){
+  bank?.dispose()
+  if(game)game.unmount()
+  else view?.dispose()
+  shell.dispose()
+}
 el('play').onclick=()=>{playing=!playing;el('play').textContent=playing?'Pause':'Play'}
 el('time').oninput=()=>{if(playing)el('play').click();seconds=Number(el('time').value)/24}
 try {
@@ -150,7 +160,7 @@ try {
       onUpdate(dt){super.onUpdate(dt);advance(dt)}
       onDraw(){draw()}
     }
-    game=new Preview({name:'Viewport',viewport:{renderer:'external',width:960,height:540,dpr:1,bgColor:'transparent',showPerfStats:false,showFocusIndicator:false}})
+    game=new Preview({name:'Viewport',viewport:{viewOptions,width:960,height:540,dpr:1,bgColor:'transparent',showPerfStats:false,showFocusIndicator:false}})
     game.mount(world)
   } else {
     setup()
@@ -172,8 +182,8 @@ try {
   }
   const observer=new ResizeObserver(resize)
   observer.observe(world)
-  addEventListener('pagehide',()=>{observer.disconnect();cancelAnimationFrame(raf);game?.unmount();bank?.dispose();view.dispose();shell.dispose()},{once:true})
+  addEventListener('pagehide',()=>{observer.disconnect();cancelAnimationFrame(raf);release()},{once:true})
   addEventListener('pageshow',e=>{if(e.persisted)location.reload()})
-} catch(e){el('stats').textContent=e.message;view?.dispose()}
+} catch(e){el('stats').textContent=e.message;release()}
 </script>
 </html>

@@ -2,12 +2,14 @@ import assert from 'node:assert/strict'
 import fs from 'node:fs'
 import path from 'node:path'
 import {createHash} from 'node:crypto'
-import {gzipSync} from 'node:zlib'
+import {gzipSync,gunzipSync} from 'node:zlib'
 import {output} from './build.mjs'
 import {buildLessons} from './lessons.mjs'
 
 // By default stage a separate overlay. Explicit sync copies only audited exports.
 const sync=process.argv.includes('--sync-portal')
+const codeOnly=process.argv.includes('--code-only')
+assert.ok(!codeOnly||sync,'--code-only requires --sync-portal and an existing gallery')
 const dest=sync?path.resolve('docs/tutorial'):fs.mkdtempSync(path.join(output,'../gallery-'))
 const inventory=JSON.parse(fs.readFileSync(path.join(output,'inventory.json')))
 const portal=path.resolve('docs/tutorial')
@@ -22,11 +24,16 @@ for(const name of ['cinema','town','office','circus','kungfu']){
     if(file==='celia.glb'){
       const shared=path.join(dest,'models',file+'.gz')
       fs.mkdirSync(path.dirname(shared),{recursive:true})
-      if(name==='cinema')fs.writeFileSync(shared,gzipSync(data))
+      if(codeOnly)assert.ok(gunzipSync(fs.readFileSync(shared)).equals(data),'Existing shared model differs')
+      else if(name==='cinema')fs.writeFileSync(shared,gzipSync(data))
       else assert.equal(sha256,inventory.cinema.files.find(f=>f.file===file).sha256)
       continue
     }
     const target=path.join(dest,['cinema','town','office'].includes(name)?'':'examples',name,file)
+    if(codeOnly&&!/\.(?:html|m?js|css)$/i.test(file)){
+      assert.ok(fs.readFileSync(target).equals(data),'Existing asset differs: '+file)
+      continue
+    }
     fs.mkdirSync(path.dirname(target),{recursive:true})
     if(file==='index.html'&&(name==='town'||requests.includes('celia.glb'))){
       const html=data.toString().replace(/<html\b/i,'<html data-celia="../models/celia.glb.gz"')
@@ -35,7 +42,9 @@ for(const name of ['cinema','town','office','circus','kungfu']){
     }else fs.writeFileSync(target,data)
   }
 }
-await buildLessons(dest)
+await buildLessons(dest,codeOnly)
+// The controller demo imports the shared engine bundle from the portal.
+if(sync)await import('../controller/build.mjs')
 if(sync)console.log('Updated portal demos',dest)
 else {
   for(const file of ['mission-preview.webp','market-preview.webp','islands-preview.webp','beacon-preview.webp','cinema-preview.png','town-preview.png','signal-run-preview.webp','office3d/preview.png','basic/preview.png','basic/index.html','basic/maverick.esm.js']){

@@ -1,3 +1,5 @@
+import { recordSurface } from './gpu-probe';
+recordSurface();
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, SystemPerformance, TimerManager, TweenManager } from '../src';
@@ -285,7 +287,7 @@ test('failed mounted startup rolls back listeners, viewport, and an owned canvas
     parentNode: FakeContainer | null = null;
     listeners: Record<string, Set<Function>> = {};
 
-    getContext() {
+    commands() {
       return { setTransform: () => {} } as unknown as CanvasRenderingContext2D;
     }
 

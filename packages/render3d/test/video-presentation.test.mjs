@@ -9,12 +9,12 @@ test('paused video waits for presentation and cancels pending work',async t=>{
     pause(){},removeAttribute(){},load(){}
   })
   let decoded=0,pixels
-  const canvas={getContext:()=>({drawImage(){pixels=decoded}})}
+  class Frame { constructor(){pixels=decoded} close(){} }
   const tasks=new Map()
   let id=0
   const schedule=fn=>{tasks.set(++id,fn);return id}
   const cancel=key=>tasks.delete(key)
-  const globals={document:{createElement:tag=>tag==='video'?media:canvas},
+  const globals={VideoFrame:Frame,document:{createElement:tag=>{assert.equal(tag,'video');return media}},
     requestAnimationFrame:schedule,cancelAnimationFrame:cancel,
     window:{setTimeout:schedule,clearTimeout:cancel}}
   for(const [name,value] of Object.entries(globals)){

@@ -28,7 +28,7 @@ export class UIPanel extends UINode {
 
   draw(viewport: GameViewport) {
     if (!this.visible) return;
-    const ctx = viewport.Canvas2DContext;
+    const ctx = viewport.Draw;
     ctx.fillStyle = this.backgroundColor;
     ctx.fillRect(this.bounds.x, this.bounds.y, this.bounds.width, this.bounds.height);
     if (this.borderColor && this.borderWidth > 0) {
@@ -126,7 +126,7 @@ export class UIButton extends UINode {
 
   draw(viewport: GameViewport) {
     if (!this.visible) return;
-    const ctx = viewport.Canvas2DContext;
+    const ctx = viewport.Draw;
     let fill = this.colors.normal;
     if (!this.enabled) {
       fill = this.colors.disabled;
@@ -189,7 +189,7 @@ export class UIProgressBar extends UINode {
 
   draw(viewport: GameViewport) {
     if (!this.visible) return;
-    const ctx = viewport.Canvas2DContext;
+    const ctx = viewport.Draw;
     ctx.fillStyle = this.trackColor;
     ctx.fillRect(this.bounds.x, this.bounds.y, this.bounds.width, this.bounds.height);
 

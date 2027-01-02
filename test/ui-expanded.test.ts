@@ -1,3 +1,5 @@
+import { recordSurface } from './gpu-probe';
+recordSurface();
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -152,7 +154,7 @@ test('UITextInput draws a visible caret at the end of focused text', () => {
     strokeRect() {},
     measureText(text: string) { return { width: text.length * 8 }; },
   };
-  const viewport = { Canvas2DContext: ctx, drawText() {} } as unknown as GameViewport;
+  const viewport = { Draw: ctx, drawText() {} } as unknown as GameViewport;
   const input = new UITextInput({ id: 'name-caret', bounds: { x: 52, y: 138, width: 152, height: 22 } });
   const ui = new UIManager();
   ui.add(input);
@@ -186,11 +188,11 @@ test('MAV-008: UIScrollView clamps scroll and clips drawing; drawNineSlice draws
     width: 0,
     height: 0,
     style: {},
-    getContext: () => ({
+    commands: () => ({
       save: () => {},
       restore: () => {},
       setTransform: () => {},
-      clearRect: () => {},
+      clear: () => {},
       fillRect: () => {},
       beginPath: () => {},
       rect: () => {},
@@ -215,9 +217,9 @@ test('MAV-008: UIScrollView clamps scroll and clips drawing; drawNineSlice draws
   scroll.draw(viewport);
   assert.equal(clips, 1);
 
-  drawNineSlice(viewport.Canvas2DContext, { image: { width: 30, height: 30 } as any, border: 6 }, { x: 0, y: 0, width: 100, height: 60 });
+  drawNineSlice(viewport.Draw, { image: { width: 30, height: 30 } as any, border: 6 }, { x: 0, y: 0, width: 100, height: 60 });
   assert.equal(drawImageCalls, 9);
-  drawNineSlice(viewport.Canvas2DContext, { image: { width: 64, height: 32 } as any, border: 4,
+  drawNineSlice(viewport.Draw, { image: { width: 64, height: 32 } as any, border: 4,
     source: { x: 32, y: 0, width: 32, height: 32 } }, { x: 0, y: 0, width: 100, height: 60 });
   assert.equal(drawImageCalls, 18);
   assert.deepEqual(firstSources[9], [32, 0, 4, 4]);

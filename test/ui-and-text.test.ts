@@ -1,3 +1,5 @@
+import { recordSurface } from './gpu-probe';
+recordSurface();
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -10,6 +12,7 @@ import {
   UILabel,
   UIPanel,
   UIProgressBar,
+  UISelection,
   UIStack,
 } from '../src';
 
@@ -23,7 +26,7 @@ test('GameViewport.measureText and drawTextBlock wrap and align multi-line text'
     measureText: (t: string) => ({ width: t.length * 8 }),
     fillText: (text: string, x: number, y: number) => fillCalls.push({ text, x, y }),
   };
-  const fakeCanvas = { width: 0, height: 0, getContext: () => fakeCtx } as unknown as HTMLCanvasElement;
+  const fakeCanvas = { width: 0, height: 0, commands: () => fakeCtx } as unknown as HTMLCanvasElement;
   const logger = new GameLog('test', GameLogLevels.warn);
   const viewport = new GameViewport(new SpriteManager(logger), logger, { width: 360, height: 270, dpr: 1 });
   viewport.attachCanvas(fakeCanvas);
@@ -68,7 +71,7 @@ test('Game.UI consumes pointer events on UIButton and suppresses gameplay mouse 
     style: {} as Record<string, string>,
     tabIndex: 0,
     parentNode: null as unknown,
-    getContext: () => ({
+    commands: () => ({
       setTransform: () => {},
       fillRect: () => {},
       strokeRect: () => {},
@@ -91,6 +94,7 @@ test('Game.UI consumes pointer events on UIButton and suppresses gameplay mouse 
     let buttonClicks = 0;
     let gameplayDowns = 0;
     let gameplayClicks = 0;
+    let gameplayKeyUps = 0;
 
     class UIGame extends Game {
       onReady(): void {
@@ -112,6 +116,7 @@ test('Game.UI consumes pointer events on UIButton and suppresses gameplay mouse 
         gameplayDowns += 1;
       }
       onMouseClick(): void { gameplayClicks += 1; }
+      onKeyUp(): void { gameplayKeyUps += 1; }
     }
 
     const game = new UIGame({ name: 'UIGame', viewport: { width: 360, height: 270, dpr: 1 } });
@@ -139,8 +144,33 @@ test('Game.UI consumes pointer events on UIButton and suppresses gameplay mouse 
     assert.equal(gameplayDowns, 0);
 
     // Keyboard activation while focused
-    listeners['keydown'][0]({ key: 'Enter', code: 'Enter', repeat: false, ctrlKey: false, altKey: false, metaKey: false, shiftKey: false });
+    const key = (key: string) => {
+      const press = Object.assign(new Event('keydown', {cancelable:true}), {key, code:key});
+      listeners['keydown'][0](press);
+      listeners['keyup'][0](Object.assign(new Event('keyup'), {key, code:key}));
+      return press.defaultPrevented;
+    };
+    assert.equal(key('Enter'), true);
     assert.equal(buttonClicks, 2);
+
+    // Closing a non-modal dropdown removes the option under the ensuing browser click.
+    const menu = new UISelection({id:'menu', mode:'dropdown', options:['One','Two'],
+      bounds:{x:120,y:10,width:100,height:20}});
+    game.UI.add(menu);
+    for (const y of [15,55]) {
+      for (const event of ['mousedown','mouseup','click']) listeners[event][0](makeMouse(130,y));
+    }
+    assert.equal(menu.selected, 1);
+    assert.equal(gameplayClicks, 0);
+    assert.equal(key('ArrowUp'), true);
+    assert.equal(menu.selected, 0);
+    assert.equal(key(' '), true);
+    assert.equal(key('End'), true);
+    assert.equal(key('Escape'), true);
+    assert.equal(menu.selected, 0);
+    assert.equal(gameplayKeyUps, 0);
+    assert.equal(key('g'), false);
+    assert.equal(gameplayKeyUps, 1);
 
     // A modal that closes on release must not leak the browser's following click.
     const button = game.UI.get('startBtn') as UIButton;
@@ -166,7 +196,10 @@ test('Game.UI consumes pointer events on UIButton and suppresses gameplay mouse 
 
     // Click outside button (250, 200) -> passes through to gameplay
     listeners['mousedown'][0](makeMouse(250, 200));
+    listeners['mouseup'][0](makeMouse(250, 200));
+    listeners['click'][0](makeMouse(250, 200));
     assert.equal(gameplayDowns, 1);
+    assert.equal(gameplayClicks, 1);
 
     // Disabled button ignores clicks
     game.UI.get('startBtn').enabled = false;

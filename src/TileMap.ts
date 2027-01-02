@@ -1,8 +1,11 @@
+import type { Draw2D } from './GameViewport';
 import { Camera2D } from './Camera2D';
 import { DrawPositions, GameViewport, isoToWorld, worldToIso } from './GameViewport';
 import { SpriteManager } from './SpriteManager';
 import { TileLayout2D, TileStagger2D } from './TileLayout2D';
 import { TileAnimations } from './TileAnimations';
+
+type TileCommand = (draw: Draw2D, camera?: Camera2D) => void;
 
 /** Original projections shared with managed maps. */
 export type TileMapOrientation = 'orthogonal' | 'isometric';
@@ -33,7 +36,7 @@ export interface TileMapConfig extends TileStagger2D {
   tileHeight: number;
   /** Grid projection mode (default `'orthogonal'`). */
   orientation?: TileMapProjection;
-  /** Chunk width/height in tiles for offscreen caching (default `16`). */
+  /** Chunk width/height in tiles for draw command caching (default `16`). */
   chunkSize?: number;
   /** Mapping from numeric/string tile IDs in layer data to registered sprite/source IDs in `SpriteManager`. */
   tilePalette?: Record<string, string>;
@@ -41,7 +44,7 @@ export interface TileMapConfig extends TileStagger2D {
   origin?: DrawPositions;
 }
 
-/** Grid-based 2D/isometric tilemap with chunked offscreen caching. */
+/** Grid-based 2D/isometric tilemap with chunked draw command caching. */
 export class TileMap {
   private _config: Required<Pick<TileMapConfig, 'columns' | 'rows' | 'tileWidth' | 'tileHeight' | 'orientation' | 'chunkSize'>> & {
     tilePalette: Record<string, string>;
@@ -49,7 +52,9 @@ export class TileMap {
   };
   private _layers: Map<string, TileLayer> = new Map();
   private _dirtyChunks: Set<string> = new Set();
-  private _chunkCache: Map<string, HTMLCanvasElement> = new Map();
+  private cachedSprites?: SpriteManager;
+  private cachedRevision = -1;
+  private _chunkCache: Map<string, TileCommand[]> = new Map();
   /** Offset grid for hexagonal and staggered maps. Its centers are relative to the first unshifted cell. */
   readonly layout?: TileLayout2D;
   private animations?: TileAnimations;
@@ -192,7 +197,7 @@ export class TileMap {
     };
   }
 
-  /** Invalidates all cached offscreen chunks so they rebuild on next `draw`. */
+  /** Invalidates all cached draw command chunks so they rebuild on next `draw`. */
   invalidateAllChunks() {
     this._chunkCache.clear();
     this._dirtyChunks.clear();
@@ -206,7 +211,12 @@ export class TileMap {
    * @param camera - Optional `Camera2D` for visibility culling.
    */
   draw(viewport: GameViewport, sprites: SpriteManager, camera?: Camera2D) {
-    const ctx = viewport.Canvas2DContext;
+    if (this.cachedSprites !== sprites || this.cachedRevision !== sprites.revision) {
+      this.invalidateAllChunks();
+      this.cachedSprites = sprites;
+      this.cachedRevision = sprites.revision;
+    }
+    const ctx = viewport.Draw;
     const layers = Array.from(this._layers.values());
     for (let i = 0; i < layers.length; i += 1) {
       const layer = layers[i];
@@ -216,7 +226,7 @@ export class TileMap {
       const prevAlpha = ctx.globalAlpha;
       ctx.globalAlpha = layer.alpha ?? 1;
 
-      if (!viewport.NativeSurface && this._config.orientation === 'orthogonal' && typeof document !== 'undefined') {
+      if (this._config.orientation === 'orthogonal') {
         this.drawOrthogonalChunked(ctx, layer, sprites, camera);
       } else {
         this.drawDirect(ctx, layer, sprites, camera);
@@ -227,39 +237,41 @@ export class TileMap {
   }
 
   private drawTileToContext(
-    ctx: CanvasRenderingContext2D,
+    ctx: Draw2D,
     tileId: number | string | null,
     dx: number,
     dy: number,
     sprites: SpriteManager,
-    dependencies?: Set<number>
+    dependencies?: Set<number>,
+    commands?: TileCommand[]
   ): boolean {
     if (tileId === null || tileId === 0 || tileId === '') {
       return true;
     }
     if (typeof tileId === 'number' && this.animations) tileId = this.animations.display(tileId, dependencies);
     const spriteKey = this._config.tilePalette[String(tileId)] ?? String(tileId);
-    if (sprites.hasSprite(spriteKey)) {
-      const sprite = sprites.getSprite(spriteKey);
-      const img = sprites.getSource(sprite.source);
-      if (img) {
-        const { x: sx, y: sy, width: sw, height: sh } = sprite.spriteCoordinates;
-        const scale = sprite.scale ?? 1;
-        ctx.drawImage(img, sx, sy, sw, sh, dx + sprite.renderOffset.x, dy + sprite.renderOffset.y, sw * scale, sh * scale);
-        return true;
-      }
-      return false;
-    }
-    const img = sprites.getSource(spriteKey);
-    if (img) {
-      ctx.drawImage(img, dx, dy, this._config.tileWidth, this._config.tileHeight);
-      return true;
-    }
-    return false;
+    const sprite = sprites.hasSprite(spriteKey) ? sprites.getSprite(spriteKey) : undefined;
+    const img = sprites.getSource(sprite?.source ?? spriteKey);
+    if (!img) return false;
+
+    const { tileWidth: width, tileHeight: height } = this._config;
+    const submit = (draw: Draw2D) => {
+      if (!sprite) return draw.drawImage(img, dx, dy, width, height);
+      const { x, y, width: w, height: h } = sprite.spriteCoordinates;
+      const scale = sprite.scale ?? 1;
+      draw.drawImage(img, x, y, w, h, dx + sprite.renderOffset.x, dy + sprite.renderOffset.y, w * scale, h * scale);
+    };
+    if (commands) {
+      const bounds = { x: dx, y: dy, width, height };
+      commands.push((draw, camera) => {
+        if (!camera || camera.isVisible(bounds)) submit(draw);
+      });
+    } else submit(ctx);
+    return true;
   }
 
   private drawDirect(
-    ctx: CanvasRenderingContext2D,
+    ctx: Draw2D,
     layer: TileLayer,
     sprites: SpriteManager,
     camera?: Camera2D
@@ -295,7 +307,7 @@ export class TileMap {
   }
 
   private drawOrthogonalChunked(
-    ctx: CanvasRenderingContext2D,
+    ctx: Draw2D,
     layer: TileLayer,
     sprites: SpriteManager,
     camera?: Camera2D
@@ -318,44 +330,30 @@ export class TileMap {
         }
 
         const key = `${layer.name}:${cx}:${cy}`;
-        let chunkCanvas = this._chunkCache.get(key);
-        if (!chunkCanvas || this._dirtyChunks.has(key)) {
-          chunkCanvas = chunkCanvas ?? document.createElement('canvas');
-          chunkCanvas.width = chunkPixelW;
-          chunkCanvas.height = chunkPixelH;
-          const chunkCtx = chunkCanvas.getContext('2d');
+        let commands = this._chunkCache.get(key);
+        if (!commands || this._dirtyChunks.has(key)) {
+          const next: TileCommand[] = [];
           const dependencies = this.animations ? new Set<number>() : undefined;
-          let allSpritesReady = true;
-          if (chunkCtx) {
-            chunkCtx.clearRect(0, 0, chunkPixelW, chunkPixelH);
-            const startCol = cx * cs;
-            const startRow = cy * cs;
-            const endCol = Math.min(this._config.columns, startCol + cs);
-            const endRow = Math.min(this._config.rows, startRow + cs);
-            for (let r = startRow; r < endRow; r += 1) {
-              for (let c = startCol; c < endCol; c += 1) {
-                const tileId = layer.data[r * this._config.columns + c];
-                const drawn = this.drawTileToContext(
-                  chunkCtx,
-                  tileId,
-                  (c - startCol) * this._config.tileWidth,
-                  (r - startRow) * this._config.tileHeight,
-                  sprites,
-                  dependencies
-                );
-                if (!drawn) allSpritesReady = false;
-              }
+          let ready = true;
+          const endCol = Math.min(this._config.columns, (cx + 1) * cs);
+          const endRow = Math.min(this._config.rows, (cy + 1) * cs);
+          for (let r = cy * cs; r < endRow; r++) {
+            for (let c = cx * cs; c < endCol; c++) {
+              const id = layer.data[r * this._config.columns + c];
+              const x = worldX + (c - cx * cs) * this._config.tileWidth;
+              const y = worldY + (r - cy * cs) * this._config.tileHeight;
+              if (!this.drawTileToContext(ctx, id, x, y, sprites, dependencies, next)) ready = false;
             }
           }
-          if (allSpritesReady) {
+          if (ready) {
             if (dependencies?.size) this.animatedChunks.set(key, dependencies);
             else this.animatedChunks.delete(key);
-            this._chunkCache.set(key, chunkCanvas);
+            this._chunkCache.set(key, next);
             this._dirtyChunks.delete(key);
           }
+          commands = next;
         }
-
-        ctx.drawImage(chunkCanvas, worldX, worldY);
+        for (const submit of commands) submit(ctx, camera);
       }
     }
   }

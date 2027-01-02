@@ -16,14 +16,14 @@ test('nested screen masks validate before any GPU submission',()=>{
 
 test('a retained mask stack releases image references and updates parent and inverted child together',()=>{
   const stack=new ScreenMaskStack(),image={},texture={}
-  stack.set([rect,{...rect,image,inverted:true,shape:'ellipse'}],mask=>{
+  stack.set([{...rect,radius:2},{...rect,image,inverted:true,shape:'ellipse'}],mask=>{
     assert.equal(mask.image,image)
     return texture
   })
   const {maskCount,maskImages,maskModes}=stack.uniforms
   assert.equal(maskCount.value,2)
   assert.equal(maskImages.value[1],texture)
-  assert.deepEqual([...maskModes.value.slice(0,6)],[0,0,0,1,1,1])
+  assert.deepEqual([...maskModes.value.slice(0,8)],[0,0,0,2,1,1,1,0])
   stack.set([rect],()=>assert.fail('solid clip requested a texture'))
   assert.equal(maskCount.value,1)
   assert.ok(maskImages.value.every(t=>t===null))

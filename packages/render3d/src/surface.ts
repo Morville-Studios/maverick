@@ -11,6 +11,10 @@ export function openSurface(canvas:HTMLCanvasElement,retain2D:boolean,releaseSce
     // FramebufferTexture requires an RGBA source. World frames still clear opaque.
     const context = canvas.getContext('webgl2', { antialias: true, alpha: true, preserveDrawingBuffer: retain2D })
     if (!context || context.isContextLost()) throw new Error('A working WebGL2 surface is required')
+    // A remounted canvas retains pixel-store flags from the last image or
+    // framebuffer texture. WebGL2 forbids both when Three initializes 3D textures.
+    context.pixelStorei(context.UNPACK_FLIP_Y_WEBGL,false)
+    context.pixelStorei(context.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false)
     renderer = new WebGLRenderer({ canvas, context, antialias: true })
   } catch (cause) {
     throw new ViewportError('webgl2-unavailable', { cause })

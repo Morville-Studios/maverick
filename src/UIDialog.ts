@@ -170,7 +170,7 @@ export class UIDialogBox extends UINode {
 
   draw(viewport: GameViewport) {
     if (!this.visible) return;
-    const ctx = viewport.Canvas2DContext;
+    const ctx = viewport.Draw;
     ctx.fillStyle = this.backgroundColor;
     ctx.fillRect(this.bounds.x, this.bounds.y, this.bounds.width, this.bounds.height);
     ctx.strokeStyle = this.borderColor;

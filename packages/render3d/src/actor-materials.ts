@@ -9,7 +9,9 @@ import {hasPortrait} from './portrait-binding.js'
 type Slot = {mesh:Mesh, base:MeshStandardMaterial, tint?:MeshStandardMaterial}
 const ranks = new WeakMap<Object3D,{rank:number,slot?:Slot,local?:Material | Material[]}>()
 type Draw = {object:Object3D, groupOrder:number, renderOrder:number, material:Material & {id:number}, z:number, id:number}
+export const sharedOpaqueParts=new WeakSet<Object3D>()
 function rank(draw:Draw) {
+  if(sharedOpaqueParts.has(draw.object))return -1
   const order = ranks.get(draw.object)
   const m:Material = draw.material
   // Realistic variants are allocated after the base materials. Keep both

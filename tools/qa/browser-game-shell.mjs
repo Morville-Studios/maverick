@@ -1,9 +1,8 @@
 // node tools/qa/browser-game-shell.mjs [path/to/installed/dist/browser/index.js]
 import assert from 'node:assert/strict'
-import {spawn} from 'node:child_process'
+import {withGameBrowser} from './with-game-browser.mjs'
 import fs from 'node:fs'
 import http from 'node:http'
-import path from 'node:path'
 import {setTimeout as wait} from 'node:timers/promises'
 import {checkGraphicsLayout,checkShellPreferences} from './shell-preferences.mjs'
 import {checkSaveSessions} from './save-sessions.mjs'
@@ -20,81 +19,34 @@ const server=http.createServer((request,response)=>{
     response.end('<!doctype html><title>Game shell test</title><main style="width:min(640px,95vw);height:360px"></main>')
   }
 })
-fs.mkdirSync('.artifacts',{recursive:true})
-const profile=fs.mkdtempSync(path.resolve('.artifacts/game-shell-'))
-const binary=process.env.MAVERICK_CHROMIUM_PATH??(process.platform==='win32'
-  ?'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe':'google-chrome')
-await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve))
-const browser=spawn(binary,['--headless=new','--no-first-run','--remote-debugging-port=0',
-  '--user-data-dir='+profile,'--window-size=960,680','about:blank'],{windowsHide:true,stdio:'ignore'})
-let socket,startError,serial=0
-browser.on('error',error=>{startError=error})
-const pending=new Map(),errors=[]
-function send(method,params={}){
-  return new Promise((resolve,reject)=>{
-    const id=++serial
-    const timeout=setTimeout(()=>{pending.delete(id);reject(Error(method+' timed out'))},15000)
-    pending.set(id,message=>{
-      clearTimeout(timeout)
-      if(message.error)reject(Error(method+' '+message.error.message))
-      else resolve(message.result)
-    })
-    socket.send(JSON.stringify({id,method,params}))
-  })
-}
-async function evaluate(expression){
-  const result=await send('Runtime.evaluate',{expression,awaitPromise:true,returnByValue:true})
-  const error=result.exceptionDetails
-  if(error)throw Error(error.exception?.description??error.text)
-  return result.result.value
-}
-async function until(expression){
-  for(let i=0;i<100;i++){
-    if(errors.length)throw Error(errors.join('\n'))
-    if(await evaluate(expression))return
-    await wait(50)
-  }
-  throw Error('Timed out waiting for '+expression+' '+await evaluate("JSON.stringify([document.fullscreenEnabled,document.fullscreenElement===frame,bar.offsetHeight,shell.fullscreen,frame.outerHTML.slice(0,90),document.hasFocus(),shell.settings])"))
-}
-async function click(label){
-  const point=await evaluate(`(() => {
-    const button=document.querySelector('button[aria-label="'+${JSON.stringify(label)}+'"]')
-    if(!button)return null
-    const bounds=button.getBoundingClientRect()
-    const x=bounds.left+bounds.width/2,y=bounds.top+bounds.height/2
-    return button.contains(document.elementFromPoint(x,y))?{x,y}:null
-  })()`)
-  assert.ok(point,'Button missing or covered: '+label)
-  for(const type of ['mousePressed','mouseReleased'])
-    await send('Input.dispatchMouseEvent',{type,...point,button:'left',clickCount:1})
-}
-async function escape(){
-  for(const type of ['keyDown','keyUp'])
-    await send('Input.dispatchKeyEvent',{type,key:'Escape',code:'Escape',windowsVirtualKeyCode:27})
-}
-try{
-  const portFile=path.join(profile,'DevToolsActivePort')
-  for(let i=0;i<100&&!startError&&!fs.existsSync(portFile);i++)await wait(100)
-  if(startError)throw startError
-  const port=parseInt(fs.readFileSync(portFile,'utf8'),10)
-  const targets=await (await fetch('http://127.0.0.1:'+port+'/json')).json()
-  socket=new WebSocket(targets.find(t=>t.type==='page').webSocketDebuggerUrl)
-  await new Promise((resolve,reject)=>{socket.onopen=resolve;socket.onerror=reject})
-  socket.onmessage=({data})=>{
-    const message=JSON.parse(data)
-    if(message.method==='Log.entryAdded')console.log(message.params.entry.text)
-    if(message.method==='Runtime.exceptionThrown'){
-      const error=message.params.exceptionDetails
-      errors.push(error.exception?.description??error.text)
+await withGameBrowser(server,async({open,send,evaluate,errors})=>{
+  async function until(expression){
+    for(let i=0;i<100;i++){
+      if(errors.length)throw Error(errors.join('\n'))
+      if(await evaluate(expression))return
+      await wait(50)
     }
-    pending.get(message.id)?.(message)
-    pending.delete(message.id)
+    throw Error('Timed out waiting for '+expression+' '+await evaluate("JSON.stringify([document.fullscreenEnabled,document.fullscreenElement===frame,bar.offsetHeight,shell.fullscreen,frame.outerHTML.slice(0,90),document.hasFocus(),shell.settings])"))
+  }
+  async function click(label){
+    const point=await evaluate(`(() => {
+      const button=document.querySelector('button[aria-label="'+${JSON.stringify(label)}+'"]')
+      if(!button)return null
+      const bounds=button.getBoundingClientRect()
+      const x=bounds.left+bounds.width/2,y=bounds.top+bounds.height/2
+      return button.contains(document.elementFromPoint(x,y))?{x,y}:null
+    })()`)
+    assert.ok(point,'Button missing or covered: '+label)
+    for(const type of ['mousePressed','mouseReleased'])
+      await send('Input.dispatchMouseEvent',{type,...point,button:'left',clickCount:1})
+  }
+  async function escape(){
+    for(const type of ['keyDown','keyUp'])
+      await send('Input.dispatchKeyEvent',{type,key:'Escape',code:'Escape',windowsVirtualKeyCode:27})
   }
   console.log((await send('Browser.getVersion')).product)
   await send('Log.enable')
-  await send('Runtime.enable')
-  await send('Page.navigate',{url:'http://127.0.0.1:'+server.address().port+'/'})
-  await until("document.querySelector('main')!==null")
+  await open('/')
   await evaluate(`(async()=>{
     const {mountGameShell,Game}=await import('/engine.js')
     class Demo extends Game {
@@ -103,8 +55,8 @@ try{
       onUpdate(dt){ this.elapsed+=dt }
       onDraw(dt){
         this.elapsed+=dt
-        this.Viewport.Canvas2DContext.fillStyle='#ff0000'
-        this.Viewport.Canvas2DContext.fillRect(0,0,320,180)
+        this.Viewport.Draw.fillStyle='#ff0000'
+        this.Viewport.Draw.fillRect(0,0,320,180)
       }
     }
     if(${fallback})Element.prototype.requestFullscreen=()=>Promise.reject(new Error('Fullscreen disabled'))
@@ -253,9 +205,5 @@ try{
   await checkGameRevisions(evaluate)
   assert.deepEqual(errors,[])
   console.log(fallback?'Viewport fallback':'Native fullscreen','options, Escape, settings and remount passed.')
-}finally{
-  socket?.close()
-  browser.kill()
-  server.close()
-}
+},{flags:['--window-size=960,680'],requestTimeout:15000})
 

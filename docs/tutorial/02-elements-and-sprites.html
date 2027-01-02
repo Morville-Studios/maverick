@@ -53,7 +53,8 @@
         <a href="./index.html#features">Features</a>
         <a class="active" href="./01-quick-start.html">Tutorials</a>
         <a href="./examples.html">Examples</a>
-        <a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://www.npmjs.com/package/@morvillestudios/maverick" target="_blank" rel="noopener">Install via npm</a>
+        <a href="https://github.com/Morville-Studios/maverick" target="_blank" rel="noopener">Fork on GitHub</a>
         <a class="header-cta" href="./01-quick-start.html">Start Building →</a>
       </nav>
     </div>
@@ -61,7 +62,7 @@
 
   <div class="layout">
     <aside class="sidebar">
-      <span class="version-pill">v1.3.0 Wiki</span>
+      <span class="version-pill">v2.0.0 Wiki</span>
       <div class="nav-group">
         <div class="nav-label">Beginner</div>
         <ul class="nav-list">
@@ -304,7 +305,7 @@ const touched = frameRegionsOverlap(this.frames.WorldRegions, target.frames.Worl
       </div>
     </div>
     <div class="footer-bottom">
-      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v1.3.0 • MIT License</span>
+      <span>© 2026 <a href="https://morvillestudios.com" target="_blank" rel="noopener">Morville Studios</a> • Maverick Game Engine™ v2.0.0 • MIT License</span>
       <span><a href="https://maverick.morvillestudios.com" target="_blank" rel="noopener">maverick.morvillestudios.com</a></span>
     </div>
   </footer>
@@ -381,7 +382,7 @@ const touched = frameRegionsOverlap(this.frames.WorldRegions, target.frames.Worl
       onUpdate() {}
       onDraw(game) {
         const worldPos = game.Elements.getWorldPosition(this);
-        const ctx = game.Viewport.Canvas2DContext;
+        const ctx = game.Viewport.Draw;
         ctx.fillStyle = 'rgba(52, 211, 153, 0.25)';
         ctx.beginPath(); ctx.arc(worldPos.x, worldPos.y, 12, 0, Math.PI * 2); ctx.fill();
         ctx.fillStyle = '#34d399';
@@ -430,7 +431,7 @@ const touched = frameRegionsOverlap(this.frames.WorldRegions, target.frames.Worl
 
       onDraw(dt) {
         this.Viewport.clear();
-        const ctx = this.Viewport.Canvas2DContext;
+        const ctx = this.Viewport.Draw;
         ctx.fillStyle = '#1e293b';
         ctx.fillRect(0, 182, 560, 4);
         this.Elements.redrawSorted(this, dt);
@@ -465,7 +466,7 @@ const touched = frameRegionsOverlap(this.frames.WorldRegions, target.frames.Worl
       onUpdate() {}
       onDraw(game) {
         game.Viewport.drawElement(this);
-        const context = game.Viewport.Canvas2DContext;
+        const context = game.Viewport.Draw;
         for (const region of this.frames.WorldRegions) {
           context.strokeStyle = { body: '#22c55e', hurt: '#38bdf8', hit: '#f87171' }[region.role];
           context.lineWidth = 2; context.strokeRect(region.x, region.y, region.width, region.height);
@@ -483,7 +484,7 @@ const touched = frameRegionsOverlap(this.frames.WorldRegions, target.frames.Worl
       report() { const actor = this.fighter; if (!actor) return; log.textContent = `Frame: ${actor.frames.CurrentFrameId} · body: ${actor.Config.collisions.Boxes.length} · hit touches hurt: ${frameRegionsOverlap(actor.frames.WorldRegions, targetHurt, 'hit', 'hurt')}`; }
       onUpdate(dt) { this.Elements.update(this, dt); }
       onDraw(dt) {
-        this.Viewport.clear(); const c = this.Viewport.Canvas2DContext;
+        this.Viewport.clear(); const c = this.Viewport.Draw;
         c.fillStyle = '#1e293b'; c.fillRect(245, 58, 28, 56);
         c.strokeStyle = '#38bdf8'; c.lineWidth = 2; c.strokeRect(245, 58, 28, 56);
         this.Elements.redrawSorted(this, dt);

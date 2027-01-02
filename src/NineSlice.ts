@@ -1,3 +1,4 @@
+import type { Draw2D } from './GameViewport';
 import type { UIRect } from './UINode';
 
 /** Nine-slice sprite border configuration for `drawNineSlice`. */
@@ -12,7 +13,7 @@ export interface NineSliceConfig {
 
 /** Draws a nine-slice stretched panel without distorting corners. */
 export function drawNineSlice(
-  ctx: CanvasRenderingContext2D,
+  ctx: Draw2D,
   slice: NineSliceConfig,
   bounds: UIRect
 ) {

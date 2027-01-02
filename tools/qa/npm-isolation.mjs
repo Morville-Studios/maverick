@@ -36,7 +36,7 @@ function game(mode){
     const canvas=game.mount(document.querySelector('main'),{deferStart:true})
     const view=game.Viewport.Three
     ${mixed?'game.Viewport.draw3D('+frame+')':''}
-    const ctx=game.Viewport.Canvas2DContext
+    const ctx=game.Viewport.Draw
     const pos=${iso?'worldToIso(1,0)':'{x:32,y:16}'}
     ctx.fillStyle='#00ff00'
     ctx.fillRect(pos.x,pos.y,16,16)

@@ -25,7 +25,7 @@ export async function preview(host: HTMLElement, bytes: ArrayBuffer, frame: Fram
     await session.loadGLB('hero', bytes)
     session.render(frame)
     console.log(session.info.requested, session.info.actual, session.info.reason)
-    return session.capture()
+    return await session.capture()
   } finally {
     session.dispose()
   }

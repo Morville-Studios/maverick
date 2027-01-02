@@ -71,6 +71,9 @@ export class SpriteManager {
   sources: { [key: string]: SpriteSource };
   /** Registered sprite metadata entries keyed by sprite ID. */
   sprites: { [key: string]: SpriteConfig };
+  private _revision = 0;
+  /** Invalidate retained draw commands when their image or atlas entry changes. */
+  get revision() { return this._revision; }
   private _logger: GameLog;
   private _loadPromises: { [key: string]: Promise<void> };
   private _cacheBustToken: string | null = null;
@@ -83,6 +86,7 @@ export class SpriteManager {
   /** @internal */
   aliasLoaded(from:string,id:string) {
     if (this.hasSource(id) || !this.getSource(from)) throw Error('Invalid image alias')
+    this._revision++;
     this.sources[id] = this.sources[from]
     this._loadPromises[id] = Promise.resolve()
   }
@@ -135,6 +139,7 @@ export class SpriteManager {
       image,
       state: 'loading',
     };
+    this._revision++;
     this.sources[id] = source;
 
     this._loadPromises[id] = new Promise<void>((resolve, reject) => {
@@ -220,6 +225,7 @@ export class SpriteManager {
       throw new Error(`Sprite source ID '${sourceId}' does not exist`);
     }
 
+    this._revision++;
     this.sprites[id] = { ...DEFAULT_CONFIG, ...config };
     this._logger.debug(`Generated new Sprite ID#'${id}'.`);
   }
@@ -247,6 +253,7 @@ export class SpriteManager {
   /** Removes a named sprite definition without unloading its shared source image. */
   removeSprite(id: string): boolean {
     if (!this.sprites[id]) return false;
+    this._revision++;
     delete this.sprites[id];
     return true;
   }
@@ -259,6 +266,7 @@ export class SpriteManager {
     if (!this.sources[sourceId]) {
       return false;
     }
+    this._revision++;
     delete this.sources[sourceId];
     delete this._loadPromises[sourceId];
     const spriteKeys = Object.keys(this.sprites);
@@ -274,6 +282,7 @@ export class SpriteManager {
 
   /** Unloads all registered image sources and sprite definitions. */
   unloadAll() {
+    this._revision++;
     this.sources = Object.create(null);
     this.sprites = Object.create(null);
     this._loadPromises = Object.create(null);

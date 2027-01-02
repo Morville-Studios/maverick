@@ -1,3 +1,5 @@
+import { recordSurface } from './gpu-probe';
+recordSurface();
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -82,7 +84,7 @@ test('GameViewport applies beginCamera/endCamera and element rotation/flip/alpha
   const fakeCanvas = {
     width: 0,
     height: 0,
-    getContext: () => fakeCtx,
+    commands: () => fakeCtx,
   } as unknown as HTMLCanvasElement;
 
   const prevImage = (globalThis as any).Image;

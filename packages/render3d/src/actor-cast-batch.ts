@@ -1,6 +1,7 @@
 import {DataArrayTexture,DataTexture,FloatType,Group,InstancedBufferAttribute,InstancedBufferGeometry,Matrix3,Matrix4,
   MeshStandardMaterial,RGBAFormat,SkinnedMesh,type Camera,type Object3D} from 'three'
 import type {Actor3D} from './scene.js'
+import {characterMaterial} from './character-passes.js'
 import {InstanceTransforms,morphMask,weightLanes,writeAffinePalette,writeJointTranslation,rigidWeights,translationOnly} from './actor-vertex.js'
 import {TransparentPart} from './actor-transparent.js'
 import {ActorMotionRow} from './actor-motion-row.js'
@@ -9,6 +10,24 @@ import {batchShader,compactCastSize} from './actor-batch-shader.js'
 
 export type Part=SkinnedMesh<import('three').BufferGeometry,MeshStandardMaterial>
 export interface Entry {root:Object3D;parts:Part[];spec:Actor3D}
+
+// Equal-length morph readers share a shader when they start in the same
+// RGBA lane. Pair complementary tails without padding or reordering draws.
+export function morphOffsets(parts:Part[],start:number,align:boolean){
+  const lengths=parts.map(p=>p.morphTargetInfluences?.length??0)
+  const order=lengths.map((_,i)=>i)
+  if(align){
+    const lanes:number[][]=[[],[],[],[]]
+    for(const i of order)lanes[lengths[i]%4].push(i)
+    order.length=0
+    order.push(...lanes[0])
+    while(lanes[1].length&&lanes[3].length)order.push(lanes[1].pop()!,lanes[3].pop()!)
+    order.push(...lanes[2],...lanes[1],...lanes[3])
+  }
+  const offsets:number[]=[]
+  for(const i of order){offsets[i]=start;start+=lengths[i]}
+  return offsets
+}
 const identity=new Matrix4(),modelView=new Matrix4(),normal=new Matrix3()
 // Layer and expression overrides affect the palette even at identical clip times.
 const signature=(spec:Actor3D)=>spec.clipLayers||spec.clipOrder||spec.jointOffsets||spec.morphs||
@@ -34,7 +53,7 @@ export class CastBatch {
   readonly rows=new Map<string,number>()
   readonly meshes:(Part|undefined)[]=[]
   readonly originals:Part[][]
-  readonly offsets:number[]=[]
+  readonly offsets:number[]
   readonly transparent=new Map<Part,MeshStandardMaterial>()
   readonly placements:ActorMotionRow[]=[]
   readonly alpha:number[]=[]
@@ -47,7 +66,8 @@ export class CastBatch {
   readonly layers=new Map<number,TransparentPart>()
   ordered=false
   ready=false
-  constructor(readonly count:number,entries:Entry[]){
+  #preparedScope?:object
+  constructor(readonly count:number,entries:Entry[],align=false){
     this.originals=entries.map(e=>e.parts)
     const template=this.originals[0]
     this.compact=count>=compactCastSize&&entries.every(({root,parts})=>{
@@ -82,15 +102,14 @@ export class CastBatch {
         for(let joint=0;joint<this.bones;joint++)this.instances.data[start+20+4*joint+3]=1
     }
     this.transforms=new InstanceTransforms(count)
-    let offset=12*this.bones
-    for(const source of template){
-      this.offsets.push(offset)
+    this.offsets=morphOffsets(template,12*this.bones,align)
+    for(const [index,source] of template.entries()){
+      const offset=this.offsets[index]
       // Transparent parts keep their original sorted submission. Never build
       // a second geometry or instanced tint buffer for them.
       if(source.material.transparent){
         this.alpha.push(this.meshes.length)
         this.meshes.push(undefined)
-        offset+=source.morphTargetInfluences?.length??0
         continue
       }
       const geometry=new InstancedBufferGeometry()
@@ -103,7 +122,7 @@ export class CastBatch {
       if(mask)geometry.setAttribute('hasMorph',mask)
       const colors=new Float32Array(3*count)
       geometry.setAttribute('batchTint',new InstancedBufferAttribute(colors,3))
-      const material=source.material.clone()
+      const material=characterMaterial(source.material.clone(),source.material)
       material.color.setHex(0xffffff)
       this.setTranslation.push(batchShader(source.material,material,this.poses.map,this.instances.map,offset,weightLanes(geometry),source.morphTargetInfluences?.length??0,undefined,!!mask,rigidWeights(geometry),this.packed,colors))
       const mesh=new SkinnedMesh(geometry,material)
@@ -123,11 +142,10 @@ export class CastBatch {
       this.group.add(mesh)
       this.transforms.attach(geometry)
       this.meshes.push(mesh)
-      offset+=source.morphTargetInfluences?.length??0
     }
   }
 
-  prepare(entries:Entry[],camera:Camera,fast=false,renderer?:import('three').WebGLRenderer){
+  prepare(entries:Entry[],camera:Camera,fast=false,renderer?:import('three').WebGLRenderer,scope?:object){
     // Packed translations are world-space. Moving a root invalidates its row.
     const keys=entries.map(e=>this.packed?signature(e.spec)+'@'+e.root.matrixWorld.elements.join(','):signature(e.spec))
     const pinned=new Set(keys),rows=this.rows
@@ -172,19 +190,21 @@ export class CastBatch {
         if(this.compact&&!this.packed)this.placements[row]=new ActorMotionRow(entries[j].root,mesh)
         const data=this.poses.data
         let offset=row*poseWidth
-        if(this.packed)offset=writeAffinePalette(data,offset,palette,this.bones)
+        if(this.packed)writeAffinePalette(data,offset,palette,this.bones)
         else for(let k=0;k<this.bones;k++){
           for(let x=0;x<12;x++)data[offset++]=palette[k*16+x]
         }
-        for(const p of parts)if(p.morphTargetInfluences){
-          data.set(p.morphTargetInfluences,offset)
-          offset+=p.morphTargetInfluences.length
+        for(let i=0;i<parts.length;i++){
+          const weights=parts[i].morphTargetInfluences
+          if(weights)data.set(weights,row*poseWidth+this.offsets[i])
         }
       }
       translate=translate&&translationOnly(mesh.matrixWorld)&&translationOnly(mesh.bindMatrixInverse)&&mesh.bindMatrix.equals(identity)
       mesh.matrixWorld.toArray(data,start)
       data[start+16]=row
-      if(fast&&reuse)continue
+      // Feeds share one immutable pose. Model-view transforms below still
+      // depend on the lens, while joint translations and tint do not.
+      if((fast||scope&&scope===this.#preparedScope)&&reuse)continue
       if(!this.packed)for(let k=0;k<this.bones;k++){
         const i=start+20+4*k
         if(reuse){
@@ -227,6 +247,7 @@ export class CastBatch {
     this.ordered=fast&&translate&&this.count>=64
     this.shapes.update(this,renderer)
     this.submitEarly=fast
+    this.#preparedScope=scope
     this.transforms.commit(translate)
     if(!this.packed||!translate||this.alpha.length)this.instances.map.needsUpdate=true
     return true

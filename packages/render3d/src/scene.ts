@@ -171,7 +171,12 @@ export interface LiveSkin {
 export interface ScreenEffects {
   ambient?: number
   darkness?: number
-  lights?: readonly {x:number, y:number, radius:number, intensity:number, color:number}[]
+  lights?: readonly {x:number, y:number, radius:number, intensity:number, color:number, height?:number}[]
+  /** Logical screen coordinates. Supply normals only for a surface that uses normal mapping. */
+  shadows?: {
+    blockers: readonly (readonly {x:number,y:number}[])[]
+    normalAt?:(x:number,y:number)=>readonly [number,number,number]
+  }
   vignette?: number
   tint?: number
   glow?: number
@@ -185,6 +190,12 @@ export interface ScreenMask {
   width:number
   height:number
   shape?:'rectangle'|'ellipse'
+  /** Four convex vertices in mask space. Repeat the final point for a triangle. */
+  polygon?:readonly number[]
+  /** Logical corner radius for a rectangular mask. */
+  radius?:number
+  /** Screen to local mask coordinates. */
+  inverse?:readonly [number,number,number,number,number,number]
   image?:ScreenItem['image']
   smoothing?:boolean
   dynamic?:boolean
@@ -193,6 +204,14 @@ export interface ScreenMask {
 }
 
 export interface ScreenItem {
+  /** Sample a cached one-row color ramp along a line or concentric radial axis. */
+  gradient?:readonly [number,number,number,number] | readonly [number,number,number,number,number,number]
+  /** Box coverage in local coordinates. Positive radius rounds corners, negative bevels them. */
+  box?:readonly [centerX:number,centerY:number,halfWidth:number,halfHeight:number,radius:number,lineWidth:number]
+  /** Blur radius of the shape's shadow. */
+  blur?:number
+  /** Grayscale amount and brightness multiplier in display color space. */
+  adjust?:readonly [number,number]
   /** Up to eight nested masks. Share the same array across adjacent siblings to batch them. */
   masks?:readonly ScreenMask[]
   /** Circular coverage in local pixels. A negative radius cuts out the centre. */
@@ -214,8 +233,10 @@ export interface ScreenItem {
   /** Upload changed pixels once per frame for a mutable source. */
   dynamic?: boolean
   smoothing?: boolean
+  /** Prefilter a complete static image for minification. Never applied to atlas crops. */
+  mipmaps?:boolean
   /** Borrowed for this draw. The caller closes decoded frames after rendering. */
-  image?: HTMLImageElement | HTMLCanvasElement | ImageBitmap | OffscreenCanvas | VideoFrame
+  image?: import('./game-video.js').VideoImage | import('./gpu-image-types.js').GPUImage | HTMLImageElement | HTMLCanvasElement | ImageData | ImageBitmap | OffscreenCanvas | VideoFrame
   /** Atlas rectangle in source pixels. */
   crop?: readonly [number, number, number, number]
   /** Clip rectangle in logical pixels. */
@@ -306,19 +327,33 @@ export function validateScreen(pass: ScreenPass, limit: number): void {
       if (amount !== undefined) check(Number.isFinite(amount) && amount >= 0 && amount <= 1,'effect strength')
     color(fx.ambient ?? 0)
     color(fx.tint ?? 0xffffff)
+    if(fx.shadows){
+      for(const ring of fx.shadows.blockers)for(const point of ring)
+        check(Number.isFinite(point.x)&&Number.isFinite(point.y),'shadow blocker')
+    }
     for (const light of fx.lights ?? []) {
+      if(light.height!==undefined)check(Number.isFinite(light.height),'light height')
       check([light.x,light.y,light.radius,light.intensity].every(Number.isFinite) &&
         light.radius > 0 && light.intensity >= 0 && light.intensity <= 1,'point light')
       color(light.color)
     }
   }
   for (const item of pass.items) {
+    if(item.gradient)check(!!item.image&&[4,6].includes(item.gradient.length)&&item.gradient.every(Number.isFinite),'gradient')
+    if(item.box)check(item.box.length===6&&item.box.every(Number.isFinite)&&item.box[2]>=0&&item.box[3]>=0&&
+      item.box[4]>=-Math.min(item.box[2],item.box[3])&&item.box[5]>=0,'rounded box')
+    if(item.blur!==undefined)check(Number.isFinite(item.blur)&&item.blur>=0,'shadow blur')
+    if(item.adjust)check(item.adjust.length===2&&item.adjust.every(Number.isFinite)&&item.adjust[0]>=0&&item.adjust[0]<=1&&item.adjust[1]>=0,'color adjustment')
     if(item.masks!==undefined){
       check(Array.isArray(item.masks)&&item.masks.length<=maskDepth,'mask stack')
       for(const m of item.masks){
         check(!!m&&Number.isFinite(m.x)&&Number.isFinite(m.y)&&
           Number.isFinite(m.width)&&m.width>0&&Number.isFinite(m.height)&&m.height>0,'mask bounds')
         check(m.shape===undefined||m.shape==='rectangle'||m.shape==='ellipse','mask shape')
+        if(m.polygon)check(m.polygon.length===8&&m.polygon.every(Number.isFinite)&&
+          !m.radius&&m.shape!=='ellipse','mask polygon')
+        if(m.radius!==undefined)check(Number.isFinite(m.radius)&&m.radius>=0,'mask radius')
+        if(m.inverse)check(m.inverse.length===6&&m.inverse.every(Number.isFinite),'mask transform')
         for(const flag of [m.inverted,m.smoothing,m.dynamic])
           check(flag===undefined||typeof flag==='boolean','mask flag')
         if(m.image!==undefined){
@@ -363,12 +398,13 @@ export function validateFrame(frame: Frame3D, textureLimit = Infinity): void {
     c.kind === 'orthographic' && c.height > 0 && Number.isFinite(c.height), 'projection')
   const probes=frame.reflectionProbes??(frame.reflectionProbe===undefined?[]:[frame.reflectionProbe])
   check(Array.isArray(probes)&&probes.length<=4&&!(frame.reflectionProbe&&frame.reflectionProbes),'reflection probe count')
-  const bound=new Set<string>()
+  let bound:Set<string>|undefined
   for (const probe of probes) {
     if(frame.reflectionProbes)check(Array.isArray(probe?.receivers)&&!!probe.receivers.length,'local probe receivers')
     if(probe?.receivers){
       check(Array.isArray(probe.receivers),'probe receivers')
       for(const id of probe.receivers){
+        bound??=new Set()
         check(!bound.has(id)&&frame.nodes.some(n=>n.id===id&&n.shape!=='group'),'probe receiver')
         bound.add(id)
       }
@@ -425,8 +461,16 @@ export function validateFrame(frame: Frame3D, textureLimit = Infinity): void {
     if (actor.scale !== undefined) check(Number.isFinite(actor.scale) && actor.scale > 0, 'actor scale')
   }
   check(!(frame.live && frame.liveGroups), "ambiguous live groups")
+  validateNodes(frame,textureLimit)
+  for(const pass of frame.overlays??[])validateScreen(pass,textureLimit)
+}
+
+function validateNodes(frame:Frame3D,textureLimit:number){
+  if(Array.isArray(frame.nodes)&&frame.nodes.length===0&&frame.screens==null)return
   const byId = new Map<string, Node3D>()
+  let hasParents=false
   for (const node of frame.nodes) {
+    if(node.parent!==undefined)hasParents=true
     check(!!node.id && !byId.has(node.id), 'node ID')
     check(['group','box','sphere'].includes(node.shape), 'shape')
     byId.set(node.id, node)
@@ -440,26 +484,28 @@ export function validateFrame(frame: Frame3D, textureLimit = Infinity): void {
     if(node.emissive!==undefined)check(Number.isInteger(node.emissive)&&node.emissive>=0&&node.emissive<=0xffffff,'emissive')
     for (const v of [node.roughness ?? 1, node.metalness ?? 0]) check(v >= 0 && v <= 1, 'material')
   }
-  const assigned = new Set<string>()
+  let assigned:Set<string>|undefined
   for (const screen of frame.screens ?? []) {
+    assigned??=new Set()
     check(byId.get(screen.node)?.shape === 'box' && !assigned.has(screen.node), 'screen node')
     assigned.add(screen.node)
     validateScreen(screen, textureLimit)
     check(Number.isInteger(screen.width) && Number.isInteger(screen.height), 'texture dimensions')
   }
-  for (const pass of frame.overlays ?? []) validateScreen(pass,textureLimit)
-  const resolved = new Set<string>()
+  if(!hasParents)return
+  // Mark each ancestor with the node that first reached it. Revisiting a
+  // mark from this walk is a cycle. An earlier walk already reached a root.
+  const visited = new Map<string,Node3D>()
   for (const node of frame.nodes) {
-    const path = new Set<string>()
     let cursor: Node3D | undefined = node
-    while (cursor && !resolved.has(cursor.id)) {
-      check(!path.has(cursor.id), 'parent cycle')
-      path.add(cursor.id)
-      if (cursor.parent === undefined) break
+    while (cursor && cursor.parent!==undefined) {
+      const previous=visited.get(cursor.id)
+      check(previous!==node,'parent cycle')
+      if(previous)break
+      visited.set(cursor.id,node)
       cursor = byId.get(cursor.parent)
       check(!!cursor, 'missing parent')
     }
-    for (const id of path) resolved.add(id)
   }
 }
 

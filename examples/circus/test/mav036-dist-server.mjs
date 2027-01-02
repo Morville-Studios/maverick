@@ -31,8 +31,8 @@ const server = http.createServer(async (req, res) => {
     if (url.searchParams.get('harness') === '1' && /^dist[\\/]assets[\\/]index-.*\.js$/.test(relPath)) {
       const source = body.toString('utf8');
       const instrumented = source.replace(
-        /await ([A-Za-z0-9_$]+)\.initialize\(\)/,
-        'await (window.__circusDistGame=$1).initialize()'
+        /await ([A-Za-z0-9_$]+)\.launchCircus\(/,
+        'await (window.__circusDistGame=$1).launchCircus('
       );
       if (instrumented === source) {
         res.writeHead(500).end('Could not instrument built dist bundle');

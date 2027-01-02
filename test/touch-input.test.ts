@@ -1,3 +1,5 @@
+import { recordSurface } from './gpu-probe';
+recordSurface();
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { Game, InputManager } from '../src';
@@ -43,7 +45,7 @@ test('MAV-006: Game.mount registers touch listeners, scales coordinates, and cle
     style: {},
     tabIndex: -1,
     appendChild: () => {},
-    getContext: () => ({ save: () => {}, restore: () => {}, setTransform: () => {}, clearRect: () => {}, fillRect: () => {}, strokeRect: () => {}, fillText: () => {} }),
+    commands: () => ({ save: () => {}, restore: () => {}, setTransform: () => {}, clear: () => {}, fillRect: () => {}, strokeRect: () => {}, fillText: () => {} }),
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 800, height: 400 }),
     addEventListener: (ev: string, fn: Function) => listeners.set(ev, fn),
     removeEventListener: (ev: string) => listeners.delete(ev),

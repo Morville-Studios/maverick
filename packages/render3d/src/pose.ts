@@ -115,6 +115,13 @@ export interface JointLimit3D {
   twist?:readonly [number,number]
 }
 
+// Project the desired local frame, then return an additive correction.
+function limitedDelta(pose:PoseSample3D,index:number,delta:Quaternion,limit:JointLimit3D){
+  const local=rotation(pose.rotations.subarray(4*index,4*index+4))
+  const desired=local.clone().multiply(delta)
+  return local.invert().multiply(rotation(limitJointRotation3D(desired.toArray(),limit)))
+}
+
 /** Constrain a local XYZW orientation relative to an authored neutral frame.
  * At a perpendicular half turn the decomposition is singular. Use zero twist. */
 export function limitJointRotation3D(local:ArrayLike<number>,limit:JointLimit3D):[number,number,number,number] {
@@ -130,7 +137,18 @@ export function limitJointRotation3D(local:ArrayLike<number>,limit:JointLimit3D)
   const projection=axis.x*q.x+axis.y*q.y+axis.z*q.z
   const twist=Math.hypot(projection,q.w)<1e-12?0:2*Math.atan2(projection,q.w)
   const axial=new Quaternion().setFromAxisAngle(axis,-twist)
-  const cone=new Quaternion().rotateTowards(q.multiply(axial),swing)
+  q.multiply(axial)
+  const cone=new Quaternion()
+  // At very small angles w can round to one even for a nonzero swing.
+  // Keep the vector part when applying the cone instead of losing that arc.
+  if(Math.abs(q.w)>=1-Number.EPSILON){
+    const sine=Math.hypot(q.x,q.y,q.z)
+    if(sine>0){
+      const half=Math.min(swing/2,Math.atan2(sine,Math.abs(q.w)))
+      const scale=(q.w<0?-1:1)*Math.sin(half)/sine
+      cone.set(q.x*scale,q.y*scale,q.z*scale,Math.cos(half))
+    }
+  }else cone.rotateTowards(q,swing)
   return rest.multiply(cone).multiply(axial.setFromAxisAngle(axis,Math.max(low,Math.min(high,twist)))).normalize().toArray()
 }
 
@@ -167,11 +185,7 @@ export function constrainLimb3D(pose:PoseSample3D,input:{
   const result:Record<string,Vec3>={[input.base]:first,[input.middle]:second}
   if(orientation||input.endLimit){
     let delta=orientation?turnedEnd(a,b,c,first,second).invert().multiply(c.slerp(orientation,amount)):new Quaternion()
-    if(input.endLimit){
-      const local=rotation(pose.rotations.subarray(4*ids[2],4*ids[2]+4))
-      const desired=local.clone().multiply(delta)
-      delta=local.invert().multiply(rotation(limitJointRotation3D(desired.toArray(),input.endLimit)))
-    }
+    if(input.endLimit)delta=limitedDelta(pose,ids[2],delta,input.endLimit)
     result[input.end]=angles(delta)
   }
   return result
@@ -179,12 +193,14 @@ export function constrainLimb3D(pose:PoseSample3D,input:{
 
 /** Use a terrain contact under the animated ankle. Return additive local rotations.
  * The sole normal defaults to local +Y. Replay the same pose with these offsets.
- * Supply a world-space pole in front of the knee and an unmodified pose sample. */
+ * Supply a world-space pole in front of the knee and an unmodified pose sample.
+ * error is reach error in metres to the blended target. alignmentError is the
+ * remaining sole-to-ground angle in radians. Inspect both before claiming support. */
 export function plantFoot3D(pose:PoseSample3D, options:{
   hip:string; knee:string; ankle:string; pole:Vec3
   contact:Vec3; normal:Vec3; soleAxis?:Vec3; clearance?:number
-  weight?:number; bend?:readonly [number,number]
-}):{ jointOffsets:JointOffsets3D; end:Vec3; error:number }{
+  weight?:number; bend?:readonly [number,number]; endLimit?:JointLimit3D
+}):{ jointOffsets:JointOffsets3D; end:Vec3; error:number; alignmentError:number }{
   const {hip,knee,ankle,contact,pole,bend,clearance=0}=options
   const names=[hip,knee,ankle],ids=names.map(name=>pose.joints.indexOf(name))
   requireValid(new Set(ids).size===3&&ids.every(i=>i>=0),'Invalid foot chain')
@@ -193,7 +209,7 @@ export function plantFoot3D(pose:PoseSample3D, options:{
   const [base,middle,end]=ids.map(i=>vector(pose.worldMatrices.subarray(16*i+12,16*i+15)))
   const [a,b,c]=ids.map(i=>rotation(pose.worldRotations.subarray(4*i,4*i+4)))
   const mix=weight(options.weight??1)
-  if(!mix)return {jointOffsets:{},end:end.toArray(),error:0}
+  if(!mix)return {jointOffsets:{},end:end.toArray(),error:0,alignmentError:sole.applyQuaternion(c).angleTo(up)}
   const target=end.clone().lerp(vector(contact).addScaledVector(up.normalize(),clearance),mix)
   const limb=solveLimb3D({
     base:base.toArray(),middle:middle.toArray(),end:end.toArray(),
@@ -201,8 +217,11 @@ export function plantFoot3D(pose:PoseSample3D, options:{
   })
   // Cancel both parent turns before aligning the sole. Preserve the original twist.
   const adjusted=turnedEnd(a,b,c,limb.baseOffset,limb.middleOffset)
-  const align=new Quaternion().setFromUnitVectors(sole.normalize().applyQuaternion(c),up)
+  const align=new Quaternion().setFromUnitVectors(sole.clone().normalize().applyQuaternion(c),up)
   const goal=new Quaternion().slerp(align,mix).multiply(c)
-  const foot=angles(adjusted.invert().multiply(goal))
-  return {jointOffsets:{[hip]:limb.baseOffset,[knee]:limb.middleOffset,[ankle]:foot},end:limb.end,error:limb.error}
+  const delta=adjusted.clone().invert().multiply(goal)
+  const local=options.endLimit?limitedDelta(pose,ids[2],delta,options.endLimit):delta
+  const alignmentError=sole.applyQuaternion(adjusted.multiply(local)).angleTo(up)
+  return {jointOffsets:{[hip]:limb.baseOffset,[knee]:limb.middleOffset,[ankle]:angles(local)},end:limb.end,
+    error:limb.error,alignmentError}
 }

@@ -1,4 +1,6 @@
 import {drawSmallCast} from './small-morphs.js'
+import {sharedOpaqueParts} from './actor-materials.js'
+import {viewScope} from './skin-cache.js'
 import type {ActorBatchStats3D} from './diagnostics.js'
 import {Matrix4,MeshStandardMaterial,SkinnedMesh,type Group,type Camera,type Object3D,type Scene} from 'three'
 import type {Actor3D} from './scene.js'
@@ -6,10 +8,12 @@ import {submitTransparent} from './actor-transparent.js'
 import {CastBatch,compatible,type Part,type Entry} from './actor-cast-batch.js'
 
 const cache=new WeakMap<Scene,ActorBatches>()
+export const canBatchActors=(scene:Scene)=>cache.get(scene)?.sharedMaterials===true
+export const releaseSharedActors=(scene:Scene)=>cache.get(scene)?.releaseShared()
 const identity=new Matrix4()
 
 const observations=new WeakMap<Scene,ActorBatchStats3D>()
-type PanelMode='shadows'|'jitter'
+type PanelMode='shadows'|'jitter'|'shared'
 const panelModes=new WeakMap<Scene,PanelMode>()
 /** Scope the policy to one beauty draw, never data passes or XR. */
 export function drawPanelActors(scene:Scene,mode:PanelMode,draw:()=>void){
@@ -49,13 +53,27 @@ export class ActorBatches {
   #active=new Map<string,CastBatch>()
   #entries=new Map<string,Entry[]>()
   #parts=new WeakMap<Object3D,Part[]>()
-  constructor(private scene:Scene){cache.set(scene,this)}
+  #partial?:ActorBatches
+  #list:readonly Actor3D[]=[]
+  #filtered=new WeakMap<Object3D,Part[]>()
+  constructor(private scene:Scene,readonly sharedMaterials=false,private partial=false){
+    if(!partial)cache.set(scene,this)
+  }
+  shared(){
+    if(!this.#partial){
+      this.#partial=new ActorBatches(this.scene,true,true)
+      this.#partial.sync(this.#list)
+    }
+    return this.#partial
+  }
   sync(list:readonly Actor3D[]){
+    this.#list=list
+    this.#partial?.sync(list)
     this.#entries.clear()
     const byId=new Map(list.map(a=>[a.id,a]))
     for(const root of this.scene.children){
       const spec=byId.get(root.userData.actorId)
-      if(!spec||spec.attachedTo||spec.animatedBounds||spec.showSkeleton||spec.localPose||spec.shader||spec.portrait)continue
+      if(!spec||spec.attachedTo||spec.animatedBounds||spec.showSkeleton||spec.localPose||spec.shader||(!this.partial&&spec.portrait))continue
       let parts=this.#parts.get(root)
       if(!parts){
         const found:Part[]=[]
@@ -72,6 +90,17 @@ export class ActorBatches {
         this.#parts.set(root,parts=valid?found:[])
       }
       if(!parts.length)continue
+      // Keep portrait surfaces and sorted transparency on the original rig.
+      // The subset has its own cache, never used by plain or data passes.
+      if(this.partial){
+        const materials=spec.portrait?.materials
+        const next=parts.filter(p=>p.material instanceof MeshStandardMaterial&&
+          !p.material.transparent&&p.material.depthWrite&&!materials?.[p.material.name])
+        if(!next.length)continue
+        const prior=this.#filtered.get(root)
+        if(prior&&prior.length===next.length&&prior.every((p,i)=>p===next[i]))parts=prior
+        else this.#filtered.set(root,parts=next)
+      }
       const entries=this.#entries.get(spec.asset)??[]
       entries.push({root,spec,parts})
       this.#entries.set(spec.asset,entries)
@@ -165,6 +194,11 @@ export class ActorBatches {
       this.scene.matrixWorldAutoUpdate=false
       for(const [id,entries] of this.#entries){
         if(entries.length<2||entries.length>1024){if(stats)fallback(stats,'count');continue}
+        if(this.partial&&entries.some(e=>e.parts.length!==entries[0].parts.length||
+          e.parts.some((p,i)=>p.geometry!==entries[0].parts[i].geometry))){
+          if(stats)fallback(stats,'materialOrRig')
+          continue
+        }
         if(!entries.every(e=>e.root.visible&&compatible(e.parts)&&
           e.parts.every((p,i)=>p.receiveShadow===entries[0].parts[i].receiveShadow))){
           if(stats)fallback(stats,'materialOrRig')
@@ -174,13 +208,16 @@ export class ActorBatches {
         const positions=new Set(entries.map(e=>e.root.position.toArray().join('/')))
         if(positions.size!==entries.length){if(stats)fallback(stats,'coincident');continue}
         let batch=this.#active.get(id)
-        if(!batch)this.#active.set(id,batch=new CastBatch(entries.length,entries))
+        if(!batch){
+          this.#active.set(id,batch=new CastBatch(entries.length,entries,this.partial))
+          if(this.partial)for(const mesh of batch.meshes)if(mesh)sharedOpaqueParts.add(mesh)
+        }
         batch.ready=false
-        batch.prepare(entries,camera)
+        batch.prepare(entries,camera,false,undefined,this.partial?viewScope(this.scene):undefined)
         if(casters)for(const {parts} of entries)for(const p of parts)
           if(!p.material.transparent)casters.set(p,p.layers.mask)
         batch.hideSources(entries,hidden)
-        batch.ready=batch.compact&&!batch.packed&&entries.every(({spec:s})=>!s.colors&&s.motion&&!s.morphs&&!s.morphOffsets&&!s.meshMorphs&&
+        batch.ready=!this.partial&&batch.compact&&!batch.packed&&entries.every(({spec:s})=>!s.colors&&s.motion&&!s.morphs&&!s.morphOffsets&&!s.meshMorphs&&
           !s.clipLayers&&!s.clipOrder&&!s.jointOffsets&&!s.blend)
         this.scene.add(batch.group)
         added.push(batch.group)
@@ -193,7 +230,13 @@ export class ActorBatches {
       for(const group of added)group.removeFromParent()
     }
   }
+  releaseShared(){
+    this.#partial?.dispose()
+    this.#partial=undefined
+  }
   dispose(){
+    this.releaseShared()
+    this.#list=[]
     for(const batch of this.#active.values())batch.dispose()
     this.#active.clear()
     this.#entries.clear()
@@ -208,10 +251,10 @@ export function drawActors(scene:Scene,camera:Camera,renderer:import('three').We
   const mode=panelModes.get(scene)
   // Subpixel jitter can expose depth ties between independently drawn parts.
   // Retain original actor ordering for exact shutter samples.
-  const batches=mode!=='jitter'&&(!updating||mode==='shadows')&&cache.get(scene)
+  const batches=mode==='shared'?cache.get(scene)?.shared():mode!=='jitter'&&(!updating||mode==='shadows')&&cache.get(scene)
   if(!batches){
     const stats=observations.get(scene)
-    if(stats)fallback(stats,cache.has(scene)?mode??'shadows':'disabled')
+    if(stats)fallback(stats,!cache.has(scene)?'disabled':mode==='jitter'?'jitter':'shadows')
     return drawSmallCast(scene,draw)
   }
   if(updating)return batches.draw(camera,draw,false,renderer,shadow)

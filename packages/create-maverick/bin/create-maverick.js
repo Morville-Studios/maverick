@@ -5,17 +5,16 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { renderGenerated } = require('../lib/project.cjs');
 
-const options = { width: 640, height: 360, projectId: null, template: 'starter', renderer: 'three', inputPreset: 'keyboard', startupScene: 'starter', basePath: './' };
+const options = { width: 640, height: 360, projectId: null, template: 'starter', inputPreset: 'keyboard', startupScene: 'starter', basePath: './' };
 let targetName = null;
 const args = process.argv.slice(2);
 for (let i = 0; i < args.length; i++) {
   const arg = args[i];
-  if (['--project-id', '--width', '--height', '--template', '--renderer', '--input-preset', '--startup-scene', '--base-path'].includes(arg)) {
+  if (['--project-id', '--width', '--height', '--template', '--input-preset', '--startup-scene', '--base-path'].includes(arg)) {
     const value = args[++i];
     if (!value || value.startsWith('--')) { console.error(`${arg} requires a value.`); process.exit(1); }
     if (arg === '--project-id') options.projectId = value;
     else if (arg === '--template') options.template = value;
-    else if (arg === '--renderer') options.renderer = value;
     else if (arg === '--input-preset') options.inputPreset = value;
     else if (arg === '--startup-scene') options.startupScene = value;
     else if (arg === '--base-path') options.basePath = value;
@@ -35,9 +34,6 @@ if (options.projectId !== null && !/^[a-z][a-z0-9-]*$/.test(options.projectId)) 
 }
 if (!['starter', 'blank', 'platformer', 'top-down', 'isometric', 'visual-game'].includes(options.template)) {
   console.error('Template must be starter, blank, platformer, top-down, isometric or visual-game.'); process.exit(1);
-}
-if (!['canvas2d', 'webgl2', 'three'].includes(options.renderer)) {
-  console.error('Use the default Three.js renderer.'); process.exit(1);
 }
 if (!['keyboard', 'keyboard-gamepad'].includes(options.inputPreset)) {
   console.error('Input preset must be keyboard or keyboard-gamepad.'); process.exit(1);
@@ -148,7 +144,7 @@ write('package.json', json({
     preview: options.basePath === './' ? 'vite preview' : `vite preview --base=${options.basePath}`,
   },
   devDependencies: {
-    '@morvillestudios/maverick': '1.3.0',
+    '@morvillestudios/maverick': '2.0.0',
     typescript: '^5.0.4', vite: '^8.4.4',
   },
 }));

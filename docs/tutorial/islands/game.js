@@ -117,7 +117,7 @@ class Isles extends Game {
   }
 
   onDraw() {
-    const ctx = this.Viewport.Canvas2DContext
+    const ctx = this.Viewport.Draw
     ctx.fillStyle = '#0c364c'
     ctx.fillRect(0, 0, 750, 448)
     sea.draw(this.Viewport, this.Sprites)
@@ -132,7 +132,7 @@ class Isles extends Game {
 
 const game = new Isles({
   name: 'Lantern Isles',
-  viewport: {renderer: 'three', width: 750, height: 448, fps: 30, showPerfStats: false, showFocusIndicator: false}
+  viewport: {width: 750, height: 448, fps: 30, showPerfStats: false, showFocusIndicator: false}
 })
 try {
   await loadArt(game.Sprites)

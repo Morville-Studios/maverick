@@ -16,6 +16,18 @@ test('shader parameter changes share a layout and never interpolate names into G
   assert.deepEqual(diagnoseShader3D(graph),[])
   assert.ok(diagnoseShader3D(graph,'post').length)
 })
+test('view, mapped normal and directional light inputs are restricted to surface RGB',()=>{
+  for(const scalar of ['facing','lightFacing','normal.x','view.y','light.z','light.r']){
+    const graph={rgb:[scalar,0,0]}
+    assert.equal(shaderPlan(graph).surface,true)
+    assert.deepEqual(diagnoseShader3D(graph),[])
+    assert.ok(diagnoseShader3D(graph,'post').length)
+    assert.ok(diagnoseShader3D({offset:graph.rgb}).length)
+  }
+  for(const scalar of ['light.r;','normal.g','view.','light.x;discard;'])
+    assert.ok(diagnoseShader3D({rgb:[0,scalar,0]}).length)
+  assert.equal(shaderPlan({rgb:['r','g','b']}).surface,false)
+})
 test('invalid shader inputs fail safely with diagnostics',()=>{
   const cycle=['sin']
   cycle.push(cycle)

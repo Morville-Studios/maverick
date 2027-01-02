@@ -1,3 +1,9 @@
+import {createScreenImage,createShaderImage,disposeSnapshots} from './shader-image.js'
+import {strictScreens,type ScreenOptions} from './glyph-atlas.js'
+export type {GlyphAtlas,AtlasGlyph,ScreenOptions} from './glyph-atlas.js'
+import type {ScreenImage,ShaderImage,ShaderImageOptions} from './gpu-image-types.js'
+export type {GPUImage,GPUSnapshot,SnapshotOptions,ScreenImage,ShaderImage,ShaderImageOptions,ShaderImageUniform,
+  ShaderImageDraw,ShaderImageSource} from './gpu-image-types.js'
 import {characterPasses} from './character-passes.js'
 import {prepareCharacterPrograms} from './character-programs.js'
 import {uploadTextures} from './preparation-timing.js'
@@ -22,7 +28,7 @@ export * from './scene.js'
 export {worldToIso,isoToWorld,type IsometricTileSize,createScreenViewport} from './screen.js'
 export {screenTextRuns,snapshotScreenImage} from './screen-content.js'
 export {layoutScreenText, type ScreenTextStyle} from './screen-text.js'
-export {createNative2D} from './native2d.js'
+export {createNative2D,type NativeSurface2D,type Draw2D,type DrawPaint,type Gradient2D} from './native2d.js'
 export * from './character.js'
 export * from './navigation.js'
 
@@ -55,6 +61,7 @@ export interface Viewport3D {
   dispose(): void
 }
 import {openSurface} from './surface.js'
+import {studioPreview} from './studio-preview.js'
 import {ViewportError} from './viewport-error.js'
 export {ViewportError}
 type Part = Group | Mesh<BoxGeometry | SphereGeometry, MeshStandardMaterial>
@@ -65,6 +72,10 @@ export type {GeometrySample3D, PoseSample3D} from './pose-sample.js'
 
 /** Read the most recently evaluated actor. Pass an earlier result to reuse its arrays. */
 export interface SamplingViewport3D extends Viewport3D {
+  /** Composite a logical 2D pass into a reusable transparent WebGL2 texture. */
+  createScreenImage(width:number,height:number):ScreenImage
+  /** Render a procedural texture on the same WebGL2 context. */
+  createShaderImage(options:ShaderImageOptions):ShaderImage
   /** Detached report for actors submitted with inspectMorphs. */
   readMorphs?(id:string):import('./morph-types.js').MorphReport3D[]
   readPose(id:string,mesh?:number,into?:PoseSample3D):PoseSample3D
@@ -80,6 +91,9 @@ const mountedHosts = new WeakSet<HTMLElement>()
 export interface ActorRenderOptions3D {
   /** Opt in to early WebGL2 shader preparation and transmission material reuse. */
   prepareCharacterPasses?:boolean
+  /** Opt in to a higher precision four-sample Studio display for direct,
+   * unshadowed previews with hair fringes on compatible WebGL2 devices. */
+  stableStudioPreview?: boolean
   /** Keep up to four untextured procedural layouts for each of up to 64 WebGL2 nodes. */
   cacheMaterialVariants?:boolean
   studio?: boolean
@@ -134,16 +148,17 @@ export function mountViewport(host: HTMLElement, options: ActorRenderOptions3D =
 }
 
 /** One host-owned canvas. No clock, resize observer, Game, or UI dependencies. */
-type ViewOptions=ActorRenderOptions3D & { retain2D?: boolean }
+export type ViewOptions=ActorRenderOptions3D & ScreenOptions & { retain2D?: boolean }
 export function createViewport(canvas: HTMLCanvasElement, options: ViewOptions = {}): SamplingViewport3D {
   return createSceneViewport(canvas,options,openSurface)
 }
 
 /** @internal Shared scene ownership for both Three.js backends. */
-export function createSceneViewport(canvas:HTMLCanvasElement,{ studio = false, authoredCel = false, retain2D = false, shareActorMaterials = false, cacheActorPoses = false, batchActorSkins = false, cacheMaterialVariants = false, prepareCharacterPasses = false }:ViewOptions,open:typeof openSurface,
+export function createSceneViewport(canvas:HTMLCanvasElement,{ studio = false, authoredCel = false, retain2D = false, strictGPU, glyphs, shareActorMaterials = false, cacheActorPoses = false, batchActorSkins = false, cacheMaterialVariants = false, prepareCharacterPasses = false, stableStudioPreview=false }:ViewOptions,open:typeof openSurface,
   gpu?:{check:(frame:Frame3D)=>void,compile:(scene:Scene,camera:PerspectiveCamera|OrthographicCamera)=>Promise<void>}):SamplingViewport3D {
   const surface=open(canvas,retain2D,releaseScene)
   const {renderer,status,ensureLive}=surface
+  if(strictGPU)strictScreens.set(renderer,{glyphs})
   if (shareActorMaterials) renderer.setOpaqueSort(actorOpaqueSort)
   if(!gpu)renderer.shadowMap.type = PCFSoftShadowMap
   const scene = new Scene()
@@ -174,7 +189,9 @@ export function createSceneViewport(canvas:HTMLCanvasElement,{ studio = false, a
   const reflection = new SceneReflection()
   const variants=!gpu&&cacheMaterialVariants?new MaterialVariants():undefined
   let lighting:string|undefined,preparedLight:string|undefined,reuse=false
-  const cast = new Cast(scene,studio,shareActorMaterials,cacheActorPoses,batchActorSkins,!gpu,!!characters)
+  const stable=stableStudioPreview&&studio&&!gpu&&!retain2D&&!shareActorMaterials&&!batchActorSkins
+    ?studioPreview(renderer):undefined
+  const cast = new Cast(scene,studio,shareActorMaterials,cacheActorPoses,batchActorSkins,!gpu,!!characters,!!stable)
   const previews: LivePreview[] = []
   const background = new Color()
   scene.background = retain2D ? null : background
@@ -211,7 +228,11 @@ export function createSceneViewport(canvas:HTMLCanvasElement,{ studio = false, a
     }
   }
   let revision=0
+  const shaderImages=new Set<ShaderImage|ScreenImage>()
   function releaseScene() {
+    disposeSnapshots(renderer)
+    for(const image of shaderImages)image.dispose()
+    stable?.dispose()
     characters?.reset()
     lighting=preparedLight=undefined
     revision++
@@ -228,10 +249,9 @@ export function createSceneViewport(canvas:HTMLCanvasElement,{ studio = false, a
     box?.dispose()
     sphere?.dispose()
     box = sphere = undefined
-    sun.shadow.dispose()
-    sun.shadow.map = null
   }
   function sync(nodes: Frame3D['nodes'], screens: Frame3D['screens'], allowVariants:boolean) {
+    if(!nodes.length&&!objects.size)return
     const ids = new Set(nodes.map(n => n.id))
     for (const [id, entry] of objects) {
       if (!ids.has(id)) {
@@ -302,7 +322,7 @@ export function createSceneViewport(canvas:HTMLCanvasElement,{ studio = false, a
     })
     const probes=frame.reflectionProbes??frame.reflectionProbe
     sync(frame.nodes,frame.screens,!probes&&!frame.screens?.length)
-    preparedLight=!gpu&&frame.cacheLighting&&!renderer.xr.isPresenting&&!worlds.get(viewport)?.leases.size&&
+    preparedLight=!gpu&&frame.cacheLighting&&!scene.overrideMaterial&&!renderer.xr.isPresenting&&!worlds.get(viewport)?.leases.size&&
       !surfaces.get(viewport)?.present?lightingSignature(frame):undefined
     reuse=preparedLight!==undefined&&lighting===preparedLight
     lighting=undefined
@@ -387,6 +407,10 @@ export function createSceneViewport(canvas:HTMLCanvasElement,{ studio = false, a
     }
     finally{releaseRetired()}
   }
+  function previewFor(frame:Frame3D){
+    return stable&&!surfaces.get(viewport)?.present&&!frame.reflectionProbe&&!frame.reflectionProbes?.length&&
+        !frame.screens?.length&&!frame.overlays?.length&&!frame.nodes.length?stable:undefined
+  }
   function submit(frame:Frame3D,camera:Lens,capture:boolean,clear:boolean){
     if (retain2D) renderer.autoClear = clear
     const shadows=renderer.shadowMap
@@ -394,8 +418,11 @@ export function createSceneViewport(canvas:HTMLCanvasElement,{ studio = false, a
     if(reuse)shadows.autoUpdate=false
     characters?.enter()
     try{
-      passes.render(scene,camera,frame,id => objects.get(id)!.object as Mesh,capture,
+      const draw=()=>passes.render(scene,camera,frame,id => objects.get(id)!.object as Mesh,capture,
         frame.reflectionProbe||frame.reflectionProbes?.length ? reflection : undefined)
+      const preview=previewFor(frame)
+      if(preview)preview.render(scene,draw)
+      else draw()
       lighting=preparedLight
     }finally{
       characters?.leave()
@@ -405,6 +432,16 @@ export function createSceneViewport(canvas:HTMLCanvasElement,{ studio = false, a
     return frameStats(renderer,status(),true)
   }
   const viewport: SamplingViewport3D = {
+    createScreenImage(width,height){
+      ensureLive()
+      if(gpu)throw Error('Screen images require WebGL2')
+      return createScreenImage(renderer,width,height,new ScreenPasses(renderer),shaderImages)
+    },
+    createShaderImage(options){
+      ensureLive()
+      if(gpu)throw Error('Shader images require WebGL2')
+      return createShaderImage(renderer,options,shaderImages)
+    },
     async loadGLB(id, bytes, signal) {
       ensureLive()
       if (surface.lost) throw new Error('Wait for WebGL restoration before loading')
@@ -417,7 +454,7 @@ export function createSceneViewport(canvas:HTMLCanvasElement,{ studio = false, a
     readGeometry(id,mesh,into) { ensureLive(); return cast.current(id).readGeometry(mesh,into) },
     authoredCel,
     get status() { return status() },
-    resize(w,h,ratio){ if(surface.resize(w,h,ratio)){revision++;releaseRetired()} },
+    resize(w,h,ratio){ if(surface.resize(w,h,ratio)){revision++;stable?.dispose();releaseRetired()} },
     render,
     render2D(pass, background = 0) {
       return render({
@@ -436,8 +473,10 @@ export function createSceneViewport(canvas:HTMLCanvasElement,{ studio = false, a
     },
     dispose() {
       surface.dispose(()=>{
+        for(const observer of worlds.get(viewport)?.observers ?? [])observer.dispose()
         for(const lease of worlds.get(viewport)?.leases ?? [])lease.dispose()
         initializers.delete(viewport)
+        strictScreens.delete(renderer)
         worlds.delete(viewport)
         scene.clear()
         surfaces.delete(viewport)
@@ -461,6 +500,7 @@ export function createSceneViewport(canvas:HTMLCanvasElement,{ studio = false, a
       if(gpu)await gpu.compile(scene,camera)
       else{
         const early=!!characters&&!renderer.xr.isPresenting
+        if(early&&!panels)previewFor(frame)?.prepare(scene)
         await preparePrograms(renderer,scene,camera,check,panels,trace,()=>{
           if(early)for(const program of renderer.info.programs??[])program.getUniforms?.()
           return uploadTextures(renderer,scene,check,trace)
@@ -481,7 +521,7 @@ export function createSceneViewport(canvas:HTMLCanvasElement,{ studio = false, a
       if(token===revision)releaseRetired()
     }
   })
-  worlds.set(viewport,{scene,leases:new Set(),reflection,
+  worlds.set(viewport,{scene,passes,leases:new Set(),reflection,
     jointMatrix:(actor,joint)=>cast.current(actor).joint(joint).matrixWorld})
   if(!gpu)surfaces.set(viewport,renderer)
   return viewport

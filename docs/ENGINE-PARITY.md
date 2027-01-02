@@ -2,7 +2,7 @@
 
 [CIN-MAV-INK-01](SPEC-INK.md) extends the next milestone's illustration checks. Reuse G035 and the existing capture, material and motion controls. Count no new engine parity pass from a planned style or a grayscale reference.
 
-[1.3.0 qualification](SPEC-1.3.0.md) · [MAV-164](engineering/tasks/MAV-164.md) tracks 25 outcomes including five consumer requests. Reuse matching evidence. Do not add these IDs to historical feature counts or infer new parity passes from the plan.
+[1.3.0 qualification](SPEC-1.3.0.md) · [MAV-164](engineering/tasks/MAV-164.md) tracks 26 outcomes including the player menu. The [1.4.0 plan](SPEC-1.4.0.md) carries the two misses and outstanding external checks under their original IDs. Reuse matching evidence. Do not add these IDs to historical feature counts or infer new parity passes from the plan.
 
 [MAV-163 · Concert V1](engineering/tasks/MAV-163.md) tracks [M1–M7](HANDOFF-130.md) separately from the 1.2.0 counts. Reuse CF12-01–08, R01, G047 and G048 evidence where indicated. Treat synthetic passes, production visual approval and device cost as separate results.
 

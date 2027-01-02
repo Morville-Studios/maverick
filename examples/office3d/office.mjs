@@ -1,10 +1,9 @@
 import { screenProjection3D, PreviewQuality3D, Wearable3D, swapWardrobe3D } from '@morvillestudios/maverick/production';
 import { createCameraBank } from '@morvillestudios/maverick/cinematic';
 import { Game, Scene, gamepadStick, LoadingSession, mountGameShell } from '/engine.js';
-import { prepareGLB, prepareFrame, createViewport } from '@morvillestudios/maverick/render3d';
+import { prepareGLB, prepareFrame } from '@morvillestudios/maverick/render3d';
 import { createOffice, DESKS, GUIDE, conversationHeading, nearbyWorker, officeRoster, nextJoke, updateOffice, practiceRoom } from '/office-simulation.mjs';
 
-const worldCanvas = document.getElementById('hud');
 const hud = document.getElementById('hud');
 const status = document.getElementById('status');
 const held = new Set();
@@ -160,7 +159,7 @@ function frame() {
       actor(GUIDE,'celia','guide')] };
 }
 function resize() {
-  const rect = worldCanvas.getBoundingClientRect();
+  const rect = hud.getBoundingClientRect();
   viewport.resize(rect.width, rect.height, Math.min(devicePixelRatio || 1, 2)*quality.renderScale);
 }
 
@@ -445,15 +444,21 @@ function cleanup() {
   wearable?.dispose();
   bank?.dispose();
   shell.dispose();
-  viewport?.dispose();
 }
-listen(window,'pagehide', () => game ? game.unmount() : cleanup(), {once:true});
+const office = new OfficeGame({
+  name: 'Maverick Office', autoResumeOnFocus: true,
+  viewport: {
+    width: 960, height: 640, dpr: 1, bgColor: 'transparent', showFocusIndicator: false,
+    viewOptions: {studio:true, authoredCel:true, shareActorMaterials:!!practice}
+  }
+});
+listen(window,'pagehide', () => office.unmount(), {once:true});
 
 function launch() {
   try {
-    observer = new ResizeObserver(()=>{resize();if(game?.IsPaused)game.onDraw(0);}); observer.observe(worldCanvas);
-    game = new OfficeGame({ name: 'Maverick Office', autoResumeOnFocus: true, viewport: { renderer:'external', width: 960, height: 640, dpr: 1, bgColor: 'transparent', showFocusIndicator: false } });
-    game.mount(hud);
+    observer = new ResizeObserver(()=>{resize();if(game?.IsPaused)game.onDraw(0);}); observer.observe(hud);
+    game = office;
+    game.start();
     if(host.querySelector('dialog[open]')){resume=true;game.pause();}
     status.textContent = flat ? 'Tap the gold square or press A / Enter to play. B goes back. Menu pauses.' : 'Move the character under the gold marker. D-pad walks. Tilt the left stick farther to run. Right stick orbits the hero left/right and zooms in/out with up/down. Stand close, face a coworker and press A / Cross or Enter to talk. Find ! for the monitor game. B / Circle goes back. X / Square jumps. Menu pauses. Keyboard uses WASD or arrows, Shift and Space. Scroll to zoom and drag with the right mouse button to rotate.';
     for (const button of document.querySelectorAll('[data-direction]')) {
@@ -527,7 +532,7 @@ function launch() {
     if (testing) window.__officeTest = { world, game, viewport, camera, frame, workerPoint, state, phases,
       diagnostics:()=>bank?.diagnostics(),practice,activated:performance.now() };
   } catch (error) {
-    cleanup();
+    office.unmount();
     status.textContent = error.message;
   }
 }
@@ -537,7 +542,11 @@ loading.subscribe(({phase}) => {
   if (phase === 'active' && !game) launch();
 });
 loading.run('boot',batch=>{
-  viewport ??= createViewport(worldCanvas, {studio:true,authoredCel:true,shareActorMaterials:!!practice});
+  // Preload into the same renderer that presents the monitor, world and HUD.
+  if (!viewport) {
+    office.mount(hud, {deferStart:true});
+    viewport = office.Viewport.Three;
+  }
   status.textContent = 'Loading Avatarium characters...';
   for (const id of flat ? [] : practice ? ['rowan'] : ['rowan','amara','celia']) {
     batch.task(id,async (signal,progress)=>{

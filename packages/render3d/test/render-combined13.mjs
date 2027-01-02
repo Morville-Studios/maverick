@@ -1,6 +1,7 @@
 // R13-04 / R13-12. The detailed mission GLB is unmodified. The two UV
 // stress textures are synthetic, independent of the Studio groom check.
-export async function check({profile=false,count=6,off,compareBatches=false,tints=false,plainBatches=false}={}){
+export async function check({profile=false,count=6,off,compareBatches=false,tints=false,plainBatches=false,sharedViewWork=false}={}){
+  if(sharedViewWork&&(plainBatches||tints))throw Error('Shared views require the full portrait fixture')
   if(tints)plainBatches=compareBatches=true
   if(plainBatches&&!profile)compareBatches=true
   if(compareBatches&&(profile||off||count!==6))throw Error('Batch comparison needs the full six-actor scene without profiling')
@@ -12,7 +13,7 @@ export async function check({profile=false,count=6,off,compareBatches=false,tint
   const sha256=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),n=>n.toString(16).padStart(2,'0')).join('')
   const canvas=document.createElement('canvas'),width=1920,height=1080
   document.body.replaceChildren(canvas)
-  const view=createViewport(canvas,compareBatches||plainBatches
+  const view=createViewport(canvas,compareBatches||plainBatches||sharedViewWork
     ?{studio:true,shareActorMaterials:true,cacheActorPoses:true,batchActorSkins:true}
     :{studio:true})
   view.resize(width,height,1)
@@ -76,9 +77,10 @@ export async function check({profile=false,count=6,off,compareBatches=false,tint
     else if(off!=='fog')settings.atmosphere={seconds,volumes,samples:12,resolution:.5}
     const panel={...camera,id:'main',rect:[0,0,1,1],lights:lamps,settings}
     emit.update(seconds)
-    return [frame,[panel],{feeds:off==='feeds'||off==='fallback'?[]:feeds,profile:!profile,...(plainBatches&&{batchShadows:true})}]
+    return [frame,[panel],{feeds:off==='feeds'||off==='fallback'?[]:feeds,profile:!profile,
+      ...(sharedViewWork&&{sharedViewWork:true}),...(plainBatches&&{batchShadows:true})}]
   }
-  const report={gpu,sha256,width,height,feeds:[[320,180],[320,180]],samples:12,resolution:.5,shadowSize:1024,plainBatches}
+  const report={gpu,sha256,width,height,feeds:[[320,180],[320,180]],samples:12,resolution:.5,shadowSize:1024,plainBatches,sharedViewWork}
   const next=()=>new Promise(resolve=>requestAnimationFrame(resolve))
   async function benchmark(){
     if(off&&!['hair','fog','shadows','feeds','particles','fallback'].includes(off))throw Error('Unknown feature')
@@ -128,7 +130,11 @@ export async function check({profile=false,count=6,off,compareBatches=false,tint
   }
   const draw=(n,k,options={})=>{
     const [scene,panels,config]=inputs(n,k,options),seen=[]
-    if(compareBatches)config.batchShadows=options.batchShadows
+    if(compareBatches){
+      // Alternate one optimization at a time on identical portraits.
+      if(sharedViewWork)config.sharedViewWork=options.batchShadows
+      else config.batchShadows=options.batchShadows
+    }
     const previous=bank.diagnostics().samples.at(-1)?.sequence??0
     bank.inspect(scene,panels,q=>{
       const target=q.id==='main'?camera.target:config.feeds.find(f=>f.panel.id===q.id).panel.target
@@ -138,10 +144,27 @@ export async function check({profile=false,count=6,off,compareBatches=false,tint
     },config)
     const ids=['main',...config.feeds.map(f=>f.panel.id)].sort().join()
     ok(seen.sort().join()===ids,'unexpected views '+seen)
-    const passes=bank.diagnostics().samples.filter(row=>row.sequence>previous)
-    ok(passes.map(row=>row.panel).sort().join()===ids&&passes.every((row,i)=>
-      row.sequence===previous+i+1&&row.feed===(row.panel!=='main')&&row.pass==='beauty'),
-      'stale or duplicated panel '+k)
+    function verifyPasses(start){
+      const passes=bank.diagnostics().samples.filter(row=>row.sequence>start)
+      ok(passes.map(row=>row.panel).sort().join()===ids&&passes.every((row,i)=>
+        row.sequence===start+i+1&&row.feed===(row.panel!=='main')&&row.pass==='beauty'),
+        'stale or duplicated panel '+k)
+      return passes.at(-1).sequence
+    }
+    const inspected=verifyPasses(previous)
+    if(sharedViewWork){
+      // Inspection callbacks deliberately force the ordinary path. Exercise
+      // the live draw as well, and read the actual shared result below.
+      const submit=gl.drawElementsInstanced
+      let groups=0
+      gl.drawElementsInstanced=function(...args){
+        if(args[4]===n)groups++
+        return submit.apply(this,args)
+      }
+      try{bank.render(scene,panels,config)}finally{gl.drawElementsInstanced=submit}
+      verifyPasses(inspected)
+      if(n>1&&config.feeds.length)ok((groups>0)===config.sharedViewWork,'unexpected shared camera submission count '+groups)
+    }
     const data=new Uint8Array(width*height*4)
     gl.readPixels(0,0,width,height,gl.RGBA,gl.UNSIGNED_BYTE,data)
     ok(gl.getError()===gl.NO_ERROR,'GL error')

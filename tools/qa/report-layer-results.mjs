@@ -31,7 +31,10 @@ const rows = []
 for (const mode of ['rect', 'iso', 'mixed']) {
   const group = samples.filter(s => (s.mode ?? 'rect') === mode)
   assert.equal(new Set(group.map(s => s.digest)).size, 1, mode + ' framebuffer mismatch or missing samples')
-  for (const backend of mode === 'mixed' ? ['stacked', 'three'] : ['canvas2d', 'webgl2', 'three']) {
+  const fresh = group.some(sample=>sample.backend==='commands')
+  const expected = fresh ? ['commands','screen'] : mode === 'mixed' ? ['stacked', 'three'] : ['canvas2d', 'webgl2', 'three']
+  assert.deepEqual(new Set(group.map(s=>s.backend)),new Set(expected))
+  for (const backend of expected) {
     const runs = group.filter(s => s.backend === backend)
     assert.deepEqual(runs.map(r => r.pair).sort(), [0,1,2,3,4])
     for (const run of runs) {

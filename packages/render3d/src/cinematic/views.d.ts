@@ -79,6 +79,10 @@ export type Options={
   /** Opt into shadowed beauty batching on an eligible batchActorSkins viewport.
    * The original meshes remain the shadow casters. */
   batchShadows?:boolean
+  /** Share compatible opaque, refraction and directional shadow work across
+   * live realistic views. Requires batchActorSkins and shareActorMaterials.
+   * Other passes stay independent. */
+  sharedViewWork?:boolean
   /** Queue material programs once on the first requested non-cel beauty pass. */
   precompile?:boolean
   capture?:boolean

@@ -16,12 +16,12 @@ Before choosing a library or writing your own calculations, follow the [capabili
 
 ## Install one version
 
-The unified API begins at 0.11.0. This guide targets 1.3.0. From the app folder, check availability with `npm view @morvillestudios/maverick@1.3.0 version`. When it returns `1.3.0`, run `npm install --save-exact @morvillestudios/maverick@1.3.0`. For a later release use its verified version throughout. Commit the app manifest and updated lockfile together. Three.js is a dependency of Maverick.
+The unified API begins at 0.11.0. This guide targets 2.0.0. From the app folder, check availability with `npm view @morvillestudios/maverick@2.0.0 version`. When it returns `2.0.0`, run `npm install --save-exact @morvillestudios/maverick@2.0.0`. For a later release use its verified version throughout. Commit the app manifest and updated lockfile together. Three.js is a dependency of Maverick.
 
 ### Before publication
 
 1. In the engine checkout, follow [Prepare and inspect](engineering/npm-release.md#prepare-and-inspect). Use `npm run verify:npm -- --local-only` to skip the registry dry run. Installing dependencies may still require network access.
-2. Find the exact filename and integrity in `.artifacts/npm/release.json`. Place the corresponding archive in a disposable app folder. For 1.3.0, run `npm install --no-save ./morvillestudios-maverick-1.3.0.tgz` there in place of the registry install. For a fresh generated game, use this as the first install. It also installs the declared build tools. A separate install can replace the temporary package.
+2. Find the exact filename and integrity in `.artifacts/npm/release.json`. Place the corresponding archive in a disposable app folder. For 2.0.0, run `npm install --no-save ./morvillestudios-maverick-2.0.0.tgz` there in place of the registry install. For a fresh generated game, use this as the first install. It also installs the declared build tools. A separate install can replace the temporary package.
 3. Run the same browser and build checks as for a registry install. Keep local file paths out of the app's committed dependencies. Repeat with the published version before reporting registry success.
 
 ## Choose an import
@@ -111,7 +111,7 @@ Avatarium owns model creation, fitting, cloth behavior, garment collision correc
 
 1. Find imports and dynamic loaders in app code, tests, editor helpers and generated templates. Change `@morvillestudios/maverick-render3d` to `@morvillestudios/maverick/render3d`. Move the old package's `/production`, `/cinematic` and `/xr` suffixes directly under `@morvillestudios/maverick`.
 2. Install the unified engine and run `npm uninstall @morvillestudios/maverick-render3d`. Remove source aliases, links to sibling checkouts and copied runtime files after replacing their uses. Preserve game assets and saves.
-3. Remove custom renderer wiring for normal games. Use `Viewport` methods or `game.Viewport.Canvas2DContext` for 2D drawing. A legacy `renderer: 'canvas2d'` setting draws to a texture for older paths and filters. Both legacy settings still require WebGL2. Give Maverick an unused canvas or a container.
+3. Pass a container or unused canvas to Game.mount. Draw using game.Viewport.Draw. See the [2.0 migration and worked example](HANDOFF-200.md).
 4. From the migrated project run `npm ci` and `npm ls @morvillestudios/maverick three --all`. Check the lock for the removed package and run your application's build. Open a real scene, resize, unmount and reopen. Confirm one visible game canvas, correct input and no console errors.
 
 ## Troubleshooting

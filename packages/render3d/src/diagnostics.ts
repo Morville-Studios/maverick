@@ -1,3 +1,5 @@
+import {countSubmission} from './submission-counters.js'
+import {submissions} from './submission.js'
 import {observeBatches} from './actor-batches.js'
 import { AdditiveBlending, MeshBasicMaterial, type Mesh, type Texture } from 'three'
 import type { Frame3D, Stats, Viewport3D } from './index.js'
@@ -6,6 +8,23 @@ import { surfaces, worlds } from './passes.js'
 import {GpuTiming} from './gpu-timing.js'
 import {characterPassCounts} from './character-passes.js'
 type Stage = 'animation'|'fit'|'physics'
+/** Commands seen inside a synchronous WebGL2 submission. Bytes are base-level
+ * RGBA8 equivalents, not driver residency or encoded transfer sizes. */
+export interface SubmissionCounters {
+  uploads:number
+  fullSizeUploads:number
+  uploadedBytesRGBA8:number
+  unknownDimensions:number
+  textureCreates:number
+  textureDeletes:number
+  framebufferCreates:number
+  framebufferDeletes:number
+  materialSwitches:number
+  programBinds:number
+  shaderCompiles:number
+  programLinks:number
+}
+
 /** Count actual group submissions across panels, excluding shader preparation. */
 export interface ActorBatchStats3D {
   submissions:number
@@ -14,6 +33,10 @@ export interface ActorBatchStats3D {
 }
 
 export interface FrameMeasurement3D extends Stats {
+  /** Null when command observation was requested but unavailable. */
+  commands?:SubmissionCounters|null
+  screenItems?:number
+  inputToSubmitMs?:number
   actorBatches?:ActorBatchStats3D
   sequence?:number
   startMs?:number
@@ -38,11 +61,13 @@ export class FrameProfiler3D {
   private readonly history:FrameMeasurement3D[] = []
   private stages:FrameMeasurement3D['stages'] = {}
   private sequence=0
+  private detachGame?:()=>void
+  private inputAt?:number
   private disposed=false
   private readonly heat = new MeshBasicMaterial({color:0xff8020,blending:AdditiveBlending,
     opacity:.12,transparent:true,depthWrite:false,depthTest:false,toneMapped:false})
 
-  constructor(private readonly view:Viewport3D, private readonly capacity=120) {
+  constructor(private readonly view:Viewport3D, private readonly capacity=120, private readonly commands=false) {
     const renderer=surfaces.get(view), world=worlds.get(view)
     if(!renderer||!world||view.status==='disposed')throw Error('Expected live viewport')
     if(!Number.isInteger(capacity)||capacity<1||capacity>10000)throw RangeError('Invalid sample capacity')
@@ -51,10 +76,34 @@ export class FrameProfiler3D {
     renderer.domElement.addEventListener('webglcontextlost',this.lost)
     renderer.domElement.addEventListener('webglcontextrestored',this.restore)
     this.timing=new GpuTiming(this.gl)
-    world.leases.add(this)
+    const observers=world.observers??=new Set()
+    observers.add(this)
   }
 
-  private lost=()=>{this.timing.lost();this.stages={}}
+  /** Observe managed game flushes without inserting a second loop. */
+  observeGame(){
+    if(this.disposed||submissions.has(this.view))throw Error('Game observer unavailable')
+    const submit=(draw:()=>Stats,items:number)=>{
+      const before=this.sequence
+      const result=this.measure(before+1,draw)
+      if(before!==this.sequence)this.history[this.history.length-1].screenItems=items
+      return result
+    }
+    submissions.set(this.view,submit)
+    const detach=()=>{
+      if(submissions.get(this.view)===submit)submissions.delete(this.view)
+      if(this.detachGame===detach)this.detachGame=undefined
+    }
+    return this.detachGame=detach
+  }
+
+  /** Earliest pending input in performance.now() units. Excludes display scanout. */
+  noteInput(at=performance.now()){
+    if(this.disposed||!Number.isFinite(at)||at<0||at>performance.now())throw RangeError('Invalid input timestamp')
+    this.inputAt=Math.min(this.inputAt??at,at)
+  }
+
+  private lost=()=>{this.inputAt=undefined;this.timing.lost();this.stages={}}
   private restore=()=>{this.timing.restore()}
 
   get capabilities(){
@@ -83,6 +132,7 @@ export class FrameProfiler3D {
     const actorBatches:ActorBatchStats3D={submissions:0,instances:0,fallbacks:{}}
     observeBatches(scene,actorBatches)
     active.add(this.view)
+    const trace=this.commands?countSubmission(this.renderer):null
     let query:ReturnType<GpuTiming['begin']>=null
     try{
       info.autoReset=false
@@ -94,11 +144,17 @@ export class FrameProfiler3D {
       if(!this.disposed&&stats.status==='ready'){
         sample={...stats,actorBatches,startMs:performance.now()-submitMs,...(cause?{cause}:{}),sequence:++this.sequence,draws:info.render.calls,triangles:info.render.triangles,revision,stale:revision!==expected,stages:this.stages,submitMs,gpuMs:null,
           passes:info.render.frame-frame,programs,newPrograms:Math.max(0,programs-before)}
+        if(this.commands)sample.commands=trace?.counters??null
+        if(this.inputAt!==undefined){
+          sample.inputToSubmitMs=performance.now()-this.inputAt
+          this.inputAt=undefined
+        }
         this.history.push(sample)
         if(this.history.length>this.capacity)this.history.shift()
       }
       return stats
     }finally{
+      trace?.detach()
       observeBatches(scene)
       active.delete(this.view)
       info.autoReset=reset
@@ -117,8 +173,15 @@ export class FrameProfiler3D {
     this.timing.poll()
     const samples=structuredClone(this.history)
     const cpu=samples.map(s=>s.submitMs).sort((a,b)=>a-b)
-    return {samples,stale:samples.filter(s=>s.stale).length,
-      p50Ms:cpu[Math.ceil(cpu.length*.5)-1]??null,p95Ms:cpu[Math.ceil(cpu.length*.95)-1]??null}
+    const gpu=samples.flatMap(s=>s.gpuMs===null?[]:[s.gpuMs]).sort((a,b)=>a-b)
+    const inputs=samples.flatMap(s=>s.inputToSubmitMs===undefined?[]:[s.inputToSubmitMs]).sort((a,b)=>a-b)
+    const distribution=(values:number[])=>({
+      samples:values.length,p50Ms:values[Math.ceil(values.length*.5)-1]??null,
+      p95Ms:values[Math.ceil(values.length*.95)-1]??null,p99Ms:values[Math.ceil(values.length*.99)-1]??null
+    })
+    const {p50Ms,p95Ms,p99Ms}=distribution(cpu)
+    return {samples,gpu:distribution(gpu),inputToSubmit:distribution(inputs),stale:samples.filter(s=>s.stale).length,
+      p50Ms,p95Ms,p99Ms}
   }
 
   /** Approximate additive world overdraw. Screen layers are excluded. */
@@ -163,10 +226,11 @@ export class FrameProfiler3D {
   dispose(){
     if(this.disposed)return
     this.disposed=true
+    this.detachGame?.()
     this.renderer.domElement.removeEventListener('webglcontextlost',this.lost)
     this.renderer.domElement.removeEventListener('webglcontextrestored',this.restore)
     this.timing.dispose()
     this.heat.dispose()
-    worlds.get(this.view)?.leases.delete(this)
+    worlds.get(this.view)?.observers?.delete(this)
   }
 }

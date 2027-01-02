@@ -1,6 +1,6 @@
 # CIN-MAV-INK-01 · Illustration rendering
 
-**Next milestone · scope recorded 30 December 2026 · design and qualification pending.** Owner request for Cinemo 0.4.0 SB03/SB08. High priority capability request from Cinemo 0.3.0, without a reported failing frame. [MAV-165](engineering/tasks/MAV-165.md) tracks execution. This is one request with ten checks. It adds no checks to [1.3.0](SPEC-1.3.0.md) and changes no release version, rendering default or accepted threshold.
+**[1.4.0 illustration](SPEC-1.4.0.md#m14-02) · scope recorded 30 December 2026 · design and qualification pending.** Owner request for Cinemo 0.4.0 SB03/SB08. High priority capability request from Cinemo 0.3.0, without a reported failing frame. [MAV-165](engineering/tasks/MAV-165.md) tracks execution. This is one request with ten checks. It adds no checks to [1.3.0](SPEC-1.3.0.md) and changes no release version, rendering default or accepted threshold.
 
 ## What developers can use today
 

@@ -88,11 +88,12 @@ export function bindCanvasEvents(game: Game, canvas: HTMLCanvasElement, pressedK
   let suppressNextClick = false;
   // A closing press and its matching release belong to the same interaction.
   const capturedKeys = new Map<string, number>();
+  const uiKeys = new Set<string>();
   const capturedButtons = new Map<number, number>();
   const capturedTouches = new Map<number, number>();
   let uiTouchId: number | null = null;
   const clearCaptured = () => {
-    capturedKeys.clear(); capturedButtons.clear(); capturedTouches.clear();
+    capturedKeys.clear(); uiKeys.clear(); capturedButtons.clear(); capturedTouches.clear();
     uiTouchId = null; suppressNextClick = false;
   };
   const onClick = (e: MouseEvent) => {
@@ -128,7 +129,8 @@ export function bindCanvasEvents(game: Game, canvas: HTMLCanvasElement, pressedK
     game.Logger.debug('Canvas lost focus');
     pressedKeys.clear();
     game.Input.clearAll();
-    capturedKeys.clear(); capturedButtons.clear(); capturedTouches.clear();
+    clearCaptured();
+    game.UI.cancelPointer();
     game.UI.setFocus(null);
     game.State.isPlaying = false;
   };
@@ -153,6 +155,7 @@ export function bindCanvasEvents(game: Game, canvas: HTMLCanvasElement, pressedK
     const owner = game.Scenes.InputRevision;
     if (game.Scenes.dispatchInput(e)) { capturedButtons.set(e.button, owner); suppressNextClick = true; return; }
     if (game.UI.handlePointerDown(ev.x, ev.y)) {
+      suppressNextClick = true;
       return;
     }
     game.Input.setMouseButtonState(ev.button, true);
@@ -173,6 +176,8 @@ export function bindCanvasEvents(game: Game, canvas: HTMLCanvasElement, pressedK
     if (owner !== undefined && owner !== game.Scenes.InputRevision) return;
     if (game.Scenes.dispatchInput(e) || owner !== undefined) return;
     if (game.UI.handlePointerUp(ev.x, ev.y)) {
+      // A dropdown may close before the browser sends click at the former option.
+      suppressNextClick = true;
       return;
     }
     game.Logger.debug(`Mouse button ${e.button} released at x${e.clientX}:y${e.clientY}`);
@@ -189,18 +194,17 @@ export function bindCanvasEvents(game: Game, canvas: HTMLCanvasElement, pressedK
     if (game.Scenes.HasModal) game.Input.setKeyState(e.key, true);
     const owner = game.Scenes.InputRevision;
     if (game.Scenes.dispatchInput(e)) { capturedKeys.set(keyId, owner); e.preventDefault(); return; }
-    if (game.UI.HasModal) {
-      game.Input.setKeyState(e.key, true);
-      if (game.UI.handleKeyDown(e.key, e.shiftKey) && e.key === 'Tab') e.preventDefault();
+    if (game.UI.HasModal) game.Input.setKeyState(e.key, true);
+    else {
+      if (e.key === 'Tab' && hasNativeTabStops(game)) return;
+      if (game.Input.isKeyBlocked(e.key)) return;
+    }
+    if (game.UI.handleKeyDown(e.key, e.shiftKey) || uiKeys.has(keyId)) {
+      uiKeys.add(keyId);
+      if (e.key === 'Tab' || (!e.ctrlKey && !e.metaKey && !e.altKey)) e.preventDefault();
       return;
     }
-    if (e.key === 'Tab' && hasNativeTabStops(game)) return;
-    if (game.Input.isKeyBlocked(e.key)) return;
     pressedKeys.add(e.key);
-    if (game.UI.handleKeyDown(e.key, e.shiftKey)) {
-      if (e.key === 'Tab') e.preventDefault();
-      return;
-    }
     game.Input.setKeyState(e.key, true);
     if (game.onKeyDown) {
       game.onKeyDown(generateKeyEvent(e));
@@ -223,6 +227,7 @@ export function bindCanvasEvents(game: Game, canvas: HTMLCanvasElement, pressedK
   const onKeyUp = (e: KeyboardEvent) => {
     if (game.IsLoading || game.IsReplaying) return;
     releaseKey(e);
+    if (uiKeys.delete(e.code || e.key)) return;
     const owner = capturedKeys.get(e.code || e.key);
     const captured = capturedKeys.delete(e.code || e.key);
     if (captured && owner !== game.Scenes.InputRevision) return;
@@ -234,6 +239,7 @@ export function bindCanvasEvents(game: Game, canvas: HTMLCanvasElement, pressedK
   const onWindowKeyUp = (e: KeyboardEvent) => {
     if (game.IsLoading || game.IsReplaying) return;
     capturedKeys.delete(e.code || e.key);
+    uiKeys.delete(e.code || e.key);
     releaseKey(e);
   };
 

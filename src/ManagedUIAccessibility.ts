@@ -1,7 +1,7 @@
 import { bindComposedText } from './ComposedText';
 import type { Game } from './Game';
 import type { ManagedUILayoutData } from './ManagedUILayout';
-import { UIButton, UICheckbox, UIDialogBox, UILabel, UIProgressBar, UIScrollView, UISlider, UITextInput, type UINode } from './UI';
+import { UISelection, UIButton, UICheckbox, UIDialogBox, UILabel, UIProgressBar, UIScrollView, UISlider, UITextInput, type UINode } from './UI';
 
 // A background browser window may change activeElement without firing a focus event.
 const focusOwners = new WeakMap<HTMLElement, () => void>();
@@ -16,9 +16,14 @@ function focusControl(element: HTMLElement): void {
 interface ModalEntry { root: HTMLElement; previous: HTMLElement | null }
 // When controls have a native counterpart, the browser owns Tab order outside modals.
 const tabRoots = new WeakMap<Game, Set<HTMLElement>>();
+function tabStops(root: HTMLElement) {
+  return Array.from(root.querySelectorAll<HTMLElement>('button,input,select,[tabindex]')).filter(element =>
+    element.tabIndex >= 0 && !element.matches(':disabled') && !element.closest('[hidden],[inert]') &&
+    (typeof element.checkVisibility !== 'function' || element.checkVisibility({ visibilityProperty: true })));
+}
 export function hasNativeTabStops(game: Game): boolean {
   for (const root of Array.from(tabRoots.get(game) ?? [])) {
-    if (root.isConnected && !root.inert && root.querySelector('button:not(:disabled),input:not(:disabled),[tabindex]')) return true;
+    if (root.isConnected && tabStops(root).length) return true;
   }
   return false;
 }
@@ -71,6 +76,17 @@ export function mountManagedUIAccessibility(game: Game, layout: ManagedUILayoutD
     if (node instanceof UIButton) {
       const button = document.createElement('button'); button.type = 'button';
       button.addEventListener('click', () => { if (acceptsInput()) node.onClick?.(); }); element = button;
+    } else if (node instanceof UISelection) {
+      const select = document.createElement('select');
+      for (const label of node.options) {
+        const option = document.createElement('option');
+        option.textContent = label;
+        select.append(option);
+      }
+      select.addEventListener('change', () => {
+        if (acceptsInput() && select.selectedIndex >= 0) node.select(select.selectedIndex);
+      });
+      element = select;
     } else if (node instanceof UICheckbox) {
       const input = document.createElement('input'); input.type = 'checkbox';
       input.addEventListener('change', () => { if (acceptsInput() && input.checked !== node.checked) node.onClick(); }); element = input;
@@ -100,7 +116,7 @@ export function mountManagedUIAccessibility(game: Game, layout: ManagedUILayoutD
     else { element = document.createElement('div'); if (node instanceof UIScrollView) { element.setAttribute('role', 'region'); element.tabIndex = 0; for (const child of item.children ?? []) element.append(make(child)); } }
     elements.set(id, element);
     element.dataset.maverickNode = id;
-    if (item.focusOrder !== undefined && (node instanceof UIButton || node instanceof UICheckbox || node instanceof UISlider || node instanceof UITextInput || node instanceof UIScrollView)) element.tabIndex = item.focusOrder + 1;
+    if (item.focusOrder !== undefined && (node instanceof UIButton || node instanceof UISelection || node instanceof UICheckbox || node instanceof UISlider || node instanceof UITextInput || node instanceof UIScrollView)) element.tabIndex = item.focusOrder + 1;
     const activate = () => { if (acceptsInput()) game.UI.setFocus(node); };
     focusOwners.set(element, activate);
     element.addEventListener(node instanceof UIDialogBox ? 'focusin' : 'focus', activate);
@@ -119,7 +135,7 @@ export function mountManagedUIAccessibility(game: Game, layout: ManagedUILayoutD
   if (layout.modal) setHostModal(host, entry, true);
   else if (modalHosts.has(host)) { modalHosts.get(host)!.original.set(root, root.inert); root.inert = true; }
   const focusTargets = () => {
-    const candidates = Array.from(root.querySelectorAll<HTMLElement>('button:not([disabled]),input:not([disabled]),[tabindex]')).filter(element => element.tabIndex >= 0 && !element.matches(':disabled') && !element.closest('[hidden],[inert]'));
+    const candidates = tabStops(root);
     candidates.sort((a, b) => (a.tabIndex > 0 ? a.tabIndex : Number.MAX_SAFE_INTEGER) - (b.tabIndex > 0 ? b.tabIndex : Number.MAX_SAFE_INTEGER));
     return candidates;
   };
@@ -149,11 +165,12 @@ export function mountManagedUIAccessibility(game: Game, layout: ManagedUILayoutD
       if (!(node instanceof UILabel && liveLabels.includes(item.id)) && element.getAttribute('aria-label') !== name) {
         element.setAttribute('aria-label', name);
       }
-      if (node instanceof UIButton || node instanceof UICheckbox || node instanceof UISlider || node instanceof UITextInput) (element as HTMLButtonElement | HTMLInputElement).disabled = disabled;
+      if (node instanceof UIButton || node instanceof UISelection || node instanceof UICheckbox || node instanceof UISlider || node instanceof UITextInput) (element as HTMLButtonElement | HTMLInputElement).disabled = disabled;
       if (node instanceof UIButton || node instanceof UILabel) {
         const text = node instanceof UIButton ? node.label : node.text;
         if (element.textContent !== text) element.textContent = text;
       }
+      else if (node instanceof UISelection && (element as HTMLSelectElement).selectedIndex !== node.selected) (element as HTMLSelectElement).selectedIndex = node.selected;
       else if (node instanceof UICheckbox) (element as HTMLInputElement).checked = node.checked;
       else if (node instanceof UISlider) { const input = element as HTMLInputElement; input.min = String(node.min); input.max = String(node.max); input.step = node.step ? String(node.step) : 'any'; input.value = String(node.Value); }
       else if (node instanceof UITextInput) { const input = element as HTMLInputElement; input.maxLength = node.maxLength; input.placeholder = node.placeholder; fields.get(item.id)?.sync(node.value); }

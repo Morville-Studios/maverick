@@ -1,4 +1,5 @@
 import { LoadingScreen } from './LoadingScreen'
+import { loadingActivity } from './PageActivity'
 
 export type LoadingPhase = 'idle'|'loading'|'preparing'|'ready'|'active'|'failed'|'cancelled'
 export interface LoadingOptions {
@@ -9,6 +10,7 @@ export interface LoadingOptions {
   background?: string
   label?: string
   quickPlay?: boolean
+  /** Inactivity budget for each task, measured in foreground milliseconds. */
   timeoutMs?: number
   concurrency?: number
   baseURL?: string
@@ -209,7 +211,9 @@ export class LoadingSession {
       if (!items.has(item.id) || !item.optional) items.set(item.id,item)
     }
     this.emit({...empty,target,requestId,phase:'loading',stage:'declaration'})
+    const activity = loadingActivity(signal)
     const perform = async () => {
+      while (activity.paused && valid()) await activity.wait()
       check()
       for (const [hook,scope] of [[common,shared],[declare,target]] as const) {
         const result:unknown = hook?.(new LoadingBatch(add,scope))
@@ -232,7 +236,9 @@ export class LoadingSession {
       let cursor = 0
       const worker = async () => {
         while (cursor < list.length) {
+          while (activity.paused && valid()) await activity.wait()
           check()
+          if (cursor >= list.length) return
           const group = list[cursor++]
           const item = group.find(it=>!it.optional) || group[0]
           if (item.url && item.kind !== 'font' && !this.entries.has(item.id)) {
@@ -245,19 +251,13 @@ export class LoadingSession {
           }
           if (!this.entries.has(item.id)) {
             const task = new AbortController()
-            let timer:ReturnType<typeof setTimeout> | undefined
-            let finished = false
             const abort = () => task.abort()
             signal.addEventListener('abort',abort)
+            const deadline = activity.deadline(this.timeout,abort)
             try {
               const value = await new Promise<unknown>((resolve,reject)=>{
                 task.signal.addEventListener('abort',()=>reject(new LoadingError(signal.aborted?'cancelled':'timeout',item.id)),{once:true})
-                const pulse = () => {
-                  clearTimeout(timer)
-                  if (!finished && !task.signal.aborted) timer = setTimeout(abort,this.timeout)
-                }
-                pulse()
-                this.load(item,task.signal,pulse).then(result=>{
+                this.load(item,task.signal,deadline.pulse).then(result=>{
                   if (task.signal.aborted) this.release(item,result)
                   else resolve(result)
                 },reject)
@@ -270,8 +270,7 @@ export class LoadingSession {
               if (!item.optional) throw error instanceof LoadingError ? error : new LoadingError('asset',item.id,error)
               this.emit({warnings:[...this.state.warnings,item.id]})
             } finally {
-              finished = true
-              clearTimeout(timer)
+              deadline.dispose()
               signal.removeEventListener('abort',abort)
             }
           }
@@ -287,6 +286,7 @@ export class LoadingSession {
         }
       }
       const results = await Promise.all(Array.from({length:Math.min(list.length,this.limit)},()=>worker().then(()=>undefined,error=>error)))
+      while (activity.paused && valid()) await activity.wait()
       check()
       const failure = results.find(Boolean)
       if (failure) throw failure
@@ -300,13 +300,14 @@ export class LoadingSession {
       owners.forEach((scopes,id)=>scopes.forEach(scope=>this.entries.get(id)?.scopes.add(scope)))
       this.emit({phase:'ready',stage:'presentation'})
       await gate
+      while (activity.paused && valid()) await activity.wait()
       check()
       this.boot = false
       this.pending = this.abandon = undefined
       this.screen.close()
       this.emit({phase:'active',stage:'active'})
     }
-    const ready = Promise.resolve().then(perform).catch(error=>{
+    const ready = Promise.resolve().then(perform).finally(activity.release).catch(error=>{
       check()
       this.entries.forEach((entry,id)=>{ if(!entry.scopes.size) fresh.add(id) })
       const failure = error instanceof LoadingError ? error : new LoadingError('declaration',undefined,error)

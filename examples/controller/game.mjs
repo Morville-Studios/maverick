@@ -47,7 +47,7 @@ export class Playground extends Game {
   onDisengaged(){}
   onDraw(){
     this.Viewport.clear()
-    paint(this.Viewport.Canvas2DContext,this.world)
+    paint(this.Viewport.Draw,this.world)
   }
   onUpdate(dt){
     const pad = this.readController()

@@ -32,8 +32,11 @@ export async function serve(port=0,installedModules){
     ['/three.core.js','node_modules/three/build/three.core.js']
   ])
   routes.set('/esm/index.js',new URL('../esm/index.js',dist))
-  for(const dir of ['', 'cinematic/', 'xr/']){
-    for(const file of await readdir(new URL(dir,dist)))
+  const files=await readdir(dist)
+  // Published baselines predate the optional camera and motion modules.
+  const optional=['ink14','motion14','stereo14'].filter(name=>files.includes(name))
+  for(const dir of ['', 'cinematic/', 'xr/', ...optional.map(name=>name+'/')]){
+    for(const file of dir?await readdir(new URL(dir,dist)):files)
       if(file.endsWith('.js'))routes.set('/dist/'+dir+file,new URL(dir+file,dist))
   }
   if(process.env.MAVERICK_MESHOPT_FIXTURE)routes.set('/encoded.glb',pathToFileURL(resolve(process.env.MAVERICK_MESHOPT_FIXTURE)))
